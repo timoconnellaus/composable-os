@@ -147,6 +147,18 @@ describe("cos client setting (G4)", () => {
     });
   });
 
+  it("turns AI on or off for one client (ADR 1800), and takes nothing else", async () => {
+    for (const value of ["yes", "true", "OFF", ""]) {
+      await expect(set("COS_AI", value), value).rejects.toThrow(/COS_AI/);
+    }
+    expect(await set("COS_AI", "on")).toBe(0);
+    expect((await own("gym-a")).COS_AI).toBe("on");
+    expect(await set("COS_AI", "off", { yes: true })).toBe(0);
+    expect((await readRegistry(registry)).settings.get("gym-a" as ClientId)).toMatchObject({
+      COS_AI: "off",
+    });
+  });
+
   it("refuses every allowed origin under the fleet's domain, the client's own staff hostname too, as the host drops them (S4)", async () => {
     await addClient(ctx(), { id: "gym-b", settings: { COS_PRODUCT: "fixture-b" } });
     for (const origin of [

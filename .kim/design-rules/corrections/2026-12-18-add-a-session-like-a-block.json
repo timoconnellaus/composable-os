@@ -1,0 +1,8 @@
+{
+  "given": "2026-12-18 08:44",
+  "product": "gym",
+  "wrong": "Adding a session worked differently from adding a block.",
+  "lesson": "Adding a session feels the same as adding a block.",
+  "status": "open",
+  "where": "The class builder mockups follow it. On main, the button for a new session adds an empty one without opening the palette."
+}

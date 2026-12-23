@@ -26,3 +26,4 @@ Routine mail is email about this pack's records that the host sends without a pe
 | --- | --- | --- | --- |
 | `booked` | Class booked | `booking` |   |
 | `attended` | Class attended | `booking` |   |
+| `appointmentBooked` | Appointment booked | `appointment` |   |

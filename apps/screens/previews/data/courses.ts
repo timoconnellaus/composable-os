@@ -134,6 +134,8 @@ const video = (key: string, title: string, duration: number, preview = false): S
   kind: "video",
   duration,
   preview,
+  about: null,
+  sample: [],
 });
 
 const sections: Out<"x.courses.course">["sections"] = [
@@ -149,6 +151,8 @@ const sections: Out<"x.courses.course">["sections"] = [
         kind: "download",
         duration: null,
         preview: false,
+        about: null,
+        sample: [],
       },
     ],
   },
@@ -165,6 +169,8 @@ const sections: Out<"x.courses.course">["sections"] = [
         kind: "session",
         duration: 25,
         preview: false,
+        about: "90/90 switches, hip circles, deep squat holds",
+        sample: [],
       },
     ],
   },
@@ -181,6 +187,8 @@ const sections: Out<"x.courses.course">["sections"] = [
         kind: "text",
         duration: 5,
         preview: false,
+        about: null,
+        sample: [],
       },
     ],
   },
@@ -194,6 +202,24 @@ export const mobilityForGuest: Out<"x.courses.course"> = {
   description: null,
   sections,
   currency: CURRENCY,
+  forSale: true,
+  sale: {
+    whoFor:
+      "Anyone who sits most of the day and wants to squat, reach and twist without stiffness.",
+    byTheEnd: [
+      "Sit in a deep squat for two minutes",
+      "Reach overhead without arching your back",
+      "A ten-minute routine you can do anywhere",
+    ],
+    equipment: "A mat",
+    minutes: 20,
+    coachName: "Mia Rossi",
+    coachAbout: "Head coach, mobility and handstands",
+    weeks: null,
+    sessionsPerWeek: null,
+  },
+  // No reviews in sample data: a page shows only what members wrote.
+  reviews: [],
   holds: false,
   done: [],
   complete: false,

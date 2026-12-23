@@ -26,8 +26,9 @@
   "devDependencies": {
     "@cloudflare/workers-types": "5.20261104.1",
     "@composable-os/config": "workspace:*",
-    "@types/node": "24.19.2",
+    "@composable-os/pack-bookings": "workspace:*",
     "@composable-os/pack-signage": "workspace:*",
+    "@types/node": "24.19.2",
     "@types/react": "19.3.0",
     "class-variance-authority": "0.7.1",
     "clsx": "2.1.1",

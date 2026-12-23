@@ -36,6 +36,13 @@ import {
 } from "@composable-os/client";
 import type { z } from "@composable-os/sdk";
 import type {
+  addException,
+  hoursWeek,
+  setUsualHours,
+  undoException,
+  usualHours,
+} from "../hours-tools.ts";
+import type {
   assign,
   away,
   awayFor,
@@ -179,6 +186,11 @@ export type RosteringOperations = {
   "x.rostering.people": { kind: "query" } & Io<typeof people>;
   "x.rostering.patterns": { kind: "query" } & Io<typeof patterns>;
   "x.rostering.setPattern": { kind: "mutation" } & Io<typeof setPattern>;
+  "x.rostering.usualHours": { kind: "query" } & Io<typeof usualHours>;
+  "x.rostering.setUsualHours": { kind: "mutation" } & Io<typeof setUsualHours>;
+  "x.rostering.hoursWeek": { kind: "query" } & Io<typeof hoursWeek>;
+  "x.rostering.addException": { kind: "mutation" } & Io<typeof addException>;
+  "x.rostering.undoException": { kind: "mutation" } & Io<typeof undoException>;
   "x.rostering.planCheck": { kind: "query" } & Io<typeof planCheck>;
   "x.rostering.qualify": { kind: "mutation" } & Io<typeof qualify>;
   "x.rostering.qualifications": { kind: "query" } & Io<typeof qualifications>;
@@ -419,6 +431,26 @@ export function tickLabel(tick: ChecklistTick): string {
   return `${tick.done ? "Done" : "Not done"}: ${tick.label}`;
 }
 
+/**
+ * What a tick sends of what was written on its step: the note with done and not done alike (the
+ * host keeps it with either), why with not done only, nothing with a cleared tick; and why it was
+ * ticked for someone (`forWhy`), when it was. Trimmed, and left out when empty.
+ */
+export function tickWords(
+  state: ChecklistTickInput["state"],
+  draft: { note: string; why: string },
+  forWhy?: string | null,
+): Pick<ChecklistTickInput, "note" | "why" | "forWhy"> {
+  const note = state === "clear" ? "" : draft.note.trim();
+  const why = state === "not_done" ? draft.why.trim() : "";
+  const forWhom = forWhy?.trim() ?? "";
+  return {
+    ...(note ? { note } : {}),
+    ...(why ? { why } : {}),
+    ...(forWhom ? { forWhy: forWhom } : {}),
+  };
+}
+
 /** One of your pay periods' state as a person reads it. */
 export function payPeriodState(p: MyPayPeriod): string {
   if (p.state === "locked")
@@ -510,8 +542,12 @@ function record(value: unknown): Record<string, unknown> | null {
   return value && typeof value === "object" ? (value as Record<string, unknown>) : null;
 }
 
-/** The host's details of an error: its own, or a pack tool's that carries the host's inside. */
-function hostDetails(error: unknown): Record<string, unknown> | null {
+/**
+ * The host's details of an error: its own, or a pack tool's that carries the host's inside. A
+ * screen reads a refusal's own facts here (the reason a day is not worked), never from the
+ * error's shape, which differs between a tool's refusal and the host's.
+ */
+export function hostDetails(error: unknown): Record<string, unknown> | null {
   const details = record(record(error)?.details);
   if (!details) return null;
   if (typeof details.rule === "string") return details;
@@ -646,6 +682,11 @@ export const ROSTERING_HOOKS_CALL = {
   usePeople: ["x.rostering.people"],
   usePatterns: ["x.rostering.patterns"],
   useSetPattern: ["x.rostering.setPattern"],
+  useUsualHours: ["x.rostering.usualHours"],
+  useSetUsualHours: ["x.rostering.setUsualHours"],
+  useHoursWeek: ["x.rostering.hoursWeek"],
+  useAddException: ["x.rostering.addException"],
+  useUndoException: ["x.rostering.undoException"],
   useQualify: ["x.rostering.qualify"],
   useQualifications: ["x.rostering.qualifications"],
   useAwayFor: ["x.rostering.awayFor"],
@@ -794,6 +835,29 @@ function allRosteringHooks(
     /** A rosterer: a pattern's person from a date. */
     useSetPattern() {
       return useMutation(api.mutation("x.rostering.setPattern"));
+    },
+    /** A rosterer: one person's usual hours; null asks for nobody's. */
+    useUsualHours(account: string | null) {
+      return useQuery({
+        ...api.query("x.rostering.usualHours", { account: account ?? "" }),
+        enabled: account !== null,
+      });
+    },
+    /** A rosterer: set a person's usual hours from a date. */
+    useSetUsualHours() {
+      return useMutation(api.mutation("x.rostering.setUsualHours"));
+    },
+    /** A rosterer: seven days of everyone's hours from a date. */
+    useHoursWeek(from: string, enabled = true) {
+      return useQuery({ ...api.query("x.rostering.hoursWeek", { from }), enabled });
+    },
+    /** A rosterer: other hours for one person on one day. */
+    useAddException() {
+      return useMutation(api.mutation("x.rostering.addException"));
+    },
+    /** A rosterer: take back an exception just added. */
+    useUndoException() {
+      return useMutation(api.mutation("x.rostering.undoException"));
     },
     /** A rosterer: say whether someone may do a kind of work. */
     useQualify() {
@@ -1036,3 +1100,12 @@ export function dutyRows(
 
 /** Every hook of this entry. A block takes the ones it calls: `Pick<RosteringHooks, "useWeek">`. */
 export type RosteringHooks = ReturnType<typeof allRosteringHooks>;
+
+// Usual hours (stage 104 step 8, ADR 1389): the week of everyone's hours and one person's, as the
+// tools answer them, and the words the Hours screens say of them.
+export type UsualHours = Out<"x.rostering.usualHours">;
+export type HoursWeek = Out<"x.rostering.hoursWeek">;
+export type HoursPerson = HoursWeek["people"][number];
+export type HoursDay = HoursPerson["days"][number];
+export type HoursException = Out<"x.rostering.addException">;
+export * from "./hours.ts";

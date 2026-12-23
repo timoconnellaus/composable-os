@@ -3,21 +3,29 @@
 import { describe, expect, it } from "vitest";
 import {
   createSessionLog,
+  demoKindOf,
+  demoVideoOf,
   emptyLog,
   exerciseDone,
+  holdAt,
+  holdSeconds,
   type LogAction,
   type LogExercise,
   type LogState,
   logExercisesOf,
   logReducer,
+  nothingRunning,
   notTicked,
   progressOf,
   restAfter,
+  restAt,
+  restLeft,
   retryable,
   type SaveOp,
   saveFor,
   setKey,
   shownValues,
+  stillRunning,
   unsaved,
 } from "../client/logging.ts";
 import type { Session } from "../layout.ts";
@@ -483,5 +491,145 @@ describe("what a screen shows", () => {
     expect(notTickedText(s, (id) => (id === "rec_squat" ? "Back squat" : "Plank"))).toBe(
       "A1 Back squat: sets 2 and 3; B1 Plank: set 2",
     );
+  });
+});
+
+describe("the rest and a timed set keep time while the phone is locked", () => {
+  const start = Date.UTC(2026, 11, 23, 3, 0, 0);
+  const resting = { ...nothingRunning, restUntil: start + 90_000 };
+  const holding = {
+    ...nothingRunning,
+    hold: { item: "B2", exercise: "rec_lsit", setNumber: 2, from: start },
+  };
+
+  it("counts the rest from the time it ends, however long the app was in the background", () => {
+    expect(restLeft(resting, start)).toBe(90);
+    // No tick ran for a minute (the phone was locked): the rest is where it should be.
+    expect(restLeft(resting, start + 60_000)).toBe(30);
+    expect(restAt(resting, start + 60_000)).toBe("counting");
+  });
+
+  it("buzzes for a rest the person watched end, and not for one that ended while locked", () => {
+    expect(restAt(resting, start + 90_000)).toBe("ended");
+    expect(restAt(resting, start + 91_500)).toBe("ended");
+    expect(restAt(resting, start + 5 * 60_000)).toBe("missed");
+    expect(restLeft(resting, start + 5 * 60_000)).toBeNull();
+    expect(restAt(nothingRunning, start)).toBe("none");
+  });
+
+  it("counts a timed set from when it started", () => {
+    expect(holdSeconds(holding, start + 12_400)).toBe(12);
+    expect(holdSeconds(holding, start + 45_000)).toBe(45);
+    expect(holdSeconds(nothingRunning, start)).toBeNull();
+  });
+
+  it("drops a hold walked away from an hour ago, and a rest long over, when opened again", () => {
+    expect(stillRunning(holding, start + 59 * 60_000)).toBe(holding);
+    expect(stillRunning(holding, start + 61 * 60_000)).toEqual(nothingRunning);
+    expect(stillRunning(resting, start + 60_000)).toBe(resting);
+    expect(stillRunning(resting, start + 10 * 60_000)).toEqual(nothingRunning);
+  });
+
+  it("keeps them with the session's log, which outlives the screen", () => {
+    const log = createSessionLog({ send: async () => undefined });
+    let heard = 0;
+    const stop = log.subscribe(() => {
+      heard += 1;
+    });
+    expect(log.getRunning()).toEqual(nothingRunning);
+    log.setRunning(holding);
+    log.setRunning(holding);
+    expect(heard).toBe(1);
+    // The screen is left and opened again: the same log, the hold still under way.
+    stop();
+    expect(log.getRunning().hold).toEqual(holding.hold);
+    expect(holdSeconds(log.getRunning(), start + 30_000)).toBe(30);
+  });
+});
+
+describe("an exercise's demo video", () => {
+  const pike = {
+    id: "rec_pike",
+    name: "Pike compression",
+    video: "https://videos.example/pike.m3u8",
+  };
+  const none = new Set<string>();
+
+  it("gives the app's player the address and the exercise's name", () => {
+    expect(demoVideoOf(pike, none, () => {})).toMatchObject({
+      uri: "https://videos.example/pike.m3u8",
+      title: "Pike compression",
+    });
+    expect(demoVideoOf({ ...pike, name: null }, none, () => {})?.title).toBe("Exercise");
+  });
+
+  it("offers none for an exercise with no video, or an address a phone cannot open", () => {
+    expect(demoVideoOf(undefined, none, () => {})).toBeNull();
+    for (const video of [null, "", "  ", "pike.mp4", "file:///pike.mp4", "javascript:alert(1)"]) {
+      expect(demoVideoOf({ ...pike, video }, none, () => {})).toBeNull();
+    }
+  });
+
+  it("drops a video the player could not load, and only that exercise's", () => {
+    const failed: string[] = [];
+    const demo = demoVideoOf(pike, none, (id) => failed.push(id));
+    demo?.onError();
+    expect(failed).toEqual(["rec_pike"]);
+    expect(demoVideoOf(pike, new Set(failed), () => {})).toBeNull();
+    expect(demoVideoOf({ ...pike, id: "rec_row" }, new Set(failed), () => {})).not.toBeNull();
+  });
+});
+
+describe("a timed set gets ready, runs and stops itself at its length", () => {
+  const T = 1_800_000_000_000;
+  const running = {
+    restUntil: null,
+    hold: { item: "B2", exercise: "rec_lsit", setNumber: 1, from: T + 3000 },
+  };
+
+  it("counts down the seconds to get ready, then runs", () => {
+    expect(holdAt(running, T, 10)).toEqual({ ready: 3, held: 0, over: false });
+    expect(holdAt(running, T + 2100, 10)).toEqual({ ready: 1, held: 0, over: false });
+    expect(holdAt(running, T + 3000, 10)).toEqual({ ready: null, held: 0, over: false });
+    expect(holdAt(running, T + 10_400, 10)).toEqual({ ready: null, held: 7, over: false });
+  });
+
+  it("is over at its length and never counts past it, however late it is read", () => {
+    expect(holdAt(running, T + 13_000, 10)).toEqual({ ready: null, held: 10, over: true });
+    // The phone was locked for ten minutes.
+    expect(holdAt(running, T + 600_000, 10)).toEqual({ ready: null, held: 10, over: true });
+  });
+
+  it("runs until stopped when the set has no length, and is nothing when none is under way", () => {
+    expect(holdAt(running, T + 45_000, 0)).toEqual({ ready: null, held: 42, over: false });
+    expect(holdAt(nothingRunning, T, 10)).toBeNull();
+  });
+});
+
+describe("how a demo video's address is shown", () => {
+  it("opens a YouTube or Vimeo page in the browser", () => {
+    for (const uri of [
+      "https://www.youtube.com/watch?v=abc",
+      "https://youtu.be/abc",
+      "https://m.youtube.com/watch?v=abc",
+      "https://vimeo.com/123",
+      "https://player.vimeo.com/video/123",
+      "HTTPS://YOUTU.BE/abc",
+      "https://someone@youtube.com/watch?v=abc",
+      "https://www.youtube.com:443/watch?v=abc",
+    ]) {
+      expect(demoKindOf(uri)).toBe("page");
+    }
+  });
+
+  it("plays anything else in place", () => {
+    for (const uri of [
+      "https://videos.example/pike.m3u8",
+      "https://cdn.example/pike.mp4?from=youtube.com",
+      "https://notyoutube.com/pike.mp4",
+      "https://videos.example/vimeo.com/pike.mp4",
+    ]) {
+      expect(demoKindOf(uri)).toBe("file");
+    }
   });
 });

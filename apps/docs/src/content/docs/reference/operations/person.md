@@ -261,7 +261,7 @@ Create a person (a contact) with optional names, emails, phones, location, owner
 
 ## person.createWith
 
-Create a new person and one record of an extension object that points at them (its `field`, a relation to person), in one batch: if the record is refused (for example a booking into a full class), the person is not created either. The platform's duplicate check runs first: an email that already belongs to a live person is refused (conflict, rule person_exists, naming them), and possible duplicates (same name, same phone…) are refused (conflict, rule possible_duplicates, listing them) unless allowDuplicates is true because you checked they are different people. Returns both ids.
+Create a new person and one record of an extension object that points at them (its `field`, a relation to person; one that holds many keeps the ids given in values and adds the new person), in one batch: if the record is refused (for example a booking into a full class), the person is not created either. The platform's duplicate check runs first: an email that already belongs to a live person is refused (conflict, rule person_exists, naming them), and possible duplicates (same name, same phone…) are refused (conflict, rule possible_duplicates, listing them) unless allowDuplicates is true because you checked they are different people. Returns both ids.
 
 |  |  |
 | --- | --- |
@@ -495,6 +495,48 @@ Get one person by id, with all emails, phones, tags, social profiles, owner, des
 | `updatedAt` | string | yes |   |   |
 | `deletedAt` | string or null | yes |   |   |
 | `mergedIntoId` | string or null | yes |   |   |
+
+## person.import
+
+Import up to 25 people from an outside source, each with a key the source gives them (their id there). A key seen before updates the fields the source changed; a field someone changed here since the import wrote it is a conflict and the row is left alone. A new key is checked against who is on file: the same email is that person (on_file: the key is recorded, nothing of theirs changes), any other likeness is answered possible_duplicate with ids and nothing is written until the row's sameAs says new or names the one on file. Nobody is merged, invited or sent anything. dryRun says what would happen and writes nothing. A person's door: cos jobs import runs it.
+
+|  |  |
+| --- | --- |
+| Permission | `records:write` |
+| Risk | `bulk-write` |
+| Audiences | `staff` |
+| Actors | `human` |
+| Also | not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `people` | array of object | yes | at least 1, at most 25 |   |
+| `people[].key` | string | yes | min length 1, max length 200 | The record's key in the source |
+| `people[].givenName` | string | yes | min length 1, max length 100 |   |
+| `people[].familyName` | string or null |   |   |   |
+| `people[].emails` | array of string |   | at most 5, default `[]` |   |
+| `people[].phones` | array of string |   | at most 5, default `[]` |   |
+| `people[].description` | string or null |   |   |   |
+| `people[].tags` | array of string |   | at most 20, default `[]` |   |
+| `people[].organisationKey` | string |   | min length 1, max length 200 | The key organisation.import gave the organisation they belong to |
+| `people[].sameAs` | string |   | min length 1, max length 64 | The answer to possible_duplicate: "new" for a new record, or the id of the one on file |
+| `dryRun` | boolean |   | default `false` |   |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `results` | array of object | yes |   |   |
+| `results[].key` | string | yes |   |   |
+| `results[].id` | string or null | yes |   |   |
+| `results[].outcome` | `"created"`, `"updated"`, `"unchanged"`, `"on_file"`, `"possible_duplicate"`, `"conflict"`, `"invalid"` | yes |   |   |
+| `results[].fields` | array of string | yes |   |   |
+| `results[].problems` | array of string | yes |   |   |
+| `results[].matches` | array of object | yes |   |   |
+| `results[].matches[].id` | string | yes |   |   |
+| `results[].matches[].rules` | array of `"same_email"`, `"same_name_organisation"`, `"same_name_email_domain"`, `"same_phone"`, `"same_name_only"`, `"same_domain"`, `"same_name"` | yes |   |   |
 
 ## person.link.add
 

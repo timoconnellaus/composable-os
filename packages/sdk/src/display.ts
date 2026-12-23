@@ -442,3 +442,38 @@ export function formatMinutes(minutes: number | null | undefined): string {
 export function plural(count: number, one: string, many = `${one}s`): string {
   return `${count} ${count === 1 ? one : many}`;
 }
+
+// --- A form's missed fields ---------------------------------------------------------------------------
+
+/** Letters whose names start with a vowel sound: "an ABN", "an SMS", but "a URL". */
+const AN_LETTERS = "AEFHILMNORSX";
+
+/**
+ * What a required field says when it is pressed past empty (screen standard E2, ADR 1317), made
+ * from its label for a form drawn from a schema: "Add a mobile number", "Choose a class". A form
+ * written by hand writes its own words; this is for a field whose label is all the form knows.
+ * `how` is "choose" for a value picked from a set. A label that is a question, or a long one,
+ * is answered and not named: "Answer this question".
+ */
+export function missingWords(label: string, how: "add" | "choose" = "add"): string {
+  const words = label
+    .trim()
+    .replace(/\s+/g, " ")
+    .replace(/[:*]+$/, "")
+    .trim();
+  if (!words) return how === "choose" ? "Choose one" : "Fill this in";
+  if (words.endsWith("?") || words.split(" ").length > 5) return "Answer this question";
+  const first = words.split(" ")[0] ?? "";
+  // An acronym or a name written in capitals keeps them; a label's own capital goes.
+  const shouted = first.length > 1 && first === first.toUpperCase() && /[A-Z]/.test(first);
+  const named = shouted ? words : words.charAt(0).toLowerCase() + words.slice(1);
+  const last = (named.split(" ").at(-1) ?? "").toLowerCase();
+  // More than one of a thing takes no article: "Add notes", "Choose days and times".
+  const many = /[^su]s$/.test(last) && !/(ss|us|is)$/.test(last);
+  const an = shouted
+    ? AN_LETTERS.includes(first.charAt(0))
+    : /^(?:[aeio]|u(?!ni|se|su|til)|hour|honest|heir)/i.test(named) &&
+      !/^(?:one|once|eu)/i.test(named);
+  const verb = how === "choose" ? "Choose" : "Add";
+  return many ? `${verb} ${named}` : `${verb} ${an ? "an" : "a"} ${named}`;
+}

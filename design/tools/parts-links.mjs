@@ -11,7 +11,8 @@
 // fails on: a part with no link; a link to no file or no export; two links that disagree (the
 // library's and a repository file's, or the two files'); a general part whose code is in apps/ (general parts live in packages/ui and
 // blocks/native-base); a variant value no prop value matches (through the link's values map), or a
-// prop value no variant draws; and a component packages/ui or blocks/native-base exports that no
+// prop value no variant draws (unless parts-checks.json lists the prop as the part's `undrawn`,
+// with why); and a component packages/ui or blocks/native-base exports that no
 // part links to and parts-checks.json does not list as code-only.
 import { readdirSync } from "node:fs";
 import { join } from "node:path";
@@ -78,7 +79,9 @@ export function checkLinks() {
       const ref = `${file}#${name}`;
       unknownCodeOnly.delete(ref);
       if (used.has(ref) || codeOnly[ref]) continue;
-      problems.push(`${ref}: no part in the design library links to it`);
+      problems.push(
+        `${ref}: no part in the design library links to it (a new part needs none: list it as codeOnly in design/parts-checks.json with the mock-up it was agreed in, ADR 1770)`,
+      );
     }
   }
   for (const ref of unknownCodeOnly)
@@ -243,6 +246,9 @@ export function checkAxes(part, link, links, c, code, say) {
     // A width prop (breakpoint) pins a part drawn at both widths to one where a screen needs it
     // (gen: pinnable); the design draws by the window's width (as=width), never a variant of it.
     if (axisPlan(part, link, links, name).rule?.as === "width") continue;
+    // A prop added since the library stopped drawing new parts (2026-12-15): parts-checks.json
+    // names it under the part's `undrawn`, with why and where it was agreed.
+    if (typeof link.entry.undrawn?.[name] === "string" && link.entry.undrawn[name]) continue;
     const vals = p.values;
     if (!vals || vals.length < 2) continue;
     const isBool = vals.length === 2 && vals.includes("true") && vals.includes("false");

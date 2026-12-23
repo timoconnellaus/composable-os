@@ -1,0 +1,42 @@
+{
+  "name": "A site with no address",
+  "description": "A new-build lot has no street address: no map button after Start driving, and Getting in says how to find it.",
+  "before": [
+    {
+      "type": "sam@example.com",
+      "into": "Email"
+    },
+    {
+      "click": "Email me a code"
+    },
+    {
+      "type": "482913",
+      "into": "Code"
+    },
+    {
+      "click": "css:[data-name='sign in button']"
+    }
+  ],
+  "steps": [
+    {
+      "click": "css:[data-name='visit 4']",
+      "pause": 3500
+    },
+    {
+      "click": "Start driving",
+      "pause": 2500
+    }
+  ],
+  "video": {
+    "seconds": 10.4,
+    "w": 554,
+    "h": 1080,
+    "recordedAt": "2026-12-23T08:12:44.225Z",
+    "flow": "24a37fdd69db2731d07a3a5dea0c0573d4e19c7a8c6b50661338a06e70886cbb",
+    "files": {
+      "mockups/shared/assets/3100e775e8616cd2.woff2": "3100e775e8616cd2611beecfa23a4263d7037586789b43f035236a2e6fbd4c62",
+      "mockups/shared/css/a58bb3260c40fd39.css": "a58bb3260c40fd3910659a950907bcec57233de59a0cf97d53a42c2d6f02d729",
+      "mockups/trade/crew-app-first-version/the-crew-app.html": "65682dd807c38fd3bafd435a91a10fe063c3a3880709b364c204c00fe94ca48f"
+    }
+  }
+}

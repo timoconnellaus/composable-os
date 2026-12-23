@@ -1,12 +1,12 @@
 // A member's training, for the mobile app (stage 41; its look stage 96 step 10): today's session
 // said large (pressing it opens it, the app's navigation, `onOpen`), the rest of today's, the
 // sessions still to come this week, and the way to their history and progress. The view is
-// generated from the design (training-view.tsx, design/apps/gym.figcraft#105365); this file holds
+// written by hand from the agreed mock-up (training-view.tsx; ADR 1770); this file holds
 // its data: the host's reads (x.programs.today, the member's sessions through the seam, and
 // x.programs.progress), nothing worked out here that the host decides. Sets logged in a session
 // and not saved yet (no connection in the gym) are sent again when the app comes back or goes to
 // the background (`useUnsavedSets`).
-import { addDays, formatDay, plural, todayIn, weekOf } from "@composable-os/client";
+import { addDays, formatDay, plural, weekOf } from "@composable-os/client";
 import type {
   PastSession,
   PlannedSession,
@@ -14,13 +14,23 @@ import type {
   ProgressOut,
   TodayOut,
 } from "@composable-os/pack-programs/client";
-import { useEffect } from "react";
-import { AppState } from "react-native";
+import { type StartNote, sessionNumberLine, startNotes } from "@composable-os/pack-programs/client";
+import { t } from "@composable-os/pack-programs/messages";
+import { useEffect, useState } from "react";
+import { AppState, View } from "react-native";
+import { Button } from "../native-base/button.tsx";
+import { DatePickerField } from "../native-base/date-picker.tsx";
 import { Screen } from "../native-base/screen.tsx";
 import { Text } from "../native-base/text.tsx";
 import { TrainingView, type TrainingViewProps } from "./training-view.tsx";
 
-type Hooks = Pick<ProgramsHooks, "useToday" | "useUnsavedSets" | "usePastSessions" | "useProgress">;
+type Hooks = Pick<
+  ProgramsHooks,
+  "useToday" | "useUnsavedSets" | "usePastSessions" | "useProgress" | "useGymToday"
+> &
+  // With these, a program that waits for a date of the member's asks for it first.
+  Partial<Pick<ProgramsHooks, "useStartsMine" | "useKeyDateSet">>;
+type StartHooks = Pick<ProgramsHooks, "useStartsMine" | "useKeyDateSet">;
 
 /** The view's props from the host's answers. */
 export function trainingProps(
@@ -54,22 +64,70 @@ export function trainingProps(
     .filter((s) => s.date !== null && s.date > day)
     .sort((a, b) => String(a.date).localeCompare(String(b.date)));
   const done = (progress?.assignments ?? []).reduce((sum, a) => sum + a.done, 0);
+  const tally = progress?.tally;
+  // The three exercises done most lately, each with its best: the heaviest, else the longest
+  // hold, else the most reps.
+  const bests = [...(progress?.exercises ?? [])]
+    .sort((a, b) => (b.last ?? "").localeCompare(a.last ?? ""))
+    .flatMap((e) => {
+      const value = e.best.load
+        ? `${e.best.load} kg`
+        : e.best.seconds
+          ? `${e.best.seconds} s`
+          : e.best.reps
+            ? plural(e.best.reps, "rep")
+            : null;
+      return value && e.name ? [{ id: e.id, exerciseName: e.name, value }] : [];
+    })
+    .slice(0, 3);
   return {
     empty: !main && coming.length === 0,
     kicker: main
       ? ["Today", main.week !== null ? `week ${main.week}` : null].filter(Boolean).join(" · ")
       : "",
     sessionName: main?.name ?? "Session",
+    // A named session keeps its number under its name (stage 101): done in order.
     line: main
-      ? [plural(main.exercises.length, "exercise"), main.programTitle].filter(Boolean).join(" · ")
+      ? [sessionNumberLine(main), plural(main.exercises.length, "exercise"), main.programTitle]
+          .filter(Boolean)
+          .join(" · ")
       : "",
     nativeHeroPress: main ? () => onOpen(main) : undefined,
+    tiles: tally
+      ? [
+          {
+            id: "week",
+            value: String(tally.thisWeek),
+            line: t(
+              tally.thisWeek === 1
+                ? "gym.training.sessionThisWeek"
+                : "gym.training.sessionsThisWeek",
+            ),
+          },
+          {
+            id: "row",
+            value: String(tally.weeksInARow),
+            line: t(
+              tally.weeksInARow === 1 ? "gym.training.weekInARow" : "gym.training.weeksInARow",
+            ),
+          },
+          {
+            id: "all",
+            // Counted over the latest sets only: at least this many.
+            value: `${tally.sessions}${tally.capped ? "+" : ""}`,
+            line: t(
+              tally.sessions === 1 ? "gym.training.sessionInAll" : "gym.training.sessionsInAll",
+            ),
+          },
+        ]
+      : [],
+    bests,
     itemRows: sessions
       .filter((s) => s !== main)
       .map((s) => ({
         id: s.id,
         title: s.name ?? "Session",
-        detail: [s.programTitle, s.focus].filter(Boolean).join(" · "),
+        detail: [sessionNumberLine(s), s.programTitle, s.focus].filter(Boolean).join(" · "),
         status: s.state === "done" ? "Done" : s.state === "skipped" ? "Skipped" : "",
         onPress: () => onOpen(s),
       })),
@@ -98,13 +156,50 @@ export function TodayScreen({
   onProgress,
 }: {
   programs: Hooks;
-  /** The member's local date (YYYY-MM-DD). Default the device's. */
+  /** The day shown (YYYY-MM-DD). Default today, the gym's day. */
   date?: string;
   onOpen: (session: { id: string }) => void;
   onHistory?: () => void;
   onProgress?: () => void;
 }) {
-  const day = date ?? todayIn();
+  const gymToday = programs.useGymToday();
+  const day = date ?? gymToday;
+  // No day is shown until the gym's is read: the member's sessions are counted on it.
+  if (!day) return <Loading />;
+  return (
+    <TrainingFor
+      programs={programs}
+      day={day}
+      onOpen={onOpen}
+      onHistory={onHistory}
+      onProgress={onProgress}
+    />
+  );
+}
+
+function Loading() {
+  return (
+    <Screen title="Training">
+      <Text tone="muted" accessibilityRole="progressbar">
+        Loading…
+      </Text>
+    </Screen>
+  );
+}
+
+function TrainingFor({
+  programs,
+  day,
+  onOpen,
+  onHistory,
+  onProgress,
+}: {
+  programs: Hooks;
+  day: string;
+  onOpen: (session: { id: string }) => void;
+  onHistory?: (() => void) | undefined;
+  onProgress?: (() => void) | undefined;
+}) {
   const today = programs.useToday({ date: day });
   const week = programs.usePastSessions({ until: addDays(weekOf(day), 6) });
   const progress = programs.useProgress({});
@@ -113,14 +208,7 @@ export function TodayScreen({
     const sub = AppState.addEventListener("change", () => void flush());
     return () => sub.remove();
   }, [flush]);
-  if (today.isPending)
-    return (
-      <Screen title="Training">
-        <Text tone="muted" accessibilityRole="progressbar">
-          Loading…
-        </Text>
-      </Screen>
-    );
+  if (today.isPending) return <Loading />;
   if (today.error || !today.data)
     return (
       <Screen title="Training">
@@ -133,5 +221,63 @@ export function TodayScreen({
     { day, today: today.data, week: week.data?.sessions, progress: progress.data },
     { onOpen, onHistory, onProgress },
   );
-  return <TrainingView {...props} />;
+  const training = <TrainingView {...props} />;
+  return programs.useStartsMine && programs.useKeyDateSet ? (
+    <AskForDate
+      programs={{ useStartsMine: programs.useStartsMine, useKeyDateSet: programs.useKeyDateSet }}
+    >
+      {training}
+    </AskForDate>
+  ) : (
+    training
+  );
+}
+
+/**
+ * A program that waits for a date of the member's (their competition) asks for it before their
+ * training is shown; "Not now" goes on to it. The host keeps the date and starts the program.
+ */
+function AskForDate({ programs, children }: { programs: StartHooks; children: React.ReactNode }) {
+  const mine = programs.useStartsMine();
+  const keep = programs.useKeyDateSet();
+  const [later, setLater] = useState(false);
+  const [date, setDate] = useState<string | null>(null);
+  const note: StartNote | undefined = mine.data
+    ? startNotes(mine.data).find((n) => n.ask)
+    : undefined;
+  const ask = note?.ask;
+  if (!note || !ask || later) return children;
+  return (
+    <Screen title={t("gym.app.titleTraining")}>
+      <View style={{ gap: 16 }}>
+        <Text>{note.words}</Text>
+        <DatePickerField
+          mode="date"
+          label={ask.label}
+          caption={ask.label}
+          title={ask.label}
+          value={date ?? ask.kept ?? ""}
+          onSave={(value) => setDate(value)}
+        />
+        {keep.error ? (
+          <Text tone="danger" accessibilityRole="alert">
+            {t("gym.programs.starts.notSaved")}
+          </Text>
+        ) : null}
+        <Button
+          label={t("gym.programs.starts.save")}
+          disabled={!date}
+          busy={keep.isPending}
+          onPress={() => {
+            if (date)
+              void keep
+                .mutateAsync({ name: ask.name, date })
+                .then(() => setLater(true))
+                .catch(() => undefined);
+          }}
+        />
+        <Button quiet label={t("gym.programs.starts.later")} onPress={() => setLater(true)} />
+      </View>
+    </Screen>
+  );
 }

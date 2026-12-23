@@ -218,6 +218,41 @@ describe("Settings → Platform (ADR 1430)", () => {
 });
 
 describe("the check refuses", () => {
+  it("a setup screen without its words, or a Get started item that opens nothing the product has", () => {
+    expect(gym.setupScreen?.getStarted.map((i) => i.key)).toEqual(["class", "plan", "members"]);
+    expect(crm.setupScreen).toBeUndefined();
+    expect(fixture.setupScreen).toBeUndefined();
+    const broken = copy(gym);
+    broken.setupScreen = {
+      title: " ",
+      nameLabel: "Gym name",
+      nameMissing: "Enter the gym's name",
+      getStarted: [
+        { key: "class", label: "Add a class", in: "Classes", opens: { list: "bookings.nothing" } },
+        { key: "class", label: "Add a job", in: "Jobs", opens: { list: "jobs.job" } },
+      ],
+    };
+    const found = messages(broken);
+    expect(found).toContain("setupScreen.title: a setup screen's words are words");
+    expect(found).toContain('setupScreen.getStarted.class: pack bookings has no object "nothing"');
+    expect(found).toContain('setupScreen.getStarted.class: item "class" is listed twice');
+    expect(found).toContain(
+      "setupScreen.getStarted.class: names pack jobs, which the product does not list",
+    );
+  });
+
+  it("a glossary with a word for something that is not a term, or a term without both forms", () => {
+    const p = copy(gym);
+    (p as { glossary: unknown }).glossary = {
+      coach: { one: "coach", other: "coaches" },
+      customer: { one: "member", other: "" },
+    };
+    expect(messages(p)).toEqual([
+      'glossary: "coach" is not a term (the terms are business, customer, staffmember, class, session, pass)',
+      'glossary: the term "customer" has no words for other',
+    ]);
+  });
+
   it("a screen that does not exist", () => {
     const p = copy(gym);
     p.menu.places[1]?.holds.push({ screen: "bookings/frontDesk" });
@@ -263,6 +298,17 @@ describe("the check refuses", () => {
     const p = copy(gym);
     p.menu.leaves = [...(p.menu.leaves ?? []), "programs/bank"];
     expect(messages(p)).toEqual(["leaves: programs/bank is both held and left to search"]);
+  });
+
+  it("a page left out that core does not have, that a place holds, or left out twice (ADR 1440)", () => {
+    const p = copy(gym);
+    // @ts-expect-error: not a core page
+    p.menu.without = ["suggestedContacts", "home", "duplicates", "suggestedContacts"];
+    expect(messages(p)).toEqual([
+      'without: core has no page "home"',
+      "without: duplicates is both held and left out",
+      "without: suggestedContacts is left out twice",
+    ]);
   });
 
   it("a role no core or pack role has", () => {
@@ -439,6 +485,7 @@ describe("the product check (stage 81 step 2)", () => {
       // Taking classes' set-up lists away leaves them unplaced, as it should.
       ...[
         "bookings.classtype",
+        "bookings.stream",
         "bookings.room",
         "bookings.staffmember",
         "bookings.closure",
@@ -538,9 +585,17 @@ describe("a release changing a product (stage 81 step 4)", () => {
       setup: (gym.setup ?? []).map((e) => e.key),
       // Its staff theme (ADR 1041 as amended 2026-12-11), which `cos product copy` writes.
       theme: "Gym",
+      // Its own words (stage 78 step 10, ADR 1400), which `cos product copy` writes too.
+      glossary: {
+        business: { one: "gym", other: "gyms" },
+        customer: { one: "member", other: "members" },
+        staffmember: { one: "coach", other: "coaches" },
+      },
       // Build is off for a gym (ADR 1420), which `cos product copy` writes too.
       build: false,
     });
+    // A product with no words of its own carries no glossary.
+    expect(carried.crm).not.toHaveProperty("glossary");
     // A retired pack is carried as the product says it (stage 81 step 4).
     expect(carried.fixture).toMatchObject({ label: "Fixture", retired: ["offers"] });
     expect(JSON.parse(JSON.stringify(carried))).toEqual(carried);
@@ -558,9 +613,10 @@ describe("a product's demo (stage 91 step 6)", () => {
     ]);
     const named = catalog.demos.gym ?? [];
     // Its set-up records; a call (equipment:location-from-place) makes none for a demo to name.
+    // The demo has no pipeline yet (stage 103), so it names none of what Pipelines starts from.
     expect([...named].sort()).toEqual(
       (gym.setup ?? [])
-        .filter((e) => "record" in e)
+        .filter((e) => "record" in e && !e.key.startsWith("pipelines:"))
         .map((e) => e.key)
         .sort(),
     );

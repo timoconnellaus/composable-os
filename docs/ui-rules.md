@@ -5,6 +5,8 @@ website and in its app. They were agreed with the owner on 2026-11-30.
 
 - A finding about a screen cites the rule it breaks ("breaks U13").
 - A PR that adds or changes a screen names the rules it applies.
+- What a mockup is compared with before the owner sees it, and every correction the owner has given
+  on one, is in [`.kim/design-rules`](../.kim/design-rules/rules.md).
 - What a finished screen must have, by kind of screen, is in [screen-standards.md](screen-standards.md).
 - A finding no rule covers adds a rule: a PR to this file, with the owner's agreement. Rules are
   numbered in order and a number is never reused.
@@ -419,9 +421,10 @@ menu; each group in Settings → Your business has the name of the menu item who
 each day-to-day screen that has set-up links to it, and, signed in as each role, the link shows
 only to those allowed to change that set-up.
 
-**Example:** set-up is membership and pass types, class types, rooms, the timetable, booking rules,
-products, ticket types and shift patterns; the day's work is who holds what, today's classes,
-orders and this week's roster. Memberships opens on who holds which membership; membership types
+**Example:** set-up is membership and pass types, class types, areas, booking rules, products and
+ticket types; the day's work is who holds what, today's classes, orders and this week's roster. A
+schedule is changed where it stands: the timetable is changed on the timetable, by those allowed
+(ADR 1330, amended 2026-12-16), and the booking rules stay in Settings. Memberships opens on who holds which membership; membership types
 are in Settings → Your business → Memberships, and the Memberships screen links there for those who
 may change membership types. A membership types form as the Memberships landing page breaks it.
 U25 says where U15's business set-up lives, and the set-up link is U3 within a screen. Adding an
@@ -594,6 +597,12 @@ component workbench is dropped. The PR links the agreed frame and its exported p
 a mockup. A pattern is still agreed running, once, and the owner still passes every built screen
 in a `kim review`, checked against its frame.
 
+**Amended 2026-12-23 (owner, ADR 1770):** FigCraft is out of the flow. The design a screen is built
+from is the mock-up the owner agreed, drawn from the shared parts; no frame is drawn for a new or
+changed screen, and its view is written by hand from the shared parts. The PR links the agreed
+mock-up and shows the built screen beside it. A view still generated from a frame is held to that
+frame until its screen changes.
+
 **Example:** "orders to send" drawn as a queue with each order's picture, buyer, what to pack and
 "Mark sent", agreed, then built. A list that appears because the shipment object exists breaks it.
 
@@ -687,7 +696,8 @@ the fields is the generic screen again.
 
 **Check:** the object's binding fills every required slot and passes `cos ext check`, which prints
 its table of the nine tests (U34). The owner approved it in the workbench (amended 2026-12-08: he
-agrees its FigCraft frame instead, U33; the workbench is dropped). A slot or option is added to a pattern
+agrees its FigCraft frame instead, U33; the workbench is dropped; amended 2026-12-23, ADR 1770:
+he agrees its mock-up, and no frame is drawn). A slot or option is added to a pattern
 only by a dated line in `screen-patterns.md` the owner agreed.
 
 **Example:** faults to fix as a queue binding: the item's name and photo, what is wrong, how bad,

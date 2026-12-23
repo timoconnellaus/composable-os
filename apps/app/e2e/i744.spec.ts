@@ -49,7 +49,7 @@ async function createDeal(page: Page, name: string, value: string) {
   await page.getByRole("button", { name: "New deal" }).first().click();
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel(/^Name( \*)?$/).fill(name);
-  await dialog.getByLabel(/^Value$/).fill(value);
+  await dialog.getByLabel(/^Value( \(optional\))?$/).fill(value);
   await dialog.getByRole("button", { name: "Create deal" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(name);
 }

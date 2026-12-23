@@ -5,7 +5,7 @@
 // to check `ctx.simulation`:
 //
 // - `write`, `recordChange`, `recordHostChange` and `postActivity` are collected or discarded
-//   (pipeline.ts);
+//   (pipeline/dry-run.ts);
 // - the database handle is read-only (`CrmDb.readOnly()`): a statement that is not a read is
 //   refused when it runs, and `pipeline.crm.batch` refuses;
 // - every other runtime on the context (`dryRunHosts` below; `CONTEXT_KEYS` classifies every key
@@ -55,7 +55,7 @@ type Host = Record<string, unknown>;
  * Every key of the handler context, classified. The type checker holds this to `HandlerContext`:
  * adding a key without classifying it here fails to compile, and every key classified `runtime`
  * must have an entry in `RUNTIMES`.
- * - `database`: replaced in a dry run by a read-only handle or a collector (pipeline.ts);
+ * - `database`: replaced in a dry run by a read-only handle or a collector (pipeline/dry-run.ts);
  * - `runtime`: guarded in a dry run (`dryRunHosts`);
  * - `data`: values and read-only lookups that cannot act.
  */
@@ -131,6 +131,8 @@ const CONTEXT_KEYS = {
   personCodes: "data",
   // Outside calls only (stage 29, ADRs 0722 and 0725): never on a staff call a dry run makes.
   intake: "runtime",
+  // The address lookup (ADR 1690): an outside call that can cost money, refused in a dry run.
+  addresses: "runtime",
   callingTool: "data",
   anonymise: "data",
   // Outside calls only (ADR 0940): a code check's wrong-guess count (it writes the database: every method is
@@ -175,6 +177,7 @@ const RUNTIMES = {
   hostMail: { label: "the host's mail", reads: ["signInMailProblem"] },
   widgetCache: { label: "the dashboard cache", reads: ["get"] },
   intake: { label: "the spam check", reads: [] },
+  addresses: { label: "the address lookup", reads: [] },
   guesses: { label: "the wrong-code count", reads: [] },
 } as const satisfies Record<RuntimeKey, { label: string; reads: readonly string[] }>;
 

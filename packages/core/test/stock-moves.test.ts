@@ -198,6 +198,55 @@ function shop(id: string): ExtensionManifest {
             through: "count",
           },
         },
+        // Stock kept in several places (stage 105 step 1): a part nobody sells, the places that
+        // hold it, and a stocktake of one place with a line for each part counted.
+        place: {
+          label: "Place",
+          plural: "Places",
+          titleField: "name",
+          fields: { name: { type: "text", label: "Name", required: true } },
+        },
+        part: {
+          label: "Part",
+          plural: "Parts",
+          titleField: "name",
+          fields: { name: { type: "text", label: "Name", required: true } },
+          stock: { places: `${id}.place` },
+        },
+        stocktake: {
+          label: "Stocktake",
+          plural: "Stocktakes",
+          titleField: "name",
+          fields: {
+            name: { type: "text", label: "Name" },
+            place: { type: "relation", label: "Place", to: `${id}.place` },
+            state: select("counting", "finished"),
+          },
+          states: {
+            field: "state",
+            initial: "counting",
+            moves: [{ from: "counting", to: "finished", by: ["host"], tools: ["applyCount"] }],
+          },
+        },
+        partcount: {
+          label: "Part count",
+          plural: "Part counts",
+          titleField: "name",
+          fields: {
+            name: { type: "text", label: "Name" },
+            stocktake: { type: "relation", label: "Stocktake", to: `${id}.stocktake` },
+            part: { type: "relation", label: "Part", to: `${id}.part` },
+            counted: { type: "number", label: "Counted" },
+          },
+          stockMoves: {
+            move: "set",
+            on: "part",
+            quantity: "counted",
+            when: "finished",
+            through: "stocktake",
+            place: "place",
+          },
+        },
       },
     }),
   );
@@ -274,6 +323,7 @@ const TOOL_OF: Record<string, string> = {
   [RECEIPT]: "receive",
   [WRITEOFF]: "writeOff",
   [COUNT]: "applyCount",
+  [`${ext}.stocktake`]: "applyCount",
 };
 
 /** A call made from inside the pack's tool, run for a person who holds its permission. */
@@ -368,6 +418,199 @@ async function countOf(lines: { variant: string; counted: number }[]): Promise<s
   return count;
 }
 
+// --- Stock kept in several places (stage 105 step 1) -------------------------------------------
+
+const PLACE = `${ext}.place`;
+const PART = `${ext}.part`;
+const STOCKTAKE = `${ext}.stocktake`;
+const PARTCOUNT = `${ext}.partcount`;
+
+describe("stock kept in several places", () => {
+  type Levels = { onHand: number; places?: { place: string; onHand: number }[] };
+  const partStock = (id: string) => run<Levels>("stock.get", { object: PART, id }, context(admin));
+  const opening = (id: string, place: string | undefined, quantity: number, object = PART) =>
+    run("stock.opening", { object, id, quantity, ...(place ? { place } : {}) }, context(admin));
+  const adjust = (id: string, place: string, quantity: number) =>
+    run("stock.adjust", { object: PART, id, place, quantity, reason: "Fixture" }, context(admin));
+  const ledger = async (id: string, place?: string) =>
+    (
+      await run<{ items: Movement[] }>(
+        "stock.movements",
+        { object: PART, id, ...(place ? { place } : {}) },
+        context(admin),
+      )
+    ).items;
+
+  it("opening stock is recorded at each place, and each place holds its own number", async () => {
+    const [warehouse, van] = [
+      await create(PLACE, { name: unique("Warehouse") }),
+      await create(PLACE, { name: unique("Van") }),
+    ];
+    const part = await create(PART, { name: unique("Flexi hose") });
+    await opening(part, warehouse, 10);
+    await opening(part, van, 6);
+    const stock = await partStock(part);
+    expect(stock.onHand).toBe(16);
+    expect([...(stock.places ?? [])].sort((a, b) => b.onHand - a.onHand)).toEqual([
+      { place: warehouse, onHand: 10 },
+      { place: van, onHand: 6 },
+    ]);
+    // Once at each place.
+    expect(await refusal(opening(part, van, 1))).toMatchObject({
+      code: "conflict",
+      details: { rule: "stock", reason: "opening_exists" },
+    });
+    expect((await ledger(part, van)).map((m) => [m.kind, m.quantity, m.place])).toEqual([
+      ["opening", 6, van],
+    ]);
+    // What one place holds, across the parts: only what it holds any of.
+    const other = await create(PART, { name: unique("Basin mixer") });
+    await opening(other, warehouse, 3);
+    const held = (place: string, ids?: string[]) =>
+      run<{ items: { id: string; onHand: number }[]; nextCursor: string | null }>(
+        "stock.levels",
+        { object: PART, place, ...(ids ? { ids } : {}) },
+        context(admin),
+      );
+    expect((await held(van, [part, other])).items).toEqual([{ id: part, onHand: 6 }]);
+    expect(
+      (await held(warehouse, [part, other])).items.sort((a, b) => b.onHand - a.onHand),
+    ).toEqual([
+      { id: part, onHand: 10 },
+      { id: other, onHand: 3 },
+    ]);
+    expect(await refusal(held("rec_nowhere"))).toMatchObject({ code: "not_found" });
+  });
+
+  it("a movement names a real place where there are several, and none where there is one", async () => {
+    const van = await create(PLACE, { name: unique("Van") });
+    const part = await create(PART, { name: unique("PTFE tape") });
+    expect(await refusal(opening(part, undefined, 3))).toMatchObject({
+      code: "invalid_input",
+      details: { rule: "stock", field: "place" },
+    });
+    expect(await refusal(opening(part, "rec_nowhere", 3))).toMatchObject({ code: "not_found" });
+    // A record that is not a place is no place.
+    expect(await refusal(opening(part, part, 3))).toMatchObject({ code: "not_found" });
+    const variant = await variantWith(2);
+    expect(
+      await refusal(
+        run(
+          "stock.adjust",
+          { object: VARIANT, id: variant, place: van, quantity: 1, reason: "Fixture" },
+          context(admin),
+        ),
+      ),
+    ).toMatchObject({ code: "invalid_input", details: { rule: "stock", field: "place" } });
+  });
+
+  it("a correction held to the number its caller saw is refused once that number has changed", async () => {
+    const van = await create(PLACE, { name: unique("Van") });
+    const part = await create(PART, { name: unique("Cable ties") });
+    const held = (quantity: number, expected: number) =>
+      run(
+        "stock.adjust",
+        { object: PART, id: part, place: van, quantity, reason: "Fixture", expected },
+        context(admin),
+      );
+    // Opening stock typed over a place that looked empty and no longer is.
+    await adjust(part, van, 3);
+    expect(
+      await refusal(
+        run(
+          "stock.opening",
+          { object: PART, id: part, place: van, quantity: 10, expected: 0 },
+          context(admin),
+        ),
+      ),
+    ).toMatchObject({
+      code: "conflict",
+      details: { rule: "stock", reason: "stock_changed", onHand: 3, expected: 0 },
+    });
+    await run(
+      "stock.opening",
+      { object: PART, id: part, place: van, quantity: 7, expected: 3 },
+      context(admin),
+    );
+    // The screen showed 10; two were used; 12 typed over the 10 does not become 10.
+    await adjust(part, van, -2);
+    expect(await refusal(held(2, 10))).toMatchObject({
+      code: "conflict",
+      details: { rule: "stock", reason: "stock_changed", onHand: 8, expected: 10 },
+    });
+    expect((await partStock(part)).places).toEqual([{ place: van, onHand: 8 }]);
+    await held(4, 8);
+    expect((await partStock(part)).places).toEqual([{ place: van, onHand: 12 }]);
+  });
+
+  it("a place cannot give more than it holds, whatever the others hold", async () => {
+    const [warehouse, van] = [
+      await create(PLACE, { name: unique("Warehouse") }),
+      await create(PLACE, { name: unique("Van") }),
+    ];
+    const part = await create(PART, { name: unique("Tap washers") });
+    await opening(part, warehouse, 10);
+    await opening(part, van, 2);
+    expect(await refusal(adjust(part, van, -3))).toMatchObject({
+      code: "invalid_input",
+      details: { rule: "stock", reason: "place_short", onHand: 2, quantity: -3 },
+    });
+    await adjust(part, van, -2);
+    expect((await partStock(part)).places).toEqual([{ place: warehouse, onHand: 10 }]);
+  });
+
+  it("a stocktake finished sets its place to what was counted and leaves every other place", async () => {
+    const [warehouse, van] = [
+      await create(PLACE, { name: unique("Warehouse") }),
+      await create(PLACE, { name: unique("Van") }),
+    ];
+    const [tape, trap, valve] = [
+      await create(PART, { name: unique("PTFE tape") }),
+      await create(PART, { name: unique("PVC trap") }),
+      await create(PART, { name: unique("Cistern valve") }),
+    ];
+    await opening(tape, warehouse, 10);
+    await opening(tape, van, 6);
+    await opening(valve, van, 2);
+    const stocktake = await create(STOCKTAKE, { name: unique("Van stocktake"), place: van });
+    // One short, one found where none was recorded, one as recorded.
+    await create(PARTCOUNT, { stocktake, part: tape, counted: 5 });
+    await create(PARTCOUNT, { stocktake, part: trap, counted: 1 });
+    await create(PARTCOUNT, { stocktake, part: valve, counted: 2 });
+    await moveIn(STOCKTAKE, stocktake, "finished");
+
+    const byPlace = async (part: string) =>
+      Object.fromEntries(((await partStock(part)).places ?? []).map((l) => [l.place, l.onHand]));
+    expect(await byPlace(tape)).toEqual({ [warehouse]: 10, [van]: 5 });
+    expect(await byPlace(trap)).toEqual({ [van]: 1 });
+    expect(await byPlace(valve)).toEqual({ [van]: 2 });
+    expect((await partStock(tape)).onHand).toBe(15);
+    expect((await partStock(trap)).onHand).toBe(1);
+    // A counted row for each part that differs, at the place counted; none for the one as recorded.
+    expect((await ledger(tape))[0]).toMatchObject({
+      kind: "counted",
+      quantity: -1,
+      place: van,
+      sourceType: PARTCOUNT,
+    });
+    expect((await ledger(trap)).map((m) => [m.kind, m.quantity, m.place])).toEqual([
+      ["counted", 1, van],
+    ]);
+    expect((await ledger(valve)).map((m) => m.kind)).toEqual(["opening"]);
+  });
+
+  it("a stocktake with no place moves nothing", async () => {
+    const part = await create(PART, { name: unique("Mini cock") });
+    const stocktake = await create(STOCKTAKE, { name: unique("No place") });
+    await create(PARTCOUNT, { stocktake, part, counted: 4 });
+    expect(await refusal(moveIn(STOCKTAKE, stocktake, "finished"))).toMatchObject({
+      code: "invalid_input",
+      details: { rule: "stock_moves" },
+    });
+    expect((await partStock(part)).onHand).toBe(0);
+  });
+});
+
 // --- The declaration --------------------------------------------------------------------------
 
 describe("the stockMoves declaration", () => {
@@ -383,6 +626,44 @@ describe("the stockMoves declaration", () => {
 
   it("accepts the fixture", () => {
     expect(issuesOf(() => {})).toEqual([]);
+  });
+
+  it("a move of stock kept in several places names the place, and no other move does", () => {
+    expect(
+      issuesOf((m) => {
+        delete (object(m, "partcount").stockMoves as Record<string, unknown>).place;
+      }),
+    ).toEqual([
+      "objects.partcount.stockMoves.place: decl.part is kept in several places: name the field that says which (place)",
+    ]);
+    expect(
+      issuesOf((m) => {
+        (object(m, "countline").stockMoves as Record<string, unknown>).place = "name";
+      }),
+    ).toEqual([
+      "objects.countline.stockMoves.place: Only stock kept in several places is moved at a place",
+    ]);
+    expect(
+      issuesOf((m) => {
+        (object(m, "partcount").stockMoves as Record<string, unknown>).place = "name";
+      }),
+    ).toEqual([
+      'objects.partcount.stockMoves.place: "name" must be a relation field (one record) of stocktake to decl.place',
+    ]);
+    expect(
+      issuesOf((m) => {
+        (object(m, "part").stock as Record<string, unknown>).places = "decl.nowhere";
+      }),
+    ).toContain(
+      'objects.part.stock.places: "decl.nowhere" must be another object of this extension (decl.<object>): its records are the places',
+    );
+    expect(
+      issuesOf((m) => {
+        (object(m, "variant").stock as Record<string, unknown>).places = "decl.place";
+      }),
+    ).toContain(
+      "objects.variant.stock.places: A thing sold on an order is kept in one place: selling from a named place is not built",
+    );
   });
 
   it("refuses a target without stock, a quantity that is not a number, and a cost on a removal", () => {
@@ -427,9 +708,10 @@ describe("the stockMoves declaration", () => {
     expect(
       issuesOf((m) => {
         (object(m, "variant").stock as Record<string, unknown>).notify = "decl:nobody";
-        objects(m).part = {
-          label: "Part",
-          plural: "Parts",
+        // Not the fixture's own part, which a stocktake moves.
+        objects(m).spare = {
+          label: "Spare",
+          plural: "Spares",
           titleField: "name",
           fields: { name: { type: "text", label: "Name" } },
           stock: {},
@@ -438,7 +720,7 @@ describe("the stockMoves declaration", () => {
     ).toEqual(
       expect.arrayContaining([
         'objects.variant.stock.notify: "decl:nobody" is not the permission of any of this extension\'s tools (tools.<name>.permission)',
-        "objects.part.stock: part has stock but is neither sellable goods nor moved by a stockMoves of this extension",
+        "objects.spare.stock: spare has stock but is neither sellable goods nor moved by a stockMoves of this extension",
       ]),
     );
   });

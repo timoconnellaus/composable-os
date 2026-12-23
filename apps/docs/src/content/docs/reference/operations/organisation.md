@@ -226,6 +226,44 @@ Get one organisation by id, with all domains, addresses, tags, parent, owner and
 | `deletedAt` | string or null | yes |   |   |
 | `mergedIntoId` | string or null | yes |   |   |
 
+## organisation.import
+
+Import up to 25 organisations from an outside source, each with a key the source gives it. A key seen before updates the fields the source changed; a field someone changed here since the import wrote it is a conflict and the row is left alone. A new key is checked against what is on file: a likeness (the same name) is answered possible_duplicate with ids and nothing is written until the row's sameAs says new or names the one on file (on_file: the key is recorded, nothing of it changes). Nothing is merged. dryRun says what would happen and writes nothing. A person's door: cos jobs import runs it.
+
+|  |  |
+| --- | --- |
+| Permission | `records:write` |
+| Risk | `bulk-write` |
+| Audiences | `staff` |
+| Actors | `human` |
+| Also | not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `organisations` | array of object | yes | at least 1, at most 25 |   |
+| `organisations[].key` | string | yes | min length 1, max length 200 | The record's key in the source |
+| `organisations[].name` | string | yes | min length 1, max length 200 |   |
+| `organisations[].description` | string or null |   |   |   |
+| `organisations[].tags` | array of string |   | at most 20, default `[]` |   |
+| `organisations[].sameAs` | string |   | min length 1, max length 64 | The answer to possible_duplicate: "new" for a new record, or the id of the one on file |
+| `dryRun` | boolean |   | default `false` |   |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `results` | array of object | yes |   |   |
+| `results[].key` | string | yes |   |   |
+| `results[].id` | string or null | yes |   |   |
+| `results[].outcome` | `"created"`, `"updated"`, `"unchanged"`, `"on_file"`, `"possible_duplicate"`, `"conflict"`, `"invalid"` | yes |   |   |
+| `results[].fields` | array of string | yes |   |   |
+| `results[].problems` | array of string | yes |   |   |
+| `results[].matches` | array of object | yes |   |   |
+| `results[].matches[].id` | string | yes |   |   |
+| `results[].matches[].rules` | array of `"same_email"`, `"same_name_organisation"`, `"same_name_email_domain"`, `"same_phone"`, `"same_name_only"`, `"same_domain"`, `"same_name"` | yes |   |   |
+
 ## organisation.list
 
 List live organisations, one page at a time. Filter with structured filter JSON over organisation fields (e.g. { and: [{ field: 'domains', op: 'eq', value: 'acme.com' }, { field: 'industry', op: 'contains', value: 'software' }] }); 'domains' and 'tags' match any value. Sort by a sortable field (default name). Pass nextCursor back as cursor for the next page. Use fields to return only some columns. Read-only.

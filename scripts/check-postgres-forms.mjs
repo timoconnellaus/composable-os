@@ -338,6 +338,11 @@ export const AREAS = {
   foundation: {
     files: [
       "pipeline.ts",
+      "pipeline/audit.ts",
+      "pipeline/batch.ts",
+      "pipeline/context.ts",
+      "pipeline/dry-run.ts",
+      "pipeline/outside.ts",
       "errors.ts",
       "operation.ts",
       "invoke.ts",

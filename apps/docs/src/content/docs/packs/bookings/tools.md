@@ -37,6 +37,11 @@ The gym's timetable: its scheduled classes between two times (default: the next 
 | `classes[].id` | string | yes |   |   |
 | `classes[].title` | string or null | yes |   | The class's name (its class type's, unless renamed) |
 | `classes[].classType` | string or null | yes |   |   |
+| `classes[].stream` | object or null | yes |   | The stream the class's class type is in; null when it is in none |
+| `classes[].stream.id` | string | yes |   |   |
+| `classes[].stream.name` | string or null | yes |   |   |
+| `classes[].stream.colour` | string or null | yes |   | The stream's colour, by its key (teal, orange) |
+| `classes[].stream.icon` | string or null | yes |   | The stream's icon, by its key (dumbbell, flame) |
 | `classes[].startsAt` | string or null | yes |   | When it starts (ISO 8601, UTC) |
 | `classes[].endsAt` | string or null | yes |   |   |
 | `classes[].timeZone` | string or null | yes |   | The class's IANA time zone: show its times in this zone. |
@@ -77,6 +82,11 @@ One scheduled class of the timetable: its name, class type, start and end in its
 | `class.id` | string | yes |   |   |
 | `class.title` | string or null | yes |   | The class's name (its class type's, unless renamed) |
 | `class.classType` | string or null | yes |   |   |
+| `class.stream` | object or null | yes |   | The stream the class's class type is in; null when it is in none |
+| `class.stream.id` | string | yes |   |   |
+| `class.stream.name` | string or null | yes |   |   |
+| `class.stream.colour` | string or null | yes |   | The stream's colour, by its key (teal, orange) |
+| `class.stream.icon` | string or null | yes |   | The stream's icon, by its key (dumbbell, flame) |
 | `class.startsAt` | string or null | yes |   | When it starts (ISO 8601, UTC) |
 | `class.endsAt` | string or null | yes |   |   |
 | `class.timeZone` | string or null | yes |   | The class's IANA time zone: show its times in this zone. |
@@ -93,6 +103,191 @@ One scheduled class of the timetable: its name, class type, start and end in its
 | `class.waitlist.waiting` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 | How many wait for a place (never who) |
 | `class.waitlist.closesAt` | string or null | yes |   | When the waitlist stops moving people in (ISO 8601); null when not known |
 | `class.cancelBy` | string or null | yes |   | Until when a place booked now may be cancelled in time, giving the class back (ISO 8601, as the host works it out); null when not known. Later a cancel is late. |
+
+### streams
+
+Staff's set-up view of classes: every stream in its order with its colour and icon and the classes (class types) in it, each with the weekly times it is on (days, start, minutes, room, class capacity); then the classes in no stream; and the rooms a new class can be put in. A class whose stream was deleted is among those in no stream. A weekly time whose last date has passed is left out. Read-only.
+
+|  |  |
+| --- | --- |
+| Risk | `read` |
+| Audiences | `staff` |
+| Permission | `bookings:timetable` |
+
+#### Input
+
+No fields.
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `streams` | array of object | yes |   |   |
+| `streams[].id` | string | yes |   |   |
+| `streams[].name` | string or null | yes |   |   |
+| `streams[].colour` | string or null | yes |   |   |
+| `streams[].icon` | string or null | yes |   |   |
+| `streams[].classes` | array of object | yes |   |   |
+| `streams[].classes[].id` | string | yes |   | The class type |
+| `streams[].classes[].name` | string or null | yes |   |   |
+| `streams[].classes[].times` | array of object | yes |   | Its weekly classes that are still on, earliest first |
+| `streams[].classes[].times[].id` | string | yes |   | The weekly class (series) this time is |
+| `streams[].classes[].times[].weekdays` | array of string | yes |   | The days it is on: mon to sun |
+| `streams[].classes[].times[].time` | string or null | yes |   | When it starts, HH:MM in its own zone |
+| `streams[].classes[].times[].length` | number or null | yes |   | In minutes |
+| `streams[].classes[].times[].room` | string or null | yes |   | Where it is on, by name |
+| `streams[].classes[].times[].roomId` | string or null | yes |   | Where it is on (the room) |
+| `streams[].classes[].times[].places` | number or null | yes |   | Its class capacity |
+| `streams[].classes[].times[].until` | string or null | yes |   | The last date it is on, when it is ending |
+| `unstreamed` | array of object | yes |   | The classes in no stream |
+| `unstreamed[].id` | string | yes |   | The class type |
+| `unstreamed[].name` | string or null | yes |   |   |
+| `unstreamed[].times` | array of object | yes |   | Its weekly classes that are still on, earliest first |
+| `unstreamed[].times[].id` | string | yes |   | The weekly class (series) this time is |
+| `unstreamed[].times[].weekdays` | array of string | yes |   | The days it is on: mon to sun |
+| `unstreamed[].times[].time` | string or null | yes |   | When it starts, HH:MM in its own zone |
+| `unstreamed[].times[].length` | number or null | yes |   | In minutes |
+| `unstreamed[].times[].room` | string or null | yes |   | Where it is on, by name |
+| `unstreamed[].times[].roomId` | string or null | yes |   | Where it is on (the room) |
+| `unstreamed[].times[].places` | number or null | yes |   | Its class capacity |
+| `unstreamed[].times[].until` | string or null | yes |   | The last date it is on, when it is ending |
+| `rooms` | array of object | yes |   |   |
+| `rooms[].id` | string | yes |   |   |
+| `rooms[].name` | string or null | yes |   |   |
+
+### classAdd
+
+Add a class to the timetable: makes the class (a class type of this name, in the stream given, or in none) and one weekly class for each time, each time with its own days, start and minutes; all the times or none. The host then makes its dated classes ahead. Refused, with nothing made, when a class of that name is already on (name_taken) or when two of the times are the same day and start (same_time). No coach is set here: each dated class gets its coach on the timetable.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff` |
+| Permission | `bookings:timetable` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `name` | string | yes | min length 1, max length 80 | The class's name: Ring skills |
+| `streamId` | string |   | min length 1, max length 64 | The stream it is added in |
+| `times` | array of object | yes | at least 1, at most 14 | One for each time of day it is on, with the days of that time |
+| `times[].weekdays` | array of `"mon"`, `"tue"`, `"wed"`, `"thu"`, `"fri"`, `"sat"`, `"sun"` | yes | at least 1 |   |
+| `times[].time` | string | yes | pattern `^([01]\d\|2[0-3]):[0-5]\d$` | When it starts, HH:MM local time |
+| `times[].length` | integer | yes | ≥ 5, ≤ 1440 | In minutes |
+| `roomId` | string |   | min length 1, max length 64 | Where it is on |
+| `places` | integer | yes | ≥ 0, ≤ 10000 | Its class capacity |
+| `firstDate` | string | yes | pattern `^\d{4}-\d{2}-\d{2}$` | The local date it is first on, YYYY-MM-DD |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `result` | `"added"` | yes |   |   |
+| `classTypeId` | string | yes |   |   |
+| `seriesIds` | array of string | yes |   |   |
+
+### classMove
+
+Move a scheduled class that has not started to another day or time, or make it longer or shorter: this one class (every false), or its weekly class from this date on (every true: that weekday's class every week takes the new day, start and minutes, and each week's class keeps its bookings; when the weekly class is on other days too and the time or minutes change, this weekday becomes a weekly class of its own and its classes from the date go with it, bookings kept). When people are booked or waiting, nothing is changed and the answer is confirm with how many classes and bookings move and are cancelled: call again with confirm set to that number of classes. They are then emailed the new time, or that the class is cancelled. A person's act: called by anyone else it waits for a person to approve it. Refused for a class that is not scheduled or has started (not_scheduled, started), and for every on a class that is not weekly (not_weekly).
+
+|  |  |
+| --- | --- |
+| Risk | `destructive` |
+| Audiences | `staff` |
+| Permission | `bookings:timetable` |
+| Approval | a person approves anyone else's call (`personApproves`) |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `classId` | string | yes | min length 1, max length 64 |   |
+| `date` | string | yes | pattern `^\d{4}-\d{2}-\d{2}$` | The local date it moves to, YYYY-MM-DD, in the class's own zone |
+| `time` | string | yes | pattern `^([01]\d\|2[0-3]):[0-5]\d$` | When it starts, HH:MM local time |
+| `length` | integer | yes | ≥ 5, ≤ 1440 | In minutes |
+| `every` | boolean | yes |   | Every week from this class's date on, not this class alone |
+| `confirm` | integer |   | ≥ 1, ≤ 9007199254740991 | How many booked classes move or are cancelled, as the confirm answer said |
+
+#### Output
+
+No fields.
+
+### classTimes
+
+Change when a class is on, from a date: give every weekly time it is to have from then (each with its days, start and minutes; one it has now by its id, a new one without). A time left out ends the day before the date; a time changed moves its classes from the date, a day swapped for another moves each week's class to the new day with its bookings, and days taken off one time and given as a new time of their own take their classes and bookings to it; earlier classes stay as they were. roomId and places, when given, are set on every time. When classes with people booked or waiting would move or be cancelled, nothing is changed and the answer is confirm with how many classes and bookings move and how many are cancelled: call again with confirm set to that total of classes. The people booked are then emailed the new time, or that their class is cancelled, as when one class is changed. A person's act: called by anyone else it waits for a person to approve it. Refused when two times share a day and start (same_time) or a time is not this class's (not_found).
+
+|  |  |
+| --- | --- |
+| Risk | `destructive` |
+| Audiences | `staff` |
+| Permission | `bookings:timetable` |
+| Approval | a person approves anyone else's call (`personApproves`) |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `classTypeId` | string | yes | min length 1, max length 64 | The class |
+| `from` | string | yes | pattern `^\d{4}-\d{2}-\d{2}$` | The local date the change applies from, YYYY-MM-DD |
+| `times` | array of object | yes | at most 14 | Every time it is on from the date; none ends the class |
+| `times[].id` | string |   | min length 1, max length 64 | The weekly class it is now |
+| `times[].weekdays` | array of `"mon"`, `"tue"`, `"wed"`, `"thu"`, `"fri"`, `"sat"`, `"sun"` | yes | at least 1 |   |
+| `times[].time` | string | yes | pattern `^([01]\d\|2[0-3]):[0-5]\d$` | When it starts, HH:MM local time |
+| `times[].length` | integer | yes | ≥ 5, ≤ 1440 | In minutes |
+| `roomId` | string or null |   |   | Where it is on; null: nowhere |
+| `places` | integer |   | ≥ 0, ≤ 10000 | Its class capacity |
+| `confirm` | integer |   | ≥ 1, ≤ 9007199254740991 | How many booked classes move or are cancelled, as the confirm answer said |
+
+#### Output
+
+No fields.
+
+### closeGym
+
+Close the gym for a day or a run of days (a holiday): no class is held or made on them, and every class already on them is cancelled. When classes with people booked or waiting would be cancelled, nothing is changed and the answer is confirm with how many classes and bookings: call again with confirm set to that number of classes. The people booked are then emailed that their class is cancelled, as when one class is cancelled. A person's act: called by anyone else it waits for a person to approve it. Refused when until is before from (dates) or the last day has passed (past).
+
+|  |  |
+| --- | --- |
+| Risk | `destructive` |
+| Audiences | `staff` |
+| Permission | `bookings:timetable` |
+| Approval | a person approves anyone else's call (`personApproves`) |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `from` | string | yes | pattern `^\d{4}-\d{2}-\d{2}$` | The first day closed, YYYY-MM-DD |
+| `until` | string | yes | pattern `^\d{4}-\d{2}-\d{2}$` | The last day closed, YYYY-MM-DD; the same as from for one day |
+| `reason` | string |   | max length 120 | Why, as staff read it |
+| `today` | string | yes | pattern `^\d{4}-\d{2}-\d{2}$` | Today's local date, YYYY-MM-DD |
+| `confirm` | integer |   | ≥ 1, ≤ 9007199254740991 | The classes count a confirm answered |
+
+#### Output
+
+No fields.
+
+### openGym
+
+Open the gym again on days it was closed: the closure is removed, and the weekly classes of its days that were never made are made by the next run. A class the closure cancelled stays cancelled. A person's act: called by anyone else it waits for a person to approve it. Refused when the closure is not found (not_found).
+
+|  |  |
+| --- | --- |
+| Risk | `destructive` |
+| Audiences | `staff` |
+| Permission | `bookings:timetable` |
+| Approval | a person approves anyone else's call (`personApproves`) |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `closureId` | string | yes | min length 1, max length 64 | The closure |
+
+#### Output
+
+No fields.
 
 ### book
 
@@ -180,7 +375,7 @@ No fields.
 
 ### mine
 
-The signed-in member's own bookings, soonest class first: each with its state (booked, waiting, cancelled, cancelled late…), for one waiting its place on the waitlist, the membership or pass it spent from, and its class (name, start and end in its own time zone, coach, room, whether it still runs), when it was booked and, while cancelling is in time, until when (cancelBy; later a cancel is late). With personId, a child's the gym linked to them instead (see family). Only their own and their children's bookings exist here. Read-only.
+The signed-in member's own bookings, soonest class first: each with its state (booked, waiting, cancelled, cancelled late…), for one waiting its place on the waitlist, the membership or pass it spent from, and its class (name, start and end in its own time zone, coach, room, the stream it is in, whether it still runs), when it was booked and, while cancelling is in time, until when (cancelBy; later a cancel is late). With personId, a child's the gym linked to them instead (see family). Only their own and their children's bookings exist here. Read-only.
 
 |  |  |
 | --- | --- |
@@ -217,6 +412,11 @@ The signed-in member's own bookings, soonest class first: each with its state (b
 | `bookings[].classState` | string or null | yes |   | scheduled, cancelled or done |
 | `bookings[].staffMember` | string or null | yes |   |   |
 | `bookings[].room` | string or null | yes |   |   |
+| `bookings[].stream` | object or null | yes |   | The stream the class's class type is in; null when it is in none |
+| `bookings[].stream.id` | string | yes |   |   |
+| `bookings[].stream.name` | string or null | yes |   |   |
+| `bookings[].stream.colour` | string or null | yes |   | The stream's colour, by its key (teal, orange) |
+| `bookings[].stream.icon` | string or null | yes |   | The stream's icon, by its key (dumbbell, flame) |
 
 ### findPeople
 
@@ -345,10 +545,16 @@ Staff's day view: every class on one local date (scheduled, cancelled or done), 
 | `classes[].classType` | object or null | yes |   |   |
 | `classes[].classType.id` | string | yes |   |   |
 | `classes[].classType.name` | string or null | yes |   |   |
+| `classes[].stream` | object or null | yes |   | The stream the class's class type is in; null when it is in none |
+| `classes[].stream.id` | string | yes |   |   |
+| `classes[].stream.name` | string or null | yes |   |   |
+| `classes[].stream.colour` | string or null | yes |   | The stream's colour, by its key (teal, orange) |
+| `classes[].stream.icon` | string or null | yes |   | The stream's icon, by its key (dumbbell, flame) |
 | `classes[].startsAt` | string or null | yes |   |   |
 | `classes[].endsAt` | string or null | yes |   |   |
 | `classes[].timeZone` | string or null | yes |   | The class's IANA time zone: show its times in this zone. |
 | `classes[].staffMember` | string or null | yes |   |   |
+| `classes[].staffMemberId` | string or null | yes |   | The coach's record; null when it has no coach |
 | `classes[].room` | string or null | yes |   |   |
 | `classes[].places` | number or null | yes |   |   |
 | `classes[].booked` | number | yes |   | Places taken |
@@ -356,6 +562,12 @@ Staff's day view: every class on one local date (scheduled, cancelled or done), 
 | `classes[].available` | number or null | yes |   |   |
 | `classes[].state` | string or null | yes |   |   |
 | `classes[].staffOnly` | boolean | yes |   | Its class type is booked by staff only |
+| `classes[].weekly` | boolean | yes |   | Made by a weekly class: it can be moved for every week |
+| `closed` | object or null | yes |   | The closure the date is in, when the gym is closed that day |
+| `closed.id` | string | yes |   | The closure |
+| `closed.reason` | string or null | yes |   |   |
+| `closed.from` | string | yes |   |   |
+| `closed.until` | string | yes |   |   |
 
 ### classList
 
@@ -383,10 +595,16 @@ A class's list for staff and coaches: the class (as on the day view) and every b
 | `class.classType` | object or null | yes |   |   |
 | `class.classType.id` | string | yes |   |   |
 | `class.classType.name` | string or null | yes |   |   |
+| `class.stream` | object or null | yes |   | The stream the class's class type is in; null when it is in none |
+| `class.stream.id` | string | yes |   |   |
+| `class.stream.name` | string or null | yes |   |   |
+| `class.stream.colour` | string or null | yes |   | The stream's colour, by its key (teal, orange) |
+| `class.stream.icon` | string or null | yes |   | The stream's icon, by its key (dumbbell, flame) |
 | `class.startsAt` | string or null | yes |   |   |
 | `class.endsAt` | string or null | yes |   |   |
 | `class.timeZone` | string or null | yes |   | The class's IANA time zone: show its times in this zone. |
 | `class.staffMember` | string or null | yes |   |   |
+| `class.staffMemberId` | string or null | yes |   | The coach's record; null when it has no coach |
 | `class.room` | string or null | yes |   |   |
 | `class.places` | number or null | yes |   |   |
 | `class.booked` | number | yes |   | Places taken |
@@ -394,6 +612,7 @@ A class's list for staff and coaches: the class (as on the day view) and every b
 | `class.available` | number or null | yes |   |   |
 | `class.state` | string or null | yes |   |   |
 | `class.staffOnly` | boolean | yes |   | Its class type is booked by staff only |
+| `class.weekly` | boolean | yes |   | Made by a weekly class: it can be moved for every week |
 | `bookings` | array of object | yes |   |   |
 | `bookings[].id` | string | yes |   |   |
 | `bookings[].person` | object or null | yes |   |   |
@@ -434,10 +653,16 @@ A class's list for its coach: the class (as on the day view) and every booking o
 | `class.classType` | object or null | yes |   |   |
 | `class.classType.id` | string | yes |   |   |
 | `class.classType.name` | string or null | yes |   |   |
+| `class.stream` | object or null | yes |   | The stream the class's class type is in; null when it is in none |
+| `class.stream.id` | string | yes |   |   |
+| `class.stream.name` | string or null | yes |   |   |
+| `class.stream.colour` | string or null | yes |   | The stream's colour, by its key (teal, orange) |
+| `class.stream.icon` | string or null | yes |   | The stream's icon, by its key (dumbbell, flame) |
 | `class.startsAt` | string or null | yes |   |   |
 | `class.endsAt` | string or null | yes |   |   |
 | `class.timeZone` | string or null | yes |   | The class's IANA time zone: show its times in this zone. |
 | `class.staffMember` | string or null | yes |   |   |
+| `class.staffMemberId` | string or null | yes |   | The coach's record; null when it has no coach |
 | `class.room` | string or null | yes |   |   |
 | `class.places` | number or null | yes |   |   |
 | `class.booked` | number | yes |   | Places taken |
@@ -445,6 +670,7 @@ A class's list for its coach: the class (as on the day view) and every booking o
 | `class.available` | number or null | yes |   |   |
 | `class.state` | string or null | yes |   |   |
 | `class.staffOnly` | boolean | yes |   | Its class type is booked by staff only |
+| `class.weekly` | boolean | yes |   | Made by a weekly class: it can be moved for every week |
 | `bookings` | array of object | yes |   |   |
 | `bookings[].id` | string | yes |   |   |
 | `bookings[].person` | object or null | yes |   |   |

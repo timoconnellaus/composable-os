@@ -37,7 +37,7 @@ Web. A class's list, for its coach and the desk (stage 31a step 7; stage 96 step
 
 Web. The front desk, for staff (stage 31a): one day's classes, and booking someone into one, a member on file or a walk-in. [The block](/reference/blocks/bookings-desk/).
 
-<img class="cos-screen" src="/screens/bookings-desk.png" alt="bookings-desk, drawn with dummy data" width="720" height="790" loading="lazy" decoding="async" />
+<img class="cos-screen" src="/screens/bookings-desk.png" alt="bookings-desk, drawn with dummy data" width="720" height="782" loading="lazy" decoding="async" />
 
 ### bookings-drop-in
 
@@ -65,7 +65,7 @@ Native. A member's code to check in at the door: the code to scan, its digits to
 
 ### bookings-native-timetable
 
-Native. The timetable in the gym's app (stage 31a, decision 9; drawn by ClassesView, ClassView and BookingView, stage 96 step 8): book and cancel with the membership or pass a member already holds. [The block](/reference/blocks/bookings-native-timetable/).
+Native. The timetable in the gym's app (stage 31a, decision 9; drawn by ClassesView and ClassView, both written by hand to match the mock-up the owner agreed, ADR 1770): book and cancel with the membership or pass a member already holds. [The block](/reference/blocks/bookings-native-timetable/).
 
 <img class="cos-screen cos-screen-native" src="/screens/bookings-native-timetable.png" alt="bookings-native-timetable, drawn with dummy data" width="390" height="844" loading="lazy" decoding="async" />
 
@@ -83,9 +83,9 @@ Web. Today's classes on a wall screen (stage 83 step 5; decision 17): from the b
 
 ### bookings-staff-timetable
 
-Web. The staff timetable (stage 96 step 7): the week's classes, a band each for the morning and the afternoon and evening, drawn by the generated StaffTimetableView (frame 10150; on a phone, one day of it, 16465). [The block](/reference/blocks/bookings-staff-timetable/).
+Web. The small card beside a class pressed on the desk's week (the owner, 2026-12-17): what is changed most, who coaches that date, without leaving the week. [The block](/reference/blocks/bookings-staff-timetable/).
 
-<img class="cos-screen" src="/screens/bookings-staff-timetable.png" alt="bookings-staff-timetable, drawn with dummy data" width="1280" height="487" loading="lazy" decoding="async" />
+<img class="cos-screen" src="/screens/bookings-staff-timetable.png" alt="bookings-staff-timetable, drawn with dummy data" width="1280" height="808" loading="lazy" decoding="async" />
 
 ### bookings-timetable
 

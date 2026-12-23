@@ -1,0 +1,442 @@
+// Stage 105 step 2: the Stock pack (packs/stockkeeping) in the real host, its tools run in the
+// sandbox, installed the way a product that lists it alone installs it, with real Postgres.
+//
+// What it shows (the stage's acceptance criteria): the pack installs alone; a part's stock is
+// recorded at two places and each number is its own; a second stocktake of a place is refused
+// naming who started the first; finishing one with a part short and a part over writes two
+// `counted` rows at that place and moves nothing else; a part used after it was counted ends
+// right; undoing a finish puts the place back and carries the counts on; a count sent twice or
+// out of order is one count; a place's holder who does not hold stockkeeping:count (an account held
+// to another pack's role) counts their own place and neither starts nor finishes a stocktake nor reads another place; the stockroom role
+// counts and reads no person; and the assistant's finish waits for a person.
+import {
+  type ActingUser,
+  type ExtensionHost,
+  type InvocationContext,
+  invokeByName,
+  refreshSchemaRegistry,
+} from "@composable-os/core";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { setPreset } from "./automation-fixture.ts";
+import { rawSql } from "./database.ts";
+import { createAdmin, db, host, unique } from "./helpers.ts";
+
+const packFiles = (sources: Record<string, string>) =>
+  Object.fromEntries(
+    Object.entries(sources)
+      .map(([path, text]) => [path.split("/").pop() as string, text] as const)
+      .filter(([name]) => name !== "vitest.config.ts"),
+  );
+const files: Record<string, Record<string, string>> = {
+  stockkeeping: packFiles(
+    import.meta.glob<string>("../../../packs/stockkeeping/*.ts", {
+      query: "?raw",
+      import: "default",
+      eager: true,
+    }),
+  ),
+  ticketing: packFiles(
+    import.meta.glob<string>("../../../packs/ticketing/*.ts", {
+      query: "?raw",
+      import: "default",
+      eager: true,
+    }),
+  ),
+};
+const OURS = new Set(Object.keys(files));
+
+/** The extension host of a deployment whose product lists Stock (and Ticketing, for its role). */
+const shippedHost: ExtensionHost = {
+  ...host,
+  shipped: async () => [
+    ...(await host.shipped()).filter((s) => !OURS.has(s.id)),
+    { id: "stockkeeping", version: "0.1.0" },
+    { id: "ticketing", version: "0.1.0" },
+  ],
+  commitShipped: (id) =>
+    files[id]
+      ? host.commit({
+          id,
+          files: files[id] as Record<string, string>,
+          message: `Shipped ${id}`,
+          author: { name: "Composable OS", email: "release@composableos.dev" },
+        })
+      : host.commitShipped(id),
+};
+
+const PLACE = "stockkeeping.place";
+const PART = "stockkeeping.part";
+const STOCKTAKE = "stockkeeping.stocktake";
+
+let admin: ActingUser;
+let storeperson: ActingUser;
+let tradie: ActingUser;
+
+const staff = (user: ActingUser, extra: Partial<InvocationContext> = {}): InvocationContext => ({
+  actor: "human",
+  user,
+  origin: { surface: "ui" },
+  db,
+  extensionHost: shippedHost,
+  ...extra,
+});
+const assistant = (user: ActingUser) =>
+  staff(user, { actor: "assistant", origin: { surface: "assistant", sessionId: unique("s") } });
+
+function run<T = Record<string, unknown>>(
+  name: string,
+  input: unknown,
+  ctx: InvocationContext,
+): Promise<T> {
+  return invokeByName(name, input, ctx) as Promise<T>;
+}
+
+async function refusal(call: Promise<unknown>) {
+  try {
+    await call;
+  } catch (error) {
+    const e = error as { code?: string; message?: string; details?: Record<string, unknown> };
+    const inner = (e.details?.details ?? e.details) as Record<string, unknown> | undefined;
+    return { code: e.code, message: e.message, inner: e.details?.code, details: inner };
+  }
+  throw new Error("expected a refusal");
+}
+
+async function account(name: string, role: "member") {
+  const id = `usr_${unique("i")}`;
+  const now = new Date().toISOString();
+  await rawSql.run(
+    "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at, role) VALUES (?, ?, ?, TRUE, ?, ?, ?)",
+    id,
+    name,
+    `${unique("i")}@example.com`,
+    now,
+    now,
+    role,
+  );
+  return { id, email: "", name, role } as ActingUser;
+}
+
+type Rec = { id: string; values: Record<string, unknown> };
+const create = async (object: string, values: Record<string, unknown>) =>
+  (await run<Rec>("record.create", { object, values }, staff(admin))).id;
+const opening = (part: string, place: string, quantity: number) =>
+  run("stock.opening", { object: PART, id: part, place, quantity }, staff(admin));
+const adjust = (part: string, place: string, quantity: number) =>
+  run(
+    "stock.adjust",
+    { object: PART, id: part, place, quantity, reason: "Used on a job" },
+    staff(admin),
+  );
+type Levels = { onHand: number; places?: { place: string; onHand: number }[] };
+const at = async (part: string, place: string) =>
+  (await run<Levels>("stock.get", { object: PART, id: part }, staff(admin))).places?.find(
+    (p) => p.place === place,
+  )?.onHand ?? 0;
+type Movement = { kind: string; quantity: number; place: string; sourceType: string };
+const ledger = async (part: string, place: string) =>
+  (
+    await run<{ items: Movement[] }>(
+      "stock.movements",
+      { object: PART, id: part, place },
+      staff(admin),
+    )
+  ).items;
+
+interface Detail {
+  id: string;
+  state: string;
+  undone: boolean;
+  short: number;
+  over: number;
+  lines: { partId: string; counted: number; recorded: number; moved: number; final: number }[];
+  notCounted: { partId: string; onHand: number }[];
+}
+const tool = <T = Record<string, unknown>>(name: string, input: unknown, user = storeperson) =>
+  run<T>(`x.stockkeeping.${name}`, input, staff(user));
+const start = (placeId: string, user = storeperson) =>
+  tool<{ stocktakeId: string }>("startStocktake", { placeId }, user);
+const count = (
+  stocktakeId: string,
+  partId: string,
+  counted: number,
+  extra: Record<string, unknown> = {},
+  user = storeperson,
+) =>
+  tool<{ kept: string; line: { counted: number } }>(
+    "count",
+    { stocktakeId, partId, counted, countId: unique("count-"), ...extra },
+    user,
+  );
+
+/** A warehouse and a van holding three parts: hose 10 and 6, tape 4 and 2, and a trap nowhere. */
+async function stocked() {
+  const [warehouse, van] = [
+    await create(PLACE, { name: unique("Warehouse "), kind: "warehouse" }),
+    await create(PLACE, { name: unique("Van "), kind: "vehicle" }),
+  ];
+  const [hose, tape, trap] = [
+    await create(PART, { name: unique("Flexi hose ") }),
+    await create(PART, { name: unique("PTFE tape "), unit: "Rolls" }),
+    await create(PART, { name: unique("PVC trap ") }),
+  ];
+  await opening(hose, warehouse, 10);
+  await opening(hose, van, 6);
+  await opening(tape, warehouse, 4);
+  await opening(tape, van, 2);
+  return { warehouse, van, hose, tape, trap };
+}
+
+beforeAll(async () => {
+  admin = await createAdmin();
+  await run("extension.install", { id: "stockkeeping", shipped: true }, staff(admin));
+  // Another pack, only for an account held to a role that is not Stock's (a tradie's crew role).
+  await run("extension.install", { id: "ticketing", shipped: true }, staff(admin));
+  await refreshSchemaRegistry(db.query);
+  storeperson = await account("Sam Store", "member");
+  await run(
+    "user.setPackRole",
+    { id: storeperson.id, role: "stockkeeping.stockroom" },
+    staff(admin),
+  );
+  tradie = await account("Kim Tradie", "member");
+  await run("user.setPackRole", { id: tradie.id, role: "ticketing.door" }, staff(admin));
+}, 180_000);
+
+afterAll(() => setPreset("balanced"));
+
+describe("the pack in a product (AC 1, 2)", () => {
+  it("installs alone", async () => {
+    const row = await rawSql.first(
+      "SELECT source, status FROM core_extensions WHERE id = ?",
+      "stockkeeping",
+    );
+    expect(row).toEqual({ source: "shipped", status: "active" });
+  });
+
+  it("keeps a part's stock at two places, each its own number", async () => {
+    const { warehouse, van, hose } = await stocked();
+    expect([await at(hose, warehouse), await at(hose, van)]).toEqual([10, 6]);
+    const seen = await tool<{ parts: { partId: string; onHand: number }[] }>("stockAt", {
+      placeId: van,
+    });
+    expect(seen.parts.find((p) => p.partId === hose)?.onHand).toBe(6);
+  });
+});
+
+describe("a stocktake (AC 3, 4, 5, 8)", () => {
+  it("is one for a place at a time, the second refused naming who started the first", async () => {
+    const { van, warehouse } = await stocked();
+    const first = await start(van);
+    const second = await refusal(start(van, admin));
+    expect(second.details).toMatchObject({
+      rule: "stocktake_open",
+      stocktakeId: first.stocktakeId,
+      startedByName: "Sam Store",
+    });
+    // The host holds it too: a record write cannot make a second.
+    const written = await refusal(
+      run("record.create", { object: STOCKTAKE, values: { place: van } }, staff(admin)),
+    );
+    // (A stocktake's place is the tools' to write, so the write is refused before the unique rule.)
+    expect(written.code).toBe("invalid_input");
+    await expect(start(warehouse, admin)).resolves.toBeTruthy();
+  });
+
+  it("finished with one part short and one over writes two counted rows there and nothing else", async () => {
+    const { warehouse, van, hose, tape, trap } = await stocked();
+    const { stocktakeId } = await start(van);
+    await count(stocktakeId, hose, 5);
+    await count(stocktakeId, trap, 1);
+    const open = await tool<Detail>("stocktake", { stocktakeId });
+    expect(open).toMatchObject({ state: "counting", short: 1, over: 1 });
+    expect(open.notCounted).toMatchObject([{ partId: tape, onHand: 2 }]);
+    // Counting moved nothing.
+    expect(await at(hose, van)).toBe(6);
+
+    const done = await tool<Detail>("finishStocktake", { stocktakeId });
+    expect(done).toMatchObject({ state: "finished", short: 1, over: 1 });
+    expect([await at(hose, van), await at(trap, van), await at(tape, van)]).toEqual([5, 1, 2]);
+    expect([await at(hose, warehouse), await at(tape, warehouse)]).toEqual([10, 4]);
+    expect((await ledger(hose, van)).map((m) => [m.kind, m.quantity])).toEqual([
+      ["counted", -1],
+      ["opening", 6],
+    ]);
+    expect((await ledger(trap, van)).map((m) => [m.kind, m.quantity])).toEqual([["counted", 1]]);
+    expect(await ledger(tape, van)).toHaveLength(1);
+    // A finished stocktake takes no more counts, and its counts cannot be rewritten.
+    expect((await refusal(count(stocktakeId, tape, 2))).details).toMatchObject({
+      rule: "stocktake_finished",
+    });
+  });
+
+  it("ends a part used after it was counted at the right number", async () => {
+    const { van, hose } = await stocked();
+    const { stocktakeId } = await start(van);
+    await count(stocktakeId, hose, 5);
+    await adjust(hose, van, -2);
+    const done = await tool<Detail>("finishStocktake", { stocktakeId });
+    expect(done.lines[0]).toMatchObject({ counted: 5, recorded: 6, moved: -2, final: 3 });
+    expect(await at(hose, van)).toBe(3);
+  });
+
+  it("keeps a count sent twice once, and the later of two whichever arrived first", async () => {
+    const { van, hose } = await stocked();
+    const { stocktakeId } = await start(van);
+    const later = new Date(Date.now() - 30_000).toISOString();
+    const earlier = new Date(Date.now() - 90_000).toISOString();
+    const countId = unique("count-");
+    expect((await count(stocktakeId, hose, 4, { countId, countedAt: later })).kept).toBe("this");
+    expect((await count(stocktakeId, hose, 4, { countId, countedAt: later })).kept).toBe("same");
+    const late = await count(stocktakeId, hose, 9, { countedAt: earlier }, admin);
+    expect(late).toMatchObject({ kept: "later", line: { counted: 4 } });
+    const detail = await tool<Detail>("stocktake", { stocktakeId });
+    expect(detail.lines).toHaveLength(1);
+  });
+
+  it("is never moved to finished by a record write", async () => {
+    const { van, hose } = await stocked();
+    const { stocktakeId } = await start(van);
+    await count(stocktakeId, hose, 1);
+    await refusal(
+      run(
+        "record.update",
+        { object: STOCKTAKE, id: stocktakeId, values: { state: "finished" } },
+        staff(admin),
+      ),
+    );
+    expect(await at(hose, van)).toBe(6);
+  });
+});
+
+describe("undoing a finish (AC 6)", () => {
+  it("puts the place back by rows of its own and carries the counts on", async () => {
+    const { van, hose, trap } = await stocked();
+    const { stocktakeId } = await start(van);
+    await count(stocktakeId, hose, 5);
+    await count(stocktakeId, trap, 1);
+    await tool("finishStocktake", { stocktakeId });
+    const { stocktakeId: next } = await tool<{ stocktakeId: string }>("undoFinish", {
+      stocktakeId,
+    });
+    expect([await at(hose, van), await at(trap, van)]).toEqual([6, 0]);
+    expect((await ledger(hose, van)).map((m) => [m.kind, m.quantity])).toEqual([
+      ["counted", 1],
+      ["counted", -1],
+      ["opening", 6],
+    ]);
+    expect(await tool<Detail>("stocktake", { stocktakeId })).toMatchObject({ undone: true });
+    const carried = await tool<Detail>("stocktake", { stocktakeId: next });
+    expect(carried).toMatchObject({ state: "counting", short: 1, over: 1 });
+    expect((await refusal(tool("undoFinish", { stocktakeId }))).details).toMatchObject({
+      rule: "already_undone",
+    });
+  });
+});
+
+describe("an undo that died halfway (the review of stage 105)", () => {
+  it("leaves the place free: its own stocktake is hidden, refused and cleared", async () => {
+    const { van, hose } = await stocked();
+    const { stocktakeId } = await start(van);
+    await count(stocktakeId, hose, 5);
+    await tool("finishStocktake", { stocktakeId });
+    // As the undo leaves it when it dies after making its own stocktake: one being counted at
+    // the place that names the finish it undoes, made a while ago.
+    const { stocktakeId: dead } = await start(van);
+    await rawSql.run(
+      "UPDATE x_stockkeeping_stocktake SET undoes = ?, started_at = ? WHERE id = ?",
+      stocktakeId,
+      new Date(Date.now() - 5 * 60_000).toISOString(),
+      dead,
+    );
+    const list = await tool<{ stocktakes: { id: string }[] }>("stocktakes", { placeId: van });
+    expect(list.stocktakes.map((t) => t.id)).toEqual([stocktakeId]);
+    expect((await refusal(tool("finishStocktake", { stocktakeId: dead }))).details).toMatchObject({
+      rule: "undo_stocktake",
+    });
+    // The next undo clears it and undoes; the place is back and its counts carry on.
+    const { stocktakeId: next } = await tool<{ stocktakeId: string }>("undoFinish", {
+      stocktakeId,
+    });
+    expect(await at(hose, van)).toBe(6);
+    expect(await tool<Detail>("stocktake", { stocktakeId: next })).toMatchObject({
+      state: "counting",
+    });
+  });
+
+  it("is cleared by the next stocktake of the place too", async () => {
+    const { van, hose } = await stocked();
+    const { stocktakeId } = await start(van);
+    await count(stocktakeId, hose, 5);
+    await tool("finishStocktake", { stocktakeId });
+    const { stocktakeId: dead } = await start(van);
+    await rawSql.run(
+      "UPDATE x_stockkeeping_stocktake SET undoes = ?, started_at = ? WHERE id = ?",
+      stocktakeId,
+      new Date(Date.now() - 5 * 60_000).toISOString(),
+      dead,
+    );
+    const { stocktakeId: fresh } = await start(van);
+    expect(fresh).not.toBe(dead);
+    expect(await tool<Detail>("stocktake", { stocktakeId: fresh })).toMatchObject({
+      state: "counting",
+    });
+  });
+});
+
+describe("who can do what (AC 7, 10)", () => {
+  it("a holder counts their own place and neither starts nor finishes a stocktake", async () => {
+    const { van, warehouse, hose } = await stocked();
+    await create("stockkeeping.holder", { place: van, staff: tradie.id, name: tradie.name });
+    expect((await refusal(start(van, tradie))).code).toBe("forbidden");
+    const { stocktakeId } = await start(van);
+    const other = await start(warehouse);
+
+    const places = await tool<{ places: { id: string; stocktakeId: string | null }[] }>(
+      "myPlaces",
+      {},
+      tradie,
+    );
+    expect(places.places).toEqual([expect.objectContaining({ id: van, stocktakeId })]);
+    const mine = (id: string) =>
+      tool<{ kept: string }>(
+        "countMine",
+        { stocktakeId: id, partId: hose, counted: 6, countId: unique("count-") },
+        tradie,
+      );
+    expect((await mine(stocktakeId)).kept).toBe("this");
+    // The tool's own refusal: the host hands it on inside its own.
+    expect((await refusal(mine(other.stocktakeId))).inner).toBe("forbidden");
+    expect((await refusal(tool("myStockAt", { placeId: warehouse }, tradie))).inner).toBe(
+      "forbidden",
+    );
+    expect((await refusal(tool("stockAt", { placeId: warehouse }, tradie))).code).toBe("forbidden");
+    expect((await refusal(tool("finishStocktake", { stocktakeId }, tradie))).code).toBe(
+      "forbidden",
+    );
+  });
+
+  it("the stockroom role counts and reads no person", async () => {
+    expect((await refusal(run("person.list", {}, staff(storeperson)))).code).toBe("forbidden");
+    expect(
+      (
+        await refusal(
+          run("record.create", { object: PART, values: { name: "x" } }, staff(storeperson)),
+        )
+      ).code,
+    ).toBe("forbidden");
+  });
+
+  it("an assistant's finish waits for a person", async () => {
+    const { van, hose } = await stocked();
+    const { stocktakeId } = await start(van);
+    await count(stocktakeId, hose, 5);
+    const asked = await run<{ status?: string }>(
+      "x.stockkeeping.finishStocktake",
+      { stocktakeId },
+      assistant(admin),
+    ).catch((error: { code?: string }) => ({ status: error.code }));
+    expect(asked.status).not.toBe("ok");
+    expect(await at(hose, van)).toBe(6);
+  });
+});

@@ -170,6 +170,22 @@ describe("the record limit", () => {
 
     // The failed calls left nothing behind.
     expect(await countLiveRecords(db.query)).toBe(live + 1);
+
+    // An import counts every record its call makes together (ADR 1760): two into one free slot
+    // is refused whole.
+    await setPlan({ plan: "free", maxRecords: live + 2 });
+    const two = [1, 2].map(() => ({ key: unique("K"), givenName: "Ada", familyName: unique("L") }));
+    await expect(
+      invoke("person.import", { people: two } as never, context(admin)),
+    ).rejects.toMatchObject({ code: "plan_limit" });
+    await expect(
+      invoke(
+        "organisation.import",
+        { organisations: two.map((r) => ({ key: r.key, name: unique("Org ") })) } as never,
+        context(admin),
+      ),
+    ).rejects.toMatchObject({ code: "plan_limit" });
+    expect(await countLiveRecords(db.query)).toBe(live + 1);
   });
 
   it("counts every person and organisation an import would create", async () => {

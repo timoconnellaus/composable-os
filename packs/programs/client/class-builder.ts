@@ -6,10 +6,12 @@
 // list of changes Publish shows. Each returns new values and leaves those given unchanged. None
 // holds a rule the host holds: what a layout may hold is the schema's, and a class program's
 // refusals (a weekday, a load) are `classProblems`, which `programSave` applies.
+import { displayRx } from "../display.ts";
 import {
   type Block,
   type BlockFormat,
   type BlockKind,
+  type EmptyBlock,
   type Item,
   type Layout,
   type Level,
@@ -706,19 +708,25 @@ export function addSet(sets: readonly SetTarget[]): SetTarget[] {
   return last ? [...sets.map(clone), clone(last)] : [{ kind: "reps", reps: 8 }];
 }
 
+/** A set's columns beside what it counts: weight in kilograms, % of best, RPE and tempo. */
+export type TableColumn = "load" | "percent" | "rpe" | "tempo";
+
 /** The columns a card may add with "+" in its header: % of best, RPE and tempo it does not show. */
 export function columnsToOffer(
   sets: readonly SetTarget[],
-  shown: readonly ("percent" | "rpe" | "tempo")[],
-): { key: "percent" | "rpe" | "tempo"; label: string }[] {
+  shown: readonly TableColumn[],
+  loads = false,
+): { key: TableColumn; label: string }[] {
   const reps = sets.some((s) => s.kind === "reps");
-  const has = (k: "percent" | "rpe" | "tempo") =>
+  const has = (k: TableColumn) =>
     shown.includes(k) ||
     sets.some((s) => (s as unknown as Record<string, unknown>)[k] !== undefined);
-  return (["percent", "rpe", "tempo"] as const)
+  return (["load", "percent", "rpe", "tempo"] as const)
     .filter(
       (k) =>
         !has(k) &&
+        // Kilograms are a person's: a class program's table never offers them (ADR 1300).
+        (k !== "load" || loads) &&
         (k !== "tempo" || reps) &&
         (k !== "percent" || !sets.every((s) => s.kind === "distance")),
     )
@@ -776,8 +784,9 @@ export interface CardSummary {
  * that change as their amounts in a row, `5 · 4 · 3 · 2`, each with its % of best when that
  * changes too (`5 @ 70% · 3 @ 78%`); then what is the same for every set: `each side`, its % of
  * best, `RPE 8` and its tempo. In a rounds block a card not changed by round is its one amount
- * (done every round), and sets that differ their amounts in order, round by round. It is a class
- * program's (ADR 1300), which carries no weights: a load, never saved by the builder, is not shown.
+ * (done every round), and sets that differ their amounts in order, round by round. A person's
+ * program carries kilograms (stage 101): `4 × 5 @ 67.5 kg`, or each set's when they differ. A class
+ * program has none to show (ADR 1300).
  */
 export function cardSummary(p: Prescription, inRounds = false): CardSummary {
   const sets = p.sets;
@@ -786,17 +795,25 @@ export function cardSummary(p: Prescription, inRounds = false): CardSummary {
   const allSame = <T>(f: (s: SetTarget) => T) => sets.every((s) => same(f(s), f(first)));
   const sameAmount = allSame(amountOf);
   const samePercent = allSame((s) => s.percent ?? null);
+  const sameLoad = allSame((s) => s.load ?? null);
+  const kilos = (s: SetTarget) => t("gym.programs.loadKg", { load: s.load ?? 0 });
   const each = (s: SetTarget) => {
     const a = amountOf(s);
-    return !samePercent && s.percent !== undefined ? `${a} @ ${s.percent}%` : a;
+    const at = [
+      !sameLoad && s.load !== undefined ? kilos(s) : null,
+      !samePercent && s.percent !== undefined ? `${s.percent}%` : null,
+    ].filter(Boolean);
+    return at.length ? `${a} @ ${at.join(" ")}` : a;
   };
   const head =
-    sameAmount && samePercent
+    sameAmount && samePercent && sameLoad
       ? inRounds || sets.length === 1
         ? amountOf(first)
         : `${sets.length} × ${amountOf(first)}`
       : sets.map(each).join(" · ");
   const tail: string[] = [];
+  // A person's kilograms, the same for every set: `4 × 5 @ 67.5 kg` (stage 101).
+  if (sameLoad && first.load !== undefined) tail.push(`@ ${kilos(first)}`);
   if (p.eachSide) tail.push(t("gym.programs.eachSide"));
   if (samePercent && first.percent !== undefined) tail.push(`${first.percent}%`);
   const rpes = sets.map((s) => s.rpe);
@@ -810,7 +827,54 @@ export function cardSummary(p: Prescription, inRounds = false): CardSummary {
   if (tempo && allSame((s) => (s.kind === "reps" ? (s.tempo ?? null) : null)))
     tail.push(tempoWords(tempo));
   const rest = allSame((s) => s.rest ?? null) && first.rest ? restText(first.rest) : null;
-  return { text: [head, ...tail].join(" "), rest };
+  // The coach's own wording stands in for the sets, as on the gym's TV.
+  return { text: p.rx ? displayRx(p.rx) : [head, ...tail].join(" "), rest };
+}
+
+// --- What a person did, beside the plan (stage 101) ---------------------------------------------
+
+/** One set as it was logged. */
+export interface DidSet {
+  reps: number | null;
+  seconds: number | null;
+  load: number | null;
+}
+
+/** Logged sets as the plan words its own: `4 × 5 @ 67.5 kg`. Empty: nothing was logged. */
+export function didText(sets: readonly DidSet[]): string {
+  const targets: SetTarget[] = [];
+  for (const s of sets) {
+    const load = s.load === null ? {} : { load: s.load };
+    if (s.reps !== null) targets.push({ kind: "reps", reps: s.reps, ...load });
+    else if (s.seconds !== null) targets.push({ kind: "time", seconds: s.seconds, ...load });
+  }
+  return targets.length ? cardSummary({ exercise: "", sets: targets }).text : "";
+}
+
+/**
+ * What goes beside an exercise in a person's program: what they did in this session (`off` when
+ * it is not what was planned), or, before it is done, what they did the last time.
+ */
+export function didBeside(
+  planned: Prescription | null,
+  did: readonly DidSet[] | undefined,
+  last: readonly DidSet[] | undefined,
+): { words: string; off: boolean } | null {
+  const now = did ? didText(did) : "";
+  if (now) {
+    const plan = planned
+      ? cardSummary({
+          exercise: "",
+          sets: planned.sets.map((s) => {
+            const { rest: _rest, rpe: _rpe, percent: _percent, ...kept } = s;
+            return (kept.kind === "reps" ? { ...kept, tempo: undefined } : kept) as SetTarget;
+          }),
+        }).text
+      : "";
+    return { words: t("gym.programs.did", { sets: now }), off: now !== plan };
+  }
+  const then = last ? didText(last) : "";
+  return then ? { words: t("gym.programs.lastTime", { sets: then }), off: false } : null;
 }
 
 // --- Undo (decision 58) -----------------------------------------------------------------------------
@@ -871,6 +935,15 @@ export function redoLabel<T>(stack: UndoStack<T>): string | null {
 }
 
 /** The words a change is named by in undo's tooltip and in Publish's list. */
+/** Why a program with an empty block is not published, in words that name the block. */
+export function emptyBlockWords(empty: EmptyBlock): string {
+  return t("gym.programs.emptyBlock", {
+    block: empty.name ? `${empty.label} (${empty.name})` : empty.label,
+    week: empty.week,
+    session: empty.sessionName ?? t("gym.programs.sessionN", { n: empty.session }),
+  });
+}
+
 export const changeWords = {
   /** `Compression lift 8 → 10`. */
   value: (what: string, from: string, to: string) => `${what} ${from} → ${to}`,
@@ -1247,6 +1320,46 @@ export function withLevelSets(item: Item, level: number, sets: SetTarget[]): Ite
   return item;
 }
 
+/** A level's target as the coach wrote it: its first exercise's, or a progression level's own. */
+export function levelRx(item: Item, level: number): string {
+  if (item.kind === "progression") return item.levels.find((l) => l.level === level)?.rx ?? "";
+  if (item.kind !== "levels") return "";
+  const found = item.levels.find((l) => l.level === level);
+  return (found ? levelExercises(found)[0]?.rx : undefined) ?? "";
+}
+
+/**
+ * A target as written after the coach's line is committed: the words; with no words, the empty
+ * target it already was (saved empty, it means no target is shown, and an empty line leaves that
+ * alone), otherwise none, so the sets are read out again.
+ */
+export function rxAfter(was: string | undefined, text: string): string | undefined {
+  const words = text.trim();
+  if (words) return words;
+  return was === "" ? "" : undefined;
+}
+
+/** A level with its target as written set; with no words it follows `rxAfter`. */
+export function withLevelRx(item: Item, level: number, text: string): Item {
+  const set = <T extends { rx?: string }>(x: T): T => {
+    const { rx: was, ...rest } = x;
+    const next = rxAfter(was, text);
+    return (next === undefined ? rest : { ...rest, rx: next }) as T;
+  };
+  if (item.kind === "progression")
+    return { ...item, levels: item.levels.map((l) => (l.level === level ? set(l) : l)) };
+  if (item.kind !== "levels") return item;
+  return {
+    ...item,
+    levels: item.levels.map((l): Level => {
+      if (l.level !== level) return l;
+      if (l.mode === "one") return { ...l, exercise: set(l.exercise) };
+      const [first, ...rest] = l.exercises;
+      return first ? { ...l, exercises: [set(first), ...rest] } : l;
+    }),
+  };
+}
+
 /** A program's own progression with one level's exercise changed, its sets kept. */
 export function withLevelExercise(item: Item, level: number, exercise: string): Item {
   if (item.kind !== "levels") return item;
@@ -1446,4 +1559,47 @@ export function acrossTheWeeks(
       };
     }),
   };
+}
+
+// --- The exercise picker ------------------------------------------------------------------------
+
+/** What a picker row adds: a bank exercise or a progression, by its id. */
+export interface PickerRow {
+  kind: "exercise" | "progression";
+  id: string;
+}
+
+/**
+ * A picker row's key: what it adds, never the list it is in. An exercise shown under both Recent
+ * and All is one row ticked in both places, so it is added once (issue #910).
+ */
+export function pickerKey(row: PickerRow): string {
+  return row.kind === "progression" ? `p:${row.id}` : row.id;
+}
+
+/** The rows ticked once `row` is ticked or unticked, in the order they were ticked. */
+export function pickerTick<R extends PickerRow>(ticked: readonly R[], row: R): R[] {
+  const key = pickerKey(row);
+  return ticked.some((r) => pickerKey(r) === key)
+    ? ticked.filter((r) => pickerKey(r) !== key)
+    : [...ticked, row];
+}
+
+/**
+ * When each class program runs next (review 2, finding 8): of its runs (queue entries), the first
+ * not over before `from` (this week's Monday), whatever order they are given in. What tells two
+ * programs of one name apart in the Next program box.
+ */
+export function nextRuns(
+  runs: readonly { program: string; startDate: string; endDate: string | null }[],
+  from: string,
+): Map<string, { startDate: string; endDate: string | null }> {
+  const next = new Map<string, { startDate: string; endDate: string | null }>();
+  for (const r of runs) {
+    if (!r.program || !r.startDate || (r.endDate && r.endDate < from)) continue;
+    const had = next.get(r.program);
+    if (!had || r.startDate < had.startDate)
+      next.set(r.program, { startDate: r.startDate, endDate: r.endDate });
+  }
+  return next;
 }

@@ -167,3 +167,21 @@ Where this ADR says D1, read the client's Postgres schema, which the host reache
 Hyperdrive; the decision stands. D1's own limits no longer bind; the bounds set from them stay in
 the code as they are. Costs once measured on D1 are held as statements and round trips
 (`meterDatabase()`); D1's rows-read counts are gone.
+
+## Amended 2026-12-22: an account opened for support reads, and ticks nothing
+
+An account a business opens for support (`support_grant_id` on the account) could tick or finish a
+day's checklist for someone when its role was admin, because "who manages checklists" did not look
+at it, while "who may do it" already left it out. The owner's decision: it reads today's checklists
+and how each day went, as its role lets it, and ticks or finishes nothing, for itself or for anyone.
+Every tick is the business's own staff's.
+
+The host's operations hold it: `checklist.dayTick` and `checklist.dayDone` refuse it
+(`checklist_support_reads`), and `checklist.today` and `checklist.day` answer `canTick: false`, so
+no screen offers it. Proof: `apps/runner/test/checklists-standalone.test.ts`, "an account opened for
+support".
+
+Left for a follow-up: the database's own check of who ticks for someone
+(`packages/db/postgres/triggers/checklists.sql`) does not yet leave a support account out, so the
+rule is held by the operations and not also by a trigger; and the pack's screens word this refusal
+as any other "you can't do that" until its client names the rule.

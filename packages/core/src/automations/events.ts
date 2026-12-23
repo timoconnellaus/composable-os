@@ -8,6 +8,7 @@ import type { CrmDb } from "@composable-os/db";
 import type { RecordEventType } from "@composable-os/sdk";
 import { capValue } from "../approvals/caps.ts";
 import { diffRecords, type FieldDiff } from "../diff.ts";
+import { signalsOf } from "../journeys/signals.ts";
 import { liveNoticeStatements } from "../live/notice.ts";
 import type { RecordChange } from "../operation.ts";
 import type { Actor, Origin, OutsideActor } from "../principals.ts";
@@ -49,9 +50,15 @@ export function recordEventChange(change: RecordChange): RecordEventChange | nul
     for (const [field, values] of Object.entries(diff)) {
       capped[field] = { before: capValue(values.before), after: capValue(values.after) };
     }
-    return { object: change.object, id: change.id, action, diff: capped };
+    return { object: change.object, id: change.id, action, diff: capped, ...signalled(change) };
   }
-  return { object: change.object, id: change.id, action };
+  return { object: change.object, id: change.id, action, ...signalled(change) };
+}
+
+/** The journey signals a change was, for `signal` triggers; nothing when it was none. */
+function signalled(change: RecordChange): Pick<RecordEventChange, "signals"> {
+  const signals = signalsOf([change]).map((row) => ({ id: row.signal, person: row.person }));
+  return signals.length ? { signals } : {};
 }
 
 /** Is this operation a bulk one (imports, *Many, backfills): its events skip most automations. */
@@ -62,11 +69,12 @@ export function isBulkOperation(name: string, bulkSize: number): boolean {
 }
 
 /**
- * Is this the import door (`record.import`, ADR 0470): what it writes was done before, elsewhere,
+ * Is this the import door (`record.import`, ADR 0470; `person.import` and `organisation.import`,
+ * ADR 1760): what it writes was done before, elsewhere,
  * so its events start no automation (not even one that takes bulk changes) and send no message.
  */
 export function isImportOperation(name: string): boolean {
-  return name === "record.import";
+  return name === "record.import" || name === "person.import" || name === "organisation.import";
 }
 
 export function eventOriginOf(input: {

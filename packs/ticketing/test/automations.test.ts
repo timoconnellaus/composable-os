@@ -7,7 +7,7 @@
 // stage 25 order event test); this tests what the pack does when it runs.
 import { createTestHost } from "@composable-os/sdk/testing";
 import { describe, expect, it } from "vitest";
-import { BALANCE_SQL } from "../automations.ts";
+import { BALANCE_BATCH, BALANCE_SQL } from "../automations.ts";
 import extension from "../index.ts";
 
 const settings = {
@@ -190,9 +190,38 @@ describe("balanceReminders", () => {
       "2026-11-29T00:00:00.000Z",
       "2026-11-22T00:00:00.000Z",
       "2026-11-23T00:00:00.000Z",
+      "",
     ]);
     expect(BALANCE_SQL).toContain("o.state = 'part_paid'");
     expect(routineAsked(h)).toEqual([{ kind: "balance", record: "ord_1" }]);
+  });
+
+  it("reminds every buyer when more balances fall due on one day than one query returns", async () => {
+    // A camp of 450 deposit buyers: one ticket type, so one balance due date for them all.
+    const all = Array.from({ length: 450 }, (_, i) => `ord_${String(i).padStart(4, "0")}`);
+    const asks: unknown[][] = [];
+    const h = host(
+      {},
+      {
+        "query.sql": (input: { sql: string; params: unknown[]; maxRows: number }) => {
+          asks.push(input.params);
+          // As the host answers BALANCE_SQL: the orders after the last one read, in id order.
+          const after = String(input.params[4]);
+          return {
+            rows: all
+              .filter((id) => id > after)
+              .slice(0, BALANCE_BATCH)
+              .map((id) => ({ id })),
+          };
+        },
+      },
+    );
+    const run = await h.runAutomation("balanceReminders", { period: "2026-11-21" });
+    expect(run.undeclared).toEqual([]);
+    expect(routineAsked(h).map((send) => send.record)).toEqual(all);
+    expect(asks.map((params) => params[4])).toEqual(["", "ord_0199", "ord_0399"]);
+    expect(BALANCE_SQL).toContain("o.id > ?5");
+    expect(BALANCE_SQL).toContain("ORDER BY o.id");
   });
 
   it("sends nothing on a day nothing falls due", async () => {

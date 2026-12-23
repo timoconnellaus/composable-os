@@ -52,7 +52,7 @@ function layout(): Layout {
                           {
                             exercise: pike,
                             sets: [{ kind: "reps", reps: 8, load: 10 }],
-                            note: "legs as straight as possible",
+                            note: "knees soft",
                           },
                           { exercise: hollow, sets: [{ kind: "hold", seconds: 20, holds: 3 }] },
                         ],
@@ -133,7 +133,7 @@ function layout(): Layout {
 }
 
 /** Bookings' class type (stage 78, ADR 0980), which Programs requires, and its series (ADR 1290). */
-const BOOKINGS = { knownObjects: ["bookings.classtype", "bookings.series"] };
+const BOOKINGS = { knownObjects: ["bookings.classtype", "bookings.series", "bookings.class"] };
 
 function hostWith() {
   const host = createTestHost(programs, {
@@ -152,6 +152,8 @@ function hostWith() {
     },
     operations: {
       "person.get": (input) => ({ id: input.id, displayName: "Ada" }),
+      // The organisation's time zone, which `progress` reads the gym's week in.
+      "settings.timezone": () => ({ timezone: "Australia/Sydney", chosen: true }),
     },
   });
   return host;
@@ -524,6 +526,7 @@ describe("logging and reading, as a coach", () => {
     const progress = await host.runTool<{
       exercises: unknown[];
       assignments: Record<string, unknown>[];
+      tally: Record<string, unknown>;
     }>("progress", { personId: "per_ada" }, { caller: STAFF });
     expect(progress.exercises).toEqual([
       {
@@ -536,6 +539,7 @@ describe("logging and reading, as a coach", () => {
       },
     ]);
     expect(progress.assignments[0]).toMatchObject({ sessions: 3, done: 1, planned: 2, skipped: 0 });
+    expect(progress.tally).toMatchObject({ sessions: 1, capped: false });
   });
 
   it("a class type's session: read with its levels, and logged for a named member", async () => {

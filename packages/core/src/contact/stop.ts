@@ -11,7 +11,7 @@
 // message gets its own token; every one stays good until its Person is erased.
 import type { CoreDatabase } from "@composable-os/db";
 import type { Kysely } from "kysely";
-import { sha256Hex } from "../digest.ts";
+import { base64url, sha256Hex } from "../digest.ts";
 import type { ContactChannel } from "./register.ts";
 
 type Db = Kysely<CoreDatabase>;
@@ -30,12 +30,6 @@ export interface StopScope {
   channel: ContactChannel;
   /** A routine kind (`bookings.reminder`), `follow_up` or `news_and_offers`. */
   scope: string;
-}
-
-function base64url(bytes: Uint8Array): string {
-  let s = "";
-  for (const b of bytes) s += String.fromCharCode(b);
-  return btoa(s).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "");
 }
 
 /**

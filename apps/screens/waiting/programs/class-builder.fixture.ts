@@ -321,6 +321,7 @@ function answers(
   const published = options.published === undefined ? layout : options.published;
   const page = (items: RecordOut[]) => ({ items, nextCursor: null });
   return {
+    "settings.timezone": { timezone: "Australia/Sydney", chosen: true },
     "record.get": program,
     "record.list": (input) => {
       switch (input.object) {
@@ -351,6 +352,7 @@ function answers(
     },
     "access.mine": (input) => ({
       operations: input.operations ?? [],
+      ai: true,
       records: (input.records ?? []).map((r) => ({
         object: r.object,
         create: true,
@@ -452,11 +454,11 @@ export const fixture = {
     },
   }),
   /** Frame 415142 (448102 dark): A2 open, its counted column's menu open. */
-  columnMenu: state(base, { open: ["0-1"], columnMenu: "0-1" }),
+  columnMenu: state(base, { columnMenu: "0-1" }),
   /** Frame 416502: A2 open, its ⋯ menu open. */
-  cardMenu: state(base, { open: ["0-1"], cardMenu: "0-1" }),
+  cardMenu: state(base, { cardMenu: "0-1" }),
   /** Frame 417893: A2 open on a phone. */
-  cardOpenPhone: state(base, { open: ["0-1"] }),
+  cardOpenPhone: state(base, {}),
   /** Frame 418960 (420276 phone): + Block open, Intervals' words shown. */
   blockKinds: state(base, { kinds: true, kindTip: "intervals" }),
   blockKindsPhone: state(base, { kinds: true }),
@@ -465,7 +467,7 @@ export const fixture = {
   /** Frame 422730: nothing is called "Ring muscle-up". */
   nothingMatches: state(base, { adding: { block: 0 }, query: "Ring muscle-up" }),
   /** Frame 424008: the picker, two ticked. */
-  picker: state(base, { picker: { block: 0 }, chosen: ["r:ex_hollow", "r:ex_lift"] }),
+  picker: state(base, { picker: { block: 0 }, chosen: ["ex_hollow", "ex_lift"] }),
   /** Frame 425359: Build's menu, week 6 open. */
   phaseMenu: state(base, { ...week6, phaseMenu: 2 }),
   /** Frame 429497: session 4 added, being named. */

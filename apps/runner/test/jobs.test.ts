@@ -435,6 +435,256 @@ describe("the job's stages and the host's facts (AC 1)", () => {
   });
 });
 
+describe("a new customer typed in with the job (stage 104 step 3)", () => {
+  it("makes the customer, the job and its site; the same request again makes nothing more; someone on file is refused with who", async () => {
+    const mobile = `0400 ${String(Date.now()).slice(-6, -3)} ${String(Date.now()).slice(-3)}`;
+    const input = {
+      title: "Power point not working",
+      customer: { firstName: unique("Newcust"), mobile },
+      site: { line1: "9 Example Rd", suburb: "Newtown" },
+      requestId: unique("req-newcust-"),
+    };
+    type Out = { jobId: string; siteId: string; existing: boolean };
+    const first = await run<Out>("x.jobs.enquire", input, staff(member));
+    const job = await get(JOB, first.jobId);
+    const site = await get(SITE, first.siteId);
+    expect(job.values.site).toBe(first.siteId);
+    expect(typeof job.values.customer).toBe("string");
+    expect(site.values.customer).toBe(job.values.customer);
+    const again = await run<Out>("x.jobs.enquire", input, staff(member));
+    expect(again).toMatchObject({ jobId: first.jobId, siteId: first.siteId, existing: true });
+    // The same mobile under another request: the host says who, and makes nothing.
+    const refused = await refusal(
+      run("x.jobs.enquire", { ...input, requestId: unique("req-newcust-") }, staff(member)),
+    );
+    expect(refused.code).toBe("conflict");
+    expect(JSON.stringify(refused.details)).toContain(String(job.values.customer));
+  });
+});
+
+describe("a job brought in from another system (stage 132)", () => {
+  type Out = { jobId: string | null; outcome: string; fields: string[]; reason: string | null };
+  const bring = (input: Record<string, unknown>) =>
+    run<Out>("x.jobs.importJob", input, staff(member));
+
+  it("makes the job once at its first stage, changes it while it is as the import left it, and leaves one someone edited", async () => {
+    const customer = await run<{ id: string }>(
+      "person.create",
+      { givenName: unique("Imported") },
+      staff(member),
+    );
+    const input = {
+      key: unique("J-"),
+      title: "Two power points in the garage",
+      customerId: customer.id,
+      workTypeId: visitType,
+      urgent: true,
+      description: "Garage, left wall",
+    };
+    expect(await bring({ ...input, dryRun: true })).toMatchObject({
+      outcome: "created",
+      jobId: null,
+    });
+    const made = await bring(input);
+    expect(made.outcome).toBe("created");
+    const job = await get(JOB, made.jobId as string);
+    expect(job.values).toMatchObject({
+      title: input.title,
+      customer: customer.id,
+      workType: visitType,
+      urgent: true,
+      description: "Garage, left wall",
+    });
+    // As enquire makes one: at a stage, priced as its type of work is.
+    const enquired = await get(JOB, (await newJob("Enquired beside it")).jobId);
+    expect(job.values.stage).toBe(enquired.values.stage);
+    expect(typeof job.values.pricing).toBe("string");
+
+    expect(await bring(input)).toMatchObject({ outcome: "unchanged", jobId: made.jobId });
+    const next = { ...input, title: "Three power points in the garage", urgent: false };
+    expect(await bring({ ...next, dryRun: true })).toMatchObject({
+      outcome: "updated",
+      fields: ["title", "urgent"],
+    });
+    expect((await get(JOB, made.jobId as string)).values.title).toBe(input.title);
+    expect(await bring(next)).toMatchObject({ outcome: "updated", fields: ["title", "urgent"] });
+    expect((await get(JOB, made.jobId as string)).values).toMatchObject({
+      title: next.title,
+      urgent: false,
+    });
+
+    // Edited in the app: the import says which fields and writes nothing.
+    await run(
+      "record.update",
+      { object: JOB, id: made.jobId, values: { description: "Ring before coming" } },
+      staff(member),
+    );
+    // Edited here: the other system changing that field is a conflict and nothing is written;
+    // its changing another field is still taken, and the edit stays.
+    expect(
+      await bring({ ...next, title: "From the old system", description: "Garage, right wall" }),
+    ).toMatchObject({ outcome: "conflict", fields: ["description"], reason: "edited" });
+    expect((await get(JOB, made.jobId as string)).values.title).toBe(next.title);
+    expect(await bring({ ...next, title: "From the old system" })).toMatchObject({
+      outcome: "updated",
+      fields: ["title"],
+    });
+    expect((await get(JOB, made.jobId as string)).values).toMatchObject({
+      title: "From the old system",
+      description: "Ring before coming",
+    });
+    expect(
+      await bring({ ...next, title: "From the old system", description: "Garage, right wall" }),
+    ).toMatchObject({ outcome: "conflict", fields: ["description"] });
+  });
+
+  it("books a visit already booked for later once, and never changes it afterwards", async () => {
+    type Visit = { visitId: string | null; outcome: string; starts: string; notWorking: string[] };
+    const visit = (input: Record<string, unknown>) =>
+      run<Visit>("x.jobs.importVisit", input, staff(member));
+    const job = await newJob("Brought in with a visit");
+    const day = (days: number) => at(days, 12).slice(0, 10);
+    const input = {
+      key: unique("V-"),
+      jobId: job.jobId,
+      visitTypeId: visitType,
+      date: day(12),
+      start: "09:00",
+      minutes: 120,
+      crewNotes: "Key under the mat",
+      crew: [{ staffId: crewA.id }],
+    };
+    const dry = await visit({ ...input, dryRun: true });
+    expect(dry).toMatchObject({ outcome: "created", visitId: null });
+    const made = await visit(input);
+    expect(made).toMatchObject({ outcome: "created", starts: dry.starts });
+    // 9 am on that day on the business's clock, two hours long.
+    expect(Math.abs(Date.parse(made.starts) - Date.parse(`${input.date}T09:00:00Z`))).toBeLessThan(
+      15 * 3_600_000,
+    );
+    const booked = (await get(VISIT, made.visitId as string)).values;
+    expect(booked).toMatchObject({ job: job.jobId, starts: made.starts, state: "booked" });
+    expect(Date.parse(String(booked.ends)) - Date.parse(made.starts)).toBe(120 * 60_000);
+    expect(await visit(input)).toMatchObject({ outcome: "unchanged", visitId: made.visitId });
+    // Another day in the other system: the visit here is not moved.
+    expect(await visit({ ...input, date: day(13) })).toMatchObject({
+      outcome: "left",
+      visitId: made.visitId,
+    });
+    // Moved here by the office: left, and still where the office put it.
+    const moved = new Date(Date.parse(made.starts) + 3 * 3_600_000).toISOString();
+    await run(
+      "x.jobs.moveVisit",
+      {
+        visitId: made.visitId,
+        starts: moved,
+        ends: new Date(Date.parse(moved) + 7_200_000).toISOString(),
+      },
+      staff(member),
+    );
+    expect(await visit(input)).toMatchObject({ outcome: "left", visitId: made.visitId });
+    expect((await get(VISIT, made.visitId as string)).values.starts).toBe(moved);
+    // Cancelled here: not booked again.
+    await run("x.jobs.cancelVisit", { visitId: made.visitId }, staff(member));
+    expect(await visit(input)).toMatchObject({ outcome: "left", visitId: made.visitId });
+
+    // Someone in two places is refused as any booking is, a past visit and one with no crew too.
+    const other = await newJob("Beside it");
+    const first = await visit({ ...input, key: unique("V-"), date: day(14) });
+    expect(first.outcome).toBe("created");
+    const clashing = {
+      ...input,
+      key: unique("V-"),
+      jobId: other.jobId,
+      date: day(14),
+      start: "10:00",
+    };
+    // The dry run says so too, and the write is refused the same way.
+    expect((await refusal(visit({ ...clashing, dryRun: true }))).code).toBe("conflict");
+    expect((await refusal(visit(clashing))).code).toBe("conflict");
+    // A visit starting as the other ends is not a clash.
+    expect(await visit({ ...clashing, start: "11:00", dryRun: true })).toMatchObject({
+      outcome: "created",
+    });
+    // The refused visit gave up its key and does not count as a booking of its job: once the
+    // other visit is gone, the same row books, and the job can still be changed by its file.
+    expect(
+      (
+        await run<{ items: unknown[] }>(
+          "record.list",
+          {
+            object: VISIT,
+            filter: {
+              and: [
+                { field: "job", op: "eq", value: other.jobId },
+                { field: "state", op: "eq", value: "booked" },
+              ],
+            },
+          },
+          staff(admin),
+        )
+      ).items,
+    ).toEqual([]);
+    // A job brought in whose only visit was refused is still the file's to change.
+    const row = { key: unique("J-"), title: "Fan in the bathroom", customerId: customer };
+    const brought = await bring(row);
+    const refusedVisit = { ...clashing, key: unique("V-"), jobId: brought.jobId };
+    expect((await refusal(visit(refusedVisit))).code).toBe("conflict");
+    expect(await bring({ ...row, title: "Fan in the ensuite" })).toMatchObject({
+      outcome: "updated",
+      fields: ["title"],
+    });
+    await run("x.jobs.cancelVisit", { visitId: first.visitId }, staff(member));
+    expect(await visit(clashing)).toMatchObject({ outcome: "created" });
+    expect(
+      (await refusal(visit({ ...input, key: unique("V-"), date: day(-2) }))).details,
+    ).toMatchObject({ rule: "in_the_past" });
+    expect((await refusal(visit({ ...input, key: unique("V-"), crew: [] }))).code).toBe(
+      "invalid_input",
+    );
+  });
+
+  it("leaves a job the office has booked, and keeps the ordering business's order number", async () => {
+    const organisation = await run<{ id: string }>(
+      "organisation.create",
+      { name: unique("Imported Strata") },
+      staff(member),
+    );
+    const input = {
+      key: unique("J-"),
+      title: "Lights out in the stairwell",
+      organisationId: organisation.id,
+      orderNumber: "WO-4471",
+    };
+    const made = await bring(input);
+    const orders = await run<{ items: { values: Record<string, unknown> }[] }>(
+      "record.list",
+      { object: "jobs.order", filter: { field: "job", op: "eq", value: made.jobId } },
+      staff(admin),
+    );
+    expect(orders.items.map((o) => o.values.number)).toEqual(["WO-4471"]);
+
+    await newVisit(made.jobId as string, 11, 1);
+    // Booked: unchanged in the file it stays unchanged, and a change in the file is not taken.
+    expect(await bring(input)).toMatchObject({ outcome: "unchanged" });
+    expect(await bring({ ...input, title: "Changed in the old system" })).toMatchObject({
+      outcome: "left",
+      reason: "has_visit",
+      fields: ["title"],
+    });
+    expect((await get(JOB, made.jobId as string)).values.title).toBe(input.title);
+  });
+
+  it("needs who it is for, and is the office's: a crew account is refused", async () => {
+    expect((await refusal(bring({ key: unique("J-"), title: "Nobody's job" }))).code).toBe(
+      "invalid_input",
+    );
+    expect(
+      (await refusal(bring({ key: "has a space", title: "Bad key", customerId: "per_x" }))).code,
+    ).toBe("invalid_input");
+  });
+});
+
 describe("visits and their crew (AC 2, 3, 4)", () => {
   // The host joins the job's title and the pack's suffix as they are ("Smith kitchenvisit" before).
   it('a visit booked with no title is named after its job: "Smith kitchen visit"', async () => {
@@ -526,6 +776,73 @@ describe("visits and their crew (AC 2, 3, 4)", () => {
       staff(member),
     );
     expect(again).toMatchObject({ visitId: booked.visitId, existing: true });
+  });
+
+  it("whole days with a clash on the second day book no day; without it, a visit a day under one span", async () => {
+    const busy = await newJob("Busy second day");
+    await newVisit(busy.jobId, 21, 1, [crewC]);
+    const job = await newJob("A week on one site");
+    const input = {
+      jobId: job.jobId,
+      visitTypeId: visitType,
+      days: [
+        { starts: at(20, 0), ends: at(20, 8) },
+        { starts: at(21, 0), ends: at(21, 8) },
+      ],
+      crew: [{ staffId: crewC.id }],
+      requestId: unique("req-days-"),
+    };
+    const refused = await refusal(run("x.jobs.bookDays", input, staff(member)));
+    expect(refused.code, refused.message).toBe("conflict");
+    const live = () =>
+      rawSql.all<{ n: number }>(
+        "SELECT count(*) AS n FROM rec_x_jobs_visit v WHERE v.job = ? AND v.state = 'booked'",
+        job.jobId,
+      );
+    expect(Number((await live())[0]?.n)).toBe(0);
+    // Sent again with someone free on both days: two whole days, one span, and once only.
+    const free = { ...input, crew: [{ staffId: crewA.id }] };
+    const booked = await run<{ span: string; existing: boolean; visits: { visitId: string }[] }>(
+      "x.jobs.bookDays",
+      free,
+      staff(member),
+    );
+    expect(booked.existing).toBe(false);
+    expect(booked.visits).toHaveLength(2);
+    for (const { visitId } of booked.visits) {
+      expect((await get(VISIT, visitId)).values).toMatchObject({
+        wholeDay: true,
+        span: booked.span,
+      });
+    }
+    const again = await run<{ existing: boolean; visits: { visitId: string }[] }>(
+      "x.jobs.bookDays",
+      free,
+      staff(member),
+    );
+    expect(again.existing).toBe(true);
+    expect(again.visits.map((v) => v.visitId)).toEqual(booked.visits.map((v) => v.visitId));
+    expect(Number((await live())[0]?.n)).toBe(2);
+  });
+
+  it("what is still to book: a job with no visit, and a booked visit nobody is on", async () => {
+    type ToArrange = {
+      toMove: { visitId: string }[];
+      toArrange: { jobId: string; missed: boolean }[];
+    };
+    const list = () => run<ToArrange>("x.jobs.visitsToArrange", {}, staff(member));
+    const job = await newJob("Nothing booked yet");
+    expect((await list()).toArrange.map((j) => j.jobId)).toContain(job.jobId);
+    // Booked with nobody on it: the job leaves the first list and its visit is in the second.
+    const visit = await newVisit(job.jobId, 33, 1);
+    let now = await list();
+    expect(now.toArrange.map((j) => j.jobId)).not.toContain(job.jobId);
+    expect(now.toMove.map((v) => v.visitId)).toContain(visit.visitId);
+    await run("x.jobs.assignCrew", { visitId: visit.visitId, staffId: crewA.id }, staff(member));
+    now = await list();
+    expect(now.toMove.map((v) => v.visitId)).not.toContain(visit.visitId);
+    // A crew account does not schedule.
+    expect((await refusal(run("x.jobs.visitsToArrange", {}, staff(crewD)))).code).toBe("forbidden");
   });
 
   it("two people putting one person on two overlapping visits at once: exactly one succeeds", async () => {
@@ -790,6 +1107,32 @@ describe("the crew's reach (AC 6)", () => {
       );
       expect(refused.inner ?? refused.code, name).toBe("not_found");
     }
+  });
+
+  it("a work order is made with its job, once, and a crew account cannot read it", async () => {
+    const org = await run<{ id: string }>(
+      "organisation.create",
+      { name: unique("River Realty ") },
+      staff(admin),
+    );
+    const input = {
+      organisationId: org.id,
+      order: { number: "WO-20418", spendingLimit: 500 },
+      requestId: unique("req-order-"),
+    };
+    const job = await newJob("Leaking tap, unit 3", input);
+    const again = await newJob("Leaking tap, unit 3", input);
+    const orders = await rawSql.all<{ id: string; number: string }>(
+      "SELECT id, number FROM rec_x_jobs_order WHERE job = ?",
+      job.jobId,
+    );
+    expect(orders).toHaveLength(1);
+    expect(orders[0]?.number).toBe("WO-20418");
+    expect(again).toMatchObject({ jobId: job.jobId, orderId: orders[0]?.id, existing: true });
+    const refused = await refusal(
+      run("record.list", { object: "jobs.order", limit: 5 }, staff(crewD)),
+    );
+    expect(["forbidden", "not_found"]).toContain(refused.inner ?? refused.code);
   });
 
   it("marks its own visit on the way, on site and done; another's is not found; the assistant cannot", async () => {

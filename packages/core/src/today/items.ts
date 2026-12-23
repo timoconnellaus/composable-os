@@ -29,6 +29,7 @@ import { allowsAudience } from "../audiences.ts";
 import type { AnyOperation, HandlerContext } from "../operation.ts";
 import { loadStaffRights, type StaffRights, staffAuthority } from "../pack-roles.ts";
 import { staffPrincipal } from "../principals.ts";
+import { inProductWords } from "../product.ts";
 import { loadGeneralSettings } from "../settings.ts";
 import { isRosterer } from "../staffing/rosterers.ts";
 import { type LocalDay, localDay, localDaysBefore } from "../time/local.ts";
@@ -136,7 +137,10 @@ export async function loadViewer(ctx: HandlerContext): Promise<Viewer> {
   const packs: InstalledPack[] = [];
   for (const row of rows) {
     try {
-      packs.push({ id: row.id, manifest: jsonColumn(row.manifest) as ExtensionManifest });
+      packs.push({
+        id: row.id,
+        manifest: inProductWords(jsonColumn(row.manifest)) as ExtensionManifest,
+      });
     } catch {
       // An unreadable row contributes nothing; the others are unaffected.
       console.warn(`today: the installed manifest of ${row.id} could not be read`);

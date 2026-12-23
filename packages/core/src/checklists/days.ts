@@ -162,6 +162,13 @@ export function accountManages(u: Account | undefined): boolean {
   return u.role === "admin" || grantsOf(u.granted_permissions).includes("checklists:write");
 }
 
+/**
+ * Whether an account is one the business opened for support. It reads the checklists and how each
+ * day went where its role lets it, and ticks or finishes nothing, for itself or for anyone: every
+ * tick is the business's own staff's.
+ */
+export const accountIsSupport = (u: Account | undefined): boolean => !!u?.support_grant_id;
+
 /** The accounts `ids` as these rules read them (one read). */
 export async function accountsOf(
   db: Kysely<CoreDatabase>,

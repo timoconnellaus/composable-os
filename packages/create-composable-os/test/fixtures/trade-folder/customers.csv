@@ -1,0 +1,4 @@
+key,first_name,last_name,mobile,email,business_key,notes,tags
+C-1,Mira,Tannock,0491 570 156,mira@example.com,,"Gate code on file, ring first",regular; rental
+C-2,Oskar,,0491 570 157,,,,
+C-3,Pell,Quarrie,,pell@example.com,B-1,Property manager,

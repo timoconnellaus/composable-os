@@ -6,7 +6,14 @@
 // press is also a click. A sheet's Modal draws its content only while visible, and an adjustable
 // element (a picker's wheel) is kept in `adjustables` by its label, so a test can turn it as a
 // screen reader does.
-import { Children, createElement, isValidElement, type ReactNode } from "react";
+import {
+  Children,
+  createElement,
+  isValidElement,
+  type ReactNode,
+  type Ref,
+  useImperativeHandle,
+} from "react";
 
 type Props = {
   testID?: string;
@@ -93,9 +100,20 @@ export const Image = (props: Props) => {
   const source = props.source as { uri?: string } | undefined;
   return createElement("rn-image", { "data-uri": source?.uri ?? "" });
 };
-export const TextInput = (props: Props) => (
-  <Host name="input" props={{ ...props, children: String(props.value ?? "") }} />
-);
+/** Each text field last drawn, by its label as a screen reader says it: typing into it. */
+export const inputs = new Map<string, (text: string) => void>();
+/** The labels of the text fields the caret was put in, in order. */
+export const focused: string[] = [];
+
+export const TextInput = (props: Props) => {
+  const label = props.accessibilityLabel ?? "";
+  const onChangeText = props.onChangeText as ((text: string) => void) | undefined;
+  if (onChangeText) inputs.set(label, onChangeText);
+  useImperativeHandle(props.ref as Ref<{ focus: () => void }> | undefined, () => ({
+    focus: () => focused.push(label),
+  }));
+  return <Host name="input" props={{ ...props, children: String(props.value ?? "") }} />;
+};
 export const Pressable = (props: Props) => {
   if (props.onPress) {
     presses.push({
@@ -111,5 +129,37 @@ export const StyleSheet = {
   hairlineWidth: 1,
   flatten: <T,>(style: T): T => style,
 };
-export const Linking = { openURL: async (_url: string) => {} };
+/** Every link the screen asked the phone to open, in order. */
+export const opened: string[] = [];
+export const Linking = {
+  openURL: async (url: string) => {
+    opened.push(url);
+  },
+};
+/** The phone a test says it is: a browser unless it sets another. */
+export const Platform = { OS: "web" as string };
+/** The app coming to the front or leaving it: a test calls `appState.change("active")`. */
+const appStateHeard = new Set<(state: string) => void>();
+export const appState = {
+  change(state: string) {
+    for (const heard of appStateHeard) heard(state);
+  },
+};
+export const AppState = {
+  currentState: "active",
+  addEventListener(_event: "change", fn: (state: string) => void) {
+    appStateHeard.add(fn);
+    return { remove: () => void appStateHeard.delete(fn) };
+  },
+};
+/** Android's back: `phoneBack()` presses it, the last to ask told first; false leaves the app. */
+const backHeard: (() => boolean)[] = [];
+export const phoneBack = () => backHeard.toReversed().some((heard) => heard());
+export const BackHandler = {
+  addEventListener(_event: "hardwareBackPress", fn: () => boolean) {
+    backHeard.push(fn);
+    return { remove: () => void backHeard.splice(backHeard.indexOf(fn), 1) };
+  },
+};
+export const Alert = { alert: (..._args: unknown[]) => {} };
 export const PanResponder = { create: () => ({ panHandlers: {} }) };

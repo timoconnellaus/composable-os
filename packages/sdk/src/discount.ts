@@ -161,7 +161,7 @@ export interface DiscountCodesSpec {
  *   applies to (`bookings.booking`), and `records`, relation fields naming records it applies to.
  *   With neither, every line but a delivery. A line it applies to is any of either.
  * - When: `from` and `until`, date or datetime fields (a date from the start of its day through
- *   its end, UTC).
+ *   its end, in the organisation's time zone: ADR 1745).
  * - Limits: `totalUses` (orders across everyone), `perPerson` (orders per Person, folded
  *   addresses counting as one), number fields; `minSpend`, a currency or number field of the least
  *   the lines it applies to must cost. A use is held from the order's start, used when it is paid,

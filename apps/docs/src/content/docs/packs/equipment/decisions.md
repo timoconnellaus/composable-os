@@ -18,6 +18,9 @@ The decisions this pack rests on, as recorded in the repository's ADRs.
 | [ADR 0552](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/0552-a-tool-a-person-approves.md) | A tool a person approves (`personApproves` on a tool) |
 | [ADR 0600](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/0600-a-pack-role-and-its-grants-add-up.md) | A pack role and its grants add up; the front desk's permission |
 | [ADR 0625](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/0625-restricted-pack-permissions.md) | Restricted pack permissions, and the caller of a pack's tool |
+| [ADR 0650](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/0650-checklists-templates-runs-ticks-and-a-done-run-kept-unchanged.md) | Checklists: templates, runs, ticks, and a done run kept unchanged |
+| [ADR 0860](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/0860-the-interval-rule-in-recurring.md) | The interval rule in `recurring`: every N weeks, months or years, fixed on the calendar |
+| [ADR 0861](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/0861-who-oversees-a-checklist-and-a-move-that-needs-its-checklist-done.md) | Who oversees a checklist, and a move that needs its checklist done |
 | [ADR 0862](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/0862-the-equipment-pack.md) | The Equipment pack: items, faults, out of service by a tool and back by a person |
 | [ADR 0863](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/0863-a-state-only-tools-leave-keeps-its-record-out-of-the-trash.md) | A state only tools leave keeps its record out of the Trash |
 | [ADR 0864](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/0864-uniqueness-that-folds-case-and-spaces.md) | Uniqueness that folds case and spaces |

@@ -1,0 +1,443 @@
+<!doctype html>
+<html lang="en" data-brand="Tradies">
+<head>
+<meta charset="utf-8">
+<title>The crew's phone app, first version</title>
+<meta name="kim-frame" content="390x760">
+<link rel="stylesheet" href="../../shared/css/a58bb3260c40fd39.css">
+<style>
+/* The phone shell (frame, scroll area, foot, tabs, cards, rows, buttons, the notice with Undo) is
+   the one the gym members' app click-through draws, over the same shared theme. */
+html,body{margin:0;background:var(--background);font-family:"Inter Variable",Inter,system-ui,sans-serif}
+.phone{width:390px;height:760px;position:relative;overflow:hidden;background:var(--background);color:var(--foreground);display:flex;flex-direction:column;font-size:15px;line-height:20px}
+.phone *{box-sizing:border-box}
+.scroll{flex:1;min-height:0;overflow:auto;padding:16px 16px 20px;display:flex;flex-direction:column;gap:16px}
+.scroll>*{flex:none}
+.h1{font-weight:800;font-size:26px;line-height:30px;margin:0}
+.h2{font-weight:700;font-size:16px;line-height:20px;margin:0}
+.over{font-size:13px;font-weight:600;color:var(--muted-foreground)}
+.muted{color:var(--muted-foreground);font-size:13px;line-height:18px}
+.back{background:none;border:0;color:var(--foreground);font:inherit;font-weight:600;padding:0;display:flex;align-items:center;gap:6px;cursor:pointer;align-self:flex-start}
+.back svg{width:16px;height:16px}
+.card{background:var(--card);border-radius:12px;border:1px solid var(--border)}
+.btn{font:inherit;font-weight:700;height:52px;border-radius:10px;border:0;background:var(--primary);color:var(--primary-foreground);width:100%;cursor:pointer}
+.btn.quiet{background:transparent;color:var(--foreground);border:1px solid var(--border)}
+.foot{padding:12px 16px;border-top:1px solid var(--border);display:flex;flex-direction:column;gap:8px;background:var(--background)}
+.tabs{display:flex;border-top:1px solid var(--border);background:var(--card)}
+.tab{flex:1;background:none;border:0;font:inherit;font-size:12px;font-weight:600;color:var(--muted-foreground);padding:10px 0 12px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:4px}
+.tab svg{width:22px;height:22px}
+.tab[aria-current=page]{color:var(--foreground)}
+.rows>*+*{border-top:1px solid var(--border)}
+.row{display:flex;align-items:center;gap:12px;padding:14px 12px;width:100%;background:none;border:0;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.row .grow{flex:1;min-width:0}
+.row .t{font-weight:600}
+.row svg.chev{width:16px;height:16px;color:var(--muted-foreground);flex:none}
+.row .n{font-weight:700;font-variant-numeric:tabular-nums}
+.kv{display:flex;justify-content:space-between;align-items:center;padding:12px;gap:12px}
+.kv span{color:var(--muted-foreground)}
+.kv b{font-weight:600;text-align:right}
+.kv a{color:inherit;font-weight:600}
+.toast{position:absolute;left:16px;right:16px;bottom:144px;background:var(--foreground);color:var(--background);border-radius:10px;padding:12px 14px;display:flex;justify-content:space-between;gap:12px;font-weight:600;z-index:6}
+.toast button{background:none;border:0;font:inherit;font-weight:700;text-decoration:underline;color:inherit;cursor:pointer}
+
+.visit{padding:14px 12px;display:flex;flex-direction:column;gap:4px;width:100%;text-align:left;font:inherit;color:inherit;cursor:pointer}
+.visit .time{font-weight:700;font-variant-numeric:tabular-nums}
+.visit .addr{font-weight:600}
+.visit.done{opacity:.62}
+.state{font-size:13px;font-weight:700}
+.state.go{color:var(--foreground);background:var(--primary);color:var(--primary-foreground);border-radius:999px;padding:2px 10px;align-self:flex-start}
+.note{padding:12px;background:var(--muted);border-radius:12px}
+.field{display:flex;flex-direction:column;gap:6px}
+.field label{font-weight:600;font-size:14px}
+.field input,.field textarea,.field select{font:inherit;color:var(--foreground);background:var(--background);border:1px solid var(--border);border-radius:10px;padding:0 12px;height:48px;width:100%}
+.field textarea{height:88px;padding:10px 12px;resize:none}
+.field .msg{color:var(--destructive,#b42318);font-size:13px;font-weight:600}
+/* Only an optional field is marked, in light grey (the owner, 22 Dec). */
+.opt{font-weight:400;color:var(--muted-foreground)}
+/* The shared warning box: orange (the owner, 22 Dec). */
+.warn{padding:12px;border-radius:10px;border:1px solid var(--warning-border);background:var(--warning-bg);color:var(--warning-foreground);font-weight:600}
+.scrim{position:absolute;inset:0;background:rgba(0,0,0,.4);z-index:4}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:var(--background);border-radius:18px 18px 0 0;padding:18px 16px 20px;display:flex;flex-direction:column;gap:14px;z-index:5;box-shadow:0 -8px 30px rgba(0,0,0,.18)}
+.sheet .top{display:flex;justify-content:space-between;align-items:center}
+.x{background:none;border:0;font:inherit;font-weight:600;color:var(--foreground);cursor:pointer;padding:0}
+.stepper{display:flex;align-items:center;justify-content:space-between;background:var(--muted);border-radius:10px;height:56px}
+.stepper button{width:64px;height:56px;background:none;border:0;color:var(--foreground);font-size:26px;cursor:pointer}
+.stepper .v{font-weight:800;font-size:22px;font-variant-numeric:tabular-nums}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.shot{aspect-ratio:1;border-radius:10px;border:1px solid var(--border);background:linear-gradient(145deg,var(--muted),var(--card));display:grid;place-items:center;color:var(--muted-foreground);position:relative}
+.shot svg{width:44px;height:44px}
+.shot i{position:absolute;left:6px;bottom:4px;font-style:normal;font-size:11px;font-weight:600}
+.empty{padding:28px 12px;text-align:center;color:var(--muted-foreground)}
+.addr-row{display:flex;align-items:flex-start;gap:12px}
+.addr-row .h1{flex:1;min-width:0}
+.mapbtn{flex:none;width:48px;height:48px;border-radius:12px;border:1px solid var(--border);background:var(--card);color:var(--foreground);display:grid;place-items:center;cursor:pointer}
+.mapbtn svg{width:24px;height:24px}
+.btn.small{height:44px;width:auto;padding:0 16px;display:inline-flex;align-items:center;gap:8px;align-self:flex-start}
+.btn.small svg{width:18px;height:18px}
+.vcard{display:flex;flex-direction:column}
+.vcard .btn.small{margin:0 12px 14px}
+.mapsapp{position:absolute;inset:0;z-index:8;background:#d7d9dc;color:#1c1d1f;display:flex;flex-direction:column}
+.mapsapp .bar{background:#f4f4f5;padding:10px 14px;font-weight:600;font-size:13px}
+.mapsapp .bar button{background:none;border:0;font:inherit;font-weight:600;color:#1c1d1f;cursor:pointer;padding:0}
+.mapsapp .mid{flex:1;display:grid;place-items:center;font-size:13px;color:#5b5d61;font-weight:600}
+.mapsapp .dest{background:#f4f4f5;padding:16px;display:flex;flex-direction:column;gap:4px}
+.mapsapp .dest b{font-size:18px;line-height:24px}
+.days,.times{display:flex;flex-wrap:wrap;gap:8px}
+.chip{font:inherit;font-weight:600;height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--border);background:var(--background);color:var(--foreground);cursor:pointer}
+.chip.on{background:var(--foreground);color:var(--background);border-color:var(--foreground)}
+.signin{flex:1;display:flex;flex-direction:column;justify-content:center;gap:16px;padding:24px 20px}
+.link{background:none;border:0;font:inherit;font-weight:600;text-decoration:underline;color:var(--foreground);cursor:pointer;padding:0;align-self:flex-start}
+</style>
+</head>
+<body>
+<div class="phone" id="app" data-name="crew phone"></div>
+<script>
+const I = {
+  chev:'<svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m9 5 7 7-7 7"/></svg>',
+  back:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m15 5-7 7 7 7"/></svg>',
+  day:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>',
+  van:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 7h11v9H2zM13 10h5l3 3v3h-8z"/><circle cx="7" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/></svg>',
+  account:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg>',
+  dir:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>',
+  photo:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="4" y="3" width="16" height="18" rx="2"/><circle cx="12" cy="9" r="1"/><path d="M10 14v3M14 14v3"/></svg>',
+};
+
+const VISITS = [
+  { id:1, day:"Tue 3 Mar", start:450, len:60, time:"7:30 am", addr:"12 Example Street, Tarrow Bend", what:"Two power points in the garage", who:"Mira Tannock", phone:"0491 570 156",
+    crew:"Sam Okafor", notes:"The switchboard is in the garage, behind the shelving. Park on the street.", state:"booked", parts:[], photos:[] },
+  { id:2, day:"Tue 3 Mar", start:600, len:60, time:"10:00 am", addr:"4 Sample Road, Fig Hollow", what:"Safety check before sale", who:"Oskar Lind", phone:"0491 570 157",
+    crew:"Sam Okafor", notes:"The agent has the key. Ring Oskar when you are 10 minutes away.", state:"booked", parts:[], photos:[] },
+  { id:3, day:"Tue 3 Mar", start:780, len:90, time:"1:00 pm", addr:"Unit 4, 88 Placeholder Parade, Tarrow Bend", map:"88 Placeholder Parade, Tarrow Bend", what:"Lights out in the stairwell", who:"Pell Quarrie", phone:"0491 570 158",
+    crew:"Sam Okafor, Dale Nguyen", access:"Unit 4 is up the back stairs. Press 4 at the gate.", notes:"Bring the tall ladder. Units 1 to 6 share the stairwell.", state:"booked", parts:[], photos:[] },
+  { id:4, day:"Tue 3 Mar", start:930, len:60, time:"3:30 pm", addr:"Lot 14, Wattle Rise estate", map:null, what:"Temporary power for a new build", who:"Ines Varga", phone:"0491 570 159",
+    crew:"Sam Okafor", access:"Off the end of Sample Road, Fig Hollow. Third lot on the left after the site office.", notes:"The builder's pole is at the front of the lot.", state:"booked", parts:[], photos:[] },
+];
+const VAN = [
+  { name:"Double power point 10 A", n:12 },
+  { name:"Safety switch 20 A", n:4 },
+  { name:"Twin and earth cable 2.5 mm", unit:"Rolls of 100 m", n:2 },
+  { name:"Batten holder", n:6 },
+  { name:"Conduit 20 mm, 4 m", unit:"Lengths", n:5 },
+  { name:"Junction box", n:9 },
+  { name:"LED downlight 9 W", n:15 },
+  { name:"Smoke alarm 240 V", n:3 },
+];
+// Moving a visit. The times offered are worked out here as the host would: everyone on the crew
+// free, inside usual hours (7:00 am to 5:00 pm, Monday to Friday), nobody away, and 30 minutes
+// clear either side of a visit at another site.
+const DAYS = [["Tue 3 Mar","Tuesday 3 March"],["Wed 4 Mar","Wednesday 4 March"],["Thu 5 Mar","Thursday 5 March"],["Fri 6 Mar","Friday 6 March"],["Mon 9 Mar","Monday 9 March"]];
+const OTHER = [
+  { day:"Tue 3 Mar", who:["Dale Nguyen"], start:480, len:90, addr:"5 Demo Court, Tarrow Bend" },
+  { day:"Wed 4 Mar", who:["Sam Okafor"], start:540, len:60, addr:"22 Mock Avenue, Fig Hollow" },
+  { day:"Wed 4 Mar", who:["Dale Nguyen"], start:750, len:90, addr:"5 Demo Court, Tarrow Bend" },
+];
+const AWAY = [{ who:"Dale Nguyen", day:"Thu 5 Mar" }];
+const OPEN = 420, CLOSE = 1020, GAP = 30;
+const clock = m => `${((Math.floor(m / 60) + 11) % 12) + 1}:${String(m % 60).padStart(2, "0")}`;
+const ampm = m => (m < 720 ? "am" : "pm");
+const at = m => `${clock(m)} ${ampm(m)}`;
+const span = (a, b) => (ampm(a) === ampm(b) ? `${clock(a)} to ${at(b)}` : `${at(a)} to ${at(b)}`);
+const crewOf = x => x.crew.split(", ");
+const first = names => names.map(n => n.split(" ")[0]).join(" and ");
+const length = m => (m % 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m / 60} h`);
+function others(x, day){
+  const mine = crewOf(x);
+  return [...VISITS.filter(y => y !== x && y.state !== "moved").map(y => ({ day:y.day, who:crewOf(y), start:y.start, len:y.len, addr:y.addr })), ...OTHER]
+    .filter(b => b.day === day && b.who.some(w => mine.includes(w)))
+    .map(b => ({ ...b, who:b.who.filter(w => mine.includes(w)) }))
+    .sort((a, b) => a.start - b.start);
+}
+function timesOn(x, day){
+  if (AWAY.some(a => a.day === day && crewOf(x).includes(a.who))) return [];
+  const busy = others(x, day), out = [];
+  for (let t = OPEN; t + x.len <= CLOSE; t += 30) {
+    if (day === x.day && t === x.start) continue;
+    const ok = busy.every(b => { const gap = b.addr === x.addr ? 0 : GAP; return t >= b.start + b.len + gap || t + x.len <= b.start - gap; });
+    if (ok) out.push(t);
+  }
+  return out;
+}
+const nextDayWith = (x, day) => DAYS.slice(DAYS.findIndex(d => d[0] === day) + 1).find(d => timesOn(x, d[0]).length);
+const S = { view:"signin", sent:false, email:"", emailMsg:"", codeMsg:"", tab:"day", visit:null, sheet:null, pick:null, qty:1,
+  maps:null, mapsFor:null, ask:null, toast:null, moveDay:"Tue 3 Mar", moveAt:null, reason:"", moveMsg:"", taken:false, justTaken:false, counting:false, counts:{}, countPart:null, moved:null, clock:["7:12 am","7:31 am","8:40 am"] };
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const v = () => VISITS.find(x => x.id === S.visit);
+const today = () => VISITS.filter(x => x.state !== "moved" && x.day === "Tue 3 Mar").sort((a, b) => a.start - b.start);
+const mapAddr = x => x.map === null ? null : (x.map || x.addr);
+const next = () => today().find(x => x.state !== "done");
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+
+function signin(){
+  return `<div class="signin">
+    <div class="over">Kestrel Electrical</div>
+    <h1 class="h1">Sign in</h1>
+    <div class="field"><label for="email">Email</label>
+      <input id="email" type="email" inputmode="email" autocomplete="email" value="${esc(S.email)}" data-name="email field">
+      ${S.emailMsg ? `<div class="msg">${S.emailMsg}</div>` : ""}</div>
+    ${S.sent ? `<div class="muted">We sent a 6-digit code to ${esc(S.email)}.</div>
+    <div class="field"><label for="code">Code</label>
+      <input id="code" inputmode="numeric" autocomplete="one-time-code" data-name="code field">
+      ${S.codeMsg ? `<div class="msg">${S.codeMsg}</div>` : ""}</div>
+    <button class="btn" data-a="signin" data-name="sign in button">Sign in</button>
+    <button class="link" data-a="resend" data-name="send another code">Send another code</button>`
+    : `<button class="btn" data-a="code" data-name="email me a code button">Email me a code</button>`}
+  </div>`;
+}
+
+function stateLine(x){
+  if (x.state === "on_the_way") return `<span class="state go">On the way</span>`;
+  if (x.state === "on_site") return `<span class="state go">On site since ${x.started}</span>`;
+  if (x.state === "done") return `<span class="state">Visit done ${x.finished}</span>`;
+  return "";
+}
+
+function day(){
+  const list = today();
+  const left = list.filter(x => x.state !== "done").length;
+  const head = left === 0 ? `All ${list.length} visits done` : plural(list.length, "visit today", "visits today");
+  return `<div class="scroll">
+    <div><div class="over">Tuesday 3 March</div><h1 class="h1">${head}</h1></div>
+    <div class="card rows" data-name="today's visits">
+      ${list.map(x => `<div class="vcard"><button class="visit ${x.state === "done" ? "done" : ""}" data-a="open" data-id="${x.id}" data-name="visit ${x.id}">
+        <span class="time">${x.time}</span>
+        <span class="addr">${x.addr}</span>
+        <span class="muted">${x.what} · ${x.who}</span>
+        ${stateLine(x)}
+      </button></div>`).join("")}
+    </div>
+    ${S.moved ? `<div class="muted">${S.moved}</div>` : ""}
+  </div>${tabs()}`;
+}
+
+function visit(){
+  const x = v();
+  const n = today().indexOf(x) + 1;
+  const main = { booked:["drive","Start driving"], on_the_way:["start","Start visit"], on_site:["finish","Finish visit"] }[x.state];
+  return `<div class="scroll">
+    <button class="back" data-a="tab" data-tab="day" data-name="back to my day">${I.back}My day</button>
+    <div style="display:flex;flex-direction:column;gap:6px">
+      <div class="over">Visit ${n} of ${today().length} · ${x.time}</div>
+      <div class="addr-row"><h1 class="h1">${x.addr}</h1>${mapAddr(x) && (x.state === "on_the_way" || x.state === "on_site") ? `<button class="mapbtn" data-a="directions" data-id="${x.id}" aria-label="Open directions in maps" data-name="open directions in maps">${I.dir}</button>` : ""}</div>
+      <div>${x.what}</div>
+      ${stateLine(x)}
+    </div>
+    ${mapAddr(x) ? "" : `<div class="warn" data-name="no address">No street address for this site yet, so there are no directions.</div>`}
+    ${x.access ? `<div class="note" data-name="getting in"><div class="over">Getting in</div>${x.access}</div>` : ""}
+    <div class="card rows" data-name="visit details">
+      <div class="kv"><span>Customer</span><b>${x.who}</b></div>
+      <div class="kv"><span>Phone</span><a href="tel:${x.phone.replace(/ /g,"")}" data-name="call the customer">${x.phone}</a></div>
+      <div class="kv"><span>Crew</span><b>${x.crew}</b></div>
+    </div>
+    <div class="note" data-name="notes for the crew"><div class="over">Notes</div>${x.notes}</div>
+    <div class="card rows">
+      <button class="row" data-a="go" data-view="parts" data-name="parts used row"><span class="grow t">Parts used</span><span class="n">${x.parts.length}</span>${I.chev}</button>
+      <button class="row" data-a="go" data-view="photos" data-name="photos row"><span class="grow t">Photos</span><span class="n">${x.photos.length}</span>${I.chev}</button>
+    </div>
+    ${x.state === "done" && x.done ? `<div class="note"><div class="over">What was done</div>${esc(x.done)}</div>` : ""}
+  </div>
+  ${main || x.state === "booked" ? `<div class="foot">
+    ${main ? `<button class="btn" data-a="${main[0]}" data-name="${main[1].toLowerCase()} button">${main[1]}</button>` : ""}
+    ${x.state === "booked" ? `<button class="btn quiet" data-a="move" data-name="move visit button">Move visit</button>` : ""}
+  </div>` : ""}${tabs()}`;
+}
+
+function parts(){
+  const x = v();
+  return `<div class="scroll">
+    <button class="back" data-a="go" data-view="visit" data-name="back to the visit">${I.back}${x.addr.split(",")[0]}</button>
+    <div><h1 class="h1">Parts used</h1><div class="muted">${x.what}</div></div>
+    ${x.parts.length ? `<div class="card rows" data-name="parts used list">${x.parts.map(p => `<div class="row" style="cursor:default"><span class="grow"><span class="t">${p.name}</span><div class="muted">From Van 1</div></span><span class="n">${p.n}</span></div>`).join("")}</div>`
+      : `<div class="card empty">No parts used on this job yet</div>`}
+  </div><div class="foot"><button class="btn" data-a="go" data-view="addpart" data-name="add a part button">Add a part</button></div>${tabs()}`;
+}
+
+function addpart(){
+  return `<div class="scroll">
+    <button class="back" data-a="go" data-view="parts" data-name="back to parts used">${I.back}Parts used</button>
+    <div><h1 class="h1">Add a part</h1><div class="muted">From Van 1</div></div>
+    <div class="card rows" data-name="parts in the van">${VAN.map((p,i) => `<button class="row" data-a="pick" data-i="${i}" data-name="${p.name}"><span class="grow"><span class="t">${p.name}</span>${p.unit ? `<div class="muted">${p.unit}</div>` : ""}${p.n === 0 ? `<div class="muted">None left in Van 1</div>` : ""}</span><span class="n">${p.n}</span></button>`).join("")}</div>
+  </div>${tabs()}`;
+}
+
+function photos(){
+  const x = v();
+  return `<div class="scroll">
+    <button class="back" data-a="go" data-view="visit" data-name="back to the visit">${I.back}${x.addr.split(",")[0]}</button>
+    <div><h1 class="h1">Photos</h1><div class="muted">${x.what}</div></div>
+    ${x.photos.length ? `<div class="grid" data-name="photos on this visit">${x.photos.map(t => `<div class="shot">${I.photo}<i>${t}</i></div>`).join("")}</div>`
+      : `<div class="card empty">No photos on this visit yet</div>`}
+  </div><div class="foot">
+    <button class="btn" data-a="shoot" data-name="take a photo button">Take a photo</button>
+    <button class="btn quiet" data-a="shoot" data-name="choose photos button">Choose from your photos</button>
+  </div>${tabs()}`;
+}
+
+function stock(){
+  if (S.counting) {
+    const done = Object.keys(S.counts).length;
+    return `<div class="scroll">
+      <button class="back" data-a="count-back" data-name="back to van stock">${I.back}Van stock</button>
+      <div><h1 class="h1">Van 1 stocktake</h1><div class="muted">Started today 6:50 am by Jo Marsh</div></div>
+      <div>${done} of ${VAN.length} parts counted.</div>
+      <div class="card rows" data-name="parts to count">${VAN.map((p,i) => `<button class="row" data-a="count" data-i="${i}" data-name="count ${p.name}"><span class="grow"><span class="t">${p.name}</span>${p.unit ? `<div class="muted">${p.unit}</div>` : ""}</span><span class="n">${S.counts[i] ?? ""}</span>${I.chev}</button>`).join("")}</div>
+    </div>${tabs()}`;
+  }
+  return `<div class="scroll">
+    <div><div class="over">Van 1</div><h1 class="h1">Van stock</h1></div>
+    <div class="card" style="padding:12px;display:flex;flex-direction:column;gap:10px" data-name="stocktake to do">
+      <div><div class="h2">Van 1 stocktake</div><div class="muted">Started today 6:50 am by Jo Marsh · ${Object.keys(S.counts).length} of ${VAN.length} parts counted</div></div>
+      <button class="btn" data-a="count-open" data-name="count van 1 button">Count Van 1</button>
+    </div>
+    <div class="card rows" data-name="parts in the van">${VAN.map(p => `<div class="row" style="cursor:default"><span class="grow"><span class="t">${p.name}</span>${p.unit ? `<div class="muted">${p.unit}</div>` : ""}</span><span class="n">${p.n}</span></div>`).join("")}</div>
+  </div>${tabs()}`;
+}
+
+function account(){
+  return `<div class="scroll">
+    <h1 class="h1">Account</h1>
+    <div class="card rows">
+      <div class="kv"><span>Name</span><b>Sam Okafor</b></div>
+      <div class="kv"><span>Email</span><b>${esc(S.email || "sam@example.com")}</b></div>
+      <div class="kv"><span>Business</span><b>Kestrel Electrical</b></div>
+    </div>
+    ${S.android ? "" : `<div class="card rows">
+      <button class="row" data-a="choose-maps" data-name="directions open in row"><span class="grow t">Directions open in</span><span>${S.maps || "Not chosen yet"}</span>${I.chev}</button>
+    </div>`}
+    <button class="btn quiet" data-a="signout" data-name="sign out button">Sign out</button>
+  </div>${tabs()}`;
+}
+
+function move(){
+  const x = v(), day = S.moveDay, long = DAYS.find(d => d[0] === day)[1];
+  const busy = others(x, day), free = timesOn(x, day), next = nextDayWith(x, day), who = first(crewOf(x));
+  return `<div class="scroll">
+    <button class="back" data-a="go" data-view="visit" data-name="back to the visit">${I.back}${x.addr.split(",").slice(0, x.map ? 2 : 1).join(",")}</button>
+    <div><h1 class="h1">Move visit</h1><div class="muted">${x.what} · ${length(x.len)} · booked ${x.day}, ${at(x.start)}</div></div>
+    <div class="days" role="radiogroup" aria-label="Day" data-name="day">${DAYS.map(d => `<button class="chip ${d[0] === day ? "on" : ""}" role="radio" aria-checked="${d[0] === day}" data-a="move-day" data-day="${d[0]}" data-name="${d[0]}">${d[0].replace(" Mar", "")}</button>`).join("")}</div>
+    <div style="display:flex;flex-direction:column;gap:8px">
+      <h2 class="h2">${long}</h2>
+      ${busy.length ? `<div class="card rows" data-name="other visits that day">${busy.map(b => `<div class="row" style="cursor:default;padding:10px 12px"><span class="grow"><span class="t">${span(b.start, b.start + b.len)}</span><div class="muted">${first(b.who)} · ${b.addr.split(", ").pop()}</div></span></div>`).join("")}</div>`
+        : `<div class="muted">No other visits for ${who}.</div>`}
+    </div>
+    <div style="display:flex;flex-direction:column;gap:8px">
+      <h2 class="h2">Times that work</h2>
+      ${S.justTaken ? `<div class="warn" role="alert" data-name="time just taken">Someone else just booked that time. Choose another.</div>` : ""}
+      ${free.length ? `<div class="times" role="radiogroup" aria-label="Times that work" data-name="times that work">${free.map(t => `<button class="chip ${S.moveAt === t ? "on" : ""}" role="radio" aria-checked="${S.moveAt === t}" data-a="move-at" data-t="${t}" data-name="${at(t)}">${at(t)}</button>`).join("")}</div>`
+        : `<div class="warn" data-name="no time works">No time works on ${long}.</div>${next ? `<button class="btn quiet" data-a="move-day" data-day="${next[0]}" data-name="go to the next day with a time">Go to ${next[1]}</button>` : ""}`}
+      ${S.moveMsg ? `<div class="field"><div class="msg">${S.moveMsg}</div></div>` : ""}
+    </div>
+    <div class="field"><label for="reason">Reason <span class="opt">(optional)</span></label><input id="reason" value="${esc(S.reason)}" data-name="reason field"></div>
+    <div class="note" data-name="ring the customer">${x.who} won't get a text about this. Ring first: <a href="tel:${x.phone.replace(/ /g, "")}" style="color:inherit;font-weight:600">${x.phone}</a></div>
+  </div><div class="foot"><button class="btn" data-a="moved" data-name="move visit button">Move visit</button></div>${tabs()}`;
+}
+
+function tabs(){
+  const t = (key, label, icon) => `<button class="tab" data-a="tab" data-tab="${key}" ${S.tab === key ? 'aria-current="page"' : ""} data-name="${label} tab">${icon}${label}</button>`;
+  return `<nav class="tabs" data-name="tabs">${t("day","My day",I.day)}${t("stock","Van stock",I.van)}${t("account","Account",I.account)}</nav>`;
+}
+
+function sheet(){
+  if (!S.sheet) return "";
+  const x = v();
+  let body = "";
+  if (S.sheet === "qty") {
+    const p = VAN[S.pick];
+    body = `<div class="top"><h2 class="h2">${p.name}</h2><button class="x" data-a="close" data-name="cancel">Cancel</button></div>
+      <div class="stepper" data-name="number used"><button data-a="less" aria-label="One fewer">−</button><span class="v">${S.qty}</span><button data-a="more" aria-label="One more">+</button></div>
+      <div class="muted">${p.n === 0 ? "None left in Van 1" : `${p.n} in Van 1`}</div>
+      <button class="btn" data-a="use" data-name="use on this job button">Use ${S.qty} on this job</button>`;
+  }
+  if (S.sheet === "finish") {
+    body = `<div class="top"><h2 class="h2">Finish visit</h2><button class="x" data-a="close" data-name="cancel">Cancel</button></div>
+      <div class="muted">${x.addr.split(",")[0]} · ${plural(x.parts.length,"part","parts")}, ${plural(x.photos.length,"photo","photos")}</div>
+      <div class="field"><label for="done">What was done <span class="opt">(optional)</span></label><textarea id="done" data-name="what was done field"></textarea></div>
+      <button class="btn" data-a="finished" data-name="finish visit button">Finish visit</button>`;
+  }
+  if (S.sheet === "maps") {
+    const to = S.ask && S.ask.id ? mapAddr(VISITS.find(y => y.id === S.ask.id)) : null;
+    body = `<div class="top"><h2 class="h2">Open directions in</h2><button class="x" data-a="close" data-name="cancel">Cancel</button></div>
+      ${to ? `<div class="muted">${to}</div>` : ""}
+      <div class="card rows" data-name="maps apps">
+        ${["Google Maps","Apple Maps"].map(m => `<button class="row" data-a="maps" data-m="${m}" data-name="${m}"><span class="grow t">${m}</span>${S.maps === m ? `<span class="muted">Chosen</span>` : ""}${I.chev}</button>`).join("")}
+      </div>
+      ${to ? `<div class="muted">You can change this in Account.</div>` : ""}`;
+  }
+  if (S.sheet === "count") {
+    const p = VAN[S.countPart];
+    body = `<div class="top"><h2 class="h2">${p.name}</h2><button class="x" data-a="close" data-name="cancel">Cancel</button></div>
+      <div class="field"><label for="counted">Counted in Van 1</label><input id="counted" inputmode="numeric" value="${S.counts[S.countPart] ?? ""}" data-name="counted field">
+      ${S.countMsg ? `<div class="msg">${S.countMsg}</div>` : ""}</div>
+      <button class="btn" data-a="save-count" data-name="save count button">Save count</button>`;
+  }
+  return `<div class="scrim" data-a="close"></div><div class="sheet" role="dialog" aria-label="${S.sheet}">${body}</div>`;
+}
+
+function render(){
+  const views = { signin, day, visit, parts, addpart, photos, stock, account, move };
+  const toast = S.toast ? `<div class="toast" role="status" data-name="notice">${S.toast.text}${S.toast.undo ? `<button data-a="undo" data-name="undo">Undo</button>` : ""}</div>` : "";
+  const y = S.mapsFor && VISITS.find(z => z.id === S.mapsFor);
+  const maps = y ? `<div class="mapsapp" data-name="the maps app, a stand-in">
+      <div class="bar"><button data-a="maps-back" data-name="back to the app">‹ Kestrel Electrical</button></div>
+      <div class="mid">${S.android ? "The phone's maps app" : S.maps}</div>
+      <div class="dest"><span>Directions to</span><b>${mapAddr(y)}</b></div>
+    </div>` : "";
+  document.getElementById("app").innerHTML = views[S.view]() + sheet() + toast + maps;
+}
+
+const val = id => (document.getElementById(id)?.value ?? "").trim();
+const A = {
+  code(){ S.email = val("email"); S.emailMsg = /^\S+@\S+\.\S+$/.test(S.email) ? "" : "Enter your email address"; if (!S.emailMsg) S.sent = true; },
+  resend(){ S.codeMsg = ""; S.toast = { text:"We sent another code" }; },
+  signin(){ S.email = val("email") || S.email; S.codeMsg = /^\d{6}$/.test(val("code")) ? "" : "Enter the 6-digit code from the email"; if (!S.codeMsg) { S.view = "day"; S.tab = "day"; } },
+  signout(){ S.view = "signin"; S.sent = false; },
+  tab(el){ S.tab = el.dataset.tab; S.view = S.tab; S.sheet = null; },
+  open(el){ S.visit = +el.dataset.id; S.view = "visit"; },
+  go(el){ S.view = el.dataset.view; },
+  drive(){ v().state = "on_the_way"; },
+  directions(el){ const id = +el.dataset.id; if (!S.maps && !S.android) { S.ask = { id }; S.sheet = "maps"; return; } S.mapsFor = id; },
+  "choose-maps"(){ S.ask = null; S.sheet = "maps"; },
+  maps(el){ S.maps = el.dataset.m; S.sheet = null; const a = S.ask; S.ask = null; if (a) A.directions({ dataset:{ id:a.id } }); },
+  "maps-back"(){ S.mapsFor = null; },
+  start(){ const x = v(); x.state = "on_site"; x.started = ["7:42 am","10:04 am","1:02 pm"][x.id - 1]; },
+  finish(){ S.sheet = "finish"; },
+  finished(){ const x = v(); x.done = val("done"); x.state = "done"; x.finished = ["8:36 am","11:10 am","2:20 pm"][x.id - 1]; S.sheet = null; S.view = "day"; },
+  pick(el){ S.pick = +el.dataset.i; S.qty = 1; S.sheet = "qty"; },
+  less(){ S.qty = Math.max(1, S.qty - 1); },
+  more(){ S.qty += 1; },
+  use(){ const p = VAN[S.pick], x = v(); x.parts.push({ name:p.name, n:S.qty, i:S.pick }); p.n -= S.qty; S.sheet = null; S.view = "parts";
+    S.toast = { text:`${S.qty} ${p.name} used from Van 1`, undo:() => { x.parts.pop(); p.n += x._q; } }; x._q = S.qty; },
+  shoot(){ const x = v(); x.photos.push(["7:48 am","7:55 am","8:21 am","8:30 am","8:33 am"][x.photos.length % 5]); },
+  move(){ const x = v(); S.view = "move"; S.moveDay = x.day; S.moveAt = null; S.reason = ""; S.moveMsg = ""; S.justTaken = false; },
+  "move-day"(el){ S.reason = val("reason"); S.moveDay = el.dataset.day; S.moveAt = null; S.moveMsg = ""; S.justTaken = false; },
+  "move-at"(el){ S.reason = val("reason"); S.moveAt = +el.dataset.t; S.moveMsg = ""; },
+  moved(){ S.reason = val("reason"); S.moveMsg = ""; S.justTaken = false;
+    const x = v(), t = S.moveAt, day = S.moveDay;
+    if (t === null) { S.moveMsg = "Choose a time"; return; }
+    if (S.taken) { S.taken = false; S.justTaken = true; S.moveAt = null; OTHER.push({ day, who:[crewOf(x)[0]], start:t, len:x.len, addr:"9 Stand-in Street, Fig Hollow" }); return; }
+    const was = { day:x.day, start:x.start, time:x.time };
+    x.day = day; x.start = t; x.time = at(t); S.view = "day";
+    S.moved = day === "Tue 3 Mar" ? null : `${x.what} moved to ${day}, ${at(t)}`;
+    S.toast = { text:`Visit moved to ${day}, ${at(t)}`, undo:() => { Object.assign(x, was); S.moved = null; } }; },
+  "count-open"(){ S.counting = true; },
+  "count-back"(){ S.counting = false; },
+  count(el){ S.countPart = +el.dataset.i; S.countMsg = ""; S.sheet = "count"; },
+  "save-count"(){ const n = val("counted"); S.countMsg = /^\d+$/.test(n) ? "" : "Enter the number you counted"; if (!S.countMsg) { S.counts[S.countPart] = +n; S.sheet = null; } },
+  close(){ S.sheet = null; },
+  undo(){ S.toast.undo(); S.toast = null; },
+};
+document.getElementById("app").addEventListener("click", e => {
+  const el = e.target.closest("[data-a]");
+  if (!el) return;
+  const a = el.dataset.a;
+  if (a !== "use" && a !== "moved" && a !== "undo") S.toast = null;
+  A[a](el);
+  render();
+});
+// The drawing is an iPhone until "a" is pressed: an Android phone opens its own maps app and is never asked.
+// "b": someone else books the chosen time first, so the host refuses the save once.
+document.addEventListener("keydown", e => { if (e.key === "b" && !/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) S.taken = true; });
+document.addEventListener("keydown", e => { if (e.key === "a" && !/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) { S.android = true; render(); } });
+render();
+</script>
+</body>
+</html>

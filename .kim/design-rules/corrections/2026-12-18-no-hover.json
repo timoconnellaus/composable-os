@@ -1,0 +1,8 @@
+{
+  "given": "2026-12-18 08:46",
+  "product": "every",
+  "wrong": "An action showed only on hover.",
+  "lesson": "Nothing depends on hover. Every action works on a phone.",
+  "status": "open",
+  "where": "More than 20 mockups in gym/programs, and one in gym/class-programs, show a row's actions only on hover. So do builder-parts.tsx, hour-calendar.tsx and the Delete button in assistant-chat.tsx on main."
+}

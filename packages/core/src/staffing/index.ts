@@ -1,5 +1,5 @@
 import { CompiledQuery, type Kysely, sql } from "kysely";
-import { sortedJson } from "../ai/sorted-json.ts";
+import { sameJson } from "../ai/sorted-json.ts";
 import { addDaysToDate } from "../automations/cron.ts";
 import {
   checklistTemplateFields,
@@ -15,6 +15,7 @@ import type { ObjectDefinition, StaffedDefinition } from "../fields/types.ts";
 import type { HandlerContext } from "../operation.ts";
 import { callerOf, type Mover } from "../records/transitions.ts";
 import {
+  instantSeconds,
   isoWeekday,
   localParts,
   parseLocalTime,
@@ -84,12 +85,7 @@ type AnyDb = Kysely<any>;
 
 const key = (object: string, id: string) => `${object}\u0000${id}`;
 const text = (value: unknown) => (typeof value === "string" && value !== "" ? value : null);
-const secondsOf = (value: unknown): number | null => {
-  const ms = typeof value === "string" ? Date.parse(value) : Number.NaN;
-  return Number.isFinite(ms) ? Math.floor(ms / 1000) : null;
-};
 const iso = (seconds: number) => new Date(seconds * 1000).toISOString();
-const same = (a: unknown, b: unknown) => sortedJson(a ?? null) === sortedJson(b ?? null);
 
 // --- What one batch queued ------------------------------------------------------------------------
 
@@ -197,8 +193,8 @@ export async function shiftOf(
   const stateField = object.states?.field;
   const state = stateField ? values[stateField] : null;
   const kind = text(values[def.kind]);
-  const starts = secondsOf(values[def.starts]);
-  const ends = secondsOf(values[def.ends]);
+  const starts = instantSeconds(values[def.starts]);
+  const ends = instantSeconds(values[def.ends]);
   // Only the margins still ahead count, as the triggers derive them (staffing/sql.ts): the
   // buffer before until the shift starts, the buffer after until it has passed.
   const margins = await marginsOf(ctx, object, kind);
@@ -414,7 +410,7 @@ function movesStartedShift(
   const def = object.staffed;
   if (!def || before === null) return false;
   const moved = [def.starts, def.ends].some(
-    (f) => Object.hasOwn(after, f) && !same(before[f], after[f]),
+    (f) => Object.hasOwn(after, f) && !sameJson(before[f], after[f]),
   );
   if (!moved) return false;
   const at = Date.parse(now);
@@ -445,7 +441,7 @@ export async function assertRosterWrite(
     fields.filter((f) =>
       before === null
         ? after[f] !== undefined && after[f] !== null && after[f] !== ""
-        : Object.hasOwn(after, f) && !same(before[f], after[f]),
+        : Object.hasOwn(after, f) && !sameJson(before[f], after[f]),
     );
   if (changes(rosterFields(object, before === null)).length) {
     await assertMayRoster(ctx, `say who works a ${object.label.toLowerCase()}`);
@@ -852,7 +848,7 @@ export async function followersMoved(
     const def = follower.staffed;
     if (!def?.timesFrom || def.timesFromObject !== object.name) continue;
     const fields = [...followedTimeFields(follower)];
-    if (fields.every((f) => same(before[f], after[f]))) continue;
+    if (fields.every((f) => sameJson(before[f], after[f]))) continue;
     const table = objectTableOf(follower.name);
     const link = follower.fields.find((f) => f.name === def.timesFrom)?.column;
     if (!table || !link) continue;
@@ -885,7 +881,7 @@ export async function followersMoved(
       const state = stateField ? values[stateField] : undefined;
       if (cascade && stateField && typeof state === "string" && follows?.from.includes(state)) {
         if (!def.live.includes(cascade)) {
-          for (const f of fields) if (!same(before[f], after[f])) afterCascade.add(f);
+          for (const f of fields) if (!sameJson(before[f], after[f])) afterCascade.add(f);
           continue;
         }
         next[stateField] = cascade;
@@ -1023,7 +1019,7 @@ export async function holderWritten(
   for (const staffed of listObjects()) {
     const def = staffed.staffed;
     if (!def?.who.account || def.who.object !== object.name) continue;
-    if (same(before[def.who.account], after[def.who.account])) continue;
+    if (sameJson(before[def.who.account], after[def.who.account])) continue;
     const account = text(after[def.who.account]);
     const t = tablesOf(staffed);
     if (!t) continue;
@@ -1302,7 +1298,7 @@ function changesStaffing(
   const def = object.staffed as StaffedDefinition;
   if (before === null) return true;
   const fields = [def.who.field, def.starts, def.ends, def.kind, object.states?.field];
-  return fields.some((f) => f !== undefined && !same(before[f], after[f]));
+  return fields.some((f) => f !== undefined && !sameJson(before[f], after[f]));
 }
 
 export { kindObjectOf } from "./kinds.ts";
@@ -1359,10 +1355,15 @@ export async function awayOver(
   starts: number,
   ends: number,
 ): Promise<{ id: string; kind: string } | null> {
+  return awayAmong(await awayRowsFrom(ctx, account, starts), starts, ends);
+}
+
+/** One account's time off that can still overlap a span starting at `starts` or later. */
+export async function awayRowsFrom(ctx: HandlerContext, account: string, starts: number) {
   // Only what can still overlap: one-off times ending after the shift starts, regular rules not
   // ended before its first local date (two days early, for any zone). Past leave is not read.
   const firstDate = addDaysToDate(iso(starts).slice(0, 10), -2);
-  const rows = await ctx.db
+  return ctx.db
     .selectFrom("core_staff_away")
     .selectAll()
     .where("account_id", "=", account)
@@ -1377,10 +1378,18 @@ export async function awayOver(
     )
     .limit(500)
     .execute();
+}
+
+/** The first of some time-off rows (`awayRowsFrom`) that overlaps a span, or null. */
+export function awayAmong(
+  rows: Awaited<ReturnType<typeof awayRowsFrom>>,
+  starts: number,
+  ends: number,
+): { id: string; kind: string } | null {
   for (const row of rows) {
     if (row.kind !== "regular") {
-      const from = secondsOf(row.starts_at);
-      const until = secondsOf(row.ends_at);
+      const from = instantSeconds(row.starts_at);
+      const until = instantSeconds(row.ends_at);
       if (from !== null && until !== null && from < ends && until > starts) {
         return { id: row.id, kind: row.kind };
       }

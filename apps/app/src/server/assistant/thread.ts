@@ -67,6 +67,7 @@ import {
   type AssistantThreadState,
   type AssistantThreadStore,
   type AssistantTool,
+  aiOff,
   assistantContextSchema,
   assistantInstructions,
   assistantTail,
@@ -124,6 +125,7 @@ import { approvalExpiryDays } from "../approval-expiry.ts";
 import { blobStoreFor, integrationRuntimeFor } from "../integrations.ts";
 import type { LiveServerSocket } from "../live/upgrade.ts";
 import type { McpCaller } from "../mcp/tools.ts";
+import { mediaStoreFor } from "../media.ts";
 import {
   agentJobsFor,
   automationWiring,
@@ -337,16 +339,20 @@ export class AssistantThread {
   /** The thread's compaction (ADR 0341): kept in this process between calls, with its timing. */
   get #compaction(): ThreadCompaction {
     const kept = this.#entry.kept;
+    kept.set("thread", this);
+    // Its calls go through whichever thread asked last: the one it was made with keeps the
+    // settings of that moment, and AI may have been turned off or on since (ADR 1800).
+    const latest = () => kept.get("thread") as AssistantThread;
     let compaction = kept.get("compaction") as ThreadCompaction | undefined;
     if (!compaction) {
       compaction = new ThreadCompaction({
-        meta: (key) => this.#meta(key),
-        setMeta: (values) => this.#setMeta(values),
+        meta: (key) => latest().#meta(key),
+        setMeta: (values) => latest().#setMeta(values),
         store: this.#store,
-        turnRunning: () => this.#turnRunning(),
+        turnRunning: () => latest().#turnRunning(),
         setAlarm: async (at) => {
           await setWakeUp(
-            this.#db,
+            latest().#db,
             {
               kind: ASSISTANT_IDLE.name,
               key: this.#userId,
@@ -357,11 +363,11 @@ export class AssistantThread {
           );
           return this.#userId;
         },
-        cancelAlarm: (key) => cancelWakeUp(this.#db, ASSISTANT_IDLE.name, key),
-        rails: () => loadCacheRails(this.#db.query),
-        openSummary: () => this.#openSummary(),
-        record: (review) => this.#recordCacheReview(review),
-        foldPendingLines: () => this.foldPendingLines(),
+        cancelAlarm: (key) => cancelWakeUp(latest().#db, ASSISTANT_IDLE.name, key),
+        rails: () => loadCacheRails(latest().#db.query),
+        openSummary: () => latest().#openSummary(),
+        record: (review) => latest().#recordCacheReview(review),
+        foldPendingLines: () => latest().foldPendingLines(),
       });
       kept.set("compaction", compaction);
     }
@@ -1273,11 +1279,14 @@ export class AssistantThread {
     const extensionHost = extensionHostFor(env);
     const integrations = integrationRuntimeFor(env);
     const blobs = blobStoreFor(env);
+    // Record files' storage: `file.read`, a review picture on a test environment (ADR 0834).
+    const media = mediaStoreFor(env);
     const db = turn?.db ?? env.DB;
     const agentJobs = agentJobsFor(env);
     const context: InvocationContext = {
       ...(integrations ? { integrations } : {}),
       ...(blobs ? { blobs } : {}),
+      ...(media ? { media } : {}),
       actor: "assistant",
       user,
       // The thread is the assistant's MCP session: its pending actions group in its change set,
@@ -1670,7 +1679,8 @@ export function assistantIdleKind(env: AssistantEnv): JobKind<{ userId: string }
     async handle(batch) {
       for (const job of batch.jobs) {
         const userId = job.payload?.userId;
-        if (!userId) {
+        // With AI off (ADR 1800) there is no summary to make; the next turn's end sets another.
+        if (!userId || aiOff(env)) {
           job.ack();
           continue;
         }

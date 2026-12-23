@@ -28,6 +28,7 @@ import type { ReactNode } from "react";
 import { toast } from "sonner";
 import { ErrorState } from "#/components/empty-state";
 import { PageLayout } from "#/components/layout/page-layout";
+import { useAiOn } from "#/lib/ai";
 import { errorMessage, useOp, useOpMutation } from "#/lib/query";
 
 export const Route = createFileRoute("/_app/settings/notifications")({
@@ -203,6 +204,7 @@ function channelLabel(channel: Channel): string {
 
 function DigestCard({ prefs }: { prefs: Preferences }) {
   const save = useOpMutation("notification.setPreferences");
+  const aiOn = useAiOn();
   async function set(change: { digest?: boolean; digestInApp?: boolean }, message: string) {
     try {
       await save.mutateAsync(change);
@@ -217,8 +219,8 @@ function DigestCard({ prefs }: { prefs: Preferences }) {
         <CardTitle>Daily digest</CardTitle>
         <CardDescription>
           Once a day: changes others made to records you own or are assigned, your tasks due today
-          or overdue, the approvals waiting for you and your unread notifications. When AI is set up
-          it starts with a short overview, labelled AI-generated.
+          or overdue, the approvals waiting for you and your unread notifications.
+          {aiOn ? " When AI is set up it starts with a short overview, labelled AI-generated." : ""}
         </CardDescription>
       </CardHeader>
       <CardContent className="grid gap-3">

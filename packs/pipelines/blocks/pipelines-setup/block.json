@@ -1,0 +1,61 @@
+{
+  "name": "pipelines-setup",
+  "pack": "pipelines",
+  "skin": "web",
+  "operations": [
+    "x.pipelines.pipelines",
+    "x.pipelines.sources",
+    "x.pipelines.pipelineSave",
+    "x.pipelines.stepRemove",
+    "x.pipelines.sourceSave",
+    "x.pipelines.moves",
+    "x.pipelines.moveSave",
+    "x.pipelines.moveRemove",
+    "x.pipelines.templates",
+    "journey.signals",
+    "user.list",
+    "followUp.list",
+    "followUp.skip",
+    "followUp.send",
+    "followUp.plan.get",
+    "followUp.plan.save",
+    "followUp.preview",
+    "followUp.settings.get",
+    "followUp.settings.update",
+    "text.saved.list"
+  ],
+  "files": [
+    "setup.tsx",
+    "pipeline-edit.tsx",
+    "step-follow-ups.tsx",
+    "sources.tsx",
+    "moves.tsx",
+    "messages.tsx",
+    "follow-ups-log.tsx",
+    "LICENSE"
+  ],
+  "dependsOn": [
+    "ui-alert-dialog",
+    "ui-button",
+    "ui-checkbox",
+    "ui-empty-state",
+    "ui-field",
+    "ui-input",
+    "ui-item",
+    "ui-item-sheet",
+    "ui-message-writer",
+    "ui-page-header",
+    "ui-page-layout",
+    "ui-select",
+    "ui-setting-sentence",
+    "ui-table",
+    "ui-tabs",
+    "ui-textarea",
+    "ui-toggle-group"
+  ],
+  "packages": {
+    "@composable-os/client": "*",
+    "@composable-os/pack-pipelines": "*",
+    "lucide-react": "1.67.0"
+  }
+}

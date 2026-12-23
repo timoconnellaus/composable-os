@@ -136,7 +136,7 @@ async function editState(m: Member, edit: (value: Record<string, unknown>) => vo
 }
 
 /** Time passes: the last request was `seconds` ago, and the wake-up is due and runs. */
-async function idleFor(m: Member, seconds: number) {
+async function idleFor(m: Member, seconds: number, on: AssistantHttpEnv = appEnv) {
   await editState(m, (value) => {
     const state = value as { last: { at: number }; lastTurnAt: number };
     state.last.at -= seconds * 1000;
@@ -150,7 +150,7 @@ async function idleFor(m: Member, seconds: number) {
   );
   const result = await runDue({
     db,
-    kinds: [assistantIdleKind(appEnv) as never],
+    kinds: [assistantIdleKind(on) as never],
     budget: { batches: 1 },
   });
   return result.acked > 0;
@@ -290,6 +290,32 @@ describe("compaction in the live thread", () => {
     expect(idle).toMatchObject({ decision: "compact", rule: "cost" });
     expect(jsonColumn(idle?.input ?? "{}")).toMatchObject({ moment: "idle" });
     expect(await alarms(m)).toEqual([]);
+  });
+
+  it("follows the AI switch as it is now, though the thread is kept (ADR 1800)", async () => {
+    // The turns run with AI on, and this process keeps the thread's planner from them.
+    fakeStandIn.pricing = { ...PRICES, cacheLifetimeSeconds: 600 };
+    fakeStandIn.contextTokens = 128_000;
+    const m = await member();
+    await rails(m, { minTokens: 1_000, maxShareOfWindow: 0.8, fallbackIdleMinutes: 10 });
+    await chat(m, 1, 19_000);
+    await chat(m, 10, 3_000, 1);
+    await settled(m);
+    const off = { ...(appEnv as object), COS_AI: "off" } as unknown as AssistantHttpEnv;
+    fakeStandIn.requests = [];
+
+    // Off, the wake-up is taken and makes nothing.
+    expect(await idleFor(m, 570, off)).toBe(true);
+    expect(await alarms(m)).toEqual([]);
+    // Nor does the kept planner reach the model when it is asked for a client now off.
+    await assistantThread(off, m.user.id).idleAlarm();
+    await settled(m);
+    expect(fakeStandIn.requests).toEqual([]);
+    expect(await assistantThread(off, m.user.id).compactionStatus()).toMatchObject({ note: null });
+
+    // On again, the same kept planner does its work.
+    await threadOf(m).idleAlarm();
+    expect((await compacted(m)).note).toContain("marker0x");
   });
 
   it("a new turn cancels the alarm, and the next turn's end sets one again", async () => {

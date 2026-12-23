@@ -23,6 +23,7 @@ import {
   rosterRefusal,
   shiftTime,
   tickLabel,
+  tickWords,
 } from "@composable-os/pack-rostering/client";
 import { useId, useState } from "react";
 import { Button } from "../ui-button/button.tsx";
@@ -110,9 +111,7 @@ export function ShiftChecklist({
       id: shift.id,
       step: step.position,
       state,
-      ...(state === "done" && d.note.trim() ? { note: d.note.trim() } : {}),
-      ...(state === "not_done" && d.why.trim() ? { why: d.why.trim() } : {}),
-      ...(onBehalf && forWhy.trim() ? { forWhy: forWhy.trim() } : {}),
+      ...tickWords(state, d, onBehalf ? forWhy : null),
     };
     return act(
       step.position,
@@ -254,13 +253,13 @@ export function ShiftChecklist({
                       {step.missed ? <p className="text-xs font-semibold">Missed</p> : null}
                       {editable && mayChange(step) ? (
                         <div className="grid gap-1">
-                          <FieldLabel
+                          <Field
+                            need={step.asksNote ? undefined : "optional"}
                             className="grid gap-1"
-                            htmlFor={`${id}-note-${step.position}`}
                           >
-                            <span className="text-xs">
-                              {step.asksNote ? "Note (needed to tick it done)" : "Note (optional)"}
-                            </span>
+                            <FieldLabel className="text-xs" htmlFor={`${id}-note-${step.position}`}>
+                              {step.asksNote ? "Note (needed to tick it done)" : "Note"}
+                            </FieldLabel>{" "}
                             <Input
                               id={`${id}-note-${step.position}`}
                               value={d.note}
@@ -269,7 +268,7 @@ export function ShiftChecklist({
                               aria-label={`Note on ${step.text}`}
                               onChange={(e) => setDraft(step.position, { note: e.target.value })}
                             />
-                          </FieldLabel>
+                          </Field>
                           {d.notDone ? (
                             <FieldLabel
                               className="grid gap-1"

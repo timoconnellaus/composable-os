@@ -21,6 +21,7 @@ const MADE_BY_HAND: Record<string, string | { none: string }> = {
   "bookings.series":
     "New weekly class | classType, weekdays, time, length, firstDate, room, staffMember, places",
   "bookings.service": "New service | title, length, price",
+  "bookings.stream": "New stream | name, colour, icon",
   "content.category": "New category | name",
   "content.post": "New post | title, category",
   "courses.bundle": "New bundle | title, price",
@@ -28,6 +29,7 @@ const MADE_BY_HAND: Record<string, string | { none: string }> = {
   "courses.enrolment": "Give a course | holder, course, bundle, until, reason",
   "courses.plan": "New subscription plan | title, price",
   "courses.progress": { none: "the host keeps it as a student watches" },
+  "courses.review": { none: "written by a member who has the course" },
   "courses.theme": "New theme | name",
   "deals.deal": "New deal | name, organisation, value, pipeline, expectedClose, owner",
   "deals.pipeline": "New pipeline | name",
@@ -36,16 +38,25 @@ const MADE_BY_HAND: Record<string, string | { none: string }> = {
     none: "reported with the reportFault tool, which takes the item out of service",
   },
   "equipment.item": "Add equipment | name, category, location, tag",
+  "equipment.maintenance": "New maintenance | item, title, kind, startsAt, dueBy, assignee",
+  "equipment.plan": "New service plan | item, title, kind, unit, every, firstDate, time, assignee",
+  "feedback.comment": { none: "left on a screen in review mode" },
+  "feedback.reply": { none: "written under a comment in review mode" },
   "forms.form": "New form | title, kind",
   "forms.submission": { none: "made by answering the form, or by the enter tool for a paper one" },
   "jobs.assignment": { none: "a crew member put on a visit with assignCrew, never from a list" },
+  "jobs.crewmember": "Add to a crew | crew, staff, lead",
+  "jobs.crewteam": "New crew | name",
   "jobs.job": {
     none: "taken with the enquire tool, which opens it at its pipeline's first stage and makes its site",
   },
+  "jobs.labourtime": { none: "made by draftLabour, one for each time entry on a labour line" },
   "jobs.line": {
     none: "recorded with addLine or addMaterial: only the tools write its words and numbers",
   },
+  "jobs.order": { none: "made by enquire with its job, when another business ordered the work" },
   "jobs.pipeline": "New pipeline | name",
+  "jobs.price": "New fixed price | name, visitType, amount",
   "jobs.rate": "New rate | name, perHour",
   "jobs.site": "New site | name, customer, line1, suburb, region, postcode",
   "jobs.stage": "New stage | name, pipeline, type, position",
@@ -61,10 +72,21 @@ const MADE_BY_HAND: Record<string, string | { none: string }> = {
   "memberships.pass": { none: "made by buying a pass type, or Give a pass on a person's holdings" },
   "memberships.passtype": "New pass type | title, price, uses, validDays",
   "memberships.plan": "New membership plan | title, price, per, uses",
+  "pipelines.card": {
+    none: "added with New enquiry (the cardAdd tool), which looks for the person on file first",
+  },
+  "pipelines.move": { none: "saved in Pipeline settings with moveSave, which checks its signals" },
+  "pipelines.pipeline": { none: "saved whole with its steps in Pipeline settings (pipelineSave)" },
+  "pipelines.source": { none: "saved in Pipeline settings with sourceSave" },
+  "pipelines.step": { none: "saved with its pipeline (pipelineSave), which keeps the order" },
+  "pipelines.template": { none: "made by a product's setup, to start a pipeline from" },
   "offers.code": { none: "made with Generate codes on a discount" },
   "offers.discount": "New discount | name, kind, percent, amount",
   "programs.assignment": { none: "made by assigning a program from the builder" },
+  "programs.client": { none: "added on the Clients screen, with its people" },
   "programs.exercise": "New exercise | name, type, measure",
+  "programs.keydate": { none: "kept for a person on the Online screen, or by the member" },
+  "programs.libraryitem": "New block | name, kind, content",
   "programs.log": { none: "logged by the person training, set by set" },
   "programs.move": { none: "written by the host when a person's level changes" },
   "programs.phase": "New phase | name, colour, purpose",
@@ -73,6 +95,7 @@ const MADE_BY_HAND: Record<string, string | { none: string }> = {
   "programs.progression": "New progression | name, ladder",
   "programs.session": { none: "made by assigning a program" },
   "programs.warmup": "New warm-up | name, content",
+  "rostering.dayoff": { none: "set in a person's usual hours (the setUsualHours tool)" },
   "rostering.duty": "New duty | name, lengthMinutes, colour",
   "rostering.dutyseries": "New weekly duty | duty, weekdays, time, length, firstDate, staff",
   "rostering.shift": "Add a shift | duty, startsAt, endsAt, staff",
@@ -80,9 +103,18 @@ const MADE_BY_HAND: Record<string, string | { none: string }> = {
   "shop.item": "New item | name, category, whereSold",
   "shop.shipment": { none: "made by the host when an order is paid" },
   "shop.variant": "New variant | item, name, price",
+  "stockkeeping.countline": { none: "made by counting a part in a stocktake (the count tools)" },
+  "stockkeeping.holder": "New place holder | place, staff",
+  "stockkeeping.part": "New part | name, code, unit",
+  "stockkeeping.place": "New stock place | name, kind",
+  "stockkeeping.stocktake": {
+    none: "started with the startStocktake tool, which holds a place to one at a time",
+  },
   "signage.slide": {
     none: "added on the Slides screen through slideCreate, which checks its HTML",
   },
+  "reviews.ask": { none: "made by the ask tool or an automation, which decide who may be asked" },
+  "reviews.review": { none: "written by its author only: staff never write a review" },
   "ticketing.event": "New event | name, timezone, startsAt, endsAt, venue",
   "ticketing.ticket": "Give a ticket | event, tickettype, holder",
   "ticketing.tickettype": "New ticket type | event, name, price, places",
@@ -103,6 +135,18 @@ describe("making a record by hand (ADR 1050)", () => {
       Object.entries(MADE_BY_HAND).map(([k, v]) => [k, typeof v === "string" ? v : null]),
     );
     expect(actual).toEqual(expected);
+  });
+
+  it("asks a weekly class's days and times as rows (ADR 1050, amended 2026-12-17)", () => {
+    const asRows = releasePackExtensions.flatMap((extension) => {
+      const manifest = toManifest(extension);
+      return Object.entries(manifest.objects).flatMap(([name, object]) =>
+        object.byHand?.times ? [[`${manifest.id}.${name}`, object.byHand.times]] : [],
+      );
+    });
+    expect(asRows).toEqual([
+      ["bookings.series", { weekdays: "weekdays", time: "time", length: "length" }],
+    ]);
   });
 
   it("declares the core objects' forms the same way", () => {

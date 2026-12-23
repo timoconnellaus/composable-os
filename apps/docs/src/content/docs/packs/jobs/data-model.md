@@ -107,7 +107,7 @@ A piece of work for a customer, or an internal project, moving through the stage
 | Title field | `title` |
 | Listed in | the menu, in its suggested place |
 | Suggested place | `jobs`, position 30 |
-| Behaviours | [`stages`](/reference/behaviours/#stages), [`agreements`](/reference/behaviours/#agreements), [`parties`](/reference/behaviours/#parties), [`unique`](/reference/behaviours/#unique) |
+| Behaviours | [`stages`](/reference/behaviours/#stages), [`workedOn`](/reference/behaviours/#workedon), [`agreements`](/reference/behaviours/#agreements), [`parties`](/reference/behaviours/#parties), [`unique`](/reference/behaviours/#unique) |
 | Indexes | `stage`; `pipeline, status`; `status, updatedAt`; `customer`; `site`; `organisation`; `owner, status` |
 | Owner field | `owner` |
 
@@ -123,6 +123,10 @@ A piece of work for a customer, or an internal project, moving through the stage
 | `stage` | `relation` | Stage |   | to `jobs.stage` | Defaults to the pipeline's first stage. What a stage requires applies on entering it. |
 | `status` | `select` | Status |   | one of `open`, `won`, `lost`; read-only | Open, won or lost: the type of the job's stage. |
 | `billing` | `select` | Charged | yes | one of `fixed`, `time_and_materials`; default `"fixed"` | Fixed price: the accepted estimate plus approved variations, with time and materials as cost only. Time and materials: the labour and materials used. |
+| `pricing` | `select` | Priced by |   | one of `callout`, `fixed`, `quote`; read-only | The call-out fee then the hourly rate, the type of work's fixed price, or a quote first. Starts as the type of work's own way; the office changes it on one job with setPricing. |
+| `workType` | `relation` | Type of work |   | to `jobs.visittype`; read-only | What the job is, from the price list: it gives the way the job is priced and, at a fixed price, the price. Set by enquire and setPricing. |
+| `outOfHours` | `boolean` | Out of hours |   | read-only | The work is done out of hours: its call-out is the out-of-hours one where the business has out-of-hours prices. Set by enquire and setPricing. |
+| `urgent` | `boolean` | Urgent |   | default `false` | First in its group in every list of jobs, and marked for the crew. The office sets it when the job is taken or at any time after. |
 | `defaultRate` | `relation` | Default rate |   | to `jobs.rate` | The charge-out rate its labour is priced at unless changed. |
 | `owner` | `user` | Owner |   |   |   |
 | `description` | `longText` | Description |   |   |   |
@@ -136,6 +140,7 @@ A piece of work for a customer, or an internal project, moving through the stage
 | `signedOffAt` | `datetime` | Signed off at |   | read-only | When the customer signed the work off. The Signed off stage needs it. |
 | `invoicedAt` | `datetime` | Invoiced at |   | read-only | When an invoice was issued for it. The Invoiced stage needs it. |
 | `requestKey` | `text` | Request key |   | read-only | Set by enquire: the same enquiry sent again finds this job. |
+| `importWritten` | `longText` | Import record |   | read-only | Set by importJob: what an import last wrote on a job it brought in from another system, so its next run changes the job only while it is still as it left it. |
 
 ### Relations
 
@@ -144,6 +149,7 @@ A piece of work for a customer, or an internal project, moving through the stage
 - `site` → `jobs.site`
 - `pipeline` → `jobs.pipeline`
 - `stage` → `jobs.stage`
+- `workType` → `jobs.visittype`
 - `defaultRate` → `jobs.rate`
 
 ### Behaviour declarations
@@ -170,6 +176,13 @@ A piece of work for a customer, or an internal project, moving through the stage
       ]
     },
     "defaultGroupSetting": "defaultPipeline"
+  },
+  "workedOn": {
+    "live": [
+      "open"
+    ],
+    "title": "title",
+    "readers": "jobs:manage"
   },
   "agreements": {
     "point": "signoff",
@@ -291,6 +304,7 @@ Where work is done: a customer's home, a shop, a block of flats. Its address and
 | `region` | `text` | State or region |   |   |   |
 | `postcode` | `text` | Postcode |   |   |   |
 | `country` | `text` | Country |   |   |   |
+| `gettingIn` | `longText` | Getting in |   |   | How the crew finds the place and gets in (up the back stairs, the third lot on the left). No access codes: they are not kept here. |
 | `hazards` | `longText` | Hazards |   |   | What the crew must know to work safely (asbestos, a steep roof, a dog). No access codes: they are not kept here. |
 
 ### Relations
@@ -339,6 +353,8 @@ A kind of visit (a site visit, electrical work, a clean): how long it usually ta
 | `name` | `text` | Name | yes |   |   |
 | `defaultMinutes` | `number` | Usual length (minutes) |   | default `60`; min 15; max 1440 |   |
 | `checklist` | `checklist` | Checklist |   | a person's to change | Ticked off by each person on a visit of this type (a safety check). |
+| `pricing` | `select` | Priced by |   | one of `callout`, `fixed`, `quote`; default `"callout"` | How a job of this type is priced unless the office changes it on the job: the call-out fee then the hourly rate, the type's fixed price, or a quote first. |
+| `doneBy` | `text` | Done by |   |   | Who does it, where it takes a licence or a ticket (Gasfitter). Words only: who is qualified for a visit type is kept with the roster. |
 
 ### Behaviour declarations
 
@@ -385,6 +401,8 @@ One booked time at a job's site, with its crew. Moving it moves everyone on it; 
 | `arrivalWindow` | `text` | Arrival window |   |   | What the customer is told (between 8 and 10). |
 | `crewNotes` | `longText` | Notes for the crew |   |   |   |
 | `state` | `select` | State |   | one of `booked`, `on_the_way`, `on_site`, `done`, `missed`, `cancelled`; default `"booked"` |   |
+| `wholeDay` | `boolean` | A whole day |   | read-only | Booked for the working day, not a window: the schedule draws it across the day. |
+| `span` | `text` | Booked together |   | read-only | Shared by the visits of one booking over several days (set by bookDays): the schedule draws them as one bar. Each day can still be moved or cancelled alone. |
 | `requestKey` | `text` | Request key |   | read-only | Set by bookVisit: the same booking sent again finds this visit. |
 
 ### Relations
@@ -484,7 +502,9 @@ One booked time at a job's site, with its crew. Moving it moves everyone on it; 
         ],
         "tools": [
           "cancelVisit",
-          "bookVisit"
+          "bookVisit",
+          "bookDays",
+          "importVisit"
         ],
         "final": true
       }
@@ -504,7 +524,7 @@ One person's place on a visit: a shift at the visit's time, on the roster and in
 | Plural | Crew places |
 | Title field | `title` |
 | Listed in | no menu: reached by links and search |
-| Behaviours | [`unique`](/reference/behaviours/#unique), [`staffed`](/reference/behaviours/#staffed), [`checklists`](/reference/behaviours/#checklists), [`states`](/reference/behaviours/#states) |
+| Behaviours | [`unique`](/reference/behaviours/#unique), [`staffed`](/reference/behaviours/#staffed), [`workedOn`](/reference/behaviours/#workedon), [`checklists`](/reference/behaviours/#checklists), [`states`](/reference/behaviours/#states) |
 | Indexes | `visit`; `staff, starts`; `state, starts` |
 
 ### Fields
@@ -557,6 +577,14 @@ One person's place on a visit: a shift at the visit's time, on the roster and in
     ],
     "timesFrom": "visit",
     "private": true
+  },
+  "workedOn": {
+    "live": [
+      "booked"
+    ],
+    "title": "title",
+    "readers": "jobs:manage",
+    "partOf": "visit.job"
   },
   "checklists": {
     "template": "visitType.checklist",
@@ -628,6 +656,10 @@ Something quoted, added, used or owed on a job: an estimate line, a variation's 
 | `voidReason` | `select` | Why void |   | one of `voided`, `replaced`; read-only |   |
 | `recordedBy` | `user` | Recorded by |   | read-only |   |
 | `recordedByName` | `text` | Recorded by (name) |   | read-only |   |
+| `worker` | `user` | Whose time |   | read-only | On a labour line made from recorded time: the person who worked it. |
+| `minutes` | `number` | Minutes |   | min 0; max 6000000; read-only | On a labour line made from recorded time: the approved minutes it stands for. |
+| `coveredMinutes` | `number` | Minutes the call-out covers |   | min 0; max 6000000; read-only | On a labour line made from recorded time, on a job priced by call-out: the minutes of it the call-out fee includes for this person, left out of the hours charged. |
+| `rate` | `relation` | Rate |   | to `jobs.rate`; read-only | On a labour line made from recorded time: the rate it was priced at. |
 | `invoice` | `text` | Invoice |   | read-only | The invoice holding the line, a draft or issued one. Set by the host when the line is put on an invoice, cleared when it is taken off or the invoice is voided. |
 | `requestKey` | `text` | Request key |   | read-only | Set by the tool that added it: the same request again finds this line. |
 | `state` | `select` | State |   | one of `draft`, `approved`, `billed`, `void`; default `"draft"` |   |
@@ -637,6 +669,7 @@ Something quoted, added, used or owed on a job: an estimate line, a variation's 
 - `job` → `jobs.job`
 - `variation` → `jobs.variation`
 - `replaces` → `jobs.line`
+- `rate` → `jobs.rate`
 
 ### Behaviour declarations
 
@@ -932,6 +965,274 @@ A change to agreed work: why, who asked, and its lines. Approved before the work
 
 </details>
 
+## Fixed price (`jobs.price`)
+
+The price of a type of work that is charged at a fixed price (a gas appliance service, a ceiling fan install): one price for each visit type.
+
+|  |  |
+| --- | --- |
+| Plural | Fixed prices |
+| Title field | `name` |
+| Listed in | Settings (a set-up list) |
+| Suggested place | `jobs` |
+| Behaviours | [`byHand`](/reference/behaviours/#byhand), [`unique`](/reference/behaviours/#unique) |
+
+### Fields
+
+| Field | Type | Label | Required | Details | Description |
+| --- | --- | --- | --- | --- | --- |
+| `name` | `text` | Name | yes |   | What is priced: usually the type of work's own name. |
+| `visitType` | `relation` | Type of work | yes | to `jobs.visittype` |   |
+| `amount` | `currency` | Price | yes | min 0; max 10000000 | In the base currency, before tax. |
+
+### Relations
+
+- `visitType` → `jobs.visittype`
+
+### Behaviour declarations
+
+<details>
+<summary>The declarations as the manifest gives them</summary>
+
+```json
+{
+  "byHand": {
+    "label": "New fixed price",
+    "fields": [
+      "name",
+      "visitType",
+      "amount"
+    ]
+  },
+  "unique": [
+    {
+      "fields": [
+        "visitType"
+      ]
+    }
+  ]
+}
+```
+
+</details>
+
+## Work order (`jobs.order`)
+
+What another business sent when it ordered a job (an agency, a strata manager, a builder): its own number for the work and the most it lets be spent without asking. One for a job. The business itself is the job's organisation, and its people are the job's parties. The crew does not read it.
+
+|  |  |
+| --- | --- |
+| Plural | Work orders |
+| Title field | `title` |
+| Listed in | no menu: reached by links and search |
+| Behaviours | [`unique`](/reference/behaviours/#unique) |
+
+### Fields
+
+| Field | Type | Label | Required | Details | Description |
+| --- | --- | --- | --- | --- | --- |
+| `title` | `text` | Title |   |   |   |
+| `job` | `relation` | Job | yes | to `jobs.job` |   |
+| `number` | `text` | Their number |   |   | The ordering business's own reference, quoted on the invoice. |
+| `spendingLimit` | `currency` | Spending limit |   | min 0; max 10000000 | The most the work may cost before the ordering business is asked, in the base currency, before tax. Empty: it gave none. |
+| `received` | `select` | How it came |   | one of `typed`, `phone`, `email`; default `"typed"` |   |
+
+### Relations
+
+- `job` → `jobs.job`
+
+### Behaviour declarations
+
+<details>
+<summary>The declarations as the manifest gives them</summary>
+
+```json
+{
+  "unique": [
+    {
+      "fields": [
+        "job"
+      ]
+    }
+  ]
+}
+```
+
+</details>
+
+## Crew (`jobs.crewteam`)
+
+The people who usually go out together, named for their vehicle (Van 2) or, for someone who works alone, for the person. The schedule has a row for each. A visit is still booked to people: a crew only says who is offered together.
+
+|  |  |
+| --- | --- |
+| Plural | Crews |
+| Title field | `name` |
+| Listed in | Settings (a set-up list) |
+| Suggested place | `jobs` |
+| Behaviours | [`byHand`](/reference/behaviours/#byhand), [`unique`](/reference/behaviours/#unique) |
+
+### Fields
+
+| Field | Type | Label | Required | Details | Description |
+| --- | --- | --- | --- | --- | --- |
+| `name` | `text` | Name | yes |   | What the office calls it: the vehicle, or the person. |
+| `vehicle` | `text` | Vehicle |   |   | Its registration or what it is, when the name does not say. |
+| `sort` | `number` | Order |   | min 0; max 10000 | Where its row sits on the schedule: lowest first, then by name. |
+
+### Behaviour declarations
+
+<details>
+<summary>The declarations as the manifest gives them</summary>
+
+```json
+{
+  "byHand": {
+    "label": "New crew",
+    "fields": [
+      "name"
+    ]
+  },
+  "unique": [
+    {
+      "fields": [
+        "name"
+      ]
+    }
+  ]
+}
+```
+
+</details>
+
+## Crew member (`jobs.crewmember`)
+
+One person usually on a crew. A person is usually on one crew; the one who leads it is who the customer deals with on the day.
+
+|  |  |
+| --- | --- |
+| Plural | Crew members |
+| Title field | `title` |
+| Listed in | Settings (a set-up list) |
+| Suggested place | `jobs` |
+| Behaviours | [`byHand`](/reference/behaviours/#byhand), [`unique`](/reference/behaviours/#unique) |
+| Indexes | `crew` |
+
+### Fields
+
+| Field | Type | Label | Required | Details | Description |
+| --- | --- | --- | --- | --- | --- |
+| `title` | `text` | Title |   |   |   |
+| `crew` | `relation` | Crew | yes | to `jobs.crewteam` |   |
+| `staff` | `user` | Who | yes |   |   |
+| `lead` | `boolean` | Leads the crew |   |   | Leads each visit the crew is booked on. |
+| `rate` | `relation` | Usual rate |   | to `jobs.rate` | The rate this person's time on a job is charged at (Standard, Apprentice). Left empty, the job's default rate is used. |
+
+### Relations
+
+- `crew` → `jobs.crewteam`
+- `rate` → `jobs.rate`
+
+### Behaviour declarations
+
+<details>
+<summary>The declarations as the manifest gives them</summary>
+
+```json
+{
+  "byHand": {
+    "label": "Add to a crew",
+    "fields": [
+      "crew",
+      "staff",
+      "lead"
+    ]
+  },
+  "unique": [
+    {
+      "fields": [
+        "staff"
+      ]
+    }
+  ]
+}
+```
+
+</details>
+
+## Time on a labour line (`jobs.labourtime`)
+
+One approved time entry a labour line stands for. An entry is on one labour line at a time; voiding the line frees it to be put on another.
+
+|  |  |
+| --- | --- |
+| Plural | Time on labour lines |
+| Title field | `entry` |
+| Listed in | no menu: reached by links and search |
+| Behaviours | [`unique`](/reference/behaviours/#unique), [`states`](/reference/behaviours/#states) |
+| Indexes | `line, state` |
+
+### Fields
+
+| Field | Type | Label | Required | Details | Description |
+| --- | --- | --- | --- | --- | --- |
+| `entry` | `text` | Time entry |   | read-only | The time entry's id (the host keeps the entry itself). |
+| `line` | `relation` | Labour line |   | to `jobs.line`; read-only |   |
+| `worker` | `user` | Whose time |   | read-only |   |
+| `minutes` | `number` | Minutes |   | min 0; max 100000; read-only |   |
+| `state` | `select` | State |   | one of `counted`, `released`; default `"counted"` |   |
+
+### Relations
+
+- `line` → `jobs.line`
+
+### Behaviour declarations
+
+<details>
+<summary>The declarations as the manifest gives them</summary>
+
+```json
+{
+  "unique": [
+    {
+      "fields": [
+        "entry"
+      ],
+      "states": [
+        "counted"
+      ]
+    }
+  ],
+  "states": {
+    "field": "state",
+    "initial": "counted",
+    "create": {
+      "requires": [
+        "entry",
+        "line",
+        "minutes"
+      ]
+    },
+    "moves": [
+      {
+        "from": "counted",
+        "to": "released",
+        "by": [
+          "host"
+        ],
+        "tools": [
+          "voidLine",
+          "draftLabour"
+        ],
+        "final": true
+      }
+    ]
+  }
+}
+```
+
+</details>
+
 ## Rate (`jobs.rate`)
 
 A charge-out rate for labour (standard, after hours, an apprentice's).
@@ -987,9 +1288,12 @@ A charge-out rate for labour (standard, after hours, an apprentice's).
 | Kind | Key | On | In the tab | Label |
 | --- | --- | --- | --- | --- |
 | tab | `jobVisits` | `jobs.job` | `visits` | Visits |
+| tab | `jobOrder` | `jobs.job` | `order` | Work order |
 | tab | `jobLines` | `jobs.job` | `lines` | Lines |
 | tab | `jobVariations` | `jobs.job` | `variations` | Variations |
 | tab | `visitCrew` | `jobs.visit` | `crew` | Crew |
+| tab | `crewMembers` | `jobs.crewteam` | `members` | Members |
+| tab | `visitTypePrice` | `jobs.visittype` | `price` | Fixed price |
 | tab | `siteJobs` | `jobs.site` | `jobs` | Jobs |
 | tab | `personJobs` | `person` | `jobs` | Jobs |
 | tab | `organisationJobs` | `organisation` | `jobs` | Jobs |

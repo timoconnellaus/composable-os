@@ -1,0 +1,59 @@
+{
+  "name": "Move the afternoon visit",
+  "description": "Sam picks Wednesday, sees his and Dale's other visits that day, and chooses one of the times that work for both.",
+  "before": [
+    {
+      "type": "sam@example.com",
+      "into": "Email"
+    },
+    {
+      "click": "Email me a code"
+    },
+    {
+      "type": "482913",
+      "into": "Code"
+    },
+    {
+      "click": "css:[data-name='sign in button']"
+    }
+  ],
+  "steps": [
+    {
+      "click": "css:[data-name='visit 3']",
+      "pause": 1500
+    },
+    {
+      "click": "Move visit",
+      "pause": 2200
+    },
+    {
+      "click": "css:[data-name='Wed 4 Mar']",
+      "pause": 2800
+    },
+    {
+      "click": "css:[data-name='10:30 am']",
+      "pause": 1200
+    },
+    {
+      "type": "Customer asked for Wednesday",
+      "into": "Reason (optional)",
+      "pause": 1500
+    },
+    {
+      "click": "css:[data-name='move visit button']",
+      "pause": 3000
+    }
+  ],
+  "video": {
+    "seconds": 21.2,
+    "w": 554,
+    "h": 1080,
+    "recordedAt": "2026-12-23T08:14:32.943Z",
+    "flow": "634839377938e9a24f242a8f05f3a75f53292660b5423ff13d75315f32864702",
+    "files": {
+      "mockups/shared/assets/3100e775e8616cd2.woff2": "3100e775e8616cd2611beecfa23a4263d7037586789b43f035236a2e6fbd4c62",
+      "mockups/shared/css/a58bb3260c40fd39.css": "a58bb3260c40fd3910659a950907bcec57233de59a0cf97d53a42c2d6f02d729",
+      "mockups/trade/crew-app-first-version/the-crew-app.html": "65682dd807c38fd3bafd435a91a10fe063c3a3880709b364c204c00fe94ca48f"
+    }
+  }
+}

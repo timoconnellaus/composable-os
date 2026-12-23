@@ -46,10 +46,42 @@ A Person's contact choices: each kind of message they may get on each channel wi
 | `history[].channel` | `"email"`, `"text"`, `"push"` | yes |   |   |
 | `history[].value` | `"on"`, `"off"`, `"yes"`, `"no"` | yes |   |   |
 | `history[].at` | string | yes |   |   |
-| `history[].how` | `"member"`, `"staff_on_request"`, `"staff_from_paper"`, `"form"`, `"checkout"`, `"stop_link"`, `"stop_reply"`, `"start_reply"`, `"import"`, `"merge"` | yes |   |   |
+| `history[].how` | `"member"`, `"staff_on_request"`, `"staff_from_paper"`, `"form"`, `"checkout"`, `"stop_link"`, `"stop_reply"`, `"start_reply"`, `"import"`, `"merge"`, `"terms"` | yes |   |   |
 | `history[].by` | string or null | yes |   | The staff user or customer account who made it, if any |
 | `history[].reason` | string or null | yes |   |   |
 | `history[].wording` | string or null | yes |   | The words shown when they said yes |
+
+## contact.offers
+
+Each person's answer to offers by text (the register's news and offers by text): yes, no or not asked (which counts as no), with where it came from, when, who recorded it and the words shown. With `stops`, also whether the person's number asked for no texts at all (a STOP), for up to 20 people. For people only. Read-only.
+
+|  |  |
+| --- | --- |
+| Permission | `records:read` |
+| Risk | `read` |
+| Audiences | `staff` |
+| Actors | `human` |
+| Also | not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `personIds` | array of string | yes | at least 1, at most 200 |   |
+| `stops` | boolean |   | default `false` |   |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `items` | array of object | yes |   |   |
+| `items[].personId` | string | yes |   |   |
+| `items[].answer` | `"yes"`, `"no"` or null | yes |   |   |
+| `items[].how` | `"member"`, `"staff_on_request"`, `"staff_from_paper"`, `"form"`, `"checkout"`, `"stop_link"`, `"stop_reply"`, `"start_reply"`, `"import"`, `"merge"`, `"terms"` or null | yes |   |   |
+| `items[].from` | string or null | yes |   | Where it came from, in words |
+| `items[].at` | string or null | yes |   |   |
+| `items[].wording` | string or null | yes |   |   |
+| `items[].stopped` | boolean | yes |   | Their number asked for no texts (only with `stops`) |
 
 ## contact.stop
 

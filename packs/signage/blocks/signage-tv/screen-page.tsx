@@ -15,6 +15,7 @@
 // What a screen may read and choose is the host's: this page only asks.
 import type { LiveAnswer, LiveHub } from "@composable-os/client";
 import {
+  asleepAt,
   beepFor,
   computeTimer,
   confirmWords,
@@ -146,8 +147,6 @@ const READ_MS = 15_000;
 const VIEW_READ_MS = 60_000;
 /** A burst of presses on one view is one call, this long after the last (60 calls a minute). */
 const SELECT_AFTER_MS = 800;
-/** In quiet hours, a key press keeps the screen awake this long. */
-const AWAKE_MS = 10 * 60_000;
 /** The home left alone this long dims, unless a timer is on it. */
 const DIM_AFTER_MS = 10 * 60_000;
 /** Every few minutes the whole picture moves a few pixels, so nothing sits on the same ones all day. */
@@ -538,7 +537,8 @@ export function ScreenPage({ call, live, views, origin }: ScreenPageProps) {
   }, []);
   void clockTick;
   const quiet = info ? inQuietHours(current?.settings.idle ?? null, now(), info.zone) : false;
-  const asleep = quiet && now() - lastKeyAt > AWAKE_MS;
+  // The time since a key is the TV's own clock both ends (the host's time is for the hours).
+  const asleep = asleepAt(quiet, lastKeyAt, Date.now());
   const timer = timerOf({ showing, over });
   const dim =
     viewKey === HOME_VIEW &&

@@ -14,6 +14,8 @@
 //   as packs do): Today, Inbox, People and Organisations first, then the packs' places, then
 //   Payments, Reports and Settings.
 // - A place left with no tab is dropped.
+// - Today's page is built from what packs declare (ADR 1410): a screen suggested as a part of
+//   Today (`onToday`) joins the tab holding Today's page, unless the preset mentions the screen.
 // - With slices (stage 86 Part B, ADR 1080), `buildSlices` groups the caller's places: the landing
 //   place (Today), each slice with the places the caller has in it (a slice with none is dropped),
 //   and the places across every slice. A place the product puts in no slice (one an addition
@@ -71,6 +73,11 @@ export interface Offer {
   pack: string;
   /** The place it suggests, and its position there. None: in no menu unless a preset holds it. */
   suggests: { key: string; order: number } | null;
+  /**
+   * A screen suggested as a part of Today's page (ADR 1410), and its position there. Left out or
+   * null: no part of Today unless a preset's Today names it.
+   */
+  onToday?: { lead: boolean; order: number } | null;
   /** The caller passes its gate. */
   passes: boolean;
 }
@@ -130,6 +137,12 @@ export interface PlatformEntry {
 }
 
 /**
+ * The pages of Settings → Platform about the AI in the app: the assistant's agents, the models and
+ * the AI reviewer. None is shown while AI is turned off (ADR 1800).
+ */
+export const AI_PLATFORM_PAGES: readonly PlatformPageId[] = ["agents", "ai", "adjudicator"];
+
+/**
  * Settings → Platform for the caller (ADR 1430): the pages the product's menu names, in its
  * order (every page when it names none, and with no product), for an admin; none for anyone else
  * (U14). It arranges what Settings shows and decides no right: each page's operations keep theirs.
@@ -137,9 +150,12 @@ export interface PlatformEntry {
 export function buildPlatform(
   menu: Pick<Menu, "platform"> | null,
   isAdmin: boolean,
+  /** Whether AI is on here (ADR 1800); without it the pages about AI are left out. */
+  ai = true,
 ): PlatformEntry[] {
   if (!isAdmin) return [];
-  return platformPagesOf(menu).map((id) => ({ id, ...PLATFORM_PAGES[id] }));
+  const pages = platformPagesOf(menu).filter((id) => ai || !AI_PLATFORM_PAGES.includes(id));
+  return pages.map((id) => ({ id, ...PLATFORM_PAGES[id] }));
 }
 
 /**
@@ -149,6 +165,23 @@ export function buildPlatform(
 export function platformLeftOut(menu: Pick<Menu, "platform"> | null): string[] {
   const shown = new Set(platformPagesOf(menu));
   return PLATFORM_PAGE_IDS.filter((id) => !shown.has(id)).map((id) => PLATFORM_PAGES[id].route);
+}
+
+/**
+ * The addresses of every page of the host's own the product leaves out, which search does not
+ * offer: the pages its kind of business does not have (`without`, ADR 1440), then the Platform
+ * pages it does not show (ADR 1430), then, with AI turned off (ADR 1800), the assistant and the
+ * pages about AI. One list, so the app asks one question of an address.
+ */
+export function pagesLeftOut(menu: Pick<Menu, "platform" | "without"> | null, ai = true): string[] {
+  const without = (menu?.without ?? []).flatMap((id) => CORE_PAGE_PLACES[id]?.route ?? []);
+  const aiPages = ai
+    ? []
+    : [
+        CORE_PAGE_PLACES.assistant.route,
+        ...AI_PLATFORM_PAGES.map((id) => PLATFORM_PAGES[id].route),
+      ];
+  return [...new Set([...without, ...platformLeftOut(menu), ...aiPages])];
 }
 
 const KIND_ORDER: Readonly<Record<SettingsEntry["kind"], number>> = {
@@ -208,6 +241,7 @@ export const NEUTRAL_PLACE_ICONS: Readonly<Record<string, string>> = Object.free
   shop: "shopping-bag",
   team: "contact",
   equipment: "wrench",
+  stock: "package",
   website: "globe",
   screens: "monitor",
   payments: "credit-card",
@@ -241,6 +275,46 @@ function tabOf(parts: PlacePart[], label: string | undefined): PlaceTab {
   const named = label ?? first.label;
   const keywords = [...new Set(parts.map((p) => p.label).filter((l) => l !== named))];
   return { key: first.ref, label: named, parts, keywords };
+}
+
+/** The core page whose tab is Today's page: the parts of that tab are the page's parts. */
+const TODAY_PAGE: CorePageId = "today";
+
+/**
+ * Today's page from what packs declare (ADR 1410): the screens suggested as parts of Today
+ * (`onToday`) that the caller passes join the tab holding Today's page, after the parts it
+ * already has: the leading ones first, each half in the packs' order. A screen the product's menu
+ * mentions (`held`: in a place, or left to search) is where the product put it, never added here.
+ * A caller without Today's page has no such tab, so nothing is added.
+ */
+function withTodayParts(
+  places: MyPlace[],
+  offers: ReadonlyMap<string, Offer>,
+  held: ReadonlySet<string>,
+): MyPlace[] {
+  const suggested = [...offers.values()]
+    .filter((o) => o.passes && o.onToday && !held.has(o.part.ref))
+    .sort((a, b) => {
+      const x = a.onToday as { lead: boolean; order: number };
+      const y = b.onToday as { lead: boolean; order: number };
+      return (
+        Number(y.lead) - Number(x.lead) ||
+        x.order - y.order ||
+        a.part.label.localeCompare(b.part.label)
+      );
+    });
+  if (!suggested.length) return places;
+  let done = false;
+  return places.map((place) => ({
+    ...place,
+    tabs: place.tabs.map((tab) => {
+      if (done || !tab.parts.some((p) => p.kind === "core" && p.ref === TODAY_PAGE)) return tab;
+      done = true;
+      const has = new Set(tab.parts.map((p) => p.ref));
+      const parts = [...tab.parts, ...suggested.map((o) => o.part).filter((p) => !has.has(p.ref))];
+      return { ...tabOf(parts, tab.label), key: tab.key };
+    }),
+  }));
 }
 
 /** A neutral place, named by its key's words. */
@@ -306,13 +380,18 @@ export function buildPlaces({ menu: preset, role, packRole, offers }: BuildPlace
     for (const offer of offers.values()) {
       if (offer.passes && offer.suggests) suggest(offer.suggests.key, offer);
     }
-    return neutralOrder([...suggested.keys()], firstOrder)
-      .map((key) => ({ ...neutralPlace(key), tabs: sortedTabs(key) }))
-      .filter((p) => p.tabs.length > 0);
+    return withTodayParts(
+      neutralOrder([...suggested.keys()], firstOrder)
+        .map((key) => ({ ...neutralPlace(key), tabs: sortedTabs(key) }))
+        .filter((p) => p.tabs.length > 0),
+      offers,
+      new Set(),
+    );
   }
 
   // Everything the preset mentions, whether or not this caller sees it: never placed again.
-  const mentioned = new Set<string>(preset.leaves ?? []);
+  // What the product leaves out (`without`, ADR 1440) is mentioned too: placed by no suggestion.
+  const mentioned = new Set<string>([...(preset.leaves ?? []), ...(preset.without ?? [])]);
   for (const place of preset.places) {
     for (const tab of place.holds) {
       for (const item of tabItems(tab)) {
@@ -368,7 +447,7 @@ export function buildPlaces({ menu: preset, role, packRole, offers }: BuildPlace
   for (const key of neutralOrder(appended, firstOrder)) {
     places.push({ ...neutralPlace(key), tabs: sortedTabs(key) });
   }
-  return places;
+  return withTodayParts(places, offers, mentioned);
 }
 
 /**

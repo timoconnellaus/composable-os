@@ -58,6 +58,12 @@ Read these before writing. They are the source of truth; this skill only gives t
    `packs/` declares one: `pnpm lint` refuses a pack without (`scripts/check-pack-tiers.mjs`). A
    general pack never requires a domain pack, nor names a domain pack's object outside a part that
    needs it: `cos ext check` and the install refuse both, naming the two packs.
+   **A word that depends on the kind of business is a term** (ADR 1400): in a general pack's
+   labels write `{term:customer}`, `{term:customers}` or `{Term:staffmember}` (the terms are
+   `business`, `customer`, `staffmember`, `class`, `session`, `pass`) where a gym would say
+   "member" or "coach". The host fills it with the product's word when the label is read. A
+   reference to no term fails `cos ext check`. Descriptions written for the model use the plain
+   neutral word ("customer", "staff member"), never a reference.
 4. **Declare the objects** in `index.ts` with `defineExtension`. For each: `label`, `plural`,
    `icon`, `titleField`, `description`, `fields`. Use the field type that says what the value is
    (`currency`, `date`, `user`, `select` with options), not `text` for everything. A value the
@@ -83,6 +89,18 @@ Read these before writing. They are the source of truth; this skill only gives t
    "<boolean key>" }`) on an object customers must not read, and `paths` for values a list,
    filter or dashboard needs as columns. See Programs: `packs/programs/layout.ts`. What people
    record (one row per set) stays records.
+   A rule about the document's content that its schema cannot say (it depends on another field of
+   the record, or holds only when the record is published) is a **`rules`** entry on the field,
+   checked by the host (ADR 1340), never a check in a tool or a screen alone: `{ key, at: "<a def of
+   the schema>", absent: "<key>" | notEmpty: "<list key>", when?: { field: "<select>", in: [...] },
+   on: "write" | "publish", message }`. Programs' `LAYOUT_RULES`: a class program's set has no
+   `load` (on write, when `kind` is class), and a block's `items` are not empty (at publish). A
+   `ref` the record it names must not be deleted while a live working copy names it declares
+   `refuseDelete: true` (a live record's current published version holds it too, and so does a
+   version the records `publishable.pinnedBy` names still run: Programs' assignments, by
+   `program`, `programVersion` and a live `state`); the object it names may declare `replacedBy: "<a relation to itself>"`,
+   which your code sets before the delete, so a restored version that names the deleted record
+   names its replacement (Programs' phase).
 
    **Take an archetype when the object has a familiar shape** (ADR 1140, stage 89). An archetype
    is an SDK function returning the parts of an object of one shape, already right: its fields,
@@ -196,7 +214,10 @@ Read these before writing. They are the source of truth; this skill only gives t
    `min: 1`), an order's id `format: "order"`, another record's id `format: "record"` with
    `refersTo`, a reason code the host writes `format: "reason"`; a value with a known set is never
   plain text: a country is a `country` field, a state or postcode of it a text field with
-  `format: "region"` or `"postcode"` and `countryField` (ADR 0023, note of 2026-12-01); a datetime of an object with two
+  `format: "region"` or `"postcode"` and `countryField` (ADR 0023, note of 2026-12-01); a street address is
+  typed once: the text field for its first line takes `format: "address"` and `addressFields`
+  naming the fields that hold its second line, city, region, postcode and country (ADR 1690), and
+  the app draws them as the one address field with suggestions; a datetime of an object with two
    or more `timezone` fields names its zone with `zoneField` (ADR 0460, note of 2026-12-08); a name kept beside a user or
    relation field is `snapshotOf: "<that field>"`; a key, hash or id the host keeps for itself is
    `internal: true` (the generic pages never show it). Give every record a
@@ -207,7 +228,9 @@ Read these before writing. They are the source of truth; this skill only gives t
    `narrow` when one field's choices depend on another and `set` for what says how it was made.
    Never the state, a field the host or a move fills, or a code. An object made only by the host
    or a tool declares none and has no New button. When a tool must make it (it spends, holds or
-   checks who is free), back the form with it: `tool: { name, input, made }` (ADR 1052). A list
+   checks who is free), back the form with it: `tool: { name, input, made }` (ADR 1052). A record on
+   chosen weekdays at a time asks them as rows, one per time, with `times: { weekdays, time,
+   length }`, and each row makes a record. A list
    shows only the view types its object declares (ADR 1051): `calendar: { date, end? }` for a
    record that is about a time (a class, an event, a shift), `board: true` on a select its records
    move through (a status, a stage; never a category), an `image` field for a gallery. A state or
@@ -272,7 +295,15 @@ extension declares it; it never implements it. Each behaviour the platform has i
   permission of one of your tools, with `reorderAt`) names who the host tells when a record falls
   to its reorder level, once per crossing; without it the admins are told. Never send that notice
   from a tool or an automation. The object must be sellable goods (`sellable.goods`), or moved
-  by a `stockMoves`.
+  by a `stockMoves`. A thing kept in several places (a part in a warehouse and in each van, ADR
+  1387) declares `stock: { places: "<id>.<object>" }`, another object of yours whose records are
+  the places; never on a sellable object. Then every movement names a place (`stock.opening` and
+  `stock.adjust` take `place`, a live record's id), the host keeps a level for each record at
+  each place and refuses a place going below nothing, `stock.get` answers each place's number,
+  and `stock.levels { object, place }` answers what one place holds (add it to
+  `permissions.operations`). Never keep a number for a place in a field. A pack's code cannot call
+  `stock.opening` or `stock.adjust`: they are a person's. An extension's id cannot be `stock`
+  (the host's permission namespace). See Stock: `packs/stockkeeping/index.ts`.
 - **`stockMoves`** on an object whose records move stock (a receipt, a write-off, a count line):
   `stockMoves: { move: "add" | "remove" | "set", on: "<relation to a stock object>", quantity:
   "<number field>", when: "<state>", through?: "<relation to the record whose state it is>",
@@ -283,7 +314,11 @@ extension declares it; it never implements it. Each behaviour the platform has i
   `create.in` the state (make the record, then move it through the tool): moving stock is a
   person's act, and an AI's waits for one. Never change stock from a tool otherwise: move the
   record. What moved stock cannot be edited afterwards. A shipped pack only. See
-  `StockMovesSpec` and ADR 0681.
+  `StockMovesSpec` and ADR 0681. When `on` names an object kept in several places, add
+  `place: "<relation>"`: a relation to the places object on the record whose state it is (the
+  `through` record when there is one, so a stocktake names its place once and each count line
+  sets that place). A `set` then sets that place's level, not the total. At most 500 lines move
+  in one batch. See Stock's `countline`.
 - **`discount`** on an object whose records are money off (a promo code's discount, a member's
   price): `discount: { kind: "<select of percent, amount, price>", percent?, amount?, live:
   [<states>], automatic?: "<boolean>", code?: "<text>", codes?: { object, discount, word, uses?,
@@ -545,7 +580,9 @@ extension declares it; it never implements it. Each behaviour the platform has i
   condition may be `{ via: "<relation>" }` alone: the record it points to is one the public reads
   (published, if its object is publishable, and meeting its own `when`; one step, no chains). A
   shop's variant: `when: [{ field: "state", in: ["active"] }, { via: "item" }]`, never sold while
-  its item is a draft (ADR 0689; Shop: `objects.variant.public`). Nothing is public by default,
+  its item is a draft (ADR 0689; Shop: `objects.variant.public`). A condition may also be
+  `{ field, is }` on a boolean field of the record itself: `is: false` holds for an unticked or
+  empty box (Bookings: `objects.classtype.public`, public unless booked by staff only). Nothing is public by default,
   and an object declares `customer` or `public`, not both. A customer reads it too. The public reaches it only through your tool, which
   calls `public.list` or `public.get` (add them to `permissions.operations`); never filter by state
   in the tool, the seam does. Anything you sell to customers or guests must declare it: they buy
@@ -574,6 +611,12 @@ extension declares it; it never implements it. Each behaviour the platform has i
   not buying: a customer buys only what they may read as their own or as the public. Only a pack
   or the org's own extension may declare it. See Ticketing: `objects.event.customerVia`,
   `objects.tickettype.customerVia`, and the `myTickets` tool.
+- **`readWith`** on a field you add to another extension's object (`fields`): customers read it
+  with that object's own `signedIn` or `customerVia`, on exactly the records it opens (ADR 0402,
+  amended 2026-12-22), `readWith: ["signedIn"]`. Never on your own objects' fields (list those in
+  your declarations), and never the public's. The other object's `signedIn` may open records'
+  identity alone (`read: []`) for your field to join. A reviewed change: only a pack or the org's
+  own extension may declare it. See Programs: `fields["bookings.series"].sessionNumber`.
 - **A `timezone` field** (ADR 0460) for a record whose days belong to a place (an event in
   another country): an IANA name (`Asia/Bangkok`), refused when it is not one; left empty on a
   new record it is the deployment's zone. Keep instants in `datetime` fields (UTC) and the zone
@@ -734,7 +777,11 @@ the page's width by the screen's kind (ADR 1316; `docs/screen-standards.md`, Pag
 for a table, a list, a board, a timetable, a roster or a builder, `standard` for a record's or a
 detail page and a dashboard, `narrow` for settings, a form or a feed. Every screen names one, the
 check refuses a screen without it, and a block never centres a column at a width of its own. `place` suggests where the
-screen goes, as an object's does (step 8): a neutral key, never a heading of the pack's own. `block` is a web
+screen goes, as an object's does (step 8): a neutral key, never a heading of the pack's own. A screen about the day
+(today's classes, today's checklists) says `onToday: { lead, order }` to be a part of Today's page
+(ADR 1410): `lead` puts it above the day's numbers, else it follows what waits for the person; it
+needs no `place` unless it should also have a page of its own, and a record screen never has it.
+The product's menu decides where a screen it mentions goes. `block` is a web
 block of the same pack and `export` a component one of its files exports; the admin's build fails
 if either is missing. `opens` names the pack's own tools that decide who may open it, its main read and the write its
 main action makes (at least one for staff only), not every tool it calls: the host lists the screen
@@ -822,6 +869,18 @@ host also keeps a tally per Person per day; `leaves: [...]` names the states who
 takes one off (`attended` unticked back to `booked`). `day` names the date it is about, a date or
 datetime of the object or `relation.field` one hop on (`class.startsAt`): the tally counts on that
 day, not the day it was written; left out, the write's clock.
+
+A **shipped pack** may declare the blanks a message about one of its records can hold
+(`messageBlanks`, `MessageBlanksObjectSpec` in `message-blanks.ts`, ADR 1471): `messageBlanks: {
+visit: { label: "The visit", blanks: { day: { label: "Day of the visit", field: "startsAt",
+format: "date", zone: "timeZone" } } } }`. A blank is a label and a field, read and checked as a
+routine mail field slot is (the same formats, paths inside the pack only, never an email address,
+a phone number or a link). `person` is the relation to the Person a record belongs to, by default
+the object's customer field, and `parties` the party roles who may also be sent a message about it.
+A staff member writes the blank in a text as its label in braces (`{day of the visit}`); a screen
+that opens the chat from a record passes `about` to the `PersonTexts` block, and the host fills
+it. Never build a message's words in a tool or a block. A runtime extension declaring
+`messageBlanks` is refused.
 
 ### Measures (shipped packs only)
 

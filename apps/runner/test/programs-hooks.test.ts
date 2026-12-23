@@ -242,6 +242,13 @@ describe("the hooks against the host", () => {
       [
         // The class program builder's (stage 93 step 21): "Create" adds to the bank, saved
         // warm-ups, a phase renamed, and a series' session number (each still the host's to refuse).
+        // Stage 100's, typed by operations the role already holds (programs:assign, record.list,
+        // record.create and record.update); the host refuses a coach each one's call on a class
+        // program or the library (programs-coach-class.test.ts).
+        "useClassNext",
+        "useLibrary",
+        "usePlanned",
+        "useWriteLibraryItem",
         "useAddToBank",
         "useSavePhase",
         "useSetSeriesSession",
@@ -261,9 +268,19 @@ describe("the hooks against the host", () => {
         "useClassTypes",
         "useClientPastSessions",
         "useClientSessions",
+        // Stage 101's reads of an online program's settings and the course that sells it, typed
+        // by record.list, which the role holds; the Online screen itself asks for
+        // programs:online, which it does not.
+        "useCoursesOffering",
+        "useOnlineSettings",
+        // A sales page's reads are operations the role holds; the host still refuses a coach
+        // the course itself.
+        "useSalesPage",
         "useCreateExercise",
         "useCreateProgram",
         "useExercises",
+        // The gym's day (settings.timezone, every pack role's since 2026-12-22).
+        "useGymToday",
         "useHistory",
         // Where a program's people are on a progression, beside each level in the builder.
         "useLevelCounts",
@@ -282,6 +299,7 @@ describe("the hooks against the host", () => {
         "useSessionLog",
         // Where a client stands on an exercise, beside it in the builder.
         "useStanding",
+        "useStreams",
         "useToday",
         "useUnsavedSets",
         "useUpdateExercise",

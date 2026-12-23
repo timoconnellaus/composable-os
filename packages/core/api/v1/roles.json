@@ -20,6 +20,7 @@
         "record.get",
         "record.list",
         "screens.mine",
+        "settings.timezone",
         "today.get",
         "today.rows",
         "x.bookings.bookFor",
@@ -35,7 +36,11 @@
         "x.dailychecks.tick",
         "x.dailychecks.today",
         "x.knowledge.confirm",
-        "x.knowledge.toRead"
+        "x.knowledge.toRead",
+        "x.stockkeeping.countMine",
+        "x.stockkeeping.myPlaces",
+        "x.stockkeeping.myStockAt",
+        "x.stockkeeping.myStocktake"
       ]
     },
     {
@@ -55,6 +60,7 @@
         "record.get",
         "record.list",
         "screens.mine",
+        "settings.timezone",
         "today.get",
         "today.rows",
         "x.dailychecks.day",
@@ -62,10 +68,13 @@
         "x.dailychecks.tick",
         "x.dailychecks.today",
         "x.jobs.addMaterial",
+        "x.jobs.clockIn",
+        "x.jobs.clockOut",
         "x.jobs.markDone",
         "x.jobs.markMissed",
         "x.jobs.markOnSite",
         "x.jobs.markOnTheWay",
+        "x.jobs.moveTimes",
         "x.jobs.myJob",
         "x.jobs.myVisits",
         "x.jobs.proposeVariation",
@@ -73,7 +82,11 @@
         "x.jobs.startSignOff",
         "x.jobs.writeWorkDone",
         "x.knowledge.confirm",
-        "x.knowledge.toRead"
+        "x.knowledge.toRead",
+        "x.stockkeeping.countMine",
+        "x.stockkeeping.myPlaces",
+        "x.stockkeeping.myStockAt",
+        "x.stockkeeping.myStocktake"
       ]
     },
     {
@@ -106,6 +119,7 @@
         "record.version",
         "record.versions",
         "screens.mine",
+        "settings.timezone",
         "today.get",
         "today.rows",
         "x.dailychecks.day",
@@ -116,6 +130,9 @@
         "x.knowledge.toRead",
         "x.programs.assign",
         "x.programs.bankUsage",
+        "x.programs.classNext",
+        "x.programs.classRefresh",
+        "x.programs.classUnqueue",
         "x.programs.exercisesUpsert",
         "x.programs.history",
         "x.programs.levelCounts",
@@ -131,7 +148,11 @@
         "x.programs.sessionComplete",
         "x.programs.sessionGet",
         "x.programs.standing",
-        "x.programs.today"
+        "x.programs.today",
+        "x.stockkeeping.countMine",
+        "x.stockkeeping.myPlaces",
+        "x.stockkeeping.myStockAt",
+        "x.stockkeeping.myStocktake"
       ]
     },
     {
@@ -149,6 +170,7 @@
         "content.staffList",
         "places.mine",
         "screens.mine",
+        "settings.timezone",
         "today.get",
         "today.rows",
         "x.dailychecks.day",
@@ -185,7 +207,11 @@
         "x.rostering.tick",
         "x.rostering.week",
         "x.rostering.withdraw",
-        "x.rostering.withdrawTime"
+        "x.rostering.withdrawTime",
+        "x.stockkeeping.countMine",
+        "x.stockkeeping.myPlaces",
+        "x.stockkeeping.myStockAt",
+        "x.stockkeeping.myStocktake"
       ]
     },
     {
@@ -203,6 +229,7 @@
         "content.staffList",
         "places.mine",
         "screens.mine",
+        "settings.timezone",
         "today.get",
         "today.rows",
         "x.dailychecks.day",
@@ -239,7 +266,11 @@
         "x.rostering.tick",
         "x.rostering.week",
         "x.rostering.withdraw",
-        "x.rostering.withdrawTime"
+        "x.rostering.withdrawTime",
+        "x.stockkeeping.countMine",
+        "x.stockkeeping.myPlaces",
+        "x.stockkeeping.myStockAt",
+        "x.stockkeeping.myStocktake"
       ]
     },
     {
@@ -259,6 +290,7 @@
         "record.get",
         "record.list",
         "screens.mine",
+        "settings.timezone",
         "today.get",
         "today.rows",
         "x.dailychecks.day",
@@ -267,7 +299,57 @@
         "x.dailychecks.today",
         "x.knowledge.confirm",
         "x.knowledge.toRead",
-        "x.shop.stockLevels"
+        "x.shop.stockLevels",
+        "x.stockkeeping.countMine",
+        "x.stockkeeping.myPlaces",
+        "x.stockkeeping.myStockAt",
+        "x.stockkeeping.myStocktake"
+      ]
+    },
+    {
+      "name": "stockkeeping.stockroom",
+      "pack": "stockkeeping",
+      "label": "Stockroom",
+      "description": "Sees parts, places and stocktakes, and counts stock. Nothing else: no people, jobs, prices or settings.",
+      "read": [
+        "stockkeeping.countline",
+        "stockkeeping.part",
+        "stockkeeping.place",
+        "stockkeeping.stocktake"
+      ],
+      "operations": [
+        "access.mine",
+        "ack.confirm",
+        "ack.mine",
+        "content.search",
+        "content.staffGet",
+        "content.staffList",
+        "places.mine",
+        "record.get",
+        "record.list",
+        "screens.mine",
+        "settings.timezone",
+        "today.get",
+        "today.rows",
+        "x.dailychecks.day",
+        "x.dailychecks.done",
+        "x.dailychecks.tick",
+        "x.dailychecks.today",
+        "x.knowledge.confirm",
+        "x.knowledge.toRead",
+        "x.stockkeeping.count",
+        "x.stockkeeping.countMine",
+        "x.stockkeeping.finishStocktake",
+        "x.stockkeeping.myPlaces",
+        "x.stockkeeping.myStockAt",
+        "x.stockkeeping.myStocktake",
+        "x.stockkeeping.places",
+        "x.stockkeeping.startStocktake",
+        "x.stockkeeping.stockAt",
+        "x.stockkeeping.stockList",
+        "x.stockkeeping.stocktake",
+        "x.stockkeeping.stocktakes",
+        "x.stockkeeping.undoFinish"
       ]
     },
     {
@@ -287,6 +369,7 @@
         "record.get",
         "record.list",
         "screens.mine",
+        "settings.timezone",
         "today.get",
         "today.rows",
         "x.dailychecks.day",
@@ -295,6 +378,10 @@
         "x.dailychecks.today",
         "x.knowledge.confirm",
         "x.knowledge.toRead",
+        "x.stockkeeping.countMine",
+        "x.stockkeeping.myPlaces",
+        "x.stockkeeping.myStockAt",
+        "x.stockkeeping.myStocktake",
         "x.ticketing.checkIn",
         "x.ticketing.undoCheckIn"
       ]
@@ -348,12 +435,16 @@
     {
       "permission": "equipment:manage",
       "pack": "equipment",
-      "label": "Equipment: put items back in service, retire them, acknowledge and close faults, and correct a fault's report, why an item is out of service or an item's tag",
+      "label": "Equipment: add service plans, finish or close anyone's maintenance, read how inspections went; put items back in service, retire them, acknowledge and close faults, and correct a fault's report, why an item is out of service or an item's tag",
       "restricted": true,
       "operations": [
+        "x.equipment.closeMaintenance",
         "x.equipment.correctFault",
         "x.equipment.correctOutReason",
         "x.equipment.correctTag",
+        "x.equipment.finishMaintenanceFor",
+        "x.equipment.inspectionCorrect",
+        "x.equipment.inspectionRuns",
         "x.equipment.putBack",
         "x.equipment.retire",
         "x.equipment.setListed",
@@ -366,11 +457,41 @@
       "label": "Equipment: see the register, report a fault and take an item out of service. For a coach, a cleaner or anyone with another role who works on the floor.",
       "restricted": false,
       "operations": [
+        "x.equipment.costs",
         "x.equipment.item",
         "x.equipment.register",
         "x.equipment.reportFault",
         "x.equipment.reportFaultOnly",
         "x.equipment.takeOut"
+      ]
+    },
+    {
+      "permission": "equipment:work",
+      "pack": "equipment",
+      "label": "Equipment: see and finish the maintenance assigned to them, and tick their inspections' checklists. For whoever services or checks the equipment.",
+      "restricted": false,
+      "operations": [
+        "x.equipment.finishMaintenance",
+        "x.equipment.inspection",
+        "x.equipment.inspectionDone",
+        "x.equipment.maintenance",
+        "x.equipment.myMaintenance",
+        "x.equipment.tick"
+      ]
+    },
+    {
+      "permission": "feedback:review",
+      "pack": "feedback",
+      "label": "Feedback: review the app on local development and staging, leave comments on its screens, and answer the questions about them",
+      "restricted": true,
+      "operations": [
+        "x.feedback.commentAdd",
+        "x.feedback.commentDone",
+        "x.feedback.commentGet",
+        "x.feedback.commentList",
+        "x.feedback.commentMove",
+        "x.feedback.commentWait",
+        "x.feedback.replyAdd"
       ]
     },
     {
@@ -380,9 +501,15 @@
       "restricted": true,
       "operations": [
         "x.jobs.addLine",
+        "x.jobs.addPriceListLine",
         "x.jobs.approveLine",
+        "x.jobs.draftLabour",
         "x.jobs.editLine",
         "x.jobs.exportUnbilled",
+        "x.jobs.jobPrice",
+        "x.jobs.jobQuote",
+        "x.jobs.priceJob",
+        "x.jobs.quoteFor",
         "x.jobs.unbilled",
         "x.jobs.voidLine"
       ]
@@ -409,11 +536,26 @@
       "operations": ["x.memberships.givePass", "x.memberships.voidPass"]
     },
     {
+      "permission": "reviews:ask",
+      "pack": "reviews",
+      "label": "Reviews: ask people for a review, cancel an ask and record a withdrawal",
+      "restricted": false,
+      "operations": ["x.reviews.ask", "x.reviews.cancelAsk", "x.reviews.withdrawFor"]
+    },
+    {
+      "permission": "reviews:feedback",
+      "pack": "reviews",
+      "label": "Reviews: read what unhappy reviewers told the business privately",
+      "restricted": true,
+      "operations": ["x.reviews.feedback"]
+    },
+    {
       "permission": "rostering:manage",
       "pack": "rostering",
       "label": "Rostering, rosters others: put people on shifts, say who may do which work, record others' time off, see shifts with nobody on them, mark a shift not worked, see everyone's checklists, and approve time and leave. Admins hold it.",
       "restricted": true,
       "operations": [
+        "x.rostering.addException",
         "x.rostering.approveLeave",
         "x.rostering.approveTime",
         "x.rostering.assign",
@@ -428,6 +570,7 @@
         "x.rostering.differences",
         "x.rostering.enterTimeFor",
         "x.rostering.follow",
+        "x.rostering.hoursWeek",
         "x.rostering.leavePending",
         "x.rostering.markNotWorked",
         "x.rostering.patterns",
@@ -439,8 +582,11 @@
         "x.rostering.reopenTime",
         "x.rostering.requestLeaveFor",
         "x.rostering.setPattern",
+        "x.rostering.setUsualHours",
         "x.rostering.timeWaiting",
-        "x.rostering.uncovered"
+        "x.rostering.uncovered",
+        "x.rostering.undoException",
+        "x.rostering.usualHours"
       ]
     },
     {
@@ -532,17 +678,22 @@
     "dailychecks": "general",
     "deals": "general",
     "equipment": "general",
+    "feedback": "general",
     "forms": "general",
+    "invoicing": "general",
     "jobs": "general",
     "knowledge": "general",
     "leads": "general",
     "lifecycle": "general",
     "memberships": "general",
     "offers": "general",
+    "pipelines": "general",
     "programs": "domain",
+    "reviews": "general",
     "rostering": "general",
     "shop": "general",
     "signage": "general",
+    "stockkeeping": "general",
     "ticketing": "general"
   },
   "owner": {

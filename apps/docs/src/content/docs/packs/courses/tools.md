@@ -108,6 +108,23 @@ One published course by its address (slug): its fields, its description, its out
 | `sections[].lessons[].kind` | `"video"`, `"text"`, `"session"`, `"download"` | yes |   |   |
 | `sections[].lessons[].duration` | number or null | yes |   |   |
 | `sections[].lessons[].preview` | boolean | yes |   |   |
+| `sections[].lessons[].about` | string or null | yes |   | A line under the title: a session's exercises |
+| `sections[].lessons[].sample` | array of string | yes |   | A session to try before buying: an exercise and its sets to a line; else empty |
+| `forSale` | boolean | yes |   | Whether it is bought on its own now; false: only a membership or plan gives it |
+| `sale` | object | yes |   | Its sales page's words, each empty until the business writes it |
+| `sale.whoFor` | string or null | yes |   |   |
+| `sale.byTheEnd` | array of string | yes |   | What they can do by the end, a line each |
+| `sale.equipment` | string or null | yes |   |   |
+| `sale.minutes` | number or null | yes |   | Minutes a session |
+| `sale.coachName` | string or null | yes |   |   |
+| `sale.coachAbout` | string or null | yes |   |   |
+| `sale.weeks` | number or null | yes |   | A program's length, where its lessons are sessions |
+| `sale.sessionsPerWeek` | number or null | yes |   |   |
+| `reviews` | array of object | yes |   | Members' reviews, newest first: empty unless the business shows them |
+| `reviews[].id` | string | yes |   |   |
+| `reviews[].by` | string | yes |   | The first name it is shown under |
+| `reviews[].stars` | number | yes |   |   |
+| `reviews[].words` | string or null | yes |   |   |
 | `currency` | string or null | yes |   | The currency prices are in (ISO 4217), the deployment's one; null until it is set |
 | `holds` | boolean | yes |   | The caller holds access: show open, not buy |
 | `done` | array of string | yes |   | The lesson keys the caller has done |
@@ -150,6 +167,8 @@ One lesson of a published course for someone who holds access to it (or any less
 | `next.kind` | `"video"`, `"text"`, `"session"`, `"download"` | yes |   |   |
 | `next.duration` | number or null | yes |   |   |
 | `next.preview` | boolean | yes |   |   |
+| `next.about` | string or null | yes |   | A line under the title: a session's exercises |
+| `next.sample` | array of string | yes |   | A session to try before buying: an exercise and its sets to a line; else empty |
 
 ### progress
 
@@ -327,7 +346,7 @@ End an enrolment staff gave or one that was imported, with the reason: the perso
 
 ### stats
 
-For staff: enrolments by course (active, ended, void), how many students completed it (every lesson that counts done), and lessons marked done by week. All courses, or one. Read-only.
+For staff: enrolments by course (active, ended, void), how many students completed it (every lesson that counts done), and lessons marked done by week, each week the Monday it starts on in the business's time zone. All courses, or one. Read-only.
 
 |  |  |
 | --- | --- |
@@ -408,6 +427,59 @@ For a session lesson: the signed-in student's own Programs session for it, once 
 | `date` | string or null | yes |   |   |
 | `programId` | string or null | yes |   |   |
 
+### reviews
+
+For a signed-in customer: whether they may review a published course (they hold it, have done a third of it and have not reviewed it), and their own review if they wrote one, with whether the business shows it yet. The reviews everyone reads come with x.courses.course. Read-only.
+
+|  |  |
+| --- | --- |
+| Risk | `read` |
+| Audiences | `customer` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `courseId` | string | yes | min length 1, max length 64 |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `mayWrite` | boolean | yes |   |   |
+| `mine` | object or null | yes |   |   |
+| `mine.id` | string | yes |   |   |
+| `mine.by` | string | yes |   | The first name it is shown under |
+| `mine.stars` | number | yes |   |   |
+| `mine.words` | string or null | yes |   |   |
+| `mine.shown` | boolean | yes |   | Published by the business, so everyone reads it |
+
+### reviewWrite
+
+Write the signed-in customer's review of a course: 1 to 5 stars and, if they like, a few words, shown under their first name. Only someone who holds the course and has done a third of it, once: a second is refused. Everyone reads it once a person at the business publishes it, as it was written. Returns the review.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `customer` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `courseId` | string | yes | min length 1, max length 64 |   |
+| `stars` | integer | yes | ≥ 1, ≤ 5 |   |
+| `words` | string |   | max length 1000 |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string | yes |   |   |
+| `by` | string | yes |   | The first name it is shown under |
+| `stars` | number | yes |   |   |
+| `words` | string or null | yes |   |   |
+
 ## Automations
 
 ### assignSessions
@@ -417,7 +489,7 @@ For a session lesson: the signed-in student's own Programs session for it, once 
 |  |  |
 | --- | --- |
 | Trigger | record on courses.progress (created) |
-| Steps | `findPrograms` Find the course's session programs and the student's assignments; `assign` Assign each program not yet assigned |
+| Steps | `findPrograms` Find the course's session programs and the student's assignments; `today` Read today's date where the business is; `assign` Assign each program not yet assigned |
 
 ## Dashboards
 
@@ -436,6 +508,9 @@ The operations its code may call through `ctx.ops`, as its manifest asks for the
 - [`media.list`](/reference/operations/media/#medialist)
 - [`order.settings.get`](/reference/operations/order/#ordersettingsget)
 - [`query.sql`](/reference/operations/query/#querysql)
+- [`settings.get`](/reference/operations/settings/#settingsget)
+- [`me.get`](/reference/operations/me/#meget)
+- [`content.list`](/reference/operations/content/#contentlist)
 - [`x.programs.assign`](/packs/programs/tools/#assign)
 
 Host modules it asks for: `ops`, `ai`.

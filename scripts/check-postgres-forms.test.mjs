@@ -96,6 +96,7 @@ test("a fork's SQLite half is counted apart", () => {
 
 test("files are in their areas", () => {
   assert.equal(areaOf("packages/core/src/pipeline.ts"), "foundation");
+  assert.equal(areaOf("packages/core/src/pipeline/outside.ts"), "foundation");
   assert.equal(areaOf("packages/core/src/records/common.ts"), "foundation");
   assert.equal(areaOf("packages/core/src/records/tags.ts"), "records");
   assert.equal(areaOf("packages/core/src/operations/staffing-pay.ts"), "staffing");

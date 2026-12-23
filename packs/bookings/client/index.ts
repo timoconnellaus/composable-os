@@ -30,8 +30,12 @@ import type {
   cancel,
   cancelClass,
   cancelFor,
+  classAdd,
   classGet,
   classList,
+  classMove,
+  classTimes,
+  closeGym,
   day,
   family,
   findPeople,
@@ -41,8 +45,10 @@ import type {
   markNoShow,
   mine,
   move,
+  openGym,
   returnUse,
   roster,
+  streams,
   timetable,
   undoAttended,
 } from "../tools.ts";
@@ -91,6 +97,35 @@ export type BookingsOperations = {
   "x.bookings.markAll": { kind: "mutation" } & Io<typeof markAll>;
   "x.bookings.move": { kind: "mutation" } & Io<typeof move>;
   "x.bookings.cancelClass": { kind: "mutation" } & Io<typeof cancelClass>;
+  // Staff: who coaches, and one class's coach changed (the host tells who it concerns).
+  "record.list": {
+    kind: "query";
+    input: { object: string; filter?: unknown; sort?: unknown; limit?: number };
+    output: { items: { id: string; values: Record<string, unknown> }[] };
+  };
+  "record.update": {
+    kind: "mutation";
+    input: { object: string; id: string; values: Record<string, unknown> };
+    output: { id: string; values: Record<string, unknown> };
+  };
+  // Streams and the classes in them (stage 102, ADR 1350): a stream is made, changed and removed
+  // as a record; a class is added by the pack's tool, with its weekly times.
+  "x.bookings.streams": { kind: "query" } & Io<typeof streams>;
+  "x.bookings.classAdd": { kind: "mutation" } & Io<typeof classAdd>;
+  "x.bookings.classTimes": { kind: "mutation" } & Io<typeof classTimes>;
+  "x.bookings.classMove": { kind: "mutation" } & Io<typeof classMove>;
+  "x.bookings.closeGym": { kind: "mutation" } & Io<typeof closeGym>;
+  "x.bookings.openGym": { kind: "mutation" } & Io<typeof openGym>;
+  "record.create": {
+    kind: "mutation";
+    input: { object: string; values: Record<string, unknown> };
+    output: { id: string };
+  };
+  "record.delete": {
+    kind: "mutation";
+    input: { object: string; id: string };
+    output: unknown;
+  };
   // The member's own check-in code and PIN (stage 51 step 3, ADR 0783): the platform's, in the
   // shapes packages/core gives them. me.code is a write (it makes the sign-in's code the first
   // time), so the client calls it as a mutation; useMyCode reads it as a query.
@@ -119,6 +154,7 @@ export type FamilyPerson = Family["people"][number];
 export type BookResult = Out<"x.bookings.book">;
 export type CancelResult = Out<"x.bookings.cancel">;
 export type DayView = Out<"x.bookings.day">;
+export type StreamsView = Out<"x.bookings.streams">;
 export type ClassListView = Out<"x.bookings.classList">;
 export type RosterView = Out<"x.bookings.roster">;
 export type MarkResult = Out<"x.bookings.markAttended">;
@@ -152,6 +188,16 @@ export type BookingsClient = PackClient<BookingsOperations>;
  * (`@composable-os/client`, issue #577).
  */
 export { todayIn, viewerTimeZone } from "@composable-os/client";
+export {
+  clockLine,
+  daysLine,
+  STREAM_COLOURS,
+  STREAM_ICONS,
+  type StreamColour,
+  type StreamIcon,
+  streamHex,
+  streamInk,
+} from "../streams.ts";
 
 /** A class's start and end in its own zone ("Tue 3 Mar, 6:00 am–7:00 am"), for display. */
 export function classTime(
@@ -185,6 +231,14 @@ export function placesOfLabel(places: TimetableClass["places"]): string {
   return `${left} of ${places.places} ${left === 1 && places.places === 1 ? "place" : "places"} left`;
 }
 
+/** A class's places left as a value beside its label: "5 of 14", "None of 14" ("Full"). */
+export function placesOf(places: TimetableClass["places"]): string {
+  if (places.places == null) return placesLabel(places);
+  if (places.status === "sold_out") return `None of ${places.places}`;
+  if (places.available == null) return placesLabel(places);
+  return `${places.available} of ${places.places}`;
+}
+
 /**
  * Until when a place booked now is cancelled in time, as the host said (`cancelBy`): "Cancel for
  * free until 2:30 pm today", "… until Thu 10 Dec, 2:00 am"; "A cancel now is late" once it has
@@ -199,6 +253,32 @@ export function cancelFreeLabel(
   if (Date.parse(klass.cancelBy) <= now.getTime()) return "A cancel now is late";
   const until = cancelByLabel({ state: "booked", ...klass }, locale);
   return `Cancel for free ${until.charAt(0).toLowerCase()}${until.slice(1)}`;
+}
+
+/**
+ * For a class not booked yet, until when a booking made now is cancelled in time ("Until 2:30 pm
+ * today"); "Late cancellation now" once that has passed; empty when the host did not say.
+ */
+export function cancelByOf(
+  klass: Pick<TimetableClass, "cancelBy" | "timeZone">,
+  locale?: string,
+  now: Date = new Date(),
+): string {
+  if (!klass.cancelBy) return "";
+  const late = Date.parse(klass.cancelBy) <= now.getTime();
+  return cancelByLabel(
+    { state: "booked", cancelBy: late ? null : klass.cancelBy, timeZone: klass.timeZone },
+    locale,
+  );
+}
+
+/** Whether a full class's waitlist still takes people: until the time the host said it closes. */
+export function waitlistOpen(
+  klass: Pick<TimetableClass, "waitlist">,
+  now: Date = new Date(),
+): boolean {
+  const at = klass.waitlist?.closesAt;
+  return !at || Date.parse(at) > now.getTime();
 }
 
 /** "Full · 1 waiting": a class's places and, once it is full, how many wait (the host's count). */
@@ -272,6 +352,19 @@ export function nearDay(iso: string, zone: string | null, locale?: string): stri
   return formatDay(date, { weekday: "short", year: false, locale });
 }
 
+/** When a class starts, as a sentence says it: "today 6:30 pm", "Thu 10 Dec, 6:00 am". */
+export function startsLabel(
+  klass: { startsAt: string | null; timeZone: string | null },
+  locale?: string,
+): string {
+  if (!klass.startsAt) return "";
+  const day = nearDay(klass.startsAt, klass.timeZone, locale);
+  const clock = formatClock(klass.startsAt, klass.timeZone);
+  return day === "Today" || day === "Tomorrow"
+    ? `${day.toLowerCase()} ${clock}`
+    : `${day}, ${clock}`;
+}
+
 /** When a booking was made, in its class's zone: "Today, 2:06 pm", "Mon 7 Dec, 9:15 am". */
 export function bookedAtLabel(
   booking: { bookedAt: string | null; timeZone: string | null },
@@ -312,16 +405,20 @@ export function waitlistPlace(position: number | null): string {
   return position === null ? "On the waitlist" : `${ordinal(position)} on the waitlist`;
 }
 
-/** "60 min · Tess Walker": how long a class runs and who coaches it. */
+/**
+ * "60 min · Tess Walker": how long a class runs and who coaches it. With the stream it is in
+ * (stage 102), that first: "Mobility · 60 min · Tess Walker".
+ */
 export function lengthAndCoach(
   klass: { startsAt: string | null; endsAt: string | null },
   coach: string | null | undefined,
+  stream?: string | null,
 ): string {
   const minutes =
     klass.startsAt && klass.endsAt
       ? (Date.parse(klass.endsAt) - Date.parse(klass.startsAt)) / 60_000
       : null;
-  return [formatMinutes(minutes), coach].filter(Boolean).join(" · ");
+  return [stream, formatMinutes(minutes), coach].filter(Boolean).join(" · ");
 }
 
 /** "6:30 pm · Lift & Build": when a class starts, in its own zone, and what it is. */
@@ -384,6 +481,16 @@ export const BOOKINGS_HOOKS_CALL = {
   useMarkAll: ["x.bookings.markAll"],
   useMove: ["x.bookings.move"],
   useCancelClass: ["x.bookings.cancelClass"],
+  useCoaches: ["record.list"],
+  useChangeClass: ["record.update"],
+  useStreams: ["x.bookings.streams"],
+  useAddClass: ["x.bookings.classAdd"],
+  useChangeTimes: ["x.bookings.classTimes"],
+  useMoveClass: ["x.bookings.classMove"],
+  useCloseGym: ["x.bookings.closeGym"],
+  useOpenGym: ["x.bookings.openGym"],
+  useAddStream: ["record.create"],
+  useRemoveStream: ["record.delete"],
   useMyCode: ["me.code"],
   useSetPin: ["me.pin.set"],
 } as const;
@@ -518,6 +625,59 @@ function allBookingsHooks(
     /** A person on the staff: cancel a class and its bookings (an AI's call waits for one). */
     useCancelClass() {
       return useMutation(api.mutation("x.bookings.cancelClass"));
+    },
+    /** Staff: the coaches who take classes now. */
+    useCoaches() {
+      return useQuery(
+        api.query("record.list", {
+          object: "bookings.staffmember",
+          filter: { field: "active", op: "eq", value: true },
+          sort: { field: "name", direction: "asc" },
+          limit: 200,
+        }),
+      );
+    },
+    /** Staff: change one dated class (its coach), `{ object: "bookings.class", id, values }`. */
+    useChangeClass() {
+      return useMutation(api.mutation("record.update"));
+    },
+    /** Staff: every stream with the classes in it and their weekly times (stage 102). */
+    useStreams() {
+      return useQuery(api.query("x.bookings.streams", {}));
+    },
+    /** Staff: add a class in a stream, a weekly class for each of its times; all or none. */
+    useAddClass() {
+      return useMutation(api.mutation("x.bookings.classAdd"));
+    },
+    /**
+     * Staff: change when a class is on, from a date. It answers `confirm` with what would move and
+     * be cancelled when people are booked; call again with that count.
+     */
+    useChangeTimes() {
+      return useMutation(api.mutation("x.bookings.classTimes"));
+    },
+    /**
+     * Staff: move one class, or its weekly class from its date, to another day or time, or change
+     * its length. It answers `confirm` when people are booked; call again with that count.
+     */
+    useMoveClass() {
+      return useMutation(api.mutation("x.bookings.classMove"));
+    },
+    /** Closes the gym for a day or more: asks first when booked classes would be cancelled. */
+    useCloseGym() {
+      return useMutation(api.mutation("x.bookings.closeGym"));
+    },
+    /** Opens the gym again on days it was closed. */
+    useOpenGym() {
+      return useMutation(api.mutation("x.bookings.openGym"));
+    },
+    /** Staff: make a stream, `{ object: "bookings.stream", values }`. */
+    useAddStream() {
+      return useMutation(api.mutation("record.create"));
+    },
+    /** Staff: remove a stream, `{ object: "bookings.stream", id }`; its classes stay on. */
+    useRemoveStream() {
+      return useMutation(api.mutation("record.delete"));
     },
     /**
      * The signed-in member's check-in code (and a code for each child linked to them), read again

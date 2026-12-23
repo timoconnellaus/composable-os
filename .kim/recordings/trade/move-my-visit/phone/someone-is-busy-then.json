@@ -1,0 +1,36 @@
+{
+  "name": "Someone is busy then",
+  "description": "The same move when another person on the crew has a visit at that time: nothing moves and the sheet says who and when.",
+  "before": [
+    {
+      "press": "b"
+    }
+  ],
+  "steps": [
+    {
+      "wait": 1500
+    },
+    {
+      "click": "Move visit",
+      "pause": 3000
+    },
+    {
+      "click": "Move visit",
+      "pause": 5000
+    }
+  ],
+  "video": {
+    "seconds": 14,
+    "w": 500,
+    "h": 1080,
+    "recordedAt": "2026-12-23T02:59:24.010Z",
+    "flow": "9e6a9673ccade2be8c727aa325b42cd2214f09632f979254214827b6d3018085",
+    "files": {
+      "mockups/trade/move-my-visit/1-my-day.png": "1a008ef47f83ea3f163afafbb90e633e968adbe68fbe7078d575b027c4facf67",
+      "mockups/trade/move-my-visit/2-move-visit.png": "a3ad20325dffc53501f5fda05427c20c98f52065bc095c9d7e5246e96a4310e7",
+      "mockups/trade/move-my-visit/3-refused.png": "4703052add2e0b4f0f089c45b807d0edf7b0ce8602438f6241cbf2357957fd8e",
+      "mockups/trade/move-my-visit/4-moved.png": "479a837dc0bfdff19733abeb926c09a644fd69d0e9447ed1d26a947786ce7200",
+      "mockups/trade/move-my-visit/phone.html": "4f509a1531f706aedc2db850aa7ea0067a265f69ad911a37f7b4f16971fd19a0"
+    }
+  }
+}

@@ -1,0 +1,50 @@
+{
+  "name": "The class fills up",
+  "description": "Friday's Mobility is already full, and Thursday's last place goes while the form is filled, so the visitor is sent back to pick another.",
+  "steps": [
+    {
+      "hover": "css:button[data-id=c]",
+      "pause": 1500
+    },
+    {
+      "click": "css:button[data-id=b]",
+      "pause": 1000
+    },
+    {
+      "type": "Aroha",
+      "into": "First name"
+    },
+    {
+      "type": "0400 555 027",
+      "into": "Mobile number"
+    },
+    {
+      "click": "Yes",
+      "pause": 400
+    },
+    {
+      "scroll": "down"
+    },
+    {
+      "click": "I agree to the terms and waiver",
+      "pause": 500
+    },
+    {
+      "click": "Book free class",
+      "pause": 3500
+    }
+  ],
+  "video": {
+    "seconds": 18.7,
+    "w": 500,
+    "h": 1080,
+    "recordedAt": "2026-12-22T09:26:27.035Z",
+    "flow": "1da5121c23e589c436cfc6c62161e3f793914e6acb1579e16e18e8086eb1aaef",
+    "files": {
+      "mockups/gym/members-website/free-class-phone.html": "fca040d20164c9ba739d8c13e2be24d1dba019611def112aca20ddf17abb02a6",
+      "mockups/shared/assets/3100e775e8616cd2.woff2": "3100e775e8616cd2611beecfa23a4263d7037586789b43f035236a2e6fbd4c62",
+      "mockups/shared/css/a4536ab9586388bb.css": "a4536ab9586388bb52c9517e187aaa4068f10679055deed2e08974ca7b3fb209",
+      "mockups/shared/css/a58bb3260c40fd39.css": "a58bb3260c40fd3910659a950907bcec57233de59a0cf97d53a42c2d6f02d729"
+    }
+  }
+}

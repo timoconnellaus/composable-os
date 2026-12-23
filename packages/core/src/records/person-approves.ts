@@ -111,6 +111,7 @@ export async function touchesPersonApproves(
   switch (operation) {
     case "record.create":
     case "recurring.change":
+    case "recurring.split":
     case "recurring.close":
       return setsPersonApproves(input.object, input.values);
     case "record.update":

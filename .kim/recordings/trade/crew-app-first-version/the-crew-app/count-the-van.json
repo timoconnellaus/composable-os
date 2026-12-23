@@ -1,0 +1,66 @@
+{
+  "name": "Count the van",
+  "description": "The office has started a stocktake of Van 1; Sam counts two parts from the Van stock tab.",
+  "before": [
+    {
+      "type": "sam@example.com",
+      "into": "Email"
+    },
+    {
+      "click": "Email me a code"
+    },
+    {
+      "type": "482913",
+      "into": "Code"
+    },
+    {
+      "click": "css:[data-name='sign in button']"
+    }
+  ],
+  "steps": [
+    {
+      "click": "Van stock",
+      "pause": 1800
+    },
+    {
+      "click": "Count Van 1",
+      "pause": 1200
+    },
+    {
+      "click": "css:[data-name='count Double power point 10 A']",
+      "pause": 800
+    },
+    {
+      "type": "11",
+      "into": "Counted in Van 1"
+    },
+    {
+      "click": "Save count",
+      "pause": 1200
+    },
+    {
+      "click": "css:[data-name='count Safety switch 20 A']",
+      "pause": 800
+    },
+    {
+      "type": "4",
+      "into": "Counted in Van 1"
+    },
+    {
+      "click": "Save count",
+      "pause": 2500
+    }
+  ],
+  "video": {
+    "seconds": 19.1,
+    "w": 554,
+    "h": 1080,
+    "recordedAt": "2026-12-23T08:13:21.037Z",
+    "flow": "4c5e9efb9c84877673dc98884787f32cc05bc5d4a98bb463593975944b7a12e1",
+    "files": {
+      "mockups/shared/assets/3100e775e8616cd2.woff2": "3100e775e8616cd2611beecfa23a4263d7037586789b43f035236a2e6fbd4c62",
+      "mockups/shared/css/a58bb3260c40fd39.css": "a58bb3260c40fd3910659a950907bcec57233de59a0cf97d53a42c2d6f02d729",
+      "mockups/trade/crew-app-first-version/the-crew-app.html": "65682dd807c38fd3bafd435a91a10fe063c3a3880709b364c204c00fe94ca48f"
+    }
+  }
+}

@@ -93,6 +93,25 @@ installing a product with no repository.
                                          shifts); the host checks every date for someone on two
                                          shifts at once and names it; a dry run unless --apply;
                                          staff are invited first, never made (docs/importing.md)
+  cos jobs import <folder> --host <url> [--email <you>] [--apply]
+                                         a trade business's customers, sites, open jobs and visits
+                                         already booked, from a folder of CSV files; checked whole
+                                         before sign-in; nobody is emailed, texted or invited; a
+                                         dry run unless --apply (docs/importing.md)
+```
+
+## Reviewing the running app (stage 105; local development and staging only)
+
+```text
+  cos review start|stop [--host <url>]   open or close a review in this checkout; the host is the
+                                         local dev server unless --host names a staging client
+  cos review wait|list|show|move|reply|ask
+                                         the reviewer's comments, as an agent: wait for what is
+                                         new, read one with its thread and its picture (saved in
+                                         .cos/review/pictures/), move it to seen, working or
+                                         fixed, reply, or ask the reviewer (cos review --help)
+  cos review hooks install|uninstall     Claude Code hooks: new comments after each tool call, and
+                                         a Stop hook that waits for the next one
 ```
 
 ## Installing a product with no client repo

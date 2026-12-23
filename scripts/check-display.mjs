@@ -41,6 +41,10 @@ export const ALLOW = [
     file: "packages/ui/src/lib/places.ts",
     why: "a time zone's UTC offset (GMT+11) beside its name in the zone picker: no date or time is shown, and the display helpers have no offset",
   },
+  {
+    file: "blocks/ui-places/places.ts",
+    why: "the base layer's copy of packages/ui/src/lib/places.ts (made by blocks/web-base.mjs): the same UTC offset in the zone picker",
+  },
 ];
 
 /** What is refused, and what to use instead. */

@@ -4,7 +4,7 @@
 
 import { NetworkError } from "@composable-os/client";
 import { Button } from "@composable-os/ui/components/button";
-import { Field, FieldError, FieldLabel } from "@composable-os/ui/components/field";
+import { Field, FieldError, FieldLabel, Form } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
 import { pageWidthClass } from "@composable-os/ui/components/page-layout";
 import { cn } from "@composable-os/ui/lib/utils";
@@ -56,7 +56,7 @@ function EnrolPage() {
           </a>
         </section>
       ) : (
-        <form onSubmit={submit} className="grid gap-4" aria-labelledby="enrol-heading">
+        <Form onSubmit={submit} className="grid gap-4" aria-labelledby="enrol-heading">
           <h1 id="enrol-heading" className="text-2xl font-semibold">
             Enrol this device
           </h1>
@@ -64,7 +64,7 @@ function EnrolPage() {
             Type the enrolment code an admin was given in Settings, Devices. It works once, for 10
             minutes.
           </p>
-          <Field className="grid gap-2">
+          <Field need="required" missing="Enter the enrolment code" className="grid gap-2">
             <FieldLabel htmlFor="enrol-code">Enrolment code</FieldLabel>
             <Input
               id="enrol-code"
@@ -80,10 +80,10 @@ function EnrolPage() {
             />
             {error && <FieldError id="enrol-code-error">{error}</FieldError>}
           </Field>
-          <Button type="submit" size="lg" disabled={busy || code.trim().length < 4}>
+          <Button type="submit" size="lg" disabled={busy}>
             {busy ? "Checking…" : "Enrol"}
           </Button>
-        </form>
+        </Form>
       )}
     </main>
   );

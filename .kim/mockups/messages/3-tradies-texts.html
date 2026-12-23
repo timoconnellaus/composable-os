@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="en" data-brand="Tradies" class="">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Messages 3. Tradies texts, click-through</title>
+<meta name="kim-frame" content="1280x800">
+<link rel="stylesheet" href="../shared/css/a4536ab9586388bb.css">
+<link rel="stylesheet" href="../shared/css/a58bb3260c40fd39.css">
+<link rel="stylesheet" href="base.css">
+<link rel="stylesheet" href="message-writer.css">
+<link rel="stylesheet" href="pages.css">
+</head>
+<body>
+<script src="kit.js"></script>
+<script src="base.js"></script>
+<script src="message-writer.js"></script>
+<script src="trade.js"></script>
+<script>
+// Tradies texts in the same window: the office agrees a visit time with a tenant, a customer
+// replies, a technician running late texts from the phone, and an electrician's customer asks
+// about a quote. Each is the conversation with that person, with the next text under it.
+const S = App.S;
+const { auto, hand, got } = TRADE;
+const between = (t) => t.replace(", ", " ");
+const TIMES = ["Wed 9 Dec, 8 to 10 am", "Wed 9 Dec, 2 to 4 pm", "Thu 10 Dec, 12 to 2 pm", "Fri 11 Dec, 8 to 10 am"];
+const WHY = { "Wed 9 Dec, 8 to 10 am": "Dale is in Dulwich Hill that morning.", "Wed 9 Dec, 2 to 4 pm": "Priya is in Enmore after lunch.", "Thu 10 Dec, 12 to 2 pm": "Priya is in Marrickville until 12.", "Fri 11 Dec, 8 to 10 am": "Dale starts the day in Enmore." };
+function chats() {
+  const b = TRADE[S.biz];
+  const c = (name, mobile, about, lines, msgs, o = {}) => ({ person: { name, mobile, about }, lines, msgs, draft: "", saved: TRADE.saved(b), details: {}, ...o });
+  return {
+    amy: c("Amy Tran", "0412 555 018", "Tenant", ["Cooks River M‑2291 · 3/41 Wardell Road, Dulwich Hill", "Toilet cistern runs constantly"], [], { state: "new", job: "toilet cistern", by: "Cooks River Realty", t1: TIMES[0], t2: TIMES[2], two: true, was: "Order received 7:48 am", replies: ["Wed 8 to 10 works. Thanks 👍"] }),
+    sofia: c("Sofia Rossi", "0431 555 290", "Tenant", ["Inner West WO‑48190 · 5/212 Enmore Road, Enmore", "Blocked shower drain"], [
+      hand("Jo", "Mon 7 Dec", "3:10 pm", "Hi Sofia, it's Jo from Marsh Plumbing & Gas. Inner West Property Co asked us to look at your blocked shower drain. Can we come Wed 9 Dec 2 to 4 pm?"),
+      got("Today", "8:15 am", "Sorry, I work Wednesdays. Could you do Friday morning?"),
+    ], { state: "replied", job: "blocked shower drain", by: "Inner West Property Co", t1: TIMES[3], was: "Replied 8:15 am", replies: ["Yes, Friday is perfect"] }),
+    karen: c("Karen Whitfield", "0414 555 66", "Customer", ["22 Frederick Street, Ashfield", "Replace the kitchen tap"], [
+      { ...hand("Jo", "Today", "9:02 am", "Hi Karen, it's Jo from Marsh Plumbing & Gas about your kitchen tap. Can we come Thu 10 Dec 2 to 4 pm?"), status: "Not sent", why: "0414 555 66 is one digit short of a mobile number." },
+    ], { state: "new", job: "kitchen tap", t1: TIMES[2], was: "Rang us Mon 4:55 pm", blocked: "Fix Karen's mobile number to text her, or call instead." }),
+    margaret: c("Margaret Doyle", "0416 555 247", "Customer", ["15 Crystal Street, Petersham", "Gas heater service"], [
+      auto("Visit booked", "Thu 3 Dec", "2:10 pm", "Marsh Plumbing & Gas: Your gas heater service is booked for Tue 8 Dec 9 to 11 am at 15 Crystal Street."),
+      auto("The day before", "Mon 7 Dec", "4:00 pm", "Marsh Plumbing & Gas: We'll see you tomorrow between 9 and 11 am for your gas heater service. Reply here if that no longer suits."),
+      got("Mon 7 Dec", "4:22 pm", "Thanks. The side gate is unlocked and the heater is in the lounge."),
+    ], { state: "late", job: "gas heater service", arrive: "11:05 am", replies: ["No worries, see you then"] }),
+    priya: c("Priya Nair", "0422 555 731", "Customer", ["8 Station Street, Petersham", "Switchboard upgrade"], [
+      auto("Quote sent", "Fri 4 Dec", "4:30 pm", "Brightside Electrical: Your quote for the switchboard upgrade is $2,840. See it and accept it here: brightside.example/q/7KD2"),
+      got("Today", "8:05 am", "Looks good. Can it be done before Christmas?"),
+    ], { state: "replied", job: "switchboard upgrade", t1: "Thu 17 Dec, 7 am to 3 pm", was: "Replied 8:05 am", replies: ["Great, I've accepted the quote. See you on the 17th"] }),
+  };
+}
+function details(c) {
+  const b = TRADE[S.biz];
+  const d = { "first name": { group: "The person", v: MW.first(c.person.name) }, job: { group: "The job", v: c.job } };
+  if (c.by) d["asked by"] = { group: "The job", v: c.by };
+  if (c.t1) d["first time"] = { group: "The job", v: between(c.t1) };
+  if (c.two) d["second time"] = { group: "The job", v: between(c.t2) };
+  if (c.arrive) d["arrival time"] = { group: "The job", v: c.arrive };
+  d["my name"] = { group: "The business", v: b.me };
+  d.business = { group: "The business", v: b.business };
+  if (S.biz === "bright") d["quote link"] = { group: "Links", v: "brightside.example/q/7KD2" };
+  return d;
+}
+function reset(o = {}) {
+  Object.assign(S, { biz: "marsh", screen: "arrange", open: "amy", inChat: false, toast: null, now: "9:02 am", from: "settings", at: 0, editing: false, form: { name: "", when: "Never" }, tested: false, ...o });
+  S.me = TRADE[S.biz].me;
+  S.chats = chats();
+  for (const c of Object.values(S.chats)) c.details = details(c);
+  // One list of saved messages for the business: every box and the settings page read it.
+  S.saved = S.chats.amy.saved;
+  for (const c of Object.values(S.chats)) c.saved = S.saved;
+  S.chats.sample = { ...S.chats.amy, msgs: [], draft: "", state: "sample", arrive: "11:05 am", saved: [] };
+  const amy = S.chats.amy;
+  amy.draft = amy.saved[0].text;
+  S.chats.margaret.draft = S.chats.margaret.saved[3].text;
+}
+const ROWS = {
+  marsh: [
+    { name: "Jack Morrison", line: "17 Albermarle Street, Newtown · Hot water system leaking at the base", g: "Not contacted", was: "Order received 8:12 am" },
+    { key: "amy" },
+    { name: "Chloe Davies", line: "88 Marion Street, Leichhardt · Kitchen mixer tap dripping", g: "Not contacted", was: "Order received Mon 4:40 pm" },
+    { key: "karen" },
+    { key: "sofia" },
+    { name: "Mohammed Aziz", line: "2/9 Livingstone Road, Petersham · Gas cooktop burner won't light", g: "Texted, no answer yet", was: "Texted Fri, called Mon" },
+    { name: "Grace O'Neill", line: "104 Illawarra Road, Marrickville · Leak under the bathroom vanity", g: "Time agreed, visit to book", was: "Agreed Thu 10 Dec, 12 to 2 pm" },
+  ],
+  bright: [
+    { key: "priya" },
+    { name: "Tom Gallagher", line: "41 Wells Street, Newtown · Two ceiling fans to install", g: "Quote sent", was: "Sent Mon 7 Dec" },
+    { name: "Corner Bakehouse", line: "301 King Street, Newtown · Oven circuit keeps tripping", g: "To book", was: "Accepted Mon 7 Dec" },
+    { name: "Helen Zhao", line: "6/12 Cavendish Street, Stanmore · Safety switch test and tag", g: "To book", was: "Rang us 7:40 am" },
+  ],
+};
+const GROUP = { new: "Not contacted", texted: "Texted, no answer yet", replied: "Replied", agreed: "Time agreed, visit to book", booked: "" };
+function list() {
+  const rows = ROWS[S.biz].map((r) => { if (!r.key) return r; const c = S.chats[r.key]; return { key: r.key, name: c.person.name, line: c.lines.join(" · ").replace(/^.*? · (?=\d)/, ""), g: GROUP[c.state], was: c.was }; }).filter((r) => r.g);
+  const order = S.biz === "marsh" ? ["Replied", "Not contacted", "Texted, no answer yet", "Time agreed, visit to book"] : ["Replied", "Quote sent", "To book"];
+  return order.filter((g) => rows.some((r) => r.g === g)).map((g) => { const mine = rows.filter((r) => r.g === g); return `<div class="mt-group">${P.esc(g)} ${P.badge(mine.length)}</div>${mine.map((r) => `<button type="button" class="mt-row" aria-current="${r.key === S.open}"${r.key ? ` data-do="openChat" data-arg="${r.key}"` : ""} data-name="${P.esc(r.name)}"><span class="mi-name">${P.esc(r.name)}</span><span class="mi-last">${P.esc(r.line)}</span><span class="mt-was">${P.esc(r.was)}</span></button>`).join("")}`; }).join("");
+}
+// What the page offers above the box once the person has agreed a time.
+function above(key) {
+  const c = S.chats[key];
+  if (c.state !== "agreed") return "";
+  return `<div class="mt-next" data-name="book the time agreed"><span>${P.esc(MW.first(c.person.name))} agreed ${P.esc(c.t1)}</span>${P.btn("Book the visit", { variant: "default", size: "sm", do: "book", arg: key, name: "book the visit" })}</div>`;
+}
+function panel() {
+  const key = S.open;
+  const c = S.chats[key];
+  c.details = details(c);
+  const time = (bind, label) => `<div class="mt-time">${P.field(label, P.select({ bind: `chats.${key}.${bind}`, options: TIMES, fill: true, id: `${key}-${bind}`, name: label.toLowerCase() }), { id: `${key}-${bind}`, desc: P.esc(WHY[c[bind]] ?? "") })}</div>`;
+  const offer = S.biz === "marsh" && !c.blocked && ["new", "texted", "replied"].includes(c.state) ? `<div class="mt-times">${time("t1", "Time to offer")}${c.two ? time("t2", "Second time to offer") : ""}</div>` : "";
+  return `<div class="mt-panel"><div class="mt-job"><button type="button" class="mw-tool mw-back" data-do="toRows" aria-label="Back">${P.ic("arrow-left")}</button><div class="mw-who"><span>${P.esc(c.person.about)} · ${P.esc(c.lines[0])}</span><b>${P.esc(c.person.name)}</b><span>${P.esc(c.person.mobile)} · ${P.esc(c.lines[1])}</span></div>${P.btn("Call", { size: "sm", icon: "phone" })}</div>${offer}${MW.chat(key, { head: false, above: above(key), blockedAction: P.btn("Fix the number", { size: "sm" }) })}</div>`;
+}
+function office() {
+  const b = TRADE[S.biz];
+  const marsh = S.biz === "marsh";
+  const n = ROWS[S.biz].length;
+  const head = marsh ? P.tabsBar(["Week", "Day by person", "To arrange"], "To arrange", "noop", true) + P.header({ title: "Visits to arrange", count: n }) : P.header({ title: "Jobs", count: n });
+  return TRADE.shell(b, marsh ? "Schedule" : "Jobs", `<div class="mi-wrap">${head}<div class="mi-split mt-split" data-in="${S.inChat}"><div class="mi-list" data-name="${marsh ? "visits to arrange" : "jobs"}">${list()}</div><div class="mi-chat">${panel()}</div></div></div>`);
+}
+function phone() {
+  const c = S.chats.margaret;
+  c.details = details(c);
+  const sent = c.state !== "late";
+  return `<div class="mp-stage"><div class="mp-phone" data-name="the technician's phone"><div class="mp-top"><button type="button" class="mw-tool" aria-label="Back">${P.ic("arrow-left")}</button><b>Visit 3 of 5</b></div><div class="mp-visit"><div class="mp-late"><b>${sent ? "Margaret knows you'll arrive about 11:05 am" : "Arriving 11:05 am"}</b><span>${sent ? "Jo Marsh at the office was told at 10:54 am." : "5 min after the window ends · 11 min away"}</span></div><div class="mw-who"><b>Margaret Doyle</b><span>15 Crystal Street, Petersham · Gas heater service</span><span>Window 9 to 11 am</span></div>${P.btn("Call", { size: "sm", icon: "phone" })}</div>${MW.chat("margaret", { head: false })}</div></div>`;
+}
+// Jobs settings, cut down to the part about visits and texts, and its Saved messages page.
+const WHEN = ["Never", "Arranging a first visit time", "Running late for a visit"];
+function settings() {
+  const b = TRADE[S.biz];
+  const line = (words) => `<div class="c-row ms-line"><span>${words}</span></div>`;
+  return TRADE.shell(b, "Jobs settings", `<div class="mi-wrap">${P.header({ title: "Jobs settings" })}<div class="c-page c-narrow"><h2 class="c-h2">Visits</h2><div class="c-list">${line("A visit's window is <b>2 hours</b> long.")}${line("Text the tenant or customer the day before a visit.")}${line("Text them again when the plumber is on the way.")}</div><h2 class="c-h2" style="margin-top:0.5rem">Texts</h2><div class="c-list"><div class="c-row ms-link" data-do="toSaved" data-arg="settings" data-name="saved messages"><span class="c-two"><span class="c-name">Saved messages</span><span>Texts the team starts from, such as offering two times or running late.</span></span><span class="ms-n">${S.saved.length}</span>${P.ic("chevron-right")}</div></div></div></div>`);
+}
+function savedPage() {
+  const b = TRADE[S.biz];
+  const c = S.chats.sample;
+  c.details = details(c);
+  const cur = S.saved[S.at];
+  const isNew = S.at < 0;
+  const why = !S.form.name.trim() ? "Name the message" : !c.draft.trim() ? "Write the message" : "";
+  const rows = S.saved.map((s, i) => `<div class="c-row mi-saved-row" aria-current="${S.at === i}" data-do="pickSaved" data-arg="${i}" data-name="${P.esc(s.name)}"><span class="c-two"><span class="ms-title"><span class="c-name">${P.esc(s.name)}</span>${s.starter ? P.badge("Starter") : ""}${s.fresh ? P.badge("New") : ""}</span><span>${P.esc(s.text)}</span></span></div>`).join("");
+  const form = `<button type="button" class="c-link ms-back" data-do="toList">All saved messages</button>${P.field("Name", P.input({ bind: "form.name", id: "saved-name" }), { id: "saved-name", hint: "required" })}<div role="group" class="c-stack"><label class="c-small c-strong" for="saved-text">Message<span class="c-hint">required</span></label><div class="mw-alone">${MW.writer("sample", { id: "saved-text", send: "", label: "Message", placeholder: "Write the message" })}</div></div>${P.field("Written ready when", P.select({ bind: "form.when", options: WHEN, fill: true, id: "saved-when", name: "written ready when" }), { id: "saved-when", hint: "optional" })}${c.draft.trim() ? `<h2 class="c-h2" style="margin-top:0.5rem">As Amy gets it</h2><div class="mi-sample">${MW.thread(c, { draft: true })}</div>` : ""}<div class="c-bar">${c.draft.trim() ? P.btn(S.tested ? "Test sent to you" : "Send a test to me", { size: "sm", icon: "smartphone", do: "test", disabled: S.tested, name: "send a test" }) : ""}${cur?.starter && cur.changed ? `<button type="button" class="c-link" data-do="putBack" data-name="put back the original">Put back the original</button>` : ""}${cur && !cur.starter ? P.btn("Delete", { size: "sm", do: "dropSaved" }) : ""}<span class="c-grow"></span>${why ? `<span class="c-small c-muted" data-name="what is missing">${why}</span>` : ""}${P.btn(isNew ? "Add saved message" : "Save", { variant: "default", size: "sm", do: "saveSaved", disabled: !!why, name: "save" })}</div>`;
+  const back = S.from === "settings" ? "Jobs settings" : "Visits to arrange";
+  return TRADE.shell(b, S.from === "settings" ? "Jobs settings" : "Schedule", `<div class="mi-wrap">${P.header({ title: "Saved messages", count: S.saved.length, back, backDo: "fromSaved", actions: P.btn("New saved message", { variant: "default", icon: "plus", do: "pickSaved", arg: "-1", name: "new saved message" }) })}<div class="c-page"><div class="c-split ms-split" data-in="${S.editing}"><div class="c-section"><div class="c-list" data-name="saved messages">${rows}</div></div><div class="c-section" data-name="${isNew ? "new saved message" : "edit saved message"}">${form}</div></div></div></div>`);
+}
+App.view = () => (S.screen === "phone" ? phone() : S.screen === "settings" ? settings() : S.screen === "saved" ? savedPage() : office()) + (S.toast ? P.toast(S.toast) : "");
+function answer(key) {
+  const c = S.chats[key];
+  const words = c.replies.shift();
+  if (!words) return;
+  setTimeout(() => {
+    MW.add(key, got("Today", key === "margaret" ? "10:56 am" : "9:06 am", words));
+    if (c.state === "texted") { c.state = S.biz === "marsh" ? "agreed" : "replied"; c.was = `Agreed ${c.t1}`; }
+    App.draw();
+  }, 2600);
+}
+Object.assign(App.actions, {
+  noop() {},
+  mwManage() { App.actions.toSaved("chat"); },
+  toSaved(from) { S.from = from; S.screen = "saved"; App.actions.pickSaved("0"); S.editing = false; },
+  toList() { S.editing = false; },
+  fromSaved() { S.screen = S.from === "settings" ? "settings" : S.biz === "marsh" ? "arrange" : "jobs"; },
+  pickSaved(i) { const s = S.saved[+i]; S.at = +i; S.form = { name: s?.name ?? "", when: s?.when ?? "Never" }; S.chats.sample.draft = s?.text ?? ""; S.tested = false; S.editing = true; },
+  saveSaved() {
+    const text = S.chats.sample.draft.trim();
+    S.saved.forEach((s) => delete s.fresh);
+    if (S.at < 0) { S.saved.push({ name: S.form.name.trim(), text, when: S.form.when, fresh: true }); S.at = S.saved.length - 1; S.toast = { title: "Saved message added", desc: "Everyone on the team can use it." }; return; }
+    const s = S.saved[S.at];
+    if (s.starter && !s.original) s.original = { name: s.name, text: s.text, when: s.when };
+    Object.assign(s, { name: S.form.name.trim(), text, when: S.form.when, changed: !!s.starter });
+    S.toast = { title: "Saved" };
+  },
+  putBack() { const s = S.saved[S.at]; Object.assign(s, s.original, { changed: false }); App.actions.pickSaved(String(S.at)); S.toast = { title: "The original is back" }; },
+  dropSaved() { const [s] = S.saved.splice(S.at, 1); App.actions.pickSaved("0"); S.toast = { title: `"${s.name}" deleted` }; },
+  test() { S.tested = true; S.toast = { title: "Test sent to 0400 555 012", desc: "It reads as Amy would get it." }; },
+  openChat(key) { S.open = key; S.inChat = true; },
+  toRows() { S.inChat = false; },
+  sent(key) {
+    const c = S.chats[key];
+    if (key === "margaret") c.state = "told";
+    else { c.state = "texted"; c.was = "Texted 9:02 am"; }
+    answer(key);
+  },
+  book(key) {
+    const c = S.chats[key];
+    c.state = "booked";
+    MW.add(key, auto("Visit booked", "Today", "9:07 am", `Marsh Plumbing & Gas: Your visit is booked for ${between(c.t1)}. Your plumber will text when they are on the way.`));
+    S.toast = { title: "Visit booked", desc: `${c.t1.includes("Fri") ? "Dale" : "Dale"} Petrou, ${c.t1}` };
+  },
+});
+App.title = "Messages 3. Tradies texts";
+App.jumps = [
+  { id: "agree", label: "Agree a visit time", start: () => reset() },
+  { id: "replies", label: "A tenant replies", start: () => reset({ open: "sofia" }) },
+  { id: "failed", label: "A text that did not send", start: () => reset({ open: "karen" }) },
+  { id: "late", label: "Running late", start: () => reset({ screen: "phone", now: "10:54 am" }) },
+  { id: "saved", label: "Saved messages", start: () => reset({ screen: "settings" }) },
+  { id: "electrician", label: "An electrician's customer", start: () => reset({ biz: "bright", screen: "jobs", open: "priya" }) },
+];
+App.start();
+</script>
+</body>
+</html>

@@ -1,12 +1,14 @@
 import { ChevronLeft } from "lucide-react-native";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { type ReactNode, useEffect, useRef } from "react";
+import { BackHandler, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { Icon } from "./icon.tsx";
 import { theme } from "./theme.ts";
 
 /**
  * The top of a screen opened from another: the way back, named for where it goes ("Van stock"),
  * then the title, an optional line that says which one this is, and one optional action across
- * from the way back. Put it first in a `Screen` that has no title of its own.
+ * from the way back. Put it first in a `Screen` that has no title of its own. Android's back does
+ * what the way back does.
  */
 export function BackHeader({
   back,
@@ -14,6 +16,7 @@ export function BackHeader({
   title,
   line,
   action,
+  beside,
 }: {
   /** Where the way back goes: the screen before this one. */
   back: string;
@@ -21,7 +24,19 @@ export function BackHeader({
   title: string;
   line?: string | null;
   action?: { label: string; onPress: () => void } | null;
+  /** One control beside the title (the map button by a visit's address). */
+  beside?: ReactNode;
 }) {
+  const goBack = useRef(onBack);
+  goBack.current = onBack;
+  useEffect(() => {
+    if (Platform.OS !== "android") return;
+    const back = BackHandler.addEventListener("hardwareBackPress", () => {
+      goBack.current();
+      return true;
+    });
+    return () => back.remove();
+  }, []);
   return (
     <View style={styles.header}>
       <View style={styles.top}>
@@ -48,9 +63,18 @@ export function BackHeader({
           </Pressable>
         ) : null}
       </View>
-      <Text style={styles.title} accessibilityRole="header">
-        {title}
-      </Text>
+      {beside ? (
+        <View style={styles.titled}>
+          <Text style={[styles.title, styles.grows]} accessibilityRole="header">
+            {title}
+          </Text>
+          {beside}
+        </View>
+      ) : (
+        <Text style={styles.title} accessibilityRole="header">
+          {title}
+        </Text>
+      )}
       {line ? <Text style={styles.line}>{line}</Text> : null}
     </View>
   );
@@ -59,6 +83,8 @@ export function BackHeader({
 const styles = StyleSheet.create({
   header: { gap: theme.space.xs },
   top: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  titled: { flexDirection: "row", alignItems: "flex-start", gap: theme.space.sm },
+  grows: { flex: 1 },
   back: {
     flexDirection: "row",
     alignItems: "center",

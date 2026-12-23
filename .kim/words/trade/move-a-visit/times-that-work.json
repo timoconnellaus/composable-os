@@ -1,0 +1,21 @@
+{
+  "checks": [
+    {
+      "hash": "563dfc0984dab9696043677b50eff03605e82050627eaa90abad7f005cee40c0",
+      "at": "2026-12-23T04:58:20.015Z",
+      "note": "New page: the office's Move sheet offering only times that work, with the override. Checked every state against ux-writing and the words of the built Move sheet ('Move the visit at', 'Reason', 'Who is told', 'Move visit'). Nothing to change after the check."
+    },
+    {
+      "hash": "8743205792400a4cdebab2b80a8e98e4f6deebffc76764d384858d743fde0b77",
+      "at": "2026-12-23T08:03:40.914Z",
+      "note": "Only the warning box's colour changed, to the shared orange. No word changed.",
+      "unchanged": true
+    },
+    {
+      "hash": "c25eeade3798fd73b3477c627b47ca4ae58aeeda2a0ce4f01b0f1dccd06a5a7a",
+      "at": "2026-12-23T08:16:21.108Z",
+      "note": "(optional) is now light grey and regular weight beside its label. No word changed.",
+      "unchanged": true
+    }
+  ]
+}

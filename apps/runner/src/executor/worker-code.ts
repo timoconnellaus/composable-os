@@ -8,6 +8,7 @@
 // globals (Date, Math.random, timers, fetch, console), so a warm isolate starts every run the same.
 //
 // scripts/bundle.mjs hashes this file into RUNTIME_HASH, so editing the entry changes every id.
+import { sha256Hex } from "@composable-os/db/digest";
 import type { SandboxCode } from "@composable-os/db/sandbox";
 import {
   GATEKEEPER_MODULES,
@@ -143,10 +144,8 @@ export function extensionWorkerCode(
   };
 }
 
-export async function sha256(text: string): Promise<string> {
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
-  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
-}
+/** SHA-256 of text, hex: the shared helper under the name this module's callers know. */
+export const sha256: (text: string) => Promise<string> = sha256Hex;
 
 /** A content hash of source files (path order independent): the workspace's, which stores it. */
 export { contentHash } from "@composable-os/core/extension-source";

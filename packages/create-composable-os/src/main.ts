@@ -175,6 +175,22 @@ A client repo (stage 24)
                                          shifts); the host checks every date for someone on two
                                          shifts at once and names it; a dry run unless --apply;
                                          staff are invited first, never made (docs/importing.md)
+  cos jobs import <folder> --host <url> [--email <you>] [--apply]
+                                         a trade business's customers, sites, open jobs and visits
+                                         already booked, from a folder of CSV files; checked whole
+                                         before sign-in; nobody is emailed, texted or invited; a
+                                         dry run unless --apply (docs/importing.md)
+
+Reviewing the running app (stage 105; local development and staging only)
+  cos review start|stop [--host <url>]   open or close a review in this checkout; the host is the
+                                         local dev server unless --host names a staging client
+  cos review wait|list|show|move|reply|ask
+                                         the reviewer's comments, as an agent: wait for what is
+                                         new, read one with its thread and its picture (saved in
+                                         .cos/review/pictures/), move it to seen, working or
+                                         fixed, reply, or ask the reviewer (cos review --help)
+  cos review hooks install|uninstall     Claude Code hooks: new comments after each tool call, and
+                                         a Stop hook that waits for the next one
 
 Installing a product with no client repo
   cos install [options]                  install, or repair an existing install (idempotent);
@@ -1947,6 +1963,36 @@ async function courses(argv: string[], deps: Deps): Promise<number> {
 }
 
 /**
+ * `cos jobs import <folder>` (stage 132): a trade business's customers, sites, open jobs and
+ * visits already booked; a dry run unless --apply.
+ */
+async function jobs(argv: string[], deps: Deps): Promise<number> {
+  const { TRADE_USAGE, jobsImport } = await import("./jobs-import/run.ts");
+  if (argv[0] !== "import") {
+    deps.io.err(TRADE_USAGE);
+    return 2;
+  }
+  const rest = argv.slice(1);
+  const positional = rest[0] && !rest[0].startsWith("-") ? [rest[0]] : [];
+  let parsed: ReturnType<typeof parseArgs>;
+  try {
+    parsed = parseArgs(["import", ...rest.slice(positional.length)]);
+  } catch (error) {
+    deps.io.err((error as Error).message);
+    return 2;
+  }
+  return jobsImport(
+    positional,
+    {
+      ...(str(parsed.flags, "host") ? { host: str(parsed.flags, "host") } : {}),
+      ...(str(parsed.flags, "email") ? { email: str(parsed.flags, "email") } : {}),
+      apply: Boolean(parsed.flags.apply),
+    },
+    deps.io,
+  );
+}
+
+/**
  * `cos rostering import <roster.csv>` (stage 45 step 7): duties and who works them, as weekly
  * patterns and one-off shifts, checked by the host's own dry run; a dry run unless --apply.
  */
@@ -2123,7 +2169,17 @@ async function runCommand(argv: string[], deps: Deps): Promise<number> {
   if (argv[0] === "courses") return courses(argv.slice(1), deps);
   if (argv[0] === "subscriptions") return subscriptions(argv.slice(1), deps);
   if (argv[0] === "rostering") return rostering(argv.slice(1), deps);
+  if (argv[0] === "jobs") return jobs(argv.slice(1), deps);
   if (argv[0] === "ext") return ext(argv.slice(1), deps);
+  if (argv[0] === "review") {
+    const { runReview } = await import("./review/run.ts");
+    return runReview(argv.slice(1), {
+      io: deps.io,
+      env: deps.env as Record<string, string | undefined>,
+      ...(deps.fetch ? { fetch: deps.fetch } : {}),
+      ...(process.argv[1] ? { script: process.argv[1] } : {}),
+    });
+  }
   if (argv[0] === "fleet")
     return (await import("./fleet/run.ts")).runFleetCommand(argv.slice(1), deps);
   if (argv[0] === "client") {

@@ -2,6 +2,9 @@
 // until they finish or skip it. Every step saves as it goes (setup.save), so it can be left and
 // resumed; each real change goes through its own operation (settings.update, policy.update,
 // sample.install / sample.remove).
+//
+// A product with a setup screen of its own (the gym's "Your gym") shows that one screen instead
+// (components/setup/own-setup.tsx), in a frame without the menu (routes/_app.tsx).
 
 import {
   COMMON_CURRENCIES,
@@ -38,6 +41,7 @@ import { toast } from "sonner";
 import { ErrorState } from "#/components/empty-state";
 import { PageLayout } from "#/components/layout/page-layout";
 import { AiSetupSummaryView } from "#/components/setup/ai-summary";
+import { OwnSetup } from "#/components/setup/own-setup";
 import { errorMessage, useOp, useOpMutation } from "#/lib/query";
 import { browserTimeZone } from "#/lib/time-zones";
 import { useProductName } from "../../components/product-name.ts";
@@ -79,7 +83,9 @@ const MAX_LOGO_BYTES = 140_000;
 
 function SetupPage() {
   const productName = useProductName();
-  const { isAdmin } = Route.useRouteContext();
+  const { isAdmin, ai } = Route.useRouteContext();
+  // The step about AI is not asked while AI is off (ADR 1800); one left on it carries on after it.
+  const steps: readonly Step[] = ai ? STEPS : STEPS.filter((s) => s !== "ai");
   const navigate = useNavigate();
   const status = useOp("setup.status", {});
   const save = useOpMutation("setup.save", { invalidates: ["setup."] });
@@ -87,8 +93,10 @@ function SetupPage() {
   const [step, setStep] = useState<Step | null>(null);
 
   useEffect(() => {
-    if (status.data && step === null) setStep(status.data.step);
-  }, [status.data, step]);
+    if (status.data && step === null) {
+      setStep(status.data.step === "ai" && !ai ? "policy" : status.data.step);
+    }
+  }, [status.data, step, ai]);
 
   if (!isAdmin) {
     return (
@@ -118,7 +126,11 @@ function SetupPage() {
     );
   }
 
-  const index = STEPS.indexOf(step);
+  // The product's own screen, in place of the steps.
+  const { screen } = status.data;
+  if (screen) return <OwnSetup setup={{ ...status.data, screen }} />;
+
+  const index = steps.indexOf(step);
   async function go(next: Step | "done", data?: Record<string, unknown>) {
     try {
       if (next === "done") {
@@ -143,21 +155,29 @@ function SetupPage() {
     }
   }
   const next = (data?: Record<string, unknown>) =>
-    go((STEPS[index + 1] as Step | undefined) ?? "done", data);
-  const back = index > 0 ? () => setStep(STEPS[index - 1] as Step) : undefined;
+    go((steps[index + 1] as Step | undefined) ?? "done", data);
+  const back = index > 0 ? () => setStep(steps[index - 1] as Step) : undefined;
 
   return (
     <PageLayout
       title={`Set up ${productName}`}
-      description={`Step ${index + 1} of ${STEPS.length}: ${STEP_TITLES[step]}`}
+      description={`Step ${index + 1} of ${steps.length}: ${STEP_TITLES[step]}`}
       actions={
-        <Button variant="ghost" onClick={skip} disabled={finish.isPending} data-testid="setup-skip">
-          Skip setup
-        </Button>
+        // Not while the product requires something not chosen yet (the gym's time zone).
+        status.data.needs.length === 0 ? (
+          <Button
+            variant="ghost"
+            onClick={skip}
+            disabled={finish.isPending}
+            data-testid="setup-skip"
+          >
+            Skip setup
+          </Button>
+        ) : undefined
       }
     >
       <ol className="mb-4 flex flex-wrap gap-1.5" aria-label="Setup steps">
-        {STEPS.map((s, i) => (
+        {steps.map((s, i) => (
           <li key={s}>
             <Badge variant={i === index ? "default" : i < index ? "secondary" : "outline"}>
               {i + 1}. {STEP_TITLES[s]}
@@ -247,7 +267,8 @@ function OrganisationStep({
   onBack?: (() => void) | undefined;
 }) {
   const settings = useOp("settings.get", {});
-  const update = useOpMutation("settings.update", { invalidates: ["settings."] });
+  // The time zone saved here may be what the product requires before setup closes.
+  const update = useOpMutation("settings.update", { invalidates: ["settings.", "setup."] });
   const [name, setName] = useState<string | null>(null);
   const [logo, setLogo] = useState<string | null | undefined>(undefined);
   const [currency, setCurrency] = useState<string | null>(null);
@@ -308,8 +329,8 @@ function OrganisationStep({
           placeholder="Acme Ltd"
         />
       </Field>
-      <Field className="grid gap-1.5">
-        <FieldLabel htmlFor="org-logo">Logo (optional)</FieldLabel>
+      <Field need="optional" className="grid gap-1.5">
+        <FieldLabel htmlFor="org-logo">Logo</FieldLabel>
         <div className="flex flex-wrap items-center gap-3">
           {shownLogo && (
             <img

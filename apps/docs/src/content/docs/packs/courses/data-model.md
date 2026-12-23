@@ -84,8 +84,16 @@ A course of lessons a studio sells: its outline, price, trailer and cover.
 | `description` | `richText` | Description |   |   |   |
 | `cover` | `image` | Cover |   |   |   |
 | `trailer` | `video` | Trailer |   |   |   |
+| `whoFor` | `longText` | Who it's for |   |   |   |
+| `byTheEnd` | `longText` | By the end |   |   | What they will be able to do by the end, one to a line. |
+| `equipment` | `text` | Equipment |   |   |   |
+| `minutes` | `number` | Minutes a session |   | min 1; max 600 |   |
+| `coachName` | `text` | Coach |   |   |   |
+| `coachAbout` | `text` | About the coach |   |   |   |
+| `showReviews` | `boolean` | Show members' reviews |   |   | On: the reviews members have written show on its page. |
 | `price` | `currency` | Price | yes |   |   |
 | `onSaleFrom` | `datetime` | On sale from |   |   |   |
+| `onSaleUntil` | `datetime` | On sale until |   |   |   |
 | `outline` | `document` | Outline |   |   |   |
 
 ### Relations
@@ -131,7 +139,15 @@ A course of lessons a studio sells: its outline, price, trailer and cover.
       "trailer",
       "price",
       "onSaleFrom",
-      "outline"
+      "onSaleUntil",
+      "outline",
+      "whoFor",
+      "byTheEnd",
+      "equipment",
+      "minutes",
+      "coachName",
+      "coachAbout",
+      "showReviews"
     ]
   },
   "agreements": {
@@ -145,7 +161,8 @@ A course of lessons a studio sells: its outline, price, trailer and cover.
   "sellable": {
     "price": "price",
     "saleWindow": {
-      "from": "onSaleFrom"
+      "from": "onSaleFrom",
+      "until": "onSaleUntil"
     },
     "tax": {
       "code": "txcd_20060158"
@@ -498,6 +515,85 @@ A student's access to a course or a bundle: bought (granted by a paid order), gi
 
 </details>
 
+## Review (`courses.review`)
+
+What a member who has a course says of it: stars and a few words, under their first name. Shown on the course's page once someone at the business publishes it.
+
+|  |  |
+| --- | --- |
+| Plural | Reviews |
+| Title field | `by` |
+| Listed in | no menu: reached by links and search |
+| Behaviours | [`unique`](/reference/behaviours/#unique), [`customer`](/reference/behaviours/#customer), [`publishable`](/reference/behaviours/#publishable), [`public`](/reference/behaviours/#public) |
+| Indexes | `course`; `holder` |
+
+### Fields
+
+| Field | Type | Label | Required | Details | Description |
+| --- | --- | --- | --- | --- | --- |
+| `by` | `text` | By |   |   | The first name it is shown under. |
+| `course` | `relation` | Course |   | to `courses.course` |   |
+| `holder` | `relation` | Member |   | to `person` |   |
+| `stars` | `number` | Stars |   | min 1; max 5 |   |
+| `words` | `longText` | Review |   |   |   |
+
+### Relations
+
+- `course` → `courses.course`
+- `holder` → `person`
+
+### Behaviour declarations
+
+<details>
+<summary>The declarations as the manifest gives them</summary>
+
+```json
+{
+  "unique": [
+    {
+      "fields": [
+        "holder",
+        "course"
+      ]
+    }
+  ],
+  "customer": {
+    "field": "holder",
+    "read": [
+      "by",
+      "course",
+      "stars",
+      "words"
+    ],
+    "write": [
+      "by",
+      "course",
+      "stars",
+      "words"
+    ]
+  },
+  "publishable": {
+    "content": [
+      "by",
+      "course",
+      "stars",
+      "words"
+    ]
+  },
+  "public": {
+    "read": [
+      "by",
+      "course",
+      "stars",
+      "words",
+      "publishedAt"
+    ]
+  }
+}
+```
+
+</details>
+
 ## Progress (`courses.progress`)
 
 One student's progress on one lesson: started or done, and where a video was left.
@@ -508,7 +604,7 @@ One student's progress on one lesson: started or done, and where a video was lef
 | Title field | `lessonKey` |
 | Listed in | Settings (a set-up list) |
 | Suggested place | `courses` |
-| Behaviours | [`customer`](/reference/behaviours/#customer) |
+| Behaviours | [`customer`](/reference/behaviours/#customer), [`unique`](/reference/behaviours/#unique) |
 | Indexes | `holder, course`; `course, lessonKey` |
 
 ### Fields
@@ -558,7 +654,16 @@ One student's progress on one lesson: started or done, and where a video was lef
     "requireAccess": [
       "course"
     ]
-  }
+  },
+  "unique": [
+    {
+      "fields": [
+        "holder",
+        "course",
+        "lessonKey"
+      ]
+    }
+  ]
 }
 ```
 

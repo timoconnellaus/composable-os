@@ -12,6 +12,7 @@ import {
   forgetAfter,
   levelWords,
   missingFromDraft,
+  missingWords,
   type NoteAbout,
   type NoteDraft,
   type NoteKind,
@@ -22,7 +23,7 @@ import {
 import { useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { Button } from "../native-base/button.tsx";
-import { Field } from "../native-base/field.tsx";
+import { Field, Form } from "../native-base/field.tsx";
 import { Text } from "../native-base/text.tsx";
 import { theme } from "../native-base/theme.ts";
 
@@ -76,6 +77,12 @@ function Composer({
   async function submit() {
     setError(null);
     setSaid(null);
+    // Every required section is written by now (the form's check); what is left is a kind whose
+    // sections are all optional, with none of them written.
+    if (missing.length) {
+      setError("Write something in the note first.");
+      return;
+    }
     try {
       const written = await forgetAfter(write, noteInput(kind, draft, about));
       setDraft(blankDraft(kind));
@@ -88,65 +95,67 @@ function Composer({
 
   return (
     <ScrollView contentContainerStyle={styles.form} keyboardShouldPersistTaps="handled">
-      <Text style={styles.heading}>Kind</Text>
-      <View style={styles.choices}>
-        {kinds.map((k) => (
-          <Choice
-            key={k.id}
-            label={k.name}
-            chosen={k.id === kind.id}
-            onPress={() => setDraft(draftForKind(draft, k))}
-          />
-        ))}
-      </View>
-
-      {kind.sections.length ? (
-        kind.sections.map((section) => (
-          <View key={section.key} style={styles.section}>
-            <Field
-              label={section.required ? `${section.label} *` : section.label}
-              multiline
-              value={draft.sections[section.key] ?? ""}
-              placeholder={section.hint ?? undefined}
-              onChangeText={(text) =>
-                setDraft({ ...draft, sections: { ...draft.sections, [section.key]: text } })
-              }
+      <Form onSubmit={() => void submit()}>
+        <Text style={styles.heading}>Kind</Text>
+        <View style={styles.choices}>
+          {kinds.map((k) => (
+            <Choice
+              key={k.id}
+              label={k.name}
+              chosen={k.id === kind.id}
+              onPress={() => setDraft(draftForKind(draft, k))}
             />
-          </View>
-        ))
-      ) : (
-        <Field
-          label="Note"
-          multiline
-          value={draft.body}
-          onChangeText={(body) => setDraft({ ...draft, body })}
-        />
-      )}
+          ))}
+        </View>
 
-      <Text style={styles.heading}>Who can read it</Text>
-      {kind.levels.map((level) => (
-        <Pressable
-          key={level}
-          accessibilityRole="radio"
-          accessibilityState={{ checked: draft.level === level }}
-          onPress={() => setDraft({ ...draft, level })}
-          style={[styles.level, draft.level === level ? styles.levelChosen : null]}
-        >
-          <Text style={styles.levelLabel}>{levelWords(level).label}</Text>
-          <Text tone="muted" style={styles.small}>
-            {levelWords(level).hint}
-          </Text>
-        </Pressable>
-      ))}
+        {kind.sections.length ? (
+          kind.sections.map((section) => (
+            <View key={section.key} style={styles.section}>
+              <Field
+                label={section.label}
+                // Each section's need is the note kind's own setting (screen standard E2).
+                need={section.required ? "required" : "optional"}
+                missing={missingWords(section.label)}
+                multiline
+                value={draft.sections[section.key] ?? ""}
+                placeholder={section.hint ?? undefined}
+                onChangeText={(text) =>
+                  setDraft({ ...draft, sections: { ...draft.sections, [section.key]: text } })
+                }
+              />
+            </View>
+          ))
+        ) : (
+          <Field
+            label="Note"
+            need="required"
+            missing="Write the note"
+            multiline
+            value={draft.body}
+            onChangeText={(body) => setDraft({ ...draft, body })}
+          />
+        )}
 
-      {error ? <Text tone="danger">{error}</Text> : null}
-      {said ? <Text accessibilityLiveRegion="polite">{said}</Text> : null}
-      <Button
-        label="Save note"
-        onPress={() => void submit()}
-        busy={write.isPending}
-        disabled={missing.length > 0}
-      />
+        <Text style={styles.heading}>Who can read it</Text>
+        {kind.levels.map((level) => (
+          <Pressable
+            key={level}
+            accessibilityRole="radio"
+            accessibilityState={{ checked: draft.level === level }}
+            onPress={() => setDraft({ ...draft, level })}
+            style={[styles.level, draft.level === level ? styles.levelChosen : null]}
+          >
+            <Text style={styles.levelLabel}>{levelWords(level).label}</Text>
+            <Text tone="muted" style={styles.small}>
+              {levelWords(level).hint}
+            </Text>
+          </Pressable>
+        ))}
+
+        {error ? <Text tone="danger">{error}</Text> : null}
+        {said ? <Text accessibilityLiveRegion="polite">{said}</Text> : null}
+        <Button label="Save note" submit busy={write.isPending} />
+      </Form>
     </ScrollView>
   );
 }

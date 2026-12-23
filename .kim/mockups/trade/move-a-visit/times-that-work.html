@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en" data-brand="Tradies">
+<head>
+<meta charset="utf-8">
+<title>The office moves a visit: times that work</title>
+<meta name="kim-frame" content="520x940">
+<link rel="stylesheet" href="../../shared/css/a58bb3260c40fd39.css">
+<style>
+html,body{margin:0;background:var(--muted);font-family:"Inter Variable",Inter,system-ui,sans-serif}
+.panel{width:520px;min-height:940px;margin:0 auto;background:var(--background);color:var(--foreground);font-size:14px;line-height:20px;display:flex;flex-direction:column;border-left:1px solid var(--border)}
+.panel *{box-sizing:border-box}
+.body{flex:1;padding:20px;display:flex;flex-direction:column;gap:18px}
+.top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.h1{font-size:20px;line-height:26px;font-weight:700;margin:0}
+.h2{font-size:14px;font-weight:700;margin:0}
+.muted{color:var(--muted-foreground);font-size:13px}
+.sec{display:flex;flex-direction:column;gap:8px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{font:inherit;font-weight:600;height:36px;padding:0 12px;border-radius:8px;border:1px solid var(--border);background:var(--background);color:var(--foreground);cursor:pointer}
+.chip.on{background:var(--foreground);color:var(--background);border-color:var(--foreground)}
+.card{border:1px solid var(--border);border-radius:10px;background:var(--card)}
+.card>*+*{border-top:1px solid var(--border)}
+.line{display:flex;justify-content:space-between;gap:12px;padding:9px 12px}
+.line b{font-weight:600}
+/* Only an optional field is marked, in light grey (the owner, 22 Dec). */
+.opt{font-weight:400;color:var(--muted-foreground)}
+/* The shared warning box: orange (the owner, 22 Dec). */
+.warn{padding:10px 12px;border-radius:8px;border:1px solid var(--warning-border);background:var(--warning-bg);color:var(--warning-foreground);font-weight:600}
+.warn ul{margin:6px 0 0;padding-left:18px;font-weight:500}
+.field{display:flex;flex-direction:column;gap:6px}
+.field label{font-weight:600}
+.field input,.field select{font:inherit;color:var(--foreground);background:var(--background);border:1px solid var(--border);border-radius:8px;height:40px;padding:0 10px;width:100%}
+.msg{color:var(--destructive,#b42318);font-size:13px;font-weight:600}
+.check{display:flex;gap:8px;align-items:center;font-weight:600}
+.check input{width:18px;height:18px}
+.link{background:none;border:0;padding:0;font:inherit;font-weight:600;text-decoration:underline;color:var(--foreground);cursor:pointer;align-self:flex-start}
+.foot{padding:14px 20px;border-top:1px solid var(--border);display:flex;gap:10px;justify-content:flex-end}
+.btn{font:inherit;font-weight:700;height:40px;padding:0 16px;border-radius:8px;border:0;background:var(--primary);color:var(--primary-foreground);cursor:pointer}
+.btn.quiet{background:transparent;color:var(--foreground);border:1px solid var(--border)}
+.x{background:none;border:0;font:inherit;font-weight:600;color:var(--foreground);cursor:pointer}
+.done{margin:20px;padding:14px;border-radius:10px;background:var(--foreground);color:var(--background);font-weight:600;display:flex;justify-content:space-between}
+.done button{background:none;border:0;font:inherit;font-weight:700;text-decoration:underline;color:inherit;cursor:pointer}
+</style>
+</head>
+<body>
+<div class="panel" id="app" data-name="move visit sheet"></div>
+<script>
+const X = { day:"Tue 3 Mar", start:780, len:90, addr:"Unit 4, 88 Placeholder Parade, Tarrow Bend", what:"Lights out in the stairwell", who:"Pell Quarrie", phone:"0491 570 158", crew:"Sam Okafor, Dale Nguyen" };
+const VISITS = [X,
+  { day:"Tue 3 Mar", start:450, len:60, addr:"12 Example Street, Tarrow Bend", crew:"Sam Okafor" },
+  { day:"Tue 3 Mar", start:600, len:60, addr:"4 Sample Road, Fig Hollow", crew:"Sam Okafor" },
+  { day:"Tue 3 Mar", start:930, len:60, addr:"Lot 14, Wattle Rise estate", crew:"Sam Okafor" },
+];
+const DAYS = [["Tue 3 Mar","Tuesday 3 March"],["Wed 4 Mar","Wednesday 4 March"],["Thu 5 Mar","Thursday 5 March"],["Fri 6 Mar","Friday 6 March"],["Mon 9 Mar","Monday 9 March"]];
+const OTHER = [
+  { day:"Tue 3 Mar", who:["Dale Nguyen"], start:480, len:90, addr:"5 Demo Court, Tarrow Bend" },
+  { day:"Wed 4 Mar", who:["Sam Okafor"], start:540, len:60, addr:"22 Mock Avenue, Fig Hollow" },
+  { day:"Wed 4 Mar", who:["Dale Nguyen"], start:750, len:90, addr:"5 Demo Court, Tarrow Bend" },
+];
+const AWAY = [{ who:"Dale Nguyen", day:"Thu 5 Mar" }];
+const OPEN = 420, CLOSE = 1020, GAP = 30;
+const clock = m => `${((Math.floor(m / 60) + 11) % 12) + 1}:${String(m % 60).padStart(2, "0")}`;
+const ampm = m => (m < 720 ? "am" : "pm");
+const at = m => `${clock(m)} ${ampm(m)}`;
+const span = (a, b) => (ampm(a) === ampm(b) ? `${clock(a)} to ${at(b)}` : `${at(a)} to ${at(b)}`);
+const crewOf = x => x.crew.split(", ");
+const first = names => names.map(n => n.split(" ")[0]).join(" and ");
+const length = m => (m % 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m / 60} h`);
+function others(x, day){
+  const mine = crewOf(x);
+  return [...VISITS.filter(y => y !== x && y.state !== "moved").map(y => ({ day:y.day, who:crewOf(y), start:y.start, len:y.len, addr:y.addr })), ...OTHER]
+    .filter(b => b.day === day && b.who.some(w => mine.includes(w)))
+    .map(b => ({ ...b, who:b.who.filter(w => mine.includes(w)) }))
+    .sort((a, b) => a.start - b.start);
+}
+function timesOn(x, day){
+  if (AWAY.some(a => a.day === day && crewOf(x).includes(a.who))) return [];
+  const busy = others(x, day), out = [];
+  for (let t = OPEN; t + x.len <= CLOSE; t += 30) {
+    if (day === x.day && t === x.start) continue;
+    const ok = busy.every(b => { const gap = b.addr === x.addr ? 0 : GAP; return t >= b.start + b.len + gap || t + x.len <= b.start - gap; });
+    if (ok) out.push(t);
+  }
+  return out;
+}
+const nextDayWith = (x, day) => DAYS.slice(DAYS.findIndex(d => d[0] === day) + 1).find(d => timesOn(x, d[0]).length);
+const long = day => DAYS.find(d => d[0] === day)[1];
+// What stands in the way of a time the office types itself. clash: someone would be in two places.
+function against(x, day, t){
+  const out = { clash:[], warn:[] };
+  for (const a of AWAY) if (a.day === day && crewOf(x).includes(a.who)) out.warn.push(`${a.who} is away on ${long(day)}.`);
+  if (t < OPEN || t + x.len > CLOSE) out.warn.push(`${span(t, t + x.len)} is outside the crew's usual hours, ${span(OPEN, CLOSE)}.`);
+  for (const b of others(x, day)) {
+    const names = b.who.join(" and "), where = b.addr.split(", ").pop();
+    if (t < b.start + b.len && t + x.len > b.start) out.clash.push(`${names} has another visit then: ${span(b.start, b.start + b.len)} in ${where}.`);
+    else if (b.addr !== x.addr && (t < b.start + b.len + GAP && t + x.len > b.start - GAP)) out.warn.push(`Less than ${GAP} minutes from ${names}'s ${span(b.start, b.start + b.len)} visit in ${where}.`);
+  }
+  return out;
+}
+const S = { day:X.day, at:null, own:false, ownAt:null, anyway:false, msg:"", reason:"", moved:null };
+const val = id => (document.getElementById(id)?.value ?? "").trim();
+function render(){
+  const x = X, day = S.day, busy = others(x, day), free = timesOn(x, day), next = nextDayWith(x, day);
+  const why = AWAY.filter(a => a.day === day && crewOf(x).includes(a.who)).map(a => `${a.who} is away`);
+  const t = S.own ? S.ownAt : S.at;
+  const stand = S.own && t !== null ? against(x, day, t) : { clash:[], warn:[] };
+  const all = []; for (let m = 300; m <= 1200; m += 30) all.push(m);
+  if (S.moved) { document.getElementById("app").innerHTML = `<div class="done" role="status" data-name="notice">Visit moved to ${S.moved}<button data-a="undo" data-name="undo">Undo</button></div>`; return; }
+  document.getElementById("app").innerHTML = `<div class="body">
+    <div class="top"><div><h1 class="h1">Move the visit at 88 Placeholder Parade</h1><div class="muted">${x.what} · ${x.who} · ${length(x.len)} · booked ${x.day}, ${at(x.start)}, ${first(crewOf(x))}</div></div><button class="x" data-a="cancel" data-name="close">Close</button></div>
+    <div class="field"><label for="reason">Reason <span class="opt">(optional)</span></label><input id="reason" value="${S.reason}" data-name="reason field"></div>
+    <div class="sec"><h2 class="h2">Day</h2><div class="chips" role="radiogroup" aria-label="Day" data-name="day">${DAYS.map(d => `<button class="chip ${d[0] === day ? "on" : ""}" role="radio" aria-checked="${d[0] === day}" data-a="day" data-day="${d[0]}" data-name="${d[0]}">${d[0]}</button>`).join("")}</div></div>
+    <div class="sec"><h2 class="h2">${first(crewOf(x))} on ${long(day)}</h2>
+      ${busy.length ? `<div class="card" data-name="other visits that day">${busy.map(b => `<div class="line"><b>${span(b.start, b.start + b.len)}</b><span>${first(b.who)} · ${b.addr.split(", ").pop()}</span></div>`).join("")}</div>` : `<div class="muted">No other visits.</div>`}</div>
+    <div class="sec"><h2 class="h2">Times that work</h2>
+      ${free.length ? `<div class="chips" role="radiogroup" aria-label="Times that work" data-name="times that work">${free.map(m => `<button class="chip ${!S.own && S.at === m ? "on" : ""}" role="radio" aria-checked="${!S.own && S.at === m}" data-a="at" data-t="${m}" data-name="${at(m)}">${at(m)}</button>`).join("")}</div>`
+        : `<div class="warn" data-name="no time works">No time works on ${long(day)}${why.length ? `: ${why.join(", ")}` : ""}.</div>${next ? `<button class="btn quiet" style="align-self:flex-start" data-a="day" data-day="${next[0]}" data-name="go to the next day with a time">Go to ${next[1]}</button>` : ""}`}
+      ${S.own ? `<div class="field"><label for="own">Another time</label><select id="own" data-name="another time field"><option value="">Choose a time</option>${all.map(m => `<option value="${m}" ${S.ownAt === m ? "selected" : ""}>${at(m)}</option>`).join("")}</select></div>
+        ${stand.clash.length ? `<div class="warn" role="alert" data-name="two places at once">${stand.clash.join(" ")} This time can't be used.</div>`
+          : stand.warn.length ? `<div class="warn" role="alert" data-name="what this time breaks">Check before you move it:<ul>${stand.warn.map(w => `<li>${w}</li>`).join("")}</ul></div>
+            <label class="check"><input type="checkbox" id="anyway" ${S.anyway ? "checked" : ""} data-name="move anyway"> Move anyway</label>` : ""}`
+        : `<button class="link" data-a="own" data-name="choose another time">Choose another time</button>`}
+      ${S.msg ? `<div class="msg">${S.msg}</div>` : ""}
+    </div>
+    <div class="sec"><h2 class="h2">Who is told</h2><div class="card"><div class="line"><b>${x.who}</b><span>Not told by text. Ring first: ${x.phone}</span></div><div class="line"><b>${first(crewOf(x))}</b><span>On their phones</span></div></div></div>
+  </div>
+  <div class="foot"><button class="btn quiet" data-a="cancel" data-name="cancel">Cancel</button><button class="btn" data-a="move" data-name="move visit button">Move visit</button></div>`;
+}
+const keep = () => { S.reason = val("reason"); if (S.own) { const o = val("own"); S.ownAt = o === "" ? null : +o; S.anyway = !!document.getElementById("anyway")?.checked; } };
+const A = {
+  day(el){ S.day = el.dataset.day; S.at = null; S.ownAt = null; S.anyway = false; S.msg = ""; },
+  at(el){ S.at = +el.dataset.t; S.own = false; S.msg = ""; },
+  own(){ S.own = true; S.at = null; S.msg = ""; },
+  cancel(){},
+  undo(){ S.moved = null; },
+  move(){ const t = S.own ? S.ownAt : S.at; S.msg = "";
+    if (t === null) { S.msg = "Choose a time"; return; }
+    if (S.own) { const st = against(X, S.day, t);
+      if (st.clash.length) { S.msg = "Choose a time when nobody has another visit"; return; }
+      if (st.warn.length && !S.anyway) { S.msg = "Tick Move anyway, or choose another time"; return; } }
+    S.moved = `${S.day}, ${at(t)}`; },
+};
+document.getElementById("app").addEventListener("click", e => { const el = e.target.closest("[data-a]"); if (!el) return; keep(); A[el.dataset.a](el); render(); });
+document.getElementById("app").addEventListener("change", e => { if (e.target.id === "own" || e.target.id === "anyway") { keep(); if (e.target.id === "own") S.anyway = false; S.msg = ""; render(); } });
+render();
+</script>
+</body>
+</html>

@@ -15,7 +15,7 @@ Drawn with dummy data.
 | Pack | the base layer |
 | Add it | `cos add ui-search-select` |
 | Files | `search-select.tsx`, `LICENSE` |
-| Depends on | [ui-button](/reference/blocks/ui-button/), [ui-command](/reference/blocks/ui-command/), [ui-popover](/reference/blocks/ui-popover/), [ui-utils](/reference/blocks/ui-utils/) |
+| Depends on | [ui-button](/reference/blocks/ui-button/), [ui-command](/reference/blocks/ui-command/), [ui-field](/reference/blocks/ui-field/), [ui-popover](/reference/blocks/ui-popover/), [ui-utils](/reference/blocks/ui-utils/) |
 | Packages | `lucide-react` |
 
 ## Operations it calls

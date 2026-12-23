@@ -24,7 +24,7 @@ import {
 import { type ComponentType, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { Button } from "../native-base/button.tsx";
-import { Field } from "../native-base/field.tsx";
+import { Field, OPTIONAL } from "../native-base/field.tsx";
 import { Screen } from "../native-base/screen.tsx";
 import { Text } from "../native-base/text.tsx";
 import { theme } from "../native-base/theme.ts";
@@ -89,7 +89,9 @@ export function NativeQuestion({
     );
   }
   if (item.kind === "paragraph") return <Text>{inlineText(item.content)}</Text>;
-  const required = item.required ? " (required)" : "";
+  // Only an optional question is marked (screen standard E2, ADR 1317), in native-base's words.
+  const need = item.required ? "required" : "optional";
+  const required = item.required ? "" : ` ${OPTIONAL}`;
   const notes = (
     <>
       {item.kind !== "consent" && item.help ? <Text tone="muted">{item.help}</Text> : null}
@@ -160,7 +162,10 @@ export function NativeQuestion({
   return (
     <View style={styles.question}>
       <Field
-        label={`${item.label}${required}`}
+        label={item.label}
+        need={need}
+        // The filler checks the same `required` and says what is wrong in `error`.
+        missing={error ?? ""}
         error={error ?? null}
         value={text}
         onChangeText={(v) => onChange(v)}
@@ -200,7 +205,11 @@ export function NativeFormFields({
   filler: Filler;
   Turnstile?: NativeTurnstile | undefined;
 }) {
-  const [token, setToken] = useState<string | null>(null);
+  // The spam check's token, and the send count it was given at: the host uses a token up when it
+  // checks it, so after a send that was not taken the widget is drawn afresh (its `key`) and the
+  // old token is never sent again.
+  const [check, setCheck] = useState<{ at: number; token: string | null } | null>(null);
+  const token = check?.at === filler.refused ? check.token : null;
   const faults = filler.items.filter((item) => filler.errors[item.key]);
   return (
     <View style={styles.body}>
@@ -230,7 +239,10 @@ export function NativeFormFields({
       ))}
       {form.turnstile ? (
         Turnstile ? (
-          <Turnstile onToken={setToken} />
+          <Turnstile
+            key={filler.refused}
+            onToken={(next) => setCheck({ at: filler.refused, token: next })}
+          />
         ) : (
           <Text tone="muted">This form cannot be sent from the app just now.</Text>
         )

@@ -322,6 +322,57 @@ No fields.
 | `active` | boolean | yes |   | Whether a feed address exists (it is never shown again) |
 | `createdAt` | string or null | yes |   | When the current address was made |
 
+## staffing.fit
+
+Tool-only (a shipped pack's tool): what is needed to offer only the times some staff accounts can all make: the accounts given, or the people on the shifts that follow a record's times (together: a visit), which are then left out as the ones moved. Answers each account's live shifts between from and to (object, id and times, without the minutes kept free around them), leaving out the records in exclude (the shifts being moved), and for each candidate span whether everyone is working then: inside their usual hours and not away. Someone with no usual hours works at any time; hours for some kinds of work only are not usual hours. A person who rosters is also told who is not working and why (outside_hours, away). Anyone else, and an assistant, gets the answer alone, must be one of the accounts, and asks from yesterday to 21 days ahead only. A record with nobody on it answers every time as working. It does not compare a candidate with the shifts: the caller does. At most 12 accounts, 64 candidates and 7 days. Read-only.
+
+|  |  |
+| --- | --- |
+| Permission | `records:read` |
+| Risk | `read` |
+| Audiences | `staff` |
+| Also | called only from a tool's run (`toolOnly`); not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `accounts` | array of string |   | at least 1, at most 12 |   |
+| `together` | object |   |   | A record whose times shifts follow (a visit): its shifts' people, in place of accounts |
+| `together.object` | string | yes | min length 1, max length 81 |   |
+| `together.id` | string | yes | min length 1, max length 64 |   |
+| `from` | string (date-time) | yes | pattern `^(?:(?:\d\d[2468][048]\|\d\d[13579][26]\|\d\d0[48]\|[02468][048]00\|[13579][26]00)-02-29\|\d{4}-(?:(?:0[13578]\|1[02])-(?:0[1-9]\|[12]\d\|3[01])\|(?:0[469]\|11)-(?:0[1-9]\|[12]\d\|30)\|(?:02)-(?:0[1-9]\|1\d\|2[0-8])))T(?:(?:[01]\d\|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$` |   |
+| `to` | string (date-time) | yes | pattern `^(?:(?:\d\d[2468][048]\|\d\d[13579][26]\|\d\d0[48]\|[02468][048]00\|[13579][26]00)-02-29\|\d{4}-(?:(?:0[13578]\|1[02])-(?:0[1-9]\|[12]\d\|3[01])\|(?:0[469]\|11)-(?:0[1-9]\|[12]\d\|30)\|(?:02)-(?:0[1-9]\|1\d\|2[0-8])))T(?:(?:[01]\d\|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$` |   |
+| `candidates` | array of object |   | at most 64, default `[]` |   |
+| `candidates[].starts` | string (date-time) | yes | pattern `^(?:(?:\d\d[2468][048]\|\d\d[13579][26]\|\d\d0[48]\|[02468][048]00\|[13579][26]00)-02-29\|\d{4}-(?:(?:0[13578]\|1[02])-(?:0[1-9]\|[12]\d\|3[01])\|(?:0[469]\|11)-(?:0[1-9]\|[12]\d\|30)\|(?:02)-(?:0[1-9]\|1\d\|2[0-8])))T(?:(?:[01]\d\|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$` |   |
+| `candidates[].ends` | string (date-time) | yes | pattern `^(?:(?:\d\d[2468][048]\|\d\d[13579][26]\|\d\d0[48]\|[02468][048]00\|[13579][26]00)-02-29\|\d{4}-(?:(?:0[13578]\|1[02])-(?:0[1-9]\|[12]\d\|3[01])\|(?:0[469]\|11)-(?:0[1-9]\|[12]\d\|30)\|(?:02)-(?:0[1-9]\|1\d\|2[0-8])))T(?:(?:[01]\d\|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$` |   |
+| `exclude` | array of object |   | at most 40, default `[]` |   |
+| `exclude[].object` | string | yes | min length 1, max length 81 |   |
+| `exclude[].id` | string | yes | min length 1, max length 64 |   |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `people` | array of object | yes |   |   |
+| `people[].account` | string | yes |   |   |
+| `people[].name` | string | yes |   |   |
+| `people[].usualHours` | boolean | yes |   | Whether they have usual hours in the window |
+| `shifts` | array of object | yes |   |   |
+| `shifts[].account` | string | yes |   |   |
+| `shifts[].object` | string | yes |   |   |
+| `shifts[].id` | string | yes |   |   |
+| `shifts[].starts` | string | yes |   |   |
+| `shifts[].ends` | string | yes |   |   |
+| `truncated` | boolean | yes |   | More shifts fall in the window than were read |
+| `candidates` | array of object | yes |   |   |
+| `candidates[].starts` | string | yes |   |   |
+| `candidates[].ends` | string | yes |   |   |
+| `candidates[].working` | boolean | yes |   | Everyone is inside their usual hours and not away |
+| `candidates[].notWorking` | array of object |   |   | Who is not, and why: only to a person who rosters |
+| `candidates[].notWorking[].account` | string | yes |   |   |
+| `candidates[].notWorking[].reason` | `"outside_hours"`, `"away"` | yes |   |   |
+
 ## staffing.follow
 
 Tool-only (a shipped pack's tool): put a shift of a weekly pattern back to its pattern's person ("back to the pattern"): its own person is dropped and it follows the pattern's later changes again. Someone who rosters; an AI's request waits for a person. Refused for a one-off shift, and as double_booked when the pattern's person is on another shift then.
@@ -410,7 +461,7 @@ Tool-only (a shipped pack's tool): remove an open-hours entry (weekly or extra).
 
 ## staffing.hours.list
 
-Tool-only (a shipped pack's tool): open hours, weekly and extra, that apply between from and to (local dates; default from today). Your own; someone who rosters reads anyone's, or everyone's when account is left out. Read-only.
+Tool-only (a shipped pack's tool): open hours (weekly, extra, and a day's own), each with its unpaid break, that apply between from and to (local dates; default from today). Your own; someone who rosters reads anyone's, or everyone's when account is left out. Read-only.
 
 |  |  |
 | --- | --- |
@@ -435,7 +486,7 @@ Tool-only (a shipped pack's tool): open hours, weekly and extra, that apply betw
 | `items[].id` | string | yes |   |   |
 | `items[].account` | string | yes |   |   |
 | `items[].name` | string | yes |   |   |
-| `items[].kind` | `"weekly"`, `"extra"` | yes |   |   |
+| `items[].kind` | `"weekly"`, `"extra"`, `"day"` | yes |   |   |
 | `items[].weekdays` | array of string | yes |   |   |
 | `items[].startTime` | string or null | yes |   |   |
 | `items[].endTime` | string or null | yes |   |   |
@@ -447,10 +498,11 @@ Tool-only (a shipped pack's tool): open hours, weekly and extra, that apply betw
 | `items[].onlyFor` | array of object | yes |   |   |
 | `items[].onlyFor[].object` | string | yes |   |   |
 | `items[].onlyFor[].id` | string | yes |   |   |
+| `items[].breakMinutes` | number | yes |   |   |
 
 ## staffing.hours.set
 
-Tool-only (a shipped pack's tool): say when someone takes appointments. Weekly open hours (kind weekly: weekdays, a local startTime and endTime, from fromDate, default today, until untilDate; an end at or before the start runs overnight), or extra hours on a date (kind extra: startsAt and endsAt, local date-times in zone, at most 24 hours). onlyFor limits it to some kinds of work (a service); left out, it is open for every kind. Give id to change an entry instead of adding one. Their own, or anyone's for someone who rosters; an AI's change waits for a person. Time off is staffing.away, not this. At most 50 entries a person. Returns the entry.
+Tool-only (a shipped pack's tool): say when someone takes appointments. Weekly open hours (kind weekly: weekdays, a local startTime and endTime, from fromDate, default today, until untilDate; an end at or before the start runs overnight), or extra hours on a date (kind extra: startsAt and endsAt, local date-times in zone, at most 24 hours), or hours for one day (kind day: startsAt and endsAt as for extra; they stand in place of the weekly hours that start on that date, and a second one for the date changes the first). onlyFor limits it to some kinds of work (a service); left out, it is open for every kind, as a day's hours always are. breakMinutes is the unpaid break inside the hours. Give id to change an entry instead of adding one. Their own, or anyone's for someone who rosters; an AI's change waits for a person. Time off is staffing.away, not this. At most 50 entries a person. Returns the entry.
 
 |  |  |
 | --- | --- |
@@ -465,7 +517,7 @@ Tool-only (a shipped pack's tool): say when someone takes appointments. Weekly o
 | --- | --- | --- | --- | --- |
 | `id` | string |   | min length 1, max length 64 | An entry to change; leave out to add one |
 | `account` | string |   | min length 1, max length 64 | Whose; leave out for your own |
-| `kind` | `"weekly"`, `"extra"` | yes |   |   |
+| `kind` | `"weekly"`, `"extra"`, `"day"` | yes |   |   |
 | `weekdays` | array of `"mon"`, `"tue"`, `"wed"`, `"thu"`, `"fri"`, `"sat"`, `"sun"` |   | at least 1, at most 7 |   |
 | `startTime` | string |   | pattern `^[0-2]\d:[0-5]\d$` |   |
 | `endTime` | string |   | pattern `^[0-2]\d:[0-5]\d$` |   |
@@ -476,6 +528,7 @@ Tool-only (a shipped pack's tool): say when someone takes appointments. Weekly o
 | `onlyFor` | array of object |   | at most 20 | Kinds of work only; empty: every kind |
 | `onlyFor[].object` | string | yes | min length 1, max length 81 |   |
 | `onlyFor[].id` | string | yes | min length 1, max length 64 |   |
+| `breakMinutes` | integer |   | ≥ 0, ≤ 600 | Unpaid; none if left out |
 | `zone` | string |   | min length 1, max length 64 | IANA zone; the organisation's if left out |
 
 ### Output
@@ -487,7 +540,7 @@ Tool-only (a shipped pack's tool): say when someone takes appointments. Weekly o
 | `item.id` | string | yes |   |   |
 | `item.account` | string | yes |   |   |
 | `item.name` | string | yes |   |   |
-| `item.kind` | `"weekly"`, `"extra"` | yes |   |   |
+| `item.kind` | `"weekly"`, `"extra"`, `"day"` | yes |   |   |
 | `item.weekdays` | array of string | yes |   |   |
 | `item.startTime` | string or null | yes |   |   |
 | `item.endTime` | string or null | yes |   |   |
@@ -499,6 +552,7 @@ Tool-only (a shipped pack's tool): say when someone takes appointments. Weekly o
 | `item.onlyFor` | array of object | yes |   |   |
 | `item.onlyFor[].object` | string | yes |   |   |
 | `item.onlyFor[].id` | string | yes |   |   |
+| `item.breakMinutes` | number | yes |   |   |
 
 ## staffing.leave.adjust
 

@@ -61,7 +61,7 @@ const shippedHost: ExtensionHost = {
   ...host,
   shipped: async () => [
     ...(await host.shipped()).filter((s) => !OURS.has(s.id)),
-    { id: "equipment", version: "0.2.0" },
+    { id: "equipment", version: "0.3.0" },
     { id: "programs", version: "0.1.0" },
     { id: "bookings", version: "0.1.0" },
   ],

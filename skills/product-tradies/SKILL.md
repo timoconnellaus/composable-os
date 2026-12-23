@@ -1,26 +1,56 @@
 ---
 name: product-tradies
-description: What the Tradies product is - who it is for, where its plan stands (no packs agreed yet; its settings pages drawn), the decisions behind it, the known gaps and where its files will live. Read before any work that touches Tradies, trades work, or a client that will run it.
+description: What the Tradies product is - who it is for, where its build stands (stage 104, for every trade; Jobs, Rostering and Pipelines), the decisions behind it, the known gaps and where its files will live. Read before any work that touches Tradies, trades work, or a client that will run it.
 ---
 
 # The Tradies product
 
 Describes extension contract version 1.
 
-Tradies is still being planned. It has no `products/tradies/` and no `product.ts` yet. This skill
-says what is agreed and links the write-up for the detail; it does not copy it.
+Tradies is being built (stage 104). It has no `products/tradies/` here: its `product.ts` is the
+private repository's (ADR 1180), where it was written on 2026-12-23 with its setup, a made-up
+demo and a scenario. It is checked from a checkout of this repository with `pnpm cos product test
+--dir <the product repository> --platform-source .`. This skill says what is agreed and links the write-up for the
+detail; it does not copy it.
 
 ## Who it is for
 
-Small trade businesses of 2 to 15 people (electricians, plumbers, air-conditioning, handymen): an
-office that takes and plans the work, and crews in vans who record it on a phone. Much of the work
-comes from real estate agencies. A first customer is lined up. The people, the first version and
+Trade businesses of 1 to 15 people, in any trade (plumbers, electricians, builders, painters,
+landscapers and the rest): an office that takes and plans the work and crews who record it on a
+phone, or one person who does all of it from a phone. Some take work ordered by other businesses
+(agencies, strata managers, builders, insurers); many have customers only. No question is held
+for a first customer: each way of working is a setting with a default. The people, the first version and
 the Australian specifics are in [`docs/domains/trades.md`](../../docs/domains/trades.md).
+
+## The build
+
+Tradies is being built as [stage 104](../../docs/stages/104-tradies-first-version.md), 18 steps,
+on the owner's go-ahead of 2026-12-22. It is for every trade and every way a trade business works,
+with one person or fifteen; each business chooses through settings that start from its trade
+(`packs/jobs/settings.ts`, `packs/jobs/trades.ts`, ADR 1380). The plan with every screen is
+`.kim/plans/2026-12-22-tradies-walkthrough.md`; the mock-ups are in
+`.kim/mockups/trade/walkthrough/`. Shared pieces (a product's words, the weekly hours editor,
+follow-ups, one-screen setup, the Pipelines board, invoice screens) land on `main` first and
+Tradies builds on them; the spec lists which step waits for which.
+
+## The first customer
+
+The first goal (the owner, 2026-12-22) is one electrical business running on Tradies with two
+things: scheduling jobs and stocktaking. What that needs, each line marked done or not, is in
+[stage 104](../../docs/stages/104-tradies-first-version.md) under "First customer live"; stock
+is [stage 105](../../docs/stages/105-stock-and-stocktakes.md). Its name, people and settings are
+never written in this repository.
 
 ## Packs
 
-No packs are chosen yet. Tradies is still being planned, and the list is decided then. The
-needs the packs will meet are in [`docs/domains/trades.md`](../../docs/domains/trades.md).
+Jobs, Rostering, Stock (`stockkeeping`) and Pipelines for the CRM (stage 104 step 18). Its menu:
+Today; Jobs (Schedule, Work orders, jobs, visits, sites) and Texts; Customers (everyone, the
+board, campaigns), Businesses and Inbox; Stock; Team with Hours, Time off, Qualifications and
+Team settings, and no roster. Build is off. Not in it yet: Ask AI off (a product has no switch for
+it) and Jobs' saved-message starters in setup. The product definition is
+written in the private repository (ADR 1180), which is also where a deployed business's
+configuration goes; this repository holds the packs, the plans and made-up sample data only. What
+the definition must say is in the spec ("For the product definition").
 
 ## Words
 
@@ -46,6 +76,18 @@ need:
 
 Whoever agrees a Tradies screen records the choice in this skill.
 
+Texts (stage 98, ADR 1320; the design agreed by the owner on 2026-12-22 as HTML mock-ups,
+`.kim/mockups/messages/3-tradies-texts.html`): texting a customer or a tenant is the shared
+message writer, a chat with the person's whole history, the same in every product. The Jobs pack
+has two screens from the shared block (`web-conversation`): **Texts** (everyone the business has
+texts with, and the open person's chat) and **Saved messages** (the page in Jobs settings, also
+opened from the bookmark menu in the chat). Its moments (`JOBS_TEXT_MOMENTS`) and starters
+(`JOBS_TEXT_STARTERS`, `packs/jobs/client/texts.ts`) are written for every trade: none names a
+plumber or an electrician. A trades product's setup makes each starter with `text.saved.starter`.
+Not built yet: the chat inside the work order, moving a visit and the technician's day (their
+views are generated from the design file and still show the fixed draft), and a technician
+reading a customer's chat (only admins and members read texts).
+
 Settings (2026-12-11, `docs/design/decisions.md`): each slice has one set-up page made of
 sentences (the Set-up page pattern, `SettingSentence`), drawn in `design/apps/trade.figcraft`
 at desk and phone widths, light and dark. Jobs settings and Stock settings are drawn and wait for
@@ -70,6 +112,10 @@ The reasons are written elsewhere; read them, do not copy them here.
 - [ADR 1002](../../docs/adr/1002-products-built-once-added-to-or-bespoke.md): products built once, added to, or bespoke.
 - [ADR 1160](../../docs/adr/1160-a-product-holds-its-whole-composition.md): a product holds its whole composition.
 - [`docs/domains/trades.md`](../../docs/domains/trades.md): the trades write-up, agreed 2026-12-03.
+- [ADR 1380](../../docs/adr/1380-a-trades-settings-and-price-list-in-jobs.md): a trade's settings and price list in Jobs.
+- [ADR 1383](../../docs/adr/1383-how-a-job-is-priced-and-urgent.md): how a job is priced (call-out then by the hour, fixed price, quote first), and urgent.
+- [ADR 1780](../../docs/adr/1780-times-a-crew-can-all-make.md): a visit moves only to a time its whole crew can make; the office may go past hours, leave or the travel gap with a warning, a tradie may not.
+- [Stage 104](../../docs/stages/104-tradies-first-version.md): the first version, its 18 steps and what each reuses.
 
 ## Known gaps
 

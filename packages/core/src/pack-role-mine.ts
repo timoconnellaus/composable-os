@@ -28,10 +28,13 @@ import { ForbiddenError, NotFoundError } from "./errors.ts";
 import { getObject } from "./fields/index.ts";
 import type { ObjectDefinition } from "./fields/types.ts";
 import {
+  fitObjectOf,
   PACK_ROLE_CORE_READS,
+  PACK_ROLE_FIT,
   PACK_ROLE_OWN,
   PACK_ROLE_PEOPLE,
   PACK_ROLE_STAFF_READS,
+  PACK_ROLE_TEXTS,
   PACK_ROLE_TODAY,
 } from "./pack-roles.ts";
 import { viewColumnOf } from "./records/columns.ts";
@@ -69,6 +72,8 @@ const LIMIT_PASSES: ReadonlySet<string> = new Set([
   // Anyone's basics (stage 79): `person.basics` holds the limit itself, showing notes only for
   // the People the holder looks after; neither reads a limited object's records.
   ...PACK_ROLE_PEOPLE,
+  // Their texts (stage 98): `text.thread` holds the looks-after limit itself.
+  ...PACK_ROLE_TEXTS,
 ]);
 
 const DAY_MS = 86_400_000;
@@ -323,6 +328,17 @@ export async function holdRoleMine(
     const object = (input as { object?: unknown } | null)?.object;
     if (typeof object === "string" && !Object.hasOwn(limit.reach, object)) return;
     throw refuse("it reaches only the records that name its holder");
+  }
+  // Whether a record's people can work at some times (ADR 1780): only by a record it reaches,
+  // never by accounts it names.
+  if (operation === PACK_ROLE_FIT) {
+    const object = fitObjectOf(input);
+    if (object === null || !Object.hasOwn(limit.reach, object)) {
+      throw refuse("it asks only about a record that names its holder");
+    }
+    const id = String((input as { together?: { id?: unknown } }).together?.id ?? "");
+    if (!(await reachable(db, limit, object, id, now))) throw new NotFoundError(object, id);
+    return;
   }
   // Fail closed: under the limit, only the record operations it checks, a tool (its own calls are
   // held in turn), and the account's own core operations run. Anything else, whatever key its

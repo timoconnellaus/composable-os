@@ -33,6 +33,8 @@ import {
 } from "@composable-os/db/testing/two-clients";
 import { asD1 } from "@composable-os/db/testing/two-clients-db";
 import { beforeAll, describe, expect, it, vi } from "vitest";
+import { type AssistantHub, createAssistantHub } from "../src/server/assistant/hub.ts";
+import { type BuilderHub, createBuilderHub } from "../src/server/build/hub.ts";
 import { type AppParts, hostFetch } from "../src/server/entry.ts";
 import { createAppHandler } from "../src/server/mcp/handler.ts";
 import { requestEnv } from "../src/server/request-env.ts";
@@ -276,6 +278,20 @@ describe("each client's staff, at their own address (criterion 3)", () => {
     for (const entry of reachedStart) {
       expect(entry.client, entry.url).toBe(entry.url.includes("gym-a") ? "gym-a" : "gym-b");
     }
+  });
+
+  it("are answered with the staff address's headers, and the desk keeps its own (ADR 1520)", async () => {
+    const staff = await fetchAt(a.hostname, "/");
+    expect(staff.headers.get("x-content-type-options")).toBe("nosniff");
+    expect(staff.headers.get("referrer-policy")).toBe("strict-origin-when-cross-origin");
+    expect(staff.headers.get("strict-transport-security")).toBe("max-age=86400");
+    // The desk's pages are never framed, by its own headers, which stand.
+    const desk = await fetchAt(NOT_STAFF_HOSTNAMES.desk, "/desk", {
+      headers: { accept: "text/html" },
+    });
+    expect(desk.headers.get("x-frame-options")).toBe("DENY");
+    expect(desk.headers.get("content-security-policy")).toBe("frame-ancestors 'none'");
+    expect(desk.headers.get("referrer-policy")).toBe("no-referrer");
   });
 
   it("see only their own records", async () => {
@@ -613,6 +629,24 @@ describe("the worker's scopes (stage 68 step 8, criterion 8)", () => {
     const own = await scopeEnvironment(host as unknown as Env, a.id);
     expect(own && jobScopeOf(own)).toBe(a.id);
     expect(own?.DB).toBe(served.find((s) => s.scope === a.id)?.env.DB);
+  });
+
+  it("answer what outlives its request with the client's environment of now, and no other's (ADR 1800)", async () => {
+    // Wired as src/node/host.ts does: the hubs a client's environment carries read it.
+    const current = (scope: string) => scopeEnvironment(withHubs, scope);
+    const withHubs = {
+      ...(host as object),
+      ASSISTANT: createAssistantHub({ current }),
+      BUILDER: createBuilderHub({ current }),
+    } as unknown as Env;
+    const found = await environmentFor(withHubs, a.id);
+    if (!found.served) throw new Error("client A is not served");
+    const hubs = found.env as unknown as { ASSISTANT: AssistantHub; BUILDER: BuilderHub };
+    for (const hub of [hubs.ASSISTANT, hubs.BUILDER]) {
+      const now = await hub.current?.(jobScopeOf(found.env));
+      expect(now && jobScopeOf(now)).toBe(a.id);
+      expect(() => hub.current?.(b.id)).toThrow(/own client's scope/);
+    }
   });
 });
 

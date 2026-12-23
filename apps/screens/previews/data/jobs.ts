@@ -130,6 +130,8 @@ export const me: Out<"x.rostering.me"> = {
 export const answers: Answers<RosteringOperations> = {
   "x.rostering.me": me,
   "x.rostering.week": day,
+  // Everyone works the day drawn: no crew's column says otherwise.
+  "x.rostering.people": { people: [], kinds: [], truncated: false },
 };
 
 /** The day's visits as Jobs lists them: one record for each visit its crew's places are on. */
@@ -145,13 +147,53 @@ const visits = [
           starts: s.startsAt,
           ends: s.endsAt,
           zone: TIME_ZONE,
-          state: "booked",
+          // What ended before the picture's time has been marked done by its crew.
+          state: s.endsAt !== null && s.endsAt <= at("09:30") ? "done" : "booked",
         },
       },
     ]),
   ).values(),
 ];
 
+/** The crews: Sam in Van 1, Dale leading Van 2 with Liam, Priya in Van 3. */
+const crews = [
+  { id: "crew_1", values: { name: "Van 1" } },
+  { id: "crew_2", values: { name: "Van 2" } },
+  { id: "crew_3", values: { name: "Van 3" } },
+];
+const crewMembers = [
+  { id: "cm_1", values: { crew: "crew_1", staff: sam[0], lead: true } },
+  { id: "cm_2", values: { crew: "crew_2", staff: dale[0], lead: true } },
+  { id: "cm_3", values: { crew: "crew_2", staff: liam[0] } },
+  { id: "cm_4", values: { crew: "crew_3", staff: priya[0], lead: true } },
+];
+
+/** The jobs waiting for a visit, as "Book a visit" lists them. */
+const toArrange = [
+  ["job_1", "Blocked drain at the back", "Nick Papadakis", "14 Marsh Lane, Leeds"],
+  ["job_2", "Switchboard upgrade", "Hartley Homes", "5 Holden Street, Leeds"],
+].map(([jobId = "", title = "", customer = "", site = ""]) => ({
+  jobId,
+  title,
+  site,
+  customer,
+  organisation: null,
+  stage: "To book",
+  accepted: true,
+  missed: false,
+  since: null,
+}));
+
 export const jobsAnswers: Answers<JobsOperations> = {
-  "record.list": { items: visits, nextCursor: null },
+  "x.jobs.visitsToArrange": { toMove: [], toArrange, truncated: false },
+  "x.jobs.crewDays": { crews: [] },
+  "record.list": (input) => ({
+    items:
+      input.object === "jobs.crewteam"
+        ? crews
+        : input.object === "jobs.crewmember"
+          ? crewMembers
+          : visits,
+    nextCursor: null,
+  }),
 };

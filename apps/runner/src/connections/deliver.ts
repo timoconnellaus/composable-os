@@ -14,6 +14,7 @@ import {
   applyStoredPaymentEvent,
   applyTextEvent,
   errorForLog,
+  followUpsOnReply,
   invoke,
   recordIntegrationEvents,
   recordPaymentEvent,
@@ -78,7 +79,10 @@ export async function deliverEvent(env: Env, job: EventJob): Promise<boolean> {
       console.warn("payments: a delivered event was not one this host understands");
     }
   } else if (row.vendor === "text") {
-    const done = await applyTextEvent(db.query, payload);
+    // A reply stops what is left of the person's follow-ups (ADR 1370).
+    const done = await applyTextEvent(db.query, payload, undefined, (personId, keyword) =>
+      followUpsOnReply(db, personId, keyword),
+    );
     if (done === "ignored") console.warn("text: a delivered event was not one this host applies");
   } else if (row.vendor === "email") {
     await deliverReceivedMail(env, job.connectionId, payload as ReceivedMailEvent | null);
@@ -86,10 +90,16 @@ export async function deliverEvent(env: Env, job: EventJob): Promise<boolean> {
     console.warn(`connections: no delivery for ${row.vendor} events`);
   }
   const now = new Date();
+  // A reply's words and the number it came from are the person's history's now (ADR 1320), where
+  // an erase reaches them: the stored event keeps neither once the host has applied it.
+  const applied =
+    row.vendor === "text" && payload?.kind === "reply"
+      ? { payload: JSON.stringify({ ...payload, body: "", from: "" }) }
+      : {};
   await db.batch([
     db.query
       .updateTable("core_connection_event")
-      .set({ delivered_at: now.toISOString() })
+      .set({ delivered_at: now.toISOString(), ...applied })
       .where("connection_id", "=", job.connectionId)
       .where("event_id", "=", job.eventId),
     // What was delivered long ago goes: its id has done its work against a provider's retries.

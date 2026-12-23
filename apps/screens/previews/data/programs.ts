@@ -1005,6 +1005,7 @@ export const progress: Out<"x.programs.progress"> = {
       planned: 5,
     },
   ],
+  tally: { thisWeek: 2, weeksInARow: 5, sessions: 31, capped: false },
   capped: false,
 };
 
@@ -1176,6 +1177,7 @@ export const versions: Out<"record.versions"> = {
 export function staffAccess(input: In<"access.mine">): Out<"access.mine"> {
   return {
     operations: input.operations ?? [],
+    ai: true,
     records: (input.records ?? []).map((r) => ({
       object: r.object,
       create: true,

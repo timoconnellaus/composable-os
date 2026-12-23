@@ -52,6 +52,7 @@ import {
   type Role,
   staffPrincipal,
 } from "./principals.ts";
+import { inProductWords } from "./product.ts";
 
 /**
  * One installed pack's part of a pack role (ADR 0990): its limits, which hold on that pack's
@@ -102,11 +103,37 @@ export interface HeldPackRole {
 export const PACK_ROLE_PEOPLE: readonly string[] = ["person.find", "person.basics"];
 
 /**
+ * A person's texts, to read (stage 98, ADR 1320 as amended on 2026-12-22): reached by a pack role
+ * that reads anyone's basics and is limited to the People its holder looks after (a coach, ADR
+ * 0889), and by no other. `text.thread` holds the limit itself: a person its holder does not look
+ * after is not found. Never the list of people with texts, a send or a saved message.
+ */
+export const PACK_ROLE_TEXTS: readonly string[] = ["text.thread"];
+
+/**
  * The People a record names, by name and primary phone (`record.contacts`, the owner's decision
  * of 2026-12-10): reached by a pack role only on an object whose "mine" reach (ADR 0755) declares
  * its `contacts` (Jobs' crew: a job's customer and tenant), for a record it reaches.
  */
 export const PACK_ROLE_CONTACTS = "record.contacts";
+
+/**
+ * Whether the people on a record can all work at some times (`staffing.fit`, ADR 1780): reached by
+ * a pack role only for a record (`together`) of an object its "mine" reach (ADR 0755) covers, and
+ * never for accounts it names itself. The record is held by the reach (`holdRoleMine`), as
+ * `record.get` is, and the operation itself asks that the holder is one of the people.
+ */
+export const PACK_ROLE_FIT = "staffing.fit";
+
+/** The object `staffing.fit` is asked about, when it names a record and no accounts. */
+export function fitObjectOf(input: unknown): string | null {
+  const { accounts, together } = (input ?? {}) as {
+    accounts?: unknown;
+    together?: { object?: unknown } | null;
+  };
+  if (accounts !== undefined) return null;
+  return typeof together?.object === "string" ? together.object : null;
+}
 
 /**
  * The record operations a pack role reaches on an object it makes or changes itself (`writes`,
@@ -129,13 +156,16 @@ export const PACK_ROLE_READS: readonly string[] = ["record.get", "record.list"];
  * The core reads every pack role reaches whatever it lists (stage 47, ADR 0660): `screens.mine`,
  * which answers with the screens the account itself may open, and `places.mine` (stage 79, ADR
  * 1000), its menu of them, so a coach, a door or a team account signed in to the admin gets its
- * own screens and nothing else. Neither reads a record. Nothing else is opened to pack roles.
+ * own screens and nothing else; and `settings.timezone`, the organisation's zone alone, its day.
+ * None reads a record. Nothing else is opened to pack roles.
  */
 export const PACK_ROLE_CORE_READS: readonly string[] = [
   "screens.mine",
   "places.mine",
   // What the account may do, for a screen to offer only that (ADR 1001).
   "access.mine",
+  // The organisation's time zone alone, so a coach counts the gym's day (ADR 0402, 2026-12-22).
+  "settings.timezone",
 ];
 
 /**
@@ -189,7 +219,7 @@ type ManifestRow = { manifest: string | null; status: string | null; source: str
 /** The installed manifest, if its extension may declare roles (active and shipped). */
 function manifestOf(row: ManifestRow | undefined): Partial<ExtensionManifest> | null {
   if (!row?.manifest || row.status !== "active" || row.source !== "shipped") return null;
-  return jsonColumn(row.manifest) as Partial<ExtensionManifest>;
+  return inProductWords(jsonColumn(row.manifest)) as Partial<ExtensionManifest>;
 }
 
 /** The objects of the manifest that say who looks after whom (`team`, ADR 0831). */
@@ -581,7 +611,8 @@ export interface RolePartProblem {
  *     `write`) an object another pack's part of the same role limits (to today, to the People
  *     its holder looks after, to the records naming them). A call of a pack's tool carries that
  *     pack's part's limits alone, so such a tool would read or change the other part's records
- *     without its limit: the role is refused instead.
+ *     without its limit: the role is refused instead. A today limit on changes alone
+ *     (`only: "changes"`) is passed only by a write: reading stays open to the role anyway.
  * `cos ext check`, install and upgrade run it over the pack with the packs beside it; a core test
  * runs it over the release.
  */
@@ -617,15 +648,24 @@ export function rolePartProblems(packs: readonly RolePack[]): RolePartProblem[] 
     const parts = declaring(key);
     for (const limited of parts) {
       const role = limited.roles?.[key];
-      const objects = new Set([
-        ...Object.keys(role?.today ?? {}),
+      // A today limit on changes alone (`only: "changes"`) leaves reading open to the role, so
+      // only another part's writes would pass it (issue #909).
+      const changesOnly = (limit: unknown) =>
+        (limit as { only?: unknown } | null)?.only === "changes";
+      const today = Object.entries(role?.today ?? {});
+      const limitsReads = new Set([
+        ...today.filter(([, limit]) => !changesOnly(limit)).map(([object]) => object),
         ...Object.keys(role?.looksAfter ?? {}),
         ...Object.keys(role?.mine ?? {}),
       ]);
+      const limitsWrites = new Set([...limitsReads, ...today.map(([object]) => object)]);
       for (const other of parts) {
         if (other.id === limited.id) continue;
-        const reached = [...(other.permissions?.read ?? []), ...(other.permissions?.write ?? [])];
-        for (const object of [...new Set(reached)].filter((o) => objects.has(o))) {
+        const reached = [
+          ...(other.permissions?.read ?? []).filter((o) => limitsReads.has(o)),
+          ...(other.permissions?.write ?? []).filter((o) => limitsWrites.has(o)),
+        ];
+        for (const object of new Set(reached)) {
           const message = `${other.id}'s tools may reach ${object}, which ${limited.id}'s part of the ${key} role limits: a call of ${other.id}'s tool carries ${other.id}'s part's limits alone, so a holder would reach ${object} past ${limited.id}'s limit. Give ${other.id}'s role another key, or take ${object} out of ${other.id}'s permissions.`;
           problems.push({ pack: other.id, path: `roles.${key}`, message });
           problems.push({ pack: limited.id, path: `roles.${key}`, message });
@@ -634,6 +674,11 @@ export function rolePartProblems(packs: readonly RolePack[]): RolePartProblem[] 
     }
   }
   return problems;
+}
+
+/** Whether the role reads the texts of the People its holder looks after (`PACK_ROLE_TEXTS`). */
+function readsItsPeoplesTexts(role: HeldPackRole): boolean {
+  return role.people === "basics" && role.looksAfter !== undefined;
 }
 
 /**
@@ -653,7 +698,9 @@ export function packRoleReaches(role: HeldPackRole, op: AnyOperation): boolean {
   if (PACK_ROLE_CORE_READS.includes(op.name)) return true;
   if (PACK_ROLE_TODAY.includes(op.name)) return true;
   if (PACK_ROLE_PEOPLE.includes(op.name)) return role.people === "basics";
+  if (PACK_ROLE_TEXTS.includes(op.name)) return readsItsPeoplesTexts(role);
   if (op.name === PACK_ROLE_CONTACTS) return Object.values(role.mine ?? {}).some((r) => r.contacts);
+  if (op.name === PACK_ROLE_FIT) return Object.keys(role.mine ?? {}).length > 0;
   const writes = Object.keys(role.writes ?? {}).length > 0;
   if (writes && PACK_ROLE_WRITES.includes(op.name)) return true;
   return (role.read.length > 0 || writes) && PACK_ROLE_READS.includes(op.name);
@@ -862,11 +909,18 @@ export function packRoleAllows(role: HeldPackRole, op: AnyOperation, input: unkn
   if (PACK_ROLE_TODAY.includes(op.name)) return true;
   // Anyone's basics, for a role a part of which declares it (stage 79).
   if (PACK_ROLE_PEOPLE.includes(op.name)) return role.people === "basics";
+  // The texts of the People its holder looks after (stage 98): the operation holds the limit.
+  if (PACK_ROLE_TEXTS.includes(op.name)) return readsItsPeoplesTexts(role);
   // The People a reached record names (record.contacts): only of an object whose reach declares
   // its contacts; the record itself is held by the reach (holdRoleMine), as record.get is.
   if (op.name === PACK_ROLE_CONTACTS) {
     const object = (input as { object?: unknown } | null)?.object;
     return typeof object === "string" && Boolean(role.mine?.[object]?.contacts);
+  }
+  // Whether a reached record's people can work at some times (staffing.fit): only by the record.
+  if (op.name === PACK_ROLE_FIT) {
+    const object = fitObjectOf(input);
+    return object !== null && Boolean(role.mine?.[object]);
   }
   // A published version every staff account reads (ADR 0701): only of a staff-read object.
   if (PACK_ROLE_STAFF_READS.includes(op.name)) return namesStaffRead(input);

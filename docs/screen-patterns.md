@@ -143,7 +143,8 @@ For a `library` object. Screen standard: a library and its editor (L1 to L7, E1 
 | `empty`, `density` | yes | As the queue's |
 
 The pattern's: search, the list kept while one is open, duplicate, archive in place of delete when
-used, required marks and the disabled Save's reason, the unsaved-changes guard.
+used, the form's fields by the one rule (E2: only an optional field marked, a missed field said
+at the field), the unsaved-changes guard.
 
 ### Catalogue
 

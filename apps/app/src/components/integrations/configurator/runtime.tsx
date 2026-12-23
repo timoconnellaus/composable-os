@@ -99,12 +99,10 @@ export function Field({ label, description, optional = false, children }: FieldP
 
   return (
     <div className="grid min-w-0 gap-2">
-      <FieldPart className="grid gap-1">
+      {/* The mark is the shared rule's (screen standard E2): only an optional field has one. */}
+      <FieldPart need={optional ? "optional" : undefined} className="grid gap-1">
         <FieldLabel id={labelId} htmlFor={forId}>
           {label}
-          {optional ? (
-            <span className="font-normal text-muted-foreground text-xs">(optional)</span>
-          ) : null}
         </FieldLabel>
         {description ? (
           <p id={descriptionId} className="text-muted-foreground text-sm">

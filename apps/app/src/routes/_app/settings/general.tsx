@@ -21,7 +21,7 @@ import {
 } from "@composable-os/ui/components/select";
 import { Skeleton } from "@composable-os/ui/components/skeleton";
 import { countryName, countryOfZone } from "@composable-os/ui/lib/places";
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { toast } from "sonner";
 import { PageLayout, SaveBar } from "#/components/layout/page-layout";
@@ -42,7 +42,7 @@ function currencyName(code: string): string {
 }
 
 function GeneralPage() {
-  const { isAdmin } = Route.useRouteContext();
+  const { isAdmin, ai } = Route.useRouteContext();
   const settings = useOp("settings.get", {});
   const update = useOpMutation("settings.update", { invalidates: ["settings."] });
   const [choice, setChoice] = useState<string | null>(null);
@@ -130,7 +130,7 @@ function GeneralPage() {
         )}
       </Card>
       <CountryCard isAdmin={isAdmin} />
-      <AssistantNameCard isAdmin={isAdmin} />
+      {ai && <AssistantNameCard isAdmin={isAdmin} />}
       {isAdmin && <SetupCard />}
       {isAdmin && <DemoDataCard />}
     </PageLayout>
@@ -246,22 +246,43 @@ function AssistantNameCard({ isAdmin }: { isAdmin: boolean }) {
   );
 }
 
-/** Reopen the setup wizard, and install or remove sample data (ADR 0167). */
+/**
+ * Reopen the setup wizard, and install or remove sample data (ADR 0167). For a product with a
+ * setup screen of its own (the gym's "Your gym"), the way to that screen, which holds the
+ * organisation's name, time zone, country and currency.
+ */
 function SetupCard() {
+  const { ai } = Route.useRouteContext();
   const navigate = useNavigate();
   const status = useOp("setup.status", {});
+  const screen = status.data?.screen;
   const restart = useOpMutation("setup.restart", { invalidates: ["setup."] });
   const remove = useOpMutation("sample.remove", {
     invalidates: ["setup.", "person.", "organisation.", "task."],
   });
   const samples = status.data?.sampleRecords ?? 0;
+  if (screen) {
+    return (
+      <Card className="mt-4">
+        <CardHeader>
+          <CardTitle>{screen.title}</CardTitle>
+          <CardDescription>Its name, time zone, country and currency.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <Button variant="outline" asChild>
+            <Link to="/setup">Change</Link>
+          </Button>
+        </CardContent>
+      </Card>
+    );
+  }
   return (
     <Card className="mt-4">
       <CardHeader>
         <CardTitle>Setup</CardTitle>
         <CardDescription>
           {status.data?.status === "completed"
-            ? "Setup is complete. Run it again to change the organisation, AI, policy or sample data."
+            ? `Setup is complete. Run it again to change the organisation, ${ai ? "AI, " : ""}policy or sample data.`
             : "Setup was skipped or is unfinished."}
         </CardDescription>
       </CardHeader>
