@@ -127,7 +127,7 @@ The owner answered "Yes stop using figcraft" (confirmed by the relay in its own 
 
 - **Shell:** a tab opens another and Android's back goes back (PR 1086); a screen opened from a tab
   can take the whole phone (PR 1087).
-- **The gym's four tabs (PR 1088):** Training, Classes, Bookings and Account
+- **The gym's four tabs (PR 1088, merged as 9058865b8):** Training, Classes, Bookings and Account
   (`bookings-native-member-app`, `programs-native-training`). It also fixes a booked class looking
   unbooked while bookings load, and "Save set again" not sending a refused set.
 - **Agreeing before a booking: drawn, not built.** `.kim/mockups/gym/agree-before-booking/`, three
