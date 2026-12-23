@@ -187,7 +187,12 @@ roster as everyone's shifts.
    says what a move goes against, and with `onlyIfClear` refuses it instead.
 4. **A day on site.** The crew reads `myVisits` and `myJob`, marks the visit with `markOnTheWay`,
    `markOnSite` and `markDone` (or `markMissed`), records materials with `addMaterial` and proposes
-   extra work with `proposeVariation`.
+   extra work with `proposeVariation`. On the phone (`jobs-native-my-day`) the day lists the
+   visits; a visit has one main button, Start driving, then Start visit, then Finish visit, which
+   asks what was done. Start driving also opens directions to the site's street address in the
+   phone's maps app, and once on the way a map button opens them again (no unit; a lot has
+   none); a site's Getting in note says how to find it. Finish visit
+   starts from what the job already says was done.
 5. **Decide a variation.** Someone with prices prices its lines with `editLine`; on site the crew
    calls `startApproval` (the customer in front of them) and hands over the phone; or the office
    calls `approveVariation` or `declineVariation` with how the customer said so, or

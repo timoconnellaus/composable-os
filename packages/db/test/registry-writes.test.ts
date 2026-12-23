@@ -375,7 +375,7 @@ describe("a client's Stripe keys (the owner's payments decision, 2026-11-27)", (
   });
 });
 
-describe("the AI switch (ADR 1790)", () => {
+describe("the AI switch (ADR 1800)", () => {
   it("is the client's own COS_AI, or with none the deployment's", async () => {
     await addClientRows(registry, gym("gym-one"));
     const client = await readClient(registry, "gym-one" as ClientId);

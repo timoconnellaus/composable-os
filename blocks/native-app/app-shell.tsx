@@ -1,0 +1,175 @@
+// The phone app's shell, shared by every product (the crew app's plan of 2026-12-23): sign in by
+// emailed code, then the product's tabs along the bottom, each drawing its own screen. A product
+// gives its tabs; the shell holds no screen of a product and calls no operation.
+//
+// The app passes in its session (the template's `hostSession` or `staffSession`). Signing out is
+// the session's; the shell then forgets which tab was open and shows sign-in again, and the app
+// clears what it kept in memory (`onSignedOut`). A session the host ended (a removed account) is
+// noticed when the app comes back to the front or a tab is pressed.
+import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import { AppState, StyleSheet, View } from "react-native";
+import type { LucideIcon } from "../native-base/icon.tsx";
+import { Screen } from "../native-base/screen.tsx";
+import { TabBar } from "../native-base/tab-bar.tsx";
+import { Text } from "../native-base/text.tsx";
+import { theme } from "../native-base/theme.ts";
+import { type SignInActions, SignInScreen } from "../native-sign-in/sign-in-screen.tsx";
+
+/** What the shell needs of the app's session. */
+export interface AppSession extends SignInActions {
+  signedIn(): Promise<boolean>;
+  signOut(): Promise<unknown>;
+}
+
+/** What a tab's screen is handed. */
+export interface AppTabContext {
+  /** The email this phone signed in with: seen at sign-in, or kept by the app (`email`). */
+  email: string | null;
+  /** Signs out of this phone. Rejects when the phone could not forget the account. */
+  signOut: () => Promise<void>;
+}
+
+export interface AppTab<K extends string> {
+  key: K;
+  label: string;
+  icon?: LucideIcon;
+  /** The tab's screen: drawn inside the shell's scrolling, padded screen. */
+  render: (context: AppTabContext) => ReactNode;
+  /** True for a block that draws its own `Screen`: the shell then adds none around it. */
+  ownScreen?: boolean;
+}
+
+export function AppShell<K extends string>({
+  session,
+  tabs,
+  inset,
+  email: kept,
+  onSignedIn,
+  onSignedOut,
+}: {
+  session: AppSession;
+  /** The product's tabs, the first one opening first. At least one. */
+  tabs: readonly [AppTab<K>, ...AppTab<K>[]];
+  /** The height the phone keeps under the tab bar, when the app knows it. */
+  inset?: number;
+  /** The email the app kept from the last sign-in, shown after the app is opened again. */
+  email?: string | null;
+  /** The app keeps the email, to pass back as `email` the next time it opens. */
+  onSignedIn?: (email: string) => void;
+  /**
+   * After the session ended: the app clears what it kept of the account (its query cache, the
+   * email), so nothing of one person is shown to the next.
+   */
+  onSignedOut: () => void;
+}) {
+  const [signedIn, setSignedIn] = useState<boolean | null>(null);
+  const [email, setEmail] = useState<string | null>(null);
+  const [current, setCurrent] = useState<K>(tabs[0].key);
+  // The address being signed in with, kept as it is typed into the sign-in screen.
+  const typed = useRef("");
+
+  useEffect(() => {
+    let live = true;
+    session.signedIn().then(
+      (yes) => live && setSignedIn(yes),
+      () => live && setSignedIn(false),
+    );
+    return () => {
+      live = false;
+    };
+  }, [session]);
+
+  const first = tabs[0].key;
+  const ended = useCallback(() => {
+    setSignedIn(false);
+    setEmail(null);
+    setCurrent(first);
+    onSignedOut();
+  }, [first, onSignedOut]);
+
+  const signOut = useCallback(async () => {
+    // The phone forgets the account even when the host could not be told: the session drops its
+    // tokens itself, and the host ends a session nobody refreshes.
+    await Promise.resolve(session.signOut()).catch(() => undefined);
+    // Only a phone that could not forget its tokens is still signed in: say so, and stay.
+    if (await session.signedIn().catch(() => false)) throw new Error("still signed in");
+    ended();
+  }, [session, ended]);
+
+  // A session the host ended has no tokens left on the phone: look when the app comes back to the
+  // front and when a tab is pressed.
+  const look = useCallback(() => {
+    session.signedIn().then(
+      (yes) => {
+        if (!yes) ended();
+      },
+      () => undefined,
+    );
+  }, [session, ended]);
+  useEffect(() => {
+    if (!signedIn) return;
+    const watch = AppState.addEventListener("change", (state) => {
+      if (state === "active") look();
+    });
+    return () => watch.remove();
+  }, [signedIn, look]);
+
+  if (signedIn === null) {
+    return (
+      <Screen>
+        <Text tone="muted">Loading…</Text>
+      </Screen>
+    );
+  }
+  if (!signedIn) {
+    return (
+      <SignInScreen
+        actions={{
+          requestCode: (address) => {
+            typed.current = address.trim();
+            return session.requestCode(address);
+          },
+          signIn: (address, code) => {
+            typed.current = address.trim();
+            return session.signIn(address, code);
+          },
+        }}
+        onSignedIn={() => {
+          setEmail(typed.current || null);
+          setSignedIn(true);
+          onSignedIn?.(typed.current);
+        }}
+      />
+    );
+  }
+  const tab = tabs.find((t) => t.key === current) ?? tabs[0];
+  const drawn = tab.render({ email: email ?? kept ?? null, signOut });
+  return (
+    <View style={styles.app}>
+      {/* Keyed by tab: each tab starts at its top, with its own state. */}
+      {tab.ownScreen ? (
+        <View key={tab.key} style={styles.own}>
+          {drawn}
+        </View>
+      ) : (
+        <Screen key={tab.key}>{drawn}</Screen>
+      )}
+      {tabs.length > 1 ? (
+        <TabBar
+          tabs={tabs.map(({ key, label, icon }) => ({ key, label, ...(icon ? { icon } : {}) }))}
+          current={tab.key}
+          onChange={(key) => {
+            setCurrent(key);
+            look();
+          }}
+          {...(inset === undefined ? {} : { inset })}
+        />
+      ) : null}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  app: { flex: 1, backgroundColor: theme.color.background },
+  own: { flex: 1 },
+});

@@ -1,4 +1,4 @@
-// ADR 1790: a part of a screen that is only a way into AI is not drawn while AI is off. The menu
+// ADR 1800: a part of a screen that is only a way into AI is not drawn while AI is off. The menu
 // and the assistant's own pages are left out by the host and the routes (ai-switch.test.ts).
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactElement } from "react";

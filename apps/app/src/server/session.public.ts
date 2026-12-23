@@ -55,7 +55,7 @@ export const getSession = createServerFn({ method: "GET" }).handler(async ({ con
     // here, by the host; the `build.*` operations refuse the same.
     // The builder is a chat with a model: without AI there is no Build.
     build: user?.role === "admin" && !packRole && productHasBuild() && ai,
-    // Whether AI is on here (ADR 1790): the shell hides every way into it when not. The server
+    // Whether AI is on here (ADR 1800): the shell hides every way into it when not. The server
     // refuses the same, whatever a page shows.
     ai,
     // A support session (ADR 0212): the app shows a banner with when access ends.

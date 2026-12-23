@@ -284,7 +284,7 @@ export function startNodeHost(settings: HostSettings, parts: AppParts): NodeHost
     onError: (error) => console.error("cos-host: the listening connection:", error),
   });
   const sockets = servesHttp(settings.role) ? createLiveSockets() : null;
-  // A client's environment as it is now, for what outlives its request (ADR 1790).
+  // A client's environment as it is now, for what outlives its request (ADR 1800).
   const current = (scope: string): Promise<object | null> => scopeEnvironment(env, scope);
   const threads = createAssistantHub({ current });
   const env = {

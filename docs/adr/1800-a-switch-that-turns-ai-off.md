@@ -1,4 +1,4 @@
-# ADR 1790: A switch that turns AI off
+# ADR 1800: A switch that turns AI off
 
 Status: accepted, 2026-12-23 (the owner's request of the same day: the first live customers start
 without the assistant; the server must refuse even where a button was missed; staging and
@@ -39,7 +39,8 @@ a live fleet at all.
 
 - An agent working in the background stops at its next part and is marked failed, "AI is turned off
   here". Turning AI on again does not resume it.
-- A reply already being written when the switch is turned off finishes. New messages are refused
+- A reply already being written when the switch is turned off finishes, with the tidy-up of
+  its thread if one is due then. New messages are refused
   within 10 seconds, and within about 20 seconds in a window that was already open.
 - The staff app keeps its session for up to five minutes, so a page left open may still show a
   button for that long. The server refuses it.

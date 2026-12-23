@@ -507,7 +507,7 @@ export class BuildChat {
   /**
    * The next waiting message, once the running turn has finished. It runs on the business's
    * environment as it is now, not as it was when it was sent: AI may have been turned off since
-   * (ADR 1790), and its turn then ends with that refusal. A business no longer served loses its
+   * (ADR 1800), and its turn then ends with that refusal. A business no longer served loses its
    * waiting messages, as a restart does.
    */
   async #next() {
@@ -523,7 +523,13 @@ export class BuildChat {
       }
       const next = this.#entry.waiting.shift();
       if (!next) return;
-      await new BuildChat(env as BuilderEnv, this.#entry).#startTurn(next.request, next.by);
+      try {
+        await new BuildChat(env as BuilderEnv, this.#entry).#startTurn(next.request, next.by);
+      } catch (error) {
+        // A message sent meanwhile took the chat first: this one keeps its place behind it.
+        if (error instanceof BuildError && error.status === 409) this.#entry.waiting.unshift(next);
+        throw error;
+      }
     } catch (error) {
       console.warn("builder: a waiting message could not start", errorForLog(error));
     }

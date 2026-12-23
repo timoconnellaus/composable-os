@@ -1,4 +1,4 @@
-// ADR 1790: COS_AI turns AI off for a client or a whole fleet. Off, the server refuses every
+// ADR 1800: COS_AI turns AI off for a client or a whole fleet. Off, the server refuses every
 // address of the assistant and of the builder's chat, whatever the page that called it showed,
 // and reaches no provider for models, speech or the judge. On (or not said), all of it answers as
 // before.

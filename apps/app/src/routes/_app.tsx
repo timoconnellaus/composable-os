@@ -232,7 +232,7 @@ function FullLayout() {
           </ThreadProvider>
         </AssistantProvider>
       ) : (
-        // AI is off (ADR 1790): no assistant is mounted, so its shortcut does nothing and every
+        // AI is off (ADR 1800): no assistant is mounted, so its shortcut does nothing and every
         // "Ask AI" button of a page (ask-buttons.tsx) renders nothing.
         shell
       )}

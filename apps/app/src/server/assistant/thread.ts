@@ -341,7 +341,7 @@ export class AssistantThread {
     const kept = this.#entry.kept;
     kept.set("thread", this);
     // Its calls go through whichever thread asked last: the one it was made with keeps the
-    // settings of that moment, and AI may have been turned off or on since (ADR 1790).
+    // settings of that moment, and AI may have been turned off or on since (ADR 1800).
     const latest = () => kept.get("thread") as AssistantThread;
     let compaction = kept.get("compaction") as ThreadCompaction | undefined;
     if (!compaction) {
@@ -1679,7 +1679,7 @@ export function assistantIdleKind(env: AssistantEnv): JobKind<{ userId: string }
     async handle(batch) {
       for (const job of batch.jobs) {
         const userId = job.payload?.userId;
-        // With AI off (ADR 1790) there is no summary to make; the next turn's end sets another.
+        // With AI off (ADR 1800) there is no summary to make; the next turn's end sets another.
         if (!userId || aiOff(env)) {
           job.ack();
           continue;

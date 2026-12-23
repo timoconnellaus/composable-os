@@ -332,7 +332,7 @@ export const CLIENT_SETTINGS: Readonly<Record<string, { absent: SettingAbsent; w
   // moves it), and with neither: none, never the deployment's `"*"`.
   COS_PACKS: { absent: "blank", what: "the packs the client has, of those its release carries" },
   COS_ORG_EXTENSIONS: { absent: "empty", what: "the hash of the client's own extensions" },
-  // Whether the client has AI (ADR 1790). None: the deployment's, which is off on a live fleet.
+  // Whether the client has AI (ADR 1800). None: the deployment's, which is off on a live fleet.
   COS_AI: { absent: "inherit", what: "whether the client has AI, on or off" },
   AI_MODEL_ROLES: { absent: "inherit", what: "the model roles" },
   AI_PROVIDERS: { absent: "inherit", what: "the optional AI providers" },

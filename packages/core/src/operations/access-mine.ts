@@ -38,7 +38,7 @@ export const accessMine = defineOperation({
   }),
   output: z.object({
     operations: z.array(z.string()),
-    /** Whether AI is on here (ADR 1790): a screen offers no AI drafting without it. */
+    /** Whether AI is on here (ADR 1800): a screen offers no AI drafting without it. */
     ai: z.boolean(),
     records: z.array(
       z.object({

@@ -58,7 +58,7 @@ async function caller(
   principal: Principal | null,
 ): Promise<Caller | Response> {
   if (!principal) return problem(401, "Sign in to continue");
-  // Turned off (ADR 1790): every address of the assistant answers as one that does not exist,
+  // Turned off (ADR 1800): every address of the assistant answers as one that does not exist,
   // whatever the page that called it showed.
   if (aiOff(env)) return problem(404, AI_OFF_MESSAGE);
   if (!env.ASSISTANT) return problem(503, "The assistant is not available on this deployment");
@@ -139,7 +139,7 @@ export async function handleStop(
 /** The WebSocket path (handled in src/server/entry.ts, before TanStack Start). */
 export const SOCKET_PATH = "/api/assistant/socket";
 
-/** How often an open socket asks again whether the assistant is still on (ADR 1790). */
+/** How often an open socket asks again whether the assistant is still on (ADR 1800). */
 export const SOCKET_RECHECK_MS = 10_000;
 
 /**

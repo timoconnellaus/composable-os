@@ -292,7 +292,7 @@ describe("compaction in the live thread", () => {
     expect(await alarms(m)).toEqual([]);
   });
 
-  it("follows the AI switch as it is now, though the thread is kept (ADR 1790)", async () => {
+  it("follows the AI switch as it is now, though the thread is kept (ADR 1800)", async () => {
     // The turns run with AI on, and this process keeps the thread's planner from them.
     fakeStandIn.pricing = { ...PRICES, cacheLifetimeSeconds: 600 };
     fakeStandIn.contextTokens = 128_000;

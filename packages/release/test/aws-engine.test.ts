@@ -302,7 +302,7 @@ describe("cos fleet install on AWS", () => {
     });
   });
 
-  it("turns AI off on a live fleet only (ADR 1790)", () => {
+  it("turns AI off on a live fleet only (ADR 1800)", () => {
     const varsOf = (environment: string) =>
       releaseVars({
         deployment,

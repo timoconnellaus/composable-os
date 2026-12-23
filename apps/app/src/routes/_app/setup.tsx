@@ -84,7 +84,7 @@ const MAX_LOGO_BYTES = 140_000;
 function SetupPage() {
   const productName = useProductName();
   const { isAdmin, ai } = Route.useRouteContext();
-  // The step about AI is not asked while AI is off (ADR 1790); one left on it carries on after it.
+  // The step about AI is not asked while AI is off (ADR 1800); one left on it carries on after it.
   const steps: readonly Step[] = ai ? STEPS : STEPS.filter((s) => s !== "ai");
   const navigate = useNavigate();
   const status = useOp("setup.status", {});

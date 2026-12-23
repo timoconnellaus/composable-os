@@ -3,6 +3,6 @@
   "product": "gym",
   "wrong": "The picker closed after each thing added.",
   "lesson": "Add several things without opening the picker again.",
-  "status": "done",
-  "where": "The class builder mockups and the palette on main."
+  "status": "open",
+  "where": "The gym's block and session palettes on main follow it. Add a part in trade/crew-app-first-version/the-crew-app.html goes back after each part."
 }

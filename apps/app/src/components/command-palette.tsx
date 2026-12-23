@@ -236,7 +236,7 @@ export function CommandPalette({
   ]);
   // The host's own pages the product leaves out are not offered here either: a Platform page it
   // does not show in Settings (ADR 1430) and a page its kind of business does not have (ADR 1440).
-  // The AI pages are known from the session too, before `places.mine` answers (ADR 1790).
+  // The AI pages are known from the session too, before `places.mine` answers (ADR 1800).
   const leftOut = new Set<string>([
     ...(mine.data?.leftOut ?? []),
     ...(aiOn ? [] : ["/assistant", "/settings/ai"]),

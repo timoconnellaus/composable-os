@@ -94,7 +94,7 @@ export async function runModelRole(
 ): Promise<unknown> {
   const models = runnerModels(env);
   if (!models) {
-    // Turned off for this client or fleet (ADR 1790): said as that, not as a fault in the set-up.
+    // Turned off for this client or fleet (ADR 1800): said as that, not as a fault in the set-up.
     if (aiOff(env as AiSwitchEnv)) throw new AiNotConfiguredError(AI_OFF_MESSAGE);
     throw new AiNotConfiguredError(
       "AI is not configured for this deployment: Amazon Bedrock is not on (AI_BEDROCK, docs/deploying.md)",

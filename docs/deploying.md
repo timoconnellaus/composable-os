@@ -877,7 +877,7 @@ Model roles (ADR 0009, ADR 0150), summaries (ADR 0153) and search by meaning (AD
 Everything works without AI; each feature then says "AI is not configured". Code asks for a role,
 never a model id.
 
-**Turning AI off** ([ADR 1790](adr/1790-a-switch-that-turns-ai-off.md)): with `COS_AI=off` the host
+**Turning AI off** ([ADR 1800](adr/1800-a-switch-that-turns-ai-off.md)): with `COS_AI=off` the host
 calls no AI provider, refuses every request to the assistant and the builder's chat, and draws no
 way into them. A live fleet is off and any other fleet is on: `cos fleet install` and `upgrade` set
 it. One client's own setting comes before its fleet's:

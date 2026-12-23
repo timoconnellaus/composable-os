@@ -1,4 +1,4 @@
-// The AI switch (ADR 1790) in the three places a call to a provider is decided: off, nothing is
+// The AI switch (ADR 1800) in the three places a call to a provider is decided: off, nothing is
 // sent, with every provider configured; on, or not said, the call goes out.
 import { describe, expect, it } from "vitest";
 import {

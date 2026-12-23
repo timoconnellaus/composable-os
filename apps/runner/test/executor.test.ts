@@ -416,7 +416,7 @@ describe("proposal summaries", () => {
     expect(calls).toBe(2);
   });
 
-  it("are not made while AI is turned off (ADR 1790)", async () => {
+  it("are not made while AI is turned off (ADR 1800)", async () => {
     const fetched = vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("no fetch expected"));
     const executor = new Executor({
       ...env,

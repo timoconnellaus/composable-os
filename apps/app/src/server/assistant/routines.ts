@@ -191,7 +191,7 @@ export function routineDeliveryKind(env: OperationsEnv): JobKind<RoutineDelivery
   return {
     ...ROUTINE_DELIVERY_RULES,
     async handle(batch) {
-      // Turned off (ADR 1790): nobody can open the thread it would go to. Dropped, not failed: a
+      // Turned off (ADR 1800): nobody can open the thread it would go to. Dropped, not failed: a
       // routine carries on with its next one when AI is turned on again.
       if (aiOff(env)) {
         for (const job of batch.jobs) job.ack();

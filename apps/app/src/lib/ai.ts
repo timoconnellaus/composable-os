@@ -1,4 +1,4 @@
-// Whether AI is on here (ADR 1790), as the session says it (`getSession`'s `ai`, from COS_AI). The
+// Whether AI is on here (ADR 1800), as the session says it (`getSession`'s `ai`, from COS_AI). The
 // screens hide every way into AI with this; the server refuses the same whatever they show.
 import { notFound, useRouteContext } from "@tanstack/react-router";
 

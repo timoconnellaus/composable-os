@@ -187,6 +187,12 @@ const siteInput = z.object({
   postcode: z.string().trim().max(20).optional(),
   country: z.string().trim().max(100).optional(),
   hazards: z.string().trim().max(2000).optional(),
+  gettingIn: z
+    .string()
+    .trim()
+    .max(2000)
+    .optional()
+    .describe("How the crew finds the place and gets in; no access codes"),
 });
 
 /** A customer not on file yet, as the office types them in with a new job. */
@@ -802,16 +808,41 @@ const visitOf = (visit: HostRecord): z.infer<typeof visitOut> => ({
   state: visitState(visit.values.state),
 });
 
+/**
+ * The street part of an address line, for a maps app: a unit written at its front is left off
+ * ("Unit 4, 88 Placeholder Parade" and "4/88 Placeholder Parade" are both 88 Placeholder Parade).
+ * A lot in an estate ("Lot 14, Wattle Rise estate") has no street address a maps app finds: null.
+ */
+export function streetLine(line1: string | null): string | null {
+  if (!line1) return null;
+  if (/^lot\s+\w+/i.test(line1)) return null;
+  const street = line1
+    .replace(/^(unit|apartment|apt|flat|shop|suite|level|villa|townhouse)\s+[\w-]+\s*[,/]?\s*/i, "")
+    .replace(/^[\w-]+\s*\/\s*(?=\d)/, "")
+    .trim();
+  return street || null;
+}
+
 function siteOut(site: HostRecord) {
   const s = site.values;
   const address = [s.line1, s.line2, s.suburb, s.region, s.postcode, s.country]
     .map(text)
     .filter((part): part is string => part !== null)
     .join(", ");
+  // What a maps app is given: the street and its town, never the unit, which maps apps read
+  // unevenly. A site with no street line has none.
+  const line = streetLine(text(s.line1));
+  const street = line
+    ? [line, text(s.suburb), text(s.region), text(s.postcode)]
+        .filter((part): part is string => part !== null)
+        .join(", ")
+    : null;
   return {
     id: site.id,
     name: text(s.name),
     address: address || null,
+    street,
+    gettingIn: text(s.gettingIn),
     hazards: text(s.hazards),
   };
 }
@@ -2326,7 +2357,14 @@ const myVisitOut = visitOut.extend({
   placeId: z.string(),
   lead: z.boolean(),
   crewNotes: z.string().nullable(),
-  job: z.object({ id: z.string(), title: z.string().nullable(), urgent: z.boolean() }).nullable(),
+  job: z
+    .object({
+      id: z.string(),
+      title: z.string().nullable(),
+      urgent: z.boolean(),
+      workDone: z.string().nullable().describe("What has been written as done on the job so far"),
+    })
+    .nullable(),
   client: clientOut.describe(
     "Who lets the crew in: the job's tenant, else its customer; name and phone only",
   ),
@@ -2335,6 +2373,11 @@ const myVisitOut = visitOut.extend({
       id: z.string(),
       name: z.string().nullable(),
       address: z.string().nullable(),
+      street: z
+        .string()
+        .nullable()
+        .describe("The street address for directions, without the unit; null when there is none"),
+      gettingIn: z.string().nullable().describe("How to find the place and get in"),
       hazards: z.string().nullable(),
     })
     .nullable(),
@@ -2347,7 +2390,7 @@ export const myVisits = defineTool({
   description:
     "The caller's own visits from today for the next days (7 by default, at most 14), soonest " +
     "first: each visit's time, arrival window, state, notes for the crew, the job, the " +
-    "site's address and hazards, and the client's name and phone (the tenant, else the " +
+    "site's address (and its street address for directions, without a unit, or none for a lot), how to get in and its hazards, and the client's name and phone (the tenant, else the " +
     "customer). No prices. Read-only.",
   input: z.object({ days: z.number().int().min(1).max(14).default(7) }),
   output: z.object({ visits: z.array(myVisitOut), truncated: z.boolean() }),
@@ -2423,7 +2466,12 @@ export const myVisits = defineTool({
         lead: p.values.lead === true,
         crewNotes: text(visit.values.crewNotes),
         job: job
-          ? { id: job.id, title: text(job.values.title), urgent: job.values.urgent === true }
+          ? {
+              id: job.id,
+              title: text(job.values.title),
+              urgent: job.values.urgent === true,
+              workDone: text(job.values.workDone),
+            }
           : null,
         site: site ? siteOut(site) : null,
         client: job ? (clients.get(job.id) ?? null) : null,

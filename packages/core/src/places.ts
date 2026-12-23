@@ -138,7 +138,7 @@ export interface PlatformEntry {
 
 /**
  * The pages of Settings → Platform about the AI in the app: the assistant's agents, the models and
- * the AI reviewer. None is shown while AI is turned off (ADR 1790).
+ * the AI reviewer. None is shown while AI is turned off (ADR 1800).
  */
 export const AI_PLATFORM_PAGES: readonly PlatformPageId[] = ["agents", "ai", "adjudicator"];
 
@@ -150,7 +150,7 @@ export const AI_PLATFORM_PAGES: readonly PlatformPageId[] = ["agents", "ai", "ad
 export function buildPlatform(
   menu: Pick<Menu, "platform"> | null,
   isAdmin: boolean,
-  /** Whether AI is on here (ADR 1790); without it the pages about AI are left out. */
+  /** Whether AI is on here (ADR 1800); without it the pages about AI are left out. */
   ai = true,
 ): PlatformEntry[] {
   if (!isAdmin) return [];
@@ -170,7 +170,7 @@ export function platformLeftOut(menu: Pick<Menu, "platform"> | null): string[] {
 /**
  * The addresses of every page of the host's own the product leaves out, which search does not
  * offer: the pages its kind of business does not have (`without`, ADR 1440), then the Platform
- * pages it does not show (ADR 1430), then, with AI turned off (ADR 1790), the assistant and the
+ * pages it does not show (ADR 1430), then, with AI turned off (ADR 1800), the assistant and the
  * pages about AI. One list, so the app asks one question of an address.
  */
 export function pagesLeftOut(menu: Pick<Menu, "platform" | "without"> | null, ai = true): string[] {

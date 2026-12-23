@@ -75,7 +75,7 @@ export function ProgramList({
   const list = programs.usePrograms();
   const draft = programs.useDraft();
   // What the host lets this person do (ADR 1001): a coach starts client programs and does
-  // not draft; staff do both, and a draft from a brief is offered only where AI is on (ADR 1790).
+  // not draft; staff do both, and a draft from a brief is offered only where AI is on (ADR 1800).
   const may = programs.useProgramAccess([]);
   const [brief, setBrief] = useState("");
   const [ask, setAsk] = useState("");

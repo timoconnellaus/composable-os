@@ -50,7 +50,7 @@ async function caller(
   if (!env.BUILDER) return problem(503, "The builder is not available on this deployment");
   // The product's to turn off (ADR 1420): the address answers as one that does not exist.
   if (!productHasBuild()) return problem(404, BUILD_OFF_MESSAGE);
-  // The builder is a chat with a model, so the AI switch (ADR 1790) turns it off too.
+  // The builder is a chat with a model, so the AI switch (ADR 1800) turns it off too.
   if (aiOff(env)) return problem(404, AI_OFF_MESSAGE);
   const user = await resolveActingUser(env.DB, principal);
   return { user, chat: buildChat(env) };

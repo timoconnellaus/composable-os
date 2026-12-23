@@ -70,7 +70,7 @@ export interface ThreadEntry {
 /**
  * A scope's environment as the registry has it now, or null while it is not served. What outlives
  * its request (an open socket, a waiting message) asks it, because the environment it was made
- * with keeps the settings of that moment (ADR 1790).
+ * with keeps the settings of that moment (ADR 1800).
  */
 export type CurrentEnvironment = (scope: string) => Promise<object | null>;
 

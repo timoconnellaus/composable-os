@@ -135,7 +135,7 @@ export function releaseVars(release: BoxRelease): Record<string, string> {
     AWS_CONFIG_FILE: "/run/cos/aws.config",
     COS_AWS_CREDENTIALS_FILE: "/run/cos/aws/credentials.json",
     AI_BEDROCK: "true",
-    // The AI switch (ADR 1790): off on a live fleet, on elsewhere. A client's own COS_AI setting
+    // The AI switch (ADR 1800): off on a live fleet, on elsewhere. A client's own COS_AI setting
     // (`cos client setting set <id> COS_AI on`) goes before it.
     COS_AI: settings.environment === "live" ? "off" : "on",
     // The sandbox (stage 69): each client's function is <prefix>-<client>, called at the version

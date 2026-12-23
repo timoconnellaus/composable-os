@@ -104,7 +104,7 @@ function schedule(work: Promise<unknown>) {
 /** What operations see of the AI environment: which keys exist, never their values. */
 export function aiEnvView(env: AiAppEnv): AiEnv {
   const view: AiEnv = {
-    // The AI switch (ADR 1790): what operations ask before saying what AI can do here.
+    // The AI switch (ADR 1800): what operations ask before saying what AI can do here.
     ...(env.COS_AI ? { COS_AI: env.COS_AI } : {}),
     // Whether Bedrock is on, never the AWS keys.
     ...(bedrockOn(env) ? { AI_BEDROCK: "true" } : {}),

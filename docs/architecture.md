@@ -1463,7 +1463,7 @@ assistant, speech and dictation roles from stage 17, [ADR 0351](adr/0351-assista
   until stage 71 moves search by meaning to pgvector.
 - **Bindings are optional** ([ADR 0156](adr/0156-optional-ai-bindings-and-local-stand-ins.md)):
   `COS_AI=off` turns all of it off for a client or a fleet, on the server and on its screens
-  ([ADR 1790](adr/1790-a-switch-that-turns-ai-off.md); a live fleet is off unless a client says on).
+  ([ADR 1800](adr/1800-a-switch-that-turns-ai-off.md); a live fleet is off unless a client says on).
   Without Bedrock (`AI_BEDROCK`) or a keyed provider, AI features say AI is not configured and
   search is full-text only. `core_vectors` is in every client's schema where the database has the
   `vector` extension (migration 1760); the box's Postgres image includes it. Locally `AI_FAKE_MODEL=true` answers

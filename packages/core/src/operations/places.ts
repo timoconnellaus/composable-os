@@ -396,7 +396,7 @@ export const placesMine = defineOperation({
     const business = buildSettings(menu, settings);
     // A role with nothing to change in Settings has no Settings entry (U15).
     const changes = business.some((place) => place.entries.some((e) => e.mayChange));
-    // AI turned off (ADR 1790): the assistant is in no menu, whoever's menu names it.
+    // AI turned off (ADR 1800): the assistant is in no menu, whoever's menu names it.
     const ai = !aiOff(ctx.aiEnv ?? {});
     const assistant = offers.get("assistant");
     if (assistant && !ai) offers.set("assistant", { ...assistant, passes: false });

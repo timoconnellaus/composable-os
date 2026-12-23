@@ -1,4 +1,4 @@
-// The AI switch (ADR 1790): COS_AI in the environment turns every AI feature off. It is the
+// The AI switch (ADR 1800): COS_AI in the environment turns every AI feature off. It is the
 // operator's, per client (`cos client setting set <id> COS_AI off`) or the deployment's: a live
 // fleet is off unless a client's own setting says on. No operation changes it.
 //

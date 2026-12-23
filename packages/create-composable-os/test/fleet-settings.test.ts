@@ -147,7 +147,7 @@ describe("cos client setting (G4)", () => {
     });
   });
 
-  it("turns AI on or off for one client (ADR 1790), and takes nothing else", async () => {
+  it("turns AI on or off for one client (ADR 1800), and takes nothing else", async () => {
     for (const value of ["yes", "true", "OFF", ""]) {
       await expect(set("COS_AI", value), value).rejects.toThrow(/COS_AI/);
     }
