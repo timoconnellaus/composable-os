@@ -154,6 +154,7 @@ export async function planAcceptance(
       "v.title",
       "v.body",
       "v.tick_label",
+      "v.child_tick_label",
       "v.questions",
       "v.how",
       "v.who",

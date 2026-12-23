@@ -189,7 +189,12 @@ export async function queueEraseAgreements(
       JOIN core_agreement_acceptance a ON a.id = c.acceptance_id
       WHERE (a.person_id IN ${people} OR a.agent_person_id IN ${people}
           OR c.guardian_id IN ${people})
-        AND c.pending_action_id IS NOT NULL`.execute(ctx.db),
+        AND c.pending_action_id IS NOT NULL
+      -- An email asking a parent or guardian to agree, by them or to them (ADR 1890).
+      UNION SELECT m.pending_action_id FROM core_agreement_ask_mail m
+      JOIN core_agreement_ask k ON k.id = m.ask_id
+      WHERE (k.person_id IN ${people} OR m.person_id IN ${people})
+        AND m.pending_action_id IS NOT NULL`.execute(ctx.db),
   ]);
   const guests = await buyerAcceptances(ctx, personIds, addresses);
   // Their dependants (any family link of theirs, live or ended; read before erase deletes the
@@ -264,6 +269,9 @@ export async function queueEraseAgreements(
       ctx.db,
     ),
     sql`DELETE FROM core_agreement_minor WHERE person_id IN ${people}`.compile(ctx.db),
+    // What they asked a parent or guardian for, and the emails to them as one (ADR 1890).
+    sql`DELETE FROM core_agreement_ask_mail WHERE person_id IN ${people}`.compile(ctx.db),
+    sql`DELETE FROM core_agreement_ask WHERE person_id IN ${people}`.compile(ctx.db),
     // Their acceptances of records (ADR 0753): kept detached as evidence, as a document's; a copy
     // not yet gone is never sent (migration 1071's erase trigger). A hand-over open for them ends.
     sql`UPDATE core_record_acceptance SET person_id = NULL, account_id = NULL,
@@ -353,6 +361,19 @@ export function queueMergeAgreements(
       .where("person_id", "=", mergedId),
     ctx.db
       .updateTable("core_record_handover")
+      .set({ person_id: survivorId })
+      .where("person_id", "=", mergedId),
+    // What they asked a parent or guardian for, and the emails to them as one (ADR 1890). An ask
+    // of a kind the survivor has open too is closed first: one is open at a time.
+    sql`UPDATE core_agreement_ask SET done_at = ${ctx.now} WHERE person_id = ${mergedId}
+        AND done_at IS NULL AND kind IN (SELECT kind FROM core_agreement_ask
+          WHERE person_id = ${survivorId} AND done_at IS NULL)`.compile(ctx.db),
+    ctx.db
+      .updateTable("core_agreement_ask")
+      .set({ person_id: survivorId })
+      .where("person_id", "=", mergedId),
+    ctx.db
+      .updateTable("core_agreement_ask_mail")
       .set({ person_id: survivorId })
       .where("person_id", "=", mergedId),
     // Desk signing sessions (ADR 0649): whom they were for, as a signer or a child listed.

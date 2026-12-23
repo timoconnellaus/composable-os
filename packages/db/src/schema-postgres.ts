@@ -384,6 +384,36 @@ export interface CoreAgreementAnswerTable {
   entered_by: ColumnType<string | null, string | null | undefined, string | null>;
 }
 
+export interface CoreAgreementAskTable {
+  id: string;
+  person_id: string;
+  kind: "guardian" | "gym";
+  documents: ColumnType<JsonValue, JsonInput | undefined, JsonInput>;
+  about_object: ColumnType<string | null, string | null | undefined, string | null>;
+  about_id: ColumnType<string | null, string | null | undefined, string | null>;
+  asked_at: ColumnType<Instant, Instant | Date, Instant | Date>;
+  again_at: ColumnType<Instant | null, Instant | Date | null | undefined, Instant | Date | null>;
+  checked_at: ColumnType<Instant, Instant | Date, Instant | Date>;
+  done_at: ColumnType<Instant | null, Instant | Date | null | undefined, Instant | Date | null>;
+}
+
+export interface CoreAgreementAskMailTable {
+  id: string;
+  ask_id: string;
+  what: "ask" | "told";
+  person_id: string;
+  to_address: string;
+  state: "queued" | "sending" | "sent" | "waiting" | "failed" | "cancelled";
+  send_key: string;
+  attempts: ColumnType<number, number | undefined, number>;
+  next_at: ColumnType<Instant | null, Instant | Date | null | undefined, Instant | Date | null>;
+  claimed_at: ColumnType<Instant | null, Instant | Date | null | undefined, Instant | Date | null>;
+  sent_at: ColumnType<Instant | null, Instant | Date | null | undefined, Instant | Date | null>;
+  pending_action_id: ColumnType<string | null, string | null | undefined, string | null>;
+  error: ColumnType<string | null, string | null | undefined, string | null>;
+  created_at: ColumnType<Instant, Instant | Date, Instant | Date>;
+}
+
 export interface CoreAgreementCopyTable {
   acceptance_id: string;
   to_address: ColumnType<string | null, string | null | undefined, string | null>;
@@ -515,6 +545,7 @@ export interface CoreAgreementDocumentTable {
   draft_title: string;
   draft_body: ColumnType<JsonValue | null, JsonInput | null | undefined, JsonInput | null>;
   draft_tick_label: ColumnType<string | null, string | null | undefined, string | null>;
+  draft_child_tick_label: ColumnType<string | null, string | null | undefined, string | null>;
   draft_questions: ColumnType<JsonValue | null, JsonInput | null | undefined, JsonInput | null>;
   draft_how: ColumnType<"typed" | "drawn", "typed" | "drawn" | undefined, "typed" | "drawn">;
   draft_who: ColumnType<
@@ -576,6 +607,7 @@ export interface CoreAgreementVersionTable {
   title: string;
   body: ColumnType<JsonValue, JsonInput, JsonInput>;
   tick_label: string;
+  child_tick_label: ColumnType<string | null, string | null | undefined, string | null>;
   questions: ColumnType<JsonValue | null, JsonInput | null | undefined, JsonInput | null>;
   how: "typed" | "drawn";
   who: "participant" | "payer";
@@ -4890,6 +4922,8 @@ export interface PostgresCoreDatabase {
   core_agent_job_refs: CoreAgentJobRefsTable;
   core_agreement_acceptance: CoreAgreementAcceptanceTable;
   core_agreement_answer: CoreAgreementAnswerTable;
+  core_agreement_ask: CoreAgreementAskTable;
+  core_agreement_ask_mail: CoreAgreementAskMailTable;
   core_agreement_copy: CoreAgreementCopyTable;
   core_agreement_desk_guard: CoreAgreementDeskGuardTable;
   core_agreement_desk_session: CoreAgreementDeskSessionTable;

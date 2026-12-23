@@ -15,6 +15,7 @@ import { affiliationOperations } from "./affiliation.ts";
 import { agentOperations } from "./agent.ts";
 import { agreementOperations } from "./agreement.ts";
 import { agreementAcceptanceOperations } from "./agreement-acceptance.ts";
+import { agreementAskOperations } from "./agreement-ask.ts";
 import { agreementCopyOperations } from "./agreement-copy.ts";
 import { agreementDeskOperations } from "./agreement-desk.ts";
 import { agreementRecordOperations } from "./agreement-record.ts";
@@ -299,6 +300,7 @@ export const coreOperations = [
   ...waitlistOperations,
   ...agreementOperations,
   ...agreementAcceptanceOperations,
+  ...agreementAskOperations,
   ...agreementCopyOperations,
   ...agreementDeskOperations,
   ...agreementRecordOperations,

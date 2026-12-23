@@ -20,16 +20,19 @@
 // that holds one is redacted in the audit, and errors name rules, never values.
 
 import { jsonColumn } from "@composable-os/db";
+import { wordedForChild } from "@composable-os/sdk/display";
 import { sql } from "kysely";
 import { z } from "zod";
 import { planAcceptance } from "../agreements/accept.ts";
+import { mayReadAnswers } from "../agreements/answers.ts";
+import { settleAsksNow } from "../agreements/ask.ts";
 import {
   answersSchema,
   type Signature,
   signatureSchema,
   typedNameSchema,
 } from "../agreements/capture.ts";
-import { businessName, localTime, sendCopiesNow } from "../agreements/copy.ts";
+import { businessName, firstNameOf, localTime, sendCopiesNow } from "../agreements/copy.ts";
 import { deskWords } from "../agreements/desk.ts";
 import { DESK_MARKS, deskMarks } from "../agreements/desk-marks.ts";
 import { type Question, versionIntact } from "../agreements/documents.ts";
@@ -51,7 +54,7 @@ import { ForbiddenError, NotFoundError, OperationError, ValidationError } from "
 import { defineOperation, type HandlerContext } from "../operation.ts";
 import { type CustomerPrincipal, holdsPermission } from "../principals.ts";
 import { jsonList } from "../records/common.ts";
-import { isLiveDependant } from "../visibility/guardians.ts";
+import { dependantFirstNames, isLiveDependant } from "../visibility/guardians.ts";
 import { requireVisible } from "./agreement-copy.ts";
 
 const id = (what: string) => z.string().min(1).max(64).describe(what);
@@ -60,7 +63,15 @@ const HOW = ["typed", "drawn", "paper"] as const;
 const CHANNEL = ["web", "app", "paper", "desk", "link"] as const;
 const REASONS = ["never", "agree_again", "ask_again", "guardian"] as const;
 
-const questionOut = z.object({ key: z.string(), text: z.string(), noteOnYes: z.boolean() });
+const questionOut = z.object({
+  key: z.string(),
+  text: z.string(),
+  childText: z
+    .string()
+    .optional()
+    .describe("As a parent or guardian is asked it, {name} where the child's first name goes"),
+  noteOnYes: z.boolean(),
+});
 
 /** A version as a person reads it before agreeing. */
 export const versionOut = z.object({
@@ -71,6 +82,10 @@ export const versionOut = z.object({
   title: z.string(),
   body: z.unknown(),
   tickLabel: z.string(),
+  childTickLabel: z
+    .string()
+    .nullable()
+    .describe("The tick label for a parent or guardian agreeing for a child, {name} for the child"),
   questions: z.array(questionOut).nullable(),
   how: z.enum(["typed", "drawn"]),
   effectiveFrom: z.string(),
@@ -186,6 +201,7 @@ export async function versionsById(
       title: v.title,
       body: jsonColumn(v.body),
       tickLabel: v.tick_label,
+      childTickLabel: v.child_tick_label,
       questions: v.questions ? (jsonColumn(v.questions) as Question[]) : null,
       how: v.how,
       effectiveFrom: v.effective_from,
@@ -352,10 +368,15 @@ function customerOf(ctx: HandlerContext): CustomerPrincipal {
 /** The caller and the live dependants they agree for, with names (the seam's family). */
 async function myPeople(ctx: HandlerContext) {
   const me = customerOf(ctx);
-  const family = await ctx.records.family();
+  const [family, first] = await Promise.all([ctx.records.family(), dependantFirstNames(ctx)]);
   return [
-    { personId: me.personId, name: family.self?.name ?? "", self: true },
-    ...family.dependants.map((d) => ({ personId: d.personId, name: d.name, self: false })),
+    { personId: me.personId, name: family.self?.name ?? "", firstName: null, self: true },
+    ...family.dependants.map((d) => ({
+      personId: d.personId,
+      name: d.name,
+      firstName: first.get(d.personId) ?? null,
+      self: false,
+    })),
   ];
 }
 
@@ -379,6 +400,10 @@ export const meAgreementsDue = defineOperation({
       z.object({
         personId: z.string(),
         name: z.string(),
+        firstName: z
+          .string()
+          .nullable()
+          .describe("A child's first name, for the words a parent agrees to; null for yourself"),
         self: z.boolean(),
         canAgree: z.boolean().describe("False when a parent or guardian agrees for them"),
         due: z.array(dueItem),
@@ -404,6 +429,7 @@ export const meAgreementsDue = defineOperation({
       out.push({
         personId: person.personId,
         name: person.name,
+        firstName: person.firstName,
         self: person.self,
         canAgree: !(person.self && isMinor(facts)),
         due: due.flatMap((d) => {
@@ -480,14 +506,22 @@ export const meAgreementsGet = defineOperation({
   name: "me.agreements.get",
   description:
     "One of your acceptances, or a linked child's, as a signed-in customer: the version as you " +
-    "were shown it, a health form's answers, and the name typed and the signature drawn when " +
-    "you are the one who agreed (another guardian's are not shown). Read-only.",
+    "were shown it, and the name typed, the signature drawn and a health form's answers when you " +
+    "are the one who gave them (another guardian's are not shown, nor a guardian's to the child; " +
+    "a child's paper form's answers are shown to a parent or guardian linked to them). Read-only.",
   input: z.object({ id: id("The acceptance's id (aga_…)") }),
   output: acceptanceSummary.extend({
     version: versionOut,
     typedName: z.string().nullable(),
     signature: strokesOut,
     answers: answersOut.nullable(),
+    answersWithheld: z
+      .boolean()
+      .describe("There are answers, and you did not give them: only that they exist is shown"),
+    childName: z
+      .string()
+      .nullable()
+      .describe("The child's first name when you agreed for them, for the words you agreed to"),
   }),
   permission: "records:read",
   risk: "read",
@@ -495,7 +529,7 @@ export const meAgreementsGet = defineOperation({
   hostInternal: true,
   mcp: { expose: false },
   async handler(input, ctx) {
-    const people = new Set((await myPeople(ctx)).map((p) => p.personId));
+    const people = new Map((await myPeople(ctx)).map((p) => [p.personId, p.firstName]));
     const row = (await acceptanceRows(ctx)
       .select(["a.typed_name"])
       .where("a.id", "=", input.id)
@@ -524,6 +558,7 @@ export const meAgreementsGet = defineOperation({
     // for their own), never to another guardian or to the child a guardian agreed for.
     const me = customerOf(ctx).personId;
     const mine = row.by === "guardian" ? row.agent_person_id === me : row.person_id === me;
+    const readable = answers ? await mayReadAnswers(ctx.db, row, me) : false;
     const one = summary(row, counting);
     return {
       ...one,
@@ -531,7 +566,9 @@ export const meAgreementsGet = defineOperation({
       version,
       typedName: mine ? row.typed_name : null,
       signature: mine && signature ? (jsonColumn(signature.strokes) as Signature) : null,
-      answers: answers ? jsonColumn(answers.answers) : null,
+      answers: answers && readable ? jsonColumn(answers.answers) : null,
+      answersWithheld: Boolean(answers) && !readable,
+      childName: mine && row.by === "guardian" ? (people.get(row.person_id) ?? null) : null,
     };
   },
 });
@@ -561,6 +598,9 @@ export const meAgreementsAccept = defineOperation({
       .string()
       .nullable()
       .describe("The address the copy is emailed to (your sign-in address), or null for none"),
+    told: z
+      .boolean()
+      .describe("They had asked for this, it was the last of it, and an email now tells them"),
   }),
   permission: "records:write",
   risk: "write",
@@ -623,6 +663,7 @@ export const meAgreementsAccept = defineOperation({
       // own sign-in address, which the copy goes to (migration 0854). A repeat records and sends
       // nothing, so it names none.
       copyTo: planned.existing || !planned.statements.length ? null : (signIn?.email ?? null),
+      told: false,
     };
     if (!planned.statements.length || planned.existing) return output;
     ctx.write(...planned.statements);
@@ -631,7 +672,9 @@ export const meAgreementsAccept = defineOperation({
     const integrations = ctx.integrations;
     return ctx.afterCommit(async () => {
       await sendCopiesNow({ db: ctx.db, integrations }, [planned.id]);
-      return output;
+      // A child who asked for this is told once nothing they asked for is due (ADR 1890).
+      const told = guardian && (await settleAsksNow({ db: ctx.db, integrations }, forPerson));
+      return { ...output, told };
     });
   },
 });
@@ -1329,12 +1372,26 @@ export const agreementAnswersGet = defineOperation({
       .selectFrom("core_agreement_answer as n")
       .innerJoin("core_agreement_acceptance as a", "a.id", "n.acceptance_id")
       .innerJoin("core_agreement_version as v", "v.id", "a.version_id")
-      .select(["n.answers", "n.entered_by", "a.id", "a.person_id", "a.accepted_at", "v.questions"])
+      .select([
+        "n.answers",
+        "n.entered_by",
+        "a.id",
+        "a.person_id",
+        "a.by",
+        "a.accepted_at",
+        "v.questions",
+      ])
       .where("n.acceptance_id", "=", input.acceptanceId)
       .executeTakeFirst();
     if (!row) throw new NotFoundError("health answers", input.acceptanceId);
     const questions = (row.questions ? jsonColumn(row.questions) : []) as Question[];
-    const text = new Map(questions.map((q) => [q.key, q.text]));
+    // A guardian was asked about the child by name (ADR 1890): the questions as they read them.
+    const asked =
+      row.by === "guardian" && row.person_id
+        ? wordedForChild({ tickLabel: "", questions }, await firstNameOf(ctx.db, row.person_id))
+            .questions
+        : questions;
+    const text = new Map(asked.map((q) => [q.key, q.text]));
     const answers = jsonColumn(row.answers) as { key: string; yes: boolean; note?: string }[];
     return {
       acceptanceId: row.id,
@@ -1427,7 +1484,16 @@ export const agreementRecordPaper = defineOperation({
       ctx.now,
     );
     ctx.write(...planned.statements);
-    return { id: planned.id, documentId: planned.documentId, versionNumber: planned.versionNumber };
+    const output = {
+      id: planned.id,
+      documentId: planned.documentId,
+      versionNumber: planned.versionNumber,
+    };
+    const integrations = ctx.integrations;
+    return ctx.afterCommit(async () => {
+      await settleAsksNow({ db: ctx.db, integrations }, input.personId);
+      return output;
+    });
   },
 });
 

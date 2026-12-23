@@ -1815,6 +1815,7 @@ export interface CoreAgreementDocumentTable {
   draft_title: string;
   draft_body: Defaulted<string | null>;
   draft_tick_label: Defaulted<string | null>;
+  draft_child_tick_label: Defaulted<string | null>;
   draft_questions: Defaulted<string | null>;
   draft_how: Defaulted<"typed" | "drawn">;
   draft_who: Defaulted<"participant" | "payer">;
@@ -1840,6 +1841,7 @@ export interface CoreAgreementVersionTable {
   title: string;
   body: string;
   tick_label: string;
+  child_tick_label: Defaulted<string | null>;
   questions: string | null;
   how: "typed" | "drawn";
   who: "participant" | "payer";
@@ -2111,6 +2113,44 @@ export interface CoreScreenPairLockTable {
   bad_codes: Defaulted<number>;
   bad_codes_since: Defaulted<string | null>;
   locked_until: Defaulted<string | null>;
+}
+
+/**
+ * Migration 2060 (stage 44, ADR 1890): one time a person under 18 asked their parents or guardians
+ * to agree (`guardian`), or asked staff to link one (`gym`). At most one of each kind is open.
+ */
+export interface CoreAgreementAskTable {
+  id: string;
+  person_id: string;
+  kind: "guardian" | "gym";
+  /** A JSON list: the ids of the documents that stopped them. Done when none of these is due. */
+  documents: Defaulted<string>;
+  /** The record they were on when they asked: it words the message once nothing is due. */
+  about_object: string | null;
+  about_id: string | null;
+  asked_at: string;
+  again_at: string | null;
+  checked_at: string;
+  /** When nothing was due for them any more. */
+  done_at: string | null;
+}
+
+/** Migration 2060 (ADR 1890): one email of an ask, to a guardian (`ask`) or the asker (`told`). */
+export interface CoreAgreementAskMailTable {
+  id: string;
+  ask_id: string;
+  what: "ask" | "told";
+  person_id: string;
+  to_address: string;
+  state: "queued" | "sending" | "sent" | "waiting" | "failed" | "cancelled";
+  send_key: string;
+  attempts: Defaulted<number>;
+  next_at: string | null;
+  claimed_at: Defaulted<string | null>;
+  sent_at: Defaulted<string | null>;
+  pending_action_id: Defaulted<string | null>;
+  error: Defaulted<string | null>;
+  created_at: string;
 }
 
 /**
@@ -5690,6 +5730,8 @@ export interface CoreDatabase {
   core_screen_pair_lock: CoreScreenPairLockTable;
   core_screen_settings: CoreScreenSettingsTable;
   core_agreement_desk_guard: { session_id: string; device_id: string };
+  core_agreement_ask: CoreAgreementAskTable;
+  core_agreement_ask_mail: CoreAgreementAskMailTable;
   core_agreement_copy: CoreAgreementCopyTable;
   core_agreement_hold: CoreAgreementHoldTable;
   core_person_link_guard: CorePersonLinkGuardTable;
