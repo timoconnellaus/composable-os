@@ -296,7 +296,7 @@ describe("a board with a card for each quote", () => {
 
 describe("the follow-ups that did not go", () => {
   it("says why in the business's own words", async () => {
-    const item = (id: string, reason: string, why: string) => ({
+    const item = (id: string, reason: string, why: string, from: string | null = null) => ({
       id,
       kind: "text",
       words: "Your yearly service is due",
@@ -307,12 +307,13 @@ describe("the follow-ups that did not go", () => {
       held: false,
       reason,
       why,
+      from,
     });
     const log = {
       useFollowUps: () =>
         answered({
           items: [
-            item("a", "said_no", "Said no to offers by text"),
+            item("a", "said_no", "Said no to offers by text", "“Book a plumber” form"),
             item("b", "no_consent", "Not asked about offers by text"),
             item("c", "no_number", "No mobile number"),
           ],
@@ -334,7 +335,7 @@ describe("the follow-ups that did not go", () => {
       tab?.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 0 }));
     });
     expect(said()).toContain("Customer");
-    expect(said()).toContain("Said no to marketing");
+    expect(said()).toContain("Said no to marketing · “Book a plumber” form");
     expect(said()).toContain("Not asked about marketing");
     expect(said()).toContain("No mobile number");
   });

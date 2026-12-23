@@ -6,7 +6,6 @@ import {
   type Questions,
 } from "@composable-os/sdk";
 import { type Compilable, sql } from "kysely";
-import { recordFromForm } from "../contact/index.ts";
 import { usableAddress } from "../customers/address-person.ts";
 import { mailboxKey } from "../customers/limits.ts";
 import {
@@ -18,7 +17,6 @@ import {
 import { objectTableOf } from "../extensions/schema.ts";
 import { TEXT_FIELD_MAX } from "../fields/field-types.ts";
 import type { ObjectDefinition } from "../fields/types.ts";
-import { followUpsOnNo, followUpsOnYes } from "../follow-ups/index.ts";
 import { answerStatements } from "../journeys/measures.ts";
 import { notifyStatements } from "../notifications/send.ts";
 import { type HandlerContext, type RecordChange, recordHostChange } from "../operation.ts";
@@ -34,6 +32,7 @@ import {
   liveLinkByToken,
   useLinkStatement,
 } from "./links.ts";
+import { offersFromForm } from "./offers.ts";
 import { linkSubmitter, personAnswers, type Submitter, submitterOf } from "./person.ts";
 import { NO_INTAKE_RUNTIME } from "./runtime.ts";
 
@@ -302,18 +301,6 @@ function yesToMarketing(questions: Questions, answers: Answers): boolean {
   );
 }
 
-/** The answer to the form's offers question, with the words the person was shown. */
-function offersAnswered(
-  questions: Questions,
-  answers: Answers,
-): { yes: boolean; words: string } | null {
-  const item = questions.items.find((q) => q.kind === "yesNo" && q.offers === true);
-  if (item?.kind !== "yesNo") return null;
-  const answer = answers.answers.find((a) => a.key === item.key);
-  if (answer?.kind !== "yesNo") return null;
-  return { yes: answer.value === true, words: item.label };
-}
-
 /** The first rating answer, in the questions' order (for dashboards). */
 function firstRating(answers: Answers): number | null {
   for (const answer of answers.answers) {
@@ -520,6 +507,22 @@ export async function submitIntake(
     ctx.write(useLinkStatement(ctx.db, link.id, submissionId, ctx.now, by));
   }
 
+  // What they answered about marketing, on the consent register. Before the spam check's end: a no
+  // counts however many times the form was sent.
+  if (submitter) {
+    const formTitle = form.object.titleField ? form.content[form.object.titleField] : null;
+    await offersFromForm(ctx, {
+      questions: form.questions,
+      answers,
+      given,
+      submitter,
+      title: typeof formTitle === "string" ? formTitle : null,
+      asker,
+      guarded,
+      spam,
+    });
+  }
+
   if (spam) return RECEIVED;
 
   // The answers to questions marked a fact, kept with the Person (stage 82, ADR 1020): the latest
@@ -535,32 +538,6 @@ export async function submitIntake(
         { replace: submitter.certainty !== "address" || submitter.created, now: ctx.now },
       ),
     );
-  }
-
-  // The answer to the offers question (stage 103, ADR 1370), kept on the consent register with
-  // the words shown. Not from an address the host could not confirm as an existing person's (a
-  // stranger never answers for someone on file), and never for a child.
-  const offers = offersAnswered(form.questions, answers);
-  if (
-    offers &&
-    submitter?.personId &&
-    !guarded &&
-    (asker === "staff" || submitter.created || submitter.certainty !== "address") &&
-    !(offers.yes && !submitter.created && (await hasLiveGuardian(ctx.db, submitter.personId)))
-  ) {
-    ctx.write(
-      await recordFromForm(ctx.db, {
-        personId: submitter.personId,
-        channel: "text",
-        yes: offers.yes,
-        wording: offers.words,
-        how: asker === "staff" ? "staff_on_request" : "form",
-        at: ctx.now,
-        byId: asker === "staff" ? ctx.user.id : null,
-      }),
-    );
-    if (offers.yes) ctx.write(...followUpsOnYes(ctx.db, submitter.personId, ctx.now));
-    else ctx.write(followUpsOnNo(ctx.db, submitter.personId, ctx.now));
   }
 
   // A destination record (a Lead), filled from the questions that map to it.

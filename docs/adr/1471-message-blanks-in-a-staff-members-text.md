@@ -90,6 +90,6 @@ the host keeps it on each follow-up it lines up (migration 2050).
 - **`journey.signals` lists the blanks of each signal's record**, so the screen that writes a
   step's text offers them. A preview shows the blank as written, since no record is chosen yet.
 - **A pack says when a record is over** (`over`, states of the object: a service marked not needed).
-  A follow-up lined up for a record in one of them, or in the Trash, is not sent, whether or not its
-  words hold a blank, and the list says why ("Service due marked Not needed"). It stops only what
+  A follow-up lined up for a record in one of them, or in the Trash, is not sent and
+  makes no task, whether or not its words hold a blank, and the list says why ("Service due marked Not needed"). It stops only what
   goes by itself: a person may still write about the record.

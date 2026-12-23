@@ -311,13 +311,48 @@ function lineLeft(
   ]);
 }
 
-/** A person said no: nothing waits for a yes any more. The statement for the same batch. */
+/**
+ * A person said no to offers by text. Every text of theirs still lined up that a no refuses stops
+ * now, not when it comes up: each needing a yes, and the one that answers an enquiry on a step
+ * whose texts are offers. One about their own quote or job still goes. Nothing waits for a yes any
+ * more. The statements, in order, for the batch that writes the no.
+ */
 export function followUpsOnNo(db: Db, personId: string, now: string) {
-  return db
-    .updateTable("core_follow_up")
-    .set({ on_yes: 0, updated_at: now })
-    .where("person_id", "=", personId)
-    .where("on_yes", "=", 1);
+  return [
+    db
+      .updateTable("core_follow_up")
+      .set({
+        status: "not_sent",
+        reason: "said_no",
+        detail: "they said no to offers by text",
+        settled_at: now,
+        wait_until: null,
+        updated_at: now,
+      })
+      .where("person_id", "=", personId)
+      .where("kind", "=", "text")
+      .where("status", "in", ["due", "held"])
+      .where((eb) =>
+        eb.or([
+          eb("answers", "=", 0),
+          // A plan with no row is an offers one, as `loadFollowUpPlan` reads it.
+          eb.not(
+            eb.exists(
+              eb
+                .selectFrom("core_follow_up_plan as p")
+                .select("p.key")
+                .whereRef("p.key", "=", "core_follow_up.plan_key")
+                .where("p.marketing", "=", 0),
+            ),
+          ),
+        ]),
+      ),
+    db
+      .updateTable("core_follow_up")
+      .set({ on_yes: 0, updated_at: now })
+      .where("person_id", "=", personId)
+      .where("on_yes", "=", 1),
+  ] as const;
 }
 
 /**

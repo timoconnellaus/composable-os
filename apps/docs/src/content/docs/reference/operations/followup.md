@@ -83,6 +83,7 @@ Follow-ups across every card, or one card's (group): coming up (soonest first; h
 | `items[].held` | boolean | yes |   | Due, and waiting for a person to send it |
 | `items[].reason` | `"moved"`, `"ended"`, `"replied"`, `"skipped"`, `"stopped"`, `"no_consent"`, `"said_no"`, `"stopped_texts"`, `"no_number"`, `"texts_off"`, `"not_set_up"`, `"too_long"`, `"missing_detail"`, `"failed"`, `"child"` or null | yes |   |   |
 | `items[].why` | string or null | yes |   | Why it was not sent, in words |
+| `items[].from` | string or null | yes |   | For one stopped by their no to offers: where that no came from, in words |
 | `items[].settledAt` | string or null | yes |   |   |
 | `more` | boolean | yes |   |   |
 

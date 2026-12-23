@@ -113,6 +113,11 @@ by staff, a later answer replaces the earlier one; from an address the host coul
 only fills one the person has not given. Answers are never fields on the person, so the pack stays
 general.
 
+**A no to marketing counts at once** (ADR 1370, as amended 2026-12-24), from the offers question or a
+"keep me updated" line, for everyone on file with the email or mobile typed, signed in or not. A yes
+counts only where the host knows who gave it: signed in, by a personal link, entered by staff, or
+from somebody new. Otherwise it is on the submission, for staff to ask about.
+
 **In the admin's menu** the pack names no section of its own (ADR 1000): its lists, Forms and
 Submissions, suggest the place `website`, which its settings are about too. Where they sit is the client's preset's (the gym's Website), each place a few tabs over the routes that exist; with no preset, the menu has one place per suggested key. Its settings and set-up lists are edited in Settings → Your business, under the same place.
 

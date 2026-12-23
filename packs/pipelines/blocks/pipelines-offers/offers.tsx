@@ -1,6 +1,6 @@
 // A person's answer to offers by text (marketing, in a trade's words): yes or no with where it
 // came from, when and the words they were shown, or not asked, with the button that records what
-// they say. One part, drawn wherever staff see the person: a card's sheet, a job's page.
+// they say now, unless they stopped these themselves. One part, drawn wherever staff see the person: a card's sheet, a job's page.
 import { formatDayTime } from "@composable-os/client";
 import {
   capital,
@@ -20,6 +20,9 @@ import {
   DialogTitle,
 } from "../ui-dialog/dialog.tsx";
 import { FieldError } from "../ui-field/field.tsx";
+
+/** They stopped these themselves: only they can say yes again. */
+const STOPS = new Set(["stop_link", "stop_reply"]);
 
 /** The answer in a line: "Yes · Asked by Sam · Tue 1 Dec". */
 function offersWords(offers: OffersAnswer | undefined, words: PipelinesWords): string {
@@ -83,14 +86,14 @@ export function OffersByText({
             <span className="text-xs text-muted-foreground">Shown: “{answer.wording}”</span>
           )}
         </span>
-        {!answer?.answer && !answer?.stopped && (
+        {!answer?.stopped && !(answer?.how && STOPS.has(answer.how)) && (
           <Button
             size="sm"
             variant="outline"
             disabled={disabled || record.isPending}
             onClick={() => setAsking(true)}
           >
-            Record answer
+            {answer?.answer ? "Change answer" : "Record answer"}
           </Button>
         )}
       </div>

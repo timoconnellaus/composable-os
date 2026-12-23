@@ -49266,6 +49266,13 @@
                     "null"
                   ]
                 },
+                "from": {
+                  "description": "For one stopped by their no to offers: where that no came from, in words",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
                 "settledAt": {
                   "type": [
                     "string",
@@ -49289,6 +49296,7 @@
                 "held",
                 "reason",
                 "why",
+                "from",
                 "settledAt"
               ],
               "additionalProperties": false
