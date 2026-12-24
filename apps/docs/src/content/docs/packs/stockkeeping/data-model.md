@@ -610,7 +610,8 @@ Parts asked to go from one place to another. Made, sent, received and cancelled 
           "host"
         ],
         "tools": [
-          "cancelTransfer"
+          "cancelTransfer",
+          "cancelAskMine"
         ],
         "final": true
       }

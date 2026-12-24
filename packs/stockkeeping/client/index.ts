@@ -49,10 +49,13 @@ import type {
   useMine,
 } from "../tools.ts";
 import type {
+  askMine,
   askTransfer,
+  cancelAskMine,
   cancelMine,
   cancelTransfer,
   myTransfers,
+  partsToAsk,
   receiveMine,
   receiveTransfer,
   sendMine,
@@ -143,6 +146,9 @@ export type StockOperations = {
   "x.stockkeeping.receiveMine": { kind: "mutation" } & Io<typeof receiveMine>;
   "x.stockkeeping.undoReceiveMine": { kind: "mutation" } & Io<typeof undoReceiveMine>;
   "x.stockkeeping.cancelMine": { kind: "mutation" } & Io<typeof cancelMine>;
+  "x.stockkeeping.partsToAsk": { kind: "query" } & Io<typeof partsToAsk>;
+  "x.stockkeeping.askMine": { kind: "mutation" } & Io<typeof askMine>;
+  "x.stockkeeping.cancelAskMine": { kind: "mutation" } & Io<typeof cancelAskMine>;
 };
 
 type Name = keyof StockOperations & string;
@@ -218,7 +224,9 @@ export function movingWords(stock: Pick<PlaceStock, "in" | "out"> = NO_STOCK): s
 
 /** A part at a place below its minimum: "Van 2: none, minimum 2". */
 export function belowWords(place: string | null, stock: PlaceStock): string {
-  return `${place ?? "Place"}: ${countWords(stock.onHand).toLowerCase()}, minimum ${stock.minimum}`;
+  const has = `${place ?? "Place"}: ${countWords(stock.onHand).toLowerCase()}`;
+  // No minimum, and asked for more than it holds: what is asked to go out says why.
+  return stock.minimum > 0 ? `${has}, minimum ${stock.minimum}` : has;
 }
 
 /**
@@ -775,6 +783,9 @@ export const STOCK_HOOKS_CALL = {
   useReceiveMine: ["x.stockkeeping.receiveMine"],
   useUndoReceiveMine: ["x.stockkeeping.undoReceiveMine"],
   useCancelMine: ["x.stockkeeping.cancelMine"],
+  usePartsToAsk: ["x.stockkeeping.partsToAsk"],
+  useAskMine: ["x.stockkeeping.askMine"],
+  useCancelAskMine: ["x.stockkeeping.cancelAskMine"],
 } as const;
 
 /**
@@ -924,6 +935,25 @@ function allStockHooks(react: { useQuery: UseQuery; useMutation: UseMutation }, 
     useCancelMine() {
       return useMutation(api.mutation("x.stockkeeping.cancelMine"));
     },
+    /** The parts a place I hold can ask the warehouse for, with what each of the two holds. */
+    usePartsToAsk(placeId: string, search = "", enabled = true) {
+      const term = search.trim();
+      return useQuery({
+        ...api.query("x.stockkeeping.partsToAsk", {
+          placeId,
+          ...(term.length >= 2 ? { search: term } : {}),
+        }),
+        enabled,
+      });
+    },
+    /** Ask the warehouse for parts for a place I hold. */
+    useAskMine() {
+      return useMutation(api.mutation("x.stockkeeping.askMine"));
+    },
+    /** Cancel a transfer I asked for, before it is sent. */
+    useCancelAskMine() {
+      return useMutation(api.mutation("x.stockkeeping.cancelAskMine"));
+    },
   };
 }
 
@@ -968,4 +998,7 @@ export type MyTransfersHooks = Pick<
   | "useReceiveMine"
   | "useUndoReceiveMine"
   | "useCancelMine"
+  | "usePartsToAsk"
+  | "useAskMine"
+  | "useCancelAskMine"
 >;

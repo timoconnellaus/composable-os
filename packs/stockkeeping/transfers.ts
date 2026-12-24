@@ -505,6 +505,23 @@ function digest(value: string) {
 const nameOf = (record: HostRecord | undefined, otherwise: string) =>
   text(record?.values.name) ?? otherwise;
 
+const askLines = z
+  .array(
+    z.object({
+      partId: id,
+      quantity: z.number().int().min(1).max(100_000).describe("Whole units, one or more"),
+    }),
+  )
+  .min(1)
+  .max(TRANSFER_MAX_LINES)
+  .describe("Each part once");
+const askKey = z
+  .string()
+  .trim()
+  .min(8)
+  .max(64)
+  .describe("A key made once where it was pressed: sent again, nothing changes");
+
 export const askTransfer = defineTool({
   description:
     "Asks for parts to be moved from one stock place to another. Moves no stock: the parts come " +
@@ -516,27 +533,31 @@ export const askTransfer = defineTool({
   input: z.object({
     fromId: id.describe("The place the parts leave"),
     toId: id.describe("The place they go to"),
-    lines: z
-      .array(
-        z.object({
-          partId: id,
-          quantity: z.number().int().min(1).max(100_000).describe("Whole units, one or more"),
-        }),
-      )
-      .min(1)
-      .max(TRANSFER_MAX_LINES)
-      .describe("Each part once"),
-    requestId: z
-      .string()
-      .trim()
-      .min(8)
-      .max(64)
-      .describe("A key made once where it was pressed: sent again, nothing changes"),
+    lines: askLines,
+    requestId: askKey,
   }),
   output: transferOut,
   risk: "write",
   permission: COUNT,
-  async handler(input, ctx) {
+  handler: (input, ctx) => ask(ctx, input, true),
+});
+
+/**
+ * Makes the transfer a key asks for, once. `enough`: refused for more of a part than the place
+ * has to give. Without it (the holder of a van asking the warehouse) the place may have fewer or
+ * none: it sends what it has when it has it, and the part shows as one to order.
+ */
+async function ask(
+  ctx: ExtensionContext,
+  input: {
+    fromId: string;
+    toId: string;
+    lines: readonly { partId: string; quantity: number }[];
+    requestId: string;
+  },
+  enough: boolean,
+) {
+  {
     const staff = staffOf(ctx);
     if (input.fromId === input.toId) {
       throw new OpsCallError("invalid_input", "Choose two different places");
@@ -619,7 +640,7 @@ export const askTransfer = defineTool({
         out: moving.get(partId)?.get(from.id)?.out ?? 0,
       };
       const has = canGive(stock);
-      if (quantity > has) {
+      if (enough && quantity > has) {
         throw refuse(
           "not_enough",
           `${fromName} has ${has} of ${nameOf(part, "this part")} to give`,
@@ -655,8 +676,8 @@ export const askTransfer = defineTool({
       made = again;
     }
     return finish(made);
-  },
-});
+  }
+}
 
 // ---------------------------------------------------------------------------------------------
 // Sending, receiving and taking one back
@@ -1273,11 +1294,15 @@ export const myTransfers = defineTool({
     "The transfers not ended that leave or come to a stock place you hold (your van): those " +
     "asked for and not sent, and those sent and not received, newest first, each with its " +
     "parts and what your own place holds of them. You send the ones that leave your place " +
-    "(sendMine) and receive the ones that come to it (receiveMine). A person's own read.",
+    "(sendMine) and receive the ones that come to it (receiveMine); askMine asks the warehouse " +
+    "for parts. A person's own read.",
   input: z.object({}),
   output: z.object({
     placeIds: z.array(z.string()).describe("The places you hold"),
     open: z.array(transferOut),
+    askedByMe: z
+      .array(z.string())
+      .describe("Those of them you asked for yourself: cancelAskMine takes one not sent back"),
   }),
   risk: "read",
   anyStaff: true,
@@ -1286,14 +1311,14 @@ export const myTransfers = defineTool({
     const staff = staffOf(ctx);
     const held = await all(ctx, HOLDER, { field: "staff", op: "eq", value: staff.userId }, 100);
     const mine = new Set(held.flatMap((h) => idOf(h.values.place) ?? []));
-    if (!mine.size) return { placeIds: [], open: [] };
+    if (!mine.size) return { placeIds: [], open: [], askedByMe: [] };
     const { open } = await openTransfers(ctx);
-    const out = await describe(
-      ctx,
-      open.filter((t) => mine.has(idOf(t.values.from) ?? "") || mine.has(idOf(t.values.to) ?? "")),
-      true,
+    const shown = open.filter(
+      (t) => mine.has(idOf(t.values.from) ?? "") || mine.has(idOf(t.values.to) ?? ""),
     );
+    const out = await describe(ctx, shown, true);
     return {
+      askedByMe: shown.filter((t) => idOf(t.values.askedBy) === staff.userId).map((t) => t.id),
       placeIds: [...mine],
       // What another place holds is the office's to read, not the van's.
       open: out.map((t) => forHolder(t, (placeId) => mine.has(placeId))),
@@ -1576,5 +1601,168 @@ export const undoReceiveMine = defineTool({
       values: { transfer: null, undoneOf: transfer.id },
     });
     return reopen(undo);
+  },
+});
+
+// ---------------------------------------------------------------------------------------------
+// The one who holds a van asking the warehouse for parts
+
+/** The warehouse a van asks: the one named, or the first in use by name. Null: there is none. */
+async function warehouseOf(ctx: ExtensionContext, fromId?: string) {
+  if (fromId) {
+    const place = await get(ctx, PLACE, fromId);
+    if (place.values.kind !== "warehouse" || place.values.inUse === false) {
+      throw refuse("not_a_warehouse", "Parts are asked for from a warehouse in use");
+    }
+    return place;
+  }
+  const found = await all(
+    ctx,
+    PLACE,
+    {
+      and: [
+        { field: "kind", op: "eq", value: "warehouse" },
+        { field: "inUse", op: "neq", value: false },
+      ],
+    },
+    100,
+  );
+  return (
+    found.sort((a, b) => (text(a.values.name) ?? "").localeCompare(text(b.values.name) ?? ""))[0] ??
+    null
+  );
+}
+
+/** The most parts partsToAsk answers. */
+export const PARTS_TO_ASK_MAX = 200;
+
+export const partsToAsk = defineTool({
+  description:
+    "The parts a stock place you hold (your van) can ask the warehouse for: each part by name, " +
+    "with how many your place holds, how many the warehouse holds, and how many are already " +
+    "asked for from the warehouse to your place and not sent. With search, the parts whose name " +
+    `contains it; without, the first ${PARTS_TO_ASK_MAX} by name. \`from\` is null when there is ` +
+    "no warehouse to ask. Refused for a place you do not hold. A person's own read.",
+  input: z.object({
+    placeId: id.describe("The place you hold that the parts are for"),
+    fromId: id.optional().describe("The warehouse to ask; left out, the first in use by name"),
+    search: z.string().trim().min(2).max(80).optional().describe("Part of a part's name"),
+  }),
+  output: z.object({
+    from: placeOut.nullable().describe("The warehouse that is asked"),
+    parts: z.array(
+      z.object({
+        id: z.string(),
+        name: z.string().nullable(),
+        unit: z.string().nullable(),
+        onHand: z.number().describe("What your place holds"),
+        atFrom: z.number().describe("What the warehouse holds"),
+        asked: z.number().describe("Asked for from the warehouse to your place, not sent yet"),
+      }),
+    ),
+  }),
+  risk: "read",
+  anyStaff: true,
+  humanOnly: true,
+  async handler(input, ctx) {
+    await mustHold(ctx, input.placeId);
+    const from = await warehouseOf(ctx, input.fromId);
+    if (!from || from.id === input.placeId) return { from: null, parts: [] };
+    const inUse: Filter = { field: "inUse", op: "neq", value: false };
+    const parts = await all(
+      ctx,
+      PART,
+      input.search
+        ? { and: [inUse, { field: "name", op: "contains", value: input.search }] }
+        : inUse,
+      PARTS_TO_ASK_MAX,
+      { field: "name", direction: "asc" },
+    );
+    const ids = parts.map((p) => p.id);
+    const [here, there, waiting] = await Promise.all([
+      ids.length ? levelsAt(ctx, input.placeId, ids) : new Map<string, number>(),
+      ids.length ? levelsAt(ctx, from.id, ids) : new Map<string, number>(),
+      all(
+        ctx,
+        TRANSFER,
+        {
+          and: [
+            { field: "state", op: "eq", value: "asked" },
+            { field: "ready", op: "eq", value: true },
+            { field: "from", op: "eq", value: from.id },
+            { field: "to", op: "eq", value: input.placeId },
+          ],
+        },
+        TRANSFERS_OPEN_MAX,
+      ),
+    ]);
+    const asked = new Map<string, number>();
+    for (const lines of (await linesOf(ctx, waiting)).values()) {
+      for (const line of lines) {
+        const partId = idOf(line.values.part) ?? "";
+        asked.set(partId, (asked.get(partId) ?? 0) + num(line.values.quantity));
+      }
+    }
+    return {
+      from: { id: from.id, name: text(from.values.name) },
+      parts: parts.map((p) => ({
+        id: p.id,
+        name: text(p.values.name),
+        unit: text(p.values.unit),
+        onHand: here.get(p.id) ?? 0,
+        atFrom: there.get(p.id) ?? 0,
+        asked: asked.get(p.id) ?? 0,
+      })),
+    };
+  },
+});
+
+export const askMine = defineTool({
+  description:
+    "Asks the warehouse for parts for a stock place you hold (your van). Moves no stock: the " +
+    "warehouse sends them and you receive them (receiveMine). It is never refused for what the " +
+    "warehouse holds: with fewer than asked it sends what it has and the rest stays to send, " +
+    "and the part shows for the office as one to order. Refused for a place you do not hold and " +
+    "for a place that is not a warehouse (`not_a_warehouse`). Safe to send twice (requestId). " +
+    "cancelAskMine takes it back until it is sent. A person's own act.",
+  input: z.object({
+    toId: id.describe("The place you hold that the parts are for"),
+    fromId: id.optional().describe("The warehouse to ask; left out, the one partsToAsk names"),
+    lines: askLines,
+    requestId: askKey,
+  }),
+  output: transferOut,
+  permission: USE,
+  humanOnly: true,
+  async handler(input, ctx) {
+    await mustHold(ctx, input.toId);
+    const from = await warehouseOf(ctx, input.fromId);
+    if (!from) throw refuse("not_a_warehouse", "There is no warehouse to ask");
+    const made = await ask(
+      ctx,
+      { fromId: from.id, toId: input.toId, lines: input.lines, requestId: input.requestId },
+      false,
+    );
+    return forHolder(made, (placeId) => placeId === input.toId);
+  },
+});
+
+export const cancelAskMine = defineTool({
+  description:
+    "Cancels a transfer you asked for yourself, before it is sent: nothing had moved. Refused " +
+    "for a transfer someone else asked for, and for one already sent (`already_sent`). " +
+    "Cancelled again, nothing changes. A person's own act.",
+  input: z.object({ transferId: id }),
+  output: transferOut,
+  permission: USE,
+  humanOnly: true,
+  async handler(input, ctx) {
+    const staff = staffOf(ctx);
+    const transfer = await get(ctx, TRANSFER, input.transferId);
+    if (idOf(transfer.values.askedBy) !== staff.userId) {
+      throw new OpsCallError("forbidden", "Someone else asked for this transfer");
+    }
+    const to = idOf(transfer.values.to) ?? "";
+    return forHolder(await cancel(ctx, transfer.id, false), (placeId) => placeId === to);
   },
 });
