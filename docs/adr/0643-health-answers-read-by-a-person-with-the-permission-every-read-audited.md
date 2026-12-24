@@ -96,7 +96,7 @@ part has no field for them (only "in the app"). A downloaded PDF holds them for 
 guardian (`me.agreements.pdf`) and for staff with `agreements:health` (`agreement.acceptance.pdf`,
 every download audited with no value in the row); staff without it get "withheld".
 
-## Amended 2026-12-24: a child's answers are the parent's who gave them ([ADR 1890](1890-a-child-asks-a-parent-to-agree.md))
+## Amended 2026-12-24: a child's answers are the parent's who gave them ([ADR 1900](1900-a-child-asks-a-parent-to-agree.md))
 What a parent or guardian answered for a child is read by that guardian while they are linked, and by
 staff with `agreements:health`. Another guardian and the child see only that the questions were
 answered, in `me.agreements.get` and in the signed PDF. This replaces "a second live guardian reads

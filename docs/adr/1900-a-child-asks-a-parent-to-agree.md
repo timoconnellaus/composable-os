@@ -1,4 +1,4 @@
-# ADR 1890: A child asks a parent to agree, and the parent's words name the child
+# ADR 1900: A child asks a parent to agree, and the parent's words name the child
 
 Status: accepted, 2026-12-24 (built with stage 44's follow-ups, from the recordings the owner agreed
 on 2026-12-22). Adds to [ADR 0642](0642-acceptances-a-record-nobody-changes-and-who-may-agree-for-whom.md) (who

@@ -1,4 +1,4 @@
-// A member who may not agree for themselves asks a parent or guardian to (stage 44, ADR 1890):
+// A member who may not agree for themselves asks a parent or guardian to (stage 44, ADR 1900):
 //
 //   me.agreements.asked     whom they can ask, and what they asked already
 //   me.agreements.ask       emails every parent or guardian linked to them

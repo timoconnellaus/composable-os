@@ -1743,6 +1743,15 @@ stage 105: places and their holders, parts and **stocktakes** (`packs/stockkeepi
 no pack may take it; people read "Stock".
 _Avoid_: stockroom (Shop's single place today, and the role), inventory (for the pack)
 
+**Transfer** (Stock pack, ADR 1890)
+Parts asked to go from one stock place to another. Asking moves nothing. Sending takes them off
+the place they leave; receiving adds what arrived where they were going. Cancelled before it is
+sent, nothing had moved; cancelled after, its parts are put back where they came from, on purpose.
+
+**Minimum** (Stock pack, ADR 1890)
+The fewest of one part one stock place should hold. A place holding fewer is below minimum, and a
+transfer that would leave a place below one is refused unless it is asked for anyway.
+
 **Stocktake**
 One count of one stock place (Stock pack, stage 105): being counted, then finished. Each part
 counted is a **count**, which keeps what was counted and what the place held then (recorded).
@@ -2470,7 +2479,8 @@ object's `show` (stage 37, ADR 0680).
 **Stock movement**
 One row of the stock ledger: a record, a place (the one default place, or for a thing kept in
 several, the record of the object it names as its places: each place holds its own number, ADR 1387),
-a signed quantity, a kind (opening, received, sold, returned, written off, counted, adjusted, used),
+a signed quantity, a kind (opening, received, sold, returned, written off, counted, adjusted, used,
+moved out, moved in: the last two for a transfer between places, ADR 1890),
 what made it (an order line, a record or a person), who and when. Never changed or deleted.
 
 **Stock move** (`stockMoves`)
@@ -2839,14 +2849,14 @@ A Person who is a dependant of a live family link, or whom staff have marked as 
 holds no date of birth; `agreement.setMinor`, a person with `people:link`). Only a guardian's
 acceptance or a paper form counts for them, never their own, and the database refuses their own.
 
-**Ask** (a parent or guardian to agree; stage 44, ADR 1890)
+**Ask** (a parent or guardian to agree; stage 44, ADR 1900)
 A minor's own request, from the agreement step, that whoever is linked to them agrees to what is due
 (`me.agreements.ask`). The host emails every linked parent or guardian and tells the minor once,
 when none of it is due any more. It agrees to nothing and holds no place. With nobody linked they
 ask the business to link one (`me.agreements.askGym`).
 _Avoid_: invitation, request for consent
 
-**Words for a parent** (stage 44, ADR 1890)
+**Words for a parent** (stage 44, ADR 1900)
 A second wording of a document's tick label and of each health question, shown to a parent or
 guardian, with `{name}` where the child's first name goes. Part of the published version. With none
 written, "About Mia:" comes before the business's own words.

@@ -397,7 +397,7 @@ export interface CoreAgreementAskTable {
   done_at: ColumnType<Instant | null, Instant | Date | null | undefined, Instant | Date | null>;
 }
 
-/** Migration 2060 (ADR 0643 as amended): a paper form recorded for a minor. */
+/** Migration 2080 (ADR 0643 as amended): a paper form recorded for a minor. */
 export interface CoreAgreementMinorFormTable {
   acceptance_id: string;
 }

@@ -114,7 +114,7 @@ What one place holds of a thing kept in several places (a van's parts): each rec
 
 ## stock.movements
 
-The stock ledger of one record, newest first: every movement with its kind (opening, received, sold, returned, written_off, counted, adjusted, used), signed quantity, place, what made it (an order line, a record or a person), who and when. With place, only that place's movements. Movements are never changed or deleted. Staff only.
+The stock ledger of one record, newest first: every movement with its kind (opening, received, sold, returned, written_off, counted, adjusted, used, moved_out, moved_in), signed quantity, place, what made it (an order line, a record or a person), who and when. With place, only that place's movements. Movements are never changed or deleted. Staff only.
 
 |  |  |
 | --- | --- |
@@ -142,7 +142,7 @@ The stock ledger of one record, newest first: every movement with its kind (open
 | `items[].id` | string | yes |   |   |
 | `items[].place` | string | yes |   |   |
 | `items[].quantity` | number | yes |   | Signed: in is positive, out negative |
-| `items[].kind` | `"opening"`, `"received"`, `"sold"`, `"returned"`, `"written_off"`, `"counted"`, `"adjusted"`, `"used"` | yes |   |   |
+| `items[].kind` | `"opening"`, `"received"`, `"sold"`, `"returned"`, `"written_off"`, `"counted"`, `"adjusted"`, `"used"`, `"moved_out"`, `"moved_in"` | yes |   |   |
 | `items[].sourceType` | string | yes |   |   |
 | `items[].sourceId` | string | yes |   |   |
 | `items[].by` | string or null | yes |   | The staff account; null when the host made it |

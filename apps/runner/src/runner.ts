@@ -698,7 +698,7 @@ export async function minuteTick(env: Env, at: Date) {
       clock: () => at,
     }),
   );
-  // Children asking a parent or guardian to agree (stage 44, ADR 1890): asks that are done, and the
+  // Children asking a parent or guardian to agree (stage 44, ADR 1900): asks that are done, and the
   // emails not sent when they were made.
   const agreementAsks = await minuteStep("agreement asks", () =>
     sendAgreementAskMail({

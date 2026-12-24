@@ -133,9 +133,9 @@ export const ID_PREFIXES = {
   agreementVersion: "agv",
   /** One record that a person agreed to one version, never changed (stage 44, ADR 0642). */
   agreementAcceptance: "aga",
-  /** One ask of a parent or guardian to agree (stage 44, ADR 1890). */
+  /** One ask of a parent or guardian to agree (stage 44, ADR 1900). */
   agreementAsk: "agk",
-  /** One email of such an ask (stage 44, ADR 1890). */
+  /** One email of such an ask (stage 44, ADR 1900). */
   agreementAskMail: "agm",
   /** A desk signing session on the business's enrolled tablet (stage 44 step 6, ADR 0649). */
   agreementDeskSession: "ads",

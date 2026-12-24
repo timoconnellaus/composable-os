@@ -674,7 +674,7 @@ export const meAgreementsAccept = defineOperation({
     const integrations = ctx.integrations;
     return ctx.afterCommit(async () => {
       await sendCopiesNow({ db: ctx.db, integrations }, [planned.id]);
-      // A child who asked for this is told once nothing they asked for is due (ADR 1890).
+      // A child who asked for this is told once nothing they asked for is due (ADR 1900).
       const told = guardian && (await settleAsksNow({ db: ctx.db, integrations }, forPerson));
       return { ...output, told };
     });
@@ -1387,7 +1387,7 @@ export const agreementAnswersGet = defineOperation({
       .executeTakeFirst();
     if (!row) throw new NotFoundError("health answers", input.acceptanceId);
     const questions = (row.questions ? jsonColumn(row.questions) : []) as Question[];
-    // A guardian was asked about the child by name (ADR 1890): the questions as they read them.
+    // A guardian was asked about the child by name (ADR 1900): the questions as they read them.
     const asked =
       row.by === "guardian" && row.person_id
         ? wordedForChild({ tickLabel: "", questions }, await firstNameOf(ctx.db, row.person_id))

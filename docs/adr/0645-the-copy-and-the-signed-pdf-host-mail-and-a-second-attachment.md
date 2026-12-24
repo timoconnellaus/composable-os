@@ -214,7 +214,7 @@ bytes did not change: a golden test pins them.
   host has any to find.
 
 
-## Amended 2026-12-24 (ADR 1890): the withheld answers' line
+## Amended 2026-12-24 (ADR 1900): the withheld answers' line
 
 The signed PDF's line where a health form's answers are withheld now says "The answers are shown
 only to whoever gave them and to staff who may read health forms.", because another guardian's

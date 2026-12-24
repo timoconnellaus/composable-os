@@ -191,7 +191,7 @@ export async function queueEraseAgreements(
       WHERE (a.person_id IN ${people} OR a.agent_person_id IN ${people}
           OR c.guardian_id IN ${people})
         AND c.pending_action_id IS NOT NULL
-      -- An email asking a parent or guardian to agree, by them or to them (ADR 1890).
+      -- An email asking a parent or guardian to agree, by them or to them (ADR 1900).
       UNION SELECT m.pending_action_id FROM core_agreement_ask_mail m
       JOIN core_agreement_ask k ON k.id = m.ask_id
       WHERE (k.person_id IN ${people} OR m.person_id IN ${people})
@@ -277,7 +277,7 @@ export async function queueEraseAgreements(
       ctx.db,
     ),
     sql`DELETE FROM core_agreement_minor WHERE person_id IN ${people}`.compile(ctx.db),
-    // What they asked a parent or guardian for, and the emails to them as one (ADR 1890).
+    // What they asked a parent or guardian for, and the emails to them as one (ADR 1900).
     sql`DELETE FROM core_agreement_ask_mail WHERE person_id IN ${people}`.compile(ctx.db),
     sql`DELETE FROM core_agreement_ask WHERE person_id IN ${people}`.compile(ctx.db),
     // Their acceptances of records (ADR 0753): kept detached as evidence, as a document's; a copy
@@ -371,7 +371,7 @@ export function queueMergeAgreements(
       .updateTable("core_record_handover")
       .set({ person_id: survivorId })
       .where("person_id", "=", mergedId),
-    // What they asked a parent or guardian for, and the emails to them as one (ADR 1890). An ask
+    // What they asked a parent or guardian for, and the emails to them as one (ADR 1900). An ask
     // of a kind the survivor has open too is closed first: one is open at a time.
     sql`UPDATE core_agreement_ask SET done_at = ${ctx.now} WHERE person_id = ${mergedId}
         AND done_at IS NULL AND kind IN (SELECT kind FROM core_agreement_ask

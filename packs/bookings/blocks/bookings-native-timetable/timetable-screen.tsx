@@ -13,7 +13,7 @@
 // too: when "Book class" is refused with it, the documents take the screen one by one (the
 // native-agree block's step), and the last one's button books. A class that filled meanwhile says
 // so on its page and offers its waitlist: agreeing never joins it for them. A member under 18 asks
-// a parent or guardian instead (ADR 1890): the class's page says who it waits for, and after a
+// a parent or guardian instead (ADR 1900): the class's page says who it waits for, and after a
 // while offers to ask again; no place is held, and they book it themselves once it is agreed to.
 //
 // Not designed yet, so the old screen's way stays: booking for a child, loading and a failed load.

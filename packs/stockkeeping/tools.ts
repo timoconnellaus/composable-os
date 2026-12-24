@@ -22,135 +22,52 @@
 // the move, so a part taken off the van between the count and the finish ends right.
 import { defineTool, type ExtensionContext, OpsCallError, z } from "@composable-os/sdk";
 
-export const PLACE = "stockkeeping.place";
-export const HOLDER = "stockkeeping.holder";
-export const PART = "stockkeeping.part";
-export const STOCKTAKE = "stockkeeping.stocktake";
-export const LINE = "stockkeeping.countline";
-export const USED = "stockkeeping.use";
-export const PUTBACK = "stockkeeping.putback";
-export const COUNT = "stockkeeping:count";
-/** Taking a part off a place you hold as you use it, and putting one back. */
-export const USE = "stockkeeping:use";
+import {
+  all,
+  byIds,
+  COUNT,
+  codeOf,
+  type Filter,
+  get,
+  HOLDER,
+  type HostRecord,
+  id,
+  idOf,
+  instant,
+  type Levels,
+  LINE,
+  levelsAt,
+  num,
+  PART,
+  type Page,
+  PLACE,
+  PUT_BACK_MINUTES,
+  PUTBACK,
+  refuse,
+  STOCKTAKE,
+  STOCKTAKE_MAX_LINES,
+  staffOf,
+  text,
+  UNDO_MINUTES,
+  USE,
+  USED,
+} from "./host.ts";
+import { holdersOf, minimumsOf, movingOf } from "./transfers.ts";
 
-/** The most parts one stocktake counts: the host moves that many lines in one batch. */
-export const STOCKTAKE_MAX_LINES = 500;
-/** How long after finishing a stocktake its finish can be undone (U20). */
-export const UNDO_MINUTES = 10;
-/** How long after using a part it can be put back with Undo (U20). */
-export const PUT_BACK_MINUTES = 10;
-
-interface HostRecord {
-  id: string;
-  title: string | null;
-  values: Record<string, unknown>;
-}
-interface Page {
-  items: HostRecord[];
-  nextCursor?: string | null;
-}
-type Filter = Record<string, unknown>;
-
-const text = (value: unknown): string | null =>
-  value === null || value === undefined || value === "" ? null : String(value);
-const num = (value: unknown): number => (value === null || value === undefined ? 0 : Number(value));
-/** A relation's or a user field's value as an id (either may be read as `{ id }`). */
-function idOf(value: unknown): string | null {
-  if (typeof value === "string") return value || null;
-  if (value && typeof value === "object" && "id" in value)
-    return text((value as { id: unknown }).id);
-  return null;
-}
-const id = z.string().min(1).max(64);
-const instant = z.string().datetime({ offset: true });
-const codeOf = (error: unknown) =>
-  error instanceof OpsCallError ? error.code : (error as { code?: string })?.code;
-const refuse = (rule: string, message: string, extra: Record<string, unknown> = {}) =>
-  new OpsCallError("conflict", message, { rule, ...extra });
-
-function staffOf(ctx: ExtensionContext) {
-  if (ctx.caller?.kind !== "staff") {
-    throw new OpsCallError("forbidden", "Only a staff member uses this tool");
-  }
-  return ctx.caller;
-}
-
-const get = (ctx: ExtensionContext, object: string, recordId: string) =>
-  ctx.ops.call<HostRecord>("record.get", { object, id: recordId });
-
-/** Every record of `object` matching `filter`, up to `max`. */
-async function all(
-  ctx: ExtensionContext,
-  object: string,
-  filter: Filter,
-  max = 1000,
-  sort?: { field: string; direction: "asc" | "desc" },
-) {
-  const found: HostRecord[] = [];
-  let cursor: string | null | undefined;
-  do {
-    const page = await ctx.ops.call<Page>("record.list", {
-      object,
-      filter,
-      limit: 100,
-      ...(sort ? { sort } : {}),
-      ...(cursor ? { cursor } : {}),
-    });
-    found.push(...page.items);
-    cursor = page.nextCursor;
-  } while (cursor && found.length < max);
-  return found.slice(0, max);
-}
-
-/** Records of `object` by id. */
-async function byIds(ctx: ExtensionContext, object: string, ids: readonly string[]) {
-  const found = new Map<string, HostRecord>();
-  const unique = [...new Set(ids)];
-  for (let i = 0; i < unique.length; i += 100) {
-    const page = await ctx.ops.call<Page>("record.list", {
-      object,
-      filter: { field: "id", op: "in", value: unique.slice(i, i + 100) },
-      limit: 100,
-    });
-    for (const r of page.items) found.set(r.id, r);
-  }
-  return found;
-}
-
-interface Levels {
-  items: { id: string; onHand: number }[];
-  nextCursor: string | null;
-}
-
-/** What `place` holds of each part (of `ids`, or of every part it holds any of), by part id. */
-async function levelsAt(ctx: ExtensionContext, place: string, ids?: readonly string[]) {
-  const held = new Map<string, number>();
-  if (ids) {
-    const unique = [...new Set(ids)];
-    for (let i = 0; i < unique.length; i += 500) {
-      const page = await ctx.ops.call<Levels>("stock.levels", {
-        object: PART,
-        place,
-        ids: unique.slice(i, i + 500),
-        limit: 500,
-      });
-      for (const row of page.items) held.set(row.id, row.onHand);
-    }
-    return held;
-  }
-  let after: string | null = null;
-  do {
-    const page: Levels = await ctx.ops.call<Levels>("stock.levels", {
-      object: PART,
-      place,
-      limit: 500,
-      ...(after ? { after } : {}),
-    });
-    for (const row of page.items) held.set(row.id, row.onHand);
-    after = page.nextCursor;
-  } while (after && held.size < 5000);
-  return held;
-}
+export {
+  COUNT,
+  HOLDER,
+  LINE,
+  PART,
+  PLACE,
+  PUT_BACK_MINUTES,
+  PUTBACK,
+  STOCKTAKE,
+  STOCKTAKE_MAX_LINES,
+  UNDO_MINUTES,
+  USE,
+  USED,
+} from "./host.ts";
 
 interface Movements {
   items: { id: string; quantity: number; at: string }[];
@@ -536,11 +453,18 @@ export const STOCK_LIST_PLACES = 200;
 export const stockList = defineTool({
   description:
     "Every part in use with how many each stock place holds and the total, by name: the " +
-    "business's stock at a glance. With search, the parts whose name contains it. The numbers " +
-    "are the host's, from the stock ledger. Read-only.",
+    "business's stock at a glance. With each part, the minimum each place should hold of it " +
+    "and what transfers not ended are moving to and from each place. With search, the parts " +
+    "whose name contains it. The numbers held are the host's, from the stock ledger. Read-only.",
   input: z.object({ search: z.string().trim().min(2).max(80).optional() }),
   output: z.object({
-    places: z.array(z.object({ id: z.string(), name: z.string().nullable() })),
+    places: z.array(
+      z.object({
+        id: z.string(),
+        name: z.string().nullable(),
+        holders: z.array(z.string()).describe("The staff accounts that hold the place"),
+      }),
+    ),
     parts: z.array(
       z.object({
         partId: z.string(),
@@ -551,6 +475,18 @@ export const stockList = defineTool({
         at: z
           .array(z.object({ placeId: z.string(), onHand: z.number() }))
           .describe("Each place that holds any, in the order of places"),
+        minimums: z
+          .array(z.object({ placeId: z.string(), minimum: z.number() }))
+          .describe("Each place with a minimum for it: the fewest the place should hold"),
+        moving: z
+          .array(
+            z.object({
+              placeId: z.string(),
+              in: z.number().describe("Asked for or sent to the place and not received yet"),
+              out: z.number().describe("Asked to leave the place and not sent yet"),
+            }),
+          )
+          .describe("Each place a transfer not ended moves it to or from"),
       }),
     ),
     truncated: z.boolean().describe("There are more parts than one call answers: search"),
@@ -577,9 +513,17 @@ export const stockList = defineTool({
       .slice(0, STOCK_LIST_PLACES)
       .map((p) => ({ id: p.id, name: text(p.values.name) }))
       .sort(byName);
-    const levels = await Promise.all(sorted.map((place) => levelsAt(ctx, place.id)));
+    const [levels, minimums, moving, holding] = await Promise.all([
+      Promise.all(sorted.map((place) => levelsAt(ctx, place.id))),
+      minimumsOf(ctx),
+      movingOf(ctx),
+      holdersOf(
+        ctx,
+        sorted.map((place) => place.id),
+      ),
+    ]);
     return {
-      places: sorted,
+      places: sorted.map((place) => ({ ...place, holders: holding.get(place.id) ?? [] })),
       parts: found
         .slice(0, STOCK_LIST_MAX)
         .map((part) => {
@@ -594,6 +538,14 @@ export const stockList = defineTool({
             unit: text(part.values.unit),
             total: at.reduce((sum, row) => sum + row.onHand, 0),
             at,
+            minimums: sorted.flatMap((place) => {
+              const minimum = minimums.get(part.id)?.get(place.id);
+              return minimum ? [{ placeId: place.id, minimum }] : [];
+            }),
+            moving: sorted.flatMap((place) => {
+              const row = moving.get(part.id)?.get(place.id);
+              return row && (row.in || row.out) ? [{ placeId: place.id, ...row }] : [];
+            }),
           };
         })
         .sort(byName),

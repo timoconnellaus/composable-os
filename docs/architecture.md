@@ -3833,7 +3833,8 @@ started with nothing on hand.
 When the record enters `when` (a state nothing leaves), the transition engine (`records/lifecycle.ts`)
 writes a movement of its `quantity` on the record `on` points to, in the move's batch, for every
 actor: a receipt `received` adds (`received`, with its unit cost), a write-off removes
-(`written_off` or `used`), a count line sets on hand to the number counted (`counted`, the
+(`written_off` or `used`), a transfer between places removes where it leaves and adds where it
+arrives (`moved_out`, `moved_in`, ADR 1890), a count line sets on hand to the number counted (`counted`, the
 difference from on hand worked out as the batch commits). With `through`, the state is another
 record's (a count's `applied`) and all its live lines move at once. Three statements whatever the
 number of lines (up to 500), the lines as one JSON parameter; too few on hand, or a count below what
@@ -3974,8 +3975,8 @@ subscribe blocks (web; issue #292) show the step inline when the host refuses "P
 "Join" or "Subscribe" with what is due; a visitor reads the words through
 `agreement.guestVersions` (open to the public: only the versions in effect a guest is asked) and their
 acceptances travel in the buying call.
-A **child's ask** (migration 2060, `agreements/ask.ts`, `operations/agreement-ask.ts`,
-[ADR 1890](adr/1890-a-child-asks-a-parent-to-agree.md)): `core_agreement_ask` holds one open ask for
+A **child's ask** (migration 2080, `agreements/ask.ts`, `operations/agreement-ask.ts`,
+[ADR 1900](adr/1900-a-child-asks-a-parent-to-agree.md)): `core_agreement_ask` holds one open ask for
 each minor and `core_agreement_ask_mail` its emails, sent after the commit and by the minute cron
 through the agreements queue; `settleAgreementAsks` closes an ask when nothing it named is due and
 tells the child. A version's tick label and questions may have words for a parent

@@ -235,30 +235,30 @@ core_agreement_answer	acceptance_id	TEXT	text	kysely-text
 core_agreement_answer	answers	TEXT	jsonb	judgment	written as JSON.stringify(answers) (agreements/accept.ts)
 core_agreement_answer	any_yes	INTEGER	boolean	check-boolean	
 core_agreement_answer	entered_by	TEXT	text	kysely-text	
-core_agreement_ask	id	-	text	judgment	migration 2060 (ADR 1890): no SQLite column
-core_agreement_ask	person_id	-	text	judgment	migration 2060 (ADR 1890): no SQLite column
-core_agreement_ask	kind	-	text	judgment	migration 2060 (ADR 1890): no SQLite column
-core_agreement_ask	documents	-	jsonb	judgment	migration 2060 (ADR 1890): no SQLite column
-core_agreement_ask	about_object	-	text	judgment	migration 2060 (ADR 1890): no SQLite column
-core_agreement_ask	about_id	-	text	judgment	migration 2060 (ADR 1890): no SQLite column
-core_agreement_ask	asked_at	-	timestamptz	judgment	migration 2060 (ADR 1890): no SQLite column
-core_agreement_ask	again_at	-	timestamptz	judgment	migration 2060 (ADR 1890): no SQLite column
-core_agreement_ask	checked_at	-	timestamptz	judgment	migration 2060 (ADR 1890): no SQLite column
-core_agreement_ask	done_at	-	timestamptz	judgment	migration 2060 (ADR 1890): no SQLite column
-core_agreement_ask_mail	id	-	text	judgment	migration 2060 (ADR 1890): no SQLite column
-core_agreement_ask_mail	ask_id	-	text	judgment	migration 2060 (ADR 1890): no SQLite column
-core_agreement_ask_mail	what	-	text	judgment	migration 2060 (ADR 1890): no SQLite column
-core_agreement_ask_mail	person_id	-	text	judgment	migration 2060 (ADR 1890): no SQLite column
-core_agreement_ask_mail	to_address	-	text	judgment	migration 2060 (ADR 1890): no SQLite column
-core_agreement_ask_mail	state	-	text	judgment	migration 2060 (ADR 1890): no SQLite column
-core_agreement_ask_mail	send_key	-	text	judgment	migration 2060 (ADR 1890): no SQLite column
-core_agreement_ask_mail	attempts	-	bigint	judgment	migration 2060 (ADR 1890): no SQLite column
-core_agreement_ask_mail	next_at	-	timestamptz	judgment	migration 2060 (ADR 1890): no SQLite column
-core_agreement_ask_mail	claimed_at	-	timestamptz	judgment	migration 2060 (ADR 1890): no SQLite column
-core_agreement_ask_mail	sent_at	-	timestamptz	judgment	migration 2060 (ADR 1890): no SQLite column
-core_agreement_ask_mail	pending_action_id	-	text	judgment	migration 2060 (ADR 1890): no SQLite column
-core_agreement_ask_mail	error	-	text	judgment	migration 2060 (ADR 1890): no SQLite column
-core_agreement_ask_mail	created_at	-	timestamptz	judgment	migration 2060 (ADR 1890): no SQLite column
+core_agreement_ask	id	-	text	judgment	migration 2080 (ADR 1900): no SQLite column
+core_agreement_ask	person_id	-	text	judgment	migration 2080 (ADR 1900): no SQLite column
+core_agreement_ask	kind	-	text	judgment	migration 2080 (ADR 1900): no SQLite column
+core_agreement_ask	documents	-	jsonb	judgment	migration 2080 (ADR 1900): no SQLite column
+core_agreement_ask	about_object	-	text	judgment	migration 2080 (ADR 1900): no SQLite column
+core_agreement_ask	about_id	-	text	judgment	migration 2080 (ADR 1900): no SQLite column
+core_agreement_ask	asked_at	-	timestamptz	judgment	migration 2080 (ADR 1900): no SQLite column
+core_agreement_ask	again_at	-	timestamptz	judgment	migration 2080 (ADR 1900): no SQLite column
+core_agreement_ask	checked_at	-	timestamptz	judgment	migration 2080 (ADR 1900): no SQLite column
+core_agreement_ask	done_at	-	timestamptz	judgment	migration 2080 (ADR 1900): no SQLite column
+core_agreement_ask_mail	id	-	text	judgment	migration 2080 (ADR 1900): no SQLite column
+core_agreement_ask_mail	ask_id	-	text	judgment	migration 2080 (ADR 1900): no SQLite column
+core_agreement_ask_mail	what	-	text	judgment	migration 2080 (ADR 1900): no SQLite column
+core_agreement_ask_mail	person_id	-	text	judgment	migration 2080 (ADR 1900): no SQLite column
+core_agreement_ask_mail	to_address	-	text	judgment	migration 2080 (ADR 1900): no SQLite column
+core_agreement_ask_mail	state	-	text	judgment	migration 2080 (ADR 1900): no SQLite column
+core_agreement_ask_mail	send_key	-	text	judgment	migration 2080 (ADR 1900): no SQLite column
+core_agreement_ask_mail	attempts	-	bigint	judgment	migration 2080 (ADR 1900): no SQLite column
+core_agreement_ask_mail	next_at	-	timestamptz	judgment	migration 2080 (ADR 1900): no SQLite column
+core_agreement_ask_mail	claimed_at	-	timestamptz	judgment	migration 2080 (ADR 1900): no SQLite column
+core_agreement_ask_mail	sent_at	-	timestamptz	judgment	migration 2080 (ADR 1900): no SQLite column
+core_agreement_ask_mail	pending_action_id	-	text	judgment	migration 2080 (ADR 1900): no SQLite column
+core_agreement_ask_mail	error	-	text	judgment	migration 2080 (ADR 1900): no SQLite column
+core_agreement_ask_mail	created_at	-	timestamptz	judgment	migration 2080 (ADR 1900): no SQLite column
 core_agreement_copy	acceptance_id	TEXT	text	kysely-text	
 core_agreement_copy	to_address	TEXT	text	kysely-text	
 core_agreement_copy	state	TEXT	text	kysely-text	
@@ -321,14 +321,14 @@ core_agreement_document	created_at	TEXT	timestamptz	name-instant
 core_agreement_document	created_by	TEXT	text	kysely-text	
 core_agreement_document	retired_at	TEXT	timestamptz	name-instant	
 core_agreement_document	retired_by	TEXT	text	kysely-text	
-core_agreement_document	draft_child_tick_label	-	text	judgment	migration 2060 (ADR 1890): no SQLite column
+core_agreement_document	draft_child_tick_label	-	text	judgment	migration 2080 (ADR 1900): no SQLite column
 core_agreement_hold	acceptance_id	TEXT	text	kysely-text	
 core_agreement_hold	held_by	TEXT	text	kysely-text	
 core_agreement_hold	held_at	TEXT	timestamptz	name-instant	
 core_agreement_minor	person_id	TEXT	text	kysely-text	
 core_agreement_minor	set_by	TEXT	text	kysely-text	
 core_agreement_minor	set_at	TEXT	timestamptz	name-instant	
-core_agreement_minor_form	acceptance_id	-	text	judgment	migration 2060 (ADR 1890): no SQLite column
+core_agreement_minor_form	acceptance_id	-	text	judgment	migration 2080 (ADR 1900): no SQLite column
 core_agreement_point	document_id	TEXT	text	kysely-text	
 core_agreement_point	point	TEXT	text	kysely-text	
 core_agreement_point	attached_at	TEXT	timestamptz	name-instant	
@@ -354,7 +354,7 @@ core_agreement_version	published_at	TEXT	timestamptz	name-instant
 core_agreement_version	published_by	TEXT	text	kysely-text	
 core_agreement_version	draft_rev	INTEGER	bigint	kysely-number	
 core_agreement_version	hash	TEXT	text	judgment	a SHA-256 in hex (its check says 64 characters); core_agreement_acceptance_new compares it with shown_hash, which is text
-core_agreement_version	child_tick_label	-	text	judgment	migration 2060 (ADR 1890): no SQLite column
+core_agreement_version	child_tick_label	-	text	judgment	migration 2080 (ADR 1900): no SQLite column
 core_ai_cache_estimate	provider	TEXT	text	kysely-text	
 core_ai_cache_estimate	model	TEXT	text	kysely-text	
 core_ai_cache_estimate	state	TEXT	jsonb	check-json	

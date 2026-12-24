@@ -1,4 +1,4 @@
--- Stage 44 (ADR 1890, 2026-12-24): a person under 18 asks their parent or guardian to agree.
+-- Stage 44 (ADR 1900, 2026-12-24): a person under 18 asks their parent or guardian to agree.
 --
 -- 1. A document's words for a parent. A question ("Do you have an injury?") and the line ticked
 --    ("I have read the waiver") speak to the person who does the activity. A guardian answering

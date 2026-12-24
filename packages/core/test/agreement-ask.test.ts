@@ -1,4 +1,4 @@
-// A child asks a parent or guardian to agree (stage 44, ADR 1890): who may ask and who is asked,
+// A child asks a parent or guardian to agree (stage 44, ADR 1900): who may ask and who is asked,
 // one email however often it is pressed, the child told once, the words a guardian reads, and who
 // may read the answers a guardian gave.
 import type { AgreementPdf } from "@composable-os/pdf";

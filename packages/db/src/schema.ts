@@ -1464,7 +1464,9 @@ export type StockMovementKind =
   | "written_off"
   | "counted"
   | "adjusted"
-  | "used";
+  | "used"
+  | "moved_out"
+  | "moved_in";
 
 /**
  * Migration 0650 (ADR 0540): a family link. While live (`ended_at` null) the guardian, signed in
@@ -2116,7 +2118,7 @@ export interface CoreScreenPairLockTable {
 }
 
 /**
- * Migration 2060 (stage 44, ADR 1890): one time a person under 18 asked their parents or guardians
+ * Migration 2080 (stage 44, ADR 1900): one time a person under 18 asked their parents or guardians
  * to agree (`guardian`), or asked staff to link one (`gym`). At most one of each kind is open.
  */
 export interface CoreAgreementAskTable {
@@ -2135,12 +2137,12 @@ export interface CoreAgreementAskTable {
   done_at: string | null;
 }
 
-/** Migration 2060 (ADR 0643 as amended): a paper form recorded for a minor. */
+/** Migration 2080 (ADR 0643 as amended): a paper form recorded for a minor. */
 export interface CoreAgreementMinorFormTable {
   acceptance_id: string;
 }
 
-/** Migration 2060 (ADR 1890): one email of an ask, to a guardian (`ask`) or the asker (`told`). */
+/** Migration 2080 (ADR 1900): one email of an ask, to a guardian (`ask`) or the asker (`told`). */
 export interface CoreAgreementAskMailTable {
   id: string;
   ask_id: string;

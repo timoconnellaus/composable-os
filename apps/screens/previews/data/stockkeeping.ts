@@ -125,16 +125,27 @@ export const stocktake: Out<"x.stockkeeping.stocktake"> = {
   undoUntil: null,
 };
 
+/** The staff by name, as the host's `user.list` answers them. Every name is made up. */
+export const staff = {
+  items: [
+    { id: "usr_sam", name: "Sam Okafor" },
+    { id: "usr_dale", name: "Dale Nguyen" },
+    { id: "usr_pat", name: "Pat Marsh" },
+  ],
+  nextCursor: null,
+};
+
 const allPlaces = [
-  { id: "rec_van1", name: "Van 1" },
-  { id: "rec_van2", name: "Van 2" },
-  { id: "rec_warehouse", name: "Warehouse" },
+  { id: "rec_van1", name: "Van 1", holders: ["usr_sam"] },
+  { id: "rec_van2", name: "Van 2", holders: ["usr_dale"] },
+  { id: "rec_warehouse", name: "Warehouse", holders: ["usr_pat"] },
 ];
 const part = (
   partId: string,
   name: string,
   numbers: [number, number, number],
   unit: string | null = null,
+  least: [number, number, number] = [0, 0, 0],
 ): Out<"x.stockkeeping.stockList">["parts"][number] => {
   const at = allPlaces.flatMap((place, i) =>
     numbers[i] ? [{ placeId: place.id, onHand: numbers[i] as number }] : [],
@@ -146,6 +157,17 @@ const part = (
     unit,
     total: at.reduce((sum, row) => sum + row.onHand, 0),
     at,
+    minimums: allPlaces.flatMap((place, i) =>
+      least[i] ? [{ placeId: place.id, minimum: least[i] as number }] : [],
+    ),
+    // One transfer is asked for: two traps from the Warehouse to Van 1.
+    moving:
+      partId === "trap"
+        ? [
+            { placeId: "rec_van1", in: 2, out: 0 },
+            { placeId: "rec_warehouse", in: 0, out: 2 },
+          ]
+        : [],
   };
 };
 
@@ -153,12 +175,12 @@ export const stockList: Out<"x.stockkeeping.stockList"> = {
   places: allPlaces,
   parts: [
     part("basin", "Basin mixer, chrome", [1, 1, 4]),
-    part("cartridge", "Ceramic disc cartridge 35 mm", [3, 0, 14]),
+    part("cartridge", "Ceramic disc cartridge 35 mm", [3, 0, 14], null, [2, 2, 8]),
     part("tube15", "Copper tube 15 mm, 3 m", [4, 3, 24], "Lengths"),
     part("hwu", "Electric hot water unit 250 L", [0, 0, 2]),
-    part("hose450", "Flexi hose 450 mm", [5, 1, 8]),
+    part("hose450", "Flexi hose 450 mm", [5, 1, 8], null, [4, 4, 20]),
     part("tape", "PTFE tape", [6, 9, 40], "Rolls"),
-    part("trap", "PVC trap 50 mm", [0, 0, 0]),
+    part("trap", "PVC trap 50 mm", [0, 3, 16], null, [2, 2, 8]),
   ],
   truncated: false,
   morePlaces: false,
@@ -182,4 +204,114 @@ export const myStockAt: Out<"x.stockkeeping.myStockAt"> = {
     ...stocktake.notCounted,
   ],
   nextCursor: null,
+};
+
+const transferLine = (
+  partId: string,
+  name: string,
+  quantity: number,
+  held: [number, number] | null,
+  arrived: number | null = null,
+) => ({
+  partId,
+  name,
+  unit: null,
+  quantity,
+  arrived,
+  atFrom: held ? held[0] : null,
+  atTo: held ? held[1] : null,
+});
+const atVan1 = { id: "rec_van1", name: "Van 1" };
+const atVan2 = { id: "rec_van2", name: "Van 2" };
+const atWarehouse = { id: "rec_warehouse", name: "Warehouse" };
+
+/** One asked for, one sent, and two that ended: one a part short, one cancelled and put back. */
+export const transfers: Out<"x.stockkeeping.transfers"> = {
+  open: [
+    {
+      id: "rec_t4",
+      from: atWarehouse,
+      to: atVan1,
+      state: "asked",
+      parts: 1,
+      items: 2,
+      short: 0,
+      belowMinimum: false,
+      askedByName: "Jo Marsh",
+      askedAt: "2026-03-02T09:02:00.000Z",
+      sentByName: null,
+      sentAt: null,
+      endedByName: null,
+      endedAt: null,
+      sendBy: ["usr_pat"],
+      receiveBy: ["usr_sam"],
+      lines: [transferLine("trap", "PVC trap 50 mm", 2, [16, 0])],
+    },
+    {
+      id: "rec_t3",
+      from: atWarehouse,
+      to: atVan2,
+      state: "sent",
+      parts: 2,
+      items: 5,
+      short: 0,
+      belowMinimum: false,
+      askedByName: "Jo Marsh",
+      askedAt: "2026-03-02T07:50:00.000Z",
+      sentByName: "Pat Marsh",
+      sentAt: "2026-03-02T08:40:00.000Z",
+      endedByName: null,
+      endedAt: null,
+      sendBy: ["usr_pat"],
+      receiveBy: ["usr_dale"],
+      lines: [
+        transferLine("cartridge", "Ceramic disc cartridge 35 mm", 2, [14, 0]),
+        transferLine("hose450", "Flexi hose 450 mm", 3, [8, 1]),
+      ],
+    },
+  ],
+  ended: [
+    {
+      id: "rec_t2",
+      from: atWarehouse,
+      to: atVan1,
+      state: "received",
+      parts: 2,
+      items: 5,
+      short: 1,
+      belowMinimum: false,
+      askedByName: "Jo Marsh",
+      askedAt: "2026-02-27T09:00:00.000Z",
+      sentByName: "Pat Marsh",
+      sentAt: "2026-02-27T13:15:00.000Z",
+      endedByName: "Sam Okafor",
+      endedAt: "2026-02-27T14:05:00.000Z",
+      sendBy: ["usr_pat"],
+      receiveBy: ["usr_sam"],
+      lines: [
+        transferLine("hose300", "Flexi hose 300 mm", 3, null, 2),
+        transferLine("tape", "PTFE tape", 2, null, 2),
+      ],
+    },
+    {
+      id: "rec_t1",
+      from: atVan2,
+      to: atVan1,
+      state: "returned",
+      parts: 1,
+      items: 1,
+      short: 0,
+      belowMinimum: false,
+      askedByName: "Sam Okafor",
+      askedAt: "2026-02-26T07:50:00.000Z",
+      sentByName: "Dale Nguyen",
+      sentAt: "2026-02-26T08:10:00.000Z",
+      endedByName: "Jo Marsh",
+      endedAt: "2026-02-26T08:30:00.000Z",
+      sendBy: ["usr_dale"],
+      receiveBy: ["usr_sam"],
+      lines: [transferLine("basin", "Basin mixer, chrome", 1, null, 1)],
+    },
+  ],
+  truncated: false,
 };

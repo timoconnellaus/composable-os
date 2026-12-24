@@ -4,7 +4,7 @@ title: Agreements
 summary: Documents a person agrees to or signs (terms, a waiver, health questions, a parent's consent), kept word for word for good, and enforced so nobody pays or books without what is due.
 stage: 44
 spec: docs/stages/44-agreements.md
-adrs: [0402, 0404, 0571, 0600, 0640, 0641, 0642, 0643, 0644, 0645, 0646, 0647, 0648, 0649, 0753, 0780, 1890]
+adrs: [0402, 0404, 0571, 0600, 0640, 0641, 0642, 0643, 0644, 0645, 0646, 0647, 0648, 0649, 0753, 0780, 1900]
 operations: [agreement., me.agreements., desk., handover., subscription.coolOff]
 blocks: [web-agree, native-agree, web-agreements-due, native-agreements-due, web-my-agreements, native-my-agreements]
 behaviours: [agreements, healthNotes]

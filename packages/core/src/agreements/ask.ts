@@ -1,4 +1,4 @@
-// A child asks a parent or guardian to agree (stage 44, ADR 1890), and the emails it sends.
+// A child asks a parent or guardian to agree (stage 44, ADR 1900), and the emails it sends.
 //
 // - The ask (`core_agreement_ask`): a minor's own request, made signed in, naming the documents
 //   that stopped them. One is open at a time for a person. The host works out who is asked: every

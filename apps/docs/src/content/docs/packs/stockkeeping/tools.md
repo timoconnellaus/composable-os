@@ -37,7 +37,7 @@ No fields.
 
 ### stockList
 
-Every part in use with how many each stock place holds and the total, by name: the business's stock at a glance. With search, the parts whose name contains it. The numbers are the host's, from the stock ledger. Read-only.
+Every part in use with how many each stock place holds and the total, by name: the business's stock at a glance. With each part, the minimum each place should hold of it and what transfers not ended are moving to and from each place. With search, the parts whose name contains it. The numbers held are the host's, from the stock ledger. Read-only.
 
 |  |  |
 | --- | --- |
@@ -58,6 +58,7 @@ Every part in use with how many each stock place holds and the total, by name: t
 | `places` | array of object | yes |   |   |
 | `places[].id` | string | yes |   |   |
 | `places[].name` | string or null | yes |   |   |
+| `places[].holders` | array of string | yes |   | The staff accounts that hold the place |
 | `parts` | array of object | yes |   |   |
 | `parts[].partId` | string | yes |   |   |
 | `parts[].name` | string or null | yes |   |   |
@@ -67,6 +68,13 @@ Every part in use with how many each stock place holds and the total, by name: t
 | `parts[].at` | array of object | yes |   | Each place that holds any, in the order of places |
 | `parts[].at[].placeId` | string | yes |   |   |
 | `parts[].at[].onHand` | number | yes |   |   |
+| `parts[].minimums` | array of object | yes |   | Each place with a minimum for it: the fewest the place should hold |
+| `parts[].minimums[].placeId` | string | yes |   |   |
+| `parts[].minimums[].minimum` | number | yes |   |   |
+| `parts[].moving` | array of object | yes |   | Each place a transfer not ended moves it to or from |
+| `parts[].moving[].placeId` | string | yes |   |   |
+| `parts[].moving[].in` | number | yes |   | Asked for or sent to the place and not received yet |
+| `parts[].moving[].out` | number | yes |   | Asked to leave the place and not sent yet |
 | `truncated` | boolean | yes |   | There are more parts than one call answers: search |
 | `morePlaces` | boolean | yes |   | There are more places than one call answers for: the totals leave them out |
 
@@ -570,6 +578,320 @@ Puts back a part you took off your place by mistake, within 10 minutes of using 
 | --- | --- | --- | --- | --- |
 | `putBackId` | string | yes |   |   |
 | `onHand` | number | yes |   | What the place has of the part now |
+
+### setMinimum
+
+Sets the fewest of one part one stock place should hold. A place holding fewer shows in the stock list as below minimum, and a transfer that would leave it below is refused unless it is asked for anyway. 0 clears it. Moves no stock.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff` |
+| Permission | `stockkeeping:count` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `placeId` | string | yes | min length 1, max length 64 |   |
+| `partId` | string | yes | min length 1, max length 64 |   |
+| `minimum` | integer | yes | ≥ 0, ≤ 1000000 | Whole units; 0: no minimum |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `placeId` | string | yes |   |   |
+| `partId` | string | yes |   |   |
+| `minimum` | number | yes |   |   |
+
+### transfers
+
+The transfers of parts between stock places: those not ended (asked for and not sent, or sent and not received), newest first, each with its parts and what both places hold now; and the last ones that ended (received, or put back after being sent). Who is to send and receive each are the staff accounts that hold its places. Read-only.
+
+|  |  |
+| --- | --- |
+| Risk | `read` |
+| Audiences | `staff` |
+| Permission | `stockkeeping:count` |
+
+#### Input
+
+No fields.
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `open` | array of object | yes |   |   |
+| `open[].id` | string | yes |   |   |
+| `open[].from` | object | yes |   |   |
+| `open[].from.id` | string | yes |   |   |
+| `open[].from.name` | string or null | yes |   |   |
+| `open[].to` | object | yes |   |   |
+| `open[].to.id` | string | yes |   |   |
+| `open[].to.name` | string or null | yes |   |   |
+| `open[].state` | `"asked"`, `"sent"`, `"received"`, `"returned"`, `"cancelled"` | yes |   | asked: nothing has moved. sent: off the place it left, on its way. received: added where it went. returned: cancelled after it was sent, and put back where it came from. cancelled: cancelled before it was sent |
+| `open[].parts` | number | yes |   |   |
+| `open[].items` | number | yes |   |   |
+| `open[].short` | number | yes |   | Items sent that did not arrive |
+| `open[].belowMinimum` | boolean | yes |   | Asked for knowing it leaves the place below a minimum |
+| `open[].askedByName` | string or null | yes |   |   |
+| `open[].askedAt` | string or null | yes |   |   |
+| `open[].sentByName` | string or null | yes |   |   |
+| `open[].sentAt` | string or null | yes |   |   |
+| `open[].endedByName` | string or null | yes |   | Who received it, put it back or cancelled it |
+| `open[].endedAt` | string or null | yes |   |   |
+| `open[].sendBy` | array of string | yes |   | The staff accounts that hold the place it leaves |
+| `open[].receiveBy` | array of string | yes |   | The staff accounts that hold the place it goes to |
+| `open[].lines` | array of object | yes |   |   |
+| `open[].lines[].partId` | string | yes |   |   |
+| `open[].lines[].name` | string or null | yes |   |   |
+| `open[].lines[].unit` | string or null | yes |   |   |
+| `open[].lines[].quantity` | number | yes |   | How many were asked for |
+| `open[].lines[].arrived` | number or null | yes |   | How many arrived, once it has ended |
+| `open[].lines[].atFrom` | number or null | yes |   | What the place it leaves holds now; open ones only |
+| `open[].lines[].atTo` | number or null | yes |   | What the place it goes to holds now; open ones only |
+| `ended` | array of object | yes |   |   |
+| `ended[].id` | string | yes |   |   |
+| `ended[].from` | object | yes |   |   |
+| `ended[].from.id` | string | yes |   |   |
+| `ended[].from.name` | string or null | yes |   |   |
+| `ended[].to` | object | yes |   |   |
+| `ended[].to.id` | string | yes |   |   |
+| `ended[].to.name` | string or null | yes |   |   |
+| `ended[].state` | `"asked"`, `"sent"`, `"received"`, `"returned"`, `"cancelled"` | yes |   | asked: nothing has moved. sent: off the place it left, on its way. received: added where it went. returned: cancelled after it was sent, and put back where it came from. cancelled: cancelled before it was sent |
+| `ended[].parts` | number | yes |   |   |
+| `ended[].items` | number | yes |   |   |
+| `ended[].short` | number | yes |   | Items sent that did not arrive |
+| `ended[].belowMinimum` | boolean | yes |   | Asked for knowing it leaves the place below a minimum |
+| `ended[].askedByName` | string or null | yes |   |   |
+| `ended[].askedAt` | string or null | yes |   |   |
+| `ended[].sentByName` | string or null | yes |   |   |
+| `ended[].sentAt` | string or null | yes |   |   |
+| `ended[].endedByName` | string or null | yes |   | Who received it, put it back or cancelled it |
+| `ended[].endedAt` | string or null | yes |   |   |
+| `ended[].sendBy` | array of string | yes |   | The staff accounts that hold the place it leaves |
+| `ended[].receiveBy` | array of string | yes |   | The staff accounts that hold the place it goes to |
+| `ended[].lines` | array of object | yes |   |   |
+| `ended[].lines[].partId` | string | yes |   |   |
+| `ended[].lines[].name` | string or null | yes |   |   |
+| `ended[].lines[].unit` | string or null | yes |   |   |
+| `ended[].lines[].quantity` | number | yes |   | How many were asked for |
+| `ended[].lines[].arrived` | number or null | yes |   | How many arrived, once it has ended |
+| `ended[].lines[].atFrom` | number or null | yes |   | What the place it leaves holds now; open ones only |
+| `ended[].lines[].atTo` | number or null | yes |   | What the place it goes to holds now; open ones only |
+| `truncated` | boolean | yes |   | There are more open transfers than one call answers |
+
+### askTransfer
+
+Asks for parts to be moved from one stock place to another. Moves no stock: the parts come off the place they leave when the transfer is sent (sendTransfer) and are added where they go when it is received (receiveTransfer). Refused for more of a part than the place has to give, counting what is already asked to leave it (`not_enough`). Refused when it leaves that place below a part's minimum (`below_minimum`), unless anyway is true. Safe to send twice (requestId): the transfer already made is answered. cancelTransfer takes it back.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff` |
+| Permission | `stockkeeping:count` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `fromId` | string | yes | min length 1, max length 64 | The place the parts leave |
+| `toId` | string | yes | min length 1, max length 64 | The place they go to |
+| `lines` | array of object | yes | at least 1, at most 50 | Each part once |
+| `lines[].partId` | string | yes | min length 1, max length 64 |   |
+| `lines[].quantity` | integer | yes | ≥ 1, ≤ 100000 | Whole units, one or more |
+| `anyway` | boolean |   |   | Ask for it although it leaves the place it comes from below a minimum |
+| `requestId` | string | yes | min length 8, max length 64 | A key made once where it was pressed: sent again, nothing changes |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string | yes |   |   |
+| `from` | object | yes |   |   |
+| `from.id` | string | yes |   |   |
+| `from.name` | string or null | yes |   |   |
+| `to` | object | yes |   |   |
+| `to.id` | string | yes |   |   |
+| `to.name` | string or null | yes |   |   |
+| `state` | `"asked"`, `"sent"`, `"received"`, `"returned"`, `"cancelled"` | yes |   | asked: nothing has moved. sent: off the place it left, on its way. received: added where it went. returned: cancelled after it was sent, and put back where it came from. cancelled: cancelled before it was sent |
+| `parts` | number | yes |   |   |
+| `items` | number | yes |   |   |
+| `short` | number | yes |   | Items sent that did not arrive |
+| `belowMinimum` | boolean | yes |   | Asked for knowing it leaves the place below a minimum |
+| `askedByName` | string or null | yes |   |   |
+| `askedAt` | string or null | yes |   |   |
+| `sentByName` | string or null | yes |   |   |
+| `sentAt` | string or null | yes |   |   |
+| `endedByName` | string or null | yes |   | Who received it, put it back or cancelled it |
+| `endedAt` | string or null | yes |   |   |
+| `sendBy` | array of string | yes |   | The staff accounts that hold the place it leaves |
+| `receiveBy` | array of string | yes |   | The staff accounts that hold the place it goes to |
+| `lines` | array of object | yes |   |   |
+| `lines[].partId` | string | yes |   |   |
+| `lines[].name` | string or null | yes |   |   |
+| `lines[].unit` | string or null | yes |   |   |
+| `lines[].quantity` | number | yes |   | How many were asked for |
+| `lines[].arrived` | number or null | yes |   | How many arrived, once it has ended |
+| `lines[].atFrom` | number or null | yes |   | What the place it leaves holds now; open ones only |
+| `lines[].atTo` | number or null | yes |   | What the place it goes to holds now; open ones only |
+
+### sendTransfer
+
+Marks a transfer sent: its parts come off the place they leave, one ledger row for each, and they are on their way until the transfer is received. Refused when the place no longer has them all (`not_enough`). Refused when sending now leaves that place below a part's minimum (`below_minimum`: the stock moved since it was asked for), unless it was asked for anyway or anyway is true here. Sent again, nothing changes. A person's act: an assistant's call waits for one.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff` |
+| Permission | `stockkeeping:count` |
+| Approval | a person approves anyone else's call (`personApproves`) |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `transferId` | string | yes | min length 1, max length 64 |   |
+| `anyway` | boolean |   |   | Send it although it now leaves the place it comes from below a minimum |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string | yes |   |   |
+| `from` | object | yes |   |   |
+| `from.id` | string | yes |   |   |
+| `from.name` | string or null | yes |   |   |
+| `to` | object | yes |   |   |
+| `to.id` | string | yes |   |   |
+| `to.name` | string or null | yes |   |   |
+| `state` | `"asked"`, `"sent"`, `"received"`, `"returned"`, `"cancelled"` | yes |   | asked: nothing has moved. sent: off the place it left, on its way. received: added where it went. returned: cancelled after it was sent, and put back where it came from. cancelled: cancelled before it was sent |
+| `parts` | number | yes |   |   |
+| `items` | number | yes |   |   |
+| `short` | number | yes |   | Items sent that did not arrive |
+| `belowMinimum` | boolean | yes |   | Asked for knowing it leaves the place below a minimum |
+| `askedByName` | string or null | yes |   |   |
+| `askedAt` | string or null | yes |   |   |
+| `sentByName` | string or null | yes |   |   |
+| `sentAt` | string or null | yes |   |   |
+| `endedByName` | string or null | yes |   | Who received it, put it back or cancelled it |
+| `endedAt` | string or null | yes |   |   |
+| `sendBy` | array of string | yes |   | The staff accounts that hold the place it leaves |
+| `receiveBy` | array of string | yes |   | The staff accounts that hold the place it goes to |
+| `lines` | array of object | yes |   |   |
+| `lines[].partId` | string | yes |   |   |
+| `lines[].name` | string or null | yes |   |   |
+| `lines[].unit` | string or null | yes |   |   |
+| `lines[].quantity` | number | yes |   | How many were asked for |
+| `lines[].arrived` | number or null | yes |   | How many arrived, once it has ended |
+| `lines[].atFrom` | number or null | yes |   | What the place it leaves holds now; open ones only |
+| `lines[].atTo` | number or null | yes |   | What the place it goes to holds now; open ones only |
+
+### receiveTransfer
+
+Receives a sent transfer: what arrived is added to the place it was going to, one ledger row for each part. Without arrived, everything sent arrived; with it, name the parts that came short and how many of each did arrive (0 for none), and the rest stay as sent. What did not arrive is in neither place: correct the stock where it turns up. Refused for a transfer not sent yet, and for one cancelled and put back. Received again, nothing changes. A person's act: an assistant's call waits for one.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff` |
+| Permission | `stockkeeping:count` |
+| Approval | a person approves anyone else's call (`personApproves`) |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `transferId` | string | yes | min length 1, max length 64 |   |
+| `arrived` | array of object |   | at most 50 | Only the parts that came short, with how many of each arrived |
+| `arrived[].partId` | string | yes | min length 1, max length 64 |   |
+| `arrived[].quantity` | integer | yes | ≥ 0, ≤ 100000 |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string | yes |   |   |
+| `from` | object | yes |   |   |
+| `from.id` | string | yes |   |   |
+| `from.name` | string or null | yes |   |   |
+| `to` | object | yes |   |   |
+| `to.id` | string | yes |   |   |
+| `to.name` | string or null | yes |   |   |
+| `state` | `"asked"`, `"sent"`, `"received"`, `"returned"`, `"cancelled"` | yes |   | asked: nothing has moved. sent: off the place it left, on its way. received: added where it went. returned: cancelled after it was sent, and put back where it came from. cancelled: cancelled before it was sent |
+| `parts` | number | yes |   |   |
+| `items` | number | yes |   |   |
+| `short` | number | yes |   | Items sent that did not arrive |
+| `belowMinimum` | boolean | yes |   | Asked for knowing it leaves the place below a minimum |
+| `askedByName` | string or null | yes |   |   |
+| `askedAt` | string or null | yes |   |   |
+| `sentByName` | string or null | yes |   |   |
+| `sentAt` | string or null | yes |   |   |
+| `endedByName` | string or null | yes |   | Who received it, put it back or cancelled it |
+| `endedAt` | string or null | yes |   |   |
+| `sendBy` | array of string | yes |   | The staff accounts that hold the place it leaves |
+| `receiveBy` | array of string | yes |   | The staff accounts that hold the place it goes to |
+| `lines` | array of object | yes |   |   |
+| `lines[].partId` | string | yes |   |   |
+| `lines[].name` | string or null | yes |   |   |
+| `lines[].unit` | string or null | yes |   |   |
+| `lines[].quantity` | number | yes |   | How many were asked for |
+| `lines[].arrived` | number or null | yes |   | How many arrived, once it has ended |
+| `lines[].atFrom` | number or null | yes |   | What the place it leaves holds now; open ones only |
+| `lines[].atTo` | number or null | yes |   | What the place it goes to holds now; open ones only |
+
+### cancelTransfer
+
+Takes a transfer back. One asked for and not sent is cancelled: nothing had moved. One already sent is refused (`already_sent`) unless putBack is true, which adds every part back to the place it came from, one ledger row for each: only when the parts really are back there. One already received is refused (`already_received`): return the parts with a transfer the other way. Cancelled again, nothing changes. A person's act: an assistant's call waits for one.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff` |
+| Permission | `stockkeeping:count` |
+| Approval | a person approves anyone else's call (`personApproves`) |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `transferId` | string | yes | min length 1, max length 64 |   |
+| `putBack` | boolean |   |   | For a transfer already sent: put its parts back where they came from |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string | yes |   |   |
+| `from` | object | yes |   |   |
+| `from.id` | string | yes |   |   |
+| `from.name` | string or null | yes |   |   |
+| `to` | object | yes |   |   |
+| `to.id` | string | yes |   |   |
+| `to.name` | string or null | yes |   |   |
+| `state` | `"asked"`, `"sent"`, `"received"`, `"returned"`, `"cancelled"` | yes |   | asked: nothing has moved. sent: off the place it left, on its way. received: added where it went. returned: cancelled after it was sent, and put back where it came from. cancelled: cancelled before it was sent |
+| `parts` | number | yes |   |   |
+| `items` | number | yes |   |   |
+| `short` | number | yes |   | Items sent that did not arrive |
+| `belowMinimum` | boolean | yes |   | Asked for knowing it leaves the place below a minimum |
+| `askedByName` | string or null | yes |   |   |
+| `askedAt` | string or null | yes |   |   |
+| `sentByName` | string or null | yes |   |   |
+| `sentAt` | string or null | yes |   |   |
+| `endedByName` | string or null | yes |   | Who received it, put it back or cancelled it |
+| `endedAt` | string or null | yes |   |   |
+| `sendBy` | array of string | yes |   | The staff accounts that hold the place it leaves |
+| `receiveBy` | array of string | yes |   | The staff accounts that hold the place it goes to |
+| `lines` | array of object | yes |   |   |
+| `lines[].partId` | string | yes |   |   |
+| `lines[].name` | string or null | yes |   |   |
+| `lines[].unit` | string or null | yes |   |   |
+| `lines[].quantity` | number | yes |   | How many were asked for |
+| `lines[].arrived` | number or null | yes |   | How many arrived, once it has ended |
+| `lines[].atFrom` | number or null | yes |   | What the place it leaves holds now; open ones only |
+| `lines[].atTo` | number or null | yes |   | What the place it goes to holds now; open ones only |
 
 ## Automations
 

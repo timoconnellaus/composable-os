@@ -82,6 +82,8 @@ const movementSchema = z.object({
     "counted",
     "adjusted",
     "used",
+    "moved_out",
+    "moved_in",
   ]),
   sourceType: z.string(),
   sourceId: z.string(),
@@ -242,7 +244,8 @@ export const stockMovements = defineOperation({
   name: "stock.movements",
   description:
     "The stock ledger of one record, newest first: every movement with its kind (opening, " +
-    "received, sold, returned, written_off, counted, adjusted, used), signed quantity, place, " +
+    "received, sold, returned, written_off, counted, adjusted, used, moved_out, moved_in), " +
+    "signed quantity, place, " +
     "what made it (an order line, a record or a person), who and when. With place, only that " +
     "place's movements. Movements are never changed or deleted. Staff only.",
   input: z.object({
