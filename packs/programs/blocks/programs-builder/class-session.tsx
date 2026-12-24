@@ -2176,7 +2176,7 @@ function WarmupCard({
                 <div className="flex items-center gap-2">
                   <span className="text-base text-foreground">{name}</span>
                   <Pressable
-                    className="text-base text-muted-foreground tabular-nums hover:underline"
+                    className="flex items-center text-base text-muted-foreground tabular-nums hover:underline max-md:min-h-11 max-md:min-w-11"
                     press={{
                       onClick: () => setOpenSets(openSets === i ? null : i),
                       "aria-expanded": openSets === i,
