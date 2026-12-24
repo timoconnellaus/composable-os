@@ -90,7 +90,7 @@ export function DayByPersonView({
       </>
       <div className="flex flex-col gap-3 md:px-6 md:pt-5 md:pb-8 items-start self-stretch max-md:px-4 max-md:pt-3 max-md:pb-6">
         <ToggleGroup
-          className="self-stretch *:self-stretch w-auto md:hidden"
+          className="-mx-4 -my-1 self-stretch overflow-x-auto px-4 py-1 *:shrink-0 *:self-stretch w-auto md:hidden"
           value={toggleGroupItems.find((item) => item.pressed)?.person ?? ""}
           type="single"
           variant="outline"

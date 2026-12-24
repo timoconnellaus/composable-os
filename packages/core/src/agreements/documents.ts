@@ -6,6 +6,7 @@
 // refused any update or delete by the database; the host only ever inserts one.
 import { type CoreDatabase, jsonColumn } from "@composable-os/db";
 import { AGREEMENT_KINDS, RICH_TEXT_SCHEMA, validateDocument } from "@composable-os/sdk";
+import { CHILD_NAME } from "@composable-os/sdk/display";
 import type { Kysely } from "kysely";
 import { sql } from "kysely";
 import { z } from "zod";
@@ -132,6 +133,19 @@ export const bodySchema = z.unknown().superRefine((value, ctx) => {
   );
 });
 
+/**
+ * Words written for a parent or guardian agreeing for a child: `{name}` is where the child's first
+ * name goes ("Does {name} have an injury that is still healing?").
+ */
+const forChild = (max: number) =>
+  line(max).refine((text) => {
+    const names = text.split(CHILD_NAME).length - 1;
+    return names >= 1 && names <= 3;
+  }, `Write ${CHILD_NAME} where the child's first name goes, at most three times`);
+
+/** The words beside the box when a parent or guardian agrees for a child. */
+export const childTickLabelSchema = forChild(500);
+
 /** A health form's question (stage 44): yes or no, and whether a "yes" asks for a note. */
 export const questionSchema = z.object({
   key: z
@@ -139,6 +153,13 @@ export const questionSchema = z.object({
     .regex(/^[a-z][a-z0-9_]{0,39}$/, "A key is a lowercase word")
     .describe("Stable key of the question within the form"),
   text: line(500),
+  childText: forChild(500)
+    .optional()
+    .describe(
+      "The same question as a parent or guardian answering for a child is asked it, with {name} " +
+        "where the child's first name goes: 'Does {name} have an injury that is still healing?'. " +
+        "Left out: 'About Mia: ' before the question.",
+    ),
   noteOnYes: z.boolean().default(false),
 });
 export const questionsSchema = z
@@ -193,6 +214,8 @@ export interface VersionContent {
   title: string;
   body: unknown;
   tickLabel: string | null;
+  /** The tick's words for a parent or guardian; null, and then not hashed, when there are none. */
+  childTickLabel?: string | null;
   questions: Question[] | null;
   how: string;
   who: string;
@@ -208,6 +231,8 @@ export async function versionHash(content: VersionContent): Promise<string> {
       title: content.title,
       body: content.body ?? null,
       tickLabel: content.tickLabel ?? null,
+      // Left out when there is none, so versions from before it keep their hash.
+      childTickLabel: content.childTickLabel ?? undefined,
       questions: content.questions ?? null,
       how: content.how,
       who: content.who,
@@ -222,6 +247,7 @@ export interface StoredVersion {
   title: string;
   body: string;
   tick_label: string;
+  child_tick_label: string | null;
   questions: string | null;
   how: string;
   who: string;
@@ -250,6 +276,7 @@ export async function versionIntact(v: StoredVersion, kind: string): Promise<boo
       title: v.title,
       body,
       tickLabel: v.tick_label,
+      childTickLabel: v.child_tick_label,
       questions,
       how: v.how,
       who: v.who,

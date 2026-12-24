@@ -103,7 +103,7 @@ function DeskPage() {
             An admin enrols the business's tablet in Settings, Devices, and types the code they are
             given on this device's enrol page.
           </p>
-          <a className="text-primary underline" href="/enrol">
+          <a className="text-primary-ink underline" href="/enrol">
             Enrol this device
           </a>
         </section>

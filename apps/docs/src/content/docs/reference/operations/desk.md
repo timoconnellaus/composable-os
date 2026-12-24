@@ -104,9 +104,11 @@ No fields.
 | `items[].version.title` | string | yes |   |   |
 | `items[].version.body` | any | yes |   |   |
 | `items[].version.tickLabel` | string | yes |   |   |
+| `items[].version.childTickLabel` | string or null | yes |   | The tick label for a parent or guardian agreeing for a child, {name} for the child |
 | `items[].version.questions` | array of object or null | yes |   |   |
 | `items[].version.questions.key` | string | yes |   |   |
 | `items[].version.questions.text` | string | yes |   |   |
+| `items[].version.questions.childText` | string |   |   | As a parent or guardian is asked it, {name} where the child's first name goes |
 | `items[].version.questions.noteOnYes` | boolean | yes |   |   |
 | `items[].version.how` | `"typed"`, `"drawn"` | yes |   |   |
 | `items[].version.effectiveFrom` | string | yes |   |   |

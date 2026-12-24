@@ -51,7 +51,12 @@ export function LibraryCard({
         </div>
       )}
       {kind === "exercise" && (
-        <Button variant="link" size="inline" {...gymProgramsAddPress}>
+        <Button
+          variant="link"
+          size="inline"
+          className="phone:-my-2 phone:-mr-3 phone:h-11 phone:min-w-11 phone:px-3"
+          {...gymProgramsAddPress}
+        >
           {t("gym.programs.add")}
         </Button>
       )}

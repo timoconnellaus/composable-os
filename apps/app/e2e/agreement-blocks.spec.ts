@@ -510,7 +510,7 @@ test("a parent agrees for their child on My agreements, and books the child a cl
     const form = row.getByRole("form", { name: consent.title });
     await expect(form).toContainText("for ");
     await expect(
-      form.getByRole("group", { name: "Your name (as their parent or guardian)" }),
+      form.getByRole("group", { name: `Your name, as ${childName}'s parent or guardian` }),
     ).toBeVisible();
     await agree(form, "Fixture Parent", "Agree");
     await expect(mine.getByRole("status")).toContainText("A copy is on its way to");

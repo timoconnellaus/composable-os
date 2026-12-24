@@ -1600,6 +1600,35 @@ describe("the review of PR #274", () => {
     expect(notices?.n).toBe(readers?.n);
   });
 
+  it("the same answers once it is due again are a new acceptance, not a repeat", async () => {
+    const health = await liveDocument("health", {
+      points: [await newPoint("acr")],
+      askAgainMonths: 12,
+    });
+    const a = await person();
+    const first = (await accept(a, { versionId: health.versionId, answers: yesAnswers })) as {
+      id: string;
+    };
+    const again = (days: number) =>
+      planAcceptance(
+        db.query,
+        {
+          versionId: health.versionId,
+          personId: a,
+          by: "self",
+          channel: "web",
+          typedName: "Fixture",
+          answers: yesAnswers,
+          idempotent: true,
+        },
+        new Date(Date.now() + days * 86_400_000).toISOString(),
+      );
+    expect(await again(300)).toMatchObject({ existing: true, id: first.id });
+    const renewed = await again(400);
+    expect(renewed.existing).toBe(false);
+    expect(renewed.statements.length).toBeGreaterThan(0);
+  });
+
   it("7c: a paper form counts for ask-again from the date on the form", async () => {
     const own = await newPoint("acp");
     const health = await liveDocument("health", { points: [own], askAgainMonths: 1 });

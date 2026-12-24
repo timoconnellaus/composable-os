@@ -5,7 +5,7 @@ import {
 } from "@composable-os/pack-stockkeeping/client";
 import { MyStockScreen } from "../../../packs/stockkeeping/blocks/stockkeeping-native-my-stock/my-stock-screen.tsx";
 import { fakeClient, react } from "../src/fake.ts";
-import { myPlaces, myStockAt, myStocktake } from "./data/stockkeeping.ts";
+import { myPlaces, myStockAt, myStocktake, myTransfers } from "./data/stockkeeping.ts";
 
 const stockkeeping = createStockHooks(
   react,
@@ -13,6 +13,7 @@ const stockkeeping = createStockHooks(
     "x.stockkeeping.myPlaces": myPlaces,
     "x.stockkeeping.myStockAt": myStockAt,
     "x.stockkeeping.myStocktake": myStocktake,
+    "x.stockkeeping.myTransfers": myTransfers,
   }),
 );
 

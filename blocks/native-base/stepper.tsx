@@ -112,7 +112,7 @@ const styles = StyleSheet.create({
   },
   largePress: { width: 64, height: 64, borderRadius: theme.radius * 1.5 },
   off: { opacity: 0.5 },
-  number: { minWidth: 44, alignItems: "center" },
+  number: { minWidth: 44, minHeight: 44, alignItems: "center", justifyContent: "center" },
   largeNumber: { flex: 1 },
   value: {
     fontSize: theme.font.body + 4,

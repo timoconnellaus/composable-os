@@ -1,6 +1,6 @@
 // A toast as the design draws it: the call the variant names (toast.success, …), shown and kept.
 import { Toaster, toast } from "@composable-os/ui/components/sonner";
-import { useEffect } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 
 const CALLS = {
   success: toast.success,
@@ -9,6 +9,14 @@ const CALLS = {
   error: toast.error,
   loading: toast.loading,
 } as const;
+
+// As the app does (apps/app/src/routes/__root.tsx), the toast is told the theme the page is in.
+const isDark = () => document.documentElement.classList.contains("dark");
+const watchTheme = (changed: () => void) => {
+  const watcher = new MutationObserver(changed);
+  watcher.observe(document.documentElement, { attributeFilter: ["class"] });
+  return () => watcher.disconnect();
+};
 
 export default function ToastPreview({
   values,
@@ -32,5 +40,6 @@ export default function ToastPreview({
       toast.dismiss(id);
     };
   }, [title, description, action, type]);
-  return <Toaster position="top-left" theme="light" />;
+  const dark = useSyncExternalStore(watchTheme, isDark);
+  return <Toaster position="top-left" theme={dark ? "dark" : "light"} />;
 }

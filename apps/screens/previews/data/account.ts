@@ -733,6 +733,13 @@ export function agreementsHooks() {
     fakeClient<AgreementsOperations>(AGREEMENTS_HOOKS_CALL, {
       "me.agreements.due": agreementsDue,
       "me.agreements.list": agreementsMine,
+      "me.agreements.asked": {
+        needsGuardian: false,
+        guardians: [],
+        ask: null,
+        gymAskedAt: null,
+        agreed: null,
+      },
     }),
   );
 }

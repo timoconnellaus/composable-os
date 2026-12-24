@@ -535,7 +535,7 @@ export function OfficeStocktakesView({
           <>
             {!notFinished && (
               <DataTable
-                className="self-stretch md:hidden md:hidden"
+                className="self-stretch md:hidden max-md:overflow-x-auto max-md:*:min-w-fit"
                 selectable={false}
                 heads={
                   <>
@@ -602,7 +602,7 @@ export function OfficeStocktakesView({
             )}
             {notFinished && (
               <DataTable
-                className="self-stretch md:hidden md:hidden"
+                className="self-stretch md:hidden max-md:overflow-x-auto max-md:*:min-w-fit"
                 selectable={false}
                 heads={
                   <>
@@ -1320,7 +1320,7 @@ export function OfficeStocktakesView({
                       title={title}
                     />
                     <DataTable
-                      className="self-stretch"
+                      className="self-stretch max-md:overflow-x-auto max-md:*:min-w-fit"
                       selectable={false}
                       heads={
                         <>
@@ -1626,7 +1626,7 @@ export function OfficeStocktakesView({
                       title={title}
                     />
                     <DataTable
-                      className="self-stretch"
+                      className="self-stretch max-md:overflow-x-auto max-md:*:min-w-fit"
                       selectable={false}
                       heads={
                         <>
@@ -1837,7 +1837,7 @@ export function OfficeStocktakesView({
                       })}
                     />
                     <DataTable
-                      className="self-stretch"
+                      className="self-stretch max-md:overflow-x-auto max-md:*:min-w-fit"
                       selectable={false}
                       heads={
                         <>
@@ -2046,7 +2046,7 @@ export function OfficeStocktakesView({
                       title={title}
                     />
                     <DataTable
-                      className="self-stretch"
+                      className="self-stretch max-md:overflow-x-auto max-md:*:min-w-fit"
                       selectable={false}
                       heads={
                         <>
@@ -2253,7 +2253,7 @@ export function OfficeStocktakesView({
                       title={t("trade.stockTakes.stockTake.titleNotFinished", { place })}
                     />
                     <DataTable
-                      className="self-stretch"
+                      className="self-stretch max-md:overflow-x-auto max-md:*:min-w-fit"
                       selectable={false}
                       heads={
                         <>

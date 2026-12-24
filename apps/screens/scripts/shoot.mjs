@@ -161,9 +161,11 @@ try {
       const found = await page.evaluate(() => globalThis.__screenProblems ?? []);
       if (found.length || errors.length) throw new Error([...found, ...errors].join("\n"));
       const frame = page.locator("#frame");
+      await frame.screenshot({ path: join(OUT, `${block.name}.png`), animations: "disabled" });
+      // Measured once the picture is taken: a part still arriving before it would give a size the
+      // picture does not have.
       const box = await frame.boundingBox();
       if (!box) throw new Error("The frame was not drawn");
-      await frame.screenshot({ path: join(OUT, `${block.name}.png`), animations: "disabled" });
       manifest[block.name] = {
         skin: block.skin,
         width: Math.round(box.width),

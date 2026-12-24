@@ -120,6 +120,8 @@ const MADE_BY_HAND: Record<string, string | { none: string }> = {
     none: "asked for with askTransfer, which judges what a place can give",
   },
   "stockkeeping.transferline": { none: "made with its transfer, one for each part" },
+  "stockkeeping.unreceive": { none: "made as a receipt is undone on the phone (undoReceiveMine)" },
+  "stockkeeping.unreceiveline": { none: "made with its undone receipt, one for each part" },
   "stockkeeping.use": { none: "made by taking a part off a place as it is used (useMine)" },
   "signage.slide": {
     none: "added on the Slides screen through slideCreate, which checks its HTML",

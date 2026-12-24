@@ -25,6 +25,9 @@ function InlineEditLook({
     <Pressable
       className={cn(
         "flex px-1.5 py-0.5 items-start w-fit rounded-sm",
+        // Pressed by a finger: 44 high, past the words, which stay where they are.
+        rootPress?.onClick &&
+          "relative max-sm:after:absolute max-sm:after:-inset-x-1.5 max-sm:after:-inset-y-3 pointer-coarse:after:absolute pointer-coarse:after:-inset-x-1.5 pointer-coarse:after:-inset-y-3",
         state === "rest" && "hover:border hover:border-border",
         state === "editing" && "bg-background border-2 border-ring",
         className,
@@ -56,7 +59,7 @@ function InsertPointLook({ rootPress, label, className }: InsertPointLookProps) 
   return (
     <Pressable
       className={cn(
-        "group flex gap-1.5 px-2 py-1.5 items-center w-fit rounded-sm hover:bg-muted",
+        "group flex gap-1.5 px-2 py-1.5 items-center w-fit rounded-sm hover:bg-muted max-sm:min-h-11 pointer-coarse:min-h-11",
         className,
       )}
       press={rootPress}

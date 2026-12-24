@@ -1,0 +1,8 @@
+{
+  "given": "2026-12-24 20:58",
+  "product": "every",
+  "wrong": "Texting a person was a box of its own on their page, with no thread and nowhere for a reply.",
+  "lesson": "Texting somebody uses the text conversation agreed for Composable OS: one thread, replies in the same place, whether each text was sent or arrived, and the business's name shown on the end before it is sent.",
+  "status": "open",
+  "where": "The person's page in Welcomed In. The parts are Conversation, MessageBubble, Chat and MessageWriter in packages/ui."
+}

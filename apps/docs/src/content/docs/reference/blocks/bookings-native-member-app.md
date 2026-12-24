@@ -4,7 +4,7 @@ description: "A gym's phone app for its members (agreed mock-up: .kim/mockups/gy
 editUrl: false
 ---
 
-A gym's phone app for its members (agreed mock-up: .kim/mockups/gym/members-app-two-themes/the-members-app.html): the four tabs a member gets on the shared app shell (native-app). Training, Classes, Bookings and Account. Training is the Programs pack's screen, which the app passes in. The app signs the member in, makes the hooks and starts the shell: const tabs = useMemo(() =&gt; memberTabs({ training: &lt;TrainingTab … /&gt;, bookings, … }), […]); &lt;AppShell session={session} tabs={tabs} email={kept} onSignedIn={keep} onSignedOut={clear} /&gt; What must be agreed to before a booking is said on the class, and is agreed to in Account, Agreements: the step over the class (`TimetableScreen`'s `agreements`) waits for its design.
+A gym's phone app for its members (agreed mock-up: .kim/mockups/gym/members-app-two-themes/the-members-app.html): the four tabs a member gets on the shared app shell (native-app). Training, Classes, Bookings and Account. Training is the Programs pack's screen, which the app passes in. The app signs the member in, makes the hooks and starts the shell: const tabs = useMemo(() =&gt; memberTabs({ training: &lt;TrainingTab … /&gt;, bookings, … }), […]); &lt;AppShell session={session} tabs={tabs} email={kept} onSignedIn={keep} onSignedOut={clear} /&gt; What must be agreed to before a booking is agreed to on the way to it, from "Book class" (agreed mock-ups: .kim/mockups/gym/agree-before-booking/).
 
 <img class="cos-screen cos-screen-native" src="/screens/bookings-native-member-app.png" alt="bookings-native-member-app, drawn with dummy data" width="390" height="844" loading="lazy" decoding="async" />
 

@@ -805,7 +805,7 @@ function BlockHeader({
       {naming ? (
         <Input
           autoFocus
-          className="h-8 w-60 min-w-0 shrink"
+          className="h-8 w-60 min-w-0 shrink phone:h-11"
           aria-label={t("gym.programs.builder.blockName", { letter: block.label })}
           defaultValue={block.name ?? ""}
           onBlur={(e) => {
@@ -825,7 +825,7 @@ function BlockHeader({
         />
       ) : (
         <Pressable
-          className="min-w-0 truncate text-base leading-6 font-semibold text-foreground"
+          className="min-w-0 truncate text-base leading-6 font-semibold text-foreground phone:-my-2.5 phone:min-w-11 phone:py-2.5"
           press={{
             onClick: () => setNaming(true),
             "aria-label": t("gym.programs.builder.blockName", { letter: block.label }),
@@ -855,7 +855,7 @@ function BlockHeader({
             <Button
               variant="ghost"
               size="sm"
-              className="ml-auto min-w-0 shrink text-muted-foreground max-md:px-1"
+              className="ml-auto min-w-0 shrink text-muted-foreground max-md:h-11 max-md:px-1"
             >
               <span className="truncate">{facts}</span>
             </Button>
@@ -981,7 +981,7 @@ function FormatField({
     <div className="flex items-center justify-between gap-3">
       <span className="text-sm text-muted-foreground">{label}</span>
       <Input
-        className="h-8 w-20 text-right tabular-nums"
+        className="h-8 w-20 text-right tabular-nums phone:h-11"
         inputMode="numeric"
         aria-label={label}
         defaultValue={value ?? ""}
@@ -1148,7 +1148,7 @@ function CardMenu({
         <Button
           variant="ghost"
           size="icon-sm"
-          className="shrink-0"
+          className="shrink-0 max-md:size-11"
           aria-label={t("gym.programs.builder.moreFor", { label: item.label })}
         >
           <EllipsisIcon aria-hidden />
@@ -1242,7 +1242,7 @@ function RestClock({
         <Button
           variant="ghost"
           size="xs"
-          className="-ml-2 gap-2 font-normal text-muted-foreground"
+          className="relative -ml-2 gap-2 font-normal text-muted-foreground phone:after:absolute phone:after:inset-x-0 phone:after:-inset-y-2.5"
           aria-label={
             rest
               ? t("gym.programs.builder.restOf", { rest: restText(rest) })
@@ -1258,6 +1258,7 @@ function RestClock({
         <Button
           variant="ghost"
           size="icon-sm"
+          className="max-md:size-11"
           aria-label={t("gym.programs.builder.lessRest")}
           disabled={now <= 0}
           onClick={() => onRest(now - 15 > 0 ? now - 15 : null)}
@@ -1270,6 +1271,7 @@ function RestClock({
         <Button
           variant="ghost"
           size="icon-sm"
+          className="max-md:size-11"
           aria-label={t("gym.programs.builder.moreRest")}
           onClick={() => onRest(now + 15)}
         >
@@ -1420,7 +1422,7 @@ function CardView({
           <Button
             variant="ghost"
             size="sm"
-            className="self-start text-muted-foreground"
+            className="self-start text-muted-foreground max-md:h-11"
             onClick={() => setAddingLevel(true)}
           >
             <PlusIcon aria-hidden />
@@ -1651,7 +1653,7 @@ function LevelTable({
               </TableCell>
               <TableCell className="whitespace-normal">
                 <Pressable
-                  className="text-left text-base hover:underline"
+                  className="text-left text-base hover:underline phone:-my-2.5 phone:py-2.5"
                   press={{
                     onClick: () => setChanging(changing === r.level ? null : r.level),
                     "aria-label": t("gym.programs.builder.changeLevelExercise", {
@@ -1665,7 +1667,7 @@ function LevelTable({
               </TableCell>
               <TableCell>
                 <Pressable
-                  className="text-left text-base tabular-nums hover:underline"
+                  className="text-left text-base tabular-nums hover:underline phone:-my-2.5 phone:min-w-11 phone:py-2.5"
                   press={{
                     onClick: () => setOpenLevel(openLevel === r.level ? null : r.level),
                     "aria-expanded": openLevel === r.level,
@@ -1865,6 +1867,7 @@ function SetTable({
                   <Button
                     variant="ghost"
                     size="xs"
+                    className="max-md:h-11"
                     aria-label={t("gym.programs.builder.whatIsCounted")}
                   >
                     {countedWord(counted)}
@@ -1897,6 +1900,7 @@ function SetTable({
                     <Button
                       variant="ghost"
                       size="icon-sm"
+                      className="max-md:size-11"
                       aria-label={t("gym.programs.builder.addAColumn")}
                     >
                       <PlusIcon aria-hidden />
@@ -1974,7 +1978,7 @@ function SetTable({
       <Button
         variant="ghost"
         size="sm"
-        className="self-start text-muted-foreground"
+        className="self-start text-muted-foreground max-md:h-11"
         onClick={() => onSets(addSet(list))}
       >
         <PlusIcon aria-hidden />
@@ -2021,7 +2025,7 @@ function TypedCell({
   return (
     <Input
       className={cn(
-        "h-9 w-24 bg-background font-semibold tabular-nums",
+        "h-9 w-24 bg-background font-semibold tabular-nums phone:h-11",
         tight && "phone:w-16 phone:px-2",
       )}
       aria-label={label}
@@ -2059,7 +2063,7 @@ function NoteLine({
         key={value}
         autoFocus={autoFocus}
         maxLength={maxLength}
-        className="h-9 flex-1 border-transparent bg-transparent shadow-none"
+        className="h-9 flex-1 border-transparent bg-transparent shadow-none phone:h-11"
         placeholder={label}
         aria-label={label}
         defaultValue={value}
@@ -2134,6 +2138,7 @@ function WarmupCard({
         <Button
           variant="ghost"
           size="icon-sm"
+          className="max-md:size-11"
           aria-label={t("gym.programs.builder.removeWarmup")}
           onClick={onRemove}
         >
@@ -2171,7 +2176,7 @@ function WarmupCard({
                 <div className="flex items-center gap-2">
                   <span className="text-base text-foreground">{name}</span>
                   <Pressable
-                    className="text-base text-muted-foreground tabular-nums hover:underline"
+                    className="flex items-center text-base text-muted-foreground tabular-nums hover:underline max-md:min-h-11 max-md:min-w-11"
                     press={{
                       onClick: () => setOpenSets(openSets === i ? null : i),
                       "aria-expanded": openSets === i,
@@ -2183,7 +2188,7 @@ function WarmupCard({
                   <Button
                     variant="ghost"
                     size="icon-sm"
-                    className="ml-auto"
+                    className="ml-auto max-md:size-11"
                     aria-label={t("gym.programs.builder.removeNamed", { name })}
                     onClick={() => withExercises(exercises.filter((_, j) => j !== i))}
                   >

@@ -1,0 +1,89 @@
+{
+  "name": "Ask the warehouse for parts",
+  "description": "Sam asks the warehouse for batten holders and downlights from Van stock. They show on Van 1's load list as not sent yet, then in the warehouse's To send list.",
+  "steps": [
+    {
+      "wait": 1200
+    },
+    {
+      "click": "css:[data-name=\"ask for parts button\"]",
+      "pause": 1500
+    },
+    {
+      "type": "batt",
+      "into": "Search parts",
+      "pause": 1200
+    },
+    {
+      "click": "css:[data-name=\"Batten holder\"]",
+      "pause": 800
+    },
+    {
+      "click": "css:[aria-label=\"One more\"]"
+    },
+    {
+      "click": "css:[aria-label=\"One more\"]"
+    },
+    {
+      "click": "css:[aria-label=\"One more\"]",
+      "pause": 800
+    },
+    {
+      "click": "css:[data-name=\"ask button\"]",
+      "pause": 2500
+    },
+    {
+      "type": "led",
+      "into": "Search parts",
+      "pause": 1200
+    },
+    {
+      "click": "css:[data-name=\"LED downlight 9 W\"]",
+      "pause": 800
+    },
+    {
+      "click": "css:[aria-label=\"One more\"]"
+    },
+    {
+      "click": "css:[aria-label=\"One more\"]"
+    },
+    {
+      "click": "css:[aria-label=\"One more\"]"
+    },
+    {
+      "click": "css:[aria-label=\"One more\"]"
+    },
+    {
+      "click": "css:[aria-label=\"One more\"]",
+      "pause": 800
+    },
+    {
+      "click": "css:[data-name=\"ask button\"]",
+      "pause": 2500
+    },
+    {
+      "click": "css:[data-name=\"back to van stock\"]",
+      "pause": 1500
+    },
+    {
+      "click": "css:[data-name=\"load list row\"]",
+      "pause": 4000
+    },
+    {
+      "press": "p",
+      "pause": 4500
+    }
+  ],
+  "video": {
+    "seconds": 43,
+    "w": 554,
+    "h": 1080,
+    "recordedAt": "2026-12-24T09:18:16.375Z",
+    "flow": "c12ead114136e44b91f12a14b27785bb905e2da5da9d3e6aa166198d69d2d7fb",
+    "files": {
+      "mockups/shared/assets/3100e775e8616cd2.woff2": "3100e775e8616cd2611beecfa23a4263d7037586789b43f035236a2e6fbd4c62",
+      "mockups/shared/css/a58bb3260c40fd39.css": "a58bb3260c40fd3910659a950907bcec57233de59a0cf97d53a42c2d6f02d729",
+      "mockups/trade/crew-app-transfer/moving-stock-on-the-phone.html": "bbfed9a18d3d7b8fa1031873a8f304792572962c977ef7b8b2ec1d091d8d1607"
+    }
+  }
+}

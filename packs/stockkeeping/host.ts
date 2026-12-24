@@ -56,6 +56,23 @@ export function staffOf(ctx: ExtensionContext) {
   return ctx.caller;
 }
 
+/** Refuses unless the caller holds `place`. */
+export async function mustHold(ctx: ExtensionContext, place: string) {
+  const staff = staffOf(ctx);
+  const page = await ctx.ops.call<Page>("record.list", {
+    object: HOLDER,
+    filter: {
+      and: [
+        { field: "place", op: "eq", value: place },
+        { field: "staff", op: "eq", value: staff.userId },
+      ],
+    },
+    limit: 1,
+  });
+  if (!page.items.length) throw new OpsCallError("forbidden", "You do not hold this place");
+  return staff;
+}
+
 export const get = (ctx: ExtensionContext, object: string, recordId: string) =>
   ctx.ops.call<HostRecord>("record.get", { object, id: recordId });
 

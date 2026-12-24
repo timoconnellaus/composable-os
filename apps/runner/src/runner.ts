@@ -46,6 +46,7 @@ import {
   type ShippedExtension,
   type ShippedInstallResult,
   type StartRunInput,
+  sendAgreementAskMail,
   sendAgreementCopies,
   sendReadyTexts,
   sendScheduledTexts,
@@ -582,6 +583,7 @@ export async function minuteTick(env: Env, at: Date) {
       acknowledgements: null,
       agreements: null,
       agreementCopies: null,
+      agreementAsks: null,
       quotes: null,
       customerSignup: null,
       deferredRuns: null,
@@ -696,6 +698,15 @@ export async function minuteTick(env: Env, at: Date) {
       clock: () => at,
     }),
   );
+  // Children asking a parent or guardian to agree (stage 44, ADR 1900): asks that are done, and the
+  // emails not sent when they were made.
+  const agreementAsks = await minuteStep("agreement asks", () =>
+    sendAgreementAskMail({
+      db: env.DB.query,
+      integrations: integrationRuntime(env),
+      clock: () => at,
+    }),
+  );
   // Quotes (stage 35 step 6, ADR 0736): sent quotes past their valid-until expire. A quiet minute
   // is one indexed read.
   const quotes = await minuteStep("quotes", () =>
@@ -771,6 +782,7 @@ export async function minuteTick(env: Env, at: Date) {
     acknowledgements,
     agreements,
     agreementCopies,
+    agreementAsks,
     quotes,
     customerSignup,
 

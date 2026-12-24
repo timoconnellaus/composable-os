@@ -12,7 +12,7 @@
 // What a person types, draws and answers is personal data, and health answers are health
 // information: nothing here logs, stores or sends them anywhere but the one call that agrees.
 // They live in a block's memory until that call, and the block forgets them after it.
-import { formatDayTime } from "./display.ts";
+import { formatClock, formatDay, formatDayTime } from "./display.ts";
 import { type ClientHolding, type PackClient, packHooks } from "./hooks.ts";
 import { joinName } from "./names.ts";
 
@@ -22,6 +22,8 @@ import { joinName } from "./names.ts";
 export interface AgreementQuestion {
   key: string;
   text: string;
+  /** The question as a parent or guardian is asked it, with `{name}` for the child's. */
+  childText?: string;
   noteOnYes: boolean;
 }
 
@@ -35,6 +37,8 @@ export interface AgreementVersion {
   /** Rich text (ADR 0440), without pictures, embeds or buttons. */
   body: unknown;
   tickLabel: string;
+  /** The words beside the box for a parent or guardian (`wordedForChild`). */
+  childTickLabel?: string | null;
   questions: AgreementQuestion[] | null;
   /** Tick and type a name, or type a name and draw a signature: the business's choice. */
   how: "typed" | "drawn";
@@ -57,6 +61,8 @@ export interface DueDocument {
 export interface DuePerson {
   personId: string;
   name: string;
+  /** A child's first name, for the words their parent or guardian reads. */
+  firstName?: string | null;
   self: boolean;
   /** False for a person a parent or guardian agrees for: the host refuses their own agreement. */
   canAgree: boolean;
@@ -110,6 +116,10 @@ export interface AcceptanceDetail extends AcceptanceSummary {
   typedName: string | null;
   signature: Signature | null;
   answers: HealthAnswer[] | null;
+  /** It holds health answers that are not this reader's to see. */
+  answersWithheld?: boolean;
+  /** A child's first name, when the words were put to their parent or guardian (`wordedForChild`). */
+  childName?: string | null;
 }
 
 export interface Accepted {
@@ -119,7 +129,31 @@ export interface Accepted {
   acceptedAt: string;
   /** The address the copy goes to, or null when none is sent. */
   copyTo?: string | null;
+  /** The child had asked for this, nothing they asked for is due any more, and they are told. */
+  told?: boolean;
 }
+
+/** What a member's parent or guardian is asked to agree to for them, and who can be asked. */
+export interface AskedState {
+  /** They are under 18: a parent or guardian agrees for them. */
+  needsGuardian: boolean;
+  /** Those linked to them. `reachable`: the business can email them. `asked`: the open ask went. */
+  guardians: { name: string; reachable: boolean; asked: boolean }[];
+  ask: {
+    documentIds: string[];
+    about: AskAbout | null;
+    askedAt: string;
+    againAt: string | null;
+    askAgainFrom: string;
+  } | null;
+  /** When they asked the business to link someone, while nobody is linked. */
+  gymAskedAt: string | null;
+  /** What their last ask was about, once all it asked for has been agreed to. */
+  agreed?: { about: AskAbout; at: string } | null;
+}
+
+/** What a member was on when they had to ask: a class. */
+export type AskAbout = { object: string; id: string };
 
 /** The operations this entry calls, as the generated client types them. */
 export type AgreementsOperations = {
@@ -139,6 +173,13 @@ export type AgreementsOperations = {
     input: AgreeInput & { forPersonId?: string };
     output: Accepted;
   };
+  "me.agreements.asked": { kind: "query"; input: Record<string, never>; output: AskedState };
+  "me.agreements.ask": {
+    kind: "mutation";
+    input: { documentIds?: string[]; about?: AskAbout };
+    output: AskedState;
+  };
+  "me.agreements.askGym": { kind: "mutation"; input: Record<string, never>; output: AskedState };
   "agreement.guestVersions": {
     kind: "query";
     input: { versionIds: string[] };
@@ -368,6 +409,21 @@ export function agreedByWords(acceptance: AcceptanceSummary, me: string | null):
   }
   if (acceptance.by === "guest") return "Agreed when buying without an account";
   return acceptance.personId === me ? "Agreed by you" : "Agreed by them";
+}
+
+/** Names in a sentence: "Hannah Okafor", "Hannah Okafor and Sam Okafor", "A, B or C". */
+export function namesInWords(names: readonly string[], join: "and" | "or" = "and"): string {
+  return names.length < 2
+    ? (names[0] ?? "")
+    : `${names.slice(0, -1).join(", ")} ${join} ${names.at(-1)}`;
+}
+
+/** When something was asked: "at 10:10 am" today, "on Tue 3 Dec at 10:10 am" before that. */
+export function askedTime(iso: string, zone?: string | null, now = new Date()): string {
+  const clock = formatClock(iso, zone);
+  return formatDay(iso, { zone }) === formatDay(now, { zone })
+    ? `at ${clock}`
+    : `on ${formatDay(iso, { zone, weekday: "short", year: false })} at ${clock}`;
 }
 
 /** "A copy is on its way to …", or a plain confirmation when no copy is sent. */
@@ -720,6 +776,9 @@ export const AGREEMENTS_HOOKS_CALL = {
   useMine: ["me.agreements.list"],
   useAcceptance: ["me.agreements.get"],
   useAccept: ["me.agreements.accept"],
+  useAsked: ["me.agreements.asked"],
+  useAsk: ["me.agreements.ask"],
+  useAskGym: ["me.agreements.askGym"],
   useGuestVersions: ["agreement.guestVersions"],
 } as const;
 
@@ -768,6 +827,18 @@ function allAgreementsHooks(
      */
     useAccept() {
       return useMutation({ ...api.mutation("me.agreements.accept"), gcTime: 0 });
+    },
+    /** For a member under 18: who can agree for them, and what they have asked already. */
+    useAsked() {
+      return useQuery(api.query("me.agreements.asked", {}));
+    },
+    /** Ask the parents and guardians linked to them to agree for them. */
+    useAsk() {
+      return useMutation(api.mutation("me.agreements.ask"));
+    },
+    /** Nobody is linked to them: ask the business to link a parent or guardian. */
+    useAskGym() {
+      return useMutation(api.mutation("me.agreements.askGym"));
     },
     /** A visitor's: the words of the versions a buying call's refusal named. */
     useGuestVersions(versionIds: readonly string[]) {

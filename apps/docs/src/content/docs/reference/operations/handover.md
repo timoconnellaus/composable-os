@@ -157,9 +157,11 @@ No fields.
 | `wording.title` | string | yes |   |   |
 | `wording.body` | any | yes |   |   |
 | `wording.tickLabel` | string | yes |   |   |
+| `wording.childTickLabel` | string or null | yes |   | The tick label for a parent or guardian agreeing for a child, {name} for the child |
 | `wording.questions` | array of object or null | yes |   |   |
 | `wording.questions.key` | string | yes |   |   |
 | `wording.questions.text` | string | yes |   |   |
+| `wording.questions.childText` | string |   |   | As a parent or guardian is asked it, {name} where the child's first name goes |
 | `wording.questions.noteOnYes` | boolean | yes |   |   |
 | `wording.how` | `"typed"`, `"drawn"` | yes |   |   |
 | `wording.effectiveFrom` | string | yes |   |   |

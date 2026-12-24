@@ -414,6 +414,8 @@ describe("the coach role (ADR 0889)", () => {
         "x.stockkeeping.myPlaces",
         "x.stockkeeping.myStockAt",
         "x.stockkeeping.myStocktake",
+        "x.stockkeeping.myTransfers",
+        "x.stockkeeping.partsToAsk",
         // Knowledge's own list and confirm (anyStaff, ADR 0706): the host's ack.mine and
         // ack.confirm decide what is the account's.
         "x.knowledge.confirm",

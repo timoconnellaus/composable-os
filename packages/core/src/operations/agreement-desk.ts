@@ -20,6 +20,7 @@
 import { sql } from "kysely";
 import { z } from "zod";
 import { planAcceptance } from "../agreements/accept.ts";
+import { settleAsksNow } from "../agreements/ask.ts";
 import { answersSchema, signatureSchema, typedNameSchema } from "../agreements/capture.ts";
 import { businessName, paperCopyAddress, sendCopiesNow } from "../agreements/copy.ts";
 import {
@@ -659,6 +660,7 @@ export const deskAccept = defineOperation({
     const integrations = ctx.integrations;
     return ctx.afterCommit(async () => {
       await sendCopiesNow({ db: ctx.db, integrations }, [planned.id]);
+      if (guardian) await settleAsksNow({ db: ctx.db, integrations }, forPerson);
       return output;
     });
   },

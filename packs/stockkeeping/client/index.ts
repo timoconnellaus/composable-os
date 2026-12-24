@@ -22,7 +22,15 @@ import {
   type UseQuery,
 } from "@composable-os/client";
 import type { z } from "@composable-os/sdk";
-import { canGive, isBelow, NO_STOCK, type PlaceStock, spare, willHave } from "../minimums.ts";
+import {
+  canGive,
+  isBelow,
+  NO_STOCK,
+  needs,
+  type PlaceStock,
+  spare,
+  willHave,
+} from "../minimums.ts";
 import type {
   count,
   countMine,
@@ -41,18 +49,26 @@ import type {
   useMine,
 } from "../tools.ts";
 import type {
+  askMine,
   askTransfer,
+  cancelAskMine,
+  cancelMine,
   cancelTransfer,
+  myTransfers,
+  partsToAsk,
+  receiveMine,
   receiveTransfer,
+  sendMine,
   sendTransfer,
   setMinimum,
   transfers,
+  undoReceiveMine,
+  undoSendMine,
 } from "../transfers.ts";
 
 export {
   canGive,
   isBelow,
-  leavesBelow,
   needs,
   type PlaceStock,
   spare,
@@ -124,6 +140,15 @@ export type StockOperations = {
   "x.stockkeeping.countMine": { kind: "mutation" } & Io<typeof countMine>;
   "x.stockkeeping.useMine": { kind: "mutation" } & Io<typeof useMine>;
   "x.stockkeeping.putBackMine": { kind: "mutation" } & Io<typeof putBackMine>;
+  "x.stockkeeping.myTransfers": { kind: "query" } & Io<typeof myTransfers>;
+  "x.stockkeeping.sendMine": { kind: "mutation" } & Io<typeof sendMine>;
+  "x.stockkeeping.undoSendMine": { kind: "mutation" } & Io<typeof undoSendMine>;
+  "x.stockkeeping.receiveMine": { kind: "mutation" } & Io<typeof receiveMine>;
+  "x.stockkeeping.undoReceiveMine": { kind: "mutation" } & Io<typeof undoReceiveMine>;
+  "x.stockkeeping.cancelMine": { kind: "mutation" } & Io<typeof cancelMine>;
+  "x.stockkeeping.partsToAsk": { kind: "query" } & Io<typeof partsToAsk>;
+  "x.stockkeeping.askMine": { kind: "mutation" } & Io<typeof askMine>;
+  "x.stockkeeping.cancelAskMine": { kind: "mutation" } & Io<typeof cancelAskMine>;
 };
 
 type Name = keyof StockOperations & string;
@@ -199,7 +224,18 @@ export function movingWords(stock: Pick<PlaceStock, "in" | "out"> = NO_STOCK): s
 
 /** A part at a place below its minimum: "Van 2: none, minimum 2". */
 export function belowWords(place: string | null, stock: PlaceStock): string {
-  return `${place ?? "Place"}: ${countWords(stock.onHand).toLowerCase()}, minimum ${stock.minimum}`;
+  const has = `${place ?? "Place"}: ${countWords(stock.onHand).toLowerCase()}`;
+  // No minimum, and asked for more than it holds: "Warehouse: none, 4 asked for".
+  return stock.minimum > 0 ? `${has}, minimum ${stock.minimum}` : `${has}, ${stock.out} asked for`;
+}
+
+/**
+ * How many more of a part to order for a warehouse below its minimum: "3 to order". Empty for a
+ * place that is not a warehouse (stock is moved in to it), and when enough is on its way.
+ */
+export function toOrderWords(place: { kind?: string | null }, stock: PlaceStock): string {
+  const more = needs(stock);
+  return place.kind === "warehouse" && more > 0 ? `${more} to order` : "";
 }
 
 /** Each place a part is below its minimum at: one row of the list below minimum. */
@@ -741,6 +777,15 @@ export const STOCK_HOOKS_CALL = {
   useReceiveTransfer: ["x.stockkeeping.receiveTransfer"],
   useCancelTransfer: ["x.stockkeeping.cancelTransfer"],
   useStaff: ["user.list"],
+  useMyTransfers: ["x.stockkeeping.myTransfers"],
+  useSendMine: ["x.stockkeeping.sendMine"],
+  useUndoSendMine: ["x.stockkeeping.undoSendMine"],
+  useReceiveMine: ["x.stockkeeping.receiveMine"],
+  useUndoReceiveMine: ["x.stockkeeping.undoReceiveMine"],
+  useCancelMine: ["x.stockkeeping.cancelMine"],
+  usePartsToAsk: ["x.stockkeeping.partsToAsk"],
+  useAskMine: ["x.stockkeeping.askMine"],
+  useCancelAskMine: ["x.stockkeeping.cancelAskMine"],
 } as const;
 
 /**
@@ -866,6 +911,49 @@ function allStockHooks(react: { useQuery: UseQuery; useMutation: UseMutation }, 
     useStaff() {
       return useQuery(api.query("user.list", { fields: ["id", "name"], limit: 200 }));
     },
+    /** The transfers not ended that leave or come to a place I hold. */
+    useMyTransfers(enabled = true) {
+      return useQuery({ ...api.query("x.stockkeeping.myTransfers", {}), enabled });
+    },
+    /** Send a transfer that leaves a place I hold. */
+    useSendMine() {
+      return useMutation(api.mutation("x.stockkeeping.sendMine"));
+    },
+    /** Undo a send I made, while it can be: the parts go back and it is asked for again. */
+    useUndoSendMine() {
+      return useMutation(api.mutation("x.stockkeeping.undoSendMine"));
+    },
+    /** Receive a sent transfer that comes to a place I hold. */
+    useReceiveMine() {
+      return useMutation(api.mutation("x.stockkeeping.receiveMine"));
+    },
+    /** Undo a receipt I made, while it can be: the transfer is sent and not received again. */
+    useUndoReceiveMine() {
+      return useMutation(api.mutation("x.stockkeeping.undoReceiveMine"));
+    },
+    /** Cancel a transfer already sent from a place I hold: its parts go back there. */
+    useCancelMine() {
+      return useMutation(api.mutation("x.stockkeeping.cancelMine"));
+    },
+    /** The parts a place I hold can ask the warehouse for, with what each of the two holds. */
+    usePartsToAsk(placeId: string, search = "", enabled = true) {
+      const term = search.trim();
+      return useQuery({
+        ...api.query("x.stockkeeping.partsToAsk", {
+          placeId,
+          ...(term.length >= 2 ? { search: term } : {}),
+        }),
+        enabled,
+      });
+    },
+    /** Ask the warehouse for parts for a place I hold. */
+    useAskMine() {
+      return useMutation(api.mutation("x.stockkeeping.askMine"));
+    },
+    /** Cancel a transfer I asked for, before it is sent. */
+    useCancelAskMine() {
+      return useMutation(api.mutation("x.stockkeeping.cancelAskMine"));
+    },
   };
 }
 
@@ -899,4 +987,18 @@ export type UsePartHooks = Pick<
 export type MyStockHooks = Pick<
   StockHooks,
   "useMyPlaces" | "useMyStockAt" | "useMyStocktake" | "useCountMine"
+>;
+/** Moving stock on the phone: what leaves and comes to the places I hold, and each act on it. */
+export type MyTransfersHooks = Pick<
+  StockHooks,
+  | "useMyPlaces"
+  | "useMyTransfers"
+  | "useSendMine"
+  | "useUndoSendMine"
+  | "useReceiveMine"
+  | "useUndoReceiveMine"
+  | "useCancelMine"
+  | "usePartsToAsk"
+  | "useAskMine"
+  | "useCancelAskMine"
 >;

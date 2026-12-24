@@ -7,6 +7,7 @@
 // drafting) is refused. Publish waits for unsaved edits, and a copy someone else saved is never
 // swapped in silently: the page says who changed it and offers to load it.
 
+import { CHILD_NAME } from "@composable-os/client";
 import type { CoreOutput } from "@composable-os/core";
 import { Alert, AlertDescription } from "@composable-os/ui/components/alert";
 import {
@@ -180,10 +181,19 @@ function WorkingCopy({
         title: draft.title,
         ...(draft.body ? { body: draft.body } : {}),
         tickLabel: draft.tickLabel?.trim() ? draft.tickLabel : null,
+        childTickLabel: draft.childTickLabel?.trim() ? draft.childTickLabel : null,
         how: draft.how,
         who: draft.who,
         forWhom: draft.forWhom,
-        ...(health ? { questions: draft.questions?.length ? draft.questions : null } : {}),
+        ...(health
+          ? {
+              questions: draft.questions?.length
+                ? draft.questions.map(({ childText, ...q }) =>
+                    childText?.trim() ? { ...q, childText } : q,
+                  )
+                : null,
+            }
+          : {}),
         ...(health ? { askAgainMonths: draft.askAgainMonths } : {}),
       });
       onShownRev(saved.rev);
@@ -247,6 +257,21 @@ function WorkingCopy({
             maxLength={500}
             onChange={(e) => set("tickLabel", e.target.value)}
           />
+        </Field>
+        <Field className="grid gap-1" need="optional">
+          <FieldLabel htmlFor="draft-child-tick">
+            The words beside the box, for a parent or guardian
+          </FieldLabel>
+          <Input
+            id="draft-child-tick"
+            aria-describedby="draft-child-tick-help"
+            value={draft.childTickLabel ?? ""}
+            maxLength={500}
+            onChange={(e) => set("childTickLabel", e.target.value)}
+          />
+          <p id="draft-child-tick-help" className="text-muted-foreground text-xs">
+            {CHILD_HELP}
+          </p>
         </Field>
         <Choice
           id="draft-how"
@@ -317,6 +342,8 @@ function Choice({
   );
 }
 
+const CHILD_HELP = `${CHILD_NAME} is the child's first name.`;
+
 function Questions({
   questions,
   onChange,
@@ -333,6 +360,7 @@ function Questions({
   return (
     <fieldset className="space-y-2">
       <legend className="font-medium text-sm">Health questions (yes or no)</legend>
+      <p className="text-muted-foreground text-xs">{CHILD_HELP}</p>
       {questions.map((q, i) => (
         <div key={q.key} className="flex flex-wrap items-center gap-2">
           <Input
@@ -357,6 +385,17 @@ function Questions({
           >
             <Trash2Icon className="size-4" />
           </Button>
+          <Field className="grid basis-full gap-1" need="optional">
+            <FieldLabel htmlFor={`draft-child-${q.key}`} className="text-xs">
+              {`Question ${i + 1}, for a parent or guardian`}
+            </FieldLabel>
+            <Input
+              id={`draft-child-${q.key}`}
+              value={q.childText ?? ""}
+              maxLength={500}
+              onChange={(e) => update(i, { childText: e.target.value })}
+            />
+          </Field>
         </div>
       ))}
       <Button
@@ -590,6 +629,7 @@ function Snapshot({ preview }: { preview: Preview }) {
       )}
       <dl className="space-y-1 text-sm">
         {row("Beside the box", s.tickLabel ?? "")}
+        {s.childTickLabel ? row("For a parent or guardian", s.childTickLabel) : null}
         {row("How a person agrees", HOW_LABELS[s.how] ?? s.how)}
         {row("Who agrees", WHO_LABELS[s.who] ?? s.who)}
         {row("For whom", FOR_LABELS[s.forWhom] ?? s.forWhom)}
@@ -604,6 +644,11 @@ function Snapshot({ preview }: { preview: Preview }) {
             <li key={q.key}>
               {q.text}
               {q.noteOnYes ? " (a yes asks for a note)" : ""}
+              {q.childText ? (
+                <span className="block text-muted-foreground">
+                  {`For a parent or guardian: ${q.childText}`}
+                </span>
+              ) : null}
             </li>
           ))}
         </ol>

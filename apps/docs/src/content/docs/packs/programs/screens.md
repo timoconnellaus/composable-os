@@ -52,7 +52,7 @@ Web. The coach's view of one client (stage 41): their sessions, newest first, ea
 
 Web. A person's past sessions (stage 41): newest first, each with its date, its name and how many of its sets were logged; one opened shows it set by set, read-only, with the target beside what was done, and a logged set can be corrected. [The block](/reference/blocks/programs-history/).
 
-<img class="cos-screen" src="/screens/programs-history.png" alt="programs-history, drawn with dummy data" width="880" height="1267" loading="lazy" decoding="async" />
+<img class="cos-screen" src="/screens/programs-history.png" alt="programs-history, drawn with dummy data" width="880" height="1265" loading="lazy" decoding="async" />
 
 ### programs-native-class-today
 

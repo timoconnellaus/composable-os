@@ -20090,7 +20090,7 @@
         "type": "number"
       },
       "belowMinimum": {
-        "description": "Asked for knowing it leaves the place it comes from below a minimum.",
+        "description": "Sending it left the place it came from below a part's minimum: one to order.",
         "label": "Leaves the place below minimum",
         "readOnly": true,
         "type": "boolean"
@@ -20168,11 +20168,38 @@
         "readOnly": true,
         "type": "number"
       },
+      "restOf": {
+        "description": "The transfer sent with fewer than were asked for: this is what is left.",
+        "label": "The rest of",
+        "readOnly": true,
+        "to": "stockkeeping.transfer",
+        "type": "relation"
+      },
+      "again": {
+        "description": "The transfer whose send was undone: this asks for the same parts again.",
+        "label": "Asked for again after",
+        "readOnly": true,
+        "to": "stockkeeping.transfer",
+        "type": "relation"
+      },
       "requestKey": {
         "internal": true,
         "label": "Request key",
         "readOnly": true,
         "type": "text"
+      },
+      "token": {
+        "description": "The call sending it: another call leaves it alone while it is new.",
+        "internal": true,
+        "label": "Being sent by call",
+        "readOnly": true,
+        "type": "text"
+      },
+      "tokenAt": {
+        "internal": true,
+        "label": "Being sent since",
+        "readOnly": true,
+        "type": "datetime"
       }
     },
     "icon": "arrow-left-right",
@@ -20215,7 +20242,8 @@
           "from": "asked",
           "to": "sent",
           "tools": [
-            "sendTransfer"
+            "sendTransfer",
+            "sendMine"
           ]
         },
         {
@@ -20226,7 +20254,8 @@
           "from": "asked",
           "to": "cancelled",
           "tools": [
-            "cancelTransfer"
+            "cancelTransfer",
+            "cancelAskMine"
           ]
         }
       ]
@@ -20262,6 +20291,14 @@
       },
       "quantity": {
         "label": "How many",
+        "min": 1,
+        "readOnly": true,
+        "type": "number"
+      },
+      "asked": {
+        "description": "What was asked for, where the place had fewer to send.",
+        "internal": true,
+        "label": "First asked for",
         "min": 1,
         "readOnly": true,
         "type": "number"
@@ -20368,6 +20405,20 @@
         "label": "Made by call",
         "readOnly": true,
         "type": "text"
+      },
+      "undo": {
+        "description": "Put back by Undo on a send, which asks for the transfer again.",
+        "internal": true,
+        "label": "Made by an undone send",
+        "readOnly": true,
+        "type": "boolean"
+      },
+      "undoneOf": {
+        "description": "The transfer this received before the receipt was undone. It no longer ends it.",
+        "label": "Undone receipt of",
+        "readOnly": true,
+        "to": "stockkeeping.transfer",
+        "type": "relation"
       }
     },
     "icon": "package-check",
@@ -20403,7 +20454,10 @@
           "to": "arrived",
           "tools": [
             "receiveTransfer",
-            "cancelTransfer"
+            "cancelTransfer",
+            "receiveMine",
+            "cancelMine",
+            "undoSendMine"
           ]
         }
       ]
@@ -20470,6 +20524,173 @@
       {
         "fields": [
           "arrival",
+          "part"
+        ]
+      }
+    ]
+  },
+  "stockkeeping.unreceive": {
+    "description": "A receipt of a transfer taken back by the one who made it, once for a receipt. Made only by the pack's tools; being undone takes what arrived off the place again.",
+    "fields": {
+      "name": {
+        "label": "Name",
+        "readOnly": true,
+        "type": "text"
+      },
+      "transfer": {
+        "label": "Transfer",
+        "readOnly": true,
+        "to": "stockkeeping.transfer",
+        "type": "relation"
+      },
+      "arrival": {
+        "label": "Receipt",
+        "readOnly": true,
+        "to": "stockkeeping.arrival",
+        "type": "relation"
+      },
+      "place": {
+        "label": "Place",
+        "readOnly": true,
+        "to": "stockkeeping.place",
+        "type": "relation"
+      },
+      "state": {
+        "label": "State",
+        "options": [
+          {
+            "label": "Undoing",
+            "value": "undoing"
+          },
+          {
+            "label": "Undone",
+            "value": "undone"
+          }
+        ],
+        "type": "select"
+      },
+      "by": {
+        "label": "By",
+        "readOnly": true,
+        "type": "user"
+      },
+      "byName": {
+        "label": "By (name)",
+        "readOnly": true,
+        "type": "text"
+      },
+      "at": {
+        "label": "When",
+        "readOnly": true,
+        "type": "datetime"
+      },
+      "finished": {
+        "description": "The transfer reads as sent again: one not finished was left by a call.",
+        "internal": true,
+        "label": "Finished",
+        "readOnly": true,
+        "type": "boolean"
+      }
+    },
+    "icon": "undo-2",
+    "indexes": [
+      [
+        "transfer"
+      ],
+      [
+        "place",
+        "at"
+      ]
+    ],
+    "label": "Undone receipt",
+    "navigation": "none",
+    "plural": "Undone receipts",
+    "states": {
+      "create": {
+        "requires": [
+          "transfer",
+          "arrival",
+          "place"
+        ]
+      },
+      "field": "state",
+      "initial": "undoing",
+      "moves": [
+        {
+          "by": [
+            "host"
+          ],
+          "final": true,
+          "from": "undoing",
+          "to": "undone",
+          "tools": [
+            "undoReceiveMine"
+          ]
+        }
+      ]
+    },
+    "titleField": "name",
+    "unique": [
+      {
+        "fields": [
+          "arrival"
+        ]
+      }
+    ]
+  },
+  "stockkeeping.unreceiveline": {
+    "description": "One part of one undone receipt and how many had arrived. It comes off the place again when the receipt is undone.",
+    "fields": {
+      "name": {
+        "label": "Name",
+        "readOnly": true,
+        "type": "text"
+      },
+      "unreceive": {
+        "label": "Undone receipt",
+        "readOnly": true,
+        "to": "stockkeeping.unreceive",
+        "type": "relation"
+      },
+      "part": {
+        "label": "Part",
+        "readOnly": true,
+        "to": "stockkeeping.part",
+        "type": "relation"
+      },
+      "quantity": {
+        "label": "How many",
+        "min": 1,
+        "readOnly": true,
+        "type": "number"
+      }
+    },
+    "icon": "package-minus",
+    "indexes": [
+      [
+        "unreceive"
+      ],
+      [
+        "part"
+      ]
+    ],
+    "label": "Undone receipt part",
+    "navigation": "none",
+    "plural": "Undone receipt parts",
+    "stockMoves": {
+      "kind": "moved_out",
+      "move": "remove",
+      "on": "part",
+      "place": "place",
+      "quantity": "quantity",
+      "through": "unreceive",
+      "when": "undone"
+    },
+    "titleField": "name",
+    "unique": [
+      {
+        "fields": [
+          "unreceive",
           "part"
         ]
       }

@@ -81,7 +81,7 @@ export function NameChain({ names, className }: { names: readonly string[]; clas
       {names.map((name, i) => (
         <span key={names.slice(0, i + 1).join(" ")} className="flex items-center gap-x-1">
           {i > 0 && <ChevronRightIcon className="size-3 opacity-60" />}
-          <span className={i === names.length - 1 ? "font-semibold" : "opacity-80"}>{name}</span>
+          <span className={i === names.length - 1 ? "font-semibold" : undefined}>{name}</span>
         </span>
       ))}
     </span>

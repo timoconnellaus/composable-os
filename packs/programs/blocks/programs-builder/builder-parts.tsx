@@ -1260,7 +1260,7 @@ function ItemRow({
             hasNote={Boolean(note) || noting}
             noteForEdit={
               <Button
-                className="text-xs font-medium text-foreground"
+                className="relative text-xs font-medium text-foreground phone:after:absolute phone:after:inset-x-0 phone:after:-inset-y-3.5"
                 variant="link"
                 size="inline"
                 aria-label={t("gym.programs.whoSeesTheNote")}
@@ -1278,7 +1278,12 @@ function ItemRow({
             noteEdit={
               <InlineEdit
                 key={note ? "note" : "new"}
-                className={cn(WRAPS, "text-muted-foreground [&_*]:text-xs")}
+                className={cn(
+                  WRAPS,
+                  "text-muted-foreground [&_*]:text-xs",
+                  // On a tablet the row's links are just above the note: it keeps off them.
+                  "sm:pointer-coarse:after:-top-1.5",
+                )}
                 size="text"
                 label={t("gym.programs.noteOn", { name: item.label })}
                 state={note ? "rest" : "editing"}
@@ -2250,7 +2255,10 @@ export function ProgramDocument({
                   {focus || focusing ? (
                     <InlineEdit
                       key={focus ? "focus" : "new"}
-                      className={cn(WRAPS, "-ml-1.5 mt-2 text-muted-foreground")}
+                      className={cn(
+                        WRAPS,
+                        "-ml-1.5 mt-2 text-muted-foreground phone:mt-0 phone:py-3 phone:after:hidden",
+                      )}
                       size="text"
                       label={t("gym.programs.focus")}
                       state={focus ? "rest" : "editing"}

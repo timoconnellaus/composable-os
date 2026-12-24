@@ -1747,10 +1747,14 @@ _Avoid_: stockroom (Shop's single place today, and the role), inventory (for the
 Parts asked to go from one stock place to another. Asking moves nothing. Sending takes them off
 the place they leave; receiving adds what arrived where they were going. Cancelled before it is
 sent, nothing had moved; cancelled after, its parts are put back where they came from, on purpose.
+A place with fewer than were asked for sends what it has, and **the rest** stays asked for as a
+transfer of its own. Whoever holds a place sends what leaves it and receives what comes to it, on
+the phone, and can undo either for ten minutes. Whoever holds a van asks the warehouse for parts
+from the phone, whatever the warehouse holds, and cancels their own request until it is sent.
 
 **Minimum** (Stock pack, ADR 1890)
-The fewest of one part one stock place should hold. A place holding fewer is below minimum, and a
-transfer that would leave a place below one is refused unless it is asked for anyway.
+The fewest of one part one stock place should hold. A place holding fewer is below minimum: stock
+is moved in to it, and a warehouse's is ordered. A minimum never holds up a transfer.
 
 **Stocktake**
 One count of one stock place (Stock pack, stage 105): being counted, then finished. Each part
@@ -2829,7 +2833,8 @@ purge)
 **Health form** and **health answers** (stage 44, built in step 2)
 A `health` document's yes or no questions, a note if yes, and a person's answers. Health
 information: kept apart from every staff bulk path and every AI actor, read on screen only by
-staff with `agreements:health` (each read audited), by the person and by their guardian (ADR 0643).
+staff with `agreements:health` (each read audited) and by whoever gave them: the person for
+themselves, a parent or guardian for their child (ADR 0643; not by the child or another guardian).
 A coach's class list shows only a **health note** mark beside a name whose current health form has
 a yes.
 
@@ -2847,6 +2852,18 @@ _Avoid_: checkout gate, consent screen
 A Person who is a dependant of a live family link, or whom staff have marked as a minor (the host
 holds no date of birth; `agreement.setMinor`, a person with `people:link`). Only a guardian's
 acceptance or a paper form counts for them, never their own, and the database refuses their own.
+
+**Ask** (a parent or guardian to agree; stage 44, ADR 1900)
+A minor's own request, from the agreement step, that whoever is linked to them agrees to what is due
+(`me.agreements.ask`). The host emails every linked parent or guardian and tells the minor once,
+when none of it is due any more. It agrees to nothing and holds no place. With nobody linked they
+ask the business to link one (`me.agreements.askGym`).
+_Avoid_: invitation, request for consent
+
+**Words for a parent** (stage 44, ADR 1900)
+A second wording of a document's tick label and of each health question, shown to a parent or
+guardian, with `{name}` where the child's first name goes. Part of the published version. With none
+written, "About Mia:" comes before the business's own words.
 
 **Desk signing session** (stage 44, built in step 6: ADR 0649)
 A short session a person on the staff (`agreements:desk`: admins, and anyone granted it, a coach

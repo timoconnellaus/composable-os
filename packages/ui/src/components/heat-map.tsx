@@ -12,7 +12,7 @@ const shades: Record<HeatLevel, string | null> = {
   1: "opacity-14",
   2: "opacity-30",
   3: "opacity-50",
-  4: "opacity-75",
+  4: "opacity-75 dark:opacity-65",
 };
 
 /**

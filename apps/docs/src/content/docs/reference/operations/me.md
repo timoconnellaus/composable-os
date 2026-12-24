@@ -42,6 +42,129 @@ Agree to a version of a document, as a signed-in customer: for yourself, or with
 | `versionNumber` | number | yes |   |   |
 | `acceptedAt` | string | yes |   |   |
 | `copyTo` | string or null | yes |   | The address the copy is emailed to (your sign-in address), or null for none |
+| `told` | boolean | yes |   | They had asked for this, it was the last of it, and an email now tells them |
+
+## me.agreements.ask
+
+As a signed-in customer a parent or guardian agrees for: ask every parent or guardian linked to you, by email, to agree to what is due for you. You are emailed once nothing you asked for is due. Asking again sends nothing until askAgainFrom, unless something new is due or someone new is linked. It agrees to nothing and holds no place.
+
+|  |  |
+| --- | --- |
+| Permission | `records:write` |
+| Risk | `write` |
+| Audiences | `customer` |
+| Also | host-internal (`hostInternal`); not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `documentIds` | array of string |   | at least 1, at most 50 | The documents that stopped you (an agreements_due refusal's); left out: all due |
+| `about` | object |   |   | What you were on when it stopped you, such as a class |
+| `about.object` | string | yes | min length 1, max length 80 | The object, such as a class |
+| `about.id` | string | yes | min length 1, max length 64 | The record's id |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `needsGuardian` | boolean | yes |   | A parent or guardian agrees for you |
+| `guardians` | array of object | yes |   | The parents and guardians linked to you now |
+| `guardians[].name` | string | yes |   |   |
+| `guardians[].reachable` | boolean | yes |   | The business can email them |
+| `guardians[].asked` | boolean | yes |   | The open ask was sent, or is on its way, to them |
+| `ask` | object or null | yes |   | Your open ask, until someone has agreed to all of it |
+| `ask.documentIds` | array of string | yes |   |   |
+| `ask.about` | object or null | yes |   |   |
+| `ask.about.object` | string | yes | min length 1, max length 80 | The object, such as a class |
+| `ask.about.id` | string | yes | min length 1, max length 64 | The record's id |
+| `ask.askedAt` | string | yes |   |   |
+| `ask.againAt` | string or null | yes |   |   |
+| `ask.askAgainFrom` | string | yes |   | From when me.agreements.ask sends it again |
+| `gymAskedAt` | string or null | yes |   | When you last asked the business to link a parent or guardian, while nobody is |
+| `agreed` | object or null | yes |   | What you were on when you last asked, once all of it has been agreed to |
+| `agreed.about` | object | yes |   |   |
+| `agreed.about.object` | string | yes | min length 1, max length 80 | The object, such as a class |
+| `agreed.about.id` | string | yes | min length 1, max length 64 | The record's id |
+| `agreed.at` | string | yes |   |   |
+
+## me.agreements.asked
+
+For a signed-in customer a parent or guardian agrees for: the parents and guardians linked to you, whether each can be asked by email, and what you asked already with me.agreements.ask. Names only, never an address. Read-only.
+
+|  |  |
+| --- | --- |
+| Permission | `records:read` |
+| Risk | `read` |
+| Audiences | `customer` |
+| Also | host-internal (`hostInternal`); not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+No fields.
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `needsGuardian` | boolean | yes |   | A parent or guardian agrees for you |
+| `guardians` | array of object | yes |   | The parents and guardians linked to you now |
+| `guardians[].name` | string | yes |   |   |
+| `guardians[].reachable` | boolean | yes |   | The business can email them |
+| `guardians[].asked` | boolean | yes |   | The open ask was sent, or is on its way, to them |
+| `ask` | object or null | yes |   | Your open ask, until someone has agreed to all of it |
+| `ask.documentIds` | array of string | yes |   |   |
+| `ask.about` | object or null | yes |   |   |
+| `ask.about.object` | string | yes | min length 1, max length 80 | The object, such as a class |
+| `ask.about.id` | string | yes | min length 1, max length 64 | The record's id |
+| `ask.askedAt` | string | yes |   |   |
+| `ask.againAt` | string or null | yes |   |   |
+| `ask.askAgainFrom` | string | yes |   | From when me.agreements.ask sends it again |
+| `gymAskedAt` | string or null | yes |   | When you last asked the business to link a parent or guardian, while nobody is |
+| `agreed` | object or null | yes |   | What you were on when you last asked, once all of it has been agreed to |
+| `agreed.about` | object | yes |   |   |
+| `agreed.about.object` | string | yes | min length 1, max length 80 | The object, such as a class |
+| `agreed.about.id` | string | yes | min length 1, max length 64 | The record's id |
+| `agreed.at` | string | yes |   |   |
+
+## me.agreements.askGym
+
+As a signed-in customer a parent or guardian agrees for, with nobody linked to you: tell the staff who can link one. Again at most once a day; a repeat sooner tells nobody.
+
+|  |  |
+| --- | --- |
+| Permission | `records:write` |
+| Risk | `write` |
+| Audiences | `customer` |
+| Also | host-internal (`hostInternal`); not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+No fields.
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `needsGuardian` | boolean | yes |   | A parent or guardian agrees for you |
+| `guardians` | array of object | yes |   | The parents and guardians linked to you now |
+| `guardians[].name` | string | yes |   |   |
+| `guardians[].reachable` | boolean | yes |   | The business can email them |
+| `guardians[].asked` | boolean | yes |   | The open ask was sent, or is on its way, to them |
+| `ask` | object or null | yes |   | Your open ask, until someone has agreed to all of it |
+| `ask.documentIds` | array of string | yes |   |   |
+| `ask.about` | object or null | yes |   |   |
+| `ask.about.object` | string | yes | min length 1, max length 80 | The object, such as a class |
+| `ask.about.id` | string | yes | min length 1, max length 64 | The record's id |
+| `ask.askedAt` | string | yes |   |   |
+| `ask.againAt` | string or null | yes |   |   |
+| `ask.askAgainFrom` | string | yes |   | From when me.agreements.ask sends it again |
+| `gymAskedAt` | string or null | yes |   | When you last asked the business to link a parent or guardian, while nobody is |
+| `agreed` | object or null | yes |   | What you were on when you last asked, once all of it has been agreed to |
+| `agreed.about` | object | yes |   |   |
+| `agreed.about.object` | string | yes | min length 1, max length 80 | The object, such as a class |
+| `agreed.about.id` | string | yes | min length 1, max length 64 | The record's id |
+| `agreed.at` | string | yes |   |   |
 
 ## me.agreements.due
 
@@ -65,6 +188,7 @@ No fields.
 | `people` | array of object | yes |   |   |
 | `people[].personId` | string | yes |   |   |
 | `people[].name` | string | yes |   |   |
+| `people[].firstName` | string or null | yes |   | A child's first name, for the words a parent agrees to; null for yourself |
 | `people[].self` | boolean | yes |   |   |
 | `people[].canAgree` | boolean | yes |   | False when a parent or guardian agrees for them |
 | `people[].due` | array of object | yes |   |   |
@@ -80,9 +204,11 @@ No fields.
 | `people[].due[].version.title` | string | yes |   |   |
 | `people[].due[].version.body` | any | yes |   |   |
 | `people[].due[].version.tickLabel` | string | yes |   |   |
+| `people[].due[].version.childTickLabel` | string or null | yes |   | The tick label for a parent or guardian agreeing for a child, {name} for the child |
 | `people[].due[].version.questions` | array of object or null | yes |   |   |
 | `people[].due[].version.questions.key` | string | yes |   |   |
 | `people[].due[].version.questions.text` | string | yes |   |   |
+| `people[].due[].version.questions.childText` | string |   |   | As a parent or guardian is asked it, {name} where the child's first name goes |
 | `people[].due[].version.questions.noteOnYes` | boolean | yes |   |   |
 | `people[].due[].version.how` | `"typed"`, `"drawn"` | yes |   |   |
 | `people[].due[].version.effectiveFrom` | string | yes |   |   |
@@ -90,7 +216,7 @@ No fields.
 
 ## me.agreements.get
 
-One of your acceptances, or a linked child's, as a signed-in customer: the version as you were shown it, a health form's answers, and the name typed and the signature drawn when you are the one who agreed (another guardian's are not shown). Read-only.
+One of your acceptances, or a linked child's, as a signed-in customer: the version as you were shown it, and the name typed, the signature drawn and a health form's answers when you are the one who gave them (another guardian's are not shown, nor a guardian's to the child; a child's paper form's answers are shown to a parent or guardian linked to them). Read-only.
 
 |  |  |
 | --- | --- |
@@ -132,9 +258,11 @@ One of your acceptances, or a linked child's, as a signed-in customer: the versi
 | `version.title` | string | yes |   |   |
 | `version.body` | any | yes |   |   |
 | `version.tickLabel` | string | yes |   |   |
+| `version.childTickLabel` | string or null | yes |   | The tick label for a parent or guardian agreeing for a child, {name} for the child |
 | `version.questions` | array of object or null | yes |   |   |
 | `version.questions.key` | string | yes |   |   |
 | `version.questions.text` | string | yes |   |   |
+| `version.questions.childText` | string |   |   | As a parent or guardian is asked it, {name} where the child's first name goes |
 | `version.questions.noteOnYes` | boolean | yes |   |   |
 | `version.how` | `"typed"`, `"drawn"` | yes |   |   |
 | `version.effectiveFrom` | string | yes |   |   |
@@ -148,6 +276,8 @@ One of your acceptances, or a linked child's, as a signed-in customer: the versi
 | `answers.key` | string | yes |   |   |
 | `answers.yes` | boolean | yes |   |   |
 | `answers.note` | string |   |   |   |
+| `answersWithheld` | boolean | yes |   | There are answers, and you did not give them: only that they exist is shown |
+| `childName` | string or null | yes |   | The child's first name when you agreed for them, for the words you agreed to |
 
 ## me.agreements.list
 
@@ -187,7 +317,7 @@ No fields.
 
 ## me.agreements.pdf
 
-The signed PDF of one of your acceptances, as a signed-in customer, or a linked child's: the version as you were shown it and the record of who agreed, how and when, with a health form's answers. The name typed and the signature drawn are in it when you are the one who agreed. Built when asked, never stored. Read-only.
+The signed PDF of one of your acceptances, as a signed-in customer, or a linked child's: the version as you were shown it and the record of who agreed, how and when. The name typed, the signature drawn and a health form's answers are in it when you are the one who gave them. Built when asked, never stored. Read-only.
 
 |  |  |
 | --- | --- |

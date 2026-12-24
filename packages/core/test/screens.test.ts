@@ -544,6 +544,8 @@ describe("a pack role reaches screens.mine, the every-staff tools and nothing el
         "x.stockkeeping.myPlaces",
         "x.stockkeeping.myStockAt",
         "x.stockkeeping.myStocktake",
+        "x.stockkeeping.myTransfers",
+        "x.stockkeeping.partsToAsk",
       ]);
       // And its own Today (stage 60, ADR 0874): each item gated by what the account could
       // already call.
