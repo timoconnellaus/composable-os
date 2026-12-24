@@ -34,6 +34,34 @@ End a subscription when its current paid period (or trial) ends: nothing more is
 | `id` | string | yes |   |   |
 | `requested` | `true` | yes |   | Asked of the provider; the subscription shows it once the provider confirms |
 
+## subscription.cancelTerms
+
+What cancelling one subscription now would mean, before anyone cancels: the weeks of notice it is held to (the business's setting as it was when the subscription started, kept with it; 0 is no notice), the day it would end (never before the period already paid for), how many more payments the provider takes until then and one period's price in minor units. `ending` says it is already set to end. The host decides; an app shows these and never works them out. A signed-in customer asks about a subscription they pay for only; another's is not found. Read-only: it cancels nothing.
+
+|  |  |
+| --- | --- |
+| Permission | `records:read` |
+| Risk | `read` |
+| Audiences | `staff`, `customer` |
+| Also | host-internal (`hostInternal`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string | yes | min length 1, max length 64 | Subscription id (sbs_…) |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `noticeWeeks` | number | yes |   | Whole weeks of notice this subscription is held to |
+| `endsAt` | string or null | yes |   | When a cancel made now would end it |
+| `payments` | number | yes |   | Payments the provider takes before then |
+| `amount` | number | yes |   | One period's price, in the currency's minor unit |
+| `currency` | string | yes |   |   |
+| `ending` | boolean | yes |   | Already set to end: cancelling again is refused |
+
 ## subscription.change
 
 Move a subscription to another plan of the same kind (a membership from 3 a week to unlimited). A dearer plan is an upgrade: it takes effect now, and the payment provider charges the rest of the current period at once, prorated; the new plan applies only once that charge is paid, so nothing is given that was not paid for. A cheaper (or same-priced) plan is a downgrade: nothing is refunded or prorated, the member keeps the current plan until its period ends, and the new price is charged from the next period. What the subscription grants (a membership's classes) follows the plan when it takes effect. Only an active subscription not set to end, with no other change waiting. A signed-in customer changes their own, to a plan on sale; staff any, with subscriptions:manage. Asked of the payment provider: the subscription shows the change once the provider confirms it. A person decides, not an AI assistant.

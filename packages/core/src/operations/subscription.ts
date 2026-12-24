@@ -12,6 +12,7 @@
 //   subscription.pause    staff (subscriptions:manage): the provider's pause, for a set time
 //   subscription.unpause  staff (subscriptions:manage): end a pause now, or withdraw one asked
 //   subscription.coolingOff staff; a customer, their own: may it be cooled off, and how far one got
+//   subscription.cancelTerms staff; a customer, their own: what cancelling now would mean
 //   subscription.payments staff; a customer, their own: its paid periods, and a failing payment
 //   subscription.coolOff  staff (subscriptions:manage); a customer, their own: end it now in its
 //                         cooling-off period, every paid period owed back (ADR 0647)
@@ -45,6 +46,7 @@ import {
   releaseFollowUp,
   sweepCoolOffs,
 } from "../subscriptions/cooling-off.ts";
+import { cancelTerms } from "../subscriptions/notice.ts";
 import { subscriptionPayments } from "../subscriptions/payments.ts";
 import {
   cancelAtPeriodEnd,
@@ -686,6 +688,35 @@ export const subscriptionCoolingOff = defineOperation({
   },
 });
 
+export const subscriptionCancelTerms = defineOperation({
+  name: "subscription.cancelTerms",
+  description:
+    "What cancelling one subscription now would mean, before anyone cancels: the weeks of notice " +
+    "it is held to (the business's setting as it was when the subscription started, kept with " +
+    "it; 0 is no notice), the day it would end (never before the period already paid for), how " +
+    "many more payments the provider takes until then and one period's price in minor units. " +
+    "`ending` says it is already set to end. The host decides; an app shows these and never " +
+    "works them out. A signed-in customer asks about a subscription they pay for only; " +
+    "another's is not found. Read-only: it cancels nothing.",
+  input: z.object({ id: subscriptionId }),
+  output: z.object({
+    noticeWeeks: z.number().describe("Whole weeks of notice this subscription is held to"),
+    endsAt: when.describe("When a cancel made now would end it"),
+    payments: z.number().describe("Payments the provider takes before then"),
+    amount: z.number().describe("One period's price, in the currency's minor unit"),
+    currency: z.string(),
+    ending: z.boolean().describe("Already set to end: cancelling again is refused"),
+  }),
+  permission: "records:read",
+  risk: "read",
+  audiences: ["staff", "customer"],
+  hostInternal: true,
+  mcp: { idempotent: true },
+  async handler(input, ctx) {
+    return cancelTerms(ctx, input.id);
+  },
+});
+
 export const subscriptionPaymentsList = defineOperation({
   name: "subscription.payments",
   description:
@@ -857,6 +888,7 @@ export const subscriptionOperations = [
   subscriptionUnpause,
   subscriptionChangeWithdraw,
   subscriptionCoolingOff,
+  subscriptionCancelTerms,
   subscriptionPaymentsList,
   subscriptionCoolOff,
   subscriptionCoolOffSweep,

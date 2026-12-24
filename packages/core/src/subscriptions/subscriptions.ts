@@ -34,6 +34,7 @@ import { callerOf } from "../records/transitions.ts";
 import { coolingOffDaysNow, coolOffOpen } from "./cooling-off.ts";
 import { refuseWithoutBoth } from "./erase.ts";
 import { loadSubscriptionRow, type SubscriptionRow } from "./events.ts";
+import { noticeWeeksNow } from "./notice.ts";
 import { holdOfferStatements, prepareOfferTake } from "./offers.ts";
 import {
   decideTrial,
@@ -258,6 +259,9 @@ export async function startSubscription(
   // The cooling-off days in force now (stage 44 step 7, ADR 0647), kept with the checkout: a
   // setting shortened later never shortens this member's window. Null: the plan has none.
   const coolingOffDays = await coolingOffDaysNow(ctx, plan.object);
+  // The notice on cancel in force now (ADR 1751), kept the same way: a setting changed later
+  // never reaches this member. Null: the plan has none.
+  const noticeWeeks = await noticeWeeksNow(ctx, plan.object);
   const trialEnd = offer && "offerId" in offer ? offer.trialEnd : null;
   const request: SubscriptionCheckoutRequest = {
     subscriptionId: id,
@@ -311,6 +315,7 @@ export async function startSubscription(
       tax_code: taxCode,
       offer_id: offer && "offerId" in offer ? offer.offerId : null,
       cooling_off_days: coolingOffDays,
+      notice_weeks: noticeWeeks,
       created_at: ctx.now,
     }),
     // After the row: a guest's acceptance names a checkout that must exist (migration 0851).

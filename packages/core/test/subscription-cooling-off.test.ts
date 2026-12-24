@@ -26,6 +26,8 @@ import {
   coolingOffWindow,
   memoryEventSink,
   newId,
+  nextPeriod,
+  noticeEnd,
   type PaymentsEvent,
   type ProviderInvoice,
   type ProviderSubscription,
@@ -100,6 +102,14 @@ function fixture(id: string): ExtensionManifest {
         max: 30,
         personApproves: true,
       },
+      noticeWeeks: {
+        type: "number",
+        label: "Notice to cancel (weeks)",
+        default: 0,
+        min: 0,
+        max: 12,
+        personApproves: true,
+      },
     },
     objects: {
       plan: {
@@ -123,6 +133,7 @@ function fixture(id: string): ExtensionManifest {
             trialDays: "trialDays",
             pause: { minDays: "pauseMin", maxDays: "pauseMax" },
             coolingOff: { setting: "coolingOffDays" },
+            notice: { setting: "noticeWeeks" },
             grants,
           },
         },
@@ -2425,4 +2436,113 @@ describe("the fourth review: the whole minute tick under the 1,000 statements", 
     console.log("cooling off: statements a minute tick", { ticks, max: Math.max(...ticks) });
     expect(Math.max(...ticks)).toBeLessThan(1000);
   }, 300_000);
+});
+
+// Notice on cancel (ADR 1751): the weeks in force when a member joined are theirs for good.
+describe("notice on cancel", () => {
+  type Terms = {
+    noticeWeeks: number;
+    endsAt: string | null;
+    payments: number;
+    amount: number;
+    currency: string;
+    ending: boolean;
+  };
+  const setWeeks = (weeks: number | null) =>
+    run(
+      "extensionSettings.update",
+      { extension: GYM, values: { noticeWeeks: weeks } },
+      context(admin),
+    );
+  const NOW = new Date(Date.now() + 60_000).toISOString();
+  const now = () => new Date(NOW);
+  const WEEK = 7 * DAY;
+  /** A member whose paid period ends a week from NOW. */
+  const joining = (label: string, plan = thirty) =>
+    member(label, plan, {
+      overrides: { currentPeriodEnd: new Date(Date.parse(NOW) + WEEK).toISOString() },
+    });
+  const terms = (buyer: Buyer, id: string) =>
+    run<Terms>("subscription.cancelTerms", { id }, as(buyer, now));
+
+  it("works out the end from the day of cancelling, never before the paid period, and counts the payments", () => {
+    const from = "2026-12-08T00:00:00.000Z";
+    // No notice: the period's end, nothing more charged.
+    expect(noticeEnd(from, 0, "2026-12-14T00:00:00.000Z", "week")).toEqual({
+      endsAt: "2026-12-14T00:00:00.000Z",
+      payments: 0,
+    });
+    // Four weeks on a weekly plan: 14, 21, 28 December and 4 January are charged.
+    expect(noticeEnd(from, 4, "2026-12-14T00:00:00.000Z", "week")).toEqual({
+      endsAt: "2027-01-05T00:00:00.000Z",
+      payments: 4,
+    });
+    // A notice shorter than what is already paid for: the paid period stands.
+    expect(noticeEnd(from, 2, "2027-01-01T00:00:00.000Z", "month")).toEqual({
+      endsAt: "2027-01-01T00:00:00.000Z",
+      payments: 0,
+    });
+    // A monthly plan renewing twice inside the notice: 31 December and 31 January.
+    expect(noticeEnd(from, 8, "2026-12-31T00:00:00.000Z", "month")).toEqual({
+      endsAt: "2027-02-02T00:00:00.000Z",
+      payments: 2,
+    });
+    expect(nextPeriod("2027-01-31T00:00:00.000Z", "month")).toBe("2027-02-28T00:00:00.000Z");
+    expect(noticeEnd(from, 4, null, "week")).toEqual({ endsAt: null, payments: 0 });
+  });
+
+  it("holds each member to the notice in force when they joined, whatever the setting becomes", async () => {
+    await setWeeks(0);
+    try {
+      const early = await joining("joined-with-no-notice");
+      await setWeeks(4);
+      const later = await joining("joined-with-four-weeks");
+      const periodEnd = new Date(Date.parse(NOW) + WEEK).toISOString();
+
+      // Joined before the notice: none, though the setting now says four weeks.
+      expect(await terms(early.buyer, early.id)).toMatchObject({
+        noticeWeeks: 0,
+        endsAt: periodEnd,
+        payments: 0,
+        ending: false,
+      });
+      // Joined under four weeks: four weeks from the day of cancelling, one renewal inside it.
+      expect(await terms(later.buyer, later.id)).toMatchObject({
+        noticeWeeks: 4,
+        endsAt: new Date(Date.parse(NOW) + 4 * WEEK).toISOString(),
+        payments: 1,
+        amount: 3000,
+        currency: CURRENCY,
+      });
+
+      // The business lengthens it, then drops it: neither reaches a member who has joined.
+      await setWeeks(8);
+      expect((await terms(later.buyer, later.id)).noticeWeeks).toBe(4);
+      expect((await terms(early.buyer, early.id)).noticeWeeks).toBe(0);
+      await setWeeks(0);
+      expect((await terms(later.buyer, later.id)).noticeWeeks).toBe(4);
+      const third = await joining("joined-after-it-was-dropped");
+      expect((await terms(third.buyer, third.id)).noticeWeeks).toBe(0);
+
+      // A subscription from before the column (nothing kept) has no notice.
+      await setWeeks(6);
+      await rawSql.run(
+        "UPDATE core_subscription_checkout SET notice_weeks = NULL WHERE id = ?",
+        later.id,
+      );
+      expect((await terms(later.buyer, later.id)).noticeWeeks).toBe(0);
+
+      // A plan whose pack declares no notice has none, whatever the setting.
+      const onCourse = await joining("course-member", course);
+      expect((await terms(onCourse.buyer, onCourse.id)).noticeWeeks).toBe(0);
+
+      // Another member's is not found; staff may read it.
+      expect((await refusal(terms(early.buyer, third.id))).code).toBe("not_found");
+      expect(
+        (await run<Terms>("subscription.cancelTerms", { id: third.id }, staff())).noticeWeeks,
+      ).toBe(0);
+    } finally {
+      await setWeeks(0);
+    }
+  });
 });
