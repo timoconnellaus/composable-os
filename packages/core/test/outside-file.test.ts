@@ -434,7 +434,9 @@ describe("an erased person stays erased across loads", () => {
     const tag = unique("ft").toLowerCase();
     const member = `${tag}-m`;
     const memberAddress = `member@${tag}.example.com`;
-    const coachName = `Riley Coach${tag}`;
+    // The name is in a class's title too, where six digits in a row read as a phone number: the
+    // tag's digits as letters.
+    const coachName = `Riley Coach${tag.replace(/\d/g, (d) => "ghijklmnop".charAt(Number(d)))}`;
     const coachAddress = `coach@${tag}.example.com`;
     const person = await createPerson(admin, memberAddress);
     const coachPerson = await createPerson(admin, coachAddress);
