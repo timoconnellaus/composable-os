@@ -80,14 +80,14 @@ One person on one pipeline: the step they are on, who looks after them and the l
 | `person` | `relation` | Person | yes | to `person` |   |
 | `pipeline` | `relation` | Pipeline | yes | to `pipelines.pipeline` |   |
 | `step` | `relation` | Step |   | to `pipelines.step` | Defaults to the pipeline's first step. |
-| `status` | `select` | Status |   | one of `open`, `won`, `lost`; read-only | Open while on a step; Done or Dropped once it ends. |
+| `status` | `select` | Status |   | one of `open`, `won`, `lost`; read-only | Open, done or dropped: the type of the card's step. |
 | `owner` | `user` | Looked after by |   |   |   |
 | `source` | `relation` | Source |   | to `pipelines.source` |   |
 | `note` | `longText` | Last note |   |   |   |
 | `aboutObject` | `text` | About (kind) |   |   | The kind of record that last moved the card by itself. |
 | `aboutId` | `text` | About |   |   | The record that last moved the card by itself. |
 | `recordKey` | `text` | Card for |   |   | The one record this card is for, on a pipeline with a card for each. |
-| `closedAt` | `datetime` | Ended |   | read-only |   |
+| `closedAt` | `datetime` | Ended |   | read-only | Set when the card enters a done or dropped step; cleared when it reopens. |
 | `stepSince` | `datetime` | On this step since |   |   | When the card reached its step. |
 | `movedBy` | `select` | Moved by |   | one of `hand`, `itself` | What moved the card to its step: a person, or something that happened. |
 | `movedWhy` | `text` | How it moved |   |   | What happened, in words: “Quote accepted”. |
