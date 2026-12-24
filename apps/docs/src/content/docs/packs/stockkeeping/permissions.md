@@ -13,7 +13,7 @@ A tool with no permission of its own is held by admins and members as any tool i
 | Permission | Tools | Restricted | Grantable | Roles holding it | What a grant gives |
 | --- | --- | --- | --- | --- | --- |
 | `stockkeeping:count` | [places](/packs/stockkeeping/tools/#places), [stockList](/packs/stockkeeping/tools/#stocklist), [stockAt](/packs/stockkeeping/tools/#stockat), [stocktakes](/packs/stockkeeping/tools/#stocktakes), [stocktake](/packs/stockkeeping/tools/#stocktake), [startStocktake](/packs/stockkeeping/tools/#startstocktake), [count](/packs/stockkeeping/tools/#count), [finishStocktake](/packs/stockkeeping/tools/#finishstocktake), [undoFinish](/packs/stockkeeping/tools/#undofinish), [setMinimum](/packs/stockkeeping/tools/#setminimum), [transfers](/packs/stockkeeping/tools/#transfers), [askTransfer](/packs/stockkeeping/tools/#asktransfer), [sendTransfer](/packs/stockkeeping/tools/#sendtransfer), [receiveTransfer](/packs/stockkeeping/tools/#receivetransfer), [cancelTransfer](/packs/stockkeeping/tools/#canceltransfer) |   |   | `stockkeeping.stockroom` |   |
-| `stockkeeping:use` | [useMine](/packs/stockkeeping/tools/#usemine), [putBackMine](/packs/stockkeeping/tools/#putbackmine), [sendMine](/packs/stockkeeping/tools/#sendmine), [undoSendMine](/packs/stockkeeping/tools/#undosendmine), [receiveMine](/packs/stockkeeping/tools/#receivemine), [undoReceiveMine](/packs/stockkeeping/tools/#undoreceivemine), [cancelMine](/packs/stockkeeping/tools/#cancelmine) |   | yes |   | Stock: take parts off a van or place they hold as they use them and put one back, and send and receive the transfers that leave it or come to it. For a tradie or anyone with another role who carries stock. |
+| `stockkeeping:use` | [useMine](/packs/stockkeeping/tools/#usemine), [putBackMine](/packs/stockkeeping/tools/#putbackmine), [sendMine](/packs/stockkeeping/tools/#sendmine), [undoSendMine](/packs/stockkeeping/tools/#undosendmine), [receiveMine](/packs/stockkeeping/tools/#receivemine), [undoReceiveMine](/packs/stockkeeping/tools/#undoreceivemine), [cancelMine](/packs/stockkeeping/tools/#cancelmine), [askMine](/packs/stockkeeping/tools/#askmine), [cancelAskMine](/packs/stockkeeping/tools/#cancelaskmine) |   | yes |   | Stock: take parts off a van or place they hold as they use them and put one back, and send and receive the transfers that leave it or come to it, and ask the warehouse for parts. For a tradie or anyone with another role who carries stock. |
 
 ## Roles
 
@@ -48,3 +48,6 @@ Sees parts, places and stocktakes, and counts stock. Nothing else: no people, jo
 | [receiveMine](/packs/stockkeeping/tools/#receivemine) | yes |   |   |   |
 | [undoReceiveMine](/packs/stockkeeping/tools/#undoreceivemine) | yes |   |   |   |
 | [cancelMine](/packs/stockkeeping/tools/#cancelmine) | yes |   |   |   |
+| [partsToAsk](/packs/stockkeeping/tools/#partstoask) | yes |   | yes |   |
+| [askMine](/packs/stockkeeping/tools/#askmine) | yes |   |   |   |
+| [cancelAskMine](/packs/stockkeeping/tools/#cancelaskmine) | yes |   |   |   |

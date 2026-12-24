@@ -4,6 +4,7 @@
 // holds and a test moves it by hand where the host would.
 import { createTestHost, type TestHost } from "@composable-os/sdk/testing";
 import { beforeEach, describe, expect, it } from "vitest";
+import { belowWords, rowsBelow, toOrderWords } from "../client/index.ts";
 import { PART, PLACE } from "../host.ts";
 import stock from "../index.ts";
 import { canGive, isBelow, needs, type PlaceStock, spare, suggestMove } from "../minimums.ts";
@@ -133,6 +134,8 @@ describe("the sums", () => {
     // At its minimum now and asked to give some: below once they have gone.
     expect(isBelow(at(4, 4, { out: 1 }))).toBe(true);
     expect(isBelow(at(0, 0))).toBe(false);
+    // Asked for more than it holds: short by what it cannot send, with no minimum at all.
+    expect([isBelow(at(1, 0, { out: 3 })), needs(at(1, 0, { out: 3 }))]).toEqual([true, 2]);
     expect([canGive(at(8, 5, { out: 2 })), spare(at(8, 5, { out: 2 }))]).toEqual([6, 1]);
   });
   it("suggest the place that can spare most, and no more than it can spare", () => {
@@ -694,5 +697,105 @@ describe("the one who holds a place", () => {
     expect(await rule(mine("undoReceiveMine", asked.id, SAM))).toMatchObject({
       rule: "undo_too_late",
     });
+  });
+
+  type ToAsk = {
+    from: { id: string; name: string | null } | null;
+    parts: { id: string; onHand: number; atFrom: number; asked: number }[];
+  };
+  const askMine = (quantity: number, caller: typeof SAM | typeof PAT = SAM, extra = {}) =>
+    host.runTool<Transfer>(
+      "askMine",
+      {
+        toId: VAN,
+        lines: [{ partId: HOSE, quantity }],
+        requestId: `mine-${quantity}-${caller.userId}`,
+        ...extra,
+      },
+      { caller },
+    );
+
+  it("asks the warehouse for parts for their own place, whatever the warehouse holds", async () => {
+    // Someone who does not hold the van cannot ask for it, nor read what it could ask for.
+    await expect(askMine(2, PAT)).rejects.toMatchObject({ code: "forbidden" });
+    await expect(
+      host.runTool("partsToAsk", { placeId: VAN }, { caller: PAT }),
+    ).rejects.toMatchObject({ code: "forbidden" });
+    // Only a warehouse is asked.
+    expect(await rule(askMine(2, SAM, { fromId: VAN }))).toMatchObject({ rule: "not_a_warehouse" });
+
+    const made = await askMine(2);
+    expect(made).toMatchObject({ state: "asked", askedByName: "Sam", items: 2 });
+    expect(made).toMatchObject({ from: { id: WAREHOUSE } });
+    expect(made.lines[0]).toMatchObject({ atFrom: null, atTo: 1 });
+    // Sent twice, one transfer.
+    expect((await askMine(2)).id).toBe(made.id);
+    // More than the warehouse holds is not refused: it sends what it has when it sends.
+    const more = await askMine(20);
+    expect(more.state).toBe("asked");
+
+    const list = await host.runTool<ToAsk>("partsToAsk", { placeId: VAN }, { caller: SAM });
+    expect(list.from).toMatchObject({ id: WAREHOUSE });
+    expect(list.parts.find((p) => p.id === HOSE)).toMatchObject({
+      onHand: 1,
+      atFrom: 10,
+      asked: 22,
+    });
+    const found = await host.runTool<ToAsk>(
+      "partsToAsk",
+      { placeId: VAN, search: "hose" },
+      { caller: SAM },
+    );
+    expect(found.parts.map((p) => p.id)).toEqual([HOSE]);
+
+    const sam = await host.runTool<{ open: Transfer[]; askedByMe: string[] }>(
+      "myTransfers",
+      {},
+      { caller: SAM },
+    );
+    expect(sam.askedByMe.sort()).toEqual([made.id, more.id].sort());
+  });
+
+  it("cancels their own request until it is sent, and nobody else's", async () => {
+    const office = await ask(2);
+    await expect(mine("cancelAskMine", office.id, SAM)).rejects.toMatchObject({
+      code: "forbidden",
+    });
+    const made = await askMine(2);
+    expect((await mine<Transfer>("cancelAskMine", made.id, SAM)).state).toBe("cancelled");
+    // Cancelled again, nothing changes.
+    expect((await mine<Transfer>("cancelAskMine", made.id, SAM)).state).toBe("cancelled");
+
+    const sent = await askMine(3);
+    await mine("sendMine", sent.id, PAT);
+    expect(await rule(mine("cancelAskMine", sent.id, SAM))).toMatchObject({
+      rule: "already_sent",
+    });
+    // The sender undoes the send: the request stands again as a new transfer, and the one that
+    // was sent is not answered as cancelled.
+    const again = await mine<Transfer>("undoSendMine", sent.id, PAT);
+    expect(await rule(mine("cancelAskMine", sent.id, SAM))).toMatchObject({
+      rule: "already_sent",
+    });
+    expect((await mine<Transfer>("cancelAskMine", again.id, SAM)).state).toBe("cancelled");
+  });
+
+  it("lists a part asked for beyond what the warehouse holds as one to order", async () => {
+    await askMine(14);
+    const list = await host.runTool<Parameters<typeof rowsBelow>[0]>(
+      "stockList",
+      {},
+      {
+        caller: JO,
+      },
+    );
+    const short = rowsBelow(list).find(
+      (row) => row.part.partId === HOSE && row.place.id === WAREHOUSE,
+    );
+    expect(short).toBeDefined();
+    if (!short) return;
+    // Ten held, fourteen asked for, no minimum: four to order, and nothing to move in.
+    expect(toOrderWords(short.place, short.at)).toBe("4 to order");
+    expect(belowWords(short.place.name, short.at)).toBe("Warehouse: 10, 14 asked for");
   });
 });

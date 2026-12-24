@@ -98,6 +98,10 @@ It requires no other pack, and nothing in it knows a trade. Its id is `stockkeep
   moves as the office's, held to those places, for an account with `stockkeeping:use`.
   `undoSendMine` and `undoReceiveMine` take a send or a receipt back within ten minutes, for
   whoever made it, by ledger rows of their own.
+- **The holder of a van asks the warehouse for parts.** `partsToAsk` lists the parts with what
+  the van holds and what the warehouse holds. `askMine` asks, and is never refused for what the
+  warehouse holds: it sends what it has, and the part shows for the office as one to order.
+  `cancelAskMine` cancels a person's own request until it is sent.
 - **Taking a transfer back.** `cancelTransfer` cancels one that has not been sent: nothing had
   moved. One already sent is refused unless `putBack` is given, which adds every part back to the
   place it came from. One already received is refused: the parts go back by a transfer the other
@@ -124,10 +128,11 @@ It requires no other pack, and nothing in it knows a trade. Its id is `stockkeep
 ## What is built
 
 The twelve objects (a part used, a part put back, a minimum, a transfer and its arrival among
-them), the Stockroom role and twenty-one tools: `places`, `stockList`, `stockAt`, `stocktakes`,
+them), the Stockroom role and thirty tools: `places`, `stockList`, `stockAt`, `stocktakes`,
 `stocktake`, `startStocktake`, `count`, `finishStocktake`, `undoFinish`, `myPlaces`, `myStockAt`,
 `myStocktake`, `countMine`, `useMine`, `putBackMine`, `setMinimum`, `transfers`, `askTransfer`,
-`sendTransfer`, `receiveTransfer` and `cancelTransfer`. On the phone, `stockkeeping-native-use-part` is the list of a van's parts to
+`sendTransfer`, `receiveTransfer`, `cancelTransfer`, `myTransfers`, `sendMine`, `undoSendMine`,
+`receiveMine`, `undoReceiveMine`, `cancelMine`, `partsToAsk`, `askMine` and `cancelAskMine`. On the phone, `stockkeeping-native-use-part` is the list of a van's parts to
 use one from, with search and Undo. A stocktake counts up to 500 parts. Tests run the tools against the SDK's test
 host (`packs/stockkeeping/test/`) and against the real host with Postgres
 (`apps/runner/test/stockkeeping.test.ts`).
@@ -137,7 +142,7 @@ total, finds a part by name, and opens a part beside the page to record its open
 place, correct it with why, or set its minimum there. Its "Below minimum" list has "Move stock
 in" for each part a place is short of. **Transfers** shows the transfers not received yet and the
 last that ended, and one opened beside the page to mark it sent, mark it received or cancel it.
-Sending and receiving a transfer on a phone is not built yet. **Stocktakes** shows the stocktakes not finished and finished, "New
+**Stocktakes** shows the stocktakes not finished and finished, "New
 stocktake" choosing the place, and one stocktake opened beside the page to count each part, see
 the differences, finish it and undo the finish. Parts, stock places and place holders are lists in
 the Stock place of the menu.
@@ -145,7 +150,8 @@ the Stock place of the menu.
 Two screens for a phone app. **Stocktakes** (`stockkeeping-native-stocktakes`) is the
 storeperson's: the list, a new stocktake for a place, each part counted on a keypad, the
 differences, finishing and the finish's undo. **My stock** (`stockkeeping-native-my-stock`) is a
-place holder's: what their van has in it, and counting it while a stocktake of it is open. Given
+place holder's: what their van has in it, counting it while a stocktake of it is open, its load
+list to receive, the parts it is asked to send, and asking the warehouse for parts. Given
 somewhere to keep them (`kept`, from `createKeptCounts`, one for each signed-in person), both keep counts on
 the phone when there is no signal, mark each "Not sent yet" and send them when the host can be
 reached; starting and finishing need signal. No phone app runs them yet.
