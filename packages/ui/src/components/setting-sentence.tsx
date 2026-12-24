@@ -87,7 +87,7 @@ export function SettingSentence({
             <div className="contents phone:hidden">
               <Select defaultValue={value} {...selectTriggerProps}>
                 <SelectTrigger
-                  className="w-30 shrink-0 h-8"
+                  className="min-w-30 w-auto shrink-0 h-8"
                   size="sm"
                   aria-label={selectTriggerProps?.["aria-label"]}
                   aria-labelledby={selectTriggerProps?.["aria-labelledby"]}

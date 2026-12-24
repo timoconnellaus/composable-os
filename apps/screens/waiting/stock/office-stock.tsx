@@ -292,7 +292,7 @@ export function OfficeStockView({
                 content={
                   <div className="flex flex-col gap-3 self-stretch">
                     <DataTable
-                      className="self-stretch"
+                      className="self-stretch max-md:overflow-x-auto max-md:*:min-w-fit"
                       selectable={false}
                       heads={
                         <>
@@ -356,7 +356,7 @@ export function OfficeStockView({
                 content={
                   <div className="flex flex-col gap-3 self-stretch">
                     <DataTable
-                      className="self-stretch"
+                      className="self-stretch max-md:overflow-x-auto max-md:*:min-w-fit"
                       selectable={false}
                       heads={
                         <>
@@ -986,7 +986,7 @@ export function OfficeStockView({
                       content={
                         <div className="flex flex-col gap-3 self-stretch">
                           <DataTable
-                            className="self-stretch"
+                            className="self-stretch max-md:overflow-x-auto max-md:*:min-w-fit"
                             selectable={false}
                             heads={
                               <>
@@ -1195,7 +1195,7 @@ export function OfficeStockView({
                       content={
                         <div className="flex flex-col gap-3 self-stretch">
                           <DataTable
-                            className="self-stretch"
+                            className="self-stretch max-md:overflow-x-auto max-md:*:min-w-fit"
                             selectable={false}
                             heads={
                               <>

@@ -112,7 +112,12 @@ export function LevelRow({
               mode === "person" && "desk:w-102.5",
             )}
           >
-            <InsertPoint label={t("gym.programs.addSets")} {...addSetsPress} />
+            {/* The levels are 34 apart: a taller press would take the level's above. */}
+            <InsertPoint
+              className="pointer-coarse:min-h-7.5"
+              label={t("gym.programs.addSets")}
+              {...addSetsPress}
+            />
           </div>
         )}
         {state !== "uncovered" && (

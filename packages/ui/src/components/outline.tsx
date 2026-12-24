@@ -83,6 +83,7 @@ function OutlineRowLook({
       className={cn(
         "flex px-3 py-2.5 items-start border-b border-border",
         state === "selected" && "bg-muted",
+        linePress?.onClick && "max-sm:min-h-11 pointer-coarse:min-h-11",
         className,
       )}
       aria-current={state === "selected" ? true : undefined}

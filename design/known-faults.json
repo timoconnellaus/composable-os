@@ -120,35 +120,5 @@
     "WeekHeader": {
       "button-name": 3
     }
-  },
-  "text": {
-    "apps/screens/waiting/jobs/plan-day.tsx#PlanDayView": {
-      "cut through": 2,
-      "cut through, on a phone": 1
-    },
-    "apps/screens/waiting/programs/members-programs.tsx#MembersProgramsView": {
-      "cut off at the side": 1
-    },
-    "apps/screens/waiting/programs/picture.tsx#PictureView": {
-      "cut off at the side": 3
-    },
-    "apps/screens/waiting/stock/office-stock.tsx#OfficeStockView": {
-      "runs out of its box, on a phone": 1
-    },
-    "apps/screens/waiting/stock/office-stocktakes.tsx#OfficeStocktakesView": {
-      "runs out of its box, on a phone": 2
-    },
-    "packs/jobs/blocks/jobs-schedule/day-view.tsx#DayByPersonView": {
-      "cut off at the side, on a phone": 1,
-      "cut through": 3,
-      "cut through, on a phone": 2
-    },
-    "packs/rostering/blocks/rostering-settings/settings-view.tsx#TeamSettingsView": {
-      "cut off at the side": 1
-    },
-    "the staff shell": {
-      "cut off at the side": 2,
-      "cut off at the side, on a phone": 1
-    }
   }
 }

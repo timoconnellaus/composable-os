@@ -338,7 +338,8 @@ export function NewProgram({
                   phone && presses && "relative after:absolute after:inset-0",
                   phone &&
                     presses &&
-                    ((to === "after") === span.weeks.length > 2
+                    ((to === "after") ===
+                    (span.weeks.length > 2 || n === 0 || n === list.length - 1)
                       ? "after:-left-2"
                       : "after:-right-2"),
                 )}

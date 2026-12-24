@@ -1278,7 +1278,12 @@ function ItemRow({
             noteEdit={
               <InlineEdit
                 key={note ? "note" : "new"}
-                className={cn(WRAPS, "text-muted-foreground [&_*]:text-xs")}
+                className={cn(
+                  WRAPS,
+                  "text-muted-foreground [&_*]:text-xs",
+                  // On a tablet the row's links are just above the note: it keeps off them.
+                  "sm:pointer-coarse:after:-top-1.5",
+                )}
                 size="text"
                 label={t("gym.programs.noteOn", { name: item.label })}
                 state={note ? "rest" : "editing"}
