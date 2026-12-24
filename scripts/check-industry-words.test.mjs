@@ -1,0 +1,76 @@
+import assert from "node:assert/strict";
+import { existsSync, readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { test } from "node:test";
+import { fileURLToPath } from "node:url";
+import { checkCounts, industryWords } from "./check-industry-words.mjs";
+import { ALLOWED } from "./industry-words.mjs";
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
+const said = (source, allowed, file = "packs/x/index.ts") =>
+  industryWords(file, source, allowed).map((f) => `${f.line}:${f.word}`);
+
+test("a trade's word in a label, a template or a screen's text is found with its line", () => {
+  assert.deepEqual(said('const a = {\n  label: "Coach",\n  help: "Ask the gym first",\n};'), [
+    "2:Coach",
+    "3:gym",
+  ]);
+  assert.deepEqual(said("const a = `${n} members wait`;"), ["1:members"]);
+  assert.deepEqual(said("const a = <p>Your coach</p>;", [], "blocks/x/x.tsx"), ["1:coach"]);
+});
+
+test("the trades' words are found as the gym's are", () => {
+  assert.deepEqual(said('const a = "A plumber or an electrician";'), [
+    "1:plumber",
+    "1:electrician",
+  ]);
+  assert.deepEqual(said('const a = "At TAFE on Mondays, says the tradie";'), [
+    "1:TAFE",
+    "1:tradie",
+  ]);
+});
+
+test("a term is not a trade's word", () => {
+  assert.deepEqual(said('const a = "{Term:staffmembers} of the {term:business}";'), []);
+});
+
+test("keys, ids, comments, SQL and value names are not words", () => {
+  assert.deepEqual(
+    said(
+      [
+        "// The coach is told.",
+        'import { Coach } from "./the gym.ts";',
+        'const a = { "gym.app.member": 1, role: "bookings.coach", kind: "coach" };',
+        'const b = "SELECT coach FROM rec_member";',
+        'const c = "Hello {member}, see x.bookings.coach and `coach`";',
+        'type D = "coach here";',
+      ].join("\n"),
+    ),
+    [],
+  );
+});
+
+test("someone on the staff, a team or a crew is a member of any business", () => {
+  assert.deepEqual(said('const a = "A staff member, a crew member and members of the team";'), []);
+});
+
+test("a word a module is about is let through there, and no other", () => {
+  assert.deepEqual(said('const a = "Members of the gym";', ["member"]), ["1:gym"]);
+});
+
+test("more than the list has left fails and says what to write; fewer asks for the list", () => {
+  const one = [{ line: 3, word: "coach", text: "Your coach" }];
+  assert.deepEqual(checkCounts({ "a.ts": one }, { "a.ts": 1 }), []);
+  assert.match(checkCounts({ "a.ts": one }, {})[0], /a\.ts:3 "coach" in: Your coach/);
+  assert.match(checkCounts({ "a.ts": one }, {})[0], /\{term:staffmember\}/);
+  assert.match(checkCounts({}, { "a.ts": 1 })[0], /has 0 left .* says 1/);
+});
+
+test("every allowance is for something that exists, and says why", () => {
+  for (const [path, { words, why }] of Object.entries(ALLOWED)) {
+    assert.ok(existsSync(join(ROOT, path)), path);
+    assert.ok(words.length && why.length > 10, path);
+  }
+  const left = JSON.parse(readFileSync(join(ROOT, "scripts/industry-words-left.json"), "utf8"));
+  for (const path of Object.keys(left)) assert.ok(existsSync(join(ROOT, path)), path);
+});

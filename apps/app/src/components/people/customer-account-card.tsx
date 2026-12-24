@@ -10,6 +10,7 @@
 // account" instead. While it loads it shows nothing, and the page shows none of the side panels
 // below Details until this one has loaded too, so it never arrives late above the family picker,
 // open, and pushes it off the screen (#264; record/side-panels.ts).
+import { say } from "@composable-os/client";
 import { Badge } from "@composable-os/ui/components/badge";
 import { Button } from "@composable-os/ui/components/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@composable-os/ui/components/card";
@@ -47,12 +48,12 @@ export function CustomerAccountCard({ personId }: { personId: string }) {
             <p data-testid="customer-email-change">
               {account.emailChange.expired
                 ? `A change of the sign-in address to ${account.emailChange.newEmail} was not confirmed in time.`
-                : `Changing the sign-in address to ${account.emailChange.newEmail}: waiting for the member to enter the code sent there, until ${formatDateTime(account.emailChange.expiresAt)}${account.emailChange.startedBy === "staff" ? " (started by staff)" : ""}.`}
+                : `Changing the sign-in address to ${account.emailChange.newEmail}: waiting for the ${say("{term:customer}")} to enter the code sent there, until ${formatDateTime(account.emailChange.expiresAt)}${account.emailChange.startedBy === "staff" ? " (started by staff)" : ""}.`}
             </p>
           ) : null}
           {account.eraseRequest ? (
             <p data-testid="customer-erase-request">
-              {`The member deleted their account on ${formatDate(account.eraseRequest.requestedAt)}: erase their data, or say why some is kept, by ${formatDate(account.eraseRequest.dueAt)} (Settings → Storage).`}
+              {`${say("The {term:customer}")} deleted their account on ${formatDate(account.eraseRequest.requestedAt)}: erase their data, or say why some is kept, by ${formatDate(account.eraseRequest.dueAt)} (Settings → Storage).`}
             </p>
           ) : null}
           <AccountActions
@@ -105,7 +106,10 @@ function AccountActions({
       (out) => {
         setAsking(false);
         setEmail("");
-        return `A code was emailed to ${out.newEmail}. The address changes when the member enters it.`;
+        return say(
+          "A code was emailed to {email}. The address changes when the {term:customer} enters it.",
+          { email: out.newEmail },
+        );
       },
     );
   }
@@ -183,7 +187,7 @@ function AccountActions({
         <Form className="grid gap-2" aria-label="Change sign-in address" onSubmit={start}>
           <Field need="required" missing="Add the new sign-in address" className="grid gap-2">
             <FieldLabel htmlFor={`customer-new-email-${id}`}>
-              The member's new sign-in address
+              {say("The {term:customer}'s new sign-in address")}
             </FieldLabel>
             <Input
               id={`customer-new-email-${id}`}
@@ -194,8 +198,9 @@ function AccountActions({
             />
           </Field>
           <p className="text-muted-foreground text-xs">
-            We email a code to it. Nothing changes until the member, signed in, enters the code. You
-            never see it.
+            {say(
+              "We email a code to it. Nothing changes until the {term:customer}, signed in, enters the code. You never see it.",
+            )}
           </p>
           <div className="flex gap-2">
             <Button size="sm" type="submit" disabled={busy}>

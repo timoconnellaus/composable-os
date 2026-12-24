@@ -51,8 +51,8 @@ export const bookingsRoutineMail = {
   confirmation: {
     label: "Booking confirmations",
     description:
-      "When a booking becomes booked: made by the member, a parent or staff, a drop-in paid " +
-      "for, moved in from the waiting list, or moved by staff to another class. To the member " +
+      "When a booking becomes booked: made by the {term:customer}, a parent or staff, a drop-in paid " +
+      "for, moved in from the waiting list, or moved by staff to another class. To the {term:customer} " +
       "and their parents or guardians, with an add-to-calendar file.",
     about: "booking",
     ...PHONE,
@@ -139,7 +139,7 @@ export const bookingsRoutineMail = {
       moved: {
         subject: "Booking moved: {class}",
         text: [
-          "The gym moved your booking[ from {oldClass}][ on {oldWhen}] to {class} on {when}[, in {room}].",
+          "The {term:business} moved your booking[ from {oldClass}][ on {oldWhen}] to {class} on {when}[, in {room}].",
           "",
           "The attached files take the old class off your calendar and add the new one.",
           SIGN_IN,
@@ -149,7 +149,7 @@ export const bookingsRoutineMail = {
         guardian: {
           subject: "Booking moved: {class} ({member})",
           text: [
-            "The gym moved {member}'s booking[ from {oldClass}][ on {oldWhen}] to {class} on {when}[, in {room}].",
+            "The {term:business} moved {member}'s booking[ from {oldClass}][ on {oldWhen}] to {class} on {when}[, in {room}].",
             "",
             "The attached files take the old class off your calendar and add the new one.",
             SIGN_IN,
@@ -247,7 +247,7 @@ export const bookingsRoutineMail = {
   change: {
     label: "Class changes",
     description:
-      "When staff change a scheduled class's time, day, end or room (a coach swap sends " +
+      "When staff change a scheduled class's time, day, end or room (a {term:staffmember} swap sends " +
       "nothing). To everyone booked or waiting and their parents or guardians, with an updated " +
       "add-to-calendar file for those booked.",
     about: "booking",
@@ -305,7 +305,7 @@ export const bookingsRoutineMail = {
   cancellation: {
     label: "Class cancellations",
     description:
-      "When the gym cancels a class (staff, a closure, or a series ended). To everyone whose " +
+      "When the {term:business} cancels a class (staff, a closure, or a series ended). To everyone whose " +
       "booking it cancelled and their parents or guardians: the reason, that nothing was used " +
       "or that a paid drop-in's money goes back once approved, with a file that takes it off " +
       "their calendar.",
@@ -319,34 +319,35 @@ export const bookingsRoutineMail = {
       money: {
         choice: {
           refund:
-            "The money paid for it goes back to the card it was paid with, once the gym approves the refund: you will get an email when it has been made.",
+            "The money paid for it goes back to the card it was paid with, once the {term:business} approves the refund: you will get an email when it has been made.",
           unpaid: "Nothing was charged.",
           membership: "Nothing was used from your membership or pass.",
         },
         guardian: {
           refund:
-            "The money paid for it goes back to the card it was paid with, once the gym approves the refund.",
+            "The money paid for it goes back to the card it was paid with, once the {term:business} approves the refund.",
           membership: "Nothing was used from their membership or pass.",
         },
       },
     },
     messages: {
       cancelled: {
-        subject: "Cancelled by the gym: {class}",
+        subject: "Cancelled by the {term:business}: {class}",
         text: [
-          "The gym has cancelled {class} on {when}.",
+          "The {term:business} has cancelled {class} on {when}.",
           "[The reason: {reason}]",
           "{money}",
           "",
           "The attached file takes it off your calendar.",
           SIGN_IN,
         ].join("\n"),
-        textMessage: "Cancelled by the gym: {class}, {day} at {time}. The email has the details.",
+        textMessage:
+          "Cancelled by the {term:business}: {class}, {day} at {time}. The email has the details.",
         push: { title: "Class cancelled", body: "{short}, {day} at {time}." },
         guardian: {
-          subject: "Cancelled by the gym: {class} ({member})",
+          subject: "Cancelled by the {term:business}: {class} ({member})",
           text: [
-            "The gym has cancelled {class} on {when}, which {member} was booked into.",
+            "The {term:business} has cancelled {class} on {when}, which {member} was booked into.",
             "[The reason: {reason}]",
             "{money}",
             "",
@@ -354,7 +355,7 @@ export const bookingsRoutineMail = {
             SIGN_IN,
           ].join("\n"),
           textMessage:
-            "Cancelled by the gym: {short}, {day} at {time}, which {member} was booked into.",
+            "Cancelled by the {term:business}: {short}, {day} at {time}, which {member} was booked into.",
           push: { title: "Class cancelled", body: "{member}: {short} at {time}." },
         },
         calendar: { ...CALENDAR, cancelled: true, update: true },
@@ -426,7 +427,7 @@ export const bookingsRoutineMail = {
       held: {
         subject: "Payment received",
         text: [
-          "Payment received for {what}. Your place is held: the gym confirms it shortly, and you will get an email when it has.",
+          "Payment received for {what}. Your place is held: the {term:business} confirms it shortly, and you will get an email when it has.",
           "",
           SIGN_IN,
         ].join("\n"),
@@ -449,10 +450,10 @@ export const bookingsRoutineMail = {
   feedback: {
     label: "Feedback after a class",
     description:
-      "A few hours after a member is ticked as come (3 by default), when a feedback form is " +
+      "A few hours after a {term:customer} is ticked as come (3 by default), when a feedback form is " +
       "chosen in the settings: a short email asking how the class was, with a link to the form " +
-      "that works once and for a week. At most once a month to a member; a child's goes to their " +
-      "parent or guardian. Members can stop these emails with one tap.",
+      "that works once and for a week. At most once a month to a {term:customer}; a child's goes to their " +
+      "parent or guardian. {Term:customers} can stop these emails with one tap.",
     about: "booking",
     purpose: "follow_up",
     slots: {

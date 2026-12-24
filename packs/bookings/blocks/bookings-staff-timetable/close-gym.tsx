@@ -2,7 +2,7 @@
 // optional reason; when classes with people booked would be cancelled the page says how many
 // before anything changes. A closed day pressed says its dates and opens the gym again. What is
 // cancelled and who is told are the host's (closeGym, openGym).
-import { formatDay } from "@composable-os/client";
+import { formatDay, say } from "@composable-os/client";
 import type { BookingsHooks } from "@composable-os/pack-bookings/client";
 import { type ReactNode, useId, useState } from "react";
 import { Button } from "../ui-button/button.tsx";
@@ -152,7 +152,7 @@ export function CloseGym({
                 Keep open
               </Button>
               <Button variant="destructive" disabled={busy} onClick={() => void send(ask.classes)}>
-                Close the gym
+                {say("Close the {term:business}")}
               </Button>
             </DialogFooter>
           </>
@@ -165,7 +165,7 @@ export function CloseGym({
             }}
           >
             <DialogHeader>
-              <DialogTitle>Close the gym</DialogTitle>
+              <DialogTitle>{say("Close the {term:business}")}</DialogTitle>
             </DialogHeader>
             <div className="grid gap-4">
               <div className="grid grid-cols-2 gap-3">
@@ -216,7 +216,7 @@ export function CloseGym({
                 Cancel
               </Button>
               <Button type="submit" disabled={busy}>
-                Close the gym
+                {say("Close the {term:business}")}
               </Button>
             </DialogFooter>
           </Form>

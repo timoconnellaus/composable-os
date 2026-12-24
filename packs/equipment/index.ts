@@ -145,7 +145,7 @@ export default defineExtension({
   grantableLabels: {
     [REPORT]:
       "Equipment: see the register, report a fault and take an item out of service. For a " +
-      "coach, a cleaner or anyone with another role who works on the floor.",
+      "{term:staffmember}, a cleaner or anyone with another role who works on the floor.",
     [WORK]:
       "Equipment: see and finish the maintenance assigned to them, and tick their inspections' " +
       "checklists. For whoever services or checks the equipment.",
@@ -248,14 +248,14 @@ export default defineExtension({
         },
         listForMembers: {
           type: "select",
-          label: "Listed for members",
+          label: "Listed for {term:customers}",
           default: "not_listed",
           options: [
             { value: "listed", label: "Listed" },
             { value: "not_listed", label: "Not listed" },
           ],
           description:
-            "Whether members may see it in the out-of-order list and report a fault on it. Not " +
+            "Whether {term:customers} may see it in the out-of-order list and report a fault on it. Not " +
             "listed until someone chooses; after the item is added only a manager changes it " +
             "(setListed); retiring an item unlists it.",
           // Who may hide an item from members is a manager (ADR 0862, step 5): once the item
@@ -352,7 +352,7 @@ export default defineExtension({
       titleDefault: { from: ["item"], suffix: " fault" },
       description:
         "A report that something is wrong with an item: what is wrong and how bad. Reported by " +
-        "staff or a signed-in member, then acknowledged and closed as fixed, not a fault or a " +
+        "staff or a signed-in {term:customer}, then acknowledged and closed as fixed, not a fault or a " +
         "duplicate by a manager.",
       place: { key: "equipment", order: 71 },
       fields: {
@@ -401,10 +401,10 @@ export default defineExtension({
         // required, so erasing the member clears it and the fault stays as the item's history.
         reporter: {
           type: "relation",
-          label: "Reported by member",
+          label: "Reported by {term:customer}",
           to: "person",
           readOnly: true,
-          description: "The signed-in member who reported it, set by the host.",
+          description: "The signed-in {term:customer} who reported it, set by the host.",
         },
         reportKey: {
           type: "text",

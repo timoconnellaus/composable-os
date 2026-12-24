@@ -36,7 +36,7 @@ const NOTICE_MS = 8000;
 
 /** A booking's status: booked, its waitlist place, or a drop-in not yet paid. */
 function statusOf(booking: MyBooking): string {
-  if (booking.classState === "cancelled") return "Cancelled by the gym";
+  if (booking.classState === "cancelled") return say("Cancelled by the {term:business}");
   if (booking.state === "waiting") return waitlistPlace(booking.position);
   if (booking.state === "pending") return "Not paid yet";
   return t("gym.bookings.booked");

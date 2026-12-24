@@ -364,13 +364,13 @@ export default defineExtension({
       place: { key: "people", order: 31 },
       fields: {
         title: { type: "text", label: "Plan", readOnly: true },
-        person: { type: "relation", label: "Member", to: "person", readOnly: true },
+        person: { type: "relation", label: "{Term:customer}", to: "person", readOnly: true },
         payer: {
           type: "relation",
           label: "Paid by",
           to: "person",
           readOnly: true,
-          description: "Who pays: the member, or someone paying for them (a parent).",
+          description: "Who pays: the {term:customer}, or someone paying for them (a parent).",
         },
         plan: { type: "relation", label: "Plan", to: "memberships.plan", readOnly: true },
         subscription: { type: "text", label: "Subscription", readOnly: true },
@@ -533,12 +533,12 @@ export default defineExtension({
       icon: "ticket-check",
       titleField: "title",
       description:
-        "A member's pass: granted by a paid order (or given by staff), with its classes and its " +
+        "A {term:customer}'s pass: granted by a paid order (or given by staff), with its classes and its " +
         "expiry. Voided when its order is refunded in full; classes already taken stay taken.",
       place: { key: "people", order: 33 },
       fields: {
         title: { type: "text", label: "Pass", readOnly: true },
-        person: { type: "relation", label: "Member", to: "person", readOnly: true },
+        person: { type: "relation", label: "{Term:customer}", to: "person", readOnly: true },
         passtype: {
           type: "relation",
           label: "Pass type",
@@ -751,7 +751,7 @@ export default defineExtension({
     },
     passStarted: {
       label: "Pass started",
-      description: "A member gets a pass: bought, or given by staff.",
+      description: "A {term:customer} gets a pass: bought, or given by staff.",
       object: "pass",
     },
   },

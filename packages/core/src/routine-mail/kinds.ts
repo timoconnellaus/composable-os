@@ -2,6 +2,7 @@ import { jsonColumn } from "@composable-os/db";
 import { channelsOf, type RoutineMailKindManifest } from "@composable-os/sdk";
 import { sql } from "kysely";
 import { extensionLabel } from "../extensions/label.ts";
+import { inProductWords } from "../product.ts";
 import { HOST_KINDS_EXTENSION, hostRoutineKinds } from "./host-kinds.ts";
 import type { Db } from "./records.ts";
 import { loadRoutineMailSettings, type RoutineMailSettings } from "./settings.ts";
@@ -72,12 +73,12 @@ export async function routineKinds(db: Db): Promise<RoutineKind[]> {
     } catch {
       continue;
     }
-    for (const [name, spec] of Object.entries(manifest.routineMail ?? {})) {
+    for (const [name, spec] of Object.entries(inProductWords(manifest.routineMail ?? {}))) {
       const id = `${row.id}.${name}`;
       out.push({
         id,
         extensionId: row.id,
-        extensionLabel: extensionLabel(manifest.label),
+        extensionLabel: inProductWords(extensionLabel(manifest.label)),
         name,
         spec,
         on: settings.kinds[id] ?? spec.on !== false,
@@ -87,7 +88,8 @@ export async function routineKinds(db: Db): Promise<RoutineKind[]> {
       });
     }
   }
-  for (const [name, spec] of hostRoutineKinds()) {
+  for (const [name, declared] of hostRoutineKinds()) {
+    const spec = inProductWords(declared);
     const id = `${HOST_KINDS_EXTENSION}.${name}`;
     out.push({
       id,

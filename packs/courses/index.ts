@@ -155,12 +155,12 @@ export default defineExtension({
           max: 600,
           step: 1,
         },
-        coachName: { type: "text", label: "Coach" },
-        coachAbout: { type: "text", label: "About the coach" },
+        coachName: { type: "text", label: "{Term:staffmember}" },
+        coachAbout: { type: "text", label: "About the {term:staffmember}" },
         showReviews: {
           type: "boolean",
-          label: "Show members' reviews",
-          description: "On: the reviews members have written show on its page.",
+          label: "Show {term:customers}' reviews",
+          description: "On: the reviews {term:customers} have written show on its page.",
         },
         price: { type: "currency", label: "Price", required: true },
         onSaleFrom: { type: "datetime", label: "On sale from" },
@@ -458,7 +458,7 @@ export default defineExtension({
       icon: "star",
       titleField: "by",
       description:
-        "What a member who has a course says of it: stars and a few words, under their first " +
+        "What a {term:customer} who has a course says of it: stars and a few words, under their first " +
         "name. Shown on the course's page once someone at the business publishes it.",
       // In no menu: a program's reviews are shown and hidden on its Sales page (Programs).
       fields: {
@@ -468,7 +468,7 @@ export default defineExtension({
           description: "The first name it is shown under.",
         },
         course: { type: "relation", label: "Course", to: "courses.course" },
-        holder: { type: "relation", label: "Member", to: "person" },
+        holder: { type: "relation", label: "{Term:customer}", to: "person" },
         stars: { type: "number", label: "Stars", min: 1, max: 5, step: 1 },
         words: { type: "longText", label: "Review" },
       },

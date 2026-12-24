@@ -252,8 +252,8 @@ const refusalReason = z
       "not_running: the class was cancelled or is over. person_exists: someone on file has that " +
       "email (see people). possible_duplicates: people on file may be this person (see people; " +
       "book one of them, or ask again with confirmNew). " +
-      "staff_only: this class is booked by the gym. no_use: nothing the " +
-      "member holds can pay for it (see detail). already_booked: they already have a place. " +
+      "staff_only: this class is booked by the business. no_use: nothing the " +
+      "customer holds can pay for it (see detail). already_booked: they already have a place. " +
       "full: no places left. too_late: the class has started, so it cannot be cancelled. " +
       "not_found: no such class or booking of theirs. changed: it changed meanwhile; try again.",
   );
@@ -367,7 +367,7 @@ function refusalOf(
     return out("too_late", "This booking can no longer be cancelled.");
   }
   if (rule === "state_staff_only") {
-    return out("staff_only", "This class is booked by the gym. Ask at the desk.");
+    return out("staff_only", "This class is booked by the {term:business}. Ask at the desk.");
   }
   if (rule === "allowance") {
     const reason = text(details.reason);
@@ -408,13 +408,13 @@ const DAY = 86_400_000;
 
 export const timetable = defineTool({
   description:
-    "The gym's timetable: its scheduled classes between two times (default: the next 7 days), " +
-    "soonest first, each with its name, class type, start and end in its own time zone, coach, " +
-    "room, notes for members, how many places are left of how many, how many wait and until " +
+    "The business's timetable: its scheduled classes between two times (default: the next 7 days), " +
+    "soonest first, each with its name, class type, start and end in its own time zone, staff member, " +
+    "room, notes for customers, how many places are left of how many, how many wait and until " +
     "when its waitlist moves people in, and until when a place booked now is cancelled in " +
-    "time. Filter by class type or coach. Only " +
+    "time. Filter by class type or staff member. Only " +
     "what the public may read: never who is booked. Booking rules (when booking opens, whether " +
-    "the gym books it) are the host's: book answers with them. Read-only.",
+    "the business books it) are the host's: book answers with them. Read-only.",
   input: z.object({
     from: z.string().datetime().optional().describe("From this time (ISO 8601). Default: now"),
     to: z.string().datetime().optional().describe("Until this time. Default: 7 days after from"),
@@ -448,7 +448,7 @@ export const timetable = defineTool({
 export const classGet = defineTool({
   description:
     "One scheduled class of the timetable: its name, class type, start and end in its own time " +
-    "zone, coach, room, notes for members, how many places are left of how many, how many " +
+    "zone, staff member, room, notes for customers, how many places are left of how many, how many " +
     "wait and until when its waitlist moves people in, and until when a place booked now is " +
     "cancelled in time. Not found once it is " +
     "not scheduled. Never who is booked. Read-only.",
@@ -482,15 +482,15 @@ const forPerson = z
   .max(64)
   .optional()
   .describe(
-    "A child of theirs to book for instead (a dependant the gym linked to them; see family). " +
+    "A child of theirs to book for instead (a dependant the business linked to them; see family). " +
       "The child's own membership or pass pays, never the parent's.",
   );
 
 export const family = defineTool({
   description:
-    "Who the signed-in member may book for: themselves, and the children (dependants) the gym " +
+    "Who the signed-in customer may book for: themselves, and the children (dependants) the business " +
     "has linked to them, each with their name and id. Pass a child's id as book's forPersonId " +
-    "and mine's personId. Only the gym's staff link a parent to a child. Read-only.",
+    "and mine's personId. Only the business's staff link a parent to a child. Read-only.",
   input: z.object({}),
   output: z.object({
     people: z.array(z.object({ personId: z.string(), name: z.string(), self: z.boolean() })),
@@ -670,17 +670,17 @@ async function answerOf(
 
 export const book = defineTool({
   description:
-    "Book the signed-in member into a class with what they already hold (a membership or a " +
+    "Book the signed-in customer into a class with what they already hold (a membership or a " +
     "pass): the host spends one use of the one whose use would lapse first, or of `holderId` " +
     "when they name one. No money moves. When the class is full they join its waitlist " +
     "(unless `waitlist` is false): that spends nothing, and if a place frees before the class " +
     "type's cut-off the host moves the first waiter in and spends their use then. Asked again " +
-    "by a member already waiting, it books them if a place is free to them (never one held for " +
+    "by a customer already waiting, it books them if a place is free to them (never one held for " +
     "the queue), else says where they stand. Answers " +
     "booked, waiting (with their position), or refused with the reason the host gave: booking " +
-    "not open yet (with when it opens), closed, booked by the gym only, nothing to pay with, " +
+    "not open yet (with when it opens), closed, booked by the business only, nothing to pay with, " +
     "already booked or waiting, full, or too close to the start to wait. A parent books a " +
-    "child the gym linked to them with forPersonId (see family): the same rules, and the " +
+    "child the business linked to them with forPersonId (see family): the same rules, and the " +
     "child's own membership or pass pays.",
   input: z.object({
     classId: z.string().min(1).max(64),
@@ -735,16 +735,16 @@ export const book = defineTool({
 
 export const buy = defineTool({
   description:
-    "Pay for one class (a drop-in), on the website: for a visitor, or a member with nothing to " +
+    "Pay for one class (a drop-in), on the website: for a visitor, or a customer with nothing to " +
     "spend on it. The host makes the booking held while it is paid for (a place kept), prices it " +
     "from the class's drop-in price, and starts its order; nothing is paid here. The buyer then " +
     "calls order.checkout with the order's id (and a guest's token) to pay on the provider's " +
     "page: the verified payment books them; an order left unpaid expires after a few minutes and " +
     "the place goes back. The same rules as booking hold (when booking opens and closes, booked " +
-    "by the gym only, one booking per person per class); a full class is refused (only members " +
-    "with a membership or pass wait for a place). A signed-in member buys as themselves, or for a " +
-    "child the gym linked to them (forPersonId; they pay, it is the child's booking); a guest " +
-    "gives their email address. Cancelled in time, or by the gym, the money goes back to the " +
+    "by the business only, one booking per person per class); a full class is refused (only customers " +
+    "with a membership or pass wait for a place). A signed-in customer buys as themselves, or for a " +
+    "child the business linked to them (forPersonId; they pay, it is the child's booking); a guest " +
+    "gives their email address. Cancelled in time, or by the business, the money goes back to the " +
     "card once a member of staff approves the refund; cancelled late, it is kept. Amounts in the " +
     "currency's minor unit.",
   input: z.object({
@@ -758,7 +758,7 @@ export const buy = defineTool({
       .describe(
         "A guest only: their acceptances of what is due, passed on to the host as they are (each " +
           "{ versionId, typedName, signature?, answers? }); the host checks and records them. A " +
-          "signed-in member agrees first.",
+          "signed-in customer agrees first.",
       ),
   }),
   output: z.union([
@@ -831,7 +831,7 @@ export const buy = defineTool({
 
 export const leaveWaitlist = defineTool({
   description:
-    "Take the signed-in member off a class's waitlist (one of their bookings that is waiting). " +
+    "Take the signed-in customer off a class's waitlist (one of their bookings that is waiting). " +
     "Nothing was spent, so nothing is given back. Refused when it is no longer waiting (they " +
     "were moved in meanwhile: cancel that booking instead).",
   input: z.object({ bookingId: z.string().min(1).max(64) }),
@@ -862,10 +862,10 @@ export const leaveWaitlist = defineTool({
 
 export const cancel = defineTool({
   description:
-    "Cancel one of the signed-in member's bookings. First without `confirm`: the host says " +
+    "Cancel one of the signed-in customer's bookings. First without `confirm`: the host says " +
     "whether a cancel now is in time (`cancelled`, the class's use given back) or late " +
     "(`late_cancelled`, the use kept), by its clock. Then with `confirm: true` and `expect` set " +
-    "to that answer: cancelled as said, or refused if it has become late meanwhile, so a member " +
+    "to that answer: cancelled as said, or refused if it has become late meanwhile, so a customer " +
     "never loses a use they were told they would keep. After the class starts it cannot be " +
     "cancelled.",
   input: z.object({
@@ -901,8 +901,8 @@ export const cancel = defineTool({
       message: dropIn
         ? state === "cancelled"
           ? done
-            ? "Cancelled. Your payment is refunded to your card once the gym approves it."
-            : "Cancelling now is in time: your payment is refunded to your card once the gym approves it."
+            ? "Cancelled. Your payment is refunded to your card once the {term:business} approves it."
+            : "Cancelling now is in time: your payment is refunded to your card once the {term:business} approves it."
           : done
             ? "Cancelled late. The payment is kept."
             : "Cancelling now is late: the payment is kept."
@@ -1030,11 +1030,11 @@ async function myBookings(
 
 export const mine = defineTool({
   description:
-    "The signed-in member's own bookings, soonest class first: each with its state (booked, " +
+    "The signed-in customer's own bookings, soonest class first: each with its state (booked, " +
     "waiting, cancelled, cancelled late…), for one waiting its place on the waitlist, the " +
     "membership or pass it spent from, and its class (name, start and end in its own time " +
-    "zone, coach, room, the stream it is in, whether it still runs), when it was booked and, while cancelling is in " +
-    "time, until when (cancelBy; later a cancel is late). With personId, a child's the gym linked to " +
+    "zone, staff member, room, the stream it is in, whether it still runs), when it was booked and, while cancelling is in " +
+    "time, until when (cancelBy; later a cancel is late). With personId, a child's the business linked to " +
     "them instead (see family). Only their own and their children's bookings exist here. " +
     "Read-only.",
   input: z.object({
@@ -1157,7 +1157,7 @@ export const findPeople = defineTool({
   description:
     "Staff look a person up before booking them: People on file whose name or email contains " +
     "the text, at most 10, with their email. Use it at the desk before adding a walk-in, so a " +
-    "member is booked as themselves. Read-only.",
+    "customer is booked as themselves. Read-only.",
   input: z.object({ query: z.string().trim().min(2).max(100) }),
   output: z.object({
     people: z.array(
@@ -1302,7 +1302,7 @@ const cancelled = z.object({
 
 export const cancelFor = defineTool({
   description:
-    "Staff cancel a booking, decided by the host's clock as a member's own cancel is: in time " +
+    "Staff cancel a booking, decided by the host's clock as a customer's own cancel is: in time " +
     "(`cancelled`, the use given back) until the class type's late-cancel time, late " +
     "(`late_cancelled`, the use kept) after it, not at all once the class has started. With " +
     "`keepUse` it is cancelled late whatever the time. To give a use back after the late point, a " +
@@ -1341,7 +1341,7 @@ export const cancelFor = defineTool({
 export const returnUse = defineTool({
   description:
     "A person on the staff cancels a booking and gives its use back whatever the time: after " +
-    "the late-cancel point, or after the class (a member who was ill, a class the coach missed). " +
+    "the late-cancel point, or after the class (a customer who was ill, a class the staff member missed). " +
     "A person's own act: the assistant, MCP clients, automations and other code cannot call it. " +
     "The reason is kept on the booking and in the audit log. Only a booked booking.",
   input: z.object({
@@ -1411,7 +1411,10 @@ const staffClass = z.object({
   endsAt: z.string().nullable(),
   timeZone,
   staffMember: z.string().nullable(),
-  staffMemberId: z.string().nullable().describe("The coach's record; null when it has no coach"),
+  staffMemberId: z
+    .string()
+    .nullable()
+    .describe("The staff member's record; null when it has no staff member"),
   room: z.string().nullable(),
   places: z.number().nullable(),
   booked: z.number().describe("Places taken"),
@@ -1465,8 +1468,8 @@ async function staffClasses(ctx: Ctx, classes: RecordShape[]) {
 export const day = defineTool({
   description:
     "Staff's day view: every class on one local date (scheduled, cancelled or done), in start " +
-    "order, with its class type, coach, room, places, how many are booked and held, and whether " +
-    "its class type is booked by staff only. For the front desk and coaches. Read-only.",
+    "order, with its class type, staff member, room, places, how many are booked and held, and whether " +
+    "its class type is booked by staff only. For the front desk and whoever takes the class. Read-only.",
   input: z.object({
     date: z
       .string()
@@ -1477,7 +1480,7 @@ export const day = defineTool({
       .min(1)
       .max(64)
       .default("UTC")
-      .describe("The zone the date is in (the gym's, e.g. Australia/Sydney)"),
+      .describe("The zone the date is in (the business's, e.g. Australia/Sydney)"),
   }),
   output: z.object({
     date: z.string(),
@@ -1490,7 +1493,7 @@ export const day = defineTool({
         until: z.string(),
       })
       .nullable()
-      .describe("The closure the date is in, when the gym is closed that day"),
+      .describe("The closure the date is in, when the business is closed that day"),
   }),
   risk: "read",
   // The coach role holds it (ADR 0436), today's only; the desk any day, so a coach granted the
@@ -1653,8 +1656,8 @@ export const classAdd = defineTool({
     "given, or in none) and one weekly class for each time, each time with its own days, start " +
     "and minutes; all the times or none. The host then makes its dated classes ahead. Refused, " +
     "with nothing made, when a class of that name is already on (name_taken) or when two of the " +
-    "times are the same day and start (same_time). No coach is set here: each dated class gets " +
-    "its coach on the timetable.",
+    "times are the same day and start (same_time). No staff member is set here: each dated class gets " +
+    "its staff member on the timetable.",
   input: z.object({
     name: z.string().trim().min(1).max(80).describe("The class's name: Ring skills"),
     streamId: z.string().min(1).max(64).optional().describe("The stream it is added in"),
@@ -2102,7 +2105,7 @@ export const classTimes = defineTool({
 
 export const closeGym = defineTool({
   description:
-    "Close the gym for a day or a run of days (a holiday): no class is held or made on them, and " +
+    "Close the business for a day or a run of days (a holiday): no class is held or made on them, and " +
     "every class already on them is cancelled. When classes with people booked or waiting would " +
     "be cancelled, nothing is changed and the answer is confirm with how many classes and " +
     "bookings: call again with confirm set to that number of classes. The people booked are " +
@@ -2205,7 +2208,7 @@ export const closeGym = defineTool({
 
 export const openGym = defineTool({
   description:
-    "Open the gym again on days it was closed: the closure is removed, and the weekly classes " +
+    "Open the business again on days it was closed: the closure is removed, and the weekly classes " +
     "of its days that were never made are made by the next run. A class the closure cancelled " +
     "stays cancelled. A person's act: called by anyone else it waits for a person to approve " +
     "it. Refused when the closure is not found (not_found).",
@@ -2448,7 +2451,7 @@ const healthNote = z
 
 export const classList = defineTool({
   description:
-    "A class's list for staff and coaches: the class (as on the day view) and every booking of " +
+    "A class's list for staff: the class (as on the day view) and every booking of " +
     "it with the person's name, its state (booked, waiting, cancelled, cancelled late…), " +
     "whether they paid at the desk, the membership or pass it spent from, who booked it, until " +
     "when a booked one's cancel is in time (cancelBy, as mine gives it), and " +
@@ -2547,7 +2550,7 @@ const listRefused = z.object({
     .describe(
       "not_started: the list opens an hour before the class (see opensAt). not_booked: the " +
         "booking is not one that can be marked (cancelled, waiting, moved…; see state). changed: " +
-        "it changed meanwhile; look again. not_today: a coach marks names on today's classes " +
+        "it changed meanwhile; look again. not_today: a staff member marks names on today's classes " +
         "only; another day's are the desk's.",
     ),
   state: z.string().nullable(),
@@ -2627,7 +2630,7 @@ async function markBooking(
     if (!(error instanceof OpsCallError)) throw error;
     const details = detailsOf(error);
     if (details.rule === "role_today") {
-      return no("not_today", "A coach marks names on today's classes only.", state);
+      return no("not_today", "A {term:staffmember} marks names on today's classes only.", state);
     }
     if (details.rule === "state_window_not_open") {
       return no(
@@ -2668,7 +2671,7 @@ const markOutput = z.union([marked, alreadyMarked, listRefused]);
 export const markAttended = defineTool({
   description:
     "Tick a booking on a class's list: they came. From an hour before the class, and any time " +
-    "after it (a late correction: a no-show ticked becomes attended). Of two coaches ticking one " +
+    "after it (a late correction: a no-show ticked becomes attended). Of two staff members ticking one " +
     "name at once, one tick is made and the other is told who was first. A booking that is " +
     "cancelled, waiting or moved cannot be ticked. The use it spent stays spent.",
   input: z.object({ bookingId: z.string().min(1).max(64) }),
@@ -2704,7 +2707,7 @@ export const markNoShow = defineTool({
 export const markAll = defineTool({
   description:
     "Tick everyone still booked on a class's list at once (from an hour before the class). Each " +
-    "name is ticked from where it is or not at all, so a name another coach ticked meanwhile is " +
+    "name is ticked from where it is or not at all, so a name another staff member ticked meanwhile is " +
     "counted as already ticked, not twice.",
   input: z.object({ classId: z.string().min(1).max(64) }),
   output: z.union([
@@ -2795,7 +2798,7 @@ async function healthNotesOf(ctx: Ctx, classId: string, names: Map<string, strin
 
 export const roster = defineTool({
   description:
-    "A class's list for its coach: the class (as on the day view) and every booking of it with " +
+    "A class's list for its staff member: the class (as on the day view) and every booking of it with " +
     "the person's name and its state (booked, ticked, not come, waiting in the order they " +
     "joined, cancelled…), who marked it and when. Nothing about what anyone paid with. Read-only.",
   input: z.object({ classId: z.string().min(1).max(64) }),
@@ -2850,7 +2853,7 @@ const moveRefusal = z
 
 export const move = defineTool({
   description:
-    "Staff move a member's booking to another class, with the use it spent, in one batch: the " +
+    "Staff move a customer's booking to another class, with the use it spent, in one batch: the " +
     "old booking is moved (its place given back, to the waitlist first before its cut-off), a " +
     "new booking is made on the other class, and the use is spent again on it from the same " +
     "membership or pass. Refused whole, with nothing changed, when the other class is full " +
@@ -2938,11 +2941,11 @@ export const cancelClass = defineTool({
   description:
     "Cancel a scheduled class that has not ended, with a reason: in the same batch every booking " +
     "of it holding a place or a use (booked, waiting, held while paying, ticked as come, marked " +
-    "not come, cancelled late) is cancelled by the gym, each place given back and each use " +
+    "not come, cancelled late) is cancelled by the business, each place given back and each use " +
     "returned once. A person's act: the assistant, MCP clients and automations may ask, and it " +
     "waits for a person to approve it. When it cannot be done (no such class, not scheduled, " +
     "already ended, or it changed twice while being done) it fails with the reason, so an " +
-    "approved request shows it did not apply. (Emails to the members, and refunds of paid " +
+    "approved request shows it did not apply. (Emails to the customers, and refunds of paid " +
     "drop-ins, come in a later release.)",
   input: z.object({
     classId: z.string().min(1).max(64),
@@ -3058,14 +3061,14 @@ const appointmentRefusal = z
     "changed",
   ])
   .describe(
-    "double_booked: the coach is on something else then (a class, a duty or another session, " +
+    "double_booked: the staff member is on something else then (a class, a duty or another session, " +
       "buffers included; see message). room_taken: no room the service may use is free then. " +
-      "no_account: the coach has no staff account, so cannot be booked. no_staff_member_free: nobody " +
-      "qualified is free at that time (any coach). no_use: nothing the client holds pays for this " +
+      "no_account: the staff member has no staff account, so cannot be booked. no_staff_member_free: nobody " +
+      "qualified is free at that time (any staff member). no_use: nothing the client holds pays for this " +
       "service (see detail): book it paid at the desk. not_offered: the service is no longer " +
       "offered. not_booked: it is not booked (see state). too_late: it has started. started: it " +
       "has started, so it cannot be moved. not_started: it can be marked once it has started. " +
-      "same_time: it is already at that time with that coach. changed: it changed meanwhile.",
+      "same_time: it is already at that time with that staff member. changed: it changed meanwhile.",
   );
 
 const appointmentRefused = z.object({
@@ -3098,7 +3101,7 @@ function appointmentRefusalOf(
   // What must be agreed first goes back as it is (stage 44, ADR 0644), as for a class.
   if (rule === "agreements_due" || rule === "agreements_changed") throw error;
   if (error.code === "not_found")
-    return noAppointment("not_found", "No such appointment, service or coach.");
+    return noAppointment("not_found", "No such appointment, service or {term:staffmember}.");
   if (rule === "double_booked") return noAppointment("double_booked", error.message);
   if (rule === "room_taken") return noAppointment("room_taken", error.message);
   if (rule === "staffed_account") return noAppointment("no_account", error.message);
@@ -3164,7 +3167,9 @@ const appointmentBooked = z.object({
   paidAtDesk: z.boolean(),
   warnings: z
     .array(appointmentWarning)
-    .describe("Made anyway: the coach away, not qualified, outside their open hours, client busy"),
+    .describe(
+      "Made anyway: the staff member away, not qualified, outside their open hours, client busy",
+    ),
 });
 
 /** How an appointment's write is answered: its time, coach, room, how it was paid, warnings. */
@@ -3219,20 +3224,25 @@ const staffCaller = (ctx: Ctx) => (ctx.caller?.kind === "staff" ? ctx.caller : n
 export const bookAppointment = defineTool({
   description:
     "Staff book a one-to-one session (an appointment) for a client: a service, a start time, " +
-    "a coach (or none: the first qualified coach free then), and the client (personId; look " +
+    "a staff member (or none: the first qualified staff member free then), and the client (personId; look " +
     "them up with findPeople). It ends after the service's length. The host refuses it when the " +
-    "coach is on anything else then (a class, a duty or another session, the service's buffer " +
-    "included), when no room the service needs is free, when the coach has no staff account, " +
+    "staff member is on anything else then (a class, a duty or another session, the service's buffer " +
+    "included), when no room the service needs is free, when the staff member has no staff account, " +
     "or when nothing the client holds pays for the service; staff may book any time, outside " +
-    "the booking windows and the coach's open hours, and are told what it was made with " +
-    "(warnings: the coach away, not qualified, outside open hours, the client busy). It spends " +
+    "the booking windows and the staff member's open hours, and are told what it was made with " +
+    "(warnings: the staff member away, not qualified, outside open hours, the client busy). It spends " +
     "one session of a pass or membership covering the service, unless paidAtDesk. The room is " +
     "the first of the service's rooms free then unless roomId names one. Audited.",
   input: z.object({
     serviceId: z.string().min(1).max(64),
     startsAt: z.string().datetime().describe("When it starts (ISO 8601)"),
     personId: z.string().min(1).max(64).describe("The client"),
-    staffMemberId: z.string().min(1).max(64).optional().describe("Left out: any coach free then"),
+    staffMemberId: z
+      .string()
+      .min(1)
+      .max(64)
+      .optional()
+      .describe("Left out: any staff member free then"),
     roomId: z.string().min(1).max(64).optional(),
     holderId: z.string().min(1).max(64).optional().describe("A pass or membership to spend"),
     paidAtDesk: z.boolean().default(false).describe("Paid at the desk: it spends no session"),
@@ -3252,7 +3262,7 @@ export const bookAppointment = defineTool({
       if (!staffMember) {
         return noAppointment(
           "no_staff_member_free",
-          "No qualified coach is free for this service at that time. Pick a coach to book them anyway.",
+          "No qualified {term:staffmember} is free for this service at that time. Pick a {term:staffmember} to book them anyway.",
         );
       }
       const staff = staffCaller(ctx);
@@ -3310,15 +3320,15 @@ const appointmentWords = (state: string | null) =>
 
 export const moveAppointment = defineTool({
   description:
-    "Staff move a booked appointment to another start time, or another coach, or both, in one " +
+    "Staff move a booked appointment to another start time, or another staff member, or both, in one " +
     "batch: a new appointment is made at the new time and the old one is moved, the session it " +
     "spent moving with it (a session paid at the desk stays paid). The host refuses it whole, " +
-    "nothing changed, when the coach is on anything else then, no room is free, or it has " +
+    "nothing changed, when the staff member is on anything else then, no room is free, or it has " +
     "started. Same warnings as booking. Only a booked appointment, before it starts.",
   input: z.object({
     appointmentId: z.string().min(1).max(64),
     startsAt: z.string().datetime().describe("The new start (ISO 8601)"),
-    staffMemberId: z.string().min(1).max(64).optional().describe("Left out: the same coach"),
+    staffMemberId: z.string().min(1).max(64).optional().describe("Left out: the same staff member"),
     note: z.string().max(2000).optional(),
   }),
   output: z.union([
@@ -3346,7 +3356,7 @@ export const moveAppointment = defineTool({
       starts === Date.parse(text(old.values.startsAt) ?? "") &&
       staffMember === text(old.values.staffMember)
     ) {
-      return noAppointment("same_time", "It is already at that time with that coach.");
+      return noAppointment("same_time", "It is already at that time with that {term:staffmember}.");
     }
     const staff = staffCaller(ctx);
     try {
@@ -3448,7 +3458,7 @@ export const cancelAppointment = defineTool({
 export const cancelAppointmentByUs = defineTool({
   description:
     "The business cancels an appointment that is booked, held while paying or not paid yet " +
-    "(the coach is ill, the room is closed): it is cancelled by the business and the session " +
+    "(the staff member is ill, the room is closed): it is cancelled by the business and the session " +
     "it spent is given back, whatever the time, with the reason kept. A person's act: the " +
     "assistant, MCP clients and automations may ask, and it waits for a person to approve it. " +
     "Fails with the reason when it cannot be done, so an approved request shows it did not " +
@@ -3594,8 +3604,8 @@ export const excuseAppointment = defineTool({
 
 export const reassignAppointment = defineTool({
   description:
-    "Give an appointment still to come to another coach (decision 7: the coach is off or " +
-    "away), keeping its time, room and how it was paid. The host refuses it when that coach is " +
+    "Give an appointment still to come to another staff member (decision 7: the staff member is off or " +
+    "away), keeping its time, room and how it was paid. The host refuses it when that staff member is " +
     "on anything else then (buffers included) or has no staff account, and says what it was " +
     "made with (warnings: not qualified for the service, away, outside their open hours). " +
     "(The client's email comes in a later release.)",
@@ -3624,7 +3634,7 @@ export const reassignAppointment = defineTool({
       return noAppointment("started", "It has started: it can no longer be reassigned.");
     }
     if (text(record.values.staffMember) === input.staffMemberId) {
-      return noAppointment("same_time", "It is already with that coach.");
+      return noAppointment("same_time", "It is already with that {term:staffmember}.");
     }
     try {
       const after = await ctx.ops.call<RecordShape>("record.update", {
@@ -3666,7 +3676,7 @@ interface RosterShift {
 
 export const staffMemberDay = defineTool({
   description:
-    "The coaches' day for staff: for each coach (or one, with staffMemberId), their classes, " +
+    "Each staff member's day, for the desk: for each staff member (or one, with staffMemberId), their classes, " +
     "appointments (service, client, room, state) and other shifts (duties) on one local date " +
     "of the organisation, in start order. Classes and appointments cancelled, moved or done " +
     "are left out but for attended and no-show sessions. Read-only.",
@@ -3841,7 +3851,7 @@ export const screenClasses = defineTool({
   description:
     "Today's classes on a screen on the wall, from the booking system's timetable as last loaded " +
     "from a file (the outside connection, not this pack's classes): each one's start and end, its " +
-    "name, its type, its location and its coach's first name. Never who is booked, nor places " +
+    "name, its type, its location and its staff member's first name. Never who is booked, nor places " +
     "left. Called by a screen showing it.",
   input: z.object({}),
   output: z.object({

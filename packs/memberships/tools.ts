@@ -168,7 +168,7 @@ export const buy = defineTool({
       .describe(
         "A guest only: their acceptances of what is due, passed on to the host as they are (each " +
           "{ versionId, typedName, signature?, answers? }); the host checks and records them. A " +
-          "signed-in member agrees first.",
+          "signed-in customer agrees first.",
       ),
   }),
   output: z.object({
@@ -298,10 +298,10 @@ async function holdingsOf(
 
 export const mine = defineTool({
   description:
-    "The signed-in member's own memberships and passes: each one's title, state, what it allows " +
+    "The signed-in customer's own memberships and passes: each one's title, state, what it allows " +
     "(classes per week or month, or in all; class types, days and times), when it started and " +
     "when it stops or expires, and the host's count for now: classes used and left this week, " +
-    "this month or in all (left null: unlimited). With personId, a child's the gym linked to " +
+    "this month or in all (left null: unlimited). With personId, a child's the business linked to " +
     "them instead (their parent or guardian reads what the child has left). Read-only.",
   input: z.object({
     personId: id.optional().describe("A child linked to them; left out, their own"),
@@ -416,7 +416,7 @@ export const voidPass = defineTool({
       label: "Why",
       options: [
         { value: "Given in error", label: "Given in error" },
-        { value: "Asked for by the member", label: "Asked for by the member" },
+        { value: "Asked for by the {term:customer}", label: "Asked for by the {term:customer}" },
         { value: "Replaced by another pass", label: "Replaced by another pass" },
       ],
     },

@@ -5,6 +5,7 @@
 //
 // Shown only when the host says the reader rosters (`me.rosters`): nobody else's screen asks for
 // the patterns. Everything shown is the host's answer.
+import { say } from "@composable-os/client";
 import {
   dayLabel,
   formatClockValue,
@@ -81,7 +82,8 @@ export function Patterns({ rostering, locale = "en-AU" }: { rostering: Hooks; lo
                         </span>
                         <span className="block font-medium">{p.title}</span>
                         <span className="block text-xs">
-                          {p.name ?? (p.noAccount ? "A coach with no account" : "Nobody")}
+                          {p.name ??
+                            (p.noAccount ? say("A {term:staffmember} with no account") : "Nobody")}
                         </span>
                       </ItemButton>
                     </li>

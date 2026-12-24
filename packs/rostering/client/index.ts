@@ -30,6 +30,7 @@ import {
   formatMinutes,
   type PackClient,
   packHooks,
+  say,
   type UseMutation,
   type UseQuery,
   weekOf,
@@ -315,7 +316,7 @@ export function shiftTime(
 /** Who is on a shift, as the roster shows it. */
 export function personOn(shift: RosterShift): string {
   if (shift.uncovered) return "Nobody on it";
-  if (shift.noAccount) return `${shift.name ?? "A visiting coach"} (no account)`;
+  if (shift.noAccount) return `${shift.name ?? say("A visiting {term:staffmember}")} (no account)`;
   return shift.mine ? `${shift.name ?? "You"} (you)` : (shift.name ?? "Someone");
 }
 

@@ -446,7 +446,7 @@ export const course = defineTool({
       .describe("Its sales page's words, each empty until the business writes it"),
     reviews: z
       .array(reviewOut)
-      .describe("Members' reviews, newest first: empty unless the business shows them"),
+      .describe("Customers' reviews, newest first: empty unless the business shows them"),
     currency,
     holds: z.boolean().describe("The caller holds access: show open, not buy"),
     done: z.array(z.string()).describe("The lesson keys the caller has done"),
@@ -616,10 +616,11 @@ export const reviewWrite = defineTool({
       "me.get",
       {},
     );
-    const by = (text(me.givenName) ?? text(me.displayName)?.split(/\s+/)[0] ?? "A member").slice(
-      0,
-      80,
-    );
+    const by = (
+      text(me.givenName) ??
+      text(me.displayName)?.split(/\s+/)[0] ??
+      "A {term:customer}"
+    ).slice(0, 80);
     const made = await ctx.ops.call<RecordShape>("my.create", {
       object: REVIEW,
       values: {
@@ -920,7 +921,7 @@ export const buy = defineTool({
         .describe(
           "A guest only: their acceptances of what is due, passed on to the host as they are (each " +
             "{ versionId, typedName, signature?, answers? }); the host checks and records them. A " +
-            "signed-in member agrees first.",
+            "signed-in customer agrees first.",
         ),
     })
     .refine((v) => Boolean(v.courseId) !== Boolean(v.bundleId), {

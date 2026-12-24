@@ -219,7 +219,7 @@ export async function prepareRoutineMail(
   ) {
     throw new ForbiddenError("Routine mail is sent only from a recorded run of the automation");
   }
-  const spec = manifest.routineMail?.[send.kind];
+  const spec = inProductWords(manifest.routineMail?.[send.kind]);
   if (!spec) {
     throw new ForbiddenError(`${input.extensionId} declares no routine mail "${send.kind}"`, {
       kind: send.kind,

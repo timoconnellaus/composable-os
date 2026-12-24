@@ -3,6 +3,7 @@
 // people:link set it and end it, a person only, and nobody sets themselves: the host refuses
 // anyone else, and says so here. Ending it takes effect on the next read. With no one set the card
 // is not there (COS-16): "Looks after" on the Add line under Details opens it with its add form.
+import { say } from "@composable-os/client";
 import type { CoreOutput } from "@composable-os/core";
 import { Button } from "@composable-os/ui/components/button";
 import {
@@ -80,7 +81,9 @@ export function CarersCard({
           <FieldError>{errorMessage(carers.error)}</FieldError>
         ) : items.length === 0 ? (
           <p className="text-sm text-muted-foreground">
-            Who looks after {personName} reads the notes kept to their coaches.
+            {say("Who looks after {name} reads the notes kept to their {term:staffmembers}.", {
+              name: personName,
+            })}
           </p>
         ) : (
           <ul className="grid gap-1">

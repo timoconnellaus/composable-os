@@ -2378,7 +2378,7 @@ function lastMove(
 
 export const moveMyVisit = defineTool({
   description:
-    "A tradie moves a visit they are on to another time, from the phone. Only a visit still " +
+    "Staff move a visit they are on to another time, from the phone. Only a visit still " +
     "booked (not started, done, missed or cancelled), and only to a time moveTimes would offer " +
     "for that day: still to come, on the quarter hour, within the working day, everyone on the " +
     "visit free, inside their usual hours, nobody away, and the travel gap clear " +

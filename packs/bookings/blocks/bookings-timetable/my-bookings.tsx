@@ -5,7 +5,7 @@
 // host answers it first (27290 late, 27610 in time), and Leave the waitlist. Not designed yet (stage 96 step 8's Status): the
 // screen with nothing booked, the host's answer after a press, why the gym cancelled a class, and
 // loading.
-import { dateIn, formatClock, formatDay, todayIn } from "@composable-os/client";
+import { dateIn, formatClock, formatDay, say, todayIn } from "@composable-os/client";
 import type { BookingsHooks, MyBooking } from "@composable-os/pack-bookings/client";
 import { lengthAndCoach, refusalMessage, waitlistPlace } from "@composable-os/pack-bookings/client";
 import { useState } from "react";
@@ -37,7 +37,7 @@ const LIVE = new Set(["booked", "waiting", "pending"]);
 
 /** A booking's status: booked, its waitlist place, a drop-in not yet paid, or cancelled by the gym. */
 function statusOf(booking: MyBooking): string {
-  if (booking.classState === "cancelled") return "Cancelled by the gym";
+  if (booking.classState === "cancelled") return say("Cancelled by the {term:business}");
   if (booking.state === "waiting") return waitlistPlace(booking.position);
   if (booking.state === "pending") return "Not paid yet";
   return "Booked";

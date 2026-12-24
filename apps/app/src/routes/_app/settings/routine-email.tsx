@@ -3,6 +3,7 @@
 // switch and what it sent in the last week; the business's own site, the only place they link
 // to; and the log of what went out on its own and what was held for a person. Changing a switch
 // or the site is a human admin's only (routineMail.settings.update).
+import { say } from "@composable-os/client";
 import { Badge } from "@composable-os/ui/components/badge";
 import { Button } from "@composable-os/ui/components/button";
 import {
@@ -36,7 +37,9 @@ function RoutineEmailPage() {
     <PageLayout
       title="Routine email"
       back={{ to: "/settings", label: "Settings" }}
-      description="The fixed emails your packs send members on their own: confirmations, changes, cancellations and reminders."
+      description={say(
+        "The fixed emails your packs send {term:customers} on their own: confirmations, changes, cancellations and reminders.",
+      )}
     >
       {isAdmin ? (
         <div className="grid gap-6">
@@ -300,8 +303,9 @@ function ReplyToCard() {
       <CardHeader>
         <CardTitle>Replies</CardTitle>
         <CardDescription>
-          Where a member's reply to a routine email goes. Empty: the emails carry no reply address.
-          Sign-in codes never carry one.
+          {say(
+            "Where a {term:customer}'s reply to a routine email goes. Empty: the emails carry no reply address. Sign-in codes never carry one.",
+          )}
         </CardDescription>
       </CardHeader>
       <CardContent>
