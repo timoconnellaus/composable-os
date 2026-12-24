@@ -38,7 +38,10 @@ const movingOf = (stock: Partial<MovingHooks>): MovingHooks | null =>
   stock.useUndoSendMine &&
   stock.useReceiveMine &&
   stock.useUndoReceiveMine &&
-  stock.useCancelMine
+  stock.useCancelMine &&
+  stock.usePartsToAsk &&
+  stock.useAskMine &&
+  stock.useCancelAskMine
     ? (stock as MovingHooks)
     : null;
 
@@ -111,7 +114,7 @@ function Place({
 }: {
   stock: Pick<Hooks, "useMyStockAt" | "useMyStocktake" | "useCountMine" | keyof MovingHooks>;
   kept: KeptCounts | undefined;
-  place: { id: string; name: string | null };
+  place: { id: string; name: string | null; kind?: string | null };
   /** Back to the person's places; null when this is their only one. */
   onBack: (() => void) | null;
 }) {
@@ -198,7 +201,12 @@ function Place({
   );
   if (!moving) return screen(null);
   return (
-    <MovingStock stock={moving} place={place} onMoved={() => void held.refetch?.()}>
+    <MovingStock
+      stock={moving}
+      place={place}
+      counting={Boolean(detail)}
+      onMoved={() => void held.refetch?.()}
+    >
       {screen}
     </MovingStock>
   );

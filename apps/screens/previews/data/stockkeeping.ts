@@ -324,4 +324,5 @@ export const transfers: Out<"x.stockkeeping.transfers"> = {
 export const myTransfers: Out<"x.stockkeeping.myTransfers"> = {
   placeIds: ["rec_van1"],
   open: transfers.open.filter((t) => t.from.id === "rec_van1" || t.to.id === "rec_van1"),
+  askedByMe: [],
 };

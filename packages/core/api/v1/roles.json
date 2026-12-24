@@ -41,7 +41,8 @@
         "x.stockkeeping.myPlaces",
         "x.stockkeeping.myStockAt",
         "x.stockkeeping.myStocktake",
-        "x.stockkeeping.myTransfers"
+        "x.stockkeeping.myTransfers",
+        "x.stockkeeping.partsToAsk"
       ]
     },
     {
@@ -92,7 +93,8 @@
         "x.stockkeeping.myPlaces",
         "x.stockkeeping.myStockAt",
         "x.stockkeeping.myStocktake",
-        "x.stockkeeping.myTransfers"
+        "x.stockkeeping.myTransfers",
+        "x.stockkeeping.partsToAsk"
       ]
     },
     {
@@ -159,7 +161,8 @@
         "x.stockkeeping.myPlaces",
         "x.stockkeeping.myStockAt",
         "x.stockkeeping.myStocktake",
-        "x.stockkeeping.myTransfers"
+        "x.stockkeeping.myTransfers",
+        "x.stockkeeping.partsToAsk"
       ]
     },
     {
@@ -219,7 +222,8 @@
         "x.stockkeeping.myPlaces",
         "x.stockkeeping.myStockAt",
         "x.stockkeeping.myStocktake",
-        "x.stockkeeping.myTransfers"
+        "x.stockkeeping.myTransfers",
+        "x.stockkeeping.partsToAsk"
       ]
     },
     {
@@ -279,7 +283,8 @@
         "x.stockkeeping.myPlaces",
         "x.stockkeeping.myStockAt",
         "x.stockkeeping.myStocktake",
-        "x.stockkeeping.myTransfers"
+        "x.stockkeeping.myTransfers",
+        "x.stockkeeping.partsToAsk"
       ]
     },
     {
@@ -313,7 +318,8 @@
         "x.stockkeeping.myPlaces",
         "x.stockkeeping.myStockAt",
         "x.stockkeeping.myStocktake",
-        "x.stockkeeping.myTransfers"
+        "x.stockkeeping.myTransfers",
+        "x.stockkeeping.partsToAsk"
       ]
     },
     {
@@ -363,6 +369,7 @@
         "x.stockkeeping.myStockAt",
         "x.stockkeeping.myStocktake",
         "x.stockkeeping.myTransfers",
+        "x.stockkeeping.partsToAsk",
         "x.stockkeeping.places",
         "x.stockkeeping.receiveTransfer",
         "x.stockkeeping.sendTransfer",
@@ -407,6 +414,7 @@
         "x.stockkeeping.myStockAt",
         "x.stockkeeping.myStocktake",
         "x.stockkeeping.myTransfers",
+        "x.stockkeeping.partsToAsk",
         "x.ticketing.checkIn",
         "x.ticketing.undoCheckIn"
       ]
@@ -693,9 +701,11 @@
     {
       "permission": "stockkeeping:use",
       "pack": "stockkeeping",
-      "label": "Stock: take parts off a van or place they hold as they use them and put one back, and send and receive the transfers that leave it or come to it. For a tradie or anyone with another role who carries stock.",
+      "label": "Stock: take parts off a van or place they hold as they use them and put one back, and send and receive the transfers that leave it or come to it, and ask the warehouse for parts. For a tradie or anyone with another role who carries stock.",
       "restricted": false,
       "operations": [
+        "x.stockkeeping.askMine",
+        "x.stockkeeping.cancelAskMine",
         "x.stockkeeping.cancelMine",
         "x.stockkeeping.putBackMine",
         "x.stockkeeping.receiveMine",

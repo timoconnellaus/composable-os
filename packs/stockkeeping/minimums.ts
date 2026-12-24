@@ -20,9 +20,12 @@ export const NO_STOCK: PlaceStock = { onHand: 0, minimum: 0, in: 0, out: 0 };
 /** What the place will hold once what is moving has moved. */
 export const willHave = (s: PlaceStock) => s.onHand + s.in - s.out;
 
-/** Below its minimum now, or once what is asked to leave has left. */
+/**
+ * Below its minimum now, or once what is asked to leave has left. A place asked for more than it
+ * holds is below too, whatever its minimum: it is short by what it cannot send.
+ */
 export const isBelow = (s: PlaceStock) =>
-  s.minimum > 0 && (s.onHand < s.minimum || willHave(s) < s.minimum);
+  willHave(s) < 0 || (s.minimum > 0 && (s.onHand < s.minimum || willHave(s) < s.minimum));
 
 /** How many more the place needs to reach its minimum, counting what is on its way. */
 export const needs = (s: PlaceStock) => Math.max(0, s.minimum - willHave(s));

@@ -46,10 +46,13 @@ import {
   useMine,
 } from "./tools.ts";
 import {
+  askMine,
   askTransfer,
+  cancelAskMine,
   cancelMine,
   cancelTransfer,
   myTransfers,
+  partsToAsk,
   receiveMine,
   receiveTransfer,
   sendMine,
@@ -549,7 +552,7 @@ export default defineExtension({
             from: "asked",
             to: "cancelled",
             by: ["host"],
-            tools: ["cancelTransfer"],
+            tools: ["cancelTransfer", "cancelAskMine"],
             final: true,
           },
         ],
@@ -889,7 +892,8 @@ export default defineExtension({
   grantableLabels: {
     [USE]:
       "Stock: take parts off a van or place they hold as they use them and put one back, and " +
-      "send and receive the transfers that leave it or come to it. For a tradie or anyone with " +
+      "send and receive the transfers that leave it or come to it, and ask the warehouse for " +
+      "parts. For a tradie or anyone with " +
       "another role who carries stock.",
   },
   tools: {
@@ -920,5 +924,8 @@ export default defineExtension({
     receiveMine,
     undoReceiveMine,
     cancelMine,
+    partsToAsk,
+    askMine,
+    cancelAskMine,
   },
 });
