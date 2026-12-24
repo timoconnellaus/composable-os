@@ -68,15 +68,33 @@ function Rows({ rows }: { rows: Row[] }) {
   });
 }
 
+/** The bar (TopBar) around its links: the part has two boxes of its own between (SliceLinks). */
+const barOf = (row: HTMLElement | null) => row?.parentElement?.parentElement?.parentElement;
+
 /** The bar's links, and "More" for those the bar has no room for, as the app's do (WideLinks). */
 function BarLinks({ slices }: { slices: Chrome["slices"] }) {
   const row = useRef<HTMLDivElement>(null);
-  const [fit, setFit] = useState(slices.length);
+  const all = slices.length;
+  const [{ fit, width }, setRoom] = useState({ fit: all, width: 0 });
+  // Another width, or other links: every link again, then one fewer until the bar holds them.
   useLayoutEffect(() => {
-    // The part's own boxes: the links' (SliceLinks) and the bar (TopBar) around it.
-    const bar = row.current?.parentElement?.parentElement?.parentElement;
-    if (bar && fit > 0 && bar.scrollWidth > bar.clientWidth) setFit(fit - 1);
-  }, [fit]);
+    const bar = barOf(row.current);
+    if (!bar) return;
+    const seen = new ResizeObserver(() =>
+      setRoom((was) =>
+        was.width === bar.clientWidth ? was : { fit: all, width: bar.clientWidth },
+      ),
+    );
+    setRoom({ fit: all, width: bar.clientWidth });
+    seen.observe(bar);
+    return () => seen.disconnect();
+  }, [all]);
+  useLayoutEffect(() => {
+    const bar = barOf(row.current);
+    if (bar && width > 0 && fit > 0 && bar.scrollWidth > bar.clientWidth) {
+      setRoom({ fit: fit - 1, width });
+    }
+  }, [fit, width]);
   const hidden = slices.slice(fit);
   return (
     <div ref={row} className="contents">

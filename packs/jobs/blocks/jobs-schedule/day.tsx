@@ -140,7 +140,17 @@ export function DayDrawing({
                   style={{ top: top(s), height }}
                   hasFact={height >= THREE_LINES}
                   {...block}
-                  {...(onOpen ? { role: "button", tabIndex: 0, onClick: () => onOpen(visit) } : {})}
+                  {...(onOpen
+                    ? {
+                        role: "button",
+                        tabIndex: 0,
+                        onClick: () => onOpen(visit),
+                        // What a short block leaves out is still said.
+                        ...(height < THREE_LINES
+                          ? { "aria-label": [block.title, block.line, block.fact].join(", ") }
+                          : {}),
+                      }
+                    : {})}
                 />
               );
             })}
