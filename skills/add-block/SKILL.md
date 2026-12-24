@@ -45,7 +45,10 @@ buttons, fields, lists, sheets, or a pack's screens. Blocks ship inside the plat
    (`ui-select`, the dropdown) needs `--popover` and `--popover-foreground` there, with their
    `--color-popover*` lines in `@theme inline`, and `@import "tw-animate-css";` for its opening:
    an app made before 2026-11-30 adds them from the template (and `tw-animate-css` to its
-   dev dependencies), or the list is drawn with no background. The native blocks take their look from
+   dev dependencies), or the list is drawn with no background. Links and
+   link buttons take `--primary-ink`, the brand's colour as words (`--primary` unless that is hard to
+   read on the page), with its `--color-primary-ink` line: an app made before 2026-12-25 adds both
+   from the template, or its links are drawn as plain text. The native blocks take their look from
    `native-base/theme.ts`: every text, spinner and surface reads its colours, and a dark brand
    background takes the base layer's dark set. When you change a copied native block, write its text with
    `native-base/text.tsx`'s `Text` (or a style with `color: theme.color.*`), never a bare React
