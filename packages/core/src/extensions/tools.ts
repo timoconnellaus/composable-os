@@ -245,13 +245,16 @@ export function toolOperation(
               typeof uses === "string" ? uses : `the extension tool ${manifest.id}.${name}`,
             );
           }
-          throw new OperationError("extension_error", result.error.message, {
+          // A refusal the tool words is read by a person: in the product's words (ADR 1400).
+          throw new OperationError("extension_error", inProductWords(result.error.message), {
             extension: manifest.id,
             tool: name,
             code: result.error.code,
             runId: result.runId,
             quarantined: result.quarantined,
-            ...(result.error.details === undefined ? {} : { details: result.error.details }),
+            ...(result.error.details === undefined
+              ? {}
+              : { details: inProductWords(result.error.details) }),
           });
         }
         // What a live read watched, held to the objects' declared live fields (ADR 1030).
@@ -266,7 +269,8 @@ export function toolOperation(
             });
           }
         }
-        return result.value as never;
+        // The words a tool answers with (why a booking was refused) are the product's too.
+        return inProductWords(result.value) as never;
       };
       // A read the host waits on (ADR 1332): run again until the answer has something or the
       // time is up. The waiting is here, between ordinary short runs, never in the sandbox.

@@ -13,6 +13,7 @@ import type { AutomationConnection, AutomationManifest } from "@composable-os/sd
 import { type Compilable, type Kysely, sql } from "kysely";
 import { catalogueEntry } from "../integrations/catalogue.ts";
 import { notifyStatements } from "../notifications/send.ts";
+import { inProductWords } from "../product.ts";
 import { jsonList } from "../records/common.ts";
 
 /** The pause reason of an automation whose declared connections are not all bound. */
@@ -202,7 +203,7 @@ export async function revokeBindingsPlan(
       {
         to: [{ role: "admin" }],
         type: "automation.paused",
-        title: `“${a.label}” was paused`,
+        title: `“${inProductWords(a.label)}” was paused`,
         body: `${input.reason}. Bind another connection on the automation page, then enable it again.`,
         link: { kind: "automation", automationId: id },
         dedupeKey: `revoked:${id}:${input.now}`,

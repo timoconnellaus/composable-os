@@ -1,6 +1,8 @@
 // The Programs pack's words: its screens as the Gym designs draw them. Each word key its screens
 // show, with its words. Words with values name each one {name}, and t() fills them from the values
 // given. Stage 94 makes this the words file its checks read.
+import { packWords } from "@composable-os/sdk/messages";
+
 export const WORDS: Record<string, string> = {
   "gym.app.titleTraining": "Training",
   "gym.class.changeSet": "Change set {n}",
@@ -1197,14 +1199,8 @@ export const WORDS: Record<string, string> = {
   "gym.session.weightKg": "Weight (kg)",
 };
 
-/** The words for a key, with each {name} filled from the values given (nothing for a value not given). */
-export function t(
-  key: string,
-  values?: Record<string, string | number | null | undefined>,
-): string {
-  const words = WORDS[key] ?? key;
-  if (!values) return words;
-  return words.replace(/\{([A-Za-z_]\w*)\}/g, (said, name: string) =>
-    name in values ? String(values[name] ?? "") : said,
-  );
-}
+/**
+ * The words for a key, with each {name} filled from the values given and each {term:...} in the
+ * product's own words (ADR 1400).
+ */
+export const t = packWords(WORDS);

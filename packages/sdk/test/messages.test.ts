@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import {
   applyGlossary,
   DEFAULT_GLOSSARY,
@@ -15,6 +15,7 @@ import {
   unknownTermsIn,
   validateManifest,
 } from "../src/index.ts";
+import { packWords, say, setGlossary } from "../src/messages.ts";
 
 const gym: Glossary = {
   business: { one: "gym", other: "gyms" },
@@ -208,5 +209,35 @@ describe("a message", () => {
     );
     expect(t("class.full", { className: "Yoga" })).toBe("Yoga is full");
     expect(t("team.title")).toBe("Coaches");
+  });
+});
+
+describe("the words in force on a page or app", () => {
+  afterEach(() => setGlossary(null));
+
+  const t = packWords({
+    "agree.who": "{Term:staffmember}: {name}",
+    closed: "The {term:business} is closed",
+  });
+
+  it("are the platform's until the page is told the product's, then the product's", () => {
+    expect(t("agree.who", { name: "Sam" })).toBe("Staff member: Sam");
+    setGlossary(gym);
+    expect(t("agree.who", { name: "Sam" })).toBe("Coach: Sam");
+    expect(say("Ask the {term:business}")).toBe("Ask the gym");
+  });
+
+  it("are asked for at each message when given as a function, so no request keeps another's", () => {
+    let current: Glossary | null = gym;
+    setGlossary(() => current);
+    expect(t("closed")).toBe("The gym is closed");
+    current = null;
+    expect(t("closed")).toBe("The business is closed");
+  });
+
+  it("answers a key the file lacks as the key, and leaves a value not given as written", () => {
+    expect(t("nothing.here")).toBe("nothing.here");
+    expect(t("agree.who")).toBe("Staff member: {name}");
+    expect(t("agree.who", { name: null })).toBe("Staff member: ");
   });
 });

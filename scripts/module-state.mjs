@@ -407,6 +407,10 @@ export const MODULE_STATE = {
     "independent",
     "code registered at load: reads the label of the scope the code runs in (core's AsyncLocalStorage), holds none itself",
   ],
+  "apps/app/src/components/product-glossary.ts#read": [
+    "independent",
+    "the product's words as the open page carries them, read once in the browser; the server never writes it (it asks currentGlossary per request)",
+  ],
   "packages/sdk/src/testing.ts#sequence": [
     "independent",
     "the SDK's test harness's id counter; never in a Worker",

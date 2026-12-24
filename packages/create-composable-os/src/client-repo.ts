@@ -246,7 +246,7 @@ export async function generateClients(
   });
   const extensions = await Promise.all(orgExtensionDirs(root).map((dir) => loadExtension(dir)));
   const contract = releaseContract(perAudience, product.packs, extensions);
-  const files = renderClient(contract, { product: product.id });
+  const files = renderClient(contract, { product: product.id, glossary: product.glossary });
   const written: string[] = [];
   for (const dir of appClients(product)) {
     mkdirSync(join(root, dir), { recursive: true });
@@ -279,7 +279,7 @@ export async function generateClients(
       }
       writeFileSync(
         join(root, dir, "owner.ts"),
-        renderOwnerClient(staff, parsed.owner, { product: product.id }),
+        renderOwnerClient(staff, parsed.owner, { product: product.id, glossary: product.glossary }),
       );
       written.push(join(dir, "owner.ts"));
     }
@@ -326,7 +326,11 @@ export async function generateClients(
         : role;
       writeFileSync(
         join(root, dir, `${name}.ts`),
-        renderRoleClient(staff, withGrants, { product: product.id, grants }),
+        renderRoleClient(staff, withGrants, {
+          product: product.id,
+          grants,
+          glossary: product.glossary,
+        }),
       );
       written.push(join(dir, `${name}.ts`));
     }

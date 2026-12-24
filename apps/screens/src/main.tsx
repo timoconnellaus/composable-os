@@ -13,6 +13,7 @@ import {
 } from "react";
 import { createRoot } from "react-dom/client";
 import { report } from "./fake.ts";
+import { wearWords } from "./words.ts";
 import "./styles.css";
 
 /** Something to click: an element showing this text, or one with this role and name. */
@@ -114,6 +115,7 @@ function Preview({ block }: { block: string }) {
       .catch((error: unknown) => report(`The preview did not load: ${String(error)}`));
   }, [block]);
   if (!loaded) return null;
+  wearWords(!/^(jobs|stockkeeping)-/.test(block));
   const Block = loaded.default;
   const native = isNative(block);
   const style = native

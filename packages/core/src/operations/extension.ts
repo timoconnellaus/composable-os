@@ -19,6 +19,7 @@ import { extensionLabel } from "../extensions/label.ts";
 import { HIDDEN_RETENTION_DAYS, planDropHidden } from "../extensions/reconciler.ts";
 import { loadSchemaState } from "../extensions/schema.ts";
 import { defineOperation, type HandlerContext } from "../operation.ts";
+import { inProductWords } from "../product.ts";
 import { shippedIssue, shippedRefusal } from "./extension-authoring.ts";
 
 const extensionId = z.string().regex(EXTENSION_ID_RE).describe("Extension id, e.g. example");
@@ -112,7 +113,7 @@ interface ExtensionRow {
 }
 
 function summary(row: ExtensionRow): ExtensionSummary {
-  const manifest = jsonColumn(row.manifest) as ExtensionManifest;
+  const manifest = inProductWords(jsonColumn(row.manifest)) as ExtensionManifest;
   return {
     id: row.id,
     label: extensionLabel(manifest.label),
@@ -136,7 +137,7 @@ function summary(row: ExtensionRow): ExtensionSummary {
 /** An installed extension's declared parts and which are on (stage 78 step 5). */
 function partsOf(row: ExtensionRow): ExtensionSummary["parts"] {
   try {
-    const declared = jsonColumn(row.declared ?? row.manifest) as ExtensionManifest;
+    const declared = inProductWords(jsonColumn(row.declared ?? row.manifest)) as ExtensionManifest;
     const on = jsonColumn(row.parts_on ?? "[]") as string[];
     return Object.entries(declared.parts ?? {}).map(([name, part]) => ({
       name,

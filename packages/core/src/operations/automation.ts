@@ -53,6 +53,7 @@ import {
 import { refreshSchemaRegistry } from "../extensions/schema.ts";
 import { getObject, listObjects } from "../fields/index.ts";
 import { defineOperation, type HandlerContext } from "../operation.ts";
+import { inProductWords } from "../product.ts";
 import { jsonList } from "../records/common.ts";
 import { loadRecordTitles } from "../records/links.ts";
 import { assertConnectionsBound, connectionViews } from "./automation-binding.ts";
@@ -216,7 +217,9 @@ function listItem(
   stats: ReturnType<typeof runStats> extends Promise<Map<string, infer V>> ? V | undefined : never,
   active: ReadonlySet<string>,
 ): AutomationListItem {
-  const manifest = parse<Partial<ExtensionManifest> | null>(row.manifest ?? null, null);
+  const manifest = inProductWords(
+    parse<Partial<ExtensionManifest> | null>(row.manifest ?? null, null),
+  );
   const waiting = waitingFor(spec, active);
   const unknown = unknownObjects(spec, manifest, active);
   const t = spec.trigger;
@@ -321,7 +324,9 @@ export const automationGet = defineOperation({
     const { row, spec } = await loadAutomation(ctx.db, input.id);
     const summary = summaryContext(settings.timezone);
     const stats = await runStats(ctx.db, [row.id], ctx.now);
-    const manifest = parse<Partial<ExtensionManifest> | null>(row.manifest ?? null, null);
+    const manifest = inProductWords(
+      parse<Partial<ExtensionManifest> | null>(row.manifest ?? null, null),
+    );
     const permissions = manifest?.permissions;
     const [count, lastTest, approver] = await Promise.all([
       ctx.db
@@ -606,7 +611,7 @@ async function toRunItems(db: Kysely<CoreDatabase>, rows: RunRow[]): Promise<Run
   return rows.map((r) => ({
     id: r.id,
     automationId: r.automation_id,
-    automationLabel: r.label ?? r.automation_id,
+    automationLabel: inProductWords(r.label ?? r.automation_id),
     status: r.status,
     statusReason: r.status_reason,
     outcomeText: outcomeText(r),

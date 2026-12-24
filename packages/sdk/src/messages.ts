@@ -191,6 +191,8 @@ export function applyGlossary<T>(value: T, glossary?: Glossary | null): T {
       });
       return changed ? next : node;
     }
+    // A file's bytes hold no words, and are too many to look through one by one.
+    if (ArrayBuffer.isView(node)) return node;
     if (typeof node === "object" && node !== null) {
       let next: Record<string, unknown> | null = null;
       for (const [key, item] of Object.entries(node)) {
@@ -355,4 +357,48 @@ export function messagesIn<M extends Readonly<Record<string, string>>>(
   const glossary = resolveGlossary(options.glossary);
   const settled = { ...options, glossary };
   return (key, values) => formatMessage(messages[key] ?? key, values, settled);
+}
+
+/**
+ * Where this page's or app's words come from, once it is told (`setGlossary`). On `globalThis`,
+ * not in this module: a client app may carry more than one copy of the module (each bundled
+ * package its own), and they all have to say the same words.
+ */
+const IN_FORCE = Symbol.for("composable-os.glossary");
+type GlossarySource = () => Glossary | null | undefined;
+type Told = { [IN_FORCE]?: GlossarySource };
+
+/**
+ * Tells this page or app the product's words, for every message written with `packWords` or
+ * `say`: a client's web and mobile apps from their generated client (`cos client generate`), the
+ * staff app from its page. The words themselves suit a process that serves ONE business (a
+ * browser tab, a phone, a client's own website). A server that serves many gives a function,
+ * asked at each message for the business the request is for; it never gives one business's words.
+ */
+export function setGlossary(glossary: Glossary | GlossarySource | null | undefined): void {
+  (globalThis as Told)[IN_FORCE] = typeof glossary === "function" ? glossary : () => glossary;
+}
+
+/** The words this page or app was told, or the platform's own when it was told none. */
+export function glossaryInForce(): Glossary {
+  return resolveGlossary((globalThis as Told)[IN_FORCE]?.());
+}
+
+/**
+ * One message in the words in force: `say("Cancelled by the {term:business}")`. For a line a
+ * screen writes where it draws it; a file of messages has `packWords`. Read when it is drawn, so
+ * never call it at a module's top level: the words are not known yet there.
+ */
+export function say(message: string, values?: MessageValues | null): string {
+  return formatMessage(message, values, { glossary: glossaryInForce() });
+}
+
+/**
+ * A pack's `t(key, values)` over its message file, in the words in force each time it is called.
+ * A key the file lacks is answered as the key.
+ */
+export function packWords(
+  messages: Readonly<Record<string, string>>,
+): (key: string, values?: MessageValues | null) => string {
+  return (key, values) => say(messages[key] ?? key, values);
 }
