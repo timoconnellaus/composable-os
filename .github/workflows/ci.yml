@@ -323,9 +323,10 @@ jobs:
         run: docker logs cos-postgres 2>&1 | grep -E "FATAL|PANIC|terminated by signal|recovery|too many clients|out of memory|No space" | sort | uniq -c | sort -rn | head -40 || true
 
   # The drawn screens and the shared parts, read in Chromium for contrast, small targets and
-  # cut-off text (design/README.md, Checking the screens). A fault design/known-faults.json has
-  # passes; a new one fails. Beside the other jobs, on a pull request only when the change can
-  # alter a drawing (scripts/ci-screens.mjs), and in every full suite.
+  # cut-off text, and for words with nothing filled in (design/README.md, Checking the screens). A
+  # fault design/known-faults.json has passes; a new one fails. Beside the other jobs, on a pull
+  # request only when the change can alter a drawing (scripts/ci-screens.mjs), and in every full
+  # suite.
   screens:
     name: Screens
     needs: changes

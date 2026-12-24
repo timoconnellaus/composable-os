@@ -489,13 +489,13 @@
     "skin": "web",
     "width": 1280,
     "height": 1709,
-    "fingerprint": "d3a7cc9075d8934e"
+    "fingerprint": "8d2459453c5a53d0"
   },
   "programs-builder": {
     "skin": "web",
     "width": 1280,
     "height": 1340,
-    "fingerprint": "3d7035cc64faafac"
+    "fingerprint": "a4733deaecfe3b5c"
   },
   "programs-class-today": {
     "skin": "web",
@@ -507,7 +507,7 @@
     "skin": "web",
     "width": 880,
     "height": 919,
-    "fingerprint": "5c5ac2d2329cf434"
+    "fingerprint": "9f237f30dcff74a4"
   },
   "programs-history": {
     "skin": "web",
@@ -567,7 +567,7 @@
     "skin": "web",
     "width": 1024,
     "height": 355,
-    "fingerprint": "53acd38db41063f6"
+    "fingerprint": "b79f10e586b607f6"
   },
   "programs-progress": {
     "skin": "web",

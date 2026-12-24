@@ -15,7 +15,7 @@ older screens were drawn in, is gone (ADR 1830); its files are in the git histor
 | `tokens/` | The themes' values, in [`tokens.css`](tokens/README.md) |
 | `apps/<product>/` | A product's sample story (`story.md`), the options the owner chose between (`OPTIONS.md`), the guesses to ask about (`GUESSES.md`), and the pictures he agreed. The pictures are records: they are not redrawn when a screen changes |
 | `tools/mockups.mjs` | Draws every screen in `mockups.json` from the code into `.kim/mockups` |
-| `tools/screens-check.mjs` | Reads every screen in `mockups.json` for contrast, small targets on a phone, and cut-off text |
+| `tools/screens-check.mjs` | Reads every screen in `mockups.json` for contrast, small targets on a phone, cut-off text, and words with nothing filled in |
 | `tools/parts-a11y.mjs` | Reads every part in `parts.json` with axe-core |
 | `tools/native-brands.mjs` | Writes the phone's themes from `tokens/tokens.css`; `--check` runs in `pnpm lint` |
 | `tools/harness.mjs`, `tools/walk.mjs` | What the tools share: the pages that draw a screen or a part, and pressing through a mock-up |
@@ -47,13 +47,14 @@ node design/tools/screens-check.mjs --all            # and the known faults, scr
 node design/tools/screens-check.mjs --update         # after fixing one: takes it off the list
 ```
 
-It draws every screen in `mockups.json` and reads it for three things:
+It draws every screen in `mockups.json` and reads it for four things:
 
 | Check | What fails |
 | --- | --- |
 | Contrast, in light and in dark | Text under 4.5 to 1 against what is behind it, or 3 to 1 for large text (axe-core) |
 | Targets, on a screen 440 wide or less | A control with less than 44 by 44 to press. The extra room a control has round it (`hitSlop`, a label, a pseudo-element) counts. A link inside a sentence does not |
 | Text | Words sliced or cut off at an edge, run out of the box drawn round them, or off the side of the screen; and a heading, label, button or tab shortened to "…". Another field may end in "…" (U48) |
+| Filled in | "undefined", "NaN", "null" or "[object Object]", drawn or only read out by a screen reader: the fixture leaves out something the view needs, or the view was handed the wrong thing |
 
 **The known faults.** `known-faults.json` counts each fault by the view that draws it. One more than
 its count fails, and so does one fewer until `--update` lowers the count, so a fault that is fixed

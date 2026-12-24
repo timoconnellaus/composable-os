@@ -19,7 +19,7 @@ export function PhaseWeek({
     <div
       className={cn(
         "flex flex-col",
-        size === "default" && "h-9.5",
+        size === "default" && "h-9.5 pointer-coarse:h-11",
         size === "touch" && "h-11",
         className,
       )}

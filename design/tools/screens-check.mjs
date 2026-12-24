@@ -1,11 +1,12 @@
 #!/usr/bin/env node
-// Every screen in design/mockups.json, drawn by its own code and read for three things a person
+// Every screen in design/mockups.json, drawn by its own code and read for four things a person
 // would otherwise have to catch:
 //
 //   contrast  text too close in colour to what is behind it, in light and in dark (axe-core,
 //             WCAG 1.4.3: 4.5 to 1, or 3 for large text)
 //   targets   on a phone's screen, a control a finger cannot hit 44 by 44 of (design/README.md)
 //   text      words cut off, or run out of the box or the screen they are on
+//   unfilled  "undefined" and the like, drawn or only read out by a screen reader
 //
 //   node design/tools/screens-check.mjs                    every screen
 //   node design/tools/screens-check.mjs library-phone …    these screens', folders' or entries'
@@ -22,7 +23,7 @@ import { availableParallelism } from "node:os";
 import { join } from "node:path";
 import { openScreens, ROOT } from "./harness.mjs";
 import { compare, count, lowered, readKnown, total, writeKnown } from "./known-faults.mjs";
-import { prepare, readContrast, readTargets, readText } from "./screen-readings.mjs";
+import { prepare, readContrast, readTargets, readText, readUnfilled } from "./screen-readings.mjs";
 import { readScreens, specOf, wanted } from "./screens.mjs";
 
 const TARGET = 44;
@@ -33,6 +34,7 @@ const CHECKS = {
   "contrast, dark": "Text hard to read in dark",
   targets: `Smaller than ${TARGET} by ${TARGET} on a phone`,
   text: "Text cut off or out of its box",
+  unfilled: "Written or read out with nothing filled in",
 };
 
 const args = process.argv.slice(2);
@@ -89,12 +91,13 @@ async function check({ name, where, spec }, screen) {
     if (n + undecided === 0) failed.push(`${name}: there is nothing written on it`);
   };
   if (!(await draw(spec))) return;
-  // What is cut off or too small is so in both themes: read once.
+  // What is cut off, too small or not filled in is so in both themes: read once.
   if (spec.theme === "light" || !inLight.has(looks(spec))) {
     const cut = await page.evaluate(readText);
     // Apart from a desk's: a place counts its worst drawing, and one width's would hide the other's.
     if (spec.width <= PHONE) for (const at of cut) at.fault += ", on a phone";
     note("text", cut);
+    note("unfilled", await page.evaluate(readUnfilled));
     if (spec.width <= PHONE) note("targets", await page.evaluate(readTargets, TARGET));
   }
   await contrast(spec.theme);
