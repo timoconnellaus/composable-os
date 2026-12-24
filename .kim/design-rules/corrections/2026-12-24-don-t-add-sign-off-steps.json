@@ -1,0 +1,8 @@
+{
+  "given": "2026-12-24 20:57",
+  "product": "every",
+  "wrong": "A second person, such as a doctor, had to sign off settings before they went live.",
+  "lesson": "Don't add sign-off steps, or labels and warnings about a missing one. The person setting it up is responsible, and what they set is shown and changed where it is used.",
+  "status": "open",
+  "where": "Drawn as a page of safety checks with a doctor's sign-off, and as a warning when publishing. Both are being taken out."
+}
