@@ -25,9 +25,11 @@ export function Photo({
   className,
   ...props
 }: PhotoProps) {
+  // A photo that can be ticked is its tick box's label: pressing anywhere on it ticks it.
+  const Picture = pick === "none" ? "div" : "label";
   return (
     <div className={cn("flex flex-col gap-1.5 items-start", className)} {...props}>
-      <div
+      <Picture
         className={cn(
           "shrink-0 self-stretch bg-muted bg-cover bg-center rounded-sm",
           size === "sm" && "h-18",
@@ -39,11 +41,16 @@ export function Photo({
       >
         {pick !== "none" &&
           (pick === "picked" ? (
-            <Checkbox className="w-4 shrink-0 h-4" defaultChecked {...checkboxProps} />
+            <Checkbox
+              className="w-4 shrink-0 h-4"
+              defaultChecked
+              aria-label={caption}
+              {...checkboxProps}
+            />
           ) : (
-            <Checkbox className="w-4 shrink-0 h-4" {...checkboxProps} />
+            <Checkbox className="w-4 shrink-0 h-4" aria-label={caption} {...checkboxProps} />
           ))}
-      </div>
+      </Picture>
       {hasCaption && <span className="self-stretch text-xs text-muted-foreground">{caption}</span>}
     </div>
   );

@@ -51,6 +51,7 @@ import {
   SelectValue,
 } from "../ui-select/select.tsx";
 import { ToggleGroup, ToggleGroupItem } from "../ui-toggle-group/toggle-group.tsx";
+import { cn } from "../ui-utils/utils.ts";
 
 /** The hooks the page calls. */
 export type NewProgramHooks = Pick<
@@ -324,16 +325,27 @@ export function NewProgram({
                   : null;
             const moved = to ? movePhase(phases, week - 1, to) : null;
             const target = to === "before" ? list[n - 1]?.name : list[n + 1]?.name;
+            const presses = moved !== null && span.weeks.length > 1;
             const press = () => moved && setPhases(moved);
             return (
               <PhaseWeek
                 key={week}
                 // A phase's weeks sit in a box as wide as they are, so each week has its width.
-                className={phone ? "w-9 shrink-0" : "w-15"}
+                className={cn(
+                  phone ? "w-9 shrink-0" : "w-15",
+                  // Eight weeks do not fit a phone at 44 wide, so a pressed week reaches over the
+                  // week beside it, which is only read, or past the phase when both its weeks press.
+                  phone && presses && "relative after:absolute after:inset-0",
+                  phone &&
+                    presses &&
+                    ((to === "after") === span.weeks.length > 2
+                      ? "after:-left-2"
+                      : "after:-right-2"),
+                )}
                 phase={String(span.phase) as "1"}
                 size={phone ? "touch" : "default"}
                 week={String(week)}
-                {...(moved && span.weeks.length > 1
+                {...(presses
                   ? {
                       role: "button",
                       tabIndex: 0,

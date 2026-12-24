@@ -25,14 +25,14 @@ export function prepare() {
 /**
  * The controls smaller than `size` by `size` pixels. What counts is what a finger can hit, not what
  * is painted: from the control's middle, how far each way a press still lands on it (its label and
- * a part that reaches past its look included), and a phone part's `hitSlop`. Not measured: a control that is off or
+ * a part that reaches past its look included, further one way than the other where an edge of the
+ * window is near), and a phone part's `hitSlop`. Not measured: a control that is off or
  * lies under a sheet, one inside another control of the full size, and a link in a sentence, which
  * is as high as its line (WCAG 2.5.8 leaves those out too).
  */
 export function readTargets(size) {
   const CONTROLS =
     'a[href], button, input:not([type="hidden"]), select, textarea, summary, [role="button"], [role="link"], [role="tab"], [role="checkbox"], [role="switch"], [role="radio"], [role="menuitem"], [role="option"], [role="combobox"], [role="slider"]';
-  const half = size / 2;
   const nameOf = (el) =>
     (
       el.getAttribute("aria-label") ||
@@ -71,7 +71,7 @@ export function readTargets(size) {
     if (!hits(x, y)) return null;
     const far = (dx, dy) => {
       let n = 0;
-      while (n < half && hits(x + dx * (n + 0.5), y + dy * (n + 0.5))) n++;
+      while (n < size && hits(x + dx * (n + 0.5), y + dy * (n + 0.5))) n++;
       return n;
     };
     const slop = slopOf(el);

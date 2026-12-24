@@ -31,7 +31,10 @@ export function ProgressCell({
   return (
     <Pressable
       data-breakpoint={breakpoint}
-      className={cn("flex gap-2.5 desk:justify-end items-center rounded-sm", className)}
+      className={cn(
+        "flex gap-2.5 desk:justify-end items-center rounded-sm phone:min-h-11",
+        className,
+      )}
       press={rootPress}
     >
       <Sparkline points={sparklinePoints} />

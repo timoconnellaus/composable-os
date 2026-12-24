@@ -234,7 +234,12 @@ export function RecordTab({
           {label}
         </TabsTrigger>
       ) : (
-        <TabsTrigger className="p-0" value={tabsTriggerValue} size="touch" {...tabsTriggerProps}>
+        <TabsTrigger
+          className="min-w-11 p-0"
+          value={tabsTriggerValue}
+          size="touch"
+          {...tabsTriggerProps}
+        >
           {label}
         </TabsTrigger>
       )}
