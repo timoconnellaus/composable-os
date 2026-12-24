@@ -1,0 +1,29 @@
+{
+  "name": "Receive a van's load",
+  "description": "Sam opens Van 1's load list, receives the three parts the warehouse sent, and the van's numbers go up.",
+  "steps": [
+    {
+      "wait": 1500
+    },
+    {
+      "click": "css:[data-name=\"load list row\"]",
+      "pause": 2200
+    },
+    {
+      "click": "css:[data-name=\"receive button\"]",
+      "pause": 3500
+    }
+  ],
+  "video": {
+    "seconds": 11.9,
+    "w": 554,
+    "h": 1080,
+    "recordedAt": "2026-12-24T01:02:26.099Z",
+    "flow": "af05f6790777be1a36c4b322ccbabc4920fd836415e819b9ff625ab16becf7c6",
+    "files": {
+      "mockups/shared/assets/3100e775e8616cd2.woff2": "3100e775e8616cd2611beecfa23a4263d7037586789b43f035236a2e6fbd4c62",
+      "mockups/shared/css/a58bb3260c40fd39.css": "a58bb3260c40fd3910659a950907bcec57233de59a0cf97d53a42c2d6f02d729",
+      "mockups/trade/crew-app-transfer/moving-stock-on-the-phone.html": "6998c58b1805b4064ede3e107dfa6cd1e293146284a6791dba79f9ad273b4894"
+    }
+  }
+}
