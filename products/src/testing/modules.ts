@@ -39,42 +39,56 @@ const HOST_READS = [
   "user.packRoles",
 ];
 
+/** Not read: a manifest is given as its pack wrote it. */
+const UNREAD = "manifest";
+
 /**
- * Not read: a description is written for the model in the platform's own words (ADR 1400 decision
- * 7), and a manifest is given as its pack wrote it.
+ * Read for an unfilled term only: a description is written for the model in the platform's own
+ * words (ADR 1400 decision 7), though some screens show one.
  */
-const UNREAD = new Set(["description", "manifest"]);
+const DESCRIPTION = "description";
 
 /** A key or an id, not words: "coach", "bookings.coach", "/s/coach". */
 const isKey = (text: string) => /^[\w@$#.:/*-]*$/.test(text) && !/^[A-Z][a-z]+$/.test(text);
 
+/** What a person reads whatever it looks like: a label "coach" is a word, not a key. */
+const SHOWN = new Set(["label", "title", "text", "message", "unit", "placeholder", "help"]);
+
+/** The keys that say what a thing is. Any other may only point at another pack's thing. */
+const IDENTITY = ["id", "name", "key", "object", "extension", "extensionId", "pack", "from"];
+
 /** Whether `value` is something of one of `packs` (its object, tool, role or the pack itself). */
 const ofPack = (value: object, packs: readonly string[]) =>
-  Object.values(value).some(
+  IDENTITY.map((key) => (value as Record<string, unknown>)[key]).some(
     (v) => typeof v === "string" && packs.some((id) => v === id || v.startsWith(`${id}.`)),
   );
 
 /** The words a kind of business must never be told, and the packs that are about them. */
 export interface Foreign {
-  /** The start of each word: "coach" on a trades business. */
-  words: readonly string[];
+  /** The start of each word ("coach" on a trades business), or a pattern where that is too much. */
+  words: readonly (string | RegExp)[];
   /** The packs that may say them: Jobs lists the trades, whoever installs it. */
   except?: readonly string[];
 }
 
 /** The faults of wording in an answer: where each is, and the text. */
-export function wordFaults(answer: unknown, foreign: Foreign, at = ""): string[] {
+export function wordFaults(answer: unknown, foreign: Foreign, at = "", field = ""): string[] {
   if (typeof answer === "string") {
     if (/\{term:/i.test(answer)) return [`${at}: a term is not filled in: "${answer}"`];
-    if (isKey(answer)) return [];
-    const word = foreign.words.find((w) => new RegExp(`\\b${w}`, "i").test(answer));
+    if (field === DESCRIPTION || (isKey(answer) && !SHOWN.has(field))) return [];
+    const word = foreign.words.find((w) =>
+      (typeof w === "string" ? new RegExp(`\\b${w}`, "i") : w).test(answer),
+    );
     return word ? [`${at}: another trade's word, "${word}": "${answer}"`] : [];
   }
-  if (Array.isArray(answer)) return answer.flatMap((v, i) => wordFaults(v, foreign, `${at}[${i}]`));
+  if (Array.isArray(answer))
+    return answer.flatMap((v, i) => wordFaults(v, foreign, `${at}[${i}]`, field));
   if (!answer || typeof answer !== "object") return [];
   const own = ofPack(answer, [...DOMAIN_PACKS, ...(foreign.except ?? [])]);
   return Object.entries(answer).flatMap(([key, v]) =>
-    UNREAD.has(key) ? [] : wordFaults(v, own ? { words: [] } : foreign, at ? `${at}.${key}` : key),
+    key === UNREAD
+      ? []
+      : wordFaults(v, own ? { words: [] } : foreign, at ? `${at}.${key}` : key, key),
   );
 }
 

@@ -23,17 +23,22 @@ pins a release, so its tests see a change to a shared pack only after that chang
 3. **Every answer is read for its words.** A term nobody filled in, or a word of another trade (a
    coach at a trades business, a plumber at a gym), fails the journey that got it. So do fifteen
    reads of what the host says about itself: its packs, objects, roles, permissions and settings.
-   Descriptions are not read (ADR 1400 decision 7: they are the platform's words, for the model),
-   nor are the records of a pack that is about one trade.
+   Descriptions are read only for a term nobody filled in (ADR 1400 decision 7: they are the
+   platform's words, for the model), and another trade's words are allowed in the records of a pack
+   that is about one trade.
 4. **A product repository can run the same test on its own product**: `modulesTest` from
    `@composable-os/products/testing/modules`, in a test file of its own.
 
-This runs on every pull request that changes a pack, a block, core or the runner, because the
-runner's unit tests already do.
+This runs with the runner's unit tests: on every pull request that changes a pack's logic, core, the
+SDK or the runner, and every night. A pull request that changes only how things look (styles,
+pictures, `.tsx` screens; ADR 1170) does not run it, because the test reads what the host answers
+and not what a screen draws.
 
 ## What it does not do
 
 - It reads what the host answers, not what a screen draws. The screens' words are held by the
   lint (`scripts/check-industry-words.mjs`) and by the blocks' own tests.
+- It does not read refusals, or the emails, notices and tasks a journey causes. The fifteen reads
+  are made as an admin only.
 - It does not run the real Tradies product. That needs its repository to move to a release with
   this in it, and a check of its own there.

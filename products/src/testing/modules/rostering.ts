@@ -20,5 +20,5 @@ export const rostering: Journey = async ({ admin, staff }) => {
     id: shift.id,
     account: staff.id,
   });
-  expect(JSON.stringify(await admin.call("x.rostering.week"))).toContain(shift.id);
+  expect(JSON.stringify(await staff.call("x.rostering.mine"))).toContain(shift.id);
 };
