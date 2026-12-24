@@ -106,7 +106,7 @@ Read these before writing. They are the source of truth; this skill only gives t
    is an SDK function returning the parts of an object of one shape, already right: its fields,
    behaviours, and what goes with them. Each is `archetypes.<name>` from `@composable-os/sdk`;
    `packages/sdk/src/archetypes/list.ts` lists the ones built: staged (a record moving through
-   pipelines of stages an admin edits: a deal, a job) and scheduled (a booked time staff work: a
+   pipelines of stages an admin edits: a deal, a job, a card) and scheduled (a booked time staff work: a
    class, an appointment, a visit). Stage 89 builds held (something a person holds for a period:
    a membership, a pass, an enrolment) next.
    - Take one when the object *is* that shape, so features written once against the shape (the
@@ -125,6 +125,10 @@ Read these before writing. They are the source of truth; this skill only gives t
      seeds; take an offered view under your own key with your columns
      (`views: { board: { key: "ordersBoard", label: "Board", cardFields: [ … ] } }`); leave out a
      view you don't want. `packs/deals/index.ts` is the example.
+   - Staged: `lostReasons`, `defaultPipeline` and `requirable` may each be left out when the board has
+     no use for them (`packs/pipelines/index.ts`), and `words` and `stageObject` give a board its own
+     names. A shipped object with a `stages` key written by hand fails
+     `products/test/staged-objects.test.ts` (ADR 1920).
    - A new object uses the archetype's field names. An object that already holds data keeps its
      own: map them in the archetype's options (`fields: { holder: "person" }`) and keep the field
      order it had with `order: [ … ]`, so no data moves and nothing on screen changes.

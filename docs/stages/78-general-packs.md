@@ -379,6 +379,7 @@ none (pack tables come from the reconciler). Stock per place is stage 37 step 14
 | 16 | Jobs takes a part off the crew member's van, with Stock | pack |
 | 17 | Rostering names no other pack's role | pack |
 | 18 | Every general pack tried on a gym and a trades business (ADR 1910) | tests |
+| 19 | One kind of board: a Pipelines card takes the staged archetype (ADR 1920) | refactor |
 
 ## Decided by this spec, open to override
 
@@ -499,3 +500,8 @@ build step changes its own line here (CONTRIBUTING.md, Working in parallel).
   has one. It found two faults, fixed with it: the core permissions' labels said "members" and
   "coaches" to every product, and Content's `categories` tool failed for staff. Not done: the real
   Tradies product, whose repository pins an earlier release
+
+- **Step 19** — built — PR #PRNUM — One kind of board (ADR 1920): the staged archetype may leave out the
+  lost reason, the default pipeline and what a stage requires, a Pipelines card takes it, and a
+  shipped object with stages written by hand fails `products/test/staged-objects.test.ts`. No
+  migration; no screen changes

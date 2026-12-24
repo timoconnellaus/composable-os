@@ -771,7 +771,9 @@ How stage 3a built it ([ADR 0040](adr/0040-extension-runtime-build.md)):
   adds to (`adopt`, which refuses by name a part named again), with what goes with the object
   (set-up objects, offered views and record tabs, settings) taken by `adoptAlongside`; no base
   table, no parent pack, nothing at run time. Staged (a pipeline, its stages, and the record's
-  stage fields wired to the `stages` behaviour) is taken by Deals and Jobs. The object carries a mark (`archetype: { name, fields }`, its field map) through its
+  stage fields wired to the `stages` behaviour) is taken by every object with stages: a deal, a job and
+  a Pipelines card, which leaves out the lost reason and the default pipeline (ADR 1920,
+  `products/test/staged-objects.test.ts`). The object carries a mark (`archetype: { name, fields }`, its field map) through its
   definition to `schema.objects`. Every shipped object's expanded manifest is snapshot-tested
   (`products/test/__snapshots__/expanded-objects.json`), so an archetype change shows its effect on
   each object; `pnpm lint` fails while it is stale (`scripts/check-generated.mjs`). **Parties**
