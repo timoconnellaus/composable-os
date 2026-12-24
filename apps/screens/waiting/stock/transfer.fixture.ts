@@ -34,6 +34,7 @@ export const fixture = {
     arrived: 2,
     short2: 1,
     title5: "Flexi hose 300 mm",
+    ofLabel: "Flexi hose 300 mm",
     count3: "1",
     detail: "2 PVC trap 50 mm",
     status: "Sent by Pat Marsh, today 12:40 pm",
@@ -117,6 +118,7 @@ export const fixture = {
     arrived: 2,
     short2: 1,
     title5: "Flexi hose 300 mm",
+    ofLabel: "Flexi hose 300 mm",
     count3: "1",
     detail: "2 PVC trap 50 mm",
     status: "Sent by Pat Marsh, today 12:40 pm",
@@ -201,6 +203,7 @@ export const fixture = {
     arrived: 2,
     short2: 1,
     title5: "Flexi hose 300 mm",
+    ofLabel: "Flexi hose 300 mm",
     checkRows2: [
       {
         id: "1",
@@ -336,6 +339,7 @@ export const fixture = {
     arrived: 2,
     short2: 1,
     title5: "Flexi hose 300 mm",
+    ofLabel: "Flexi hose 300 mm",
     setArrived: true,
   },
 } satisfies Record<string, Partial<TransferViewProps>>;

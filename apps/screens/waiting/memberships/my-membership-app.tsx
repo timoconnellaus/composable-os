@@ -465,7 +465,7 @@ export function MyMembershipAppView({
                     mode="date"
                     label={fromLabel}
                     caption={t("gym.memberships.from")}
-                    value={formatDay(value4, { weekday: "short", year: false })}
+                    value={value4}
                     onSave={fromSave}
                   />
                 </View>
@@ -474,7 +474,7 @@ export function MyMembershipAppView({
                     mode="date"
                     label={backLabel}
                     caption={t("gym.memberships.back")}
-                    value={formatDay(value5, { weekday: "short", year: false })}
+                    value={value5}
                     onSave={backSave}
                   />
                 </View>

@@ -72,7 +72,6 @@
       "button-name": 1
     },
     "Native / QuantityRow": {
-      "aria-input-field-name": 1,
       "aria-required-attr": 1
     },
     "Native / Segments": {

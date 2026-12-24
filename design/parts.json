@@ -8837,7 +8837,9 @@
           "props": {
             "detail": "Detail",
             "mark": "Note",
-            "title": "PVC trap 50 mm"
+            "stepperLabel": "PVC trap 50 mm",
+            "title": "PVC trap 50 mm",
+            "value": 2
           },
           "width": 358
         }

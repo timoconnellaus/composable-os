@@ -58,7 +58,6 @@ export interface DeliveryViewProps {
   message: string;
   count4: number;
   value: ComponentProps<typeof Stepper>["value"];
-  value2: number;
   arrived: number;
   damaged: number;
   title11: string;
@@ -105,7 +104,6 @@ export function DeliveryView({
   message,
   count4,
   value,
-  value2,
   arrived,
   damaged,
   title11,

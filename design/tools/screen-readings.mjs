@@ -271,6 +271,49 @@ export function readText() {
   return found;
 }
 
+/**
+ * The words code writes when it was handed nothing: "undefined", "NaN", "null", "[object Object]".
+ * Read where they are drawn, typed in a field, and said by a screen reader alone (a control's name,
+ * a value, a picture's description), which no picture shows. Of a name, the whole of it is given.
+ */
+export function readUnfilled() {
+  // A unit can be stuck to it: "undefinedkg".
+  const UNFILLED = /\b(?:undefined|NaN)|\bnull\b|\[object \w+\]/;
+  const SPOKEN = [
+    "aria-label",
+    "aria-valuetext",
+    "aria-valuenow",
+    "aria-description",
+    "aria-roledescription",
+    "alt",
+    "title",
+    "placeholder",
+  ];
+  const found = [];
+  const look = (el, words, where) => {
+    const [unfilled] = words?.match(UNFILLED) ?? [];
+    if (!unfilled) return;
+    found.push({
+      fault: `"${unfilled}" ${where}`,
+      name: words.replace(/\s+/g, " ").trim().slice(0, 60),
+      shared: window.__sharedPlace(el),
+      made: window.__madeAs(el),
+    });
+  };
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    const el = node.parentElement;
+    if (!el || /^(SCRIPT|STYLE|TITLE|NOSCRIPT)$/.test(el.tagName)) continue;
+    if (el.checkVisibility()) look(el, node.textContent, "written");
+  }
+  for (const el of document.body.querySelectorAll("*")) {
+    if (!el.checkVisibility()) continue;
+    for (const name of SPOKEN) look(el, el.getAttribute(name), `in ${name}`);
+    if (el.matches("input, textarea")) look(el, el.value, "in a field");
+  }
+  return found;
+}
+
 /** The text axe reads as too close in colour to what is behind it (WCAG 1.4.3). */
 export async function readContrast() {
   const { violations, incomplete, passes } = await window.axe.run(document, {

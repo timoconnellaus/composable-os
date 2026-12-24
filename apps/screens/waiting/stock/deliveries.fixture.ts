@@ -13,12 +13,14 @@ export const fixture = {
       {
         id: "1",
         title: "Tempering valve 15 mm",
+        stepperLabel: "Tempering valve 15 mm",
         value: 2,
         divider: false,
       },
       {
         id: "2",
         title: "Pressure limiting valve 500 kPa",
+        stepperLabel: "Pressure limiting valve 500 kPa",
         value: 2,
         divider: true,
       },
@@ -69,12 +71,14 @@ export const fixture = {
       {
         id: "1",
         title: "Tempering valve 15 mm",
+        stepperLabel: "Tempering valve 15 mm",
         value: 2,
         divider: false,
       },
       {
         id: "2",
         title: "Pressure limiting valve 500 kPa",
+        stepperLabel: "Pressure limiting valve 500 kPa",
         value: 2,
         divider: true,
       },
@@ -162,12 +166,14 @@ export const fixture = {
       {
         id: "1",
         title: "Tempering valve 15 mm",
+        stepperLabel: "Tempering valve 15 mm",
         value: 2,
         divider: false,
       },
       {
         id: "2",
         title: "Pressure limiting valve 500 kPa",
+        stepperLabel: "Pressure limiting valve 500 kPa",
         value: 2,
         divider: true,
       },
