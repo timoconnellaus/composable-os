@@ -45,7 +45,7 @@ export function MembersProgramsView({ count, filter, rows }: MembersProgramsView
               content={
                 <>
                   <Select>
-                    <SelectTrigger className="h-9 w-56 shrink-0">
+                    <SelectTrigger className="h-9 w-auto min-w-56 shrink-0">
                       <SelectValue placeholder={filter} />
                     </SelectTrigger>
                   </Select>

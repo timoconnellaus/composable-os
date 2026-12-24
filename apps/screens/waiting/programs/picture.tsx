@@ -585,7 +585,7 @@ export function PictureView({
                               cells={planColumns.map((planColumn) => (
                                 <PlanColumn
                                   key={planColumn.id}
-                                  className="w-12.5 shrink-0"
+                                  className="min-w-0 max-w-12.5 flex-1"
                                   label={planColumn.label}
                                 />
                               ))}
@@ -598,7 +598,7 @@ export function PictureView({
                                   {heatCells.map((heatCell) => (
                                     <HeatCell
                                       key={heatCell.id}
-                                      className="w-12.5 shrink-0 self-stretch"
+                                      className="min-w-0 max-w-12.5 flex-1 self-stretch"
                                       level={heatCell.level}
                                       value={heatCell.value}
                                     />
@@ -617,7 +617,7 @@ export function PictureView({
                                   {heatCells2.map((heatCell) => (
                                     <HeatCell
                                       key={heatCell.id}
-                                      className="w-12.5 shrink-0 self-stretch"
+                                      className="min-w-0 max-w-12.5 flex-1 self-stretch"
                                       level={heatCell.level}
                                       value={heatCell.value}
                                     />
@@ -636,7 +636,7 @@ export function PictureView({
                                   {heatCells3.map((heatCell) => (
                                     <HeatCell
                                       key={heatCell.id}
-                                      className="w-12.5 shrink-0 self-stretch"
+                                      className="min-w-0 max-w-12.5 flex-1 self-stretch"
                                       level={heatCell.level}
                                       value={heatCell.value}
                                     />
@@ -655,7 +655,7 @@ export function PictureView({
                                   {heatCells4.map((heatCell) => (
                                     <HeatCell
                                       key={heatCell.id}
-                                      className="w-12.5 shrink-0 self-stretch"
+                                      className="min-w-0 max-w-12.5 flex-1 self-stretch"
                                       level={heatCell.level}
                                       value={heatCell.value}
                                     />
@@ -674,7 +674,7 @@ export function PictureView({
                                   {heatCells5.map((heatCell) => (
                                     <HeatCell
                                       key={heatCell.id}
-                                      className="w-12.5 shrink-0 self-stretch"
+                                      className="min-w-0 max-w-12.5 flex-1 self-stretch"
                                       level={heatCell.level}
                                       value={heatCell.value}
                                     />
@@ -691,42 +691,42 @@ export function PictureView({
                               cells={
                                 <div className="flex items-start h-11 self-stretch">
                                   <HeatCell
-                                    className="w-12.5 shrink-0 self-stretch"
+                                    className="min-w-0 max-w-12.5 flex-1 self-stretch"
                                     level={heatCellLevel}
                                     value={value49}
                                   />
                                   <HeatCell
-                                    className="w-12.5 shrink-0 self-stretch"
+                                    className="min-w-0 max-w-12.5 flex-1 self-stretch"
                                     level={heatCellLevel2}
                                     value={value50}
                                   />
                                   <HeatCell
-                                    className="w-12.5 shrink-0 self-stretch"
+                                    className="min-w-0 max-w-12.5 flex-1 self-stretch"
                                     level={heatCellLevel3}
                                     value={value51}
                                   />
                                   <HeatCell
-                                    className="w-12.5 shrink-0 self-stretch"
+                                    className="min-w-0 max-w-12.5 flex-1 self-stretch"
                                     level={heatCellLevel4}
                                     value={value52}
                                   />
                                   <HeatCell
-                                    className="w-12.5 shrink-0 self-stretch"
+                                    className="min-w-0 max-w-12.5 flex-1 self-stretch"
                                     level={heatCellLevel5}
                                     value={value53}
                                   />
                                   <HeatCell
-                                    className="w-12.5 shrink-0 self-stretch"
+                                    className="min-w-0 max-w-12.5 flex-1 self-stretch"
                                     level={heatCellLevel6}
                                     value={value54}
                                   />
                                   <HeatCell
-                                    className="w-12.5 shrink-0 self-stretch"
+                                    className="min-w-0 max-w-12.5 flex-1 self-stretch"
                                     level={heatCellLevel7}
                                     value={value55}
                                   />
                                   <HeatCell
-                                    className="w-12.5 shrink-0 self-stretch"
+                                    className="min-w-0 max-w-12.5 flex-1 self-stretch"
                                     level={heatCellLevel8}
                                     value="–"
                                   />
@@ -742,42 +742,42 @@ export function PictureView({
                               cells={
                                 <div className="flex items-start h-11 self-stretch">
                                   <HeatCell
-                                    className="w-12.5 shrink-0 self-stretch"
+                                    className="min-w-0 max-w-12.5 flex-1 self-stretch"
                                     level={heatCellLevel9}
                                     value={value56}
                                   />
                                   <HeatCell
-                                    className="w-12.5 shrink-0 self-stretch"
+                                    className="min-w-0 max-w-12.5 flex-1 self-stretch"
                                     level={heatCellLevel10}
                                     value={value57}
                                   />
                                   <HeatCell
-                                    className="w-12.5 shrink-0 self-stretch"
+                                    className="min-w-0 max-w-12.5 flex-1 self-stretch"
                                     level={heatCellLevel11}
                                     value={value58}
                                   />
                                   <HeatCell
-                                    className="w-12.5 shrink-0 self-stretch"
+                                    className="min-w-0 max-w-12.5 flex-1 self-stretch"
                                     level={heatCellLevel12}
                                     value="–"
                                   />
                                   <HeatCell
-                                    className="w-12.5 shrink-0 self-stretch"
+                                    className="min-w-0 max-w-12.5 flex-1 self-stretch"
                                     level={heatCellLevel13}
                                     value={value59}
                                   />
                                   <HeatCell
-                                    className="w-12.5 shrink-0 self-stretch"
+                                    className="min-w-0 max-w-12.5 flex-1 self-stretch"
                                     level={heatCellLevel14}
                                     value={value60}
                                   />
                                   <HeatCell
-                                    className="w-12.5 shrink-0 self-stretch"
+                                    className="min-w-0 max-w-12.5 flex-1 self-stretch"
                                     level={heatCellLevel15}
                                     value={value61}
                                   />
                                   <HeatCell
-                                    className="w-12.5 shrink-0 self-stretch"
+                                    className="min-w-0 max-w-12.5 flex-1 self-stretch"
                                     level={heatCellLevel16}
                                     value={value62}
                                   />
@@ -793,42 +793,42 @@ export function PictureView({
                               cells={
                                 <div className="flex items-start h-11 self-stretch">
                                   <HeatCell
-                                    className="w-12.5 shrink-0 self-stretch"
+                                    className="min-w-0 max-w-12.5 flex-1 self-stretch"
                                     level={heatCellLevel17}
                                     value={value63}
                                   />
                                   <HeatCell
-                                    className="w-12.5 shrink-0 self-stretch"
+                                    className="min-w-0 max-w-12.5 flex-1 self-stretch"
                                     level={heatCellLevel18}
                                     value={value64}
                                   />
                                   <HeatCell
-                                    className="w-12.5 shrink-0 self-stretch"
+                                    className="min-w-0 max-w-12.5 flex-1 self-stretch"
                                     level={heatCellLevel19}
                                     value={value65}
                                   />
                                   <HeatCell
-                                    className="w-12.5 shrink-0 self-stretch"
+                                    className="min-w-0 max-w-12.5 flex-1 self-stretch"
                                     level={heatCellLevel20}
                                     value={value66}
                                   />
                                   <HeatCell
-                                    className="w-12.5 shrink-0 self-stretch"
+                                    className="min-w-0 max-w-12.5 flex-1 self-stretch"
                                     level={heatCellLevel21}
                                     value={value67}
                                   />
                                   <HeatCell
-                                    className="w-12.5 shrink-0 self-stretch"
+                                    className="min-w-0 max-w-12.5 flex-1 self-stretch"
                                     level={heatCellLevel22}
                                     value={value68}
                                   />
                                   <HeatCell
-                                    className="w-12.5 shrink-0 self-stretch"
+                                    className="min-w-0 max-w-12.5 flex-1 self-stretch"
                                     level={heatCellLevel23}
                                     value={value69}
                                   />
                                   <HeatCell
-                                    className="w-12.5 shrink-0 self-stretch"
+                                    className="min-w-0 max-w-12.5 flex-1 self-stretch"
                                     level={heatCellLevel24}
                                     value="–"
                                   />
@@ -844,42 +844,42 @@ export function PictureView({
                               cells={
                                 <div className="flex items-start h-11 self-stretch">
                                   <HeatCell
-                                    className="w-12.5 shrink-0 self-stretch"
+                                    className="min-w-0 max-w-12.5 flex-1 self-stretch"
                                     level={heatCellLevel25}
                                     value={value70}
                                   />
                                   <HeatCell
-                                    className="w-12.5 shrink-0 self-stretch"
+                                    className="min-w-0 max-w-12.5 flex-1 self-stretch"
                                     level={heatCellLevel26}
                                     value="–"
                                   />
                                   <HeatCell
-                                    className="w-12.5 shrink-0 self-stretch"
+                                    className="min-w-0 max-w-12.5 flex-1 self-stretch"
                                     level={heatCellLevel27}
                                     value="–"
                                   />
                                   <HeatCell
-                                    className="w-12.5 shrink-0 self-stretch"
+                                    className="min-w-0 max-w-12.5 flex-1 self-stretch"
                                     level={heatCellLevel28}
                                     value="–"
                                   />
                                   <HeatCell
-                                    className="w-12.5 shrink-0 self-stretch"
+                                    className="min-w-0 max-w-12.5 flex-1 self-stretch"
                                     level={heatCellLevel29}
                                     value="–"
                                   />
                                   <HeatCell
-                                    className="w-12.5 shrink-0 self-stretch"
+                                    className="min-w-0 max-w-12.5 flex-1 self-stretch"
                                     level={heatCellLevel30}
                                     value="–"
                                   />
                                   <HeatCell
-                                    className="w-12.5 shrink-0 self-stretch"
+                                    className="min-w-0 max-w-12.5 flex-1 self-stretch"
                                     level={heatCellLevel31}
                                     value="–"
                                   />
                                   <HeatCell
-                                    className="w-12.5 shrink-0 self-stretch"
+                                    className="min-w-0 max-w-12.5 flex-1 self-stretch"
                                     level={heatCellLevel32}
                                     value={value71}
                                   />

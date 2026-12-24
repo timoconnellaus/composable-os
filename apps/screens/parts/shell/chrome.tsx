@@ -26,7 +26,7 @@ import {
   SearchIcon,
   SparklesIcon,
 } from "lucide-react";
-import type { ReactNode } from "react";
+import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 
 interface Row {
   label: string;
@@ -68,20 +68,46 @@ function Rows({ rows }: { rows: Row[] }) {
   });
 }
 
+/** The bar's links, and "More" for those the bar has no room for, as the app's do (WideLinks). */
+function BarLinks({ slices }: { slices: Chrome["slices"] }) {
+  const row = useRef<HTMLDivElement>(null);
+  const [fit, setFit] = useState(slices.length);
+  useLayoutEffect(() => {
+    // The part's own boxes: the links' (SliceLinks) and the bar (TopBar) around it.
+    const bar = row.current?.parentElement?.parentElement;
+    if (bar && fit > 0 && bar.scrollWidth > bar.clientWidth) setFit(fit - 1);
+  }, [fit]);
+  const hidden = slices.slice(fit);
+  return (
+    <div ref={row} className="contents">
+      <SliceLinkRow slices={slices.slice(0, fit)} size="bar" />
+      {hidden.length > 0 && (
+        <SliceLink
+          label="More"
+          current={hidden.some((slice) => slice.current)}
+          waiting={hidden.some((slice) => slice.waiting)}
+        />
+      )}
+    </div>
+  );
+}
+
+function SliceLinkRow({ slices, size }: { slices: Chrome["slices"]; size: "bar" | "phone" }) {
+  return slices.map((slice) => (
+    <SliceLink
+      key={slice.label}
+      size={size}
+      label={slice.label}
+      current={slice.current}
+      waiting={slice.waiting}
+      hasBadge={slice.count !== undefined}
+      count={slice.count}
+    />
+  ));
+}
+
 export function ChromeShell({ chrome, children }: { chrome: Chrome; children: ReactNode }) {
   const phone = chrome.width < 768;
-  const links = (size: "bar" | "phone") =>
-    chrome.slices.map((slice) => (
-      <SliceLink
-        key={slice.label}
-        size={size}
-        label={slice.label}
-        current={slice.current}
-        waiting={slice.waiting}
-        hasBadge={slice.count !== undefined}
-        count={slice.count}
-      />
-    ));
   const tab = chrome.tabs?.find((t) => t.current)?.label ?? "";
   return (
     <SliceShell
@@ -99,7 +125,7 @@ export function ChromeShell({ chrome, children }: { chrome: Chrome; children: Re
               <PanelLeftIcon />
             </Button>
           }
-          links={links("bar")}
+          links={<BarLinks slices={chrome.slices} />}
           search={
             <Button
               variant="outline"
@@ -151,7 +177,7 @@ export function ChromeShell({ chrome, children }: { chrome: Chrome; children: Re
           }
         />
       }
-      sliceLinks={phone ? <SliceLinks links={links("phone")} /> : undefined}
+      sliceLinks={phone ? <SliceLinks links={<SliceLinkRow slices={chrome.slices} size="phone" />} /> : undefined}
       sliceSidebar={
         chrome.sidebar ? (
           // The sidebar's buttons read the sidebar's state: a provider that draws no box itself.
@@ -169,6 +195,8 @@ export function ChromeShell({ chrome, children }: { chrome: Chrome; children: Re
       placeTabs={
         chrome.tabs?.length ? (
           <PlaceTabs
+            // As the app's: more tabs than the window is wide scroll sideways.
+            className="shrink-0 overflow-x-auto"
             tabs={
               <Tabs value={tab} className="contents">
                 <TabsList variant="line" className="contents">

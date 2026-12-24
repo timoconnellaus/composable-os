@@ -63,7 +63,7 @@ export function VisitChip({
           </span>
           <span
             className={cn(
-              "min-w-0 flex-1 h-3.75 text-xs truncate",
+              "min-w-0 flex-1 h-3.75 text-xs leading-3.75 truncate",
               state !== "done" && "text-foreground",
               state === "done" && "text-muted-foreground",
             )}
@@ -143,7 +143,7 @@ export function VisitBlock({
       <div className="flex flex-col px-2 py-1 items-start min-w-0 flex-1">
         <span
           className={cn(
-            "h-3.75 shrink-0 self-stretch text-[13px] leading-4.5 font-medium truncate",
+            "h-3.75 shrink-0 self-stretch text-[13px] leading-3.75 font-medium truncate",
             (state === "default" ||
               state === "now" ||
               state === "attention" ||
@@ -159,7 +159,7 @@ export function VisitBlock({
         {(state === "now" || state === "attention" || state === "noted") && (
           <span
             className={cn(
-              "h-3.75 shrink-0 self-stretch text-xs font-medium truncate",
+              "h-3.75 shrink-0 self-stretch text-xs leading-3.75 font-medium truncate",
               state !== "attention" && "text-foreground",
               state === "attention" && "text-destructive",
             )}
@@ -168,12 +168,12 @@ export function VisitBlock({
           </span>
         )}
         {hasLine && (
-          <span className="h-3.75 shrink-0 self-stretch text-xs text-muted-foreground truncate">
+          <span className="h-3.75 shrink-0 self-stretch text-xs leading-3.75 text-muted-foreground truncate">
             {line}
           </span>
         )}
         {hasFact && (
-          <span className="h-3.75 shrink-0 self-stretch text-xs text-muted-foreground truncate">
+          <span className="h-3.75 shrink-0 self-stretch text-xs leading-3.75 text-muted-foreground truncate">
             {fact}
           </span>
         )}
@@ -213,7 +213,7 @@ export function DayNote({ label, className, ...props }: DayNoteProps) {
       )}
       {...props}
     >
-      <span className="w-70 shrink-0 h-3.75 text-xs text-muted-foreground truncate">{label}</span>
+      <span className="w-70 shrink-0 h-3.75 text-xs leading-3.75 text-muted-foreground truncate">{label}</span>
     </div>
   );
 }
@@ -276,10 +276,10 @@ export function RunHead({
         <span className="shrink-0 text-sm font-semibold text-foreground">{crew}</span>
         <span className="min-w-0 flex-1 text-sm text-muted-foreground">{van}</span>
       </div>
-      <span className="h-3.75 shrink-0 self-stretch text-xs text-muted-foreground truncate">
+      <span className="h-3.75 shrink-0 self-stretch text-xs leading-3.75 text-muted-foreground truncate">
         {licence}
       </span>
-      <span className="h-3.75 shrink-0 self-stretch text-xs text-muted-foreground truncate">
+      <span className="h-3.75 shrink-0 self-stretch text-xs leading-3.75 text-muted-foreground truncate">
         {start}
       </span>
       {hasSum && <span className="self-stretch text-xs text-muted-foreground">{sum}</span>}
@@ -297,7 +297,7 @@ export function PersonBand({ name, line, className, ...props }: PersonBandProps)
   return (
     <div className={cn("flex gap-2 items-baseline w-fit", className)} {...props}>
       <span className="shrink-0 text-sm font-medium text-foreground">{name}</span>
-      <span className="w-78.25 shrink-0 h-3.75 text-xs text-muted-foreground truncate">{line}</span>
+      <span className="w-78.25 shrink-0 h-3.75 text-xs leading-3.75 text-muted-foreground truncate">{line}</span>
     </div>
   );
 }
