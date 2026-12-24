@@ -1,0 +1,62 @@
+{
+  "name": "Cancel a request for parts",
+  "description": "Sam takes back the downlights before the warehouse sends them: one press on the load list, with Undo.",
+  "before": [
+    {
+      "click": "css:[data-name=\"ask for parts button\"]"
+    },
+    {
+      "click": "css:[data-name=\"LED downlight 9 W\"]"
+    },
+    {
+      "click": "css:[aria-label=\"One more\"]"
+    },
+    {
+      "click": "css:[aria-label=\"One more\"]"
+    },
+    {
+      "click": "css:[aria-label=\"One more\"]"
+    },
+    {
+      "click": "css:[aria-label=\"One more\"]"
+    },
+    {
+      "click": "css:[aria-label=\"One more\"]"
+    },
+    {
+      "click": "css:[data-name=\"ask button\"]"
+    },
+    {
+      "click": "css:[data-name=\"back to van stock\"]"
+    }
+  ],
+  "steps": [
+    {
+      "wait": 1500
+    },
+    {
+      "click": "css:[data-name=\"load list row\"]",
+      "pause": 3000
+    },
+    {
+      "click": "css:[data-name=\"asked for LED downlight 9 W\"]",
+      "pause": 3000
+    },
+    {
+      "click": "css:[data-name=\"cancel transfer button\"]",
+      "pause": 4500
+    }
+  ],
+  "video": {
+    "seconds": 17.2,
+    "w": 554,
+    "h": 1080,
+    "recordedAt": "2026-12-24T08:22:34.689Z",
+    "flow": "e3f3b5fb640377faa28a13e60a5dadd179aabe4dfa478f05820ec5b22c2d38a9",
+    "files": {
+      "mockups/shared/assets/3100e775e8616cd2.woff2": "3100e775e8616cd2611beecfa23a4263d7037586789b43f035236a2e6fbd4c62",
+      "mockups/shared/css/a58bb3260c40fd39.css": "a58bb3260c40fd3910659a950907bcec57233de59a0cf97d53a42c2d6f02d729",
+      "mockups/trade/crew-app-transfer/moving-stock-on-the-phone.html": "c7fcbb61af9ab1081abf6e16c90bec4fc489c039790c6ed940873f202b7794fa"
+    }
+  }
+}

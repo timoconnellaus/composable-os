@@ -1,6 +1,6 @@
 {
   "name": "Warehouse sends a load",
-  "description": "Pat sends Van 2's load from the warehouse: one part goes, one needs Send anyway because it leaves the warehouse below its minimum, and one can't go because the warehouse has too few.",
+  "description": "Pat sends Van 2's load from the warehouse. Nothing warns about the minimum, and the conduit the warehouse is short of goes as far as it can: 1 is sent and 2 stay to send.",
   "before": [
     {
       "press": "p"
@@ -12,35 +12,27 @@
     },
     {
       "click": "css:[data-name=\"send to Van 2\"]",
-      "pause": 2500
+      "pause": 3500
     },
     {
       "click": "css:[data-name=\"send button\"]",
-      "pause": 4000
+      "pause": 4500
     },
     {
-      "click": "css:[data-name=\"send button\"]",
-      "pause": 2500
-    },
-    {
-      "click": "css:[data-name=\"send anyway\"] input",
-      "pause": 1500
-    },
-    {
-      "click": "css:[data-name=\"send button\"]",
-      "pause": 4000
+      "click": "css:[data-name=\"back to stock\"]",
+      "pause": 4500
     }
   ],
   "video": {
-    "seconds": 22.7,
+    "seconds": 19.5,
     "w": 554,
     "h": 1080,
-    "recordedAt": "2026-12-24T01:03:36.230Z",
-    "flow": "54cbc14610fab6be542154030ad0a5e0a1fa2471c56bcd6801241835e702fed9",
+    "recordedAt": "2026-12-24T08:24:33.038Z",
+    "flow": "5408eec22dd59eab07c5ede3cc67b0c3f657f87a4a5cdc90e57ff5f668769f91",
     "files": {
       "mockups/shared/assets/3100e775e8616cd2.woff2": "3100e775e8616cd2611beecfa23a4263d7037586789b43f035236a2e6fbd4c62",
       "mockups/shared/css/a58bb3260c40fd39.css": "a58bb3260c40fd3910659a950907bcec57233de59a0cf97d53a42c2d6f02d729",
-      "mockups/trade/crew-app-transfer/moving-stock-on-the-phone.html": "6998c58b1805b4064ede3e107dfa6cd1e293146284a6791dba79f9ad273b4894"
+      "mockups/trade/crew-app-transfer/moving-stock-on-the-phone.html": "c7fcbb61af9ab1081abf6e16c90bec4fc489c039790c6ed940873f202b7794fa"
     }
   }
 }

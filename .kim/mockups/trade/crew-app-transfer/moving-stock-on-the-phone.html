@@ -103,10 +103,12 @@ html,body{margin:0;background:var(--background);font-family:"Inter Variable",Int
 <script>
 // The shell and its parts are the approved crew app drawing's (trade/crew-app-first-version). This
 // one draws moving stock: the load list a van receives, parts a van is asked to send, and the
-// warehouse sending a van's load. What the host does is ADR 1890: one part to a transfer, stock
-// leaves a place as it is sent and lands as it is received, fewer can arrive than were sent, a
-// send is refused when the place holds too few or would fall below a minimum (that one with
-// "Send anyway"), and a sent transfer is taken back only by cancelling it, which asks first.
+// warehouse sending a van's load, and a van asking the warehouse for parts. What the host does is
+// ADR 1890: one part to a transfer, stock leaves a place as it is sent and lands as it is
+// received, and fewer can arrive than were sent. A minimum never holds up a send: a place that
+// falls below one shows for the office on its list of stock below minimum. A place with fewer
+// than were asked for sends what it has, and the rest stays to send. A send and a receive can be
+// undone for a while; after that a sent transfer is taken back by cancelling it, which asks first.
 // The drawing is Sam Okafor, who holds Van 1, until "p" is pressed: then it is Pat Marsh, who
 // holds the Warehouse.
 const I = {
@@ -127,7 +129,6 @@ const HELD = {
   "Van 1":{ dpp:2, ss:1, cable:0, bh:6, con:5, jb:9, led:15, sa:0 },
   "Warehouse":{ dpp:40, ss:12, cable:6, bh:9, con:1, jb:30, led:50, sa:10 },
 };
-const MIN = { "Warehouse":{ bh:8 } };
 const HOLDER = { "Van 1":"Sam Okafor", "Van 2":"Dale Nguyen", "Warehouse":"Pat Marsh" };
 // One part to a transfer, as the office asks for them.
 const T = [
@@ -140,7 +141,8 @@ const T = [
   { id:7, from:"Warehouse", to:"Van 2", part:"bh", n:2, state:"asked", by:"Jo Marsh", at:"7:22 am" },
   { id:8, from:"Warehouse", to:"Van 2", part:"con", n:3, state:"asked", by:"Jo Marsh", at:"7:22 am" },
 ];
-const S = { me:"Sam Okafor", place:"Van 1", tab:"stock", view:"stock", to:null, open:null, sheet:null, edit:null, qty:0, arrived:{}, anyway:{}, refused:{}, msg:"", toast:null };
+const S = { me:"Sam Okafor", place:"Van 1", tab:"stock", view:"stock", to:null, open:null, sheet:null, edit:null, qty:0, arrived:{}, find:"", pick:null, toast:null };
+let nextId = 20;
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 const nm = t => PARTS[t.part].name;
 const held = (place, part) => (HELD[place] || {})[part] ?? 0;
@@ -149,6 +151,10 @@ const toSend = () => T.filter(t => t.from === S.place && t.state === "asked");
 const sentOut = () => T.filter(t => t.from === S.place && t.state === "sent");
 const places = list => [...new Set(list.map(t => t.to))];
 const got = t => S.arrived[t.id] ?? t.n;
+// What a place sends of a transfer now: all of it, or what it has.
+const gives = t => Math.min(t.n, held(t.from, t.part));
+const askedBy = list => { const who = [...new Set(list.map(t => t.by))]; return who.length === 1 ? `Asked for by ${who[0]}, today ${list[0].at}` : `Asked for by ${who.join(" and ")}`; };
+const waiting = k => T.filter(t => t.to === S.place && t.part === k && t.state === "asked").reduce((sum, t) => sum + t.n, 0);
 
 function stock(){
   const on = incoming("sent"), wait = incoming("asked"), send = toSend(), out = sentOut();
@@ -163,12 +169,12 @@ function stock(){
     </div>` : ""}
     ${send.length ? `<div class="group" data-name="parts to send"><div class="hd"><h2 class="h2">To send</h2><span class="count">${send.length}</span></div>
       <div class="card rows">${places(send).map(to => { const list = send.filter(t => t.to === to), one = list.length === 1 ? list[0] : null;
-        return `<button class="row" data-a="send-open" data-to="${to}" data-name="send to ${to}"><span class="grow"><span class="t">${one ? `${one.n} ${nm(one)}` : plural(list.length, "part", "parts")} to ${to}</span><div class="muted">Asked for by ${list[0].by}, today ${list[0].at}</div></span>${I.chev}</button>`; }).join("")}</div></div>` : ""}
+        return `<button class="row" data-a="send-open" data-to="${to}" data-name="send to ${to}"><span class="grow"><span class="t">${one ? `${one.n} ${nm(one)}` : plural(list.length, "part", "parts")} to ${to}</span><div class="muted">${one && one.rest ? `Still to send · ${held(S.place, one.part) ? `${held(S.place, one.part)} in ${S.place}` : `none in ${S.place}`}` : askedBy(list)}</div></span>${I.chev}</button>`; }).join("")}</div></div>` : ""}
     ${out.length ? `<div class="group" data-name="sent, not received yet"><div class="hd"><h2 class="h2">Sent, not received yet</h2><span class="count">${out.length}</span></div>
       <div class="card rows">${out.map(t => `<button class="row" data-a="out-open" data-id="${t.id}" data-name="sent ${nm(t)}"><span class="grow"><span class="t">${t.n} ${nm(t)} to ${t.to}</span><div class="muted">${HOLDER[t.to]} to receive</div></span>${I.chev}</button>`).join("")}</div></div>` : ""}
     <div class="group"><h2 class="h2">Parts in ${S.place}</h2>
     <div class="card rows" data-name="parts in ${S.place}">${ORDER.map(k => `<div class="row" style="cursor:default"><span class="grow"><span class="t">${PARTS[k].name}</span>${PARTS[k].unit ? `<div class="muted">${PARTS[k].unit}</div>` : ""}</span><span class="n">${held(S.place, k)}</span></div>`).join("")}</div></div>
-  </div>${tabs()}`;
+  </div>${van ? `<div class="foot"><button class="btn" data-a="ask-open" data-name="ask for parts button">Ask for parts</button></div>` : ""}${tabs()}`;
 }
 
 function load(){
@@ -180,24 +186,51 @@ function load(){
     ${on.length ? `<div class="group" data-name="parts to receive"><div class="hd"><h2 class="h2">Sent from ${on[0].from}</h2><span class="count">${on.length}</span></div>
       <div class="card rows">${on.map(t => `<button class="row" data-a="arrived" data-id="${t.id}" data-name="${nm(t)}"><span class="grow"><span class="t">${nm(t)}</span><div class="muted">${got(t) < t.n ? `${got(t)} arrived, ${t.n - got(t)} short` : `Sent by ${t.by}, today ${t.at}`}</div></span><span class="n">${got(t)}</span>${I.chev}</button>`).join("")}</div></div>` : ""}
     ${wait.length ? `<div class="group" data-name="not sent yet"><div class="hd"><h2 class="h2">Not sent yet</h2><span class="count">${wait.length}</span></div>
-      <div class="card rows">${wait.map(t => `<div class="row" style="cursor:default"><span class="grow"><span class="t">${nm(t)}</span><div class="muted">${HOLDER[t.from]} to send · asked for by ${t.by}</div></span><span class="n">${t.n}</span></div>`).join("")}</div></div>` : ""}
+      <div class="card rows">${wait.map(t => { const body = `<span class="grow"><span class="t">${nm(t)}</span><div class="muted">${t.rest ? "Still to come · " : ""}${HOLDER[t.from]} to send · asked for by ${t.by === S.me ? "you" : t.by}</div></span><span class="n">${t.n}</span>`;
+        return t.by === S.me ? `<button class="row" data-a="asked-open" data-id="${t.id}" data-name="asked for ${nm(t)}">${body}${I.chev}</button>` : `<div class="row" style="cursor:default">${body}</div>`; }).join("")}</div></div>` : ""}
     ${on.length || wait.length ? "" : `<div class="card empty">Nothing on its way to ${S.place}</div>`}
   </div>${on.length ? `<div class="foot"><button class="btn" data-a="receive" data-name="receive button">Receive ${plural(on.length, "part", "parts")}${short ? `, ${short} short` : ""}</button></div>` : ""}${tabs()}`;
 }
 
 function send(){
-  const list = toSend().filter(t => t.to === S.to), ready = list.filter(t => S.refused[t.id] !== "few");
+  const list = toSend().filter(t => t.to === S.to), ready = list.filter(t => gives(t) > 0);
   return `<div class="scroll">
     <button class="back" data-a="tab" data-tab="stock" data-name="back to stock">${I.back}${S.place === "Warehouse" ? "Stock" : "Van stock"}</button>
-    <div><h1 class="h1">${S.place} to ${S.to}</h1><div class="muted">Asked for by ${list[0]?.by}, today ${list[0]?.at} · ${HOLDER[S.to]} to receive</div></div>
+    <div><h1 class="h1">${S.place} to ${S.to}</h1><div class="muted">${askedBy(list)} · ${HOLDER[S.to]} to receive</div></div>
     <div class="group" data-name="parts to send"><div class="hd"><h2 class="h2">Parts to send</h2><span class="count">${list.length}</span></div>
-      <div class="card rows">${list.map(t => { const r = S.refused[t.id], left = held(S.place, t.part) - t.n;
-        return `<div class="rowwrap"><div class="row" style="cursor:default"><span class="grow"><span class="t">${nm(t)}</span><div class="muted">${held(S.place, t.part)} in ${S.place}</div></span><span class="n">${t.n}</span></div>
-        ${r === "min" ? `<div class="under"><div class="warn" data-name="below minimum warning">Sending this leaves ${S.place} with ${left}, below its minimum of ${MIN[S.place][t.part]}.</div>
-          <label class="tick" data-name="send anyway"><input type="checkbox" data-a="anyway" data-id="${t.id}" ${S.anyway[t.id] ? "checked" : ""}>Send anyway</label></div>` : ""}
-        ${r === "few" ? `<div class="under"><div class="bad" role="alert" data-name="not enough to send">${S.place} has ${held(S.place, t.part)}. Not sent.</div></div>` : ""}</div>`; }).join("")}</div></div>
-    ${S.msg ? `<div class="field"><div class="msg" role="alert">${S.msg}</div></div>` : ""}
-  </div>${ready.length ? `<div class="foot"><button class="btn" data-a="send" data-name="send button">Send ${ready.length === 1 ? `${ready[0].n} ${nm(ready[0])}` : plural(ready.length, "part", "parts")} to ${S.to}</button></div>` : ""}${tabs()}`;
+      <div class="card rows">${list.map(t => { const has = held(S.place, t.part);
+        return `<div class="row" style="cursor:default" data-name="${nm(t)}"><span class="grow"><span class="t">${nm(t)}</span><div class="muted">${t.rest ? "Still to send · " : ""}${has ? `${has} in ${S.place}` : `None in ${S.place}`}</div></span><span class="n">${has < t.n ? `${has} of ${t.n}` : t.n}</span></div>`; }).join("")}</div></div>
+  </div>${ready.length ? `<div class="foot"><button class="btn" data-a="send" data-name="send button">Send ${ready.length === 1 ? `${gives(ready[0])} ${nm(ready[0])}` : plural(ready.length, "part", "parts")} to ${S.to}</button></div>` : ""}${tabs()}`;
+}
+
+// A transfer this person asked for and nobody has sent: nothing has moved, so it is taken back
+// with one press and an Undo.
+function asked(){
+  const t = T.find(x => x.id === S.open);
+  return `<div class="scroll">
+    <button class="back" data-a="go" data-view="load" data-name="back to the load list">${I.back}Load list</button>
+    <div><h1 class="h1">${t.from} to ${t.to}</h1><div class="muted">Asked for by you, today ${t.at} · ${HOLDER[t.from]} to send</div></div>
+    <div class="group"><div class="hd"><h2 class="h2">Parts asked for</h2><span class="count">1</span></div>
+      <div class="card rows"><div class="row" style="cursor:default"><span class="grow t">${nm(t)}</span><span class="n">${t.n}</span></div></div></div>
+  </div><div class="foot"><button class="btn quiet" data-a="take-back" data-name="cancel transfer button">Cancel transfer</button></div>${tabs()}`;
+}
+
+// Every part the business keeps, with what this van has of it.
+function found(){
+  const q = S.find.trim().toLowerCase();
+  const rows = ORDER.filter(k => PARTS[k].name.toLowerCase().includes(q));
+  if (!rows.length) return `<div class="card empty">No part called "${S.find.trim()}"</div>`;
+  return `<div class="card rows" data-name="parts to ask for">${rows.map(k => { const has = held(S.place, k), w = waiting(k);
+    return `<button class="row" data-a="pick" data-k="${k}" data-name="${PARTS[k].name}"><span class="grow"><span class="t">${PARTS[k].name}</span><div class="muted">${has ? `${has} in ${S.place}` : `None in ${S.place}`}${w ? ` · ${w} asked for` : ""}</div></span></button>`; }).join("")}</div>`;
+}
+
+function ask(){
+  return `<div class="scroll">
+    <button class="back" data-a="tab" data-tab="stock" data-name="back to van stock">${I.back}Van stock</button>
+    <div><div class="over">From Warehouse</div><h1 class="h1">Ask for parts</h1></div>
+    <div class="field"><label for="find">Search parts</label><input id="find" type="search" autocomplete="off" value="${S.find}" data-name="search parts"></div>
+    <div id="found">${found()}</div>
+  </div>${tabs()}`;
 }
 
 function out(){
@@ -243,6 +276,13 @@ function sheet(){
       <div class="muted">Arrived of ${t.n} sent</div>
       <button class="btn" data-a="save-arrived" data-name="save arrived button">${miss ? `Save ${S.qty} arrived, ${miss} short` : `Save ${S.qty} arrived`}</button>`;
   }
+  if (S.sheet === "ask") {
+    const p = PARTS[S.pick], has = held(S.place, S.pick);
+    body = `<div class="top"><h2 class="h2">${p.name}</h2><button class="x" data-a="close" data-name="cancel">Cancel</button></div>
+      <div class="stepper" data-name="number to ask for"><button data-a="ask-less" aria-label="One fewer">−</button><span class="v">${S.qty}</span><button data-a="ask-more" aria-label="One more">+</button></div>
+      <div class="muted">${has ? `${has} in ${S.place}` : `None in ${S.place}`}</div>
+      <button class="btn" data-a="ask" data-name="ask button">Ask for ${S.qty}</button>`;
+  }
   if (S.sheet === "cancel") {
     const t = T.find(x => x.id === S.open);
     body = `<div class="top"><h2 class="h2">Cancel this transfer?</h2></div>
@@ -254,13 +294,13 @@ function sheet(){
 }
 
 function render(){
-  const views = { stock, load, send, out, day, account };
+  const views = { stock, load, send, out, asked, ask, day, account };
   const toast = S.toast ? `<div class="toast" role="status" data-name="notice">${S.toast.text}${S.toast.undo ? `<button data-a="undo" data-name="undo">Undo</button>` : ""}</div>` : "";
   document.getElementById("app").innerHTML = views[S.view]() + sheet() + toast;
 }
 
 const A = {
-  tab(el){ S.tab = el.dataset.tab; S.view = S.tab; S.sheet = null; S.msg = ""; },
+  tab(el){ S.tab = el.dataset.tab; S.view = S.tab; S.sheet = null; },
   go(el){ S.view = el.dataset.view; },
   arrived(el){ S.edit = +el.dataset.id; S.qty = got(T.find(x => x.id === S.edit)); S.sheet = "arrived"; },
   less(){ S.qty = Math.max(0, S.qty - 1); },
@@ -269,22 +309,35 @@ const A = {
   // Each part is its own transfer: what arrived lands in the van, the rest is in neither place.
   receive(){ const on = incoming("sent"); let short = 0;
     for (const t of on) { const n = got(t); HELD[S.place][t.part] = held(S.place, t.part) + n; short += t.n - n; t.state = "received"; }
-    S.view = "stock"; S.toast = { text:`${plural(on.length, "part", "parts")} received in ${S.place}${short ? `, ${short} short` : ""}` }; },
-  "send-open"(el){ S.to = el.dataset.to; S.view = "send"; S.msg = ""; },
-  anyway(el){ S.anyway[+el.dataset.id] = el.checked; S.msg = ""; },
-  // The host judges each one as it is sent: too few in the place is refused, and so is falling
-  // below a minimum until "Send anyway" is ticked. What can go, goes.
-  send(){ const list = toSend().filter(t => t.to === S.to), went = [], to = S.to; S.msg = "";
+    // Undo takes what arrived off the van again and leaves each transfer sent, as it was.
+    S.view = "stock"; S.toast = { text:`${plural(on.length, "part", "parts")} received in ${S.place}${short ? `, ${short} short` : ""}`,
+      undo:() => { for (const t of on) { HELD[t.to][t.part] = held(t.to, t.part) - got(t); t.state = "sent"; } } }; },
+  "send-open"(el){ S.to = el.dataset.to; S.view = "send"; },
+  // What the place has goes now. A part it has fewer of than were asked for goes as far as it
+  // can, and the rest stays to send as a transfer of its own. No minimum holds a send up.
+  send(){ const list = toSend().filter(t => t.to === S.to), went = [], rests = [], to = S.to;
     for (const t of list) {
-      const left = held(S.place, t.part) - t.n, min = (MIN[S.place] || {})[t.part] ?? 0;
-      if (left < 0) { S.refused[t.id] = "few"; continue; }
-      if (left < min && !S.anyway[t.id]) { if (S.refused[t.id] === "min") S.msg = `Tick Send anyway to send ${nm(t)}`; S.refused[t.id] = "min"; continue; }
-      HELD[S.place][t.part] = left; t.state = "sent"; t.sentBy = S.me; t.sentAt = "7:41 am"; delete S.refused[t.id]; went.push(t);
+      const n = gives(t);
+      if (!n) continue;
+      if (n < t.n) { const rest = { ...t, id:nextId++, n:t.n - n, rest:true }; T.push(rest); rests.push([t, rest]); t.n = n; }
+      HELD[S.place][t.part] = held(S.place, t.part) - n; t.state = "sent"; t.sentBy = S.me; t.sentAt = "7:41 am"; went.push(t);
     }
+    const later = rests.reduce((sum, [, r]) => sum + r.n, 0);
     // Undo puts the parts back and leaves each transfer asked for, as it was.
-    if (went.length) S.toast = { text:`${went.length === 1 ? `${went[0].n} ${nm(went[0])}` : plural(went.length, "part", "parts")} sent to ${to}`,
-      undo:() => { for (const t of went) { HELD[t.from][t.part] = held(t.from, t.part) + t.n; t.state = "asked"; } } };
+    if (went.length) S.toast = { text:`${went.length === 1 ? `${went[0].n} ${nm(went[0])}` : plural(went.length, "part", "parts")} sent to ${to}${later ? ` · ${later} still to send` : ""}`,
+      undo:() => { for (const t of went) { HELD[t.from][t.part] = held(t.from, t.part) + t.n; t.state = "asked"; }
+        for (const [t, r] of rests) { t.n += r.n; T.splice(T.indexOf(r), 1); } } };
     if (!toSend().some(t => t.to === S.to)) S.view = "stock"; },
+  "ask-open"(){ S.view = "ask"; S.find = ""; },
+  pick(el){ S.pick = el.dataset.k; S.qty = 1; S.sheet = "ask"; },
+  "ask-less"(){ S.qty = Math.max(1, S.qty - 1); },
+  "ask-more"(){ S.qty = Math.min(999, S.qty + 1); },
+  // Asked straight away, with Undo, and the list stays open for the next part.
+  ask(){ const t = { id:nextId++, from:"Warehouse", to:S.place, part:S.pick, n:S.qty, state:"asked", by:S.me, at:"7:44 am" }; T.push(t); S.sheet = null;
+    S.toast = { text:`${t.n} ${nm(t)} asked for from Warehouse`, undo:() => { T.splice(T.indexOf(t), 1); } }; },
+  "asked-open"(el){ S.open = +el.dataset.id; S.view = "asked"; },
+  "take-back"(){ const t = T.find(x => x.id === S.open); t.state = "cancelled"; S.view = "load";
+    S.toast = { text:"Transfer cancelled", undo:() => { t.state = "asked"; } }; },
   "out-open"(el){ S.open = +el.dataset.id; S.view = "out"; },
   "cancel-ask"(){ S.sheet = "cancel"; },
   cancel(){ const t = T.find(x => x.id === S.open); HELD[t.from][t.part] = held(t.from, t.part) + t.n; t.state = "returned"; S.sheet = null; S.view = "stock";
@@ -296,18 +349,18 @@ document.getElementById("app").addEventListener("click", e => {
   const el = e.target.closest("[data-a]");
   if (!el) return;
   const a = el.dataset.a;
-  if (a === "anyway") return;
-  if (a !== "undo") S.toast = null;
+  if (a !== "undo" && a !== "ask") S.toast = null;
   A[a](el);
   render();
 });
-document.getElementById("app").addEventListener("change", e => {
-  if (e.target.dataset.a !== "anyway") return;
-  A.anyway(e.target);
-  render();
+// Typing in the search narrows the list under it, and the field keeps the cursor.
+document.getElementById("app").addEventListener("input", e => {
+  if (e.target.id !== "find") return;
+  S.find = e.target.value;
+  document.getElementById("found").innerHTML = found();
 });
 // "p": the drawing becomes Pat Marsh, who holds the Warehouse.
-document.addEventListener("keydown", e => { if (e.key === "p") { Object.assign(S, { me:"Pat Marsh", place:"Warehouse", tab:"stock", view:"stock", sheet:null, toast:null }); render(); } });
+document.addEventListener("keydown", e => { if (e.key === "p" && !/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) { Object.assign(S, { me:"Pat Marsh", place:"Warehouse", tab:"stock", view:"stock", sheet:null, toast:null }); render(); } });
 render();
 </script>
 </body>

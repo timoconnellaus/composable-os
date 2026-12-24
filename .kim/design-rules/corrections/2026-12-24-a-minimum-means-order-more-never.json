@@ -1,0 +1,8 @@
+{
+  "given": "2026-12-24 19:16",
+  "product": "tradies",
+  "wrong": "A send from the warehouse that left it below a part's minimum was held up with a warning and a Send anyway tick.",
+  "lesson": "A minimum means order more, never don't transfer. Falling below one never holds up or warns about a send; the part shows on the list of stock below minimum as one to order.",
+  "status": "open",
+  "where": "Given on the crew stock drawing (trade/crew-app-transfer), which is redrawn without the warning. The host and the office's Transfers screen still hold a send below a minimum until the build that follows it."
+}

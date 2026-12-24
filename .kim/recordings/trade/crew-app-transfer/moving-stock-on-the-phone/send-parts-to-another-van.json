@@ -18,12 +18,12 @@
     "seconds": 11.8,
     "w": 554,
     "h": 1080,
-    "recordedAt": "2026-12-24T01:02:40.288Z",
+    "recordedAt": "2026-12-24T08:23:30.483Z",
     "flow": "a03730970508713ff111ae770621933aea1289f9a5746fa19e4ea92e51922d51",
     "files": {
       "mockups/shared/assets/3100e775e8616cd2.woff2": "3100e775e8616cd2611beecfa23a4263d7037586789b43f035236a2e6fbd4c62",
       "mockups/shared/css/a58bb3260c40fd39.css": "a58bb3260c40fd3910659a950907bcec57233de59a0cf97d53a42c2d6f02d729",
-      "mockups/trade/crew-app-transfer/moving-stock-on-the-phone.html": "6998c58b1805b4064ede3e107dfa6cd1e293146284a6791dba79f9ad273b4894"
+      "mockups/trade/crew-app-transfer/moving-stock-on-the-phone.html": "c7fcbb61af9ab1081abf6e16c90bec4fc489c039790c6ed940873f202b7794fa"
     }
   }
 }
