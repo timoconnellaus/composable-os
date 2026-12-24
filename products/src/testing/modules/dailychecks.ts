@@ -14,6 +14,11 @@ export const dailychecks: Journey = async ({ admin, staff }) => {
   // Its only step done, the checklist is done.
   const step = { template: checklist.id, date, step: 0, state: "done" };
   await staff.call("x.dailychecks.tick", step);
-  const runs = await admin.call("x.dailychecks.history", { from: date, to: date });
-  expect(JSON.stringify(runs)).toContain("Opening up");
+  const { days } = await admin.call<{ days: unknown[] }>("x.dailychecks.history", {
+    from: date,
+    to: date,
+  });
+  expect(days).toContainEqual(
+    expect.objectContaining({ template: { id: checklist.id, name: "Opening up" }, state: "done" }),
+  );
 };

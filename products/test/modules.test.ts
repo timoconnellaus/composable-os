@@ -30,11 +30,18 @@ describe("the shared modules' test", () => {
     expect(say("Add a {term:customer}")).toHaveLength(1);
     expect(say("Pick a coach")).toHaveLength(1);
     expect(say("Coaches")).toHaveLength(1);
-    expect(say("bookings.coach")).toEqual([]);
+    // One word is still a word where a person reads it, and a key anywhere else.
+    expect(say("coach")).toHaveLength(1);
+    expect(wordFaults({ name: "coach" }, { words: ["coach"] })).toEqual([]);
     expect(say("Pick a staff member")).toEqual([]);
     expect(wordFaults({ description: "The coach's note" }, { words: ["coach"] })).toEqual([]);
+    expect(wordFaults({ description: "A {term:customer}" }, { words: [] })).toHaveLength(1);
     expect(
       wordFaults({ name: "programs.workout", label: "Coach note" }, { words: ["coach"] }),
     ).toEqual([]);
+    // Pointing at that pack is not being part of it.
+    expect(
+      wordFaults({ to: "programs.workout", label: "Coach note" }, { words: ["coach"] }),
+    ).toHaveLength(1);
   });
 });

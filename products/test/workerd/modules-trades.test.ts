@@ -18,4 +18,7 @@ const trades = defineProduct({
   setup: [],
 });
 
-modulesTest(trades, { words: ["coach", "gym", "athlete", "workout", "trainer"] });
+modulesTest(trades, {
+  // A trades business has customers, not members: only a staff or team member, and the role.
+  words: ["coach", "gym", "athlete", "workout", "trainer", /(?<!staff |team )\bmembers?\b(?!$)/i],
+});

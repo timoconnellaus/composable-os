@@ -13,4 +13,5 @@ export const offers: Journey = async ({ admin }) => {
   await admin.call("x.offers.activateDiscount", { discountId });
   expect((await get(admin, "offers.discount", discountId)).values.state).toBe("active");
   await admin.call("x.offers.endDiscount", { discountId });
+  expect((await get(admin, "offers.discount", discountId)).values.state).toBe("ended");
 };

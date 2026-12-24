@@ -406,9 +406,9 @@ export async function grantable(
     });
   });
   const labels: Record<(typeof GRANTABLE_PERMISSIONS)[number], string> = {
-    "records:publish": "Publish versions of publishable records (programs)",
+    "records:publish": "Publish versions of records that are published",
     "orders:refund": "Refund orders and keep late payments",
-    "subscriptions:manage": "End or keep going customers' subscriptions",
+    "subscriptions:manage": "End or keep going {term:customers}' subscriptions",
     "people:link": "Link a parent or guardian to a child, and end the link",
     "practitioners:manage": "Invite outside practitioners and end their accounts",
     "screens:upload": "Upload and seal versions of the screens, and see them (publishing is apart)",
@@ -426,7 +426,7 @@ export async function grantable(
     "accounting:manage":
       "Run the accounting sync: map the books' accounts, approve days, fix what is held",
     "notes:clients":
-      "Read every client's notes kept to their {term:staffmembers} (every read is logged)",
+      "Read every {term:customer}'s notes kept to their {term:staffmembers} (every read is logged)",
     "notes:sensitive": "Read sensitive notes (every opening is logged)",
     "notes:manage": "Change and delete others' notes, and lower a note's level",
     "journeys:manage": "Write journeys, set them live, pause them and add people to them",

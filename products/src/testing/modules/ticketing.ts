@@ -21,5 +21,7 @@ export const ticketing: Journey = async (host) => {
   });
   const customer = await host.customer("guest");
   expect(JSON.stringify(await customer.call("x.ticketing.eventsOnSale"))).toContain(event.id);
-  await host.admin.call("x.ticketing.salesSummary", { eventId: event.id });
+  expect(await host.admin.call("x.ticketing.salesSummary", { eventId: event.id })).toMatchObject({
+    ticketTypes: [{ name: "General", price: 20, sold: 0 }],
+  });
 };
