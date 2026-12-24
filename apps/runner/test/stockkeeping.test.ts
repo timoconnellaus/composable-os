@@ -579,7 +579,7 @@ describe("a transfer between places (ADR 1890)", () => {
     expect(lists.ended.find((t) => t.id === asked.id)).toMatchObject({ state: "received" });
   });
 
-  it("refuses more than the place has to give, and below its minimum unless asked for anyway", async () => {
+  it("refuses more than the place has to give, and a minimum holds nothing up", async () => {
     const { warehouse, van, hose } = await stocked();
     await tool("setMinimum", { placeId: warehouse, partId: hose, minimum: 8 });
     await tool("setMinimum", { placeId: warehouse, partId: hose, minimum: 6 });
@@ -593,19 +593,14 @@ describe("a transfer between places (ADR 1890)", () => {
       rule: "not_enough",
       canGive: 10,
     });
-    expect((await refusal(ask(line(5)))).details).toMatchObject({
-      rule: "below_minimum",
-      left: 5,
-      minimum: 6,
-    });
-    const first = await ask(line(4));
+    // Five leaves the warehouse with 5, below its minimum of 6: asked for and sent all the same.
+    const first = await ask(line(5));
     expect(first.belowMinimum).toBe(false);
-    // What is already asked to leave counts: six are left to give, and one more breaks the minimum.
-    expect((await refusal(ask(line(7)))).details).toMatchObject({ rule: "not_enough", canGive: 6 });
-    expect((await refusal(ask(line(1)))).details).toMatchObject({ rule: "below_minimum" });
-    const second = await ask({ ...line(1), anyway: true });
-    expect(second.belowMinimum).toBe(true);
-    expect(await at(hose, warehouse)).toBe(10);
+    // What is already asked to leave counts: five are left to give.
+    expect((await refusal(ask(line(6)))).details).toMatchObject({ rule: "not_enough", canGive: 5 });
+    const sent = await tool<Transfer>("sendTransfer", { transferId: first.id });
+    expect(sent).toMatchObject({ state: "sent", belowMinimum: true });
+    expect(await at(hose, warehouse)).toBe(5);
   });
 
   it("is taken back before it is sent, and put back only on purpose after", async () => {
@@ -640,22 +635,55 @@ describe("a transfer between places (ADR 1890)", () => {
     expect(await at(hose, van)).toBe(6);
   });
 
-  it("is refused as it is sent when the place no longer has the parts", async () => {
-    const { warehouse, van, hose } = await stocked();
+  it("sends what the place has when it has fewer, and the rest stays asked for", async () => {
+    const { warehouse, van, hose, tape } = await stocked();
     const asked = await ask({
       fromId: warehouse,
       toId: van,
-      lines: [{ partId: hose, quantity: 8 }],
+      lines: [
+        { partId: hose, quantity: 8 },
+        { partId: tape, quantity: 2 },
+      ],
     });
     await adjust(hose, warehouse, -5);
-    const short = await refusal(tool("sendTransfer", { transferId: asked.id }));
-    expect(short.details).toMatchObject({ rule: "not_enough", onHand: 5 });
-    expect([await at(hose, warehouse), await at(hose, van)]).toEqual([5, 6]);
+    await adjust(tape, warehouse, -4);
+    // Five hoses and no tape are left: the five go, and three hoses and the tape wait.
+    const sent = await tool<Transfer & { restOf: string | null; items: number }>("sendTransfer", {
+      transferId: asked.id,
+    });
+    expect(sent).toMatchObject({ state: "sent", items: 5 });
+    expect(sent.lines).toMatchObject([{ partId: hose, quantity: 5 }]);
+    expect([await at(hose, warehouse), await at(hose, van)]).toEqual([0, 6]);
+    const lists = await tool<{ open: (Transfer & { restOf: string | null })[] }>("transfers", {});
+    const rest = lists.open.find((t) => t.restOf === asked.id);
+    expect(rest?.state).toBe("asked");
+    expect(rest?.lines.map((l) => [l.partId, l.quantity]).sort()).toEqual(
+      [
+        [hose, 3],
+        [tape, 2],
+      ].sort(),
+    );
+    expect((await listed(hose))?.moving).toEqual(
+      expect.arrayContaining([
+        { placeId: warehouse, in: 0, out: 3 },
+        { placeId: van, in: 8, out: 0 },
+      ]),
+    );
+    // Sent again, nothing more leaves and there is still one rest.
+    await tool("sendTransfer", { transferId: asked.id });
+    expect((await tool<{ open: Transfer[] }>("transfers", {})).open).toHaveLength(
+      lists.open.length,
+    );
+    // The rest cannot go while the warehouse has none of either.
+    const none = await refusal(tool("sendTransfer", { transferId: rest?.id }));
+    expect(none.details).toMatchObject({ rule: "not_enough" });
+    // The five that went are received as any transfer is.
+    await tool("receiveTransfer", { transferId: asked.id });
+    expect(await at(hose, van)).toBe(11);
   });
 
-  it("judges the minimum again as it is sent, and a key asks only for what it was made for", async () => {
+  it("asks only for what its key was made for, and is received once", async () => {
     const { warehouse, van, hose } = await stocked();
-    await tool("setMinimum", { placeId: warehouse, partId: hose, minimum: 6 });
     const line = (quantity: number) => ({
       fromId: warehouse,
       toId: van,
@@ -665,21 +693,86 @@ describe("a transfer between places (ADR 1890)", () => {
     const asked = await ask({ ...line(4), requestId });
     expect((await ask({ ...line(4), requestId })).id).toBe(asked.id);
     await expect(ask({ ...line(9), requestId })).rejects.toThrow(/another transfer/);
-    // Two were used from the warehouse since: sending the four now leaves it with 4.
-    await adjust(hose, warehouse, -2);
-    const below = await refusal(tool("sendTransfer", { transferId: asked.id }));
-    expect(below.details).toMatchObject({ rule: "below_minimum", left: 4, minimum: 6 });
-    expect([await at(hose, warehouse), await at(hose, van)]).toEqual([8, 6]);
-    const sent = await tool<Transfer>("sendTransfer", { transferId: asked.id, anyway: true });
-    expect(sent).toMatchObject({ state: "sent", belowMinimum: true });
-    expect(await at(hose, warehouse)).toBe(4);
+    await tool("sendTransfer", { transferId: asked.id });
     // Received once, whatever is asked after.
     await tool("receiveTransfer", { transferId: asked.id });
     await tool("receiveTransfer", { transferId: asked.id });
     expect(await at(hose, van)).toBe(10);
     const late = await refusal(tool("cancelTransfer", { transferId: asked.id, putBack: true }));
     expect(late.details).toMatchObject({ rule: "already_received" });
-    expect([await at(hose, warehouse), await at(hose, van)]).toEqual([4, 10]);
+    expect([await at(hose, warehouse), await at(hose, van)]).toEqual([6, 10]);
+  });
+
+  it("is sent and received from the phone by whoever holds each place, with Undo", async () => {
+    const { warehouse, van, hose } = await stocked();
+    await create("stockkeeping.holder", { place: van, staff: tradie.id, name: tradie.name });
+    await run(
+      "user.setPermissions",
+      { id: tradie.id, permissions: ["stockkeeping:use"] },
+      staff(admin),
+    );
+    type Mine = { transfer: Transfer; undoUntil: string };
+    const line = (fromId: string, toId: string, quantity: number) => ({
+      fromId,
+      toId,
+      lines: [{ partId: hose, quantity }],
+    });
+    // The warehouse sends four to the van; the tradie holds the van, not the warehouse.
+    const coming = await ask(line(warehouse, van, 4));
+    expect((await refusal(tool("sendMine", { transferId: coming.id }, tradie))).inner).toBe(
+      "forbidden",
+    );
+    await tool("sendTransfer", { transferId: coming.id });
+    const mine = await tool<{ placeIds: string[]; open: Transfer[] }>("myTransfers", {}, tradie);
+    expect(mine.placeIds).toContain(van);
+    expect(mine.open.find((t) => t.id === coming.id)?.lines[0]).toMatchObject({ atFrom: null });
+
+    // Three arrived: received, then undone, and the van is as it was with the transfer still sent.
+    const got = await tool<Mine>(
+      "receiveMine",
+      { transferId: coming.id, arrived: [{ partId: hose, quantity: 3 }] },
+      tradie,
+    );
+    expect(got.transfer).toMatchObject({ state: "received", short: 1 });
+    expect(await at(hose, van)).toBe(9);
+    const undone = await tool<Transfer>("undoReceiveMine", { transferId: coming.id }, tradie);
+    expect(undone).toMatchObject({ state: "sent", short: 0 });
+    expect(await at(hose, van)).toBe(6);
+    expect((await ledger(hose, van))[0]).toMatchObject({ kind: "moved_out", quantity: -3 });
+    expect((await listed(hose))?.moving).toEqual([{ placeId: van, in: 4, out: 0 }]);
+    await tool("undoReceiveMine", { transferId: coming.id }, tradie);
+    expect(await at(hose, van)).toBe(6);
+    // Received again, all four this time.
+    const again = await tool<Mine>("receiveMine", { transferId: coming.id }, tradie);
+    expect(again.transfer).toMatchObject({ state: "received", short: 0 });
+    expect(await at(hose, van)).toBe(10);
+
+    // The van is asked to send two back. Sent, undone (asked for again), sent, then cancelled.
+    const going = await ask(line(van, warehouse, 2));
+    const sent = await tool<Mine>("sendMine", { transferId: going.id }, tradie);
+    expect(sent.transfer.state).toBe("sent");
+    expect(await at(hose, van)).toBe(8);
+    const asked = await tool<Transfer>("undoSendMine", { transferId: going.id }, tradie);
+    expect(asked.state).toBe("asked");
+    expect(asked.id).not.toBe(going.id);
+    expect(await at(hose, van)).toBe(10);
+    expect((await tool<Transfer>("undoSendMine", { transferId: going.id }, tradie)).id).toBe(
+      asked.id,
+    );
+    expect(await at(hose, van)).toBe(10);
+    await tool("sendMine", { transferId: asked.id }, tradie);
+    expect(await at(hose, van)).toBe(8);
+    const back = await tool<Transfer>("cancelMine", { transferId: asked.id }, tradie);
+    expect(back.state).toBe("returned");
+    expect(await at(hose, van)).toBe(10);
+    // A part used since a receipt: the van cannot give it back, so the undo is refused.
+    const more = await ask(line(warehouse, van, 2));
+    await tool("sendTransfer", { transferId: more.id });
+    await tool("receiveMine", { transferId: more.id }, tradie);
+    await adjust(hose, van, -11);
+    const used = await refusal(tool("undoReceiveMine", { transferId: more.id }, tradie));
+    expect(used.details).toMatchObject({ rule: "used_since" });
+    expect(await at(hose, van)).toBe(1);
   });
 
   it("is never sent or received by a record write, and an assistant's send waits", async () => {

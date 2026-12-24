@@ -541,7 +541,7 @@ Parts asked to go from one place to another. Made, sent, received and cancelled 
 | `ready` | `boolean` | Ready |   | read-only | Its parts are all written: one not ready was left by a call that died. |
 | `parts` | `number` | Parts |   | min 0; read-only |   |
 | `items` | `number` | Items |   | min 0; read-only |   |
-| `belowMinimum` | `boolean` | Leaves the place below minimum |   | read-only | Asked for knowing it leaves the place it comes from below a minimum. |
+| `belowMinimum` | `boolean` | Leaves the place below minimum |   | read-only | Sending it left the place it came from below a part's minimum: one to order. |
 | `askedBy` | `user` | Asked for by |   | read-only |   |
 | `askedByName` | `text` | Asked for by (name) |   | read-only |   |
 | `askedAt` | `datetime` | Asked for |   | read-only |   |
@@ -554,12 +554,16 @@ Parts asked to go from one place to another. Made, sent, received and cancelled 
 | `endedByName` | `text` | Received or put back by (name) |   | read-only |   |
 | `endedAt` | `datetime` | Received or put back |   | read-only |   |
 | `short` | `number` | Short |   | min 0; read-only | Items sent that did not arrive. |
+| `restOf` | `relation` | The rest of |   | to `stockkeeping.transfer`; read-only | The transfer sent with fewer than were asked for: this is what is left. |
+| `again` | `relation` | Asked for again after |   | to `stockkeeping.transfer`; read-only | The transfer whose send was undone: this asks for the same parts again. |
 | `requestKey` | `text` | Request key |   | read-only |   |
 
 ### Relations
 
 - `from` → `stockkeeping.place`
 - `to` → `stockkeeping.place`
+- `restOf` → `stockkeeping.transfer`
+- `again` → `stockkeeping.transfer`
 
 ### Behaviour declarations
 
@@ -592,7 +596,8 @@ Parts asked to go from one place to another. Made, sent, received and cancelled 
           "host"
         ],
         "tools": [
-          "sendTransfer"
+          "sendTransfer",
+          "sendMine"
         ],
         "final": true
       },
@@ -634,6 +639,7 @@ One part of one transfer and how many of it. It comes off the place the transfer
 | `transfer` | `relation` | Transfer |   | to `stockkeeping.transfer`; read-only |   |
 | `part` | `relation` | Part |   | to `stockkeeping.part`; read-only |   |
 | `quantity` | `number` | How many |   | min 1; read-only |   |
+| `asked` | `number` | First asked for |   | min 1; read-only | What was asked for, where the place had fewer to send. |
 
 ### Relations
 
@@ -694,11 +700,13 @@ Where a sent transfer's parts ended up, once for a transfer: received where it w
 | `byName` | `text` | By (name) |   | read-only |   |
 | `at` | `datetime` | When |   | read-only |   |
 | `token` | `text` | Made by call |   | read-only | The call making it: another call leaves it alone while it is new. |
+| `undoneOf` | `relation` | Undone receipt of |   | to `stockkeeping.transfer`; read-only | The transfer this received before the receipt was undone. It no longer ends it. |
 
 ### Relations
 
 - `transfer` → `stockkeeping.transfer`
 - `place` → `stockkeeping.place`
+- `undoneOf` → `stockkeeping.transfer`
 
 ### Behaviour declarations
 
@@ -733,7 +741,10 @@ Where a sent transfer's parts ended up, once for a transfer: received where it w
         ],
         "tools": [
           "receiveTransfer",
-          "cancelTransfer"
+          "cancelTransfer",
+          "receiveMine",
+          "cancelMine",
+          "undoSendMine"
         ],
         "final": true
       }
@@ -793,6 +804,136 @@ One part of one arrival and how many arrived. It is added to the arrival's place
     "through": "arrival",
     "place": "place",
     "kind": "moved_in"
+  }
+}
+```
+
+</details>
+
+## Undone receipt (`stockkeeping.unreceive`)
+
+A receipt of a transfer taken back by the one who made it, once for a receipt. Made only by the pack's tools; being undone takes what arrived off the place again.
+
+|  |  |
+| --- | --- |
+| Plural | Undone receipts |
+| Title field | `name` |
+| Listed in | no menu: reached by links and search |
+| Behaviours | [`unique`](/reference/behaviours/#unique), [`states`](/reference/behaviours/#states) |
+| Indexes | `transfer`; `place, at` |
+
+### Fields
+
+| Field | Type | Label | Required | Details | Description |
+| --- | --- | --- | --- | --- | --- |
+| `name` | `text` | Name |   | read-only |   |
+| `transfer` | `relation` | Transfer |   | to `stockkeeping.transfer`; read-only |   |
+| `arrival` | `relation` | Receipt |   | to `stockkeeping.arrival`; read-only |   |
+| `place` | `relation` | Place |   | to `stockkeeping.place`; read-only |   |
+| `state` | `select` | State |   | one of `undoing`, `undone` |   |
+| `by` | `user` | By |   | read-only |   |
+| `byName` | `text` | By (name) |   | read-only |   |
+| `at` | `datetime` | When |   | read-only |   |
+| `finished` | `boolean` | Finished |   | read-only | The transfer reads as sent again: one not finished was left by a call. |
+
+### Relations
+
+- `transfer` → `stockkeeping.transfer`
+- `arrival` → `stockkeeping.arrival`
+- `place` → `stockkeeping.place`
+
+### Behaviour declarations
+
+<details>
+<summary>The declarations as the manifest gives them</summary>
+
+```json
+{
+  "unique": [
+    {
+      "fields": [
+        "arrival"
+      ]
+    }
+  ],
+  "states": {
+    "field": "state",
+    "initial": "undoing",
+    "create": {
+      "requires": [
+        "transfer",
+        "arrival",
+        "place"
+      ]
+    },
+    "moves": [
+      {
+        "from": "undoing",
+        "to": "undone",
+        "by": [
+          "host"
+        ],
+        "tools": [
+          "undoReceiveMine"
+        ],
+        "final": true
+      }
+    ]
+  }
+}
+```
+
+</details>
+
+## Undone receipt part (`stockkeeping.unreceiveline`)
+
+One part of one undone receipt and how many had arrived. It comes off the place again when the receipt is undone.
+
+|  |  |
+| --- | --- |
+| Plural | Undone receipt parts |
+| Title field | `name` |
+| Listed in | no menu: reached by links and search |
+| Behaviours | [`unique`](/reference/behaviours/#unique), [`stockMoves`](/reference/behaviours/#stockmoves) |
+| Indexes | `unreceive`; `part` |
+
+### Fields
+
+| Field | Type | Label | Required | Details | Description |
+| --- | --- | --- | --- | --- | --- |
+| `name` | `text` | Name |   | read-only |   |
+| `unreceive` | `relation` | Undone receipt |   | to `stockkeeping.unreceive`; read-only |   |
+| `part` | `relation` | Part |   | to `stockkeeping.part`; read-only |   |
+| `quantity` | `number` | How many |   | min 1; read-only |   |
+
+### Relations
+
+- `unreceive` → `stockkeeping.unreceive`
+- `part` → `stockkeeping.part`
+
+### Behaviour declarations
+
+<details>
+<summary>The declarations as the manifest gives them</summary>
+
+```json
+{
+  "unique": [
+    {
+      "fields": [
+        "unreceive",
+        "part"
+      ]
+    }
+  ],
+  "stockMoves": {
+    "move": "remove",
+    "on": "part",
+    "quantity": "quantity",
+    "when": "undone",
+    "through": "unreceive",
+    "place": "place",
+    "kind": "moved_out"
   }
 }
 ```

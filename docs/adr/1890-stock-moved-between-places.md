@@ -82,3 +82,42 @@ not arrive.
   recording that fewer arrived than were sent (the tool takes it; the Transfers screen receives a
   transfer in full), and a count of open transfers in the menu. Until the phone screens are built the office marks a transfer sent and
   received on the Transfers screen.
+
+## Amended 2026-12-24: a minimum never holds a transfer up, a place sends what it has, and the holder's phone
+
+The owner's correction on the crew stock drawing: "The point of the warehouse is to stock the
+vans. When it drops below that means order more not don't transfer." Decision 7 is replaced, and
+the phone side that was not built is.
+
+1. **A minimum holds nothing up.** `askTransfer` and `sendTransfer` no longer refuse
+   `below_minimum` and take no `anyway`; the two screens lost their warning and tick. This holds
+   for every place, not only a warehouse: a van that falls below a minimum shows on the list of
+   stock below minimum like any other. `askTransfer` still refuses more than the place has to give
+   (`not_enough`). A transfer keeps whether its send left the place below a minimum
+   (`belowMinimum`, written as it is sent).
+2. **Below minimum means move in or order.** The list of stock below minimum says how many to
+   order on a warehouse's row ("3 to order": what it needs to reach its minimum, counting what is
+   on its way). It is a list only; ordering from a supplier is not built.
+3. **A place sends what it has.** When the place holds fewer of a part than were asked for as it
+   sends, what it has goes and the rest becomes a transfer of its own, still asked for, by the
+   same person at the same time (`restOf`). A part it has none of goes wholly to the rest. Only a
+   place with none of any part is refused (`not_enough`). The rest is made where no list shows it
+   (`ready` false) before the send and shown after, and each line keeps what was first asked for
+   (`asked`), so a send that died halfway is worked out again from the same numbers.
+4. **Whoever holds a place moves its stock on the phone.** `myTransfers` (any staff account, in
+   person) answers the transfers not ended that leave or come to a place the caller holds, without
+   what the other place holds. `sendMine`, `receiveMine` and `cancelMine` (a sent transfer, put
+   back) need `stockkeeping:use`, which an admin ticks for a crew account, and refuse a place the
+   caller does not hold.
+5. **Undo, for ten minutes, by whoever did it.** `undoSendMine` puts the parts back (the arrival
+   of the kind `returned`) and asks for the same transfer again as a new one (`again`).
+   `undoReceiveMine` takes what arrived off the place again (an `unreceive` and its lines, a
+   stock move of the kind `moved_out`), and the arrival lets go of its transfer (`undoneOf`), so
+   the transfer reads as sent and can arrive again, in full or short. It is refused when the place
+   no longer holds what arrived (`used_since`). Nothing in the ledger is changed: each undo
+   writes rows of its own.
+6. Not built: the crew asking the warehouse for parts from the phone (drawn in
+   `.kim/mockups/trade/crew-app-transfer/`), sending and receiving kept on the phone with no
+   signal, telling anyone a transfer was asked for or sent or what came short, the names of who
+   holds the other place on the phone, and Undo for a send or a receipt on the office's screen.
+

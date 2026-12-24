@@ -136,9 +136,9 @@ export const staff = {
 };
 
 const allPlaces = [
-  { id: "rec_van1", name: "Van 1", holders: ["usr_sam"] },
-  { id: "rec_van2", name: "Van 2", holders: ["usr_dale"] },
-  { id: "rec_warehouse", name: "Warehouse", holders: ["usr_pat"] },
+  { id: "rec_van1", name: "Van 1", kind: "vehicle", holders: ["usr_sam"] },
+  { id: "rec_van2", name: "Van 2", kind: "vehicle", holders: ["usr_dale"] },
+  { id: "rec_warehouse", name: "Warehouse", kind: "warehouse", holders: ["usr_pat"] },
 ];
 const part = (
   partId: string,
@@ -237,6 +237,7 @@ export const transfers: Out<"x.stockkeeping.transfers"> = {
       items: 2,
       short: 0,
       belowMinimum: false,
+      restOf: null,
       askedByName: "Jo Marsh",
       askedAt: "2026-03-02T09:02:00.000Z",
       sentByName: null,
@@ -256,6 +257,7 @@ export const transfers: Out<"x.stockkeeping.transfers"> = {
       items: 5,
       short: 0,
       belowMinimum: false,
+      restOf: null,
       askedByName: "Jo Marsh",
       askedAt: "2026-03-02T07:50:00.000Z",
       sentByName: "Pat Marsh",
@@ -280,6 +282,7 @@ export const transfers: Out<"x.stockkeeping.transfers"> = {
       items: 5,
       short: 1,
       belowMinimum: false,
+      restOf: null,
       askedByName: "Jo Marsh",
       askedAt: "2026-02-27T09:00:00.000Z",
       sentByName: "Pat Marsh",
@@ -302,6 +305,7 @@ export const transfers: Out<"x.stockkeeping.transfers"> = {
       items: 1,
       short: 0,
       belowMinimum: false,
+      restOf: null,
       askedByName: "Sam Okafor",
       askedAt: "2026-02-26T07:50:00.000Z",
       sentByName: "Dale Nguyen",
@@ -314,4 +318,10 @@ export const transfers: Out<"x.stockkeeping.transfers"> = {
     },
   ],
   truncated: false,
+};
+
+/** What leaves and comes to the van its holder has: the open transfers with Van 1 at either end. */
+export const myTransfers: Out<"x.stockkeeping.myTransfers"> = {
+  placeIds: ["rec_van1"],
+  open: transfers.open.filter((t) => t.from.id === "rec_van1" || t.to.id === "rec_van1"),
 };
