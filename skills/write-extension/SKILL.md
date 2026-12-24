@@ -938,6 +938,13 @@ is refused, and `cos ext check` lists them. See Bookings, Memberships, Forms and
   `@composable-os/sdk/messages`) and the extension's own files. No `node:*`, no other
   package, no `fetch`.
 - **Tests are required.** The first test above, then one for every tool and every automation.
+<!-- platform-repo -->
+- **A general pack also has a journey** (ADR 1910): `products/src/testing/modules/<id>.ts`, listed
+  in that folder's `index.ts`. It does a small piece of the pack's real work through operations,
+  naming no product and no word of a trade. It runs on a gym and on a trades business, and every
+  answer is read for a term left unfilled or another trade's word. Run them all with
+  `pnpm --filter @composable-os/runner test:products modules-`.
+<!-- /platform-repo -->
 
 <!-- platform-repo -->
 **When something is missing.** If the work needs something the platform, the contract or this
