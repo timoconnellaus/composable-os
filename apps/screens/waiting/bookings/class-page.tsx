@@ -86,7 +86,12 @@ export function ClassPageView({
         title={name}
         description={description}
         actions={
-          <Button className="h-9 w-9 max-md:size-11" variant="outline" size="icon" aria-label="More">
+          <Button
+            className="h-9 w-9 max-md:size-11"
+            variant="outline"
+            size="icon"
+            aria-label="More"
+          >
             <EllipsisIcon />
           </Button>
         }
