@@ -46,7 +46,7 @@ export function AppSidebar({ productName, menu, className, ...props }: AppSideba
       </div>
       <div className="flex flex-col gap-2 items-start min-h-0 flex-1 self-stretch">
         <div className="flex flex-col p-2 items-start self-stretch">
-          <div className="flex flex-col gap-1 items-start self-stretch">{menu}</div>
+          <ul className="flex flex-col gap-1 items-start self-stretch">{menu}</ul>
         </div>
       </div>
     </div>
@@ -77,7 +77,7 @@ export function AppSidebarPhone({ productName, menu, className, ...props }: AppS
       </div>
       <div className="flex flex-col gap-2 items-start min-h-0 flex-1 self-stretch">
         <div className="flex flex-col p-2 items-start self-stretch">
-          <div className="flex flex-col gap-1 items-start self-stretch">{menu}</div>
+          <ul className="flex flex-col gap-1 items-start self-stretch">{menu}</ul>
         </div>
       </div>
     </div>

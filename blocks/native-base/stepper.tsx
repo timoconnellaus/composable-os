@@ -72,7 +72,10 @@ export function Stepper({
         accessible
         accessibilityRole="adjustable"
         accessibilityLabel={label}
-        accessibilityValue={{ text: words }}
+        // The web's slider needs a number, and a phone takes a whole one: the words say it exactly.
+        // No least and most: with both, Android's screen reader may read a percentage too.
+        aria-valuenow={Math.round(value)}
+        aria-valuetext={words}
         accessibilityActions={[{ name: "increment" }, { name: "decrement" }]}
         onAccessibilityAction={(event) => {
           if (event.nativeEvent.actionName === "increment") press(1);

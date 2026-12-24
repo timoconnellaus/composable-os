@@ -1,4 +1,6 @@
-// The parts checks' preview of Native / Tab: one tab of the bar, the one shown or not.
+// The parts checks' preview of Native / Tab: one tab of the bar, the one shown or not,
+// in the list of tabs the bar gives it.
+import { View } from "react-native";
 import { TabBarTab } from "../../../blocks/native-base/tab-bar.tsx";
 
 export default function Preview({
@@ -9,10 +11,12 @@ export default function Preview({
   texts: Record<string, string>;
 }) {
   return (
-    <TabBarTab
-      label={texts.label ?? "Transfers"}
-      current={values.current === "true"}
-      onPress={() => {}}
-    />
+    <View accessibilityRole="tablist">
+      <TabBarTab
+        label={texts.label ?? "Transfers"}
+        current={values.current === "true"}
+        onPress={() => {}}
+      />
+    </View>
   );
 }

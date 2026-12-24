@@ -128,7 +128,7 @@ export function SetRow({
 }: Omit<SetRowLookProps, "tickPress" | "targetPress"> & {
   /** What the box says to a screen reader: "Set 1 done". */
   tickLabel: string;
-  /** What the target says to a screen reader, when its value and unit are not enough. */
+  /** What a press on the target does, read after its value and unit: "Change set 1". */
   targetLabel?: string;
   onTick?: () => void;
   onTarget?: () => void;
@@ -138,7 +138,7 @@ export function SetRow({
       {...look}
       targetPress={{
         accessibilityRole: "button",
-        accessibilityLabel: targetLabel,
+        accessibilityLabel: targetLabel ? `${look.value} ${look.unit}, ${targetLabel}` : undefined,
         "aria-disabled": !onTarget,
         disabled: !onTarget,
         onPress: onTarget,

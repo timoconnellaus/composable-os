@@ -4,11 +4,17 @@ import { theme } from "./theme.ts";
 
 interface StepTrackLookProps {
   steps?: ReactNode;
+  label?: string | undefined;
 }
 
-function StepTrackLook({ steps }: StepTrackLookProps) {
+function StepTrackLook({ steps, label }: StepTrackLookProps) {
   return (
-    <View style={stepTrackLookStyles.root}>
+    <View
+      {...(label
+        ? { accessible: true, accessibilityRole: "image", accessibilityLabel: label }
+        : { "aria-hidden": true })}
+      style={stepTrackLookStyles.root}
+    >
       <View style={stepTrackLookStyles.steps}>{steps}</View>
     </View>
   );
@@ -47,22 +53,20 @@ const stepLookStyles = StyleSheet.create({
   root3: { backgroundColor: theme.color.border },
 });
 
-/** One step of a track: done, the current one (a screen reader hears it selected) or planned. */
+/** One step of a track: done, the current one or planned. It is a bar with no words: its track says them. */
 export function Step({ state = "done" }: { state?: StepLookProps["state"] }) {
-  return (
-    <View aria-selected={state === "current"}>
-      <StepLook state={state} />
-    </View>
-  );
+  return <StepLook state={state} />;
 }
 
 /**
  * A ladder of steps, done, current and planned, each a Step and each the same width: a member's
- * way through a progression.
+ * way through a progression. The bars have no words, so a screen reader hears `label` ("Step 2 of
+ * 3"), and passes over a track without one: leave it out only when the screen says it beside it.
  */
-export function StepTrack({ steps }: { steps?: ReactNode }) {
+export function StepTrack({ steps, label }: { steps?: ReactNode; label?: string }) {
   return (
     <StepTrackLook
+      label={label}
       steps={Children.map(eachStep(steps), (step) => (
         <View style={stepCellStyles.cell}>{step}</View>
       ))}

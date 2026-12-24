@@ -20,19 +20,21 @@ const sorted = (object, each = (value) => value) =>
   Object.fromEntries(
     Object.keys(object)
       .sort()
-      .map((key) => [key, each(object[key])])
-      .filter(([, value]) => typeof value !== "object" || Object.keys(value).length),
+      .map((key) => [key, each(object[key])]),
   );
+const filled = (object) =>
+  Object.fromEntries(Object.entries(object).filter(([, value]) => Object.keys(value).length));
+
+/**
+ * The list as it is written: in order, and without a place that has no fault left. A check keeps its
+ * line when its last fault is fixed: --update takes a check with no line for a new one, and would
+ * write down whatever it finds.
+ */
+export const tidy = (known) =>
+  sorted(known, (places) => filled(sorted(places, (faults) => sorted(faults))));
 
 export const writeKnown = (known) =>
-  writeFileSync(
-    FILE,
-    `${JSON.stringify(
-      sorted(known, (places) => sorted(places, (faults) => sorted(faults))),
-      null,
-      2,
-    )}\n`,
-  );
+  writeFileSync(FILE, `${JSON.stringify(tidy(known), null, 2)}\n`);
 
 const sum = (faults = {}) => Object.values(faults).reduce((a, b) => a + b, 0);
 export const total = (places = {}) => Object.values(places).reduce((n, f) => n + sum(f), 0);

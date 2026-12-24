@@ -1,4 +1,4 @@
-import { ActivityIndicator, Pressable, StyleSheet, Text } from "react-native";
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
 import { useFormSubmit } from "./field.tsx";
 import { theme } from "./theme.ts";
 
@@ -49,11 +49,18 @@ export function Button({
       ]}
     >
       {busy ? (
-        <ActivityIndicator
-          color={
-            destructive ? theme.color.dangerText : quiet ? theme.color.text : theme.color.onPrimary
-          }
-        />
+        // The button says it is busy: its spinner would be read as a progress bar with no name.
+        <View aria-hidden>
+          <ActivityIndicator
+            color={
+              destructive
+                ? theme.color.dangerText
+                : quiet
+                  ? theme.color.text
+                  : theme.color.onPrimary
+            }
+          />
+        </View>
       ) : (
         <Text
           style={[

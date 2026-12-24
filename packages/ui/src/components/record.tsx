@@ -1,6 +1,6 @@
 // The page of one record: its header, tabs, sections and details, and the layout that holds them.
 import { cn } from "@composable-os/ui/lib/utils";
-import type { ComponentProps, ReactNode } from "react";
+import { type ComponentProps, createContext, type ReactNode, useContext } from "react";
 
 export interface RecordSectionProps
   extends Omit<ComponentProps<"section">, "children" | "content"> {
@@ -24,12 +24,30 @@ export interface DetailItemProps extends Omit<ComponentProps<"div">, "children">
   className?: string;
 }
 
-export function DetailItem({ label, value, className, ...props }: DetailItemProps) {
+/** Whether a DetailItem stands in a DetailList. */
+const InDetailList = createContext(false);
+
+/**
+ * A run of DetailItems, read by a screen reader as one list of terms and their values. It lays
+ * nothing out: its `className` says how its items stand.
+ */
+export function DetailList(props: ComponentProps<"dl">) {
   return (
-    <div className={cn("flex flex-col gap-0.5 items-start", className)} {...props}>
+    <InDetailList.Provider value={true}>
+      <dl {...props} />
+    </InDetailList.Provider>
+  );
+}
+
+/** A term and its value: in a DetailList, one of its entries; on its own, a list of one. */
+export function DetailItem({ label, value, className, ...props }: DetailItemProps) {
+  // A dt and a dd are read as a pair only inside a dl. Typed as the div, whose props both take.
+  const Root = (useContext(InDetailList) ? "div" : "dl") as "div";
+  return (
+    <Root className={cn("flex flex-col gap-0.5 items-start", className)} {...props}>
       <dt className="text-xs text-muted-foreground">{label}</dt>
       <dd className="self-stretch text-sm text-foreground whitespace-pre-line">{value}</dd>
-    </div>
+    </Root>
   );
 }
 

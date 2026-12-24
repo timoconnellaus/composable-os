@@ -11,6 +11,7 @@ import { Kbd } from "@composable-os/ui/components/kbd";
 import { PageLayout } from "@composable-os/ui/components/page-layout";
 import {
   DetailItem,
+  DetailList,
   RecordHeader,
   RecordSection,
   RecordTab,
@@ -238,6 +239,7 @@ export function RowsSample() {
         <DataTableRow
           key={name}
           className="self-stretch"
+          checkboxProps={{ "aria-label": `Select ${name}` }}
           cells={
             <>
               <DataTableCell
@@ -326,10 +328,10 @@ export function recordSample(phone: boolean) {
     tabs: <RecordTabsBar tabs={<RecordTabsSample phone={phone} />} />,
     main: <RecordSection className="self-stretch" label="Open jobs" />,
     side: (
-      <>
+      <DetailList className="flex flex-col gap-4 self-stretch">
         <DetailItem className="self-stretch" label="Getting in" value="Key safe by the side gate" />
         <DetailItem className="self-stretch" label="Owner" value="Harbour Strata" />
-      </>
+      </DetailList>
     ),
   };
 }

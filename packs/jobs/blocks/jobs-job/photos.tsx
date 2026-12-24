@@ -21,7 +21,7 @@ import { Button } from "../ui-button/button.tsx";
 import { EmptyState } from "../ui-empty-state/empty-state.tsx";
 import { FieldError } from "../ui-field/field.tsx";
 import { ItemSheet } from "../ui-item-sheet/item-sheet.tsx";
-import { DetailItem } from "../ui-record/record.tsx";
+import { DetailItem, DetailList } from "../ui-record/record.tsx";
 
 type JobPhoto = Answer["photos"][number];
 
@@ -227,11 +227,11 @@ export function JobPhotos({
                 Next
               </Button>
             </div>
-            <dl className="flex flex-col gap-3.5 self-stretch">
+            <DetailList className="flex flex-col gap-3.5 self-stretch">
               <DetailItem label={open.sent ? "Sent" : "Taken"} value={when(open)} />
               {open.takenByName && <DetailItem label="Taken by" value={open.takenByName} />}
               {visitWords(open) && <DetailItem label="Visit" value={visitWords(open)} />}
-            </dl>
+            </DetailList>
           </>
         )}
       </ItemSheet>

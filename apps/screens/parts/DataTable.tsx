@@ -6,6 +6,7 @@ export default function DataTablePreview({ values }: { values: Record<string, st
   return (
     <DataTable
       selectable={values.selectable !== "false"}
+      checkboxProps={{ "aria-label": "Select all rows" }}
       heads={<HeadsSample />}
       rows={<RowsSample />}
     />

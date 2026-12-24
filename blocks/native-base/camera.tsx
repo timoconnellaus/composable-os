@@ -26,7 +26,7 @@ export function Camera({
   /** The figure over the view, to line the picture up. */
   ghost?: boolean;
   /** What the shutter says to a screen reader: "Take picture". */
-  label?: string;
+  label: string;
   onShutter?: () => void;
   /** The camera's view. */
   children?: ReactNode;
