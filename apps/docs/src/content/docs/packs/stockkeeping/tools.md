@@ -900,7 +900,7 @@ Takes a transfer back. One asked for and not sent is cancelled: nothing had move
 
 ### myTransfers
 
-The transfers not ended that leave or come to a stock place you hold (your van): those asked for and not sent, and those sent and not received, newest first, each with its parts and what your own place holds of them. You send the ones that leave your place (sendMine) and receive the ones that come to it (receiveMine). A person's own read.
+The transfers not ended that leave or come to a stock place you hold (your van): those asked for and not sent, and those sent and not received, newest first, each with its parts and what your own place holds of them. You send the ones that leave your place (sendMine) and receive the ones that come to it (receiveMine); askMine asks the warehouse for parts. A person's own read.
 
 |  |  |
 | --- | --- |
@@ -948,6 +948,7 @@ No fields.
 | `open[].lines[].arrived` | number or null | yes |   | How many arrived, once it has ended |
 | `open[].lines[].atFrom` | number or null | yes |   | What the place it leaves holds now; open ones only |
 | `open[].lines[].atTo` | number or null | yes |   | What the place it goes to holds now; open ones only |
+| `askedByMe` | array of string | yes |   | Those of them you asked a warehouse for yourself: cancelAskMine takes one not sent back |
 
 ### sendMine
 
@@ -1163,6 +1164,147 @@ Undoes a receipt you made, within 10 minutes of it: what arrived comes off your 
 ### cancelMine
 
 Cancels a transfer already sent from a stock place you hold, before it is received: every part is added back to that place, one ledger row for each. Only when the parts really are back there. Refused for a place you do not hold, for a transfer not sent yet (`not_sent`: the office cancels those), and for one already received (`already_received`). Cancelled again, nothing changes. A person's own act.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff` |
+| Permission | `stockkeeping:use` |
+| Who may call it | a person only (`humanOnly`) |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `transferId` | string | yes | min length 1, max length 64 |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string | yes |   |   |
+| `from` | object | yes |   |   |
+| `from.id` | string | yes |   |   |
+| `from.name` | string or null | yes |   |   |
+| `to` | object | yes |   |   |
+| `to.id` | string | yes |   |   |
+| `to.name` | string or null | yes |   |   |
+| `state` | `"asked"`, `"sent"`, `"received"`, `"returned"`, `"cancelled"` | yes |   | asked: nothing has moved. sent: off the place it left, on its way. received: added where it went. returned: cancelled after it was sent, and put back where it came from. cancelled: cancelled before it was sent |
+| `parts` | number | yes |   |   |
+| `items` | number | yes |   |   |
+| `short` | number | yes |   | Items sent that did not arrive |
+| `belowMinimum` | boolean | yes |   | Sending it left the place it came from below a part's minimum: one to order |
+| `restOf` | string or null | yes |   | The transfer this is the rest of: that one was sent with fewer than asked for |
+| `askedByName` | string or null | yes |   |   |
+| `askedAt` | string or null | yes |   |   |
+| `sentByName` | string or null | yes |   |   |
+| `sentAt` | string or null | yes |   |   |
+| `endedByName` | string or null | yes |   | Who received it, put it back or cancelled it |
+| `endedAt` | string or null | yes |   |   |
+| `sendBy` | array of string | yes |   | The staff accounts that hold the place it leaves |
+| `receiveBy` | array of string | yes |   | The staff accounts that hold the place it goes to |
+| `lines` | array of object | yes |   |   |
+| `lines[].partId` | string | yes |   |   |
+| `lines[].name` | string or null | yes |   |   |
+| `lines[].unit` | string or null | yes |   |   |
+| `lines[].quantity` | number | yes |   | How many were asked for |
+| `lines[].arrived` | number or null | yes |   | How many arrived, once it has ended |
+| `lines[].atFrom` | number or null | yes |   | What the place it leaves holds now; open ones only |
+| `lines[].atTo` | number or null | yes |   | What the place it goes to holds now; open ones only |
+
+### partsToAsk
+
+The parts a stock place you hold (your van) can ask the warehouse for: each part by name, with how many your place holds, how many the warehouse holds, and how many are already asked for from the warehouse to your place and not sent. With search, the parts whose name contains it; without, the first 200 by name. `from` is null when there is no warehouse to ask. Refused for a place you do not hold. A person's own read.
+
+|  |  |
+| --- | --- |
+| Risk | `read` |
+| Audiences | `staff` |
+| Who may call it | a person only (`humanOnly`) |
+| Staff | every staff account (`anyStaff`) |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `placeId` | string | yes | min length 1, max length 64 | The place you hold that the parts are for |
+| `fromId` | string |   | min length 1, max length 64 | The warehouse to ask; left out, the first in use by name |
+| `search` | string |   | min length 2, max length 80 | Part of a part's name |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `from` | object or null | yes |   | The warehouse that is asked |
+| `from.id` | string | yes |   |   |
+| `from.name` | string or null | yes |   |   |
+| `parts` | array of object | yes |   |   |
+| `parts[].id` | string | yes |   |   |
+| `parts[].name` | string or null | yes |   |   |
+| `parts[].unit` | string or null | yes |   |   |
+| `parts[].onHand` | number | yes |   | What your place holds |
+| `parts[].atFrom` | number | yes |   | What the warehouse holds |
+| `parts[].asked` | number | yes |   | Asked for from the warehouse to your place, not sent yet |
+
+### askMine
+
+Asks the warehouse for parts for a stock place you hold (your van). Moves no stock: the warehouse sends them and you receive them (receiveMine). It is never refused for what the warehouse holds: with fewer than asked it sends what it has and the rest stays to send, and the part shows for the office as one to order. Refused for a place you do not hold and for a place that is not a warehouse (`not_a_warehouse`). Safe to send twice (requestId). cancelAskMine takes it back until it is sent. A person's own act.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff` |
+| Permission | `stockkeeping:use` |
+| Who may call it | a person only (`humanOnly`) |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `toId` | string | yes | min length 1, max length 64 | The place you hold that the parts are for |
+| `fromId` | string |   | min length 1, max length 64 | The warehouse to ask; left out, the one partsToAsk names |
+| `lines` | array of object | yes | at least 1, at most 50 | Each part once |
+| `lines[].partId` | string | yes | min length 1, max length 64 |   |
+| `lines[].quantity` | integer | yes | ≥ 1, ≤ 100000 | Whole units, one or more |
+| `requestId` | string | yes | min length 8, max length 64 | A key made once where it was pressed: sent again, nothing changes |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string | yes |   |   |
+| `from` | object | yes |   |   |
+| `from.id` | string | yes |   |   |
+| `from.name` | string or null | yes |   |   |
+| `to` | object | yes |   |   |
+| `to.id` | string | yes |   |   |
+| `to.name` | string or null | yes |   |   |
+| `state` | `"asked"`, `"sent"`, `"received"`, `"returned"`, `"cancelled"` | yes |   | asked: nothing has moved. sent: off the place it left, on its way. received: added where it went. returned: cancelled after it was sent, and put back where it came from. cancelled: cancelled before it was sent |
+| `parts` | number | yes |   |   |
+| `items` | number | yes |   |   |
+| `short` | number | yes |   | Items sent that did not arrive |
+| `belowMinimum` | boolean | yes |   | Sending it left the place it came from below a part's minimum: one to order |
+| `restOf` | string or null | yes |   | The transfer this is the rest of: that one was sent with fewer than asked for |
+| `askedByName` | string or null | yes |   |   |
+| `askedAt` | string or null | yes |   |   |
+| `sentByName` | string or null | yes |   |   |
+| `sentAt` | string or null | yes |   |   |
+| `endedByName` | string or null | yes |   | Who received it, put it back or cancelled it |
+| `endedAt` | string or null | yes |   |   |
+| `sendBy` | array of string | yes |   | The staff accounts that hold the place it leaves |
+| `receiveBy` | array of string | yes |   | The staff accounts that hold the place it goes to |
+| `lines` | array of object | yes |   |   |
+| `lines[].partId` | string | yes |   |   |
+| `lines[].name` | string or null | yes |   |   |
+| `lines[].unit` | string or null | yes |   |   |
+| `lines[].quantity` | number | yes |   | How many were asked for |
+| `lines[].arrived` | number or null | yes |   | How many arrived, once it has ended |
+| `lines[].atFrom` | number or null | yes |   | What the place it leaves holds now; open ones only |
+| `lines[].atTo` | number or null | yes |   | What the place it goes to holds now; open ones only |
+
+### cancelAskMine
+
+Cancels a transfer you asked for yourself, before it is sent: nothing had moved. Refused for a transfer someone else asked for, and for one already sent (`already_sent`). Cancelled again, nothing changes. A person's own act.
 
 |  |  |
 | --- | --- |

@@ -2131,7 +2131,8 @@ the place they leave; receiving adds what arrived where they were going. Cancell
 sent, nothing had moved; cancelled after, its parts are put back where they came from, on purpose.
 A place with fewer than were asked for sends what it has, and **the rest** stays asked for as a
 transfer of its own. Whoever holds a place sends what leaves it and receives what comes to it, on
-the phone, and can undo either for ten minutes.
+the phone, and can undo either for ten minutes. Whoever holds a van asks the warehouse for parts
+from the phone, whatever the warehouse holds, and cancels their own request until it is sent.
 
 ### Minimum
 

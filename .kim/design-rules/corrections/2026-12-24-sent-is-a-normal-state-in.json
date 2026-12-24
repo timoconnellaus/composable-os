@@ -1,0 +1,8 @@
+{
+  "given": "2026-12-24 20:54",
+  "product": "every",
+  "wrong": "A message just sent was shown in a warning colour because nobody had opened it yet.",
+  "lesson": "Sent is a normal state, in a neutral colour. It becomes a warning, such as Not opened, only when the date it is for is close enough that somebody should act.",
+  "status": "open",
+  "where": "Drawn on a day's list of visits."
+}

@@ -775,6 +775,60 @@ describe("a transfer between places (ADR 1890)", () => {
     expect(await at(hose, van)).toBe(1);
   }, 90_000);
 
+  it("is asked for from the phone by whoever holds the van, and cancelled by them until it is sent", async () => {
+    const { warehouse, van, hose, trap } = await stocked();
+    await create("stockkeeping.holder", { place: van, staff: tradie.id, name: tradie.name });
+    await run(
+      "user.setPermissions",
+      { id: tradie.id, permissions: ["stockkeeping:use"] },
+      staff(admin),
+    );
+    const askMine = (partId: string, quantity: number, toId = van) =>
+      tool<Transfer>(
+        "askMine",
+        { toId, fromId: warehouse, lines: [{ partId, quantity }], requestId: unique("mine-") },
+        tradie,
+      );
+    // A place they do not hold is refused.
+    expect((await refusal(askMine(hose, 1, warehouse))).inner).toBe("forbidden");
+
+    // The warehouse has none of the trap: the request still goes through.
+    const none = await askMine(trap, 3);
+    expect(none).toMatchObject({ state: "asked", items: 3 });
+    const made = await askMine(hose, 4);
+    type ToAsk = { parts: { id: string; onHand: number; atFrom: number; asked: number }[] };
+    const list = await tool<ToAsk>(
+      "partsToAsk",
+      { placeId: van, fromId: warehouse, search: "Flexi hose" },
+      tradie,
+    );
+    expect(list.parts.find((p) => p.id === hose)).toMatchObject({
+      onHand: 6,
+      atFrom: 10,
+      asked: 4,
+    });
+    const mine = await tool<{ askedByMe: string[] }>("myTransfers", {}, tradie);
+    expect(mine.askedByMe).toEqual(expect.arrayContaining([none.id, made.id]));
+
+    // Their own request is cancelled; the office's is not theirs to cancel.
+    const office = await ask({
+      fromId: warehouse,
+      toId: van,
+      lines: [{ partId: hose, quantity: 1 }],
+    });
+    expect((await refusal(tool("cancelAskMine", { transferId: office.id }, tradie))).inner).toBe(
+      "forbidden",
+    );
+    expect((await tool<Transfer>("cancelAskMine", { transferId: none.id }, tradie)).state).toBe(
+      "cancelled",
+    );
+    // Sent by the warehouse, it is too late.
+    await tool("sendTransfer", { transferId: made.id });
+    const late = await refusal(tool("cancelAskMine", { transferId: made.id }, tradie));
+    expect(late.details).toMatchObject({ rule: "already_sent" });
+    expect([await at(hose, warehouse), await at(hose, van)]).toEqual([6, 6]);
+  }, 90_000);
+
   it("is never sent or received by a record write, and an assistant's send waits", async () => {
     const { warehouse, van, hose } = await stocked();
     const asked = await ask({
