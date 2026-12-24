@@ -472,9 +472,11 @@ build step changes its own line here (CONTRIBUTING.md, Working in parallel).
   `places.mine`'s `glossary` and the app's `useGlossary`, the assistant told the product's words, a
   manifest refused a reference to no term, and a client's own product carrying its own glossary
   (`cos product copy`, `cos deploy`); no migration. It builds stage 86 step 1's glossary and
-  formatter, which that step no longer needs to. Left: the general packs' labels and messages moved
-  to terms (point 1), pack by pack and checked against the Gym's screens; the packs' message
-  files on `messagesIn`; the lint on descriptions (point 3)
+  formatter, which that step no longer needs to. Built on `timoconnellaus/reuse-first-four`
+  (ADR 1400 as amended 2026-12-25): the general packs' labels, messages, notices and seeds, their
+  blocks and the staff app moved to terms (point 1), compared with the Gym's words line by line;
+  `setGlossary`, `say` and `packWords`; and the lint (point 3), whose list of old words left is the
+  platform's own descriptions
 
 - **Step 11** — not built — needs: step 3, step 4, step 14 — The site, docs and skills
 

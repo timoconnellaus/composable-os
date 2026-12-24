@@ -27,6 +27,7 @@ import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from ".
 import { notifyStatements } from "../notifications/send.ts";
 import { defineOperation, type HandlerContext } from "../operation.ts";
 import { roleHasPermission } from "../principals.ts";
+import { inProductWords } from "../product.ts";
 import { jsonList } from "../records/common.ts";
 import { revokeFeed } from "../staffing/feed.ts";
 import { leaveRoster } from "../staffing/leaving.ts";
@@ -323,7 +324,7 @@ export const automationUnbindConnection = defineOperation({
       {
         to: [{ role: "admin" }],
         type: "automation.paused",
-        title: `“${row.label}” is waiting for a connection`,
+        title: `“${inProductWords(row.label)}” is waiting for a connection`,
         body: `${reason}. Bind another connection on the automation page.`,
         link: { kind: "automation", automationId: row.id },
         dedupeKey: `unbound:${row.id}:${input.slot}:${ctx.now}`,

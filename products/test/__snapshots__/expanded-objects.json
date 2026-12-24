@@ -38,7 +38,7 @@
         "type": "text"
       },
       "opensDays": {
-        "description": "Members may book this many days before a class, at the same time of day. Empty: the organisation's setting.",
+        "description": "{Term:customers} may book this many days before a class, at the same time of day. Empty: the organisation's setting.",
         "label": "Booking opens (days before)",
         "max": 365,
         "min": 0,
@@ -47,7 +47,7 @@
         "type": "number"
       },
       "closesMinutes": {
-        "description": "Members may book until this many minutes before a class starts (0: until it starts). Empty: the organisation's setting.",
+        "description": "{Term:customers} may book until this many minutes before a class starts (0: until it starts). Empty: the organisation's setting.",
         "label": "Booking closes (minutes before)",
         "max": 10080,
         "min": 0,
@@ -74,7 +74,7 @@
         "type": "number"
       },
       "reminderMinutes": {
-        "description": "When members booked into a class are emailed a reminder, at most two days before. Empty: the organisation's setting.",
+        "description": "When {term:customers} booked into a class are emailed a reminder, at most two days before. Empty: the organisation's setting.",
         "label": "Reminder (minutes before)",
         "max": 2880,
         "min": 0,
@@ -92,13 +92,13 @@
         "type": "number"
       },
       "staffOnly": {
-        "description": "Members cannot book its classes themselves; staff book them in.",
+        "description": "{Term:customers} cannot book its classes themselves; staff book them in.",
         "label": "Booked by staff only",
         "personApproves": true,
         "type": "boolean"
       },
       "rosterBeforeMinutes": {
-        "description": "Minutes before each class counted in its coach's pay hours (set-up). Empty: none. They never stop a coach taking the class before.",
+        "description": "Minutes before each class counted in its {term:staffmember}'s pay hours (set-up). Empty: none. They never stop a {term:staffmember} taking the class before.",
         "label": "Set-up minutes (pay)",
         "max": 240,
         "min": 0,
@@ -107,7 +107,7 @@
         "type": "number"
       },
       "rosterAfterMinutes": {
-        "description": "Minutes after each class counted in its coach's pay hours (pack-down). Empty: none. They never stop a coach taking the class after.",
+        "description": "Minutes after each class counted in its {term:staffmember}'s pay hours (pack-down). Empty: none. They never stop a {term:staffmember} taking the class after.",
         "label": "Pack-down minutes (pay)",
         "max": 240,
         "min": 0,
@@ -377,7 +377,7 @@
         "name",
         "user"
       ],
-      "label": "New coach"
+      "label": "New {term:staffmember}"
     },
     "description": "Who teaches classes. Name, photo and bio are shown on the timetable.",
     "fields": {
@@ -395,7 +395,7 @@
         "type": "longText"
       },
       "user": {
-        "description": "Their staff account, if they have one (a visiting coach may not).",
+        "description": "Their staff account, if they have one (a visiting {term:staffmember} may not).",
         "label": "Staff account",
         "type": "user"
       },
@@ -406,12 +406,12 @@
       }
     },
     "icon": "user-round",
-    "label": "Coach",
+    "label": "{Term:staffmember}",
     "navigation": "settings",
     "place": {
       "key": "bookings"
     },
-    "plural": "Coaches",
+    "plural": "{Term:staffmembers}",
     "public": {
       "read": [
         "name",
@@ -517,7 +517,7 @@
         "type": "relation"
       },
       "staffMember": {
-        "label": "Coach",
+        "label": "{Term:staffmember}",
         "personApproves": true,
         "renamedFrom": "coach",
         "to": "bookings.staffmember",
@@ -694,7 +694,7 @@
         "series"
       ]
     },
-    "description": "One dated class: made by a series, or a one-off. Members book its places; its record page is its list.",
+    "description": "One dated class: made by a series, or a one-off. {Term:customers} book its places; its record page is its list.",
     "fields": {
       "title": {
         "label": "Title",
@@ -734,7 +734,7 @@
         "type": "relation"
       },
       "staffMember": {
-        "label": "Coach",
+        "label": "{Term:staffmember}",
         "personApproves": true,
         "renamedFrom": "coach",
         "to": "bookings.staffmember",
@@ -748,7 +748,7 @@
         "type": "number"
       },
       "notes": {
-        "label": "Notes for members",
+        "label": "Notes for {term:customers}",
         "type": "longText"
       },
       "state": {
@@ -771,7 +771,7 @@
         "type": "select"
       },
       "changed": {
-        "description": "Moved, or its state changed, by hand: its series no longer changes it. A field changed by hand alone (another coach that day) stays this class's own, and later changes to its series still reach the rest.",
+        "description": "Moved, or its state changed, by hand: its series no longer changes it. A field changed by hand alone (another {term:staffmember} that day) stays this class's own, and later changes to its series still reach the rest.",
         "label": "Changed from its series",
         "readOnly": true,
         "type": "boolean"
@@ -784,7 +784,7 @@
       },
       "closed": {
         "expression": "coalesce(state, \"scheduled\") != \"scheduled\"",
-        "label": "Closed to members",
+        "label": "Closed to {term:customers}",
         "type": "formula"
       }
     },
@@ -918,14 +918,14 @@
         "fromDate",
         "untilDate"
       ],
-      "help": "Days the gym is shut: no class is held or booked on them.",
+      "help": "Days the {term:business} is shut: no class is held or booked on them.",
       "label": "New closure"
     },
     "calendar": {
       "date": "fromDate",
       "end": "untilDate"
     },
-    "description": "Dates the gym is closed (holidays): no classes are made on them, and classes already made are cancelled (a person confirms when any have bookings).",
+    "description": "Dates the {term:business} is closed (holidays): no classes are made on them, and classes already made are cancelled (a person confirms when any have bookings).",
     "fields": {
       "name": {
         "label": "Reason",
@@ -1123,7 +1123,7 @@
             "value": "no_show"
           },
           {
-            "label": "Cancelled by the gym",
+            "label": "Cancelled by the {term:business}",
             "value": "cancelled_by_us"
           },
           {
@@ -1189,14 +1189,14 @@
         "type": "text"
       },
       "bookedBy": {
-        "description": "The staff account that booked it. Empty when the member booked.",
+        "description": "The staff account that booked it. Empty when the {term:customer} booked.",
         "label": "Booked by",
         "readOnly": true,
         "type": "user"
       },
       "madeBy": {
-        "description": "The member who made it, set by the host: the person themselves, or the parent or guardian who booked for them. Empty when staff booked. Nobody edits it.",
-        "label": "Booked by (member)",
+        "description": "The {term:customer} who made it, set by the host: the person themselves, or the parent or guardian who booked for them. Empty when staff booked. Nobody edits it.",
+        "label": "Booked by ({term:customer})",
         "readOnly": true,
         "to": "person",
         "type": "relation"
@@ -1213,7 +1213,7 @@
         "type": "longText"
       },
       "markedAt": {
-        "description": "When a coach ticked them as come, or marked them as not come.",
+        "description": "When a {term:staffmember} ticked them as come, or marked them as not come.",
         "label": "Attendance marked",
         "readOnly": true,
         "type": "datetime"
@@ -1600,7 +1600,7 @@
         "type": "number"
       },
       "bufferBefore": {
-        "description": "Minutes kept free before each session, for the coach and the room.",
+        "description": "Minutes kept free before each session, for the {term:staffmember} and the room.",
         "label": "Buffer before (minutes)",
         "max": 240,
         "min": 0,
@@ -1608,7 +1608,7 @@
         "type": "number"
       },
       "bufferAfter": {
-        "description": "Minutes kept free after each session, for the coach and the room.",
+        "description": "Minutes kept free after each session, for the {term:staffmember} and the room.",
         "label": "Buffer after (minutes)",
         "max": 240,
         "min": 0,
@@ -1668,11 +1668,11 @@
         "label": "Who books it",
         "options": [
           {
-            "label": "Members and visitors",
+            "label": "{Term:customers} and visitors",
             "value": "members_visitors"
           },
           {
-            "label": "Members only",
+            "label": "{Term:customers} only",
             "value": "members"
           },
           {
@@ -1803,7 +1803,7 @@
         "paidOtherwise",
         "note"
       ],
-      "help": "One session with a coach for a client. It uses a session of a pass or membership they hold, unless they paid at the desk.",
+      "help": "One session with a {term:staffmember} for a client. It uses a session of a pass or membership they hold, unless they paid at the desk.",
       "label": "Book an appointment",
       "tool": {
         "input": {
@@ -1823,7 +1823,7 @@
       "date": "startsAt",
       "end": "endsAt"
     },
-    "description": "One booked one-to-one session: a client, a coach, a service, a start and an end, and the room it takes.",
+    "description": "One booked one-to-one session: a client, a {term:staffmember}, a service, a start and an end, and the room it takes.",
     "fields": {
       "title": {
         "label": "Title",
@@ -1841,7 +1841,7 @@
         "type": "relation"
       },
       "staffMember": {
-        "label": "Coach",
+        "label": "{Term:staffmember}",
         "renamedFrom": "coach",
         "to": "bookings.staffmember",
         "type": "relation"
@@ -2637,16 +2637,16 @@
         "type": "number"
       },
       "coachName": {
-        "label": "Coach",
+        "label": "{Term:staffmember}",
         "type": "text"
       },
       "coachAbout": {
-        "label": "About the coach",
+        "label": "About the {term:staffmember}",
         "type": "text"
       },
       "showReviews": {
-        "description": "On: the reviews members have written show on its page.",
-        "label": "Show members' reviews",
+        "description": "On: the reviews {term:customers} have written show on its page.",
+        "label": "Show {term:customers}' reviews",
         "type": "boolean"
       },
       "price": {
@@ -3739,7 +3739,7 @@
         "words"
       ]
     },
-    "description": "What a member who has a course says of it: stars and a few words, under their first name. Shown on the course's page once someone at the business publishes it.",
+    "description": "What a {term:customer} who has a course says of it: stars and a few words, under their first name. Shown on the course's page once someone at the business publishes it.",
     "fields": {
       "by": {
         "description": "The first name it is shown under.",
@@ -3752,7 +3752,7 @@
         "type": "relation"
       },
       "holder": {
-        "label": "Member",
+        "label": "{Term:customer}",
         "to": "person",
         "type": "relation"
       },
@@ -4622,8 +4622,8 @@
       },
       "listForMembers": {
         "default": "not_listed",
-        "description": "Whether members may see it in the out-of-order list and report a fault on it. Not listed until someone chooses; after the item is added only a manager changes it (setListed); retiring an item unlists it.",
-        "label": "Listed for members",
+        "description": "Whether {term:customers} may see it in the out-of-order list and report a fault on it. Not listed until someone chooses; after the item is added only a manager changes it (setListed); retiring an item unlists it.",
+        "label": "Listed for {term:customers}",
         "lockedIn": [
           "in_service",
           "out_of_service",
@@ -4802,7 +4802,7 @@
       ],
       "write": []
     },
-    "description": "A report that something is wrong with an item: what is wrong and how bad. Reported by staff or a signed-in member, then acknowledged and closed as fixed, not a fault or a duplicate by a manager.",
+    "description": "A report that something is wrong with an item: what is wrong and how bad. Reported by staff or a signed-in {term:customer}, then acknowledged and closed as fixed, not a fault or a duplicate by a manager.",
     "fields": {
       "title": {
         "label": "Title",
@@ -4860,8 +4860,8 @@
         "type": "text"
       },
       "reporter": {
-        "description": "The signed-in member who reported it, set by the host.",
-        "label": "Reported by member",
+        "description": "The signed-in {term:customer} who reported it, set by the host.",
+        "label": "Reported by {term:customer}",
         "readOnly": true,
         "to": "person",
         "type": "relation"
@@ -9872,7 +9872,7 @@
         "type": "user"
       },
       "mustRead": {
-        "description": "Who is asked to confirm it: everyone, or some staff roles, pack roles (a coach, a cleaner) and granted permissions (the front desk). Every staff account may read it either way. Changing it counts at once.",
+        "description": "Who is asked to confirm it: everyone, or some staff roles, pack roles (a manager, a cleaner) and granted permissions (the front desk). Every staff account may read it either way. Changing it counts at once.",
         "label": "Must read",
         "schema": {
           "root": {
@@ -10794,13 +10794,13 @@
         "type": "text"
       },
       "person": {
-        "label": "Member",
+        "label": "{Term:customer}",
         "readOnly": true,
         "to": "person",
         "type": "relation"
       },
       "payer": {
-        "description": "Who pays: the member, or someone paying for them (a parent).",
+        "description": "Who pays: the {term:customer}, or someone paying for them (a parent).",
         "label": "Paid by",
         "readOnly": true,
         "to": "person",
@@ -11404,7 +11404,7 @@
       ],
       "write": []
     },
-    "description": "A member's pass: granted by a paid order (or given by staff), with its classes and its expiry. Voided when its order is refunded in full; classes already taken stay taken.",
+    "description": "A {term:customer}'s pass: granted by a paid order (or given by staff), with its classes and its expiry. Voided when its order is refunded in full; classes already taken stay taken.",
     "fields": {
       "title": {
         "label": "Pass",
@@ -11412,7 +11412,7 @@
         "type": "text"
       },
       "person": {
-        "label": "Member",
+        "label": "{Term:customer}",
         "readOnly": true,
         "to": "person",
         "type": "relation"
@@ -18615,7 +18615,7 @@
       },
       "whereSold": {
         "default": "both",
-        "description": "Online (posted or collected), in person (bought at the gym with Take it now), or both. A fridge drink is in person only.",
+        "description": "Online (posted or collected), in person (bought at the {term:business} with Take it now), or both. A fridge drink is in person only.",
         "label": "Where sold",
         "options": [
           {
@@ -18918,7 +18918,7 @@
       ],
       "label": "New delivery option"
     },
-    "description": "A way an order's goods reach the buyer: posted, collected, or taken now at the gym. Its price is the host's postage; a paid post or collect order gets a shipment to pack.",
+    "description": "A way an order's goods reach the buyer: posted, collected, or taken now at the {term:business}. Its price is the host's postage; a paid post or collect order gets a shipment to pack.",
     "fields": {
       "name": {
         "label": "Name",
@@ -19001,7 +19001,7 @@
         "active": true,
         "collectAt": "The front desk",
         "kind": "collect",
-        "name": "Collect at the gym",
+        "name": "Collect at the {term:business}",
         "price": 0
       },
       "here": {
@@ -19368,7 +19368,7 @@
       ],
       "label": "New place holder"
     },
-    "description": "A staff account that holds a place (a tradie and their van): they read its stock and count it in a stocktake. A place has any number.",
+    "description": "A staff account that holds a place (a {term:staffmember} and their van): they read its stock and count it in a stocktake. A place has any number.",
     "fields": {
       "name": {
         "label": "Name",

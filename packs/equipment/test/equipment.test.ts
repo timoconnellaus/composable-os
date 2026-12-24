@@ -750,7 +750,7 @@ describe("memberReport (automation)", () => {
       record: { object: FAULT, id: "flt_1" },
     });
     expect(run.notifications).toHaveLength(1);
-    expect(run.notifications[0]?.title).toMatch(/A member reported a fault/);
+    expect(run.notifications[0]?.title).toMatch(/A customer reported a fault/);
   });
 
   it("does not run for a staff member's report", async () => {

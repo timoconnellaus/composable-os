@@ -495,6 +495,22 @@ describe("a bespoke product's menu", () => {
     );
   });
 
+  it("tells a product.ts with no glossary what its screens say, and writes the words it gives", async () => {
+    await publish("1.0.0");
+    const dir = await created();
+    const client = () => read(dir, "apps/web/src/client/customer.ts");
+    const plain = await cos("client", "generate");
+    expect(plain.code, plain.output).toBe(0);
+    expect(plain.output).toContain("product.ts gives no glossary");
+    expect(client()).not.toContain("setGlossary(");
+    expect((await cos("product", "copy", "gym")).code).toBe(0);
+    const own = await cos("client", "generate");
+    expect(own.code, own.output).toBe(0);
+    expect(own.output).not.toContain("gives no glossary");
+    expect(client()).toContain("setGlossary({");
+    expect(client()).toContain('"one":"member"');
+  });
+
   it("refuses a product the platform does not ship, and a product.ts with a menu already", async () => {
     await publish("1.0.0");
     const dir = await created();

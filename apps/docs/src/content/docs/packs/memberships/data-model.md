@@ -172,8 +172,8 @@ A member's membership: granted by the host when their subscription to a plan sta
 | Field | Type | Label | Required | Details | Description |
 | --- | --- | --- | --- | --- | --- |
 | `title` | `text` | Plan |   | read-only |   |
-| `person` | `relation` | Member |   | to `person`; read-only |   |
-| `payer` | `relation` | Paid by |   | to `person`; read-only | Who pays: the member, or someone paying for them (a parent). |
+| `person` | `relation` | {Term:customer} |   | to `person`; read-only |   |
+| `payer` | `relation` | Paid by |   | to `person`; read-only | Who pays: the {term:customer}, or someone paying for them (a parent). |
 | `plan` | `relation` | Plan |   | to `memberships.plan`; read-only |   |
 | `subscription` | `text` | Subscription |   | read-only |   |
 | `uses` | `number` | Classes per period |   | read-only |   |
@@ -504,7 +504,7 @@ A pass bought once: a class pack of N that expires, a drop-in (a pass of one), o
 
 ## Pass (`memberships.pass`)
 
-A member's pass: granted by a paid order (or given by staff), with its classes and its expiry. Voided when its order is refunded in full; classes already taken stay taken.
+A {term:customer}'s pass: granted by a paid order (or given by staff), with its classes and its expiry. Voided when its order is refunded in full; classes already taken stay taken.
 
 |  |  |
 | --- | --- |
@@ -520,7 +520,7 @@ A member's pass: granted by a paid order (or given by staff), with its classes a
 | Field | Type | Label | Required | Details | Description |
 | --- | --- | --- | --- | --- | --- |
 | `title` | `text` | Pass |   | read-only |   |
-| `person` | `relation` | Member |   | to `person`; read-only |   |
+| `person` | `relation` | {Term:customer} |   | to `person`; read-only |   |
 | `passtype` | `relation` | Pass type |   | to `memberships.passtype`; read-only |   |
 | `order` | `text` | Order |   | read-only |   |
 | `uses` | `number` | Classes |   | read-only |   |

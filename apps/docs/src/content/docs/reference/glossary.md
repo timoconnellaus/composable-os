@@ -2060,8 +2060,10 @@ neutral word: `business`, `customer`, `staffmember`, `class`, `session`, `pass` 
 word out. A product's **glossary** (`Product.glossary`) gives its own words for the terms it says
 differently, for one and for other: the Gym says "member", "coach" and "gym". The host fills a
 reference when it reads a label for the product the request runs under (`currentGlossary`); what
-is stored keeps the reference, so nothing of the words is kept per client. `places.mine` gives the
-app the words in force, and the assistant is told them. A product gives words and never a new
+is stored keeps the reference, so nothing of the words is kept per client. What extension code writes
+(a notice, an email, a seed's record) is filled as it is written. A page or an app is told the words
+once (`setGlossary`), and the assistant is told them. `pnpm lint` refuses a trade's own word in a
+shared module (`scripts/check-industry-words.mjs`). A product gives words and never a new
 term. A business that needs other words has its own product (**bespoke**), with a glossary of its
 own.
 _Avoid_: label override, translation (another language is another message file), dictionary

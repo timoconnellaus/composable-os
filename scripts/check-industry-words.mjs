@@ -111,6 +111,39 @@ export function industryWords(file, source, allowed = []) {
 }
 
 /**
+ * Words read as a file loads: a call of `t` or `say` outside any function. The app is told the
+ * product's words (`setGlossary`) after its files load, so such a word stays the platform's. Read
+ * it as it is drawn: in the component, a function or a getter.
+ */
+export function wordsReadAtLoad(file, source) {
+  if (!/\b(?:t|say)\(/.test(source)) return [];
+  const kind = file.endsWith("x") ? ts.ScriptKind.TSX : ts.ScriptKind.TS;
+  const tree = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true, kind);
+  const names = new Set();
+  for (const statement of tree.statements) {
+    if (!ts.isImportDeclaration(statement)) continue;
+    const named = statement.importClause?.namedBindings;
+    if (!named || !ts.isNamedImports(named)) continue;
+    for (const e of named.elements)
+      if (/^(?:t|say)$/.test((e.propertyName ?? e.name).text)) names.add(e.name.text);
+  }
+  if (!names.size) return [];
+  const lines = [];
+  const visit = (node) => {
+    if (ts.isFunctionLike(node)) return;
+    if (
+      ts.isCallExpression(node) &&
+      ts.isIdentifier(node.expression) &&
+      names.has(node.expression.text)
+    )
+      lines.push(tree.getLineAndCharacterOfPosition(node.getStart()).line + 1);
+    ts.forEachChild(node, visit);
+  };
+  visit(tree);
+  return lines;
+}
+
+/**
  * What the check says of the counts found and the counts still allowed, by file.
  * @returns {string[]} problems; empty when every file has exactly what the list says it has left
  */
@@ -128,6 +161,21 @@ export function checkCounts(found, left) {
       problems.push(
         `${file} has ${here.length} left where scripts/industry-words-left.json says ${allowed}: bring the list down with it (node scripts/check-industry-words.mjs --write)`,
       );
+    }
+  }
+  return problems;
+}
+
+/** Every file under the shared folders that reads a word as it loads, as problems. */
+export function scanLoads(root) {
+  const problems = [];
+  for (const dir of SHARED) {
+    for (const path of files(join(root, dir))) {
+      const file = relative(root, path);
+      for (const line of wordsReadAtLoad(file, readFileSync(path, "utf8")))
+        problems.push(
+          `${file}:${line} reads a word as the file loads, before the app is told the product's words. Read it as it is drawn: in the component, a function or a getter (ADR 1400).`,
+        );
     }
   }
   return problems;
@@ -178,7 +226,7 @@ function main() {
     Object.assign(left, next);
     for (const file of Object.keys(left)) if (!(file in next)) delete left[file];
   }
-  const problems = checkCounts(found, left);
+  const problems = [...checkCounts(found, left), ...scanLoads(root)];
   if (problems.length) {
     for (const problem of problems) console.error(problem);
     process.exit(1);

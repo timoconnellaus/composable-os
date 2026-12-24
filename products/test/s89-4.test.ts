@@ -8,6 +8,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import * as sdk from "@composable-os/sdk";
 import { describe, expect, it } from "vitest";
+import { gym } from "../gym/product.ts";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "../..");
 const THREE = ["scheduled", "done", "cancelled"];
@@ -1028,8 +1029,15 @@ const BEFORE: Record<string, Record<string, unknown>> = {
 
 // biome-ignore lint/suspicious/noExplicitAny: scenarios read manifests loosely, as the API is the builder's
 type Obj = Record<string, any>;
-const { archetypes, adopt, adoptAlongside, defineExtension, toManifest, validateManifest } =
-  sdk as unknown as Obj;
+const {
+  applyGlossary,
+  archetypes,
+  adopt,
+  adoptAlongside,
+  defineExtension,
+  toManifest,
+  validateManifest,
+} = sdk as unknown as Obj;
 
 function canonical(value: unknown, keepOrder = false): unknown {
   if (Array.isArray(value)) return value.map((item) => canonical(item));
@@ -1039,8 +1047,12 @@ function canonical(value: unknown, keepOrder = false): unknown {
   return Object.fromEntries(entries.map(([key, item]) => [key, canonical(item, key === "fields")]));
 }
 
-/** An object without its mark and without its fields' words (labels and descriptions). */
-function behaviour(object: Obj) {
+/**
+ * An object without its mark and without its fields' words (labels and descriptions), in the gym's
+ * words: main said them outright, and a pack now refers to its product's (ADR 1400).
+ */
+function behaviour(said: Obj) {
+  const object = applyGlossary(said, gym.glossary);
   // The live mark (stage 74) only names the fields a write announces; no behaviour.
   const { archetype: _mark, live: _live, ...rest } = object;
   const fields = Object.fromEntries(

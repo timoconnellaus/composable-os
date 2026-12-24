@@ -17,6 +17,7 @@ import { type RawBuilder, sql } from "kysely";
 import { OperationError } from "../errors.ts";
 import { getObject } from "../fields/index.ts";
 import type { HandlerContext } from "../operation.ts";
+import { inProductWords } from "../product.ts";
 import { ownReadSource } from "../visibility/index.ts";
 
 /**
@@ -75,7 +76,9 @@ export async function portalOf(
   const candidates: { pack: string; key: string; section: PortalSectionManifest }[] = [];
   for (const row of rows) {
     try {
-      const declared = jsonColumn<Record<string, PortalSectionManifest>>(row.portal);
+      const declared = inProductWords(
+        jsonColumn<Record<string, PortalSectionManifest>>(row.portal),
+      );
       for (const [key, section] of Object.entries(declared)) {
         if (Array.isArray(section?.has) && section.has.length) {
           candidates.push({ pack: row.id, key, section });

@@ -10,7 +10,7 @@ Settings are typed, edited in Settings → Extensions. They are about the place 
 
 | Setting | Type | Label | Default | Limits | Description |
 | --- | --- | --- | --- | --- | --- |
-| `askAfterClasses` | `number` | Ask after this many classes | `10` | min 0; max 500 | A member is asked for a review when they attend this many classes. 0 turns it off. Needs Bookings. |
+| `askAfterClasses` | `number` | Ask after this many classes | `10` | min 0; max 500 | A {term:customer} is asked for a review when they attend this many classes. 0 turns it off. Needs Bookings. |
 | `cooldownDays` | `number` | Days between two asks | `180` | min 30; max 730 | Nobody is asked again until this many days after they were last asked. |
 | `unhappyAtOrBelow` | `number` | Follow up ratings of this many stars or fewer | `3` | min 1; max 5 | A review at or below this rating tells the admins and makes a follow-up task. |
 | `link1Label` | `text` | Review site 1: name |   | a person's to change | What the link says, such as the site's name. |

@@ -4,7 +4,7 @@
     {
       "name": "bookings.staffmember",
       "pack": "bookings",
-      "label": "Coach",
+      "label": "{Term:staffmember}",
       "description": "Classes: sees the timetable and each class's list, books someone in, finds anyone by name with what they hold and their bookings, and ticks who came on today's classes (or marks who did not); no cancelling, moving or money.",
       "read": ["bookings.class"],
       "operations": [
@@ -100,7 +100,7 @@
     {
       "name": "programs.staffmember",
       "pack": "programs",
-      "label": "Coach",
+      "label": "{Term:staffmember}",
       "description": "Clients: sees the clients they coach (an active program naming them their coach), their sessions, sets, history and progress, and logs sets and marks sessions for them; sets and moves their levels on progressions; builds and changes client programs (shared templates) and assigns them to their clients, and adds to the exercise bank and the progressions; no other clients, and no class programs.",
       "read": [
         "programs.assignment",
@@ -168,7 +168,7 @@
     {
       "name": "rostering.staffmember",
       "pack": "rostering",
-      "label": "Coach",
+      "label": "{Term:staffmember}",
       "description": "Shifts: sees the roster and their own shifts, offers and takes shifts, says when they are away, records their time and asks for leave, sees their own leave balances, has their own calendar feed and sees their own hours for each pay period.",
       "read": [],
       "operations": [
@@ -424,7 +424,7 @@
     {
       "permission": "bookings:appointments",
       "pack": "bookings",
-      "label": "Appointments: book one-to-one sessions for clients, move, cancel and mark them, give a session back, give a session to another coach, and see any coach's day. For a coach who manages the others' sessions.",
+      "label": "Appointments: book one-to-one sessions for clients, move, cancel and mark them, give a session back, give a session to another {term:staffmember}, and see any {term:staffmember}'s day. For a {term:staffmember} who manages the others' sessions.",
       "restricted": false,
       "operations": [
         "x.bookings.bookAppointment",
@@ -440,7 +440,7 @@
     {
       "permission": "bookings:desk",
       "pack": "bookings",
-      "label": "Front desk: find people; book, cancel and move classes and one-to-one sessions for anyone; give a use back; mark sessions; see any day's classes and lists and every coach's day with its clients. For a coach who also works the desk.",
+      "label": "Front desk: find people; book, cancel and move classes and one-to-one sessions for anyone; give a use back; mark sessions; see any day's classes and lists and every {term:staffmember}'s day with its clients. For a {term:staffmember} who also works the desk.",
       "restricted": false,
       "operations": [
         "x.bookings.bookAppointment",
@@ -487,7 +487,7 @@
     {
       "permission": "equipment:report",
       "pack": "equipment",
-      "label": "Equipment: see the register, report a fault and take an item out of service. For a coach, a cleaner or anyone with another role who works on the floor.",
+      "label": "Equipment: see the register, report a fault and take an item out of service. For a {term:staffmember}, a cleaner or anyone with another role who works on the floor.",
       "restricted": false,
       "operations": [
         "x.equipment.costs",
@@ -644,7 +644,7 @@
     {
       "permission": "rostering:roster",
       "pack": "rostering",
-      "label": "Rostering: see the roster and their own shifts, offer and take shifts, say when they are away, record their time and ask for leave, have their own calendar feed and see their own hours. For a coach or anyone with another role who is rostered.",
+      "label": "Rostering: see the roster and their own shifts, offer and take shifts, say when they are away, record their time and ask for leave, have their own calendar feed and see their own hours. For a {term:staffmember} or anyone with another role who is rostered.",
       "restricted": false,
       "operations": [
         "x.rostering.away",
@@ -701,7 +701,7 @@
     {
       "permission": "stockkeeping:use",
       "pack": "stockkeeping",
-      "label": "Stock: take parts off a van or place they hold as they use them and put one back, and send and receive the transfers that leave it or come to it, and ask the warehouse for parts. For a tradie or anyone with another role who carries stock.",
+      "label": "Stock: take parts off a van or place they hold as they use them and put one back, and send and receive the transfers that leave it or come to it, and ask the warehouse for parts. For a {term:staffmember} with a van, or anyone with another role who carries stock.",
       "restricted": false,
       "operations": [
         "x.stockkeeping.askMine",

@@ -246,7 +246,13 @@ export async function generateClients(
   });
   const extensions = await Promise.all(orgExtensionDirs(root).map((dir) => loadExtension(dir)));
   const contract = releaseContract(perAudience, product.packs, extensions);
-  const files = renderClient(contract, { product: product.id, glossary: product.glossary });
+  const { glossary } = product;
+  const files = renderClient(contract, { product: product.id, glossary });
+  if (!glossary) {
+    io.out(
+      'product.ts gives no glossary, so screens say "customer", "staff member" and "business". Add one to use your own words (ADR 1400).',
+    );
+  }
   const written: string[] = [];
   for (const dir of appClients(product)) {
     mkdirSync(join(root, dir), { recursive: true });
@@ -279,7 +285,7 @@ export async function generateClients(
       }
       writeFileSync(
         join(root, dir, "owner.ts"),
-        renderOwnerClient(staff, parsed.owner, { product: product.id, glossary: product.glossary }),
+        renderOwnerClient(staff, parsed.owner, { product: product.id, glossary }),
       );
       written.push(join(dir, "owner.ts"));
     }
@@ -329,7 +335,7 @@ export async function generateClients(
         renderRoleClient(staff, withGrants, {
           product: product.id,
           grants,
-          glossary: product.glossary,
+          glossary,
         }),
       );
       written.push(join(dir, `${name}.ts`));

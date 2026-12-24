@@ -51,7 +51,7 @@ Where stock is kept: the warehouse, a van, a second site.
 
 ## Place holder (`stockkeeping.holder`)
 
-A staff account that holds a place (a tradie and their van): they read its stock and count it in a stocktake. A place has any number.
+A staff account that holds a place (a {term:staffmember} and their van): they read its stock and count it in a stocktake. A place has any number.
 
 |  |  |
 | --- | --- |

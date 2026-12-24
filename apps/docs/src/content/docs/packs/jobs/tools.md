@@ -400,7 +400,7 @@ Who of each crew does not work each day asked about, by their usual hours, befor
 
 ### moveMyVisit
 
-A tradie moves a visit they are on to another time, from the phone. Only a visit still booked (not started, done, missed or cancelled), and only to a time moveTimes would offer for that day: still to come, on the quarter hour, within the working day, everyone on the visit free, inside their usual hours, nobody away, and the travel gap clear (move_not_offered otherwise; move_not_checked when the host will not answer). There is no moving anyway: that is the office's (moveVisit). The whole crew moves with it, the visit keeps its length, and it keeps who moved it and from when, for the office. A person's own act.
+Staff move a visit they are on to another time, from the phone. Only a visit still booked (not started, done, missed or cancelled), and only to a time moveTimes would offer for that day: still to come, on the quarter hour, within the working day, everyone on the visit free, inside their usual hours, nobody away, and the travel gap clear (move_not_offered otherwise; move_not_checked when the host will not answer). There is no moving anyway: that is the office's (moveVisit). The whole crew moves with it, the visit keeps its length, and it keeps who moved it and from when, for the office. A person's own act.
 
 |  |  |
 | --- | --- |

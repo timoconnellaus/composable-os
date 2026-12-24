@@ -1384,7 +1384,7 @@ export default defineExtension({
   // settings. One role with Bookings' and Rostering's coach (ADR 0990: the same key).
   roles: {
     staffmember: {
-      label: "Coach",
+      label: "{Term:staffmember}",
       description:
         "Clients: sees the clients they coach (an active program naming them their coach), " +
         "their sessions, sets, history and progress, and logs sets and marks sessions for " +

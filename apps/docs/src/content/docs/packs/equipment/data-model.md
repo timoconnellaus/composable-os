@@ -45,7 +45,7 @@ One thing the business owns and looks after: a machine, a rack, a tool, a van. I
 | `keeper` | `user` | Keeper |   |   | Who looks after it. Empty: the managers. |
 | `issuedTo` | `user` | Who has it |   |   | Who has it now (a tool or a van out with someone). |
 | `renewalDue` | `date` | Renewal due |   |   | A date it must be renewed by (a van's registration). |
-| `listForMembers` | `select` | Listed for members |   | one of `listed`, `not_listed`; default `"not_listed"` | Whether members may see it in the out-of-order list and report a fault on it. Not listed until someone chooses; after the item is added only a manager changes it (setListed); retiring an item unlists it. |
+| `listForMembers` | `select` | Listed for {term:customers} |   | one of `listed`, `not_listed`; default `"not_listed"` | Whether {term:customers} may see it in the out-of-order list and report a fault on it. Not listed until someone chooses; after the item is added only a manager changes it (setListed); retiring an item unlists it. |
 | `state` | `select` | State |   | one of `in_service`, `out_of_service`, `retired`; default `"in_service"` |   |
 | `outSince` | `datetime` | Out of service since |   | read-only | When it was taken out of service. Set when it is taken out, cleared when put back. |
 | `outReason` | `text` | Why out of service |   | read-only | Why it must not be used. Given when it is taken out; written only by the tools (a manager corrects it with correctOutReason), cleared when it is put back. |
@@ -153,7 +153,7 @@ One thing the business owns and looks after: a machine, a rack, a tool, a van. I
 
 ## Fault (`equipment.fault`)
 
-A report that something is wrong with an item: what is wrong and how bad. Reported by staff or a signed-in member, then acknowledged and closed as fixed, not a fault or a duplicate by a manager.
+A report that something is wrong with an item: what is wrong and how bad. Reported by staff or a signed-in {term:customer}, then acknowledged and closed as fixed, not a fault or a duplicate by a manager.
 
 |  |  |
 | --- | --- |
@@ -175,7 +175,7 @@ A report that something is wrong with an item: what is wrong and how bad. Report
 | `photo` | `image` | Photo |   |   |   |
 | `reportedBy` | `user` | Reported by |   | read-only | The staff member who reported it, set by the report. |
 | `reportedByName` | `text` | Reported by |   | read-only |   |
-| `reporter` | `relation` | Reported by member |   | to `person`; read-only | The signed-in member who reported it, set by the host. |
+| `reporter` | `relation` | Reported by {term:customer} |   | to `person`; read-only | The signed-in {term:customer} who reported it, set by the host. |
 | `reportKey` | `text` | Report key |   | read-only | Set by the report: the same report again, or a retry, finds this fault while it is open. |
 | `state` | `select` | State |   | one of `reported`, `acknowledged`, `fixed`, `not_a_fault`, `duplicate`; default `"reported"` |   |
 | `maintenance` | `relation` | Repair |   | to `equipment.maintenance`; read-only | The maintenance that fixed it, named when it is closed as fixed. |

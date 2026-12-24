@@ -190,7 +190,7 @@ What unhappy reviewers told the business privately, for up to 50 reviews by id: 
 
 ### askAfterClasses
 
-**Ask after a number of classes.** When a member is marked as attended for the class that brings them to the number in Settings (the 10th unless changed; 0 turns it off), asks them for a review about that class type. A child is never asked, and nobody is asked twice within the cool-down.
+**Ask after a number of classes.** When a {term:customer} is marked as attended for the class that brings them to the number in Settings (the 10th unless changed; 0 turns it off), asks them for a review about that class type. A child is never asked, and nobody is asked twice within the cool-down.
 
 |  |  |
 | --- | --- |

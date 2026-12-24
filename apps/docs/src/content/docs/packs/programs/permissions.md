@@ -21,7 +21,7 @@ A tool with no permission of its own is held by admins and members as any tool i
 
 ## Roles
 
-### Coach (`programs.staffmember`)
+### {Term:staffmember} (`programs.staffmember`)
 
 Clients: sees the clients they coach (an active program naming them their coach), their sessions, sets, history and progress, and logs sets and marks sessions for them; sets and moves their levels on progressions; builds and changes client programs (shared templates) and assigns them to their clients, and adds to the exercise bank and the progressions; no other clients, and no class programs.
 

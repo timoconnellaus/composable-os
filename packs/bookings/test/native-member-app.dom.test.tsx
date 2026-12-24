@@ -23,6 +23,7 @@ import {
 } from "../../../apps/screens/previews/data/account.ts";
 import { justMe, myWeek, week } from "../../../apps/screens/previews/data/bookings.ts";
 import { type Answers, fakeClient, NOW, react } from "../../../apps/screens/src/fake.ts";
+import { wearWords } from "../../../apps/screens/src/words.ts";
 import { AppShell } from "../../../blocks/native-app/app-shell.tsx";
 import { Text } from "../../../blocks/native-base/text.tsx";
 import { inputs, Platform, phoneBack } from "../../../blocks/test/react-native-shim.tsx";
@@ -34,6 +35,9 @@ import {
 } from "../client/index.ts";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+// It is a gym's app, so it says the gym's words.
+wearWords(true);
 
 let el: HTMLElement;
 let root: Root;

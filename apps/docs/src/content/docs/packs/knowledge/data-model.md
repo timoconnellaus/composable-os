@@ -34,7 +34,7 @@ How the business does something, for staff: read by every staff account in the w
 | `body` | `richText` | Body |   |   | The procedure. Each heading is a section that search and the assistant link to. Name a role, not a person ('the duty manager', not 'Sam'). |
 | `section` | `relation` | Section |   | to `knowledge.section` |   |
 | `owner` | `user` | Kept right by |   |   | Who keeps it right: told when it is time to review it, and each week who has not confirmed it. |
-| `mustRead` | `document` | Must read |   |   | Who is asked to confirm it: everyone, or some staff roles, pack roles (a coach, a cleaner) and granted permissions (the front desk). Every staff account may read it either way. Changing it counts at once. |
+| `mustRead` | `document` | Must read |   |   | Who is asked to confirm it: everyone, or some staff roles, pack roles (a manager, a cleaner) and granted permissions (the front desk). Every staff account may read it either way. Changing it counts at once. |
 | `reviewEvery` | `number` | Review every (months) |   | default `12`; min 0; max 120 | How often its owner is asked to check it is still right. 0: never. |
 | `nextReview` | `formula` | Next review |   |   | Its last publish plus the review period. Empty when it is never reviewed. |
 

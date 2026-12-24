@@ -84,7 +84,7 @@ about too. Where they sit is the client's preset's (the gym's Shop), each place 
 
 ## Main flows
 
-1. **Set up the shop.** A new shop has "Collect at the gym" and "Take it now" at no charge, and
+1. **Set up the shop.** A new shop has "Collect at the business" (in a gym, "Collect at the gym") and "Take it now" at no charge, and
    "Standard post" and "International post", off until the business gives them a price (and
    Standard post its country, also the `country` setting new post options start with) and turns
    them on.

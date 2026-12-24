@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { checkCounts, industryWords } from "./check-industry-words.mjs";
+import { checkCounts, industryWords, wordsReadAtLoad } from "./check-industry-words.mjs";
 import { ALLOWED } from "./industry-words.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -73,4 +73,16 @@ test("every allowance is for something that exists, and says why", () => {
   }
   const left = JSON.parse(readFileSync(join(ROOT, "scripts/industry-words-left.json"), "utf8"));
   for (const path of Object.keys(left)) assert.ok(existsSync(join(ROOT, path)), path);
+});
+
+test("a word read as the file loads is refused, and one read as it is drawn is not", () => {
+  const at = (source) =>
+    wordsReadAtLoad(
+      "packs/x/blocks/a.tsx",
+      `import { t } from "@composable-os/pack-x/messages";\n${source}`,
+    );
+  assert.deepEqual(at('const A = { label: t("a.b") };'), [2]);
+  assert.deepEqual(at('const a = () => ({ label: t("a.b") });'), []);
+  assert.deepEqual(at('const A = { get label() { return t("a.b"); } };'), []);
+  assert.deepEqual(wordsReadAtLoad("a.ts", 'const t = (x: string) => x;\nconst A = t("a.b");'), []);
 });

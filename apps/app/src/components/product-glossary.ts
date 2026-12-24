@@ -20,7 +20,8 @@ function fromPage(): Glossary {
   if (read) return read;
   const tag = document.querySelector<HTMLMetaElement>(`meta[name="${PRODUCT_GLOSSARY_META}"]`);
   try {
-    read = tag?.content ? (JSON.parse(tag.content) as Glossary) : {};
+    const written = tag?.getAttribute("content");
+    read = written ? (JSON.parse(written) as Glossary) : {};
   } catch {
     read = {};
   }

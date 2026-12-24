@@ -56,7 +56,7 @@ test("staff book a personal-training session, paid at the desk", async ({
   await page.getByRole("option", { name: new RegExp(family) }).click();
   await choose(dialog.getByLabel(/^Service/), service);
   await dialog.getByLabel(/^Starts/).fill(tomorrowAtTen());
-  await choose(dialog.getByLabel(/^Coach/), coach);
+  await choose(dialog.getByLabel(/^Staff member/), coach);
   await dialog.getByLabel(/^Paid at the desk/).check();
   await dialog.getByRole("button", { name: "Book an appointment" }).click();
 

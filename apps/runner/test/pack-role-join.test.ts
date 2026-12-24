@@ -31,10 +31,12 @@ describe("a role join is confirmed by the person installing (ADR 0990)", () => {
       run("extension.install", { id: "programs", shipped: true }, staff(admin)),
     );
     expect(refused.code).toBe("conflict");
-    expect(refused.message).toMatch(/adds its part to the Coach role, which 1 account holds/);
+    expect(refused.message).toMatch(
+      /adds its part to the Staff member role, which 1 account holds/,
+    );
     expect(refused.details).toMatchObject({
       rule: "role_join",
-      joins: [{ key: "staffmember", label: "Coach", holders: 1 }],
+      joins: [{ key: "staffmember", label: "Staff member", holders: 1 }],
     });
     const installed = await rawSql.first("SELECT id FROM core_extensions WHERE id = 'programs'");
     expect(installed).toBeNull();
@@ -43,7 +45,7 @@ describe("a role join is confirmed by the person installing (ADR 0990)", () => {
       { id: "programs", shipped: true, joins: ["staffmember"] },
       staff(admin),
     );
-    expect(done.roleJoins).toEqual([{ key: "staffmember", label: "Coach", holders: 1 }]);
+    expect(done.roleJoins).toEqual([{ key: "staffmember", label: "Staff member", holders: 1 }]);
     // Installed again (an upgrade of a pack already giving its part): nothing to confirm.
     await run("extension.install", { id: "programs", shipped: true }, staff(admin));
   });

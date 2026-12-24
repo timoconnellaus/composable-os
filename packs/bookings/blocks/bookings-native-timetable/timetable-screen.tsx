@@ -87,7 +87,8 @@ const NO_ASK: Pick<AskHooks, "useAsked" | "useAsk"> = {
 /** What a class is asked about as, for the host's email and its page here. */
 const CLASS = "bookings.class";
 
-const ASK_WORDS: Partial<AskWords> = {
+/** Read as the page is drawn, once the app knows the product's words. */
+const askWords = (): Partial<AskWords> => ({
   canDo: (names) => t("gym.app.agree.canDo", { names }),
   askedLine: t("gym.app.agree.askedLine"),
   waiting: (names) => t("gym.app.agree.waiting", { names }),
@@ -99,7 +100,7 @@ const ASK_WORDS: Partial<AskWords> = {
   gymAsked: t("gym.app.agree.gymAsked"),
   gymAskedLine: t("gym.app.agree.gymAskedLine"),
   goBack: t("gym.app.agree.backToClass"),
-};
+});
 
 /** How long a class's page says "Asked Hannah Okafor again". */
 const TOAST_MS = 3500;
@@ -692,7 +693,7 @@ export function TimetableScreen({
         ask={{
           about: { object: CLASS, id: due.klass.id },
           zone: due.klass.timeZone,
-          words: ASK_WORDS,
+          words: askWords(),
         }}
         onAgreed={() => bookIt(due.klass, due.press, due.who, true)}
       />

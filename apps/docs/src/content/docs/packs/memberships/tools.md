@@ -89,7 +89,7 @@ Start an order for one pass (a class pack, a drop-in or an intro offer). A signe
 | --- | --- | --- | --- | --- |
 | `passTypeId` | string | yes | min length 1, max length 64 |   |
 | `email` | string |   | max length 320 | A guest's email address |
-| `agreements` | array of map of any |   | at most 20 | A guest only: their acceptances of what is due, passed on to the host as they are (each { versionId, typedName, signature?, answers? }); the host checks and records them. A signed-in member agrees first. |
+| `agreements` | array of map of any |   | at most 20 | A guest only: their acceptances of what is due, passed on to the host as they are (each { versionId, typedName, signature?, answers? }); the host checks and records them. A signed-in customer agrees first. |
 
 #### Output
 
@@ -103,7 +103,7 @@ Start an order for one pass (a class pack, a drop-in or an intro offer). A signe
 
 ### mine
 
-The signed-in member's own memberships and passes: each one's title, state, what it allows (classes per week or month, or in all; class types, days and times), when it started and when it stops or expires, and the host's count for now: classes used and left this week, this month or in all (left null: unlimited). With personId, a child's the gym linked to them instead (their parent or guardian reads what the child has left). Read-only.
+The signed-in customer's own memberships and passes: each one's title, state, what it allows (classes per week or month, or in all; class types, days and times), when it started and when it stops or expires, and the host's count for now: classes used and left this week, this month or in all (left null: unlimited). With personId, a child's the business linked to them instead (their parent or guardian reads what the child has left). Read-only.
 
 |  |  |
 | --- | --- |

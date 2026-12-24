@@ -916,9 +916,9 @@ describe("with Bookings and Programs installed: one coach role (ADR 0990)", () =
       {},
       staff(),
     );
-    // One Coach to choose, not one per pack.
-    expect(choices.roles.filter((r) => r.label === "Coach")).toEqual([
-      { role: "bookings.staffmember", label: "Coach" },
+    // One staff member role to choose, not one per pack.
+    expect(choices.roles.filter((r) => r.label === "Staff member")).toEqual([
+      { role: "bookings.staffmember", label: "Staff member" },
     ]);
     const id = await scheduled([{ text: "Set out the mats" }], {
       kind: "role",

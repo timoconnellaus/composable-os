@@ -30,15 +30,15 @@ A kind of class (Strength, Yoga, Kids): what a series and its classes are of, wi
 | `order` | `number` | Order |   |   |   |
 | `stream` | `relation` | Stream |   | to `bookings.stream` |   |
 | `colour` | `text` | Colour |   |   | How its classes show on the timetable, e.g. #2f6fed. |
-| `opensDays` | `number` | Booking opens (days before) |   | min 0; max 365; a person's to change | Members may book this many days before a class, at the same time of day. Empty: the organisation's setting. |
-| `closesMinutes` | `number` | Booking closes (minutes before) |   | min 0; max 10080; a person's to change | Members may book until this many minutes before a class starts (0: until it starts). Empty: the organisation's setting. |
+| `opensDays` | `number` | Booking opens (days before) |   | min 0; max 365; a person's to change | {Term:customers} may book this many days before a class, at the same time of day. Empty: the organisation's setting. |
+| `closesMinutes` | `number` | Booking closes (minutes before) |   | min 0; max 10080; a person's to change | {Term:customers} may book until this many minutes before a class starts (0: until it starts). Empty: the organisation's setting. |
 | `lateMinutes` | `number` | Late cancel from (minutes before) |   | min 0; max 10080; a person's to change | A cancel this close to the start or closer is late and keeps the class it used. Empty: the organisation's setting. |
 | `promotionMinutes` | `number` | Waitlist stops (minutes before) |   | min 0; max 10080; a person's to change | Nobody is moved in from the waitlist after this: a place freed later goes to whoever books first. Empty: the organisation's setting. |
-| `reminderMinutes` | `number` | Reminder (minutes before) |   | min 0; max 2880; a person's to change | When members booked into a class are emailed a reminder, at most two days before. Empty: the organisation's setting. |
+| `reminderMinutes` | `number` | Reminder (minutes before) |   | min 0; max 2880; a person's to change | When {term:customers} booked into a class are emailed a reminder, at most two days before. Empty: the organisation's setting. |
 | `dropInPrice` | `number` | Drop-in price |   | min 0; max 100000; a person's to change | What one class costs someone paying for it on the website, in the organisation's currency. Empty: the organisation's setting; empty there too, no drop-ins. |
-| `staffOnly` | `boolean` | Booked by staff only |   | a person's to change | Members cannot book its classes themselves; staff book them in. |
-| `rosterBeforeMinutes` | `number` | Set-up minutes (pay) |   | min 0; max 240; a person's to change | Minutes before each class counted in its coach's pay hours (set-up). Empty: none. They never stop a coach taking the class before. |
-| `rosterAfterMinutes` | `number` | Pack-down minutes (pay) |   | min 0; max 240; a person's to change | Minutes after each class counted in its coach's pay hours (pack-down). Empty: none. They never stop a coach taking the class after. |
+| `staffOnly` | `boolean` | Booked by staff only |   | a person's to change | {Term:customers} cannot book its classes themselves; staff book them in. |
+| `rosterBeforeMinutes` | `number` | Set-up minutes (pay) |   | min 0; max 240; a person's to change | Minutes before each class counted in its {term:staffmember}'s pay hours (set-up). Empty: none. They never stop a {term:staffmember} taking the class before. |
+| `rosterAfterMinutes` | `number` | Pack-down minutes (pay) |   | min 0; max 240; a person's to change | Minutes after each class counted in its {term:staffmember}'s pay hours (pack-down). Empty: none. They never stop a {term:staffmember} taking the class after. |
 
 ### Relations
 
@@ -184,13 +184,13 @@ Where classes are held.
 
 </details>
 
-## Coach (`bookings.staffmember`)
+## {Term:staffmember} (`bookings.staffmember`)
 
 Who teaches classes. Name, photo and bio are shown on the timetable.
 
 |  |  |
 | --- | --- |
-| Plural | Coaches |
+| Plural | {Term:staffmembers} |
 | Title field | `name` |
 | Listed in | Settings (a set-up list) |
 | Suggested place | `bookings` |
@@ -203,7 +203,7 @@ Who teaches classes. Name, photo and bio are shown on the timetable.
 | `name` | `text` | Name | yes |   |   |
 | `photo` | `url` | Photo |   |   |   |
 | `bio` | `longText` | Short bio |   |   |   |
-| `user` | `user` | Staff account |   |   | Their staff account, if they have one (a visiting coach may not). |
+| `user` | `user` | Staff account |   |   | Their staff account, if they have one (a visiting {term:staffmember} may not). |
 | `active` | `boolean` | Active |   | default `true` |   |
 
 ### Behaviour declarations
@@ -214,7 +214,7 @@ Who teaches classes. Name, photo and bio are shown on the timetable.
 ```json
 {
   "byHand": {
-    "label": "New coach",
+    "label": "New {term:staffmember}",
     "fields": [
       "name",
       "user"
@@ -262,7 +262,7 @@ One line of the timetable: a class type on chosen weekdays at a local time, from
 | `time` | `text` | Starts at (local time) | yes |   | In the series' time zone. |
 | `length` | `number` | Length (minutes) | yes | min 5; max 1440 |   |
 | `room` | `relation` | Room |   | to `bookings.room` |   |
-| `staffMember` | `relation` | Coach |   | to `bookings.staffmember`; a person's to change |   |
+| `staffMember` | `relation` | {Term:staffmember} |   | to `bookings.staffmember`; a person's to change |   |
 | `places` | `number` | Places | yes | min 0 |   |
 | `firstDate` | `date` | First date | yes |   |   |
 | `lastDate` | `date` | Last date |   |   | Empty: ongoing. |
@@ -373,7 +373,7 @@ One line of the timetable: a class type on chosen weekdays at a local time, from
 
 ## Class (`bookings.class`)
 
-One dated class: made by a series, or a one-off. Members book its places; its record page is its list.
+One dated class: made by a series, or a one-off. {Term:customers} book its places; its record page is its list.
 
 |  |  |
 | --- | --- |
@@ -395,13 +395,13 @@ One dated class: made by a series, or a one-off. Members book its places; its re
 | `endsAt` | `datetime` | Ends | yes |   |   |
 | `timezone` | `timezone` | Time zone | yes |   |   |
 | `room` | `relation` | Room |   | to `bookings.room` |   |
-| `staffMember` | `relation` | Coach |   | to `bookings.staffmember`; a person's to change |   |
+| `staffMember` | `relation` | {Term:staffmember} |   | to `bookings.staffmember`; a person's to change |   |
 | `places` | `number` | Places | yes | min 0 |   |
-| `notes` | `longText` | Notes for members |   |   |   |
+| `notes` | `longText` | Notes for {term:customers} |   |   |   |
 | `state` | `select` | State |   | one of `scheduled`, `cancelled`, `done` |   |
-| `changed` | `boolean` | Changed from its series |   | read-only | Moved, or its state changed, by hand: its series no longer changes it. A field changed by hand alone (another coach that day) stays this class's own, and later changes to its series still reach the rest. |
+| `changed` | `boolean` | Changed from its series |   | read-only | Moved, or its state changed, by hand: its series no longer changes it. A field changed by hand alone (another {term:staffmember} that day) stays this class's own, and later changes to its series still reach the rest. |
 | `cancelledReason` | `longText` | Why it was cancelled |   | read-only | The reason staff gave when they cancelled the class. |
-| `closed` | `formula` | Closed to members |   |   |   |
+| `closed` | `formula` | Closed to {term:customers} |   |   |   |
 
 ### Relations
 
@@ -546,7 +546,7 @@ One dated class: made by a series, or a one-off. Members book its places; its re
 
 ## Closure (`bookings.closure`)
 
-Dates the gym is closed (holidays): no classes are made on them, and classes already made are cancelled (a person confirms when any have bookings).
+Dates the {term:business} is closed (holidays): no classes are made on them, and classes already made are cancelled (a person confirms when any have bookings).
 
 |  |  |
 | --- | --- |
@@ -573,7 +573,7 @@ Dates the gym is closed (holidays): no classes are made on them, and classes alr
 {
   "byHand": {
     "label": "New closure",
-    "help": "Days the gym is shut: no class is held or booked on them.",
+    "help": "Days the {term:business} is shut: no class is held or booked on them.",
     "fields": [
       "name",
       "fromDate",
@@ -613,11 +613,11 @@ One person's place in one class.
 | `paidOtherwise` | `boolean` | Paid another way |   | read-only | Paid at the desk (a walk-in staff booked) or as a drop-in on the website: it spends no use. Set when it is made. |
 | `dropInPrice` | `number` | Drop-in paid |   | read-only | What the drop-in cost, set by the host when it was bought. |
 | `dropInOrder` | `text` | Drop-in order |   | read-only | The order that pays for this drop-in, set by the host. |
-| `bookedBy` | `user` | Booked by |   | read-only | The staff account that booked it. Empty when the member booked. |
-| `madeBy` | `relation` | Booked by (member) |   | to `person`; read-only | The member who made it, set by the host: the person themselves, or the parent or guardian who booked for them. Empty when staff booked. Nobody edits it. |
+| `bookedBy` | `user` | Booked by |   | read-only | The staff account that booked it. Empty when the {term:customer} booked. |
+| `madeBy` | `relation` | Booked by ({term:customer}) |   | to `person`; read-only | The {term:customer} who made it, set by the host: the person themselves, or the parent or guardian who booked for them. Empty when staff booked. Nobody edits it. |
 | `movedFrom` | `relation` | Moved from |   | to `bookings.booking`; read-only | The booking this one replaced when staff moved it to this class. |
 | `note` | `longText` | Staff note |   |   |   |
-| `markedAt` | `datetime` | Attendance marked |   | read-only | When a coach ticked them as come, or marked them as not come. |
+| `markedAt` | `datetime` | Attendance marked |   | read-only | When a {term:staffmember} ticked them as come, or marked them as not come. |
 | `markedBy` | `user` | Marked by |   | read-only | The staff account that marked their attendance. |
 | `markedByName` | `text` | Marked by |   | read-only | That staff member's name as it was then. |
 | `promotedAt` | `datetime` | Moved in from the waitlist |   | read-only | When the host moved them in from the waitlist. |
@@ -1064,8 +1064,8 @@ A kind of one-to-one session the business offers (personal training, 60 minutes)
 | `title` | `text` | Title | yes |   |   |
 | `description` | `longText` | Description |   |   |   |
 | `length` | `number` | Length (minutes) | yes | min 5; max 480 |   |
-| `bufferBefore` | `number` | Buffer before (minutes) |   | min 0; max 240 | Minutes kept free before each session, for the coach and the room. |
-| `bufferAfter` | `number` | Buffer after (minutes) |   | min 0; max 240 | Minutes kept free after each session, for the coach and the room. |
+| `bufferBefore` | `number` | Buffer before (minutes) |   | min 0; max 240 | Minutes kept free before each session, for the {term:staffmember} and the room. |
+| `bufferAfter` | `number` | Buffer after (minutes) |   | min 0; max 240 | Minutes kept free after each session, for the {term:staffmember} and the room. |
 | `price` | `currency` | Price per session |   | a person's to change | What one session costs when paid for on its own. Empty: not sold per session. |
 | `rooms` | `relation` | Rooms it may use |   | to `bookings.room`, many | In the order they are offered: an appointment takes the first one free. Empty: it needs no room. |
 | `step` | `number` | Start times every (minutes) |   | min 15; max 60 | 15, 30 or 60: start times on the hour and every this many minutes. Empty: 30. |
@@ -1103,7 +1103,7 @@ A kind of one-to-one session the business offers (personal training, 60 minutes)
 
 ## Appointment (`bookings.appointment`)
 
-One booked one-to-one session: a client, a coach, a service, a start and an end, and the room it takes.
+One booked one-to-one session: a client, a {term:staffmember}, a service, a start and an end, and the room it takes.
 
 |  |  |
 | --- | --- |
@@ -1121,7 +1121,7 @@ One booked one-to-one session: a client, a coach, a service, a start and an end,
 | `title` | `text` | Title |   |   |   |
 | `service` | `relation` | Service | yes | to `bookings.service` |   |
 | `person` | `relation` | Client |   | to `person` |   |
-| `staffMember` | `relation` | Coach |   | to `bookings.staffmember` |   |
+| `staffMember` | `relation` | {Term:staffmember} |   | to `bookings.staffmember` |   |
 | `room` | `relation` | Room |   | to `bookings.room` | Left empty, the host gives it the first of the service's rooms free then. |
 | `startsAt` | `datetime` | Starts | yes |   |   |
 | `endsAt` | `datetime` | Ends | yes |   |   |
@@ -1221,7 +1221,7 @@ One booked one-to-one session: a client, a coach, a service, a start and an end,
   },
   "byHand": {
     "label": "Book an appointment",
-    "help": "One session with a coach for a client. It uses a session of a pass or membership they hold, unless they paid at the desk.",
+    "help": "One session with a {term:staffmember} for a client. It uses a session of a pass or membership they hold, unless they paid at the desk.",
     "fields": [
       "person",
       "service",

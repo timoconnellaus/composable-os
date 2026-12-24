@@ -522,7 +522,7 @@ function partsFrom(
   declared: unknown,
   key: string,
 ): { id: string; manifest: Partial<ExtensionManifest> }[] {
-  const rows = (jsonColumn(declared) ?? []) as {
+  const rows = (inProductWords(jsonColumn(declared)) ?? []) as {
     id: string;
     role: RoleManifest | null;
     objects: Record<string, unknown> | null;
@@ -642,7 +642,9 @@ export function rolePartProblems(packs: readonly RolePack[]): RolePartProblem[] 
   const problems: RolePartProblem[] = [];
   const declaring = (key: string) => packs.filter((p) => Object.hasOwn(p.roles ?? {}, key));
   const keys = new Set(packs.flatMap((p) => Object.keys(p.roles ?? {})));
-  const labelOf = (pack: RolePack, key: string) => (pack.roles?.[key]?.label ?? "").trim();
+  // As a person reads it: "{Term:staffmember}" and a pack's own "Coach" are one label in a gym.
+  const labelOf = (pack: RolePack, key: string) =>
+    inProductWords(pack.roles?.[key]?.label ?? "").trim();
   for (const key of keys) {
     const parts = declaring(key);
     const labels = [...new Set(parts.map((p) => labelOf(p, key)))];
