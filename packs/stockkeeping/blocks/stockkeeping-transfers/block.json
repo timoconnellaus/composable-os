@@ -11,10 +11,8 @@
   ],
   "files": ["transfers.tsx", "LICENSE"],
   "dependsOn": [
-    "ui-alert",
     "ui-alert-dialog",
     "ui-button",
-    "ui-checkbox",
     "ui-empty-state",
     "ui-field",
     "ui-item-sheet",

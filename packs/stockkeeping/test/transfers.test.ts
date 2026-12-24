@@ -6,16 +6,16 @@ import { createTestHost, type TestHost } from "@composable-os/sdk/testing";
 import { beforeEach, describe, expect, it } from "vitest";
 import { PART, PLACE } from "../host.ts";
 import stock from "../index.ts";
+import { canGive, isBelow, needs, type PlaceStock, spare, suggestMove } from "../minimums.ts";
 import {
-  canGive,
-  isBelow,
-  leavesBelow,
-  needs,
-  type PlaceStock,
-  spare,
-  suggestMove,
-} from "../minimums.ts";
-import { ARRIVAL, ARRIVAL_LINE, MINIMUM, TRANSFER, TRANSFER_LINE } from "../transfers.ts";
+  ARRIVAL,
+  ARRIVAL_LINE,
+  MINIMUM,
+  TRANSFER,
+  TRANSFER_LINE,
+  UNRECEIVE,
+  UNRECEIVE_LINE,
+} from "../transfers.ts";
 
 const JO = { kind: "staff", userId: "usr_jo", name: "Jo" } as const;
 const PAT = { kind: "staff", userId: "usr_pat", name: "Pat" } as const;
@@ -134,11 +134,6 @@ describe("the sums", () => {
     expect(isBelow(at(4, 4, { out: 1 }))).toBe(true);
     expect(isBelow(at(0, 0))).toBe(false);
     expect([canGive(at(8, 5, { out: 2 })), spare(at(8, 5, { out: 2 }))]).toEqual([6, 1]);
-    expect([leavesBelow(at(8, 5), 3), leavesBelow(at(8, 5), 4), leavesBelow(at(8, 0), 8)]).toEqual([
-      false,
-      true,
-      false,
-    ]);
   });
   it("suggest the place that can spare most, and no more than it can spare", () => {
     const others = [
@@ -248,17 +243,14 @@ describe("asking for a transfer", () => {
     expect(rows(TRANSFER)).toHaveLength(1);
   });
 
-  it("refuses one that leaves the place below its minimum unless asked for anyway", async () => {
+  it("is never held up by a minimum, and never takes more than there is", async () => {
     await host.runTool(
       "setMinimum",
       { placeId: WAREHOUSE, partId: HOSE, minimum: 8 },
       { caller: JO },
     );
-    expect(await rule(ask(3))).toMatchObject({ rule: "below_minimum", left: 7, minimum: 8 });
-    expect((await ask(2)).belowMinimum).toBe(false);
-    expect((await ask(1, { anyway: true })).belowMinimum).toBe(true);
-    // Anyway never takes more than there is.
-    expect(await rule(ask(8, { anyway: true }))).toMatchObject({ rule: "not_enough", canGive: 7 });
+    expect(await ask(3)).toMatchObject({ state: "asked", belowMinimum: false });
+    expect(await rule(ask(8))).toMatchObject({ rule: "not_enough", canGive: 7 });
   });
 });
 
@@ -281,29 +273,14 @@ describe("taking one back, sending and receiving", () => {
       { caller: JO },
     );
 
-  it("judges the minimum again as it is sent", async () => {
+  it("sends below a minimum without a word, and keeps that it did", async () => {
     await host.runTool(
       "setMinimum",
       { placeId: WAREHOUSE, partId: HOSE, minimum: 8 },
       { caller: JO },
     );
-    const asked = await ask(2);
-    expect(asked.belowMinimum).toBe(false);
-    // A part was used from the warehouse since: sending now leaves it with 7.
-    held.set(key(WAREHOUSE, HOSE), 9);
-    expect(await rule(send(asked.id))).toMatchObject({
-      rule: "below_minimum",
-      partId: HOSE,
-      left: 7,
-      minimum: 8,
-    });
-    expect(rows(TRANSFER)).toMatchObject([{ state: "asked" }]);
-    const sent = await host.runTool<Transfer>(
-      "sendTransfer",
-      { transferId: asked.id, anyway: true },
-      { caller: PAT },
-    );
-    expect(sent).toMatchObject({ state: "sent", belowMinimum: true });
+    const asked = await ask(3);
+    expect(await send(asked.id)).toMatchObject({ state: "sent", belowMinimum: true });
   });
 
   it("cancels one not sent, once, and it is no longer moving or sendable", async () => {
@@ -470,5 +447,225 @@ describe("taking one back, sending and receiving", () => {
       await rule(host.runTool("receiveTransfer", { transferId: asked.id }, { caller: JO })),
     ).toMatchObject({ rule: "ending" });
     expect(rows(ARRIVAL_LINE)).toEqual([]);
+  });
+});
+
+describe("a place with fewer than were asked for", () => {
+  const send = (transferId: string) =>
+    host.runTool<Transfer & { restOf: string | null }>(
+      "sendTransfer",
+      { transferId },
+      { caller: PAT },
+    );
+  const open = async () =>
+    (
+      await host.runTool<{ open: (Transfer & { restOf: string | null })[] }>(
+        "transfers",
+        {},
+        { caller: JO },
+      )
+    ).open;
+
+  it("sends what it has, and the rest stays asked for as a transfer of its own", async () => {
+    const asked = await ask(5);
+    held.set(key(WAREHOUSE, HOSE), 2);
+    const sent = await send(asked.id);
+    expect(sent).toMatchObject({ state: "sent", parts: 1, items: 2, restOf: null });
+    expect(sent.lines).toMatchObject([{ partId: HOSE, quantity: 2 }]);
+    held.set(key(WAREHOUSE, HOSE), 0);
+    const rest = (await open()).find((t) => t.restOf === asked.id);
+    expect(rest).toMatchObject({ state: "asked", items: 3, askedByName: "Jo" });
+    expect(rest?.lines).toMatchObject([{ partId: HOSE, quantity: 3 }]);
+    // 2 on their way and 3 still asked for: the van is promised all 5.
+    expect((await listed())?.moving).toEqual([
+      { placeId: VAN, in: 5, out: 0 },
+      { placeId: WAREHOUSE, in: 0, out: 3 },
+    ]);
+    // Sent again, nothing changes: one rest, the same numbers.
+    expect((await send(asked.id)).items).toBe(2);
+    expect(rows(TRANSFER)).toHaveLength(2);
+    // The rest cannot go while the place has none, and goes when it has.
+    expect(await rule(send(rest?.id ?? ""))).toMatchObject({ rule: "not_enough", onHand: 0 });
+    held.set(key(WAREHOUSE, HOSE), 3);
+    expect(await send(rest?.id ?? "")).toMatchObject({ state: "sent", items: 3 });
+    expect(rows(TRANSFER)).toHaveLength(2);
+  });
+
+  it("leaves a part it has none of wholly to the rest", async () => {
+    const asked = await ask(0, {
+      lines: [
+        { partId: HOSE, quantity: 2 },
+        { partId: TRAP, quantity: 3 },
+      ],
+    });
+    held.set(key(WAREHOUSE, TRAP), 0);
+    const sent = await send(asked.id);
+    expect(sent.lines).toMatchObject([{ partId: HOSE, quantity: 2 }]);
+    const rest = (await open()).find((t) => t.restOf === asked.id);
+    expect(rest?.lines).toMatchObject([{ partId: TRAP, quantity: 3 }]);
+  });
+
+  it("works the numbers out again after a send that died halfway", async () => {
+    const asked = await ask(5);
+    // A try that found 2, wrote the line and the rest, and died before the move.
+    const line = rows(TRANSFER_LINE).find((l) => l.transfer === asked.id);
+    if (line) Object.assign(line, { quantity: 2, asked: 5 });
+    leftBehind(TRANSFER, {
+      id: "rec_rest",
+      name: "Warehouse to Van 2",
+      from: WAREHOUSE,
+      to: VAN,
+      state: "asked",
+      requestKey: `rest-${asked.id}`,
+      restOf: asked.id,
+    });
+    leftBehind(TRANSFER_LINE, {
+      id: "rec_restline",
+      name: "Flexi hose 450 mm",
+      transfer: "rec_rest",
+      part: HOSE,
+      quantity: 3,
+    });
+    // Not shown while it is not ready.
+    expect(await open()).toHaveLength(1);
+    // Now the place has 4: 4 go and 1 is left.
+    held.set(key(WAREHOUSE, HOSE), 4);
+    expect((await send(asked.id)).items).toBe(4);
+    const rest = (await open()).find((t) => t.restOf === asked.id);
+    expect(rest).toMatchObject({ id: "rec_rest", items: 1 });
+  });
+});
+
+describe("the one who holds a place", () => {
+  const SAM = { kind: "staff", userId: "usr_sam", name: "Sam" } as const;
+  type Mine = { transfer: Transfer; undoUntil: string };
+  const mine = <T>(tool: string, transferId: string, caller: typeof SAM | typeof PAT, extra = {}) =>
+    host.runTool<T>(tool, { transferId, ...extra }, { caller });
+  /** What the host does as stock moves: the fake keeps no ledger. */
+  const move = (place: string, part: string, by: number) =>
+    held.set(key(place, part), (held.get(key(place, part)) ?? 0) + by);
+  beforeEach(() => {
+    leftBehind("stockkeeping.holder", {
+      id: "rec_h2",
+      name: "Van 2",
+      place: VAN,
+      staff: SAM.userId,
+    });
+  });
+
+  it("sees only what leaves or comes to their place, and not what the other place holds", async () => {
+    await ask(2);
+    await ask(1, { fromId: VAN, toId: WAREHOUSE });
+    const sam = await host.runTool<{ placeIds: string[]; open: Transfer[] }>(
+      "myTransfers",
+      {},
+      { caller: SAM },
+    );
+    expect(sam.placeIds).toEqual([VAN]);
+    expect(sam.open).toHaveLength(2);
+    const coming = sam.open.find((t) => t.lines[0]?.quantity === 2);
+    expect(coming?.lines[0]).toMatchObject({ atFrom: null, atTo: 1 });
+    expect(
+      (await host.runTool<{ open: Transfer[] }>("myTransfers", {}, { caller: JO })).open,
+    ).toEqual([]);
+  });
+
+  it("sends from their own place only, and undoes their own send by asking again", async () => {
+    const asked = await ask(2);
+    await expect(mine("sendMine", asked.id, SAM)).rejects.toMatchObject({ code: "forbidden" });
+    const sent = await mine<Mine>("sendMine", asked.id, PAT);
+    move(WAREHOUSE, HOSE, -2);
+    expect(sent.transfer).toMatchObject({ state: "sent", sentByName: "Pat" });
+    expect(Date.parse(sent.undoUntil)).toBeGreaterThan(Date.now());
+    const again = await mine<Transfer>("undoSendMine", asked.id, PAT);
+    move(WAREHOUSE, HOSE, 2);
+    expect(again).toMatchObject({ state: "asked", items: 2, askedByName: "Jo" });
+    expect(again.id).not.toBe(asked.id);
+    expect(rows(ARRIVAL)).toMatchObject([{ kind: "returned", state: "arrived", place: WAREHOUSE }]);
+    // Undone again, the same transfer is answered and nothing more moves.
+    expect((await mine<Transfer>("undoSendMine", asked.id, PAT)).id).toBe(again.id);
+    expect(rows(TRANSFER)).toHaveLength(2);
+    expect(rows(ARRIVAL)).toHaveLength(1);
+  });
+
+  it("does not undo a send someone else made, one received, or one sent long ago", async () => {
+    const first = await ask(1);
+    await host.runTool("sendTransfer", { transferId: first.id }, { caller: JO });
+    await expect(mine("undoSendMine", first.id, PAT)).rejects.toMatchObject({ code: "forbidden" });
+    const second = await ask(1);
+    await mine("sendMine", second.id, PAT);
+    await mine("receiveMine", second.id, SAM);
+    expect(await rule(mine("undoSendMine", second.id, PAT))).toMatchObject({
+      rule: "already_received",
+    });
+    const third = await ask(1);
+    await mine("sendMine", third.id, PAT);
+    const row = host.records.get(TRANSFER)?.get(third.id);
+    if (row) row.sentAt = new Date(Date.now() - 11 * 60_000).toISOString();
+    expect(await rule(mine("undoSendMine", third.id, PAT))).toMatchObject({
+      rule: "undo_too_late",
+    });
+    // Later it is taken back by cancelling, which the holder may do.
+    expect(await mine<Transfer>("cancelMine", third.id, PAT)).toMatchObject({ state: "returned" });
+    await expect(mine("cancelMine", third.id, SAM)).rejects.toMatchObject({ code: "forbidden" });
+    expect(await rule(mine("cancelMine", (await ask(1)).id, PAT))).toMatchObject({
+      rule: "not_sent",
+    });
+  });
+
+  it("receives at their own place only, and undoes the receipt so it can arrive again", async () => {
+    const asked = await ask(4);
+    await mine("sendMine", asked.id, PAT);
+    move(WAREHOUSE, HOSE, -4);
+    await expect(mine("receiveMine", asked.id, PAT)).rejects.toMatchObject({ code: "forbidden" });
+    const got = await mine<Mine>("receiveMine", asked.id, SAM, {
+      arrived: [{ partId: HOSE, quantity: 3 }],
+    });
+    move(VAN, HOSE, 3);
+    expect(got.transfer).toMatchObject({ state: "received", short: 1, endedByName: "Sam" });
+    await expect(mine("undoReceiveMine", asked.id, PAT)).rejects.toMatchObject({
+      code: "forbidden",
+    });
+    const undone = await mine<Transfer>("undoReceiveMine", asked.id, SAM);
+    move(VAN, HOSE, -3);
+    expect(undone).toMatchObject({ state: "sent", short: 0, endedByName: null });
+    expect(undone.lines).toMatchObject([{ quantity: 4, arrived: null }]);
+    expect(rows(UNRECEIVE)).toMatchObject([{ state: "undone", place: VAN, finished: true }]);
+    expect(rows(UNRECEIVE_LINE)).toMatchObject([{ part: HOSE, quantity: 3 }]);
+    // Undone again, nothing more comes off.
+    expect((await mine<Transfer>("undoReceiveMine", asked.id, SAM)).state).toBe("sent");
+    expect(rows(UNRECEIVE)).toHaveLength(1);
+    // All 4 can arrive this time.
+    const again = await mine<Mine>("receiveMine", asked.id, SAM);
+    expect(again.transfer).toMatchObject({ state: "received", short: 0 });
+    expect(rows(ARRIVAL)).toHaveLength(2);
+  });
+
+  it("finishes an undone receipt a call left halfway, and refuses one made long ago", async () => {
+    const asked = await ask(2);
+    await mine("sendMine", asked.id, PAT);
+    await mine("receiveMine", asked.id, SAM);
+    const arrival = rows(ARRIVAL)[0] as { id: string; at: string; transfer: string | null };
+    // Died after the parts came off and the arrival let go.
+    leftBehind(UNRECEIVE, {
+      id: "rec_undo",
+      name: "Warehouse to Van 2",
+      transfer: asked.id,
+      arrival: arrival.id,
+      place: VAN,
+      state: "undone",
+      by: SAM.userId,
+      finished: false,
+    });
+    arrival.transfer = null;
+    expect((await mine<Transfer>("undoReceiveMine", asked.id, SAM)).state).toBe("sent");
+    expect(rows(UNRECEIVE)).toMatchObject([{ finished: true }]);
+
+    await mine("receiveMine", asked.id, SAM);
+    const second = rows(ARRIVAL).find((a) => a.transfer === asked.id);
+    if (second) second.at = new Date(Date.now() - 11 * 60_000).toISOString();
+    expect(await rule(mine("undoReceiveMine", asked.id, SAM))).toMatchObject({
+      rule: "undo_too_late",
+    });
   });
 });

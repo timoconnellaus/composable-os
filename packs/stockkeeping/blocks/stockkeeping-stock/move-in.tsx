@@ -2,13 +2,12 @@
 // that brings a part to the place that is short. The place to take it from and how many are
 // suggested (the place that can spare most, and no more than it can spare) and both can be
 // changed. The rules are the tool's (x.stockkeeping.askTransfer): more than the place has to give
-// is refused, and so is leaving it below its own minimum unless "Move anyway" is ticked. This
-// asks before it sends only so the person reads the reason beside the field.
+// is refused. A minimum holds nothing up (a minimum means order more, never don't transfer): the
+// place it leaves then shows on this same list.
 
 import {
   canGive,
   countWords,
-  leavesBelow,
   type MoveStockHooks,
   movingWords,
   namesOf,
@@ -26,7 +25,6 @@ import {
 import { useId, useRef, useState } from "react";
 import { Alert, AlertTitle } from "../ui-alert/alert.tsx";
 import { Button } from "../ui-button/button.tsx";
-import { Checkbox } from "../ui-checkbox/checkbox.tsx";
 import { Field, FieldError, FieldLabel } from "../ui-field/field.tsx";
 import { Input } from "../ui-input/input.tsx";
 import { ItemSheet } from "../ui-item-sheet/item-sheet.tsx";
@@ -71,7 +69,6 @@ export function MoveStockIn({
   const [entered, setEntered] = useState(String(suggested.quantity));
   // The number follows the place chosen until the office types its own.
   const [typed, setTyped] = useState(false);
-  const [anyway, setAnyway] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   // One key for one ask: pressed twice, one transfer. Changed with what is asked for.
   const keys = useRef(new Map<string, string>());
@@ -86,20 +83,17 @@ export function MoveStockIn({
   const name = part.name ?? "Part";
   const has = from ? canGive(from.stock) : 0;
   const tooMany = from !== null && number !== null && number > has;
-  const breaks = from !== null && number !== null && !tooMany && leavesBelow(from.stock, number);
   const anySpare = sources.some((source) => spare(source.stock) > 0);
   const moving = movingWords(toStock);
 
   const set = (next: number) => {
     setEntered(String(next));
     setTyped(true);
-    setAnyway(false);
     setMessage(null);
   };
   const choose = (placeId: string) => {
     const chosen = sources.find((source) => source.placeId === placeId);
     setFromId(placeId);
-    setAnyway(false);
     setMessage(null);
     if (!typed && chosen) {
       setEntered(
@@ -113,14 +107,7 @@ export function MoveStockIn({
     if (!from) return setMessage("Choose where to take it from");
     if (number === null || number < 1) return setMessage("Enter a whole number, 1 or more");
     if (tooMany) return;
-    if (breaks && !anyway) {
-      return setMessage(
-        number > 1
-          ? "Tick Move anyway, or move fewer"
-          : "Tick Move anyway, or choose another place",
-      );
-    }
-    const key = `${from.placeId}|${number}|${anyway}`;
+    const key = `${from.placeId}|${number}`;
     if (!keys.current.has(key)) keys.current.set(key, newTransferId());
     try {
       onAsked(
@@ -128,13 +115,11 @@ export function MoveStockIn({
           fromId: from.placeId,
           toId,
           lines: [{ partId: part.partId, quantity: number }],
-          ...(breaks ? { anyway: true } : {}),
           requestId: keys.current.get(key) as string,
         }),
       );
     } catch (error) {
       // The stock moved since this screen read it: the tool's own words, and the list read again.
-      setAnyway(false);
       setMessage(refusalWords(error));
       onRefused();
     }
@@ -225,7 +210,6 @@ export function MoveStockIn({
                 onChange={(event) => {
                   setEntered(event.target.value);
                   setTyped(true);
-                  setAnyway(false);
                   setMessage(null);
                 }}
               />
@@ -249,28 +233,6 @@ export function MoveStockIn({
               </FieldError>
             )}
           </Field>
-          {breaks && from && number !== null && (
-            <>
-              <Alert variant="warning">
-                <AlertTitle>
-                  This leaves {from.name ?? "that place"} with{" "}
-                  {countWords(has - number).toLowerCase()}, below its minimum of{" "}
-                  {from.stock.minimum}.
-                </AlertTitle>
-              </Alert>
-              <div className="flex items-center gap-2">
-                <Checkbox
-                  id={`${id}-anyway`}
-                  checked={anyway}
-                  onCheckedChange={(next: boolean | "indeterminate") => {
-                    setAnyway(next === true);
-                    setMessage(null);
-                  }}
-                />
-                <FieldLabel htmlFor={`${id}-anyway`}>Move anyway</FieldLabel>
-              </div>
-            </>
-          )}
           {message && <FieldError>{message}</FieldError>}
           {from && (sender || receiver) && (
             <dl className="flex flex-col gap-1 text-sm">

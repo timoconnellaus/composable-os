@@ -37,6 +37,7 @@ import {
   type Levels,
   LINE,
   levelsAt,
+  mustHold,
   num,
   PART,
   type Page,
@@ -285,23 +286,6 @@ async function clearDeadUndo(ctx: ExtensionContext, place: string) {
   }
 }
 
-/** Refuses unless the caller holds `place`. */
-async function mustHold(ctx: ExtensionContext, place: string) {
-  const staff = staffOf(ctx);
-  const page = await ctx.ops.call<Page>("record.list", {
-    object: HOLDER,
-    filter: {
-      and: [
-        { field: "place", op: "eq", value: place },
-        { field: "staff", op: "eq", value: staff.userId },
-      ],
-    },
-    limit: 1,
-  });
-  if (!page.items.length) throw new OpsCallError("forbidden", "You do not hold this place");
-  return staff;
-}
-
 // ---------------------------------------------------------------------------------------------
 // A place's stock
 
@@ -462,6 +446,7 @@ export const stockList = defineTool({
       z.object({
         id: z.string(),
         name: z.string().nullable(),
+        kind: z.string().nullable().describe("warehouse, vehicle or other"),
         holders: z.array(z.string()).describe("The staff accounts that hold the place"),
       }),
     ),
@@ -511,7 +496,7 @@ export const stockList = defineTool({
     ]);
     const sorted = everyPlace
       .slice(0, STOCK_LIST_PLACES)
-      .map((p) => ({ id: p.id, name: text(p.values.name) }))
+      .map((p) => ({ id: p.id, name: text(p.values.name), kind: text(p.values.kind) }))
       .sort(byName);
     const [levels, minimums, moving, holding] = await Promise.all([
       Promise.all(sorted.map((place) => levelsAt(ctx, place.id))),
