@@ -310,7 +310,10 @@ function ScrollingBody({
   );
 }
 
-/** The back link above a page's title: an anchor, or the router's own link (`asChild`). */
+/**
+ * The back link above a page's title: an anchor, or the router's own link (`asChild`). A finger's
+ * press lands 12 px past its words each way, so it is 44 high and the header stays as it is drawn.
+ */
 export function PageBack({
   asChild = false,
   className,
@@ -322,7 +325,7 @@ export function PageBack({
     <Comp
       data-slot="page-back"
       className={cn(
-        "inline-flex w-fit items-center gap-1 text-sm text-muted-foreground hover:text-foreground",
+        "relative inline-flex w-fit items-center gap-1 text-sm text-muted-foreground hover:text-foreground max-sm:after:absolute max-sm:after:-inset-3 pointer-coarse:after:absolute pointer-coarse:after:-inset-3",
         className,
       )}
       {...props}

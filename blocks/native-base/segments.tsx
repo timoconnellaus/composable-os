@@ -24,14 +24,23 @@ function SegmentsLook({
 }: SegmentsLookProps) {
   return (
     <View style={styles.root}>
-      <Pressable style={[styles.segment1, current === "1" && styles.segment12]} {...segment1Press}>
+      <Pressable
+        hitSlop={SLOP}
+        style={[styles.segment1, current === "1" && styles.segment12]}
+        {...segment1Press}
+      >
         <Text style={[styles.label1, current !== "1" && styles.label12]}>{label1}</Text>
       </Pressable>
-      <Pressable style={[styles.segment2, current === "2" && styles.segment22]} {...segment2Press}>
+      <Pressable
+        hitSlop={SLOP}
+        style={[styles.segment2, current === "2" && styles.segment22]}
+        {...segment2Press}
+      >
         <Text style={[styles.label2, current === "2" && styles.label22]}>{label2}</Text>
       </Pressable>
       {count === "3" && (
         <Pressable
+          hitSlop={SLOP}
           style={[styles.segment3, current === "3" && styles.segment32]}
           {...segment3Press}
         >
@@ -41,6 +50,9 @@ function SegmentsLook({
     </View>
   );
 }
+
+/** A press lands on the tray's own padding too: 44 high for a segment drawn 40. */
+const SLOP = { top: 2, bottom: 2 };
 
 const styles = StyleSheet.create({
   root: {

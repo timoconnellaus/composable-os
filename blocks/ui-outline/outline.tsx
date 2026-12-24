@@ -92,7 +92,15 @@ function OutlineRowLook({
         {label}
       </span>
       <div className="flex flex-col gap-1 items-start min-w-0 flex-1">
-        <Pressable className="flex gap-2 items-start self-stretch" press={linePress}>
+        <Pressable
+          className={cn(
+            "flex gap-2 items-start self-stretch",
+            // Pressed by a finger: 44 high, over the row's own padding.
+            linePress?.onClick &&
+              "relative max-sm:after:absolute max-sm:after:inset-x-0 max-sm:after:-inset-y-3 pointer-coarse:after:absolute pointer-coarse:after:inset-x-0 pointer-coarse:after:-inset-y-3",
+          )}
+          press={linePress}
+        >
           <span className="flex gap-2 items-center min-w-0 flex-1">
             <span className="shrink-0 max-w-80 text-sm font-medium text-foreground">{title}</span>
             {hasTag && (

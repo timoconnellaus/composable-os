@@ -132,7 +132,7 @@ function SearchSelect({
             aria-invalid={invalid || field["aria-invalid"] || undefined}
             aria-label={`${label}: ${current?.label ?? value ?? placeholder}`}
             disabled={disabled}
-            className="w-full justify-between px-3 font-normal"
+            className="w-full justify-between px-3 font-normal max-sm:min-h-11 pointer-coarse:min-h-11"
           >
             <span className={cn("truncate", value === null && "text-muted-foreground")}>
               {current ? current.label : (value ?? placeholder)}

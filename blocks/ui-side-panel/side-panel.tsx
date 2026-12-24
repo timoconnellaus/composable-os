@@ -36,12 +36,22 @@ function SidePanelLook({
       <div className="flex gap-2 items-center self-stretch">
         <h4 className="min-w-0 flex-1 text-base font-semibold text-foreground">{title}</h4>
         {hasMore && (
-          <Button className="w-8 shrink-0 h-8" variant="ghost" size="icon-sm" {...morePress}>
+          <Button
+            className="size-8 shrink-0 max-sm:size-11 pointer-coarse:size-11"
+            variant="ghost"
+            size="icon-sm"
+            {...morePress}
+          >
             <EllipsisIcon />
           </Button>
         )}
         {hasClose && (
-          <Button className="w-8 shrink-0 h-8" variant="ghost" size="icon-sm" {...closePress}>
+          <Button
+            className="size-8 shrink-0 max-sm:size-11 pointer-coarse:size-11"
+            variant="ghost"
+            size="icon-sm"
+            {...closePress}
+          >
             <XIcon />
           </Button>
         )}

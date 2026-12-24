@@ -81,11 +81,11 @@ export function BankProgressionsView({
         count={false}
         actions={
           <>
-            <Button variant="outline" className="h-9">
+            <Button variant="outline" className="h-9 max-md:h-11">
               <PlusIcon />
               Add progression
             </Button>
-            <Button className="h-9">
+            <Button className="h-9 max-md:h-11">
               <PlusIcon />
               Add exercise
             </Button>
@@ -101,7 +101,7 @@ export function BankProgressionsView({
               content={
                 <>
                   <Input
-                    className="h-9 w-80 shrink-0 max-md:w-full"
+                    className="h-9 w-80 shrink-0 max-md:h-11 max-md:w-full"
                     placeholder="Search the bank"
                   />
                   <ToggleGroup
@@ -116,7 +116,7 @@ export function BankProgressionsView({
                     <ToggleGroupItem value="progressions">Progressions</ToggleGroupItem>
                   </ToggleGroup>
                   {phone ? (
-                    <Button variant="outline" className="h-9">
+                    <Button variant="outline" className="h-9 max-md:h-11">
                       <FilterIcon />
                       Filter
                     </Button>
