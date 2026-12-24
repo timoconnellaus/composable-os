@@ -327,21 +327,28 @@ export function NewProgram({
             const target = to === "before" ? list[n - 1]?.name : list[n + 1]?.name;
             const presses = moved !== null && span.weeks.length > 1;
             const press = () => moved && setPhases(moved);
+            // Both weeks of a two-week phase between two others are pressed.
+            const both = span.weeks.length === 2 && n > 0 && n < list.length - 1;
             return (
               <PhaseWeek
                 key={week}
                 // A phase's weeks sit in a box as wide as they are, so each week has its width.
                 className={cn(
-                  phone ? "w-9 shrink-0" : "w-15",
+                  phone ? (both ? "w-9.5 shrink-0" : "w-9 shrink-0") : "w-15",
                   // Eight weeks do not fit a phone at 44 wide, so a pressed week reaches over the
-                  // week beside it, which is only read, or past the phase when both its weeks press.
+                  // week beside it, which is only read. When both of a phase's weeks press, each is
+                  // a little wider and reaches 1 inward and 5 past the phase: two such phases next
+                  // to each other are 10 apart, so no reach takes from another.
                   phone && presses && "relative after:absolute after:inset-0",
                   phone &&
                     presses &&
-                    ((to === "after") ===
-                    (span.weeks.length > 2 || n === 0 || n === list.length - 1)
-                      ? "after:-left-2"
-                      : "after:-right-2"),
+                    (both
+                      ? to === "after"
+                        ? "after:-left-px after:-right-1.25"
+                        : "after:-left-1.25 after:-right-px"
+                      : to === "after"
+                        ? "after:-left-2"
+                        : "after:-right-2"),
                 )}
                 phase={String(span.phase) as "1"}
                 size={phone ? "touch" : "default"}

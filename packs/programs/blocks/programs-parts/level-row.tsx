@@ -107,17 +107,12 @@ export function LevelRow({
         {state === "uncovered" && (
           <div
             className={cn(
-              "flex items-center shrink-0 h-7.5 phone:hidden",
+              "flex items-center shrink-0 h-7.5 phone:hidden pointer-coarse:h-11",
               mode === "count" && "desk:w-79.5",
               mode === "person" && "desk:w-102.5",
             )}
           >
-            {/* The levels are 34 apart: a taller press would take the level's above. */}
-            <InsertPoint
-              className="pointer-coarse:min-h-7.5"
-              label={t("gym.programs.addSets")}
-              {...addSetsPress}
-            />
+            <InsertPoint label={t("gym.programs.addSets")} {...addSetsPress} />
           </div>
         )}
         {state !== "uncovered" && (
