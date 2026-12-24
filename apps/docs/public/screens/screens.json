@@ -39,7 +39,7 @@
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "6ec09c45b4bc4dca"
+    "fingerprint": "edb0b8d923e09e2f"
   },
   "bookings-native-parts": {
     "skin": "native",
@@ -51,7 +51,7 @@
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "11431193c3240786"
+    "fingerprint": "04ff189e6784ac57"
   },
   "bookings-parts": {
     "skin": "web",
@@ -771,37 +771,43 @@
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "963103241e6eace7"
+    "fingerprint": "a82625dd60872506"
   },
   "stockkeeping-native-parts": {
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "17b034d8249b1ec1"
+    "fingerprint": "8ea67ff18ec85957"
   },
   "stockkeeping-native-stocktakes": {
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "76a64923a3c5f2cf"
+    "fingerprint": "1b6f292e9da25834"
   },
   "stockkeeping-native-use-part": {
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "ae2f5bc9b5d237a0"
+    "fingerprint": "aef826f618ef138b"
   },
   "stockkeeping-stock": {
     "skin": "web",
     "width": 960,
-    "height": 605,
-    "fingerprint": "15c3f3ab1d63d4fc"
+    "height": 671,
+    "fingerprint": "71ed66f255b55e01"
   },
   "stockkeeping-stocktakes": {
     "skin": "web",
     "width": 960,
     "height": 383,
-    "fingerprint": "c1f3bd030386ae6f"
+    "fingerprint": "8b7e1494f772c08b"
+  },
+  "stockkeeping-transfers": {
+    "skin": "web",
+    "width": 960,
+    "height": 386,
+    "fingerprint": "9be743fdf6b1b350"
   },
   "ticketing-checkout": {
     "skin": "web",
