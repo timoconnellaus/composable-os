@@ -103,11 +103,10 @@ export function ChromeShell({ chrome, children }: { chrome: Chrome; children: Re
           search={
             <Button
               variant="outline"
-              className="relative justify-start border-topbar-field-border bg-topbar-field font-normal text-muted-foreground"
+              className="relative justify-start border-topbar-field-border bg-topbar-field px-3 text-topbar-muted-foreground"
             >
               <SearchIcon />
               {chrome.search}
-              <Kbd className="absolute top-1/2 right-3 -translate-y-1/2 bg-topbar-muted">⌘K</Kbd>
             </Button>
           }
           build={
@@ -120,7 +119,7 @@ export function ChromeShell({ chrome, children }: { chrome: Chrome; children: Re
             <Button variant="ghost" size="sm">
               <SparklesIcon />
               Ask AI
-              <Kbd className="bg-topbar-muted">⌘J</Kbd>
+              <Kbd>⌘J</Kbd>
             </Button>
           }
           review={

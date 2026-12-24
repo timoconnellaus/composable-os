@@ -440,7 +440,7 @@ export function HourCalendar<T extends HourItem>({
               const look = cn(
                 "py-2 text-left text-sm font-medium whitespace-nowrap",
                 snug ? "px-1" : "px-2",
-                d.today && "text-primary",
+                d.today && "text-primary-ink",
               );
               return (
                 <span key={d.date} aria-current={d.today ? "date" : undefined} className={look}>

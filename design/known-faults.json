@@ -1,35 +1,4 @@
 {
-  "contrast, dark": {
-    "apps/screens/waiting/programs/class-builder.tsx#ClassBuilderScreen": {
-      "#4a4f6c on #0f132e": 1,
-      "#6a6d80 on #0f132e": 2
-    },
-    "apps/screens/waiting/programs/picture.tsx#PictureView": {
-      "#f3f4fb on #636cc2": 1
-    }
-  },
-  "contrast, light": {
-    "apps/screens/waiting/feedback/review.tsx#ReviewView": {
-      "#787e9a on #f2f3f8": 1,
-      "#7b819b on #ffffff": 1
-    },
-    "apps/screens/waiting/programs/class-builder.tsx#ClassBuilderScreen": {
-      "#9a9ead on #fafafc": 2,
-      "#babdcb on #fafafc": 1
-    },
-    "packs/programs/blocks/programs-bank/bank-view.tsx#BankView": {
-      "#c4f23a on #ffffff": 1
-    },
-    "packs/programs/blocks/programs-builder/builder-view.tsx#BuilderView": {
-      "#c4f23a on #ffffff": 1
-    },
-    "the staff shell": {
-      "#5a6182 on #0b1437": 1,
-      "#5a6182 on #212949": 2,
-      "#6a6965 on #171613": 1,
-      "#6a6965 on #2c2b28": 2
-    }
-  },
   "parts, dark": {
     "AppSidebar": {
       "listitem": 11
@@ -69,9 +38,6 @@
     },
     "TaskList": {
       "button-name": 6
-    },
-    "Toast": {
-      "color-contrast": 6
     },
     "TodaySection": {
       "button-name": 3

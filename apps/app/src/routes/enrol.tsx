@@ -51,7 +51,7 @@ function EnrolPage() {
         <section className="grid gap-3" aria-live="polite">
           <h1 className="text-2xl font-semibold">This device is enrolled as {enrolled}</h1>
           <p className="text-muted-foreground">Every admin has been told.</p>
-          <a className="text-primary underline" href="/desk">
+          <a className="text-primary-ink underline" href="/desk">
             Go to the desk
           </a>
         </section>
