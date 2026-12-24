@@ -122,8 +122,18 @@ the phone side that was not built is.
    send that died is taken over. An arrival made by an undo says so (`undo`), so an undo called
    again finishes its own work and never reads a cancel or a short receipt as its own. The tools
    that act answer the transfer without what a place the caller does not hold has.
-7. Not built: the crew asking the warehouse for parts from the phone (drawn in
-   `.kim/mockups/trade/crew-app-transfer/`), sending and receiving kept on the phone with no
+7. **The holder of a van asks the warehouse for parts** (agreed by the owner 2026-12-24).
+   `partsToAsk` (any staff account, in person) answers the parts by name with what the caller's
+   place holds, what the warehouse holds and what is already asked for: the one read that tells a
+   holder what another place has, because it says whether a request is likely to come. `askMine`
+   (`stockkeeping:use`) makes the transfer from a warehouse to a place the caller holds. Unlike
+   `askTransfer` it is never refused for what the warehouse holds (no `not_enough`): the
+   warehouse sends what it has when it has it (decision 3), and a place asked for more than it
+   holds counts as below its minimum, whatever its minimum, so the part shows on the office's
+   list as one to order. `cancelAskMine` cancels a transfer the caller asked for until it is
+   sent (`already_sent` after); `myTransfers` says which are the caller's (`askedByMe`). With
+   several warehouses the phone asks the first by name; the tools take `fromId`.
+8. Not built: choosing between several warehouses on the phone, sending and receiving kept on the phone with no
    signal, telling anyone a transfer was asked for or sent or what came short, the names of who
    holds the other place on the phone, and Undo for a send or a receipt on the office's screen.
 

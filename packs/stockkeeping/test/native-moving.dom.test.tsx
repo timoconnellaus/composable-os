@@ -109,6 +109,14 @@ const hooks = {
   useReceiveMine: () => useAct("receiveMine"),
   useUndoReceiveMine: () => useAct("undoReceiveMine"),
   useCancelMine: () => useAct("cancelMine"),
+  usePartsToAsk: (placeId: string, search = "", enabled = true) =>
+    useTool(
+      "partsToAsk",
+      { placeId, ...(search.trim().length >= 2 ? { search: search.trim() } : {}) },
+      enabled,
+    ),
+  useAskMine: () => useAct("askMine"),
+  useCancelAskMine: () => useAct("cancelAskMine"),
 } as unknown as ComponentProps<typeof MyStockScreen>["stockkeeping"];
 
 let keys = 0;
@@ -297,5 +305,66 @@ describe("parts a van is asked to send", () => {
     expect(has(VAN1, BOX)).toBe(9);
     expect(said()).toContain("Transfer cancelled. 3 Junction box back in Van 1");
     expect(said()).not.toContain("Sent, not received yet");
+  });
+});
+
+describe("a van asking the warehouse for parts", () => {
+  it("asks for two parts one after the other, each with what the van and the warehouse hold", async () => {
+    await mount();
+    await press("Ask for parts");
+    expect(said()).toContain("From Warehouse");
+    expect(said()).toContain("Double power point 10 A2 in Van 1 · 40 in Warehouse");
+    expect(said()).toContain("Junction box9 in Van 1 · 30 in Warehouse");
+    await press("Junction box");
+    await press("Increase Junction box");
+    await press("Ask for 2");
+    // The list stays open, and the part says what is asked for.
+    expect(said()).toContain("2 Junction box asked for from Warehouse");
+    expect(said()).toContain("9 in Van 1 · 30 in Warehouse · 2 asked for");
+    await press("Double power point 10 A");
+    await press("Ask for 1");
+    expect(said()).toContain("1 Double power point 10 A asked for from Warehouse");
+    // Nothing has moved: the warehouse sends them.
+    expect(has(WAREHOUSE, BOX)).toBe(30);
+    await press("Van 1", "first");
+    expect(said()).toContain("Load list2 not sent yet");
+  });
+
+  it("asks for a part the warehouse has none of, and Undo takes the request back", async () => {
+    held.set(`${WAREHOUSE}|${BOX}`, 0);
+    await mount();
+    await press("Ask for parts");
+    expect(said()).toContain("Junction box9 in Van 1 · None in Warehouse");
+    await press("Junction box");
+    await press("Ask for 1");
+    expect(said()).toContain("1 Junction box asked for from Warehouse");
+    expect(said()).toContain("1 asked for");
+    await press("Undo");
+    expect(said()).not.toContain("asked for");
+  });
+
+  it("cancels the person's own request from the load list, and Undo asks again", async () => {
+    await asked(WAREHOUSE, VAN1, POINT, 4);
+    await host.runTool(
+      "askMine",
+      { toId: VAN1, lines: [{ partId: BOX, quantity: 6 }], requestId: "request-mine" },
+      { caller: SAM },
+    );
+    await mount();
+    await press("Load list");
+    expect(said()).toContain("Asked for by Jo Marsh");
+    expect(said()).toContain("Asked for by you");
+    // Someone else's request does not open.
+    await press("Double power point 10 A");
+    expect(said()).toContain("Van 1 load list");
+    await press("Junction box");
+    expect(said()).toContain("Warehouse to Van 1");
+    expect(said()).toContain("Parts asked for");
+    await press("Cancel request");
+    expect(said()).toContain("Request cancelled");
+    expect(said()).not.toContain("Junction box");
+    await press("Undo");
+    expect(said()).toContain("Junction box");
+    expect(said()).toContain("Asked for by you");
   });
 });

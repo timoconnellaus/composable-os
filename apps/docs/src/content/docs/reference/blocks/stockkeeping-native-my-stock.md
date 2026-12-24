@@ -33,5 +33,8 @@ Through its hooks; the host decides what each caller may do.
 - [`x.stockkeeping.receiveMine`](/packs/stockkeeping/tools/#receivemine)
 - [`x.stockkeeping.undoReceiveMine`](/packs/stockkeeping/tools/#undoreceivemine)
 - [`x.stockkeeping.cancelMine`](/packs/stockkeeping/tools/#cancelmine)
+- [`x.stockkeeping.partsToAsk`](/packs/stockkeeping/tools/#partstoask)
+- [`x.stockkeeping.askMine`](/packs/stockkeeping/tools/#askmine)
+- [`x.stockkeeping.cancelAskMine`](/packs/stockkeeping/tools/#cancelaskmine)
 
 Source: [packs/stockkeeping/blocks/stockkeeping-native-my-stock](https://github.com/timoconnellaus/composable-os/tree/main/packs/stockkeeping/blocks/stockkeeping-native-my-stock).

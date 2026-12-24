@@ -20254,7 +20254,8 @@
           "from": "asked",
           "to": "cancelled",
           "tools": [
-            "cancelTransfer"
+            "cancelTransfer",
+            "cancelAskMine"
           ]
         }
       ]

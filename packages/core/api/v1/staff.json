@@ -175551,6 +175551,293 @@
       "pack": "signage"
     },
     {
+      "name": "x.stockkeeping.askMine",
+      "description": "Asks the warehouse for parts for a stock place you hold (your van). Moves no stock: the warehouse sends them and you receive them (receiveMine). It is never refused for what the warehouse holds: with fewer than asked it sends what it has and the rest stays to send, and the part shows for the office as one to order. Refused for a place you do not hold and for a place that is not a warehouse (`not_a_warehouse`). Safe to send twice (requestId). cancelAskMine takes it back until it is sent. A person's own act. (Extension tool from Stock 0.1.0.)",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "toId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The place you hold that the parts are for"
+          },
+          "fromId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The warehouse to ask; left out, the one partsToAsk names"
+          },
+          "lines": {
+            "minItems": 1,
+            "maxItems": 50,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "partId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                },
+                "quantity": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 100000,
+                  "description": "Whole units, one or more"
+                }
+              },
+              "required": [
+                "partId",
+                "quantity"
+              ],
+              "additionalProperties": {}
+            },
+            "description": "Each part once"
+          },
+          "requestId": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 64,
+            "description": "A key made once where it was pressed: sent again, nothing changes"
+          }
+        },
+        "required": [
+          "toId",
+          "lines",
+          "requestId"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "from": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "name"
+            ],
+            "additionalProperties": false
+          },
+          "to": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "name"
+            ],
+            "additionalProperties": false
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "asked",
+              "sent",
+              "received",
+              "returned",
+              "cancelled"
+            ],
+            "description": "asked: nothing has moved. sent: off the place it left, on its way. received: added where it went. returned: cancelled after it was sent, and put back where it came from. cancelled: cancelled before it was sent"
+          },
+          "parts": {
+            "type": "number"
+          },
+          "items": {
+            "type": "number"
+          },
+          "short": {
+            "type": "number",
+            "description": "Items sent that did not arrive"
+          },
+          "belowMinimum": {
+            "type": "boolean",
+            "description": "Sending it left the place it came from below a part's minimum: one to order"
+          },
+          "restOf": {
+            "description": "The transfer this is the rest of: that one was sent with fewer than asked for",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "askedByName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "askedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sentByName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sentAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "endedByName": {
+            "description": "Who received it, put it back or cancelled it",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "endedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sendBy": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The staff accounts that hold the place it leaves"
+          },
+          "receiveBy": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The staff accounts that hold the place it goes to"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "partId": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "unit": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "quantity": {
+                  "type": "number",
+                  "description": "How many were asked for"
+                },
+                "arrived": {
+                  "description": "How many arrived, once it has ended",
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "atFrom": {
+                  "description": "What the place it leaves holds now; open ones only",
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "atTo": {
+                  "description": "What the place it goes to holds now; open ones only",
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "partId",
+                "name",
+                "unit",
+                "quantity",
+                "arrived",
+                "atFrom",
+                "atTo"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "id",
+          "from",
+          "to",
+          "state",
+          "parts",
+          "items",
+          "short",
+          "belowMinimum",
+          "restOf",
+          "askedByName",
+          "askedAt",
+          "sentByName",
+          "sentAt",
+          "endedByName",
+          "endedAt",
+          "sendBy",
+          "receiveBy",
+          "lines"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.stockkeeping.myPlaces",
+        "x.stockkeeping.myStockAt",
+        "x.stockkeeping.myStocktake",
+        "x.stockkeeping.myTransfers",
+        "x.stockkeeping.partsToAsk",
+        "x.stockkeeping.places",
+        "x.stockkeeping.stockAt",
+        "x.stockkeeping.stockList",
+        "x.stockkeeping.stocktake",
+        "x.stockkeeping.stocktakes",
+        "x.stockkeeping.transfers"
+      ],
+      "pack": "stockkeeping"
+    },
+    {
       "name": "x.stockkeeping.askTransfer",
       "description": "Asks for parts to be moved from one stock place to another. Moves no stock: the parts come off the place they leave when the transfer is sent (sendTransfer) and are added where they go when it is received (receiveTransfer). Refused for more of a part than the place has to give, counting what is already asked to leave it (`not_enough`). A minimum never holds it up. Safe to send twice (requestId): the transfer already made is answered. cancelTransfer takes it back. (Extension tool from Stock 0.1.0.)",
       "risk": "write",
@@ -175828,6 +176115,252 @@
         "x.stockkeeping.myStockAt",
         "x.stockkeeping.myStocktake",
         "x.stockkeeping.myTransfers",
+        "x.stockkeeping.partsToAsk",
+        "x.stockkeeping.places",
+        "x.stockkeeping.stockAt",
+        "x.stockkeeping.stockList",
+        "x.stockkeeping.stocktake",
+        "x.stockkeeping.stocktakes",
+        "x.stockkeeping.transfers"
+      ],
+      "pack": "stockkeeping"
+    },
+    {
+      "name": "x.stockkeeping.cancelAskMine",
+      "description": "Cancels a transfer you asked for yourself, before it is sent: nothing had moved. Refused for a transfer someone else asked for, and for one already sent (`already_sent`). Cancelled again, nothing changes. A person's own act. (Extension tool from Stock 0.1.0.)",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "transferId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "transferId"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "from": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "name"
+            ],
+            "additionalProperties": false
+          },
+          "to": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "name"
+            ],
+            "additionalProperties": false
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "asked",
+              "sent",
+              "received",
+              "returned",
+              "cancelled"
+            ],
+            "description": "asked: nothing has moved. sent: off the place it left, on its way. received: added where it went. returned: cancelled after it was sent, and put back where it came from. cancelled: cancelled before it was sent"
+          },
+          "parts": {
+            "type": "number"
+          },
+          "items": {
+            "type": "number"
+          },
+          "short": {
+            "type": "number",
+            "description": "Items sent that did not arrive"
+          },
+          "belowMinimum": {
+            "type": "boolean",
+            "description": "Sending it left the place it came from below a part's minimum: one to order"
+          },
+          "restOf": {
+            "description": "The transfer this is the rest of: that one was sent with fewer than asked for",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "askedByName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "askedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sentByName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sentAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "endedByName": {
+            "description": "Who received it, put it back or cancelled it",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "endedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sendBy": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The staff accounts that hold the place it leaves"
+          },
+          "receiveBy": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The staff accounts that hold the place it goes to"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "partId": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "unit": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "quantity": {
+                  "type": "number",
+                  "description": "How many were asked for"
+                },
+                "arrived": {
+                  "description": "How many arrived, once it has ended",
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "atFrom": {
+                  "description": "What the place it leaves holds now; open ones only",
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "atTo": {
+                  "description": "What the place it goes to holds now; open ones only",
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "partId",
+                "name",
+                "unit",
+                "quantity",
+                "arrived",
+                "atFrom",
+                "atTo"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "id",
+          "from",
+          "to",
+          "state",
+          "parts",
+          "items",
+          "short",
+          "belowMinimum",
+          "restOf",
+          "askedByName",
+          "askedAt",
+          "sentByName",
+          "sentAt",
+          "endedByName",
+          "endedAt",
+          "sendBy",
+          "receiveBy",
+          "lines"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.stockkeeping.myPlaces",
+        "x.stockkeeping.myStockAt",
+        "x.stockkeeping.myStocktake",
+        "x.stockkeeping.myTransfers",
+        "x.stockkeeping.partsToAsk",
         "x.stockkeeping.places",
         "x.stockkeeping.stockAt",
         "x.stockkeeping.stockList",
@@ -176072,6 +176605,7 @@
         "x.stockkeeping.myStockAt",
         "x.stockkeeping.myStocktake",
         "x.stockkeeping.myTransfers",
+        "x.stockkeeping.partsToAsk",
         "x.stockkeeping.places",
         "x.stockkeeping.stockAt",
         "x.stockkeeping.stockList",
@@ -176320,6 +176854,7 @@
         "x.stockkeeping.myStockAt",
         "x.stockkeeping.myStocktake",
         "x.stockkeeping.myTransfers",
+        "x.stockkeeping.partsToAsk",
         "x.stockkeeping.places",
         "x.stockkeeping.stockAt",
         "x.stockkeeping.stockList",
@@ -176497,6 +177032,7 @@
         "x.stockkeeping.myStockAt",
         "x.stockkeeping.myStocktake",
         "x.stockkeeping.myTransfers",
+        "x.stockkeeping.partsToAsk",
         "x.stockkeeping.places",
         "x.stockkeeping.stockAt",
         "x.stockkeeping.stockList",
@@ -176674,6 +177210,7 @@
         "x.stockkeeping.myStockAt",
         "x.stockkeeping.myStocktake",
         "x.stockkeeping.myTransfers",
+        "x.stockkeeping.partsToAsk",
         "x.stockkeeping.places",
         "x.stockkeeping.stockAt",
         "x.stockkeeping.stockList",
@@ -176982,6 +177519,7 @@
         "x.stockkeeping.myStockAt",
         "x.stockkeeping.myStocktake",
         "x.stockkeeping.myTransfers",
+        "x.stockkeeping.partsToAsk",
         "x.stockkeeping.places",
         "x.stockkeeping.stockAt",
         "x.stockkeeping.stockList",
@@ -177482,7 +178020,7 @@
     },
     {
       "name": "x.stockkeeping.myTransfers",
-      "description": "The transfers not ended that leave or come to a stock place you hold (your van): those asked for and not sent, and those sent and not received, newest first, each with its parts and what your own place holds of them. You send the ones that leave your place (sendMine) and receive the ones that come to it (receiveMine). A person's own read. (Extension tool from Stock 0.1.0.)",
+      "description": "The transfers not ended that leave or come to a stock place you hold (your van): those asked for and not sent, and those sent and not received, newest first, each with its parts and what your own place holds of them. You send the ones that leave your place (sendMine) and receive the ones that come to it (receiveMine); askMine asks the warehouse for parts. A person's own read. (Extension tool from Stock 0.1.0.)",
       "risk": "read",
       "audiences": [
         "staff"
@@ -177713,11 +178251,138 @@
               ],
               "additionalProperties": false
             }
+          },
+          "askedByMe": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Those of them you asked a warehouse for yourself: cancelAskMine takes one not sent back"
           }
         },
         "required": [
           "placeIds",
-          "open"
+          "open",
+          "askedByMe"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [],
+      "pack": "stockkeeping"
+    },
+    {
+      "name": "x.stockkeeping.partsToAsk",
+      "description": "The parts a stock place you hold (your van) can ask the warehouse for: each part by name, with how many your place holds, how many the warehouse holds, and how many are already asked for from the warehouse to your place and not sent. With search, the parts whose name contains it; without, the first 200 by name. `from` is null when there is no warehouse to ask. Refused for a place you do not hold. A person's own read. (Extension tool from Stock 0.1.0.)",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "placeId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The place you hold that the parts are for"
+          },
+          "fromId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The warehouse to ask; left out, the first in use by name"
+          },
+          "search": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 80,
+            "description": "Part of a part's name"
+          }
+        },
+        "required": [
+          "placeId"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "id",
+                  "name"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The warehouse that is asked"
+          },
+          "parts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "unit": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "onHand": {
+                  "type": "number",
+                  "description": "What your place holds"
+                },
+                "atFrom": {
+                  "type": "number",
+                  "description": "What the warehouse holds"
+                },
+                "asked": {
+                  "type": "number",
+                  "description": "Asked for from the warehouse to your place, not sent yet"
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "unit",
+                "onHand",
+                "atFrom",
+                "asked"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "from",
+          "parts"
         ],
         "additionalProperties": false
       },
@@ -177838,6 +178503,7 @@
         "x.stockkeeping.myStockAt",
         "x.stockkeeping.myStocktake",
         "x.stockkeeping.myTransfers",
+        "x.stockkeeping.partsToAsk",
         "x.stockkeeping.places",
         "x.stockkeeping.stockAt",
         "x.stockkeeping.stockList",
@@ -178121,6 +178787,7 @@
         "x.stockkeeping.myStockAt",
         "x.stockkeeping.myStocktake",
         "x.stockkeeping.myTransfers",
+        "x.stockkeeping.partsToAsk",
         "x.stockkeeping.places",
         "x.stockkeeping.stockAt",
         "x.stockkeeping.stockList",
@@ -178390,6 +179057,7 @@
         "x.stockkeeping.myStockAt",
         "x.stockkeeping.myStocktake",
         "x.stockkeeping.myTransfers",
+        "x.stockkeeping.partsToAsk",
         "x.stockkeeping.places",
         "x.stockkeeping.stockAt",
         "x.stockkeeping.stockList",
@@ -178648,6 +179316,7 @@
         "x.stockkeeping.myStockAt",
         "x.stockkeeping.myStocktake",
         "x.stockkeeping.myTransfers",
+        "x.stockkeeping.partsToAsk",
         "x.stockkeeping.places",
         "x.stockkeeping.stockAt",
         "x.stockkeeping.stockList",
@@ -178892,6 +179561,7 @@
         "x.stockkeeping.myStockAt",
         "x.stockkeeping.myStocktake",
         "x.stockkeeping.myTransfers",
+        "x.stockkeeping.partsToAsk",
         "x.stockkeeping.places",
         "x.stockkeeping.stockAt",
         "x.stockkeeping.stockList",
@@ -178961,6 +179631,7 @@
         "x.stockkeeping.myStockAt",
         "x.stockkeeping.myStocktake",
         "x.stockkeeping.myTransfers",
+        "x.stockkeeping.partsToAsk",
         "x.stockkeeping.places",
         "x.stockkeeping.stockAt",
         "x.stockkeeping.stockList",
@@ -179015,6 +179686,7 @@
         "x.stockkeeping.myStockAt",
         "x.stockkeeping.myStocktake",
         "x.stockkeeping.myTransfers",
+        "x.stockkeeping.partsToAsk",
         "x.stockkeeping.places",
         "x.stockkeeping.stockAt",
         "x.stockkeeping.stockList",
@@ -180275,6 +180947,7 @@
         "x.stockkeeping.myStockAt",
         "x.stockkeeping.myStocktake",
         "x.stockkeeping.myTransfers",
+        "x.stockkeeping.partsToAsk",
         "x.stockkeeping.places",
         "x.stockkeeping.stockAt",
         "x.stockkeeping.stockList",
@@ -180519,6 +181192,7 @@
         "x.stockkeeping.myStockAt",
         "x.stockkeeping.myStocktake",
         "x.stockkeeping.myTransfers",
+        "x.stockkeeping.partsToAsk",
         "x.stockkeeping.places",
         "x.stockkeeping.stockAt",
         "x.stockkeeping.stockList",
@@ -180763,6 +181437,7 @@
         "x.stockkeeping.myStockAt",
         "x.stockkeeping.myStocktake",
         "x.stockkeeping.myTransfers",
+        "x.stockkeeping.partsToAsk",
         "x.stockkeeping.places",
         "x.stockkeeping.stockAt",
         "x.stockkeeping.stockList",
@@ -180850,6 +181525,7 @@
         "x.stockkeeping.myStockAt",
         "x.stockkeeping.myStocktake",
         "x.stockkeeping.myTransfers",
+        "x.stockkeeping.partsToAsk",
         "x.stockkeeping.places",
         "x.stockkeeping.stockAt",
         "x.stockkeeping.stockList",
