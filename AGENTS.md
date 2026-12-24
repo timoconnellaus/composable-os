@@ -85,8 +85,8 @@ screen pictures up to date in the same PR: [`apps/docs/README.md`](apps/docs/REA
 - TypeScript strict; no `any` without a comment saying why. `Env` types come from `wrangler types`.
 - Drawn screens: CI reads every screen in `design/mockups.json` for text contrast (light and dark),
   controls under 44 by 44 on a phone, text cut off or out of its box, and "undefined" and the like
-  written or read out, and every shared part with axe-core. A new fault fails; `design/known-faults.json` holds the old ones and only shrinks. After
-  screen work run `node design/tools/screens-check.mjs <screen>` and
+  written or read out, and every shared part with axe-core. A new fault fails;
+  `design/known-faults.json` holds the old ones and only shrinks. After screen work run `node design/tools/screens-check.mjs <screen>` and
   `node design/tools/parts-a11y.mjs --check` ([`design/README.md`](design/README.md), Checking the
   screens). Not checked, so for you and the review: a screen or state not in the list, text over a
   picture, a real phone's drawing, dark for the phone parts, and what the screen says.
