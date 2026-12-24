@@ -47,6 +47,9 @@ beforeAll(async () => {
 const OPENED = [
   // Stage 44 step 2 (ADR 0642): the caller's own agreements and their live dependants'.
   "me.agreements.accept",
+  "me.agreements.ask",
+  "me.agreements.asked",
+  "me.agreements.askGym",
   "me.agreements.due",
   "me.agreements.get",
   "me.agreements.list",
@@ -108,6 +111,9 @@ describe("what this step opens", () => {
       expect(entry.hostInternal === true, entry.name).toBe(
         [
           "me.agreements.accept",
+          "me.agreements.ask",
+          "me.agreements.askGym",
+          "me.agreements.asked",
           "me.agreements.due",
           "me.agreements.get",
           "me.agreements.list",

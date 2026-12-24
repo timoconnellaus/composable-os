@@ -3968,13 +3968,21 @@ in the typed client's runtime (`packages/client/src/agreements.ts`: `createAgree
 once more on `agreements_changed`, the form's checks and input, and `StrokeRecorder`, which records
 a drawn signature in the host's stroke format within its limits). `web-agree` and `native-agree`
 (the Agree form, the signature pad on pointer events or React Native's touch responder, and the
-inline step), `web-agreements-due` and `native-agreements-due` ("Before you go on") and
+inline step; on a phone, each document on a screen of its own before the booking), `web-agreements-due` and `native-agreements-due` ("Before you go on") and
 `web-my-agreements` and `native-my-agreements`. Bookings' drop-in and timetable blocks (web and
 native), Memberships' passes and plans blocks, Ticketing's checkout and Courses' course page and
 subscribe blocks (web; issue #292) show the step inline when the host refuses "Pay", "Book", "Buy",
 "Join" or "Subscribe" with what is due; a visitor reads the words through
 `agreement.guestVersions` (open to the public: only the versions in effect a guest is asked) and their
 acceptances travel in the buying call.
+A **child's ask** (migration 2080, `agreements/ask.ts`, `operations/agreement-ask.ts`,
+[ADR 1900](adr/1900-a-child-asks-a-parent-to-agree.md)): `core_agreement_ask` holds one open ask for
+each minor and `core_agreement_ask_mail` its emails, sent after the commit and by the minute cron
+through the agreements queue; `settleAgreementAsks` closes an ask when nothing it named is due and
+tells the child. A version's tick label and questions may have words for a parent
+(`childTickLabel`, `childText`, with `{name}`), put together by `wordedForChild`
+(`packages/sdk/src/display.ts`) for every screen and the PDF; who reads an answer outside the staff
+is `mayReadAnswers` (`agreements/answers.ts`).
 Step 8 (migration 0855,
 [ADR 0646](adr/0646-erase-merge-and-retention-for-agreements.md)) is **erase, merge and
 retention**: erase (`agreements/people.ts`) deletes an erased Person's health answers, minor mark,

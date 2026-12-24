@@ -16,7 +16,7 @@ Web. Agree to one document (stage 44 step 5), for the web: the version the host 
 
 ### native-agree
 
-Native. Agree to one document (stage 44 step 5), for the mobile app: the version the host gave, its words, a health form's questions, the tick label and its box, the typed name and, for a document agreed to by drawing, the signature pad. [The block](/reference/blocks/native-agree/).
+Native. Agree to one document (stage 44 step 5), for the mobile app: the version the host gave, its words, a health form's questions, the tick label and its box, the typed name and, for a document agreed to by drawing, the signature pad (agree-fields.tsx). [The block](/reference/blocks/native-agree/).
 
 <img class="cos-screen cos-screen-native" src="/screens/native-agree.png" alt="native-agree, drawn with dummy data" width="390" height="844" loading="lazy" decoding="async" />
 

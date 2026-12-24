@@ -477,3 +477,65 @@ export function missingWords(label: string, how: "add" | "choose" = "add"): stri
   const verb = how === "choose" ? "Choose" : "Add";
   return many ? `${verb} ${named}` : `${verb} ${an ? "an" : "a"} ${named}`;
 }
+
+// --- An agreement's words when a parent or guardian agrees for a child ------------------------
+
+/** Where a child's first name goes in the wording written for their parent or guardian. */
+export const CHILD_NAME = "{name}";
+/** The longest first name put into a sentence; a longer one is cut. */
+export const CHILD_NAME_MAX = 60;
+
+/** A child's first name as a sentence says it: one line, nothing invisible, "" when there is none. */
+export function childFirstName(name: string | null | undefined): string {
+  const clean = (name ?? "")
+    .replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\s]+/gu, " ")
+    .replace(/[{}]/g, "")
+    .trim();
+  return [...clean].slice(0, CHILD_NAME_MAX).join("").trim();
+}
+
+/** `template` with the child's first name in it ("your child" when they have none). */
+export function sayChildName(template: string, name: string | null | undefined): string {
+  const child = childFirstName(name);
+  const parts = template.split(CHILD_NAME);
+  return parts
+    .slice(1)
+    .reduce(
+      (said, part) =>
+        `${said}${child || (/(^|[.!?]\s+)$/.test(said) ? "Your child" : "your child")}${part}`,
+      parts[0] ?? "",
+    );
+}
+
+/** The parts of a version whose words change when a parent or guardian agrees for a child. */
+export interface ChildWording {
+  tickLabel: string;
+  /** The tick's words for a parent or guardian, with `{name}`; without it, the usual ones. */
+  childTickLabel?: string | null;
+  questions?: readonly { text: string; childText?: string }[] | null;
+}
+
+/**
+ * A version as a parent or guardian agreeing for `name` reads it: each question, and the words
+ * beside the box, as the business wrote them for a child, or the usual words marked with whom they
+ * are about. Everything else, and every key, is as it was.
+ */
+export function wordedForChild<V extends ChildWording>(
+  version: V,
+  name: string | null | undefined,
+): V {
+  const about = (text: string, forChild: string | null | undefined, lead: string) =>
+    sayChildName(forChild || `${lead} ${CHILD_NAME}: ${text.replaceAll(CHILD_NAME, "")}`, name);
+  return {
+    ...version,
+    tickLabel: about(version.tickLabel, version.childTickLabel, "For"),
+    ...(version.questions
+      ? {
+          questions: version.questions.map((q) => ({
+            ...q,
+            text: about(q.text, q.childText, "About"),
+          })),
+        }
+      : {}),
+  };
+}

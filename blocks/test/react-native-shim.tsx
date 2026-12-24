@@ -12,6 +12,7 @@ import {
   isValidElement,
   type ReactNode,
   type Ref,
+  useEffect,
   useImperativeHandle,
 } from "react";
 
@@ -102,7 +103,16 @@ function Host({ name, props }: { name: string; props: Props }) {
   );
 }
 
-export const View = (props: Props) => <Host name="view" props={props} />;
+export const View = (props: Props) => {
+  // Only a pad is laid out, as what is drawn on it is measured against its size.
+  const onLayout = props.onLayout as ((event: object) => void) | undefined;
+  const isPad = Boolean(props["data-pad"]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: once, when it is first drawn.
+  useEffect(() => {
+    if (isPad) onLayout?.({ nativeEvent: { layout: { x: 0, y: 0, width: 100, height: 40 } } });
+  }, []);
+  return <Host name="view" props={props} />;
+};
 export const Text = (props: Props) => <Host name="text" props={props} />;
 export const ScrollView = (props: Props) => <Host name="scroll" props={props} />;
 export const SafeAreaView = (props: Props) => <Host name="safe-area" props={props} />;
@@ -209,4 +219,22 @@ export const BackHandler = {
   },
 };
 export const Alert = { alert: (..._args: unknown[]) => {} };
-export const PanResponder = { create: () => ({ panHandlers: {} }) };
+/** What a finger does on the last pad drawn: `pad.draw(points)`, from its top left, 100 by 40. */
+type Touch = (event: { nativeEvent: object }, gesture: { numberActiveTouches: number }) => void;
+let touched: Record<string, Touch> = {};
+export const pad = {
+  draw(points: [number, number][]) {
+    const at = ([locationX, locationY]: [number, number]) =>
+      [{ nativeEvent: { locationX, locationY } }, { numberActiveTouches: 1 }] as const;
+    const [first = [0, 0], ...rest] = points;
+    touched.onPanResponderGrant?.(...at(first as [number, number]));
+    for (const point of rest) touched.onPanResponderMove?.(...at(point));
+    touched.onPanResponderRelease?.(...at(points.at(-1) ?? [0, 0]));
+  },
+};
+export const PanResponder = {
+  create: (heard: Record<string, Touch>) => {
+    touched = heard;
+    return { panHandlers: { "data-pad": true } };
+  },
+};

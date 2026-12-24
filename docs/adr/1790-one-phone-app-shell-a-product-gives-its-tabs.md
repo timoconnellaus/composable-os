@@ -63,6 +63,8 @@ would leave Tradies to write a second one.
 
 - The gym members' app asks for agreements in Account, not over a class being booked: that step
   (`native-agree` over `TimetableScreen`) has no agreed design yet, so `memberTabs` leaves it off.
+  2026-12-24: it has one now, and is built: `memberTabs` gives the Classes tab the account's
+  agreements, and "Book class" asks for what is due on the way to the booking.
 - A video and a buzz are the app's (`DemoVideo`, `onRestDone`, `onHoldDone`): they need native
   packages a block does not bring.
 - An account's name is not on the Account tab yet: no operation a crew role may call gives it.

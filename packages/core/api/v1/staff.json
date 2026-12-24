@@ -9031,6 +9031,13 @@
                   "tickLabel": {
                     "type": "string"
                   },
+                  "childTickLabel": {
+                    "description": "The tick label for a parent or guardian agreeing for a child, {name} for the child",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
                   "questions": {
                     "anyOf": [
                       {
@@ -9042,6 +9049,10 @@
                               "type": "string"
                             },
                             "text": {
+                              "type": "string"
+                            },
+                            "childText": {
+                              "description": "As a parent or guardian is asked it, {name} where the child's first name goes",
                               "type": "string"
                             },
                             "noteOnYes": {
@@ -9083,6 +9094,7 @@
                   "title",
                   "body",
                   "tickLabel",
+                  "childTickLabel",
                   "questions",
                   "how",
                   "effectiveFrom",
@@ -11205,6 +11217,19 @@
               }
             ]
           },
+          "childTickLabel": {
+            "description": "The tick label as a parent or guardian agreeing for a child reads it, with {name} where the child's first name goes: 'I have read the waiver and agree to it for {name}.'. Null: 'For Mia: ' before the tick label.",
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "how": {
             "type": "string",
             "enum": [
@@ -11242,6 +11267,12 @@
                       "description": "Stable key of the question within the form"
                     },
                     "text": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 500
+                    },
+                    "childText": {
+                      "description": "The same question as a parent or guardian answering for a child is asked it, with {name} where the child's first name goes: 'Does {name} have an injury that is still healing?'. Left out: 'About Mia: ' before the question.",
                       "type": "string",
                       "minLength": 1,
                       "maxLength": 500
@@ -11299,6 +11330,13 @@
               "null"
             ]
           },
+          "childTickLabel": {
+            "description": "The tick label for a parent or guardian agreeing for a child, {name} for the child",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "questions": {
             "anyOf": [
               {
@@ -11310,6 +11348,9 @@
                       "type": "string"
                     },
                     "text": {
+                      "type": "string"
+                    },
+                    "childText": {
                       "type": "string"
                     },
                     "noteOnYes": {
@@ -11386,6 +11427,7 @@
           "title",
           "body",
           "tickLabel",
+          "childTickLabel",
           "questions",
           "how",
           "who",
@@ -11721,6 +11763,13 @@
                   "null"
                 ]
               },
+              "childTickLabel": {
+                "description": "The tick label for a parent or guardian agreeing for a child, {name} for the child",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "questions": {
                 "anyOf": [
                   {
@@ -11732,6 +11781,9 @@
                           "type": "string"
                         },
                         "text": {
+                          "type": "string"
+                        },
+                        "childText": {
                           "type": "string"
                         },
                         "noteOnYes": {
@@ -11808,6 +11860,7 @@
               "title",
               "body",
               "tickLabel",
+              "childTickLabel",
               "questions",
               "how",
               "who",
@@ -11841,6 +11894,13 @@
                 },
                 "tickLabel": {
                   "type": "string"
+                },
+                "childTickLabel": {
+                  "description": "The tick label for a parent or guardian agreeing for a child, {name} for the child",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
                 },
                 "how": {
                   "type": "string",
@@ -11913,6 +11973,7 @@
                 "number",
                 "title",
                 "tickLabel",
+                "childTickLabel",
                 "how",
                 "who",
                 "forWhom",
@@ -13180,6 +13241,13 @@
               "tickLabel": {
                 "type": "string"
               },
+              "childTickLabel": {
+                "description": "The tick label for a parent or guardian agreeing for a child, {name} for the child",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "questions": {
                 "anyOf": [
                   {
@@ -13191,6 +13259,9 @@
                           "type": "string"
                         },
                         "text": {
+                          "type": "string"
+                        },
+                        "childText": {
                           "type": "string"
                         },
                         "noteOnYes": {
@@ -13269,6 +13340,7 @@
               "title",
               "body",
               "tickLabel",
+              "childTickLabel",
               "questions",
               "how",
               "who",
@@ -13357,6 +13429,7 @@
                 "title",
                 "body",
                 "tickLabel",
+                "childTickLabel",
                 "questions",
                 "how",
                 "who",
@@ -13385,6 +13458,13 @@
                   "null"
                 ]
               },
+              "childTickLabel": {
+                "description": "The tick label for a parent or guardian agreeing for a child, {name} for the child",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "questions": {
                 "anyOf": [
                   {
@@ -13396,6 +13476,9 @@
                           "type": "string"
                         },
                         "text": {
+                          "type": "string"
+                        },
+                        "childText": {
                           "type": "string"
                         },
                         "noteOnYes": {
@@ -13482,6 +13565,7 @@
               "title",
               "body",
               "tickLabel",
+              "childTickLabel",
               "questions",
               "how",
               "who",
@@ -13524,6 +13608,13 @@
                   "tickLabel": {
                     "type": "string"
                   },
+                  "childTickLabel": {
+                    "description": "The tick label for a parent or guardian agreeing for a child, {name} for the child",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
                   "questions": {
                     "anyOf": [
                       {
@@ -13535,6 +13626,9 @@
                               "type": "string"
                             },
                             "text": {
+                              "type": "string"
+                            },
+                            "childText": {
                               "type": "string"
                             },
                             "noteOnYes": {
@@ -13613,6 +13707,7 @@
                   "title",
                   "body",
                   "tickLabel",
+                  "childTickLabel",
                   "questions",
                   "how",
                   "who",
@@ -14889,6 +14984,13 @@
           "tickLabel": {
             "type": "string"
           },
+          "childTickLabel": {
+            "description": "The tick label for a parent or guardian agreeing for a child, {name} for the child",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "questions": {
             "anyOf": [
               {
@@ -14900,6 +15002,9 @@
                       "type": "string"
                     },
                     "text": {
+                      "type": "string"
+                    },
+                    "childText": {
                       "type": "string"
                     },
                     "noteOnYes": {
@@ -14978,6 +15083,7 @@
           "title",
           "body",
           "tickLabel",
+          "childTickLabel",
           "questions",
           "how",
           "who",
@@ -93944,6 +94050,13 @@
                 "tickLabel": {
                   "type": "string"
                 },
+                "childTickLabel": {
+                  "description": "The tick label for a parent or guardian agreeing for a child, {name} for the child",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
                 "questions": {
                   "anyOf": [
                     {
@@ -93955,6 +94068,10 @@
                             "type": "string"
                           },
                           "text": {
+                            "type": "string"
+                          },
+                          "childText": {
+                            "description": "As a parent or guardian is asked it, {name} where the child's first name goes",
                             "type": "string"
                           },
                           "noteOnYes": {
@@ -93996,6 +94113,7 @@
                 "title",
                 "body",
                 "tickLabel",
+                "childTickLabel",
                 "questions",
                 "how",
                 "effectiveFrom",

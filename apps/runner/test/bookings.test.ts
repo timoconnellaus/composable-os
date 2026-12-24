@@ -980,13 +980,13 @@ describe("streams", () => {
 
   it("a class's times change from a date: asked first when someone is booked, then the class moves day with its booking", async () => {
     const WEEKDAYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"] as const;
-    // Its day is 10 days out; the change swaps it for the day after, from 3 days out.
-    const day = new Date(Date.now() + 10 * DAY);
-    const from = new Date(Date.now() + 3 * DAY).toISOString().slice(0, 10);
-    const weekday = WEEKDAYS[day.getUTCDay()] as string;
-    const next = WEEKDAYS[(day.getUTCDay() + 1) % 7] as string;
-    // Sunday to Monday crosses into the next week, where nothing pairs: keep it inside one week.
-    const [was, to] = weekday === "sun" ? ["sat", "sun"] : [weekday, next];
+    // Its day is 3 days out, inside the week booking is open for; the change swaps it for the day
+    // after. Sunday to Monday crosses into the next week, where nothing pairs: from Saturday then.
+    const inThree = new Date(Date.now() + 3 * DAY);
+    const day = inThree.getUTCDay() === 0 ? new Date(inThree.getTime() - DAY) : inThree;
+    const from = day.toISOString().slice(0, 10);
+    const was = WEEKDAYS[day.getUTCDay()] as string;
+    const to = WEEKDAYS[(day.getUTCDay() + 1) % 7] as string;
     const name = unique("Handstands");
     const out = await add({
       name,

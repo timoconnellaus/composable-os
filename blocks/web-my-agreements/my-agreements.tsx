@@ -18,6 +18,7 @@ import {
   dueReasonWords,
   forgetAfter,
   strokePath,
+  wordedForChild,
 } from "@composable-os/client";
 import { useState } from "react";
 import { Button } from "../ui-button/button.tsx";
@@ -114,6 +115,7 @@ function PersonAgreements({
               pdfUrl={pdfUrl}
               onAgreed={onAgreed}
               forName={person.self ? null : person.name}
+              forFirstName={person.firstName}
             />
           ))}
         </ul>
@@ -154,6 +156,7 @@ function DueRow({
           key={item.version.id}
           version={item.version}
           forName={person.self ? null : person.name}
+          forFirstName={person.firstName}
           reason={item.reason}
           secondary={{ label: "Close", onClick: () => setOpen(false) }}
           onAgree={async (input) => {
@@ -177,6 +180,7 @@ function AcceptanceRow({
   pdfUrl,
   onAgreed,
   forName,
+  forFirstName,
 }: {
   acceptance: AcceptanceSummary;
   me: string | null;
@@ -184,6 +188,7 @@ function AcceptanceRow({
   pdfUrl: (acceptanceId: string) => string;
   onAgreed: (said: string) => void;
   forName: string | null;
+  forFirstName: string | null | undefined;
 }) {
   const [open, setOpen] = useState(false);
   return (
@@ -220,6 +225,7 @@ function AcceptanceRow({
           agreements={agreements}
           onAgreed={onAgreed}
           forName={forName}
+          forFirstName={forFirstName}
           personId={acceptance.personId}
           me={me}
           counts={acceptance.counts}
@@ -234,6 +240,7 @@ function AcceptanceDetail({
   agreements,
   onAgreed,
   forName,
+  forFirstName,
   personId,
   me,
   counts,
@@ -242,6 +249,7 @@ function AcceptanceDetail({
   agreements: Pick<Hooks, "useAcceptance" | "useAccept">;
   onAgreed: (said: string) => void;
   forName: string | null;
+  forFirstName: string | null | undefined;
   personId: string | null;
   me: string | null;
   counts: boolean;
@@ -254,12 +262,13 @@ function AcceptanceDetail({
   if (detail.error || !detail.data)
     return <FieldError>We could not load this agreement.</FieldError>;
   const a = detail.data;
-  const questions = a.version.questions ?? [];
+  const version = a.childName ? wordedForChild(a.version, a.childName) : a.version;
+  const questions = version.questions ?? [];
   return (
     <div className="grid gap-3" data-testid="acceptance">
       <AgreementText version={a.version} />
       {a.answers && questions.length ? (
-        <dl className="grid gap-2 text-sm" aria-label="Your answers">
+        <dl className="grid gap-2 text-sm" aria-label={forName ? "The answers" : "Your answers"}>
           {questions.map((q) => {
             const answer = a.answers?.find((x) => x.key === q.key);
             return (
@@ -273,6 +282,9 @@ function AcceptanceDetail({
             );
           })}
         </dl>
+      ) : null}
+      {a.answersWithheld ? (
+        <p className="text-muted-foreground text-sm">Its answers are not shown here.</p>
       ) : null}
       {a.typedName ? <p className="text-sm">{`Name typed: ${a.typedName}`}</p> : null}
       {a.signature ? (
@@ -303,6 +315,7 @@ function AcceptanceDetail({
             key={a.version.id}
             version={a.version}
             forName={forName}
+            forFirstName={forFirstName}
             submitLabel="Save my new answers"
             secondary={{ label: "Cancel", onClick: () => setUpdating(false) }}
             onAgree={async (input) => {

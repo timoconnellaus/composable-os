@@ -197,7 +197,9 @@ const REMAINING: Record<string, [reads: number, why: Why]> = {
   // copy's link is still live (an existence check on the link and both People, nothing read).
   // Stage 39 step 4 (ADR 0753): the copy of an acceptance of a record names the customer it was
   // for (their display name, or "erased"), as a document's copy does, after the acceptance.
-  "agreements/copy.ts": [7, WHY.agreements],
+  // The child who asks and the guardians linked to them (ADR 1900), for the host's own email.
+  "agreements/ask.ts": [2, WHY.agreements],
+  "agreements/copy.ts": [8, WHY.agreements],
   // Stage 39 step 4 (ADR 0753): acceptance of a record. After the operation established who may
   // act at the point (staff with its permission, the hand-over's token, the record's own
   // customer), the host reads the record and its covered children (`viewRow`, 2; the children, 2)
@@ -214,6 +216,8 @@ const REMAINING: Record<string, [reads: number, why: Why]> = {
   // address and the one prepared for staff with agreements:desk), and the live dependants of the
   // Person a session is for.
   "agreements/desk-marks.ts": [1, WHY.agreements],
+  // The child's own live guardians, read for the child who asks one (ADR 1900).
+  "operations/agreement-ask.ts": [1, WHY.agreements],
   "operations/agreement-desk.ts": [6, WHY.agreements],
   // Stage 44 step 8 (ADR 0646): the erase preview finds the Person to be erased, a Person in the
   // Trash included (as person.erase does); an admin and a person only, counts only.

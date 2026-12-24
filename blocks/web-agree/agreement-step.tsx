@@ -98,6 +98,7 @@ export function MemberAgreementStep({
           key={`${person.personId}:${item.version.id}`}
           version={item.version}
           forName={person.self ? null : person.name}
+          forFirstName={person.firstName}
           reason={item.reason}
           submitLabel={steps.length === 1 ? continueLabel : "Agree"}
           secondary={{ label: "Back", onClick: onCancel }}

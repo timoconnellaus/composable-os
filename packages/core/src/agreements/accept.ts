@@ -17,7 +17,7 @@ import { notifyStatements } from "../notifications/send.ts";
 import { isLiveDependant, linkGuardStatement } from "../visibility/guardians.ts";
 import { type Answer, AnswersError, checkAnswers, type Signature } from "./capture.ts";
 import { canonicalJson, type Question, readRev, versionIntact } from "./documents.ts";
-import { agreementsGuard, isMinor, personFacts } from "./due.ts";
+import { agreementsGuard, isMinor, monthsBefore, personFacts } from "./due.ts";
 
 type Db = Kysely<CoreDatabase>;
 
@@ -154,6 +154,7 @@ export async function planAcceptance(
       "v.title",
       "v.body",
       "v.tick_label",
+      "v.child_tick_label",
       "v.questions",
       "v.how",
       "v.who",
@@ -271,6 +272,8 @@ export async function planAcceptance(
   }
 
   if (request.idempotent && request.personId !== null) {
+    // One too old to count is due again: the same answers are then a new acceptance, not a repeat.
+    const cutoff = version.ask_again_months ? monthsBefore(now, version.ask_again_months) : null;
     const same = await db
       .selectFrom("core_agreement_acceptance as a")
       .leftJoin("core_agreement_answer as n", "n.acceptance_id", "a.id")
@@ -279,6 +282,7 @@ export async function planAcceptance(
       .where("a.version_id", "=", version.id)
       .where("a.by", "=", request.by)
       .where("a.erased_at", "is", null)
+      .$if(cutoff !== null, (q) => q.where("a.accepted_at", ">", cutoff as string))
       .where((eb) =>
         request.by === "guardian"
           ? eb("a.agent_person_id", "=", request.agentPersonId ?? "")

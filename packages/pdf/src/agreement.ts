@@ -254,7 +254,14 @@ function renderQuestions(layout: Layout, doc: AgreementPdf): void {
     layout.paragraph([[{ font: "F2", text: "Your answers are in the app." }]], LEFT, BODY_SIZE);
   } else if (doc.answers === "withheld") {
     layout.paragraph(
-      [[{ font: "F3", text: "The answers are shown only to staff who may read health forms." }]],
+      [
+        [
+          {
+            font: "F3",
+            text: "The answers are shown only to whoever gave them and to staff who may read health forms.",
+          },
+        ],
+      ],
       LEFT,
       BODY_SIZE,
     );

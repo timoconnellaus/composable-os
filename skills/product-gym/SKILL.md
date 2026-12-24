@@ -150,8 +150,14 @@ with **Check-in code**, its PIN, and Sign out). The tabs are the Bookings pack's
 `bookings-native-member-app` with the Programs pack's `programs-native-training` passed in by the
 app. A class or a session takes the whole phone, with its own button along the foot. Each gym
 publishes its own branded app; the exercise video and the buzz after a rest or a timed set are
-that app's to give. Agreements are agreed to in Account; asking for them over a class being booked
-waits for its design.
+that app's to give. What a member must agree to before a class is asked for on the way from
+"Book class", one document at a time, and the last button books; it is also in Account. A member
+under 18 presses **Ask a parent**: the host emails each parent or guardian linked to them, the class's
+page says who it waits for, and the member books it themselves once told. After two hours it can ask
+again. With nobody linked it asks the gym to link one. The parent agrees in Account, Agreements, in
+words that name the child ("Does Mia have an injury that is still healing?"), which the gym writes
+beside each health question; only that parent and staff who read health forms see the answers (ADR
+1900).
 
 `absorbs`: Bookings' suggested place is the Timetable.
 

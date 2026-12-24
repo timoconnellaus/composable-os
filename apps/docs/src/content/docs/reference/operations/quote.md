@@ -1030,9 +1030,11 @@ See one quote from its link, as its customer: give the quote's id and the link's
 | `terms[].title` | string | yes |   |   |
 | `terms[].body` | any | yes |   |   |
 | `terms[].tickLabel` | string | yes |   |   |
+| `terms[].childTickLabel` | string or null | yes |   | The tick label for a parent or guardian agreeing for a child, {name} for the child |
 | `terms[].questions` | array of object or null | yes |   |   |
 | `terms[].questions.key` | string | yes |   |   |
 | `terms[].questions.text` | string | yes |   |   |
+| `terms[].questions.childText` | string |   |   | As a parent or guardian is asked it, {name} where the child's first name goes |
 | `terms[].questions.noteOnYes` | boolean | yes |   |   |
 | `terms[].how` | `"typed"`, `"drawn"` | yes |   |   |
 | `terms[].effectiveFrom` | string | yes |   |   |
