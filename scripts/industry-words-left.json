@@ -1,4 +1,6 @@
 {
+  "apps/runner/src/connections/modules/fake.ts": 1,
+  "packages/client/src/notes.ts": 1,
   "packages/core/src/agreements/accept.ts": 1,
   "packages/core/src/errors.ts": 2,
   "packages/core/src/integrations/catalogue.ts": 1,
@@ -51,5 +53,6 @@
   "packages/core/src/staffing/index.ts": 1,
   "packages/core/src/subscriptions/cooling-off.ts": 19,
   "packages/core/src/subscriptions/sweep.ts": 1,
+  "packages/product/src/index.ts": 2,
   "packs/bookings/messages/en.ts": 1
 }

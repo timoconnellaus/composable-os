@@ -1068,12 +1068,12 @@ No fields.
 
 ### bookingConfirmed
 
-**Booking confirmed.** When a booking becomes booked (made by the {term:customer}, a parent or staff; a drop-in paid for; moved in from the waiting list; or moved by staff to another class), emails the {term:customer} and their parents or guardians the class, its time and room, with an add-to-calendar file (a move also takes the old class off the calendar). Routine email: Booking confirmations.
+**Booking confirmed.** When a booking becomes booked (made by the customer, a parent or staff; a drop-in paid for; moved in from the waiting list; or moved by staff to another class), emails the customer and their parents or guardians the class, its time and room, with an add-to-calendar file (a move also takes the old class off the calendar). Routine email: Booking confirmations.
 
 |  |  |
 | --- | --- |
 | Trigger | record on bookings.booking (created, updated) |
-| Steps | `compose` Check the booking is still booked; `send` Email the {term:customer} (and their guardians) |
+| Steps | `compose` Check the booking is still booked; `send` Email the customer (and their guardians) |
 | Gatekeepers | `email-send` |
 
 ### waitlistPassedOver
@@ -1083,7 +1083,7 @@ No fields.
 |  |  |
 | --- | --- |
 | Trigger | fieldChanged on bookings.booking, field passedOverReason |
-| Steps | `compose` Read why they were passed over; `send` Email the {term:customer} (and their guardians) |
+| Steps | `compose` Read why they were passed over; `send` Email the customer (and their guardians) |
 | Gatekeepers | `email-send` |
 
 ### placeFree
@@ -1098,22 +1098,22 @@ No fields.
 
 ### classChanged
 
-**Class time or room changed.** When staff change a scheduled class's time, day, end or room (one class, or a series from a date), emails everyone booked or waiting what it is now, with an updated add-to-calendar file; several changes within two minutes make one email. A change of {term:staffmember} sends nothing. Routine email: Class changes.
+**Class time or room changed.** When staff change a scheduled class's time, day, end or room (one class, or a series from a date), emails everyone booked or waiting what it is now, with an updated add-to-calendar file; several changes within two minutes make one email. A change of staff member sends nothing. Routine email: Class changes.
 
 |  |  |
 | --- | --- |
 | Trigger | record on bookings.class (updated) |
-| Steps | `note` Note what changed; `settle` ; `compose` Read who is booked or waiting; `send` Email each {term:customer} (and their guardians); `release` Give up the class's turn |
+| Steps | `note` Note what changed; `settle` ; `compose` Read who is booked or waiting; `send` Email each customer (and their guardians); `release` Give up the class's turn |
 | Gatekeepers | `email-send` |
 
 ### classCancelled
 
-**Class cancelled by the {term:business}.** When the {term:business} cancels a class (staff, a closure, or a series ended), emails everyone whose booking it cancelled: the class, the reason, that nothing was used from their membership or pass, and for a paid drop-in that the money goes back to their card once approved. Routine email: Class cancellations.
+**Class cancelled by the business.** When the business cancels a class (staff, a closure, or a series ended), emails everyone whose booking it cancelled: the class, the reason, that nothing was used from their membership or pass, and for a paid drop-in that the money goes back to their card once approved. Routine email: Class cancellations.
 
 |  |  |
 | --- | --- |
 | Trigger | fieldChanged on bookings.class, field state |
-| Steps | `compose` Read the bookings the cancel cancelled; `send` Email each {term:customer} (and their guardians) |
+| Steps | `compose` Read the bookings the cancel cancelled; `send` Email each customer (and their guardians) |
 | Gatekeepers | `email-send` |
 
 ### classReminder
@@ -1123,7 +1123,7 @@ No fields.
 |  |  |
 | --- | --- |
 | Trigger | dateRelative on bookings.class, field startsAt |
-| Steps | `compose` Read who is booked; `send` Email each {term:customer} (and their guardians) |
+| Steps | `compose` Read who is booked; `send` Email each customer (and their guardians) |
 | Gatekeepers | `email-send` |
 
 ### dropInOrder
@@ -1147,12 +1147,12 @@ No fields.
 
 ### feedbackAfterClass
 
-**Feedback after a class.** A few hours after a {term:customer} is ticked as come (the feedback setting, 3 hours by default), when a feedback form is chosen, emails them (or a child's parents or guardians) a link to it that works once and for a week. The host makes the link, sends it at most once a month to a {term:customer}, and never to someone who stopped these emails. Routine email: Feedback after a class.
+**Feedback after a class.** A few hours after a customer is ticked as come (the feedback setting, 3 hours by default), when a feedback form is chosen, emails them (or a child's parents or guardians) a link to it that works once and for a week. The host makes the link, sends it at most once a month to a customer, and never to someone who stopped these emails. Routine email: Feedback after a class.
 
 |  |  |
 | --- | --- |
 | Trigger | dateRelative on bookings.booking, field markedAt |
-| Steps | `compose` Check a feedback form is chosen and they came; `send` Email the {term:customer} (or their guardians) the form's link |
+| Steps | `compose` Check a feedback form is chosen and they came; `send` Email the customer (or their guardians) the form's link |
 | Gatekeepers | `email-send` |
 
 ## Dashboards

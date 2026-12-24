@@ -39,7 +39,17 @@ const WORDS = {
 };
 
 /** The folders read, from the repository's root. */
-const SHARED = ["packs", "blocks", "packages/core/src", "packages/sdk/src", "apps/app/src"];
+const SHARED = [
+  "packs",
+  "blocks",
+  "packages/core/src",
+  "packages/sdk/src",
+  "apps/app/src",
+  "packages/ui/src",
+  "packages/client/src",
+  "packages/product/src",
+  "apps/runner/src",
+];
 
 const SKIPPED = new Set(["node_modules", "dist", "generated", "test", "tests", "testing", "demo"]);
 
@@ -54,7 +64,8 @@ function* files(dir) {
 }
 
 /** Whether a string is a key or an id, not words: "coach", "bookings.coach", "/s/coach". */
-const isKey = (text) => /^[\w@$#.:/*-]*$/.test(text) && !/^[A-Z][a-z]+$/.test(text);
+const isKey = (text) =>
+  /^[\w@$#.:/*-]*$/.test(text) && !/^[A-Z][a-z]+(?:[/-][A-Za-z][a-z]+)*[:.]?$/.test(text);
 
 /** The industry words one source file says: each with its line, the word and the text it is in. */
 export function industryWords(file, source, allowed = []) {
@@ -96,7 +107,8 @@ export function industryWords(file, source, allowed = []) {
         ts.isElementAccessExpression(p) ||
         ts.isLiteralTypeNode(p) ||
         (ts.isJsxAttribute(p) &&
-          /^(?:class|className|key|id|name|data-.*)$/.test(p.name.getText())) ||
+          (/^(?:class|className|key|id|data-.*)$/.test(p.name.getText()) ||
+            (p.name.getText() === "name" && !/\s/.test(node.text)))) ||
         /\b(?:SELECT|FROM|JOIN|WHERE|AS)\b/.test(node.text);
       if (!notWords) read(node, node.text);
     } else if (ts.isTemplateExpression(node)) {
@@ -130,7 +142,7 @@ export function wordsReadAtLoad(file, source) {
   if (!names.size) return [];
   const lines = [];
   const visit = (node) => {
-    if (ts.isFunctionLike(node)) return;
+    if (ts.isFunctionLike(node) && !runsNow(node)) return;
     if (
       ts.isCallExpression(node) &&
       ts.isIdentifier(node.expression) &&
@@ -141,6 +153,19 @@ export function wordsReadAtLoad(file, source) {
   };
   visit(tree);
   return lines;
+}
+
+/** Whether a function is run where it is written: `list.map((x) => …)`, `(() => …)()`. */
+function runsNow(node) {
+  let at = node;
+  while (ts.isParenthesizedExpression(at.parent)) at = at.parent;
+  const call = at.parent;
+  if (!ts.isCallExpression(call)) return false;
+  if (call.expression === at) return true;
+  return (
+    ts.isPropertyAccessExpression(call.expression) &&
+    /^(?:map|flatMap|forEach|filter|reduce)$/.test(call.expression.name.text)
+  );
 }
 
 /**

@@ -726,7 +726,7 @@ What maintenance has cost, per item, for finished maintenance due from `from` to
 
 ### memberReport
 
-**Tell of a {term:customer}'s report.** When a signed-in {term:customer} reports a fault, tells the item's keeper, or the admins when it has none, at once. A safety risk says so first. Nothing is taken out of service: a person decides.
+**Tell of a customer's report.** When a signed-in customer reports a fault, tells the item's keeper, or the admins when it has none, at once. A safety risk says so first. Nothing is taken out of service: a person decides.
 
 |  |  |
 | --- | --- |

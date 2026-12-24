@@ -88,9 +88,9 @@ A course of lessons a studio sells: its outline, price, trailer and cover.
 | `byTheEnd` | `longText` | By the end |   |   | What they will be able to do by the end, one to a line. |
 | `equipment` | `text` | Equipment |   |   |   |
 | `minutes` | `number` | Minutes a session |   | min 1; max 600 |   |
-| `coachName` | `text` | {Term:staffmember} |   |   |   |
-| `coachAbout` | `text` | About the {term:staffmember} |   |   |   |
-| `showReviews` | `boolean` | Show {term:customers}' reviews |   |   | On: the reviews {term:customers} have written show on its page. |
+| `coachName` | `text` | Staff member |   |   |   |
+| `coachAbout` | `text` | About the staff member |   |   |   |
+| `showReviews` | `boolean` | Show customers' reviews |   |   | On: the reviews customers have written show on its page. |
 | `price` | `currency` | Price | yes |   |   |
 | `onSaleFrom` | `datetime` | On sale from |   |   |   |
 | `onSaleUntil` | `datetime` | On sale until |   |   |   |
@@ -517,7 +517,7 @@ A student's access to a course or a bundle: bought (granted by a paid order), gi
 
 ## Review (`courses.review`)
 
-What a {term:customer} who has a course says of it: stars and a few words, under their first name. Shown on the course's page once someone at the business publishes it.
+What a customer who has a course says of it: stars and a few words, under their first name. Shown on the course's page once someone at the business publishes it.
 
 |  |  |
 | --- | --- |
@@ -533,7 +533,7 @@ What a {term:customer} who has a course says of it: stars and a few words, under
 | --- | --- | --- | --- | --- | --- |
 | `by` | `text` | By |   |   | The first name it is shown under. |
 | `course` | `relation` | Course |   | to `courses.course` |   |
-| `holder` | `relation` | {Term:customer} |   | to `person` |   |
+| `holder` | `relation` | Customer |   | to `person` |   |
 | `stars` | `number` | Stars |   | min 1; max 5 |   |
 | `words` | `longText` | Review |   |   |   |
 

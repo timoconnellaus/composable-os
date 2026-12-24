@@ -121,6 +121,13 @@ The first three points above are built (stage 78 step 10).
   member", "business"), where a general pack used to say the gym's. Writing the typed client then
   says so, with where to give the words.
 
+- **A term brings no article.** "a {term:customer}" is written for words that start with a
+  consonant, as every shipped product's do. A product whose word is "athlete" reads "a athlete" until
+  terms gain an article form; write "the" or a plural where a sentence allows it.
+- **`extension.get` answers a pack's manifest as it was written**, terms and all: it is what the
+  author reads. Every other answer is in the product's words. The docs site shows the platform's
+  words, and its check refuses a page with a term left in it.
+
 Still left: `build.setWords`, and other languages.
 
 ## Consequences

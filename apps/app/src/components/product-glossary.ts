@@ -15,16 +15,20 @@ export const PRODUCT_GLOSSARY_META = "cos-product-glossary";
 
 let read: Glossary | null = null;
 
+/** What the page's tag says of a product's words, read back: {} for none, or for what is no JSON. */
+export function glossaryFromContent(written: string | null | undefined): Glossary {
+  try {
+    return written ? (JSON.parse(written) as Glossary) : {};
+  } catch {
+    return {};
+  }
+}
+
 /** The words from the page, read once: they are the page's for as long as it is open. */
 function fromPage(): Glossary {
   if (read) return read;
   const tag = document.querySelector<HTMLMetaElement>(`meta[name="${PRODUCT_GLOSSARY_META}"]`);
-  try {
-    const written = tag?.getAttribute("content");
-    read = written ? (JSON.parse(written) as Glossary) : {};
-  } catch {
-    read = {};
-  }
+  read = glossaryFromContent(tag?.getAttribute("content"));
   return read;
 }
 
@@ -34,8 +38,8 @@ export const productGlossary = createIsomorphicFn()
   .client((): Glossary => fromPage());
 
 /** What the page carries: only the words that are the product's own, or "" for none. */
-export function glossaryContent(): string {
-  const own = glossaryDifferences(productGlossary()).map(({ key, own: forms }) => [key, forms]);
+export function glossaryContent(glossary: Glossary = productGlossary()): string {
+  const own = glossaryDifferences(glossary).map(({ key, own: forms }) => [key, forms]);
   return own.length ? JSON.stringify(Object.fromEntries(own)) : "";
 }
 

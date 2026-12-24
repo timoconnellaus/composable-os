@@ -19,6 +19,16 @@ test("a trade's word in a label, a template or a screen's text is found with its
   assert.deepEqual(said("const a = <p>Your coach</p>;", [], "blocks/x/x.tsx"), ["1:coach"]);
 });
 
+test("a word with a colon, two joined and a field's name with a space are words too", () => {
+  assert.deepEqual(said('const a = ["Members:", "Coach/Trainer"];'), [
+    "1:Members",
+    "1:Coach",
+    "1:Trainer",
+  ]);
+  assert.deepEqual(said('const a = <Row name="Coach name" />;', [], "a.tsx"), ["1:Coach"]);
+  assert.deepEqual(said('const a = <input name="coach" />;', [], "a.tsx"), []);
+});
+
 test("the trades' words are found as the gym's are", () => {
   assert.deepEqual(said('const a = "A plumber or an electrician";'), [
     "1:plumber",
@@ -82,6 +92,7 @@ test("a word read as the file loads is refused, and one read as it is drawn is n
       `import { t } from "@composable-os/pack-x/messages";\n${source}`,
     );
   assert.deepEqual(at('const A = { label: t("a.b") };'), [2]);
+  assert.deepEqual(at('const A = ["a"].map((k) => t(k));'), [2]);
   assert.deepEqual(at('const a = () => ({ label: t("a.b") });'), []);
   assert.deepEqual(at('const A = { get label() { return t("a.b"); } };'), []);
   assert.deepEqual(wordsReadAtLoad("a.ts", 'const t = (x: string) => x;\nconst A = t("a.b");'), []);
