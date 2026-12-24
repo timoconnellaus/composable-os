@@ -211,7 +211,7 @@ export function ReorderView({
           <section
             // biome-ignore lint/suspicious/noArrayIndexKey: a block is its place
             key={b}
-            className={cn("flex flex-col gap-2 rounded-lg", draggingThis && "opacity-40")}
+            className={cn("flex flex-col gap-2 rounded-lg", draggingThis && "outline-1 outline-border outline-dashed")}
             data-testid="reorder-block"
           >
             <div
@@ -261,7 +261,7 @@ export function ReorderView({
                   key={i}
                   className={cn(
                     "flex min-h-12 items-center gap-2 rounded-lg bg-muted px-2",
-                    moving && "opacity-40",
+                    moving && "bg-transparent outline-1 outline-border outline-dashed",
                     isOver(key) && "ring-2 ring-primary",
                   )}
                   data-drop="card"

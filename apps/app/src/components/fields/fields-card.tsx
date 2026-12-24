@@ -198,7 +198,7 @@ export function FieldsCard({
                           ? `${recordHref(object, id)}?tab=${encodeURIComponent(editor.tab)}`
                           : editor.route
                       }
-                      className="ml-2 text-primary hover:underline"
+                      className="ml-2 text-primary-ink hover:underline"
                       data-testid={`open-editor-${field.name}`}
                     >
                       Open in {editor.label}

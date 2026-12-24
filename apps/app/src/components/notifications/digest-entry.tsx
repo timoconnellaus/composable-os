@@ -14,7 +14,7 @@ import { useMarkRead } from "#/components/automations/hooks";
 import { compactRelative } from "#/components/automations/model";
 
 const PROSE =
-  "text-sm leading-relaxed break-words [&_a]:text-primary [&_a]:underline-offset-2 hover:[&_a]:underline [&_h3]:mt-3 [&_h3]:mb-1 [&_h3]:text-xs [&_h3]:font-medium [&_h3]:tracking-wide [&_h3]:text-muted-foreground [&_h3]:uppercase [&_li]:my-0.5 [&_p]:my-1.5 [&_ul]:list-disc [&_ul]:pl-5 [&>*:first-child]:mt-0 [&>*:last-child]:mb-0";
+  "text-sm leading-relaxed break-words [&_a]:text-primary-ink [&_a]:underline-offset-2 hover:[&_a]:underline [&_h3]:mt-3 [&_h3]:mb-1 [&_h3]:text-xs [&_h3]:font-medium [&_h3]:tracking-wide [&_h3]:text-muted-foreground [&_h3]:uppercase [&_li]:my-0.5 [&_p]:my-1.5 [&_ul]:list-disc [&_ul]:pl-5 [&>*:first-child]:mt-0 [&>*:last-child]:mb-0";
 
 /** Whether a link stays in the app (digest links are app paths). */
 const internal = (href: string | undefined): href is string =>
