@@ -557,6 +557,8 @@ Parts asked to go from one place to another. Made, sent, received and cancelled 
 | `restOf` | `relation` | The rest of |   | to `stockkeeping.transfer`; read-only | The transfer sent with fewer than were asked for: this is what is left. |
 | `again` | `relation` | Asked for again after |   | to `stockkeeping.transfer`; read-only | The transfer whose send was undone: this asks for the same parts again. |
 | `requestKey` | `text` | Request key |   | read-only |   |
+| `token` | `text` | Being sent by call |   | read-only | The call sending it: another call leaves it alone while it is new. |
+| `tokenAt` | `datetime` | Being sent since |   | read-only |   |
 
 ### Relations
 
@@ -700,6 +702,7 @@ Where a sent transfer's parts ended up, once for a transfer: received where it w
 | `byName` | `text` | By (name) |   | read-only |   |
 | `at` | `datetime` | When |   | read-only |   |
 | `token` | `text` | Made by call |   | read-only | The call making it: another call leaves it alone while it is new. |
+| `undo` | `boolean` | Made by an undone send |   | read-only | Put back by Undo on a send, which asks for the transfer again. |
 | `undoneOf` | `relation` | Undone receipt of |   | to `stockkeeping.transfer`; read-only | The transfer this received before the receipt was undone. It no longer ends it. |
 
 ### Relations

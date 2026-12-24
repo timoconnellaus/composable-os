@@ -516,6 +516,14 @@ export default defineExtension({
           description: "The transfer whose send was undone: this asks for the same parts again.",
         },
         requestKey: { type: "text", label: "Request key", readOnly: true, internal: true },
+        token: {
+          type: "text",
+          label: "Being sent by call",
+          readOnly: true,
+          internal: true,
+          description: "The call sending it: another call leaves it alone while it is new.",
+        },
+        tokenAt: { type: "datetime", label: "Being sent since", readOnly: true, internal: true },
       },
       indexes: [
         ["state", "askedAt"],
@@ -654,6 +662,13 @@ export default defineExtension({
           readOnly: true,
           internal: true,
           description: "The call making it: another call leaves it alone while it is new.",
+        },
+        undo: {
+          type: "boolean",
+          label: "Made by an undone send",
+          readOnly: true,
+          internal: true,
+          description: "Put back by Undo on a send, which asks for the transfer again.",
         },
         undoneOf: {
           type: "relation",

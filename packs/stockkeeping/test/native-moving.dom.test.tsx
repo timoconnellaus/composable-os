@@ -268,6 +268,21 @@ describe("parts a van is asked to send", () => {
     expect(said()).not.toContain("Send 0");
   });
 
+  it("shares what the van has between two requests for the same part", async () => {
+    await asked(VAN1, VAN2, BOX, 2);
+    await asked(VAN1, VAN2, BOX, 3);
+    held.set(`${VAN1}|${BOX}`, 2);
+    await mount();
+    await press("2 parts to Van 2");
+    // Two in the van: one request takes them, and the other has none left to take.
+    expect(said()).toMatch(/0 of [23]/);
+    await press("Send 2 Junction box to Van 2");
+    // Two went and no more: the request with none to take is still to send.
+    expect(has(VAN1, BOX)).toBe(0);
+    expect(said()).toContain("2 Junction box sent to Van 2");
+    expect(said()).toContain("None in Van 1");
+  });
+
   it("cancels a sent transfer from its own screen, which asks first", async () => {
     const id = await asked(VAN1, VAN2, BOX, 3);
     await host.runTool("sendMine", { transferId: id }, { caller: SAM });

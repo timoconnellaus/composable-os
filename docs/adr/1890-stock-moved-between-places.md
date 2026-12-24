@@ -116,7 +116,13 @@ the phone side that was not built is.
    the transfer reads as sent and can arrive again, in full or short. It is refused when the place
    no longer holds what arrived (`used_since`). Nothing in the ledger is changed: each undo
    writes rows of its own.
-6. Not built: the crew asking the warehouse for parts from the phone (drawn in
+6. **One send at a time.** A send first writes a mark of its own on the transfer (`token`,
+   `tokenAt`) and goes on only while the mark is its own, so two sends of one transfer cannot both
+   make a rest or both take parts; a second is refused (`sending`) for a minute, after which a
+   send that died is taken over. An arrival made by an undo says so (`undo`), so an undo called
+   again finishes its own work and never reads a cancel or a short receipt as its own. The tools
+   that act answer the transfer without what a place the caller does not hold has.
+7. Not built: the crew asking the warehouse for parts from the phone (drawn in
    `.kim/mockups/trade/crew-app-transfer/`), sending and receiving kept on the phone with no
    signal, telling anyone a transfer was asked for or sent or what came short, the names of who
    holds the other place on the phone, and Undo for a send or a receipt on the office's screen.

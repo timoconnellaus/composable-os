@@ -52,9 +52,21 @@ const parts = (n: number) => `${n} ${n === 1 ? "part" : "parts"}`;
 const linesOf = (transfers: readonly Transfer[]) =>
   transfers.flatMap((transfer) => transfer.lines.map((line) => ({ transfer, line })));
 const lineKey = (transfer: Transfer, partId: string) => `${transfer.id}|${partId}`;
-/** What a place sends of a line now: all of it, or what it has. */
-const gives = (line: Transfer["lines"][number]) =>
-  Math.min(line.quantity, Math.max(0, line.atFrom ?? line.quantity));
+/**
+ * What a place sends of each line now, in order: all of it, or what the place has left once the
+ * lines before it have taken theirs (two transfers can ask for the same part).
+ */
+function givesOf(rows: readonly { transfer: Transfer; line: Transfer["lines"][number] }[]) {
+  const left = new Map<string, number>();
+  const gives = new Map<string, number>();
+  for (const { transfer, line } of rows) {
+    const has = left.get(line.partId) ?? Math.max(0, line.atFrom ?? line.quantity);
+    const n = Math.min(line.quantity, has);
+    left.set(line.partId, has - n);
+    gives.set(lineKey(transfer, line.partId), n);
+  }
+  return gives;
+}
 /** "3 Junction box" for one part, else "3 parts". */
 const whatOf = (rows: readonly { line: Transfer["lines"][number]; n: number }[]) => {
   const only = rows.length === 1 ? rows[0] : undefined;
@@ -115,18 +127,23 @@ export function MovingStock({
     setAsking(false);
     setDone(next);
   };
-  /** Undo calls each in turn; one the host turns down is said, and the rest are still tried. */
+  /**
+   * Undo calls each in turn. One the host turns down or cannot be reached for is said, the rest
+   * are still tried, and Undo stays for those: the host answers one already undone as it is.
+   */
   const undoing = (ids: readonly string[], call: (transferId: string) => Promise<unknown>) =>
     async function undo() {
       let failed: string | null = null;
+      const left: string[] = [];
       for (const transferId of ids) {
         try {
           await call(transferId);
         } catch (error) {
           failed = refusalWords(error);
+          left.push(transferId);
         }
       }
-      setDone(failed ? { message: failed, failed: true } : null);
+      setDone(failed ? { message: failed, failed: true, undo: undoing(left, call) } : null);
       changed();
     };
   const got = (transfer: Transfer, line: Transfer["lines"][number]) =>
@@ -155,11 +172,19 @@ export function MovingStock({
     }
     changed();
     if (!received.length) return;
-    setArrived({});
-    leave({
+    // What was typed for a transfer not received yet is kept for the next press.
+    setArrived(
+      Object.fromEntries(
+        Object.entries(arrived).filter(([key]) => !received.some((id) => key.startsWith(`${id}|`))),
+      ),
+    );
+    const next: Done = {
       message: `${parts(lines)} received in ${name}${short ? `, ${short} short` : ""}`,
       undo: undoing(received, (transferId) => undoReceive.mutateAsync({ transferId })),
-    });
+    };
+    // One that failed stays on this screen with why, beside what was received.
+    if (received.length < coming.length) setDone(next);
+    else leave(next);
   }
 
   async function sendAll(toId: string, toName: string) {
@@ -167,15 +192,23 @@ export function MovingStock({
     const went: { line: Transfer["lines"][number]; n: number }[] = [];
     const sent: string[] = [];
     let later = 0;
+    let failed = false;
+    let waits = false;
+    const going = toSend.filter((t) => t.to.id === toId);
+    const gives = givesOf(linesOf(going));
     try {
-      for (const transfer of toSend.filter((t) => t.to.id === toId)) {
-        if (!transfer.lines.some((line) => gives(line) > 0)) continue;
+      for (const transfer of going) {
+        if (!transfer.lines.some((line) => (gives.get(lineKey(transfer, line.partId)) ?? 0) > 0)) {
+          waits = true;
+          continue;
+        }
         const answer = await send.mutateAsync({ transferId: transfer.id });
         sent.push(transfer.id);
         for (const line of answer.transfer.lines) went.push({ line, n: line.quantity });
         later += transfer.items - answer.transfer.items;
       }
     } catch (error) {
+      failed = true;
       setRefusal(refusalWords(error));
     }
     changed();
@@ -184,8 +217,8 @@ export function MovingStock({
       message: `${whatOf(went)} sent to ${toName}${later ? ` · ${later} still to send` : ""}`,
       undo: undoing(sent, (transferId) => undoSend.mutateAsync({ transferId })),
     };
-    // The rest of a part send stays on this screen, still to send.
-    if (later) setDone(next);
+    // The rest of a part send, one the place has none for, or one that failed, stays on this screen.
+    if (later || waits || failed) setDone(next);
     else leave(next);
   }
 
@@ -227,8 +260,9 @@ export function MovingStock({
       : null;
     return (
       <Screen>
-        <BackHeader back={name} onBack={() => leave(null)} title={`${name} load list`} />
+        <BackHeader back={name} onBack={() => leave(done)} title={`${name} load list`} />
         {said}
+        {notice}
         {rows.length ? (
           <View>
             <GroupHeading
@@ -323,9 +357,12 @@ export function MovingStock({
   if (view?.at === "send") {
     const going = toSend.filter((t) => t.to.id === view.toId);
     const rows = linesOf(going);
+    const gives = givesOf(rows);
+    const give = (transfer: Transfer, line: Transfer["lines"][number]) =>
+      gives.get(lineKey(transfer, line.partId)) ?? 0;
     const ready = rows
-      .filter(({ line }) => gives(line) > 0)
-      .map(({ line }) => ({ line, n: gives(line) }));
+      .filter(({ transfer, line }) => give(transfer, line) > 0)
+      .map(({ transfer, line }) => ({ line, n: give(transfer, line) }));
     const toName = going[0]?.to.name ?? "the other place";
     const askers = new Set(going.map((t) => t.askedByName));
     return (
@@ -351,8 +388,8 @@ export function MovingStock({
                 .join(" · ")}
               hasStatus
               status={
-                gives(line) < line.quantity
-                  ? `${gives(line)} of ${line.quantity}`
+                give(transfer, line) < line.quantity
+                  ? `${give(transfer, line)} of ${line.quantity}`
                   : String(line.quantity)
               }
             />

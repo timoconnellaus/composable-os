@@ -109,8 +109,7 @@ function Place({
   place,
   onBack,
 }: {
-  stock: Pick<MyStockHooks, "useMyStockAt" | "useMyStocktake" | "useCountMine"> &
-    Partial<MovingHooks>;
+  stock: Pick<Hooks, "useMyStockAt" | "useMyStocktake" | "useCountMine" | keyof MovingHooks>;
   kept: KeptCounts | undefined;
   place: { id: string; name: string | null };
   /** Back to the person's places; null when this is their only one. */

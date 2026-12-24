@@ -781,6 +781,78 @@ async function send(ctx: ExtensionContext, transfer: HostRecord) {
   }
   // Left by an ask that died before its parts were written: asking again finishes it.
   if (transfer.values.ready !== true) throw new OpsCallError("not_found", "No such transfer");
+  // One call sends a transfer: it carries that call's token while its parts are worked out, and
+  // another call leaves it alone for a minute, then takes it (the first died before the move).
+  const sending = () =>
+    refuse("sending", "Someone else is sending this transfer. Try again in a minute.");
+  const token = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
+  if (
+    text(transfer.values.token) &&
+    Date.parse(text(transfer.values.tokenAt) ?? "") + ARRIVAL_LEFT_MS > Date.now()
+  ) {
+    throw sending();
+  }
+  /** Sent or cancelled by another call meanwhile: answered as that call left it. */
+  const moved = async () => {
+    const now = await get(ctx, TRANSFER, transfer.id);
+    if (now.values.state === "sent") {
+      await ready(ctx, restKey(transfer.id));
+      return oneOut(ctx, transfer.id);
+    }
+    if (now.values.state === "cancelled") throw refuse("cancelled", "This transfer was cancelled");
+    return null;
+  };
+  try {
+    await ctx.ops.call("record.update", {
+      object: TRANSFER,
+      id: transfer.id,
+      while: "asked",
+      values: { token, tokenAt: new Date().toISOString() },
+    });
+  } catch (error) {
+    const done = await moved();
+    if (done) return done;
+    throw error;
+  }
+  try {
+    return await sendWith(ctx, transfer, token, staff, sending, moved);
+  } catch (error) {
+    // Refused or failed with nothing sent: the next try need not wait a minute.
+    try {
+      const now = await get(ctx, TRANSFER, transfer.id);
+      if (now.values.state === "asked" && text(now.values.token) === token) {
+        await ctx.ops.call("record.update", {
+          object: TRANSFER,
+          id: transfer.id,
+          while: "asked",
+          values: { token: null, tokenAt: null },
+        });
+      }
+    } catch {
+      // The refusal is what matters; the token runs out by itself.
+    }
+    throw error;
+  }
+}
+
+async function sendWith(
+  ctx: ExtensionContext,
+  transfer: HostRecord,
+  token: string,
+  staff: { userId: string; name: string },
+  sending: () => OpsCallError,
+  moved: () => Promise<TransferOut | null>,
+) {
+  /** Refuses unless the transfer is still asked for and still this call's. */
+  const mine = async () => {
+    const now = await get(ctx, TRANSFER, transfer.id);
+    if (now.values.state !== "asked") {
+      const done = await moved();
+      if (done) return done;
+    }
+    if (text(now.values.token) !== token) throw sending();
+    return null;
+  };
   const fromId = idOf(transfer.values.from) ?? "";
   const lines = (await linesOf(ctx, [transfer])).get(transfer.id) ?? [];
   const partIds = lines.flatMap((l) => idOf(l.values.part) ?? []);
@@ -807,6 +879,10 @@ async function send(ctx: ExtensionContext, transfer: HostRecord) {
       only ? { partId: only.partId, onHand: 0 } : {},
     );
   }
+  // Still asked for and still this call's, now that the stock is read: nothing below is written
+  // under a transfer another call has sent.
+  const gone = await mine();
+  if (gone) return gone;
   if (rest || plan.some((p) => p.give < p.full || p.give !== num(p.line.values.quantity))) {
     // The rest first, where no list shows it yet: nothing is asked for twice if this dies.
     // Parts that went wholly to the rest on an earlier try stay there.
@@ -840,6 +916,8 @@ async function send(ctx: ExtensionContext, transfer: HostRecord) {
       values: { parts: going.length, items: going.reduce((sum, p) => sum + p.give, 0) },
     });
   }
+  const taken = await mine();
+  if (taken) return taken;
   // Kept for the list of what to order: never a reason not to send.
   const below = going.some((p) => {
     const minimum = minimums.get(p.partId)?.get(fromId) ?? 0;
@@ -859,12 +937,8 @@ async function send(ctx: ExtensionContext, transfer: HostRecord) {
       },
     });
   } catch (error) {
-    const now = await get(ctx, TRANSFER, transfer.id);
-    if (now.values.state === "sent") {
-      await ready(ctx, restKey(transfer.id));
-      return oneOut(ctx, transfer.id);
-    }
-    if (now.values.state === "cancelled") throw refuse("cancelled", "This transfer was cancelled");
+    const done = await moved();
+    if (done) return done;
     if (!stockRule(error)) throw error;
     // The place gave some away between the count and the move: sent again, it sends what is left.
     throw refuse(
@@ -929,6 +1003,8 @@ async function end(
   transfer: HostRecord,
   kind: "received" | "returned",
   wanted: ReadonlyMap<string, number>,
+  /** Made by an undone send: it asks for the transfer again, which a cancel does not. */
+  undo = false,
 ) {
   const staff = staffOf(ctx);
   const place = idOf(kind === "received" ? transfer.values.to : transfer.values.from) ?? "";
@@ -962,6 +1038,7 @@ async function end(
           byName: staff.name,
           at: new Date().toISOString(),
           token,
+          undo,
         },
       });
     } catch (error) {
@@ -987,6 +1064,7 @@ async function end(
             byName: staff.name,
             at: new Date().toISOString(),
             token,
+            undo,
           },
         });
       }
@@ -1047,7 +1125,7 @@ async function end(
     }
   }
   const made = await mine();
-  if (!made || made.values.state !== "arrived") throw busy();
+  if (made?.values.state !== "arrived") throw busy();
   await mark(ctx, transfer, made);
   if (made.values.kind !== kind) throw other();
   return oneOut(ctx, transfer.id);
@@ -1218,16 +1296,19 @@ export const myTransfers = defineTool({
     return {
       placeIds: [...mine],
       // What another place holds is the office's to read, not the van's.
-      open: out.map((t) => ({
-        ...t,
-        lines: t.lines.map((l) => ({
-          ...l,
-          atFrom: mine.has(t.from.id) ? l.atFrom : null,
-          atTo: mine.has(t.to.id) ? l.atTo : null,
-        })),
-      })),
+      open: out.map((t) => forHolder(t, (placeId) => mine.has(placeId))),
     };
   },
+});
+
+/** A transfer as the holder of `placeId` reads it: what another place holds is the office's. */
+const forHolder = (t: TransferOut, mine: (placeId: string) => boolean): TransferOut => ({
+  ...t,
+  lines: t.lines.map((l) => ({
+    ...l,
+    atFrom: mine(t.from.id) ? l.atFrom : null,
+    atTo: mine(t.to.id) ? l.atTo : null,
+  })),
 });
 
 const undoUntil = (from: string | null) =>
@@ -1244,8 +1325,9 @@ export const sendMine = defineTool({
   humanOnly: true,
   async handler(input, ctx) {
     const transfer = await get(ctx, TRANSFER, input.transferId);
-    await mustHold(ctx, idOf(transfer.values.from) ?? "");
-    const sent = await send(ctx, transfer);
+    const from = idOf(transfer.values.from) ?? "";
+    await mustHold(ctx, from);
+    const sent = forHolder(await send(ctx, transfer), (placeId) => placeId === from);
     return { transfer: sent, undoUntil: undoUntil(sent.sentAt) };
   },
 });
@@ -1270,27 +1352,45 @@ export const undoSendMine = defineTool({
     if (idOf(transfer.values.sentBy) !== staff.userId) {
       throw new OpsCallError("forbidden", "Someone else sent this transfer");
     }
+    const from = idOf(transfer.values.from) ?? "";
     const key = againKey(transfer.id);
-    const before = await one(ctx, TRANSFER, { field: "requestKey", op: "eq", value: key });
-    if (!before) {
-      // Put back by a cancel, not by this undo: that stands.
-      if (transfer.values.outcome === "returned") {
-        throw refuse("already_returned", "This transfer was cancelled and its parts were put back");
+    const arrived = () =>
+      one(ctx, ARRIVAL, {
+        and: [
+          { field: "transfer", op: "eq", value: transfer.id },
+          { field: "state", op: "eq", value: "arrived" },
+        ],
+      });
+    const lines = (await linesOf(ctx, [transfer])).get(transfer.id) ?? [];
+    const wanted = new Map(lines.map((l) => [idOf(l.values.part) ?? "", num(l.values.quantity)]));
+    let arrival = await arrived();
+    if (!arrival) {
+      // Marked as ended with no arrival to say how: nothing here is this undo's.
+      if (transfer.values.outcome) {
+        throw transfer.values.outcome === "received"
+          ? refuse("already_received", "This transfer has been received")
+          : refuse("already_returned", "This transfer was cancelled and its parts were put back");
       }
       if (!(Date.now() - Date.parse(text(transfer.values.sentAt) ?? "") <= UNDO_MINUTES * 60_000)) {
         throw tooLate("send");
       }
+      await end(ctx, transfer, "returned", wanted, true);
+      arrival = await arrived();
     }
-    const lines = (await linesOf(ctx, [transfer])).get(transfer.id) ?? [];
-    const wanted = new Map(lines.map((l) => [idOf(l.values.part) ?? "", num(l.values.quantity)]));
-    // Asked for again first, where no list shows it: shown once the parts are back.
+    if (arrival?.values.kind === "received") {
+      throw refuse("already_received", "This transfer has been received");
+    }
+    // Put back by a cancel, not by this undo: that stands, and nothing is asked for again.
+    if (arrival?.values.undo !== true) {
+      throw refuse("already_returned", "This transfer was cancelled and its parts were put back");
+    }
+    // The parts are back by this undo: asked for again, once, however often this runs.
     const again = await follow(ctx, key, transfer, wanted, {
       again: transfer.id,
       ...(idOf(transfer.values.restOf) ? { restOf: idOf(transfer.values.restOf) as string } : {}),
     });
-    await end(ctx, transfer, "returned", wanted);
     await ready(ctx, key);
-    return oneOut(ctx, again.id);
+    return forHolder(await oneOut(ctx, again.id), (placeId) => placeId === from);
   },
 });
 
@@ -1305,8 +1405,9 @@ export const receiveMine = defineTool({
   humanOnly: true,
   async handler(input, ctx) {
     const transfer = await get(ctx, TRANSFER, input.transferId);
-    await mustHold(ctx, idOf(transfer.values.to) ?? "");
-    const received = await receive(ctx, transfer, input);
+    const to = idOf(transfer.values.to) ?? "";
+    await mustHold(ctx, to);
+    const received = forHolder(await receive(ctx, transfer, input), (placeId) => placeId === to);
     return { transfer: received, undoUntil: undoUntil(received.endedAt) };
   },
 });
@@ -1328,7 +1429,8 @@ export const cancelMine = defineTool({
     if (transfer.values.state !== "sent") {
       throw refuse("not_sent", "This transfer has not been sent");
     }
-    return cancel(ctx, transfer.id, true);
+    const from = idOf(transfer.values.from) ?? "";
+    return forHolder(await cancel(ctx, transfer.id, true), (placeId) => placeId === from);
   },
 });
 
@@ -1360,7 +1462,7 @@ export const undoReceiveMine = defineTool({
         id: undo.id,
         values: { finished: true },
       });
-      return oneOut(ctx, transfer.id);
+      return forHolder(await oneOut(ctx, transfer.id), (placeId) => placeId === place);
     };
     const arrival = await one(ctx, ARRIVAL, {
       and: [
@@ -1382,7 +1484,7 @@ export const undoReceiveMine = defineTool({
           : null;
       if (!left) {
         if (transfer.values.state === "sent" && !transfer.values.outcome) {
-          return oneOut(ctx, transfer.id);
+          return forHolder(await oneOut(ctx, transfer.id), (placeId) => placeId === place);
         }
         throw refuse("not_received", "This transfer has not been received");
       }
@@ -1395,10 +1497,14 @@ export const undoReceiveMine = defineTool({
     if (idOf(arrival.values.by) !== staff.userId) throw notMine();
     const mine = () => one(ctx, UNRECEIVE, { field: "arrival", op: "eq", value: arrival.id });
     let undo = await mine();
+    // Until the parts are off, the time counts: an undo the place refused is not kept for later.
+    if (
+      undo?.values.state !== "undone" &&
+      !(Date.now() - Date.parse(text(arrival.values.at) ?? "") <= UNDO_MINUTES * 60_000)
+    ) {
+      throw tooLate("receipt");
+    }
     if (!undo) {
-      if (!(Date.now() - Date.parse(text(arrival.values.at) ?? "") <= UNDO_MINUTES * 60_000)) {
-        throw tooLate("receipt");
-      }
       try {
         undo = await ctx.ops.call<HostRecord>("record.create", {
           object: UNRECEIVE,

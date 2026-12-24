@@ -613,6 +613,33 @@ describe("the one who holds a place", () => {
     });
   });
 
+  it("leaves a transfer another call is sending alone for a minute, then takes it", async () => {
+    const asked = await ask(2);
+    const row = host.records.get(TRANSFER)?.get(asked.id);
+    if (row) Object.assign(row, { token: "another-call", tokenAt: new Date().toISOString() });
+    expect(await rule(mine("sendMine", asked.id, PAT))).toMatchObject({ rule: "sending" });
+    expect(row?.state).toBe("asked");
+    if (row) row.tokenAt = new Date(Date.now() - 61_000).toISOString();
+    expect((await mine<Mine>("sendMine", asked.id, PAT)).transfer.state).toBe("sent");
+    // A send the place refuses holds nothing: the next try goes when the place has some.
+    const none = await ask(1, { lines: [{ partId: TRAP, quantity: 1 }] });
+    held.set(key(WAREHOUSE, TRAP), 0);
+    expect(await rule(mine("sendMine", none.id, PAT))).toMatchObject({ rule: "not_enough" });
+    held.set(key(WAREHOUSE, TRAP), 3);
+    expect((await mine<Mine>("sendMine", none.id, PAT)).transfer.state).toBe("sent");
+  });
+
+  it("answers the holder without what the other place holds, and never revives a cancel", async () => {
+    const asked = await ask(2);
+    const sent = await mine<Mine>("sendMine", asked.id, PAT);
+    expect(sent.transfer.lines[0]).toMatchObject({ atFrom: 10, atTo: null });
+    expect(await mine<Transfer>("cancelMine", asked.id, PAT)).toMatchObject({ state: "returned" });
+    expect(await rule(mine("undoSendMine", asked.id, PAT))).toMatchObject({
+      rule: "already_returned",
+    });
+    expect(rows(TRANSFER)).toHaveLength(1);
+  });
+
   it("receives at their own place only, and undoes the receipt so it can arrive again", async () => {
     const asked = await ask(4);
     await mine("sendMine", asked.id, PAT);

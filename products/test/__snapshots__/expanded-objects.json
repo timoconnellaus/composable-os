@@ -20187,6 +20187,19 @@
         "label": "Request key",
         "readOnly": true,
         "type": "text"
+      },
+      "token": {
+        "description": "The call sending it: another call leaves it alone while it is new.",
+        "internal": true,
+        "label": "Being sent by call",
+        "readOnly": true,
+        "type": "text"
+      },
+      "tokenAt": {
+        "internal": true,
+        "label": "Being sent since",
+        "readOnly": true,
+        "type": "datetime"
       }
     },
     "icon": "arrow-left-right",
@@ -20391,6 +20404,13 @@
         "label": "Made by call",
         "readOnly": true,
         "type": "text"
+      },
+      "undo": {
+        "description": "Put back by Undo on a send, which asks for the transfer again.",
+        "internal": true,
+        "label": "Made by an undone send",
+        "readOnly": true,
+        "type": "boolean"
       },
       "undoneOf": {
         "description": "The transfer this received before the receipt was undone. It no longer ends it.",
