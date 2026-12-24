@@ -7,8 +7,8 @@
 //   const tabs = useMemo(() => memberTabs({ training: <TrainingTab … />, bookings, … }), […]);
 //   <AppShell session={session} tabs={tabs} email={kept} onSignedIn={keep} onSignedOut={clear} />
 //
-// What must be agreed to before a booking is said on the class, and is agreed to in Account,
-// Agreements: the step over the class (`TimetableScreen`'s `agreements`) waits for its design.
+// What must be agreed to before a booking is agreed to on the way to it, from "Book class"
+// (agreed mock-ups: .kim/mockups/gym/agree-before-booking/).
 import { t } from "@composable-os/pack-bookings/messages";
 import { Bookmark, CalendarDays, UserRound, Zap } from "lucide-react-native";
 import { type ComponentProps, type ReactNode, useState } from "react";
@@ -44,7 +44,7 @@ export function memberTabs({
     CheckInHooks;
   /** Draws a QR code. With it, Account has the member's check-in code. */
   Qr?: QrCode;
-} & Omit<AccountProps, "title" | "onSignOut">): readonly [
+} & Omit<AccountProps, "title" | "onSignOut" | "childAgreed">): readonly [
   AppTab<MemberTab>,
   ...AppTab<MemberTab>[],
 ] {
@@ -70,7 +70,7 @@ export function memberTabs({
       label: t("gym.app.tab.classes"),
       icon: CalendarDays,
       ownScreen: true,
-      render: () => <TimetableScreen bookings={bookings} />,
+      render: () => <TimetableScreen bookings={bookings} agreements={account.agreements} />,
     },
     {
       key: "bookings",
@@ -92,6 +92,7 @@ export function memberTabs({
           title={t("gym.app.titleAccount")}
           sections={sections.filter((s) => !ARE_TABS.has(s.key))}
           rows={[...checkIn, ...rows]}
+          childAgreed={(name) => t("gym.app.agree.childDone", { name })}
           onSignOut={signOut}
           // The account is gone and its tokens with it: the shell goes back to signing in.
           onDeleted={() => {

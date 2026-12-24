@@ -41,6 +41,7 @@ export const waiver: AgreementVersion = {
     ],
   },
   tickLabel: "I have read the liability waiver and agree to it.",
+  childTickLabel: "I have read the liability waiver and agree to it for {name}.",
   questions: null,
   how: "drawn",
   effectiveFrom: at("00:00", "2026-01-05"),
@@ -63,9 +64,20 @@ export const healthForm: AgreementVersion = {
     ],
   },
   tickLabel: "My answers are true to the best of my knowledge.",
+  childTickLabel: "These answers about {name} are true to the best of my knowledge.",
   questions: [
-    { key: "heart", text: "Has a doctor ever said you have a heart condition?", noteOnYes: true },
-    { key: "injury", text: "Do you have an injury that is still healing?", noteOnYes: true },
+    {
+      key: "heart",
+      text: "Has a doctor ever said you have a heart condition?",
+      childText: "Has a doctor ever said {name} has a heart condition?",
+      noteOnYes: true,
+    },
+    {
+      key: "injury",
+      text: "Do you have an injury that is still healing?",
+      childText: "Does {name} have an injury that is still healing?",
+      noteOnYes: true,
+    },
     {
       key: "pregnant",
       text: "Are you pregnant, or have you given birth in the last six months?",
@@ -167,6 +179,7 @@ export const dueForFamily: Out<"me.agreements.due"> = {
     {
       personId: CHILD,
       name: "Mia Lee",
+      firstName: "Mia",
       self: false,
       canAgree: true,
       due: [

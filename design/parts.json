@@ -7210,6 +7210,28 @@
       ]
     },
     {
+      "name": "Native / NoticeCard",
+      "ref": "blocks/native-base/notice-card.tsx#NoticeCard",
+      "native": true,
+      "variants": [
+        {
+          "values": {},
+          "props": {
+            "title": "This class is now full",
+            "line": "Your agreements are saved."
+          },
+          "width": 358
+        },
+        {
+          "values": {},
+          "props": {
+            "title": "This class is now full"
+          },
+          "width": 358
+        }
+      ]
+    },
+    {
       "name": "Native / Row",
       "ref": "blocks/native-base/row.tsx#Row",
       "native": true,
@@ -8214,6 +8236,18 @@
             "pressable": true,
             "label": "Phone",
             "value": "0405 555 334"
+          },
+          "width": 342
+        },
+        {
+          "values": {
+            "pressable": "false",
+            "tick": "true"
+          },
+          "props": {
+            "tick": true,
+            "label": "Liability waiver",
+            "value": "Agreed"
           },
           "width": 342
         }

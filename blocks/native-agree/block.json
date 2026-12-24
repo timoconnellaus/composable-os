@@ -2,10 +2,25 @@
   "name": "native-agree",
   "pack": null,
   "skin": "native",
-  "operations": ["me.agreements.due", "me.agreements.accept"],
-  "files": ["agree-screen.tsx", "signature-pad.tsx", "agreement-step.tsx", "LICENSE"],
+  "operations": [
+    "me.agreements.due",
+    "me.agreements.accept",
+    "me.agreements.asked",
+    "me.agreements.ask",
+    "me.agreements.askGym"
+  ],
+  "files": [
+    "agree-screen.tsx",
+    "agree-fields.tsx",
+    "agreement-text.tsx",
+    "signature-pad.tsx",
+    "agreement-step.tsx",
+    "ask-guardian.tsx",
+    "LICENSE"
+  ],
   "dependsOn": ["native-base"],
   "packages": {
-    "@composable-os/client": "*"
+    "@composable-os/client": "*",
+    "lucide-react-native": "1.67.0"
   }
 }

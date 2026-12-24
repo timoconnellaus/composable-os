@@ -129,11 +129,13 @@ export function AccountScreen({
   onFillForm,
   openUrl = (url) => void Linking.openURL(url),
   onDownload,
+  childAgreed,
 }: {
   /** The screen's title, which its sections' way back names. */
   title?: string;
   account: Hooks;
-  agreements: Pick<AgreementsHooks, "useDue" | "useMine" | "useAcceptance" | "useAccept">;
+  agreements: Pick<AgreementsHooks, "useDue" | "useMine" | "useAcceptance" | "useAccept"> &
+    Partial<Pick<AgreementsHooks, "useAsked" | "useAsk" | "useAskGym">>;
   /** The packs' sections the app has (`usePackSections`); the host says which of them show. */
   sections?: readonly PackSection[];
   /** The app's own rows, after the sections. */
@@ -157,6 +159,8 @@ export function AccountScreen({
   openUrl?: (url: string) => void;
   /** Opens a signed agreement's PDF (the app fetches it with its session). */
   onDownload?: (acceptanceId: string) => void;
+  /** What a parent is told once everything due for a child is agreed to: "Mia can book now". */
+  childAgreed?: (firstName: string) => string;
 }) {
   const me = account.useMe();
   const portal = account.usePortal();
@@ -219,17 +223,29 @@ export function AccountScreen({
   const section = shown.find((s) => s.key === open);
   if (section) {
     const content = base[section.key];
+    const bar = (
+      <SafeAreaView>
+        <View style={styles.back}>
+          <Button quiet label={`Back to ${title}`} onPress={toList} />
+        </View>
+      </SafeAreaView>
+    );
+    if (section.key === "agreements") {
+      // It puts the bar over its list, and not over a child's documents, which take the phone.
+      return (
+        <MyAgreementsScreen
+          agreements={agreements}
+          onDownload={onDownload}
+          above={bar}
+          childAgreed={childAgreed}
+        />
+      );
+    }
     return (
       <View style={styles.fill}>
-        <SafeAreaView>
-          <View style={styles.back}>
-            <Button quiet label={`Back to ${title}`} onPress={toList} />
-          </View>
-        </SafeAreaView>
+        {bar}
         {content ? (
           <Screen title={section.label}>{content()}</Screen>
-        ) : section.key === "agreements" ? (
-          <MyAgreementsScreen agreements={agreements} onDownload={onDownload} />
         ) : (
           packs.get(section.key)?.render({ onManage: manage })
         )}

@@ -176,7 +176,8 @@ const agreementSchema = z
       .array(
         z.strictObject({
           key: z.string().regex(/^[a-z][a-z0-9_]{0,39}$/, "must be a question key"),
-          text: line(500),
+          // With a child's name in it, when their parent or guardian was asked it.
+          text: line(800),
         }),
       )
       .min(1)

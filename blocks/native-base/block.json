@@ -34,6 +34,7 @@
     "map-markers.tsx",
     "message-draft.tsx",
     "notice.tsx",
+    "notice-card.tsx",
     "option-row.tsx",
     "photo.tsx",
     "pick-row.tsx",

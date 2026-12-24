@@ -8,8 +8,14 @@
 // run being drawn, and one finger draws (a second finger on the pad adds nothing).
 import { boxPoint, type StrokeRecorder } from "@composable-os/client";
 import { memo, useMemo, useRef, useState } from "react";
-import { type GestureResponderEvent, PanResponder, StyleSheet, Text, View } from "react-native";
-import { Button } from "../native-base/button.tsx";
+import {
+  type GestureResponderEvent,
+  PanResponder,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 import { theme } from "../native-base/theme.ts";
 
 const INK = 3;
@@ -82,16 +88,28 @@ export function SignaturePad({
   const drawn = recorder.strokes.length > 0;
   return (
     <View style={styles.wrap}>
-      <Text style={styles.label}>Your signature</Text>
-      <Text style={styles.hint}>
-        Draw your signature in the box with your finger or a pen. If you cannot draw one, ask the
-        business to record a paper form for you instead.
-      </Text>
+      <View style={styles.head}>
+        <Text style={styles.label}>Signature</Text>
+        {drawn ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Clear signature"
+            hitSlop={12}
+            onPress={() => {
+              recorder.clear();
+              redraw();
+              onChange();
+            }}
+          >
+            <Text style={styles.clear}>Clear</Text>
+          </Pressable>
+        ) : null}
+      </View>
       <View
         accessible
         accessibilityRole="image"
         accessibilityLabel={drawn ? "Signature pad: signature drawn" : "Signature pad: empty"}
-        accessibilityHint="Draw your signature with a finger"
+        accessibilityHint="Draw your signature with a finger. If you cannot, ask for a paper form to sign."
         onLayout={(e) => {
           const { width, height } = e.nativeEvent.layout;
           size.current = { width, height };
@@ -100,7 +118,6 @@ export function SignaturePad({
         style={[styles.pad, problem ? styles.invalid : null]}
         {...responder.panHandlers}
       >
-        <View pointerEvents="none" style={styles.baseline} />
         {recorder.strokes.map((stroke, i) => (
           <Stroke
             // biome-ignore lint/suspicious/noArrayIndexKey: strokes are positional and only grow.
@@ -112,25 +129,11 @@ export function SignaturePad({
           />
         ))}
       </View>
-      <View style={styles.row}>
-        <Button
-          quiet
-          label="Clear signature"
-          disabled={!drawn}
-          onPress={() => {
-            recorder.clear();
-            redraw();
-            onChange();
-          }}
-        />
-        <Text style={styles.hint} accessibilityLiveRegion="polite">
-          {recorder.full
-            ? "The box is full: clear it to start again."
-            : drawn
-              ? "Signature drawn."
-              : "Nothing drawn yet."}
+      {recorder.full ? (
+        <Text style={styles.label} accessibilityLiveRegion="polite">
+          The box is full: clear it to start again.
         </Text>
-      </View>
+      ) : null}
       {problem ? (
         <Text style={styles.error} accessibilityRole="alert">
           {problem}
@@ -233,44 +236,40 @@ const Run = memo(function Run({
 const styles = StyleSheet.create({
   wrap: { gap: theme.space.xs },
   label: { fontSize: theme.font.small, color: theme.color.muted, fontFamily: theme.font.family },
-  hint: {
-    fontSize: theme.font.small,
-    color: theme.color.muted,
+  // As tall with the link as without it, so the box does not move at the first stroke.
+  head: { flexDirection: "row", justifyContent: "space-between", minHeight: 24 },
+  clear: {
+    fontSize: theme.font.body,
+    fontWeight: "600",
+    textDecorationLine: "underline",
+    color: theme.color.text,
     fontFamily: theme.font.family,
-    flexShrink: 1,
   },
+  // White with black ink whatever the theme, as it is kept and printed. The host's box is 1000 by
+  // 400: the pad has its shape, so a signature is kept as it was drawn.
   pad: {
     width: "100%",
     aspectRatio: 2.5,
     borderWidth: 1,
     borderColor: theme.color.border,
     borderRadius: theme.radius,
-    backgroundColor: theme.color.background,
+    backgroundColor: theme.color.white,
     overflow: "hidden",
   },
   invalid: { borderColor: theme.color.danger },
-  baseline: {
-    position: "absolute",
-    left: "4%",
-    right: "4%",
-    bottom: "17%",
-    height: 1,
-    backgroundColor: theme.color.border,
-  },
   segment: {
     position: "absolute",
     height: INK,
     borderRadius: INK / 2,
-    backgroundColor: theme.color.text,
+    backgroundColor: theme.color.black,
   },
   dot: {
     position: "absolute",
     width: INK,
     height: INK,
     borderRadius: INK / 2,
-    backgroundColor: theme.color.text,
+    backgroundColor: theme.color.black,
   },
-  row: { flexDirection: "row", alignItems: "center", gap: theme.space.sm, flexWrap: "wrap" },
   error: {
     fontSize: theme.font.small,
     color: theme.color.dangerText,

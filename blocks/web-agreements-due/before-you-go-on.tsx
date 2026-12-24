@@ -84,6 +84,7 @@ export function BeforeYouGoOn({
           key={`${key}:${item.version.id}`}
           version={item.version}
           forName={person.self ? null : person.name}
+          forFirstName={person.firstName}
           reason={item.reason}
           secondary={{ label: "Not now", onClick: onDone }}
           onAgree={async (input) => {

@@ -11,7 +11,10 @@
     "x.bookings.cancel",
     "x.bookings.leaveWaitlist",
     "me.agreements.due",
-    "me.agreements.accept"
+    "me.agreements.accept",
+    "me.agreements.asked",
+    "me.agreements.ask",
+    "me.agreements.askGym"
   ],
   "files": [
     "timetable-screen.tsx",

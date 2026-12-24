@@ -206,6 +206,10 @@
                 "tickLabel": {
                   "type": "string"
                 },
+                "childTickLabel": {
+                  "description": "The tick label for a parent or guardian agreeing for a child, {name} for the child",
+                  "type": ["string", "null"]
+                },
                 "questions": {
                   "anyOf": [
                     {
@@ -217,6 +221,10 @@
                             "type": "string"
                           },
                           "text": {
+                            "type": "string"
+                          },
+                          "childText": {
+                            "description": "As a parent or guardian is asked it, {name} where the child's first name goes",
                             "type": "string"
                           },
                           "noteOnYes": {
@@ -251,6 +259,7 @@
                 "title",
                 "body",
                 "tickLabel",
+                "childTickLabel",
                 "questions",
                 "how",
                 "effectiveFrom",
@@ -3780,6 +3789,10 @@
                 "tickLabel": {
                   "type": "string"
                 },
+                "childTickLabel": {
+                  "description": "The tick label for a parent or guardian agreeing for a child, {name} for the child",
+                  "type": ["string", "null"]
+                },
                 "questions": {
                   "anyOf": [
                     {
@@ -3791,6 +3804,10 @@
                             "type": "string"
                           },
                           "text": {
+                            "type": "string"
+                          },
+                          "childText": {
+                            "description": "As a parent or guardian is asked it, {name} where the child's first name goes",
                             "type": "string"
                           },
                           "noteOnYes": {
@@ -3825,6 +3842,7 @@
                 "title",
                 "body",
                 "tickLabel",
+                "childTickLabel",
                 "questions",
                 "how",
                 "effectiveFrom",

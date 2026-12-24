@@ -8,13 +8,15 @@ import { useBack } from "./use-back.ts";
 /**
  * The top of a screen opened from another: the way back, named for where it goes ("Van stock"),
  * then the title, an optional line that says which one this is, and one optional action across
- * from the way back. Put it first in a `Screen` that has no title of its own. Android's back does
+ * from the way back. `over` is a few words over the title: where this is in a run of screens
+ * ("1 of 2"). Put it first in a `Screen` that has no title of its own. Android's back does
  * what the way back does.
  */
 export function BackHeader({
   back,
   onBack,
   title,
+  over,
   line,
   action,
   beside,
@@ -23,6 +25,7 @@ export function BackHeader({
   back: string;
   onBack: () => void;
   title: string;
+  over?: string | null;
   line?: string | null;
   action?: { label: string; onPress: () => void } | null;
   /** One control beside the title (the map button by a visit's address). */
@@ -55,6 +58,7 @@ export function BackHeader({
           </Pressable>
         ) : null}
       </View>
+      {over ? <Text style={styles.over}>{over}</Text> : null}
       {beside ? (
         <View style={styles.titled}>
           <Text style={[styles.title, styles.grows]} accessibilityRole="header">
@@ -99,6 +103,14 @@ const styles = StyleSheet.create({
     textTransform: theme.font.headingCase,
     color: theme.color.text,
     fontFamily: theme.font.headingFamily,
+  },
+  over: {
+    fontSize: 12,
+    fontWeight: "700",
+    letterSpacing: 1,
+    textTransform: "uppercase",
+    color: theme.color.muted,
+    fontFamily: theme.font.family,
   },
   line: { fontSize: theme.font.body, color: theme.color.muted, fontFamily: theme.font.family },
 });

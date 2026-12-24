@@ -4,9 +4,9 @@
 //   PDF writer draws, built here from the stored version and acceptance, never stored as a file.
 //   The same values give the same bytes, whether the gatekeeper attaches the file to the copy or
 //   the host's download route serves it. Who sees what follows step 2's rules: a name typed and a
-//   signature drawn are shown to whoever agreed (and to staff, a person); health answers to the
-//   person and their guardian in a download, to staff only with agreements:health, and never in
-//   the copy (decision 21: "your answers are in the app").
+//   signature drawn are shown to whoever agreed (and to staff, a person); health answers to
+//   whoever gave them in a download (`mayReadAnswers`), to staff only with agreements:health, and
+//   never in the copy (decision 21: "your answers are in the app").
 // - The copy (`sendAgreementCopies`): the host's own mail, one per acceptance by a person, to the
 //   address the host's records hold (migration 0854 writes the row and checks the address; no
 //   caller names one). It goes through `callAsHost` with purpose `agreements`, the only queue the
@@ -25,7 +25,14 @@ import type { AgreementPdf } from "@composable-os/pdf";
 // download route's, never core's.
 import { AGREEMENT_PDF_PAGE_LIMIT, fitsAgreementPdf } from "@composable-os/pdf/estimate";
 import { productName } from "@composable-os/product";
-import { formatDayTime, formatMajor, formatMinor } from "@composable-os/sdk/display";
+import {
+  CHILD_NAME_MAX,
+  childFirstName,
+  formatDayTime,
+  formatMajor,
+  formatMinor,
+  wordedForChild,
+} from "@composable-os/sdk/display";
 import { type Kysely, sql } from "kysely";
 import { NotFoundError, OperationError } from "../errors.ts";
 import type { IntegrationRuntime } from "../integrations/runtime.ts";
@@ -36,6 +43,7 @@ import { jsonList } from "../records/common.ts";
 import { ERASED } from "../records/erase-subject.ts";
 import { loadGeneralSettings } from "../settings.ts";
 import { GUARDIAN_LINK } from "../visibility/guardians.ts";
+import { mayReadAnswers } from "./answers.ts";
 import type { Signature } from "./capture.ts";
 import { deskEvidence, deskWords } from "./desk.ts";
 import { type Question, versionIntact } from "./documents.ts";
@@ -82,8 +90,15 @@ export function localTime(iso: string, timeZone: string): string {
 
 const utcTime = (iso: string) => `${iso.slice(0, 10)} ${iso.slice(11, 16)} UTC`;
 
-/** A version's words as the PDF draws them, checked against its hash. */
-export async function versionDocument(db: Db, versionId: string): Promise<AgreementDocument> {
+/**
+ * A version's words as the PDF draws them, checked against its hash. `forChild`: as a parent or
+ * guardian agreeing for that child was shown them.
+ */
+export async function versionDocument(
+  db: Db,
+  versionId: string,
+  forChild?: { firstName: string },
+): Promise<AgreementDocument> {
   const v = await db
     .selectFrom("core_agreement_version as v")
     .innerJoin("core_agreement_document as d", "d.id", "v.document_id")
@@ -99,14 +114,19 @@ export async function versionDocument(db: Db, versionId: string): Promise<Agreem
     });
   }
   const { name } = await businessName(db);
-  const questions = v.questions ? (jsonColumn(v.questions) as Question[]) : null;
+  const asked = {
+    tickLabel: v.tick_label,
+    childTickLabel: v.child_tick_label,
+    questions: v.questions ? (jsonColumn(v.questions) as Question[]) : null,
+  };
+  const { tickLabel, questions } = forChild ? wordedForChild(asked, forChild.firstName) : asked;
   return {
     business: name,
     title: v.title,
     versionNumber: v.number,
     versionHash: v.hash,
     body: jsonColumn(v.body) as { blocks: unknown[] },
-    tickLabel: v.tick_label,
+    tickLabel,
     ...(questions?.length
       ? { questions: questions.map((q) => ({ key: q.key, text: q.text })) }
       : {}),
@@ -126,20 +146,28 @@ export function fitsSignedPdf(draft: {
   title: string;
   body: unknown;
   tickLabel: string;
+  childTickLabel?: string | null;
   questions: readonly Question[] | null;
 }): boolean {
   const long = (n: number) => "W".repeat(n);
+  // Measured as it is asked and as a parent or guardian is asked it, with the longest first name.
+  const child = wordedForChild(draft, long(CHILD_NAME_MAX));
+  const longer = (a: string, b: string | undefined) => (b && b.length > a.length ? b : a);
+  const asked = (draft.questions ?? []).map((q, i) => ({
+    key: q.key,
+    text: longer(q.text, child.questions?.[i]?.text),
+  }));
   return fitsAgreementPdf({
     business: long(200),
     title: draft.title,
     versionNumber: 1_000_000,
     versionHash: "0".repeat(64),
     body: (draft.body ?? { blocks: [] }) as AgreementPdf["body"],
-    tickLabel: draft.tickLabel,
-    ...(draft.questions?.length
+    tickLabel: longer(draft.tickLabel, child.tickLabel),
+    ...(asked.length
       ? {
-          questions: draft.questions.map((q) => ({ key: q.key, text: q.text })),
-          answers: draft.questions.map((q) => ({ key: q.key, yes: true, note: long(1_000) })),
+          questions: asked,
+          answers: asked.map((q) => ({ key: q.key, yes: true, note: long(1_000) })),
         }
       : {}),
     record: Array.from({ length: 12 }, (_, i) => ({ label: `Line ${i}`, value: long(300) })),
@@ -208,6 +236,16 @@ const CHANNEL_WORDS: Record<string, string> = {
   paper: "on paper",
 };
 
+/** A Person's first name as a sentence says it: their given name, else their name's first word. */
+export async function firstNameOf(db: Db, personId: string): Promise<string> {
+  const row = await db
+    .selectFrom("core_person")
+    .select(["given_name", "display_name"])
+    .where("id", "=", personId)
+    .executeTakeFirst();
+  return childFirstName(row?.given_name) || childFirstName(row?.display_name).split(" ")[0] || "";
+}
+
 /** What one acceptance's PDF says, for `view`. */
 export async function acceptanceDocument(
   db: Db,
@@ -220,7 +258,12 @@ export async function acceptanceDocument(
     .where("id", "=", acceptanceId)
     .executeTakeFirst();
   if (!a) throw new NotFoundError("acceptance", acceptanceId);
-  const base = await versionDocument(db, a.version_id);
+  // A parent or guardian agreeing was asked about the child by name: the file says it the same way.
+  const child =
+    a.by === "guardian" && a.person_id
+      ? { firstName: await firstNameOf(db, a.person_id) }
+      : undefined;
+  const base = await versionDocument(db, a.version_id, child);
   const { timezone } = await businessName(db);
   const ids = [a.person_id, a.agent_person_id].filter((x): x is string => Boolean(x));
   const people = ids.length
@@ -340,7 +383,11 @@ export async function acceptanceDocument(
 
   let answers: AgreementDocument["answers"];
   if (base.questions) {
-    const wantAnswers = view.kind === "staff" ? view.answers : view.answers === "include";
+    // Someone else's answers (another guardian's, or a guardian's to the child) are withheld.
+    const wantAnswers =
+      view.kind === "staff"
+        ? view.answers
+        : view.answers === "include" && (await mayReadAnswers(db, a, view.me));
     if (view.kind === "person" && view.answers === "in-app") answers = "in-app";
     else if (!wantAnswers) {
       const has = await db
@@ -513,27 +560,28 @@ export interface CopyRun {
 }
 
 /** A claim may be taken again once it has been "sending" this long (a sender that crashed). */
-const STALE_MS = 10 * 60_000;
-const MAX_ATTEMPTS = 8;
-const SWEEP = 25;
+export const STALE_MS = 10 * 60_000;
+export const MAX_ATTEMPTS = 8;
+export const SWEEP = 25;
 /** The states the sender still has work for, each read in its own index range. */
-const OPEN_STATES = ["queued", "sending", "waiting"] as const;
+export const OPEN_STATES = ["queued", "sending", "waiting"] as const;
 
-const later = (now: Date, ms: number) => new Date(now.getTime() + ms).toISOString();
+export const later = (now: Date, ms: number) => new Date(now.getTime() + ms).toISOString();
 /** After a refusal it may be tried again: 2, 4, 8 … minutes, at most an hour. */
-const retryAt = (attempts: number, now: Date) => later(now, Math.min(60, 2 ** attempts) * 60_000);
+export const retryAt = (attempts: number, now: Date) =>
+  later(now, Math.min(60, 2 ** attempts) * 60_000);
 /** A copy held for a person is asked about again: 15, 30, 60 … minutes, at most a day. */
-const askAgainAt = (attempts: number, now: Date) =>
+export const askAgainAt = (attempts: number, now: Date) =>
   later(now, Math.min(1_440, 15 * 2 ** Math.max(0, attempts - 1)) * 60_000);
 
 /** How long a copy waits when the sender's queue is full of other sends. */
-const QUEUE_FULL_WAIT_MS = 15 * 60_000;
+export const QUEUE_FULL_WAIT_MS = 15 * 60_000;
 
 /**
  * Tells admins, once, that copies are waiting for an email channel (after the review of PR #283).
  * The notice names no one: how many, and where to set it.
  */
-async function adminNotice(
+export async function adminNotice(
   db: Db,
   now: string,
   notice: { title: string; body: string; dedupeKey: string },
@@ -1062,14 +1110,14 @@ export type CopyError =
   | "not_drawable"
   | "unreachable";
 
-function errorCategory(text: string): CopyError {
+export function errorCategory(text: string): CopyError {
   if (/Too many pending/.test(text)) return "queue_full";
   if (/Invalid email/.test(text)) return "invalid";
   if (/Refused:/.test(text)) return "turned_down";
   return "unreachable";
 }
 
-function errorText(error: unknown): string {
+export function errorText(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
@@ -1169,7 +1217,7 @@ export async function paperCopyRecipient(
 }
 
 /** The child's live parents and guardians, as the seam reads a live link, each with an address. */
-async function paperCopyGuardians(db: Db, childId: string): Promise<PaperCopyGuardian[]> {
+export async function paperCopyGuardians(db: Db, childId: string): Promise<PaperCopyGuardian[]> {
   const rows = await db
     .selectFrom("core_person_link as l")
     .innerJoin("core_person as g", "g.id", "l.guardian_id")
@@ -1190,7 +1238,6 @@ async function paperCopyGuardians(db: Db, childId: string): Promise<PaperCopyGua
   return out;
 }
 
-/** The address the host holds for a Person: their sign-in address, or their primary one. */
 /**
  * The address the host holds for a Person, as a copy is sent to it: their active, linked customer
  * account's sign-in address, else their primary address (a paper form's copy, and the address a
@@ -1239,7 +1286,7 @@ function shownText(
   return String(value.value);
 }
 
-const oneLine = (text: string, max: number) =>
+export const oneLine = (text: string, max: number) =>
   text
     .replace(/[\r\n\t]+/g, " ")
     .replace(/\s+/g, " ")

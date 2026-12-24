@@ -28,6 +28,7 @@ import {
   bodyHasText,
   bodySchema,
   bumpRev,
+  childTickLabelSchema,
   inEffect,
   jsonText,
   type Question,
@@ -68,8 +69,19 @@ const draftSchema = z.object({
   title: z.string(),
   body: z.unknown().nullable(),
   tickLabel: z.string().nullable(),
+  childTickLabel: z
+    .string()
+    .nullable()
+    .describe("The tick label for a parent or guardian agreeing for a child, {name} for the child"),
   questions: z
-    .array(z.object({ key: z.string(), text: z.string(), noteOnYes: z.boolean() }))
+    .array(
+      z.object({
+        key: z.string(),
+        text: z.string(),
+        childText: z.string().optional(),
+        noteOnYes: z.boolean(),
+      }),
+    )
     .nullable(),
   how: z.enum(AGREEMENT_HOW),
   who: z.enum(AGREEMENT_WHO),
@@ -90,6 +102,7 @@ const versionSchema = z.object({
   title: z.string(),
   body: z.unknown(),
   tickLabel: z.string(),
+  childTickLabel: draftSchema.shape.childTickLabel,
   questions: draftSchema.shape.questions,
   how: z.enum(AGREEMENT_HOW),
   who: z.enum(AGREEMENT_WHO),
@@ -114,6 +127,7 @@ type DocumentRow = {
   draft_title: string;
   draft_body: string | null;
   draft_tick_label: string | null;
+  draft_child_tick_label: string | null;
   draft_questions: string | null;
   draft_how: (typeof AGREEMENT_HOW)[number];
   draft_who: (typeof AGREEMENT_WHO)[number];
@@ -138,6 +152,7 @@ type VersionRow = {
   title: string;
   body: string;
   tick_label: string;
+  child_tick_label: string | null;
   questions: string | null;
   how: (typeof AGREEMENT_HOW)[number];
   who: (typeof AGREEMENT_WHO)[number];
@@ -233,6 +248,7 @@ async function draftOf(
     title: doc.draft_title,
     body,
     tickLabel: doc.draft_tick_label,
+    childTickLabel: doc.draft_child_tick_label,
     questions,
     how: doc.draft_how,
     who: doc.draft_who,
@@ -275,6 +291,7 @@ function toVersion(v: VersionRow, isIntact: boolean): z.infer<typeof versionSche
     title: v.title,
     body: jsonColumn(v.body),
     tickLabel: v.tick_label,
+    childTickLabel: v.child_tick_label,
     questions: parse<Question[]>(v.questions),
     how: v.how,
     who: v.who,
@@ -303,6 +320,7 @@ function publishProblems(doc: DocumentRow): string[] {
       title: doc.draft_title,
       body: parse(doc.draft_body),
       tickLabel: doc.draft_tick_label ?? "",
+      childTickLabel: doc.draft_child_tick_label,
       questions: parse<Question[]>(doc.draft_questions),
     })
   ) {
@@ -541,6 +559,14 @@ export const agreementDraftSave = defineOperation({
     title: titleSchema.optional(),
     body: bodySchema.optional(),
     tickLabel: tickLabelSchema.nullable().optional(),
+    childTickLabel: childTickLabelSchema
+      .nullable()
+      .optional()
+      .describe(
+        "The tick label as a parent or guardian agreeing for a child reads it, with {name} where " +
+          "the child's first name goes: 'I have read the waiver and agree to it for {name}.'. " +
+          "Null: 'For Mia: ' before the tick label.",
+      ),
     how: z.enum(AGREEMENT_HOW).optional(),
     who: z.enum(AGREEMENT_WHO).optional(),
     forWhom: z.enum(AGREEMENT_FOR).optional(),
@@ -569,6 +595,9 @@ export const agreementDraftSave = defineOperation({
       ...(input.title !== undefined ? { draft_title: input.title } : {}),
       ...(input.body !== undefined ? { draft_body: JSON.stringify(input.body) } : {}),
       ...(input.tickLabel !== undefined ? { draft_tick_label: input.tickLabel } : {}),
+      ...(input.childTickLabel !== undefined
+        ? { draft_child_tick_label: input.childTickLabel }
+        : {}),
       ...(input.how ? { draft_how: input.how } : {}),
       ...(input.who ? { draft_who: input.who } : {}),
       ...(input.forWhom ? { draft_for: input.forWhom } : {}),
@@ -590,6 +619,7 @@ export const agreementDraftSave = defineOperation({
           draft_title: next.draft_title,
           draft_body: next.draft_body,
           draft_tick_label: next.draft_tick_label,
+          draft_child_tick_label: next.draft_child_tick_label,
           draft_how: next.draft_how,
           draft_who: next.draft_who,
           draft_for: next.draft_for,
@@ -613,6 +643,7 @@ const COMPARED = [
   "title",
   "body",
   "tickLabel",
+  "childTickLabel",
   "questions",
   "how",
   "who",
@@ -754,6 +785,7 @@ export const agreementPublish = defineOperation({
       title: doc.draft_title,
       body: jsonText(doc.draft_body) ?? "null",
       tick_label: doc.draft_tick_label ?? "",
+      child_tick_label: doc.draft_child_tick_label,
       questions: jsonText(doc.draft_questions),
       how: doc.draft_how,
       who: doc.draft_who,

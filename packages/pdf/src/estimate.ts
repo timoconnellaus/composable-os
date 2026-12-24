@@ -138,7 +138,7 @@ export function estimateAgreementPdfPages(doc: AgreementPdf): number {
       total += 3;
     }
     total += textHeight(
-      "The answers are shown only to staff who may read health forms.",
+      "The answers are shown only to whoever gave them and to staff who may read health forms.",
       BODY,
       BODY * 1.4,
     );

@@ -26,5 +26,6 @@ The decisions this capability rests on, as recorded in the repository's ADRs.
 | [ADR 0649](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/0649-signing-at-the-desk.md) | Signing at the desk: a session a person starts, a tablet with no sign-in |
 | [ADR 0753](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/0753-acceptance-of-a-record.md) | The acceptance of a record |
 | [ADR 0780](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/0780-the-enrolled-device.md) | The enrolled device: one record, one use, a credential that rotates |
+| [ADR 1900](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/1900-a-child-asks-a-parent-to-agree.md) | A child asks a parent to agree, and the parent's words name the child |
 
 The specification is stage 44's, [44-agreements.md](https://github.com/timoconnellaus/composable-os/blob/main/docs/stages/44-agreements.md).

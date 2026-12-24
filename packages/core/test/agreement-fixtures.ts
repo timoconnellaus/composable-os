@@ -17,6 +17,7 @@ export interface AgreementOptions {
   how?: "typed" | "drawn";
   forWhom?: "everyone" | "dependants";
   questions?: unknown[];
+  childTickLabel?: string;
   askAgainMonths?: number | null;
 }
 
@@ -34,6 +35,7 @@ export async function publishAgreement(
     id,
     body: agreementBody(options.text ?? "Fixture text: not a real document."),
     tickLabel: "I have read this fixture",
+    ...(options.childTickLabel ? { childTickLabel: options.childTickLabel } : {}),
     ...(options.how ? { how: options.how } : {}),
     ...(options.forWhom ? { forWhom: options.forWhom } : {}),
     ...(options.questions ? { questions: options.questions } : {}),

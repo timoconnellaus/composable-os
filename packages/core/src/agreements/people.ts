@@ -2,6 +2,7 @@ import { sql } from "kysely";
 import type { HandlerContext } from "../operation.ts";
 import { jsonList } from "../records/common.ts";
 import { ERASED } from "../records/erase-subject.ts";
+import { keepMinorForms, linkedForForm } from "./answers.ts";
 import { keptUntil, loadKeepYears } from "./retention.ts";
 
 const list = (values: readonly string[]) => jsonList(values.length ? values : [""]);
@@ -189,7 +190,12 @@ export async function queueEraseAgreements(
       JOIN core_agreement_acceptance a ON a.id = c.acceptance_id
       WHERE (a.person_id IN ${people} OR a.agent_person_id IN ${people}
           OR c.guardian_id IN ${people})
-        AND c.pending_action_id IS NOT NULL`.execute(ctx.db),
+        AND c.pending_action_id IS NOT NULL
+      -- An email asking a parent or guardian to agree, by them or to them (ADR 1900).
+      UNION SELECT m.pending_action_id FROM core_agreement_ask_mail m
+      JOIN core_agreement_ask k ON k.id = m.ask_id
+      WHERE (k.person_id IN ${people} OR m.person_id IN ${people})
+        AND m.pending_action_id IS NOT NULL`.execute(ctx.db),
   ]);
   const guests = await buyerAcceptances(ctx, personIds, addresses);
   // Their dependants (any family link of theirs, live or ended; read before erase deletes the
@@ -199,6 +205,13 @@ export async function queueEraseAgreements(
       WHERE guardian_id IN ${people} AND kind = 'guardian'`.execute(ctx.db)
   ).rows.map((r) => r.id);
   if (dependants.length) {
+    // Their links go with them, before this is written: that a form was for a child is kept
+    // without naming them.
+    const minors = await sql<{ id: string }>`SELECT a.id FROM core_agreement_acceptance a
+      WHERE a.by = 'paper' AND ${linkedForForm(people)}`.execute(ctx.db);
+    if (minors.rows.length) {
+      ctx.write(keepMinorForms(ctx.db, sql`a.id IN ${list(minors.rows.map((r) => r.id))}`));
+    }
     // Coordinator decision of 2026-11-23 (owner to confirm), as narrowed after the second review
     // of PR #288: only a paper form whose free text names them (`namesThem`) loses who signed it
     // and the note; the form, its version, its date and who recorded it stay. Another guardian's
@@ -264,6 +277,9 @@ export async function queueEraseAgreements(
       ctx.db,
     ),
     sql`DELETE FROM core_agreement_minor WHERE person_id IN ${people}`.compile(ctx.db),
+    // What they asked a parent or guardian for, and the emails to them as one (ADR 1900).
+    sql`DELETE FROM core_agreement_ask_mail WHERE person_id IN ${people}`.compile(ctx.db),
+    sql`DELETE FROM core_agreement_ask WHERE person_id IN ${people}`.compile(ctx.db),
     // Their acceptances of records (ADR 0753): kept detached as evidence, as a document's; a copy
     // not yet gone is never sent (migration 1071's erase trigger). A hand-over open for them ends.
     sql`UPDATE core_record_acceptance SET person_id = NULL, account_id = NULL,
@@ -353,6 +369,19 @@ export function queueMergeAgreements(
       .where("person_id", "=", mergedId),
     ctx.db
       .updateTable("core_record_handover")
+      .set({ person_id: survivorId })
+      .where("person_id", "=", mergedId),
+    // What they asked a parent or guardian for, and the emails to them as one (ADR 1900). An ask
+    // of a kind the survivor has open too is closed first: one is open at a time.
+    sql`UPDATE core_agreement_ask SET done_at = ${ctx.now} WHERE person_id = ${mergedId}
+        AND done_at IS NULL AND kind IN (SELECT kind FROM core_agreement_ask
+          WHERE person_id = ${survivorId} AND done_at IS NULL)`.compile(ctx.db),
+    ctx.db
+      .updateTable("core_agreement_ask")
+      .set({ person_id: survivorId })
+      .where("person_id", "=", mergedId),
+    ctx.db
+      .updateTable("core_agreement_ask_mail")
       .set({ person_id: survivorId })
       .where("person_id", "=", mergedId),
     // Desk signing sessions (ADR 0649): whom they were for, as a signer or a child listed.
