@@ -225,8 +225,8 @@ export function movingWords(stock: Pick<PlaceStock, "in" | "out"> = NO_STOCK): s
 /** A part at a place below its minimum: "Van 2: none, minimum 2". */
 export function belowWords(place: string | null, stock: PlaceStock): string {
   const has = `${place ?? "Place"}: ${countWords(stock.onHand).toLowerCase()}`;
-  // No minimum, and asked for more than it holds: what is asked to go out says why.
-  return stock.minimum > 0 ? `${has}, minimum ${stock.minimum}` : has;
+  // No minimum, and asked for more than it holds: "Warehouse: none, 4 asked for".
+  return stock.minimum > 0 ? `${has}, minimum ${stock.minimum}` : `${has}, ${stock.out} asked for`;
 }
 
 /**

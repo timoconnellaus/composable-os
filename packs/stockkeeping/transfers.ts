@@ -1302,7 +1302,9 @@ export const myTransfers = defineTool({
     open: z.array(transferOut),
     askedByMe: z
       .array(z.string())
-      .describe("Those of them you asked for yourself: cancelAskMine takes one not sent back"),
+      .describe(
+        "Those of them you asked a warehouse for yourself: cancelAskMine takes one not sent back",
+      ),
   }),
   risk: "read",
   anyStaff: true,
@@ -1317,8 +1319,17 @@ export const myTransfers = defineTool({
       (t) => mine.has(idOf(t.values.from) ?? "") || mine.has(idOf(t.values.to) ?? ""),
     );
     const out = await describe(ctx, shown, true);
+    const own = shown.filter((t) => idOf(t.values.askedBy) === staff.userId);
+    // Only what askMine could ask again: a transfer from a warehouse.
+    const sources = await byIds(
+      ctx,
+      PLACE,
+      own.flatMap((t) => idOf(t.values.from) ?? []),
+    );
     return {
-      askedByMe: shown.filter((t) => idOf(t.values.askedBy) === staff.userId).map((t) => t.id),
+      askedByMe: own
+        .filter((t) => sources.get(idOf(t.values.from) ?? "")?.values.kind === "warehouse")
+        .map((t) => t.id),
       placeIds: [...mine],
       // What another place holds is the office's to read, not the van's.
       open: out.map((t) => forHolder(t, (placeId) => mine.has(placeId))),
@@ -1762,7 +1773,19 @@ export const cancelAskMine = defineTool({
     if (idOf(transfer.values.askedBy) !== staff.userId) {
       throw new OpsCallError("forbidden", "Someone else asked for this transfer");
     }
-    const to = idOf(transfer.values.to) ?? "";
-    return forHolder(await cancel(ctx, transfer.id, false), (placeId) => placeId === to);
+    // Sent and put back (the sender's undo, or a cancel): it was sent, and what stands now is
+    // another transfer. `cancel` would answer this one as it is, which is not a cancel.
+    if (transfer.values.state === "sent") {
+      throw refuse(
+        "already_sent",
+        `${text(transfer.values.sentByName) ?? "Someone"} has already sent this transfer`,
+        { sentByName: text(transfer.values.sentByName), sentAt: text(transfer.values.sentAt) },
+      );
+    }
+    const out = await cancel(ctx, transfer.id, false);
+    // What a place holds is its holder's to read: the asker may no longer hold it.
+    const held = await all(ctx, HOLDER, { field: "staff", op: "eq", value: staff.userId }, 100);
+    const mine = new Set(held.flatMap((h) => idOf(h.values.place) ?? []));
+    return forHolder(out, (placeId) => mine.has(placeId));
   },
 });

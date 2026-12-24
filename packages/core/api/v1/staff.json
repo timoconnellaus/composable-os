@@ -178257,7 +178257,7 @@
             "items": {
               "type": "string"
             },
-            "description": "Those of them you asked for yourself: cancelAskMine takes one not sent back"
+            "description": "Those of them you asked a warehouse for yourself: cancelAskMine takes one not sent back"
           }
         },
         "required": [

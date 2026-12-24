@@ -16,7 +16,7 @@ import {
   type Transfer,
   transferItems,
 } from "@composable-os/pack-stockkeeping/client";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
 import { View } from "react-native";
 import { BackHeader } from "../native-base/back-header.tsx";
 import { Button } from "../native-base/button.tsx";
@@ -50,14 +50,14 @@ type View_ =
   | { at: "ask" }
   | { at: "asked"; transferId: string }
   | null;
-/** A part being asked for: how many, and the key its request is sent under. */
+/** A part being asked for: how many, and the warehouse that is asked. */
 interface Asking {
   partId: string;
   name: string;
   onHand: number;
   atFrom: number;
   quantity: number;
-  key: string;
+  fromId: string;
 }
 /** What was just done, said on the place's screen, with what Undo calls. */
 interface Done {
@@ -114,6 +114,7 @@ export function MovingStock({
   const [view, setView] = useState<View_>(null);
   const [search, setSearch] = useState("");
   const [pick, setPick] = useState<Asking | null>(null);
+  const askKeys = useRef(new Map<string, string>());
   const list = stock.useMyTransfers();
   const toAsk = stock.usePartsToAsk(place.id, search, view?.at === "ask");
   const askFor = stock.useAskMine();
@@ -283,34 +284,50 @@ export function MovingStock({
     }
   }
 
+  /**
+   * An Undo of one call. Turned down or not reached, it says why and stays to be pressed again:
+   * the host answers a cancel made twice, or an ask sent twice under its key, as the first.
+   */
+  const retrying = (call: () => Promise<unknown>) =>
+    async function undo() {
+      try {
+        await call();
+        setDone(null);
+      } catch (error) {
+        setDone({ message: refusalWords(error), failed: true, undo: retrying(call) });
+      }
+      changed();
+      void toAsk.refetch?.();
+    };
+
   /** Asks the warehouse for the picked part. The list stays open for the next one. */
   async function askPicked(asking: Asking) {
     setRefusal(null);
+    // One key for this part and number until the host has answered: a press again after an
+    // answer that was lost, the sheet closed in between or not, asks once.
+    const of = `${asking.fromId}|${asking.partId}|${asking.quantity}`;
+    const key = askKeys.current.get(of) ?? newTransferId();
+    askKeys.current.set(of, key);
     try {
       const made = await askFor.mutateAsync({
         toId: place.id,
+        fromId: asking.fromId,
         lines: [{ partId: asking.partId, quantity: asking.quantity }],
-        requestId: asking.key,
+        requestId: key,
       });
-      setPick(null);
-      changed();
-      void toAsk.refetch?.();
+      askKeys.current.delete(of);
+      // Another part's sheet may be open by now: only this one's closes.
+      setPick((open) => (open?.partId === asking.partId ? null : open));
       setDone({
         message: `${asking.quantity} ${asking.name} asked for from ${made.from.name ?? "the warehouse"}`,
-        undo: async () => {
-          try {
-            await cancelAsk.mutateAsync({ transferId: made.id });
-            setDone(null);
-          } catch (error) {
-            setDone({ message: refusalWords(error), failed: true });
-          }
-          changed();
-          void toAsk.refetch?.();
-        },
+        undo: retrying(() => cancelAsk.mutateAsync({ transferId: made.id })),
       });
     } catch (error) {
       setRefusal(refusalWords(error));
     }
+    // After a failure too: the request may have been made, and the list then says so.
+    changed();
+    void toAsk.refetch?.();
   }
 
   /** Cancels the person's own request. Undo asks for the same parts again. */
@@ -328,20 +345,14 @@ export function MovingStock({
     setView({ at: "load" });
     setDone({
       message: "Request cancelled",
-      undo: async () => {
-        try {
-          await askFor.mutateAsync({
-            toId: transfer.to.id,
-            fromId: transfer.from.id,
-            lines: transfer.lines.map((l) => ({ partId: l.partId, quantity: l.quantity })),
-            requestId: key,
-          });
-          setDone(null);
-        } catch (error) {
-          setDone({ message: refusalWords(error), failed: true });
-        }
-        changed();
-      },
+      undo: retrying(() =>
+        askFor.mutateAsync({
+          toId: transfer.to.id,
+          fromId: transfer.from.id,
+          lines: transfer.lines.map((l) => ({ partId: l.partId, quantity: l.quantity })),
+          requestId: key,
+        }),
+      ),
     });
   }
 
@@ -596,6 +607,8 @@ export function MovingStock({
         {toAsk.error && !toAsk.data ? (
           <Text accessibilityRole="alert">{refusalWords(toAsk.error)}</Text>
         ) : null}
+        {/* With the sheet closed, an ask that failed says so here. */}
+        {pick ? null : said}
         {notice}
         <View>
           {rows.map((part, i) => (
@@ -615,7 +628,8 @@ export function MovingStock({
                   onHand: part.onHand,
                   atFrom: part.atFrom,
                   quantity: 1,
-                  key: newTransferId(),
+                  // The warehouse whose number is on the screen is the one asked.
+                  fromId: toAsk.data?.from?.id ?? "",
                 });
               }}
             />
@@ -658,7 +672,14 @@ export function MovingStock({
     if (!transfer) {
       return (
         <Screen>
-          <BackHeader back="Load list" onBack={() => setView({ at: "load" })} title="Transfer" />
+          <BackHeader
+            back="Load list"
+            onBack={() => {
+              setRefusal(null);
+              setView({ at: "load" });
+            }}
+            title="Transfer"
+          />
           {said}
           {list.data ? <EmptyState title="This transfer has been sent or cancelled" /> : null}
         </Screen>

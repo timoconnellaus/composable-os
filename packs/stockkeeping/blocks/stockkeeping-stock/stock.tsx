@@ -152,7 +152,9 @@ export function Stock({ stockkeeping: stock }: { stockkeeping: Stock }) {
                 fact2={part.unit ?? ""}
                 hasFact3={false}
                 // Enough is already on its way: nothing more to ask for.
-                hasAction={needs(at) > 0}
+                // A place with no minimum is here because it is asked for more than it holds:
+                // that is one to order, not to take back from the van that asked.
+                hasAction={needs(at) > 0 && at.minimum > 0}
                 action={
                   <Button
                     size="sm"

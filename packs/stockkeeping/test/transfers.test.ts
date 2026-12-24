@@ -4,6 +4,7 @@
 // holds and a test moves it by hand where the host would.
 import { createTestHost, type TestHost } from "@composable-os/sdk/testing";
 import { beforeEach, describe, expect, it } from "vitest";
+import { belowWords, rowsBelow, toOrderWords } from "../client/index.ts";
 import { PART, PLACE } from "../host.ts";
 import stock from "../index.ts";
 import { canGive, isBelow, needs, type PlaceStock, spare, suggestMove } from "../minimums.ts";
@@ -770,5 +771,31 @@ describe("the one who holds a place", () => {
     expect(await rule(mine("cancelAskMine", sent.id, SAM))).toMatchObject({
       rule: "already_sent",
     });
+    // The sender undoes the send: the request stands again as a new transfer, and the one that
+    // was sent is not answered as cancelled.
+    const again = await mine<Transfer>("undoSendMine", sent.id, PAT);
+    expect(await rule(mine("cancelAskMine", sent.id, SAM))).toMatchObject({
+      rule: "already_sent",
+    });
+    expect((await mine<Transfer>("cancelAskMine", again.id, SAM)).state).toBe("cancelled");
+  });
+
+  it("lists a part asked for beyond what the warehouse holds as one to order", async () => {
+    await askMine(14);
+    const list = await host.runTool<Parameters<typeof rowsBelow>[0]>(
+      "stockList",
+      {},
+      {
+        caller: JO,
+      },
+    );
+    const short = rowsBelow(list).find(
+      (row) => row.part.partId === HOSE && row.place.id === WAREHOUSE,
+    );
+    expect(short).toBeDefined();
+    if (!short) return;
+    // Ten held, fourteen asked for, no minimum: four to order, and nothing to move in.
+    expect(toOrderWords(short.place, short.at)).toBe("4 to order");
+    expect(belowWords(short.place.name, short.at)).toBe("Warehouse: 10, 14 asked for");
   });
 });

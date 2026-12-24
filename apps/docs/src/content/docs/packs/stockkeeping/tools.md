@@ -948,7 +948,7 @@ No fields.
 | `open[].lines[].arrived` | number or null | yes |   | How many arrived, once it has ended |
 | `open[].lines[].atFrom` | number or null | yes |   | What the place it leaves holds now; open ones only |
 | `open[].lines[].atTo` | number or null | yes |   | What the place it goes to holds now; open ones only |
-| `askedByMe` | array of string | yes |   | Those of them you asked for yourself: cancelAskMine takes one not sent back |
+| `askedByMe` | array of string | yes |   | Those of them you asked a warehouse for yourself: cancelAskMine takes one not sent back |
 
 ### sendMine
 
