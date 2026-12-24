@@ -278,6 +278,7 @@ describe("the committed roles file", () => {
       "x.stockkeeping.myPlaces",
       "x.stockkeeping.myStockAt",
       "x.stockkeeping.myStocktake",
+      "x.stockkeeping.myTransfers",
       "x.ticketing.checkIn",
       "x.ticketing.undoCheckIn",
     ]);

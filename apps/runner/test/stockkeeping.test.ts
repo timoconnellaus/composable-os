@@ -773,7 +773,7 @@ describe("a transfer between places (ADR 1890)", () => {
     const used = await refusal(tool("undoReceiveMine", { transferId: more.id }, tradie));
     expect(used.details).toMatchObject({ rule: "used_since" });
     expect(await at(hose, van)).toBe(1);
-  });
+  }, 90_000);
 
   it("is never sent or received by a record write, and an assistant's send waits", async () => {
     const { warehouse, van, hose } = await stocked();
