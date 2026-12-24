@@ -501,7 +501,7 @@ build step changes its own line here (CONTRIBUTING.md, Working in parallel).
   "coaches" to every product, and Content's `categories` tool failed for staff. Not done: the real
   Tradies product, whose repository pins an earlier release
 
-- **Step 19** — built — PR #PRNUM — One kind of board (ADR 1920): the staged archetype may leave out the
+- **Step 19** — built — PR #1146 — One kind of board (ADR 1920): the staged archetype may leave out the
   lost reason, the default pipeline and what a stage requires, a Pipelines card takes it, and a
   shipped object with stages written by hand fails `products/test/staged-objects.test.ts`. No
   migration; no screen changes
