@@ -48,6 +48,10 @@ their figures in words.
 
 ## Found and not fixed
 
+**Note, 2026-12-24:** all of these are fixed but the last ("Not looked at"), with the phone parts'
+own: `design/known-faults.json` holds none. A `DetailItem` on its own is now a list of one, and a run
+of them goes in a `DetailList`.
+
 Each is in the check's output today (92 findings in 15 parts; the 125 that come from drawing a
 part alone are recorded in `design/parts-checks.json`).
 

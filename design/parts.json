@@ -7939,7 +7939,15 @@
       "native": true,
       "variants": [
         {
-          "values": {},
+          "values": {
+            "pressed": "false"
+          },
+          "width": 390
+        },
+        {
+          "values": {
+            "pressed": "true"
+          },
           "width": 390
         }
       ]
@@ -8120,7 +8128,8 @@
             "subject": "position"
           },
           "props": {
-            "subject": "position"
+            "subject": "position",
+            "label": "Take picture"
           },
           "width": 390
         },
@@ -8129,7 +8138,8 @@
             "subject": "body"
           },
           "props": {
-            "subject": "body"
+            "subject": "body",
+            "label": "Take picture"
           },
           "width": 390
         }
@@ -8713,7 +8723,10 @@
       "variants": [
         {
           "values": {},
-          "width": 342
+          "width": 342,
+          "props": {
+            "deleteLabel": "Delete"
+          }
         }
       ]
     },
@@ -8837,8 +8850,8 @@
           "props": {
             "detail": "Detail",
             "mark": "Note",
-            "stepperLabel": "PVC trap 50 mm",
             "title": "PVC trap 50 mm",
+            "stepperLabel": "PVC trap 50 mm",
             "value": 2
           },
           "width": 358
@@ -8989,6 +9002,9 @@
       "name": "Native / SetRow",
       "ref": "blocks/native-base/set-row.tsx#SetRow",
       "native": true,
+      "meant": {
+        "label-content-name-mismatch": "the target is named by its value and unit (\"8 s, Change set 1\"), which are drawn as two texts: axe joins them with no space between (\"8s\")"
+      },
       "variants": [
         {
           "values": {
@@ -9750,9 +9766,6 @@
     {
       "name": "DetailItem",
       "ref": "packages/ui/src/components/record.tsx#DetailItem",
-      "meant": {
-        "dlitem": "drawn here without the dl around it, which the screen gives"
-      },
       "variants": [
         {
           "values": {},
@@ -9760,6 +9773,16 @@
             "label": "Getting in",
             "value": "3/41 Wardell Road\nDulwich Hill"
           },
+          "width": 280
+        }
+      ]
+    },
+    {
+      "name": "DetailList",
+      "ref": "packages/ui/src/components/record.tsx#DetailList",
+      "variants": [
+        {
+          "values": {},
           "width": 280
         }
       ]
@@ -11624,8 +11647,7 @@
       "name": "TaskRow",
       "ref": "packages/ui/src/components/tasks.tsx#TaskRow",
       "meant": {
-        "listitem": "drawn here without the list around it, which the part that holds it gives (TaskList)",
-        "button-name": "its checkbox is named by the screen, through checkboxProps"
+        "listitem": "drawn here without the list around it, which the part that holds it gives (TaskList)"
       },
       "variants": [
         {
@@ -12198,7 +12220,10 @@
         {
           "values": {},
           "props": {
-            "title": "Roster: week of Monday 7 December"
+            "title": "Roster: week of Monday 7 December",
+            "previousLabel": "‹ Previous",
+            "thisWeekLabel": "This week",
+            "nextLabel": "Next ›"
           },
           "width": 1232
         }

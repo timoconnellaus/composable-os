@@ -15,6 +15,7 @@ import {
 import { Field, FieldError, FieldLabel } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
 import { TimeZonePicker } from "@composable-os/ui/components/place-inputs";
+import { DetailList } from "@composable-os/ui/components/record";
 import { useQueryClient } from "@tanstack/react-query";
 import { PencilIcon } from "lucide-react";
 import { type FormEvent, type ReactNode, useEffect, useRef, useState } from "react";
@@ -99,7 +100,7 @@ function DetailsView({ person }: { person: Person }) {
   const userLabel = useUserLabel();
   const time = localTime(person.timezone);
   return (
-    <dl className="grid gap-3">
+    <DetailList className="grid gap-3">
       <Item label="Emails">
         {person.emails.length ? (
           <ul className="grid gap-0.5">
@@ -187,7 +188,7 @@ function DetailsView({ person }: { person: Person }) {
       <Item label="Description">
         {person.description ? <Markdown>{person.description}</Markdown> : <Empty />}
       </Item>
-    </dl>
+    </DetailList>
   );
 }
 

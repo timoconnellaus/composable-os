@@ -4,7 +4,7 @@ import { Icon } from "./icon.tsx";
 import { theme } from "./theme.ts";
 
 interface KeyLookProps {
-  kind?: "digit" | "delete" | "none";
+  kind?: "digit" | "delete";
   rootPress?: Omit<PressableProps, "style" | "children">;
   label?: string;
 }
@@ -62,25 +62,14 @@ export function Key({
   accessibilityLabel,
   onPress,
 }: {
-  kind?: KeyLookProps["kind"];
+  kind?: KeyLookProps["kind"] | "none";
   /** The digit. */
   label?: string;
   /** What the delete key says to a screen reader. */
   accessibilityLabel?: string;
   onPress?: () => void;
 }) {
-  if (kind === "none")
-    return (
-      <KeyLook
-        kind="none"
-        label=""
-        rootPress={{
-          disabled: true,
-          accessibilityElementsHidden: true,
-          importantForAccessibility: "no-hide-descendants",
-        }}
-      />
-    );
+  if (kind === "none") return <View aria-hidden style={keyLookStyles.root} />;
   return (
     <KeyLook
       kind={kind}

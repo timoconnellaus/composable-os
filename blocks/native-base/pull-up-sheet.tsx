@@ -10,9 +10,15 @@ interface PullUpSheetLookProps {
 function PullUpSheetLook({ handleWrapPress, content }: PullUpSheetLookProps) {
   return (
     <View style={styles.root}>
-      <Pressable style={styles.handleWrap} {...handleWrapPress}>
-        <View style={styles.handle} />
-      </Pressable>
+      {handleWrapPress ? (
+        <Pressable style={styles.handleWrap} {...handleWrapPress}>
+          <View style={styles.handle} />
+        </Pressable>
+      ) : (
+        <View aria-hidden style={styles.handleWrap}>
+          <View style={styles.handle} />
+        </View>
+      )}
       <View style={styles.content}>{content}</View>
     </View>
   );
@@ -58,7 +64,8 @@ const styles = StyleSheet.create({
  * The sheet that sits over a map and is pulled up for more: a handle, then whatever the screen
  * puts in it. The part is the sheet's look. The screen holds how far up it is and moves it; a
  * press on the handle (`onHandle`, with `handleLabel` saying what it does: "Show the run") is
- * how a screen reader, or a tap, pulls it.
+ * how a screen reader, or a tap, pulls it. Without one the handle is only drawn, and a screen
+ * reader passes over it.
  */
 export function PullUpSheet({
   content,
@@ -66,22 +73,24 @@ export function PullUpSheet({
   onHandle,
 }: {
   content?: ReactNode;
-  /** What a press on the handle does, for a screen reader. */
+  /** What a press on the handle does, for a screen reader: needed with `onHandle`. */
   handleLabel?: string;
   onHandle?: () => void;
 }) {
   return (
     <PullUpSheetLook
       content={content}
-      handleWrapPress={{
-        accessibilityRole: "button",
-        accessibilityLabel: handleLabel,
-        "aria-disabled": !onHandle,
-        // The handle is 5 high: the press reaches the least a press may be around it.
-        hitSlop: { top: theme.space.sm, bottom: theme.target - theme.space.sm - 5 },
-        disabled: !onHandle,
-        onPress: onHandle,
-      }}
+      {...(onHandle
+        ? {
+            handleWrapPress: {
+              accessibilityRole: "button",
+              accessibilityLabel: handleLabel,
+              // The handle is 5 high: the press reaches the least a press may be around it.
+              hitSlop: { top: theme.space.sm, bottom: theme.target - theme.space.sm - 5 },
+              onPress: onHandle,
+            },
+          }
+        : {})}
     />
   );
 }

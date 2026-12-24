@@ -40,9 +40,14 @@ export function TaskRow({
     >
       <div className={cn("flex flex-col items-start shrink-0", !touch && "pt-0.5")}>
         {state !== "done" ? (
-          <Checkbox className="h-4 shrink-0 w-4" {...checkboxProps} />
+          <Checkbox className="h-4 shrink-0 w-4" aria-label={title} {...checkboxProps} />
         ) : (
-          <Checkbox className="h-4 shrink-0 w-4" defaultChecked {...checkboxProps} />
+          <Checkbox
+            className="h-4 shrink-0 w-4"
+            aria-label={title}
+            defaultChecked
+            {...checkboxProps}
+          />
         )}
       </div>
       <div className="flex flex-col items-start min-w-0 flex-1">

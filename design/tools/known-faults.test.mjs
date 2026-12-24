@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { compare, count, lowered, total } from "./known-faults.mjs";
+import { compare, count, lowered, tidy, total } from "./known-faults.mjs";
 
 const small = { fault: "button 24 high" };
 
@@ -62,4 +62,10 @@ test("--update lets a fault change its size or its file, one for one", () => {
   assert.deepEqual(lowered({ moved: { "button 24 high": 2 } }, known, new Set(["moved"])).moved, {
     "button 24 high": 1,
   });
+});
+
+test("a check whose last fault is fixed keeps its line, so --update still adds none", () => {
+  const known = tidy({ "parts, light": lowered({}, { a: { x: 1 } }, new Set(["a"])) });
+  assert.deepEqual(known, { "parts, light": {} });
+  assert.equal(total(lowered({ a: { x: 1 } }, known["parts, light"], new Set(["a"]))), 0);
 });

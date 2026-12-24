@@ -45,6 +45,8 @@ export function SettingSentence({
   className,
   ...props
 }: SettingSentenceProps) {
+  // The control is named by the sentence it stands in, unless the screen names it.
+  const sentence = control === "pick" && hasAfter && after ? `${before} ${after}` : before;
   return (
     <div
       data-breakpoint={breakpoint}
@@ -62,12 +64,14 @@ export function SettingSentence({
           <>
             <Switch
               className="w-8 shrink-0 h-[18.4px] phone:hidden"
+              aria-label={sentence}
               defaultChecked={checked}
               {...switchProps}
             />
             <Switch
               className="w-11 shrink-0 h-11 desk:hidden"
               size="touch"
+              aria-label={sentence}
               defaultChecked={checked}
               {...switchProps}
             />
@@ -89,7 +93,7 @@ export function SettingSentence({
                 <SelectTrigger
                   className="min-w-30 w-auto shrink-0 h-8"
                   size="sm"
-                  aria-label={selectTriggerProps?.["aria-label"]}
+                  aria-label={selectTriggerProps?.["aria-label"] ?? sentence}
                   aria-labelledby={selectTriggerProps?.["aria-labelledby"]}
                 >
                   <SelectValue>{value}</SelectValue>
@@ -102,7 +106,7 @@ export function SettingSentence({
                 <SelectTrigger
                   className="max-w-full h-11"
                   size="touch"
-                  aria-label={selectTriggerProps?.["aria-label"]}
+                  aria-label={selectTriggerProps?.["aria-label"] ?? sentence}
                   aria-labelledby={selectTriggerProps?.["aria-labelledby"]}
                 >
                   <SelectValue>{value}</SelectValue>

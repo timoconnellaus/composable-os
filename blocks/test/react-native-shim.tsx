@@ -82,9 +82,10 @@ function Host({ name, props }: { name: string; props: Props }) {
   const { testID, accessibilityRole, accessibilityLabel, accessibilityValue, children, onPress } =
     props;
   const onAction = props.onAccessibilityAction;
+  const valueText = props["aria-valuetext"] ?? accessibilityValue?.text;
   if (accessibilityRole === "adjustable" && accessibilityLabel && onAction) {
     adjustables.set(accessibilityLabel, {
-      value: accessibilityValue?.text ?? "",
+      value: valueText ?? "",
       act: (actionName) => onAction({ nativeEvent: { actionName } }),
     });
   }
@@ -94,7 +95,7 @@ function Host({ name, props }: { name: string; props: Props }) {
       ...(testID ? { "data-testid": testID } : {}),
       ...(accessibilityRole ? { "data-role": accessibilityRole } : {}),
       ...(accessibilityLabel ? { "data-label": accessibilityLabel } : {}),
-      ...(accessibilityValue?.text ? { "data-value": accessibilityValue.text } : {}),
+      ...(valueText ? { "data-value": valueText } : {}),
       ...stateOf(props),
       ...coloursOf(props.style),
       ...(onPress && !props.disabled ? { onClick: () => onPress() } : {}),

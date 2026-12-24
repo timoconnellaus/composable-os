@@ -171,7 +171,7 @@ these parts: `contents` (`ContentsGroup`, `ContentsRow`), `outline` (`OutlineGro
 `onAction`, `onMore`); without one it is read, and holds no button. `SetCell` and `InlineEdit`
 are typed in where they stand (`onValueChange`): Enter or leaving the field keeps what was typed,
 Escape puts the old value back. An icon button's name for a screen reader is the caller's words
-(`moreLabel`, `closeLabel`).
+(`moreLabel`, `closeLabel`; "More" and "Close" when it gives none).
 
 Two shadcn parts gain a place of ours for a slot the library draws: `AlertAction` (what a person
 can do about an alert, under its words) and `SheetBody` (a sheet's content between its header and
@@ -209,10 +209,13 @@ What the parts do for U23, so a screen does not have to:
   for less motion (`prefers-reduced-motion`, in `styles/globals.css`). The client template's
   `styles.css` does not have the rule yet.
 - **A name for every control.** A part that draws a control with no words beside it takes the
-  name from the screen: `closeLabel` on `DialogContent` and `SheetContent`, `label` on
-  `SidebarTrigger`, `checkboxProps` on `TaskRow`, `DataTable` and `Photo`, `aria-label` in a
-  `SettingSentence`'s `selectTriggerProps`. An `OptionCard` is a label, so its radio or checkbox
-  is named by the card's own words.
+  name from the screen: `closeLabel` on `DialogContent`, `SheetContent` and `SidePanel`, `label` on
+  `SidebarTrigger`, `checkboxProps` on `DataTable`, `DataTableRow` and `Photo`. An `OptionCard` is
+  a label, so its radio or checkbox is named by the card's own words. A `TaskRow`'s checkbox is
+  named by the task's title and a `SettingSentence`'s control by its sentence, unless the screen
+  gives an `aria-label`.
+- **A term with its value.** A `DetailItem` is read as a term and its value wherever it stands. Put
+  a run of them in a `DetailList`, not a `dl` of your own, and they are read as one list.
 - **Scrolling by keyboard.** A `Table` wider than its place and a `ScrollArea` take focus while
   their content runs past them.
 - **The check.** `node design/tools/parts-a11y.mjs` reads every part's variants with axe-core,

@@ -18,6 +18,7 @@ export default function DataTableRowPreview({ values }: { values: Record<string,
   return (
     <DataTableRow
       state={values.state === "hover" ? "default" : (values.state as DataTableRowProps["state"])}
+      checkboxProps={{ "aria-label": "Select 15 mm copper pipe, 3 m" }}
       cells={
         <>
           <Cell wide>15 mm copper pipe, 3 m</Cell>

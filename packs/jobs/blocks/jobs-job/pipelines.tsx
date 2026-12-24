@@ -8,7 +8,7 @@ import type { JobsHooks } from "@composable-os/pack-jobs/client";
 import { type PipelinesHooks, standsWords } from "@composable-os/pack-pipelines/client";
 import { Button } from "../ui-button/button.tsx";
 import { FieldError } from "../ui-field/field.tsx";
-import { DetailItem } from "../ui-record/record.tsx";
+import { DetailItem, DetailList } from "../ui-record/record.tsx";
 
 /** The most records one read answers for (`x.pipelines.cardsAbout`), the job itself among them. */
 const RECORDS_MAX = 50;
@@ -45,13 +45,13 @@ export function JobPipelines({
         const owner = card.ownerId ? names.get(card.ownerId) : null;
         return (
           <li key={card.id} className="grid justify-items-start gap-3">
-            <dl className="grid gap-3">
+            <DetailList className="grid gap-3">
               <DetailItem
                 label={card.pipeline}
                 value={standsWords(card.step, card.stepSince, now)}
               />
               {owner && <DetailItem label="Looked after by" value={owner} />}
-            </dl>
+            </DetailList>
             {links && (
               <Button asChild variant="outline">
                 <a href={links.record("pipelines.card", card.id)}>Open card</a>

@@ -23,7 +23,7 @@ function SegmentsLook({
   label3,
 }: SegmentsLookProps) {
   return (
-    <View style={styles.root}>
+    <View accessibilityRole="tablist" style={styles.root}>
       <Pressable
         hitSlop={SLOP}
         style={[styles.segment1, current === "1" && styles.segment12]}

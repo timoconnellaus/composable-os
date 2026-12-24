@@ -22,7 +22,7 @@ import { Badge } from "../ui-badge/badge.tsx";
 import { Button } from "../ui-button/button.tsx";
 import { Field, FieldError, FieldLabel } from "../ui-field/field.tsx";
 import { ItemSheet } from "../ui-item-sheet/item-sheet.tsx";
-import { DetailItem } from "../ui-record/record.tsx";
+import { DetailItem, DetailList } from "../ui-record/record.tsx";
 import {
   Select,
   SelectContent,
@@ -418,9 +418,9 @@ export function CardSheet({
             </Field>
           </div>
           {data.card.note && (
-            <dl>
+            <DetailList>
               <DetailItem label="Last note" value={data.card.note} />
-            </dl>
+            </DetailList>
           )}
           <Field need="optional">
             <FieldLabel>Note</FieldLabel>

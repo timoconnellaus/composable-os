@@ -14,6 +14,7 @@ import {
 } from "@composable-os/ui/components/card";
 import { Field, FieldError, FieldLabel, Form } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
+import { DetailList } from "@composable-os/ui/components/record";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { PencilIcon } from "lucide-react";
@@ -102,7 +103,7 @@ export function websiteHref(website: string): string {
 function DetailsView({ organisation: org }: { organisation: Organisation }) {
   const userLabel = useUserLabel();
   return (
-    <dl className="grid gap-3">
+    <DetailList className="grid gap-3">
       <Item label="Domains">
         {org.domains.length ? (
           <ul className="grid gap-0.5">
@@ -190,7 +191,7 @@ function DetailsView({ organisation: org }: { organisation: Organisation }) {
       <Item label="Description">
         {org.description ? <Markdown>{org.description}</Markdown> : <Empty />}
       </Item>
-    </dl>
+    </DetailList>
   );
 }
 

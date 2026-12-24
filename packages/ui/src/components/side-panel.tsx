@@ -133,11 +133,11 @@ export function PanelNote({ text, className, ...props }: PanelNoteProps) {
 export interface SidePanelProps extends Omit<SidePanelLookProps, "morePress" | "closePress"> {
   /** What the more button does: open the menu for what the panel shows. */
   onMore?: () => void;
-  /** The more button's name for a screen reader ("More for Back squat"): needed with `hasMore`. */
+  /** The more button's name for a screen reader: "More for Back squat". */
   moreLabel?: string;
   /** Close the panel. */
   onClose?: () => void;
-  /** The close button's name for a screen reader ("Close"): needed with `hasClose`. */
+  /** The close button's name for a screen reader, in the product's words. */
   closeLabel?: string;
 }
 
@@ -146,7 +146,13 @@ export interface SidePanelProps extends Omit<SidePanelLookProps, "morePress" | "
  * buttons, and the groups under them. It is as tall as its design; give it its place's height
  * (`className="h-full"`).
  */
-export function SidePanel({ onMore, moreLabel, onClose, closeLabel, ...look }: SidePanelProps) {
+export function SidePanel({
+  onMore,
+  moreLabel = "More",
+  onClose,
+  closeLabel = "Close",
+  ...look
+}: SidePanelProps) {
   return (
     <SidePanelLook
       {...look}
