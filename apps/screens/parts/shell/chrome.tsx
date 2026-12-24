@@ -74,7 +74,7 @@ function BarLinks({ slices }: { slices: Chrome["slices"] }) {
   const [fit, setFit] = useState(slices.length);
   useLayoutEffect(() => {
     // The part's own boxes: the links' (SliceLinks) and the bar (TopBar) around it.
-    const bar = row.current?.parentElement?.parentElement;
+    const bar = row.current?.parentElement?.parentElement?.parentElement;
     if (bar && fit > 0 && bar.scrollWidth > bar.clientWidth) setFit(fit - 1);
   }, [fit]);
   const hidden = slices.slice(fit);
@@ -177,7 +177,11 @@ export function ChromeShell({ chrome, children }: { chrome: Chrome; children: Re
           }
         />
       }
-      sliceLinks={phone ? <SliceLinks links={<SliceLinkRow slices={chrome.slices} size="phone" />} /> : undefined}
+      sliceLinks={
+        phone ? (
+          <SliceLinks links={<SliceLinkRow slices={chrome.slices} size="phone" />} />
+        ) : undefined
+      }
       sliceSidebar={
         chrome.sidebar ? (
           // The sidebar's buttons read the sidebar's state: a provider that draws no box itself.

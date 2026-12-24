@@ -594,7 +594,7 @@ export function PictureView({
                               className="self-stretch"
                               level="item"
                               cells={
-                                <div className="flex items-start h-11 self-stretch">
+                                <div className="flex min-w-0 flex-1 items-start h-11 self-stretch">
                                   {heatCells.map((heatCell) => (
                                     <HeatCell
                                       key={heatCell.id}
@@ -613,7 +613,7 @@ export function PictureView({
                               className="self-stretch"
                               level="item"
                               cells={
-                                <div className="flex items-start h-11 self-stretch">
+                                <div className="flex min-w-0 flex-1 items-start h-11 self-stretch">
                                   {heatCells2.map((heatCell) => (
                                     <HeatCell
                                       key={heatCell.id}
@@ -632,7 +632,7 @@ export function PictureView({
                               className="self-stretch"
                               level="item"
                               cells={
-                                <div className="flex items-start h-11 self-stretch">
+                                <div className="flex min-w-0 flex-1 items-start h-11 self-stretch">
                                   {heatCells3.map((heatCell) => (
                                     <HeatCell
                                       key={heatCell.id}
@@ -651,7 +651,7 @@ export function PictureView({
                               className="self-stretch"
                               level="item"
                               cells={
-                                <div className="flex items-start h-11 self-stretch">
+                                <div className="flex min-w-0 flex-1 items-start h-11 self-stretch">
                                   {heatCells4.map((heatCell) => (
                                     <HeatCell
                                       key={heatCell.id}
@@ -670,7 +670,7 @@ export function PictureView({
                               className="self-stretch"
                               level="item"
                               cells={
-                                <div className="flex items-start h-11 self-stretch">
+                                <div className="flex min-w-0 flex-1 items-start h-11 self-stretch">
                                   {heatCells5.map((heatCell) => (
                                     <HeatCell
                                       key={heatCell.id}
@@ -689,7 +689,7 @@ export function PictureView({
                               className="self-stretch"
                               level="item"
                               cells={
-                                <div className="flex items-start h-11 self-stretch">
+                                <div className="flex min-w-0 flex-1 items-start h-11 self-stretch">
                                   <HeatCell
                                     className="min-w-0 max-w-12.5 flex-1 self-stretch"
                                     level={heatCellLevel}
@@ -740,7 +740,7 @@ export function PictureView({
                               className="self-stretch"
                               level="item"
                               cells={
-                                <div className="flex items-start h-11 self-stretch">
+                                <div className="flex min-w-0 flex-1 items-start h-11 self-stretch">
                                   <HeatCell
                                     className="min-w-0 max-w-12.5 flex-1 self-stretch"
                                     level={heatCellLevel9}
@@ -791,7 +791,7 @@ export function PictureView({
                               className="self-stretch"
                               level="item"
                               cells={
-                                <div className="flex items-start h-11 self-stretch">
+                                <div className="flex min-w-0 flex-1 items-start h-11 self-stretch">
                                   <HeatCell
                                     className="min-w-0 max-w-12.5 flex-1 self-stretch"
                                     level={heatCellLevel17}
@@ -842,7 +842,7 @@ export function PictureView({
                               className="self-stretch"
                               level="item"
                               cells={
-                                <div className="flex items-start h-11 self-stretch">
+                                <div className="flex min-w-0 flex-1 items-start h-11 self-stretch">
                                   <HeatCell
                                     className="min-w-0 max-w-12.5 flex-1 self-stretch"
                                     level={heatCellLevel25}

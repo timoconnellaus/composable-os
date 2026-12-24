@@ -213,7 +213,9 @@ export function DayNote({ label, className, ...props }: DayNoteProps) {
       )}
       {...props}
     >
-      <span className="w-70 shrink-0 h-3.75 text-xs leading-3.75 text-muted-foreground truncate">{label}</span>
+      <span className="w-70 shrink-0 h-3.75 text-xs leading-3.75 text-muted-foreground truncate">
+        {label}
+      </span>
     </div>
   );
 }
@@ -297,7 +299,9 @@ export function PersonBand({ name, line, className, ...props }: PersonBandProps)
   return (
     <div className={cn("flex gap-2 items-baseline w-fit", className)} {...props}>
       <span className="shrink-0 text-sm font-medium text-foreground">{name}</span>
-      <span className="w-78.25 shrink-0 h-3.75 text-xs leading-3.75 text-muted-foreground truncate">{line}</span>
+      <span className="w-78.25 shrink-0 h-3.75 text-xs leading-3.75 text-muted-foreground truncate">
+        {line}
+      </span>
     </div>
   );
 }

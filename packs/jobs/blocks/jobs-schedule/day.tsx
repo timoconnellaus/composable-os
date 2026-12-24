@@ -46,6 +46,8 @@ type Shift = ScheduleShift & { object: string; kind: { name: string } | null };
 
 /** An hour's height on the day, in pixels (the design's: 84). */
 const HOUR = 84;
+/** The least height that holds a block's three lines; a shorter visit leaves the third out. */
+const THREE_LINES = 55;
 
 const minuteOf = (iso: string | null, zone: string) => {
   const c = clockIn(iso, zone);
@@ -130,11 +132,13 @@ export function DayDrawing({
               const s = minuteOf(visit.startsAt, zone) ?? first * 60;
               const e = minuteOf(visit.endsAt, zone) ?? s + 60;
               const block = blockOf(visit, zone, now, visitAt(visit, listed));
+              const height = Math.max(((e - s) * HOUR) / 60, 40);
               return (
                 <VisitBlock
                   key={visit.key}
                   className="absolute inset-x-0"
-                  style={{ top: top(s), height: Math.max(((e - s) * HOUR) / 60, 40) }}
+                  style={{ top: top(s), height }}
+                  hasFact={height >= THREE_LINES}
                   {...block}
                   {...(onOpen ? { role: "button", tabIndex: 0, onClick: () => onOpen(visit) } : {})}
                 />
