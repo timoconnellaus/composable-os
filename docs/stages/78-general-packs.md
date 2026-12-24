@@ -493,7 +493,7 @@ build step changes its own line here (CONTRIBUTING.md, Working in parallel).
 
 - **Step 17** — not built — needs: step 3, step 5 — Rostering names no other pack's role
 
-- **Step 18** — built — PR #PRNO — Every general pack tried on a gym and a trades business (ADR
+- **Step 18** — built — PR #1145 — Every general pack tried on a gym and a trades business (ADR
   1910): a journey for each (`products/src/testing/modules/`), run on both hosts in the products'
   suite with every answer read for its words (`modulesTest`), and a check that a new general pack
   has one. It found two faults, fixed with it: the core permissions' labels said "members" and
