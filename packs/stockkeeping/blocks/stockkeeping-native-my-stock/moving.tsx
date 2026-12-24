@@ -191,7 +191,8 @@ export function MovingStock({
     setRefusal(null);
     const went: { line: Transfer["lines"][number]; n: number }[] = [];
     const sent: string[] = [];
-    let later = 0;
+    // The parts fewer of which went than were asked for, and how many of each are still to send.
+    const later: { name: string; n: number }[] = [];
     let failed = false;
     let waits = false;
     const going = toSend.filter((t) => t.to.id === toId);
@@ -205,7 +206,12 @@ export function MovingStock({
         const answer = await send.mutateAsync({ transferId: transfer.id });
         sent.push(transfer.id);
         for (const line of answer.transfer.lines) went.push({ line, n: line.quantity });
-        later += transfer.items - answer.transfer.items;
+        for (const line of transfer.lines) {
+          const n =
+            line.quantity -
+            (answer.transfer.lines.find((l) => l.partId === line.partId)?.quantity ?? 0);
+          if (n > 0) later.push({ name: line.name ?? "part", n });
+        }
       }
     } catch (error) {
       failed = true;
@@ -214,11 +220,17 @@ export function MovingStock({
     changed();
     if (!sent.length) return;
     const next: Done = {
-      message: `${whatOf(went)} sent to ${toName}${later ? ` · ${later} still to send` : ""}`,
+      message: later.length
+        ? `Sent to ${toName} · ${
+            later.length === 1 && later[0]
+              ? `${later[0].n} ${later[0].name}`
+              : `some of ${later.length} parts`
+          } still to send`
+        : `${whatOf(went)} sent to ${toName}`,
       undo: undoing(sent, (transferId) => undoSend.mutateAsync({ transferId })),
     };
     // The rest of a part send, one the place has none for, or one that failed, stays on this screen.
-    if (later || waits || failed) setDone(next);
+    if (later.length || waits || failed) setDone(next);
     else leave(next);
   }
 

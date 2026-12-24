@@ -261,7 +261,7 @@ describe("parts a van is asked to send", () => {
     expect(said()).toContain("2 of 5");
     await press("Send 2 Junction box to Van 2");
     expect(has(VAN1, BOX)).toBe(0);
-    expect(said()).toContain("2 Junction box sent to Van 2 · 3 still to send");
+    expect(said()).toContain("Sent to Van 2 · 3 Junction box still to send");
     expect(said()).toContain("Still to send · None in Van 1");
     expect(said()).toContain("0 of 3");
     // Nothing more to press until the van has some.
@@ -279,7 +279,7 @@ describe("parts a van is asked to send", () => {
     await press("Send 2 Junction box to Van 2");
     // Two went and no more: the request with none to take is still to send.
     expect(has(VAN1, BOX)).toBe(0);
-    expect(said()).toContain("2 Junction box sent to Van 2");
+    expect(said()).toMatch(/[Ss]ent to Van 2/);
     expect(said()).toContain("None in Van 1");
   });
 

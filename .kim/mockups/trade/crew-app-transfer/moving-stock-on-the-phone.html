@@ -154,6 +154,8 @@ const got = t => S.arrived[t.id] ?? t.n;
 // What a place sends of a transfer now: all of it, or what it has.
 const gives = t => Math.min(t.n, held(t.from, t.part));
 const askedBy = list => { const who = [...new Set(list.map(t => t.by))]; return who.length === 1 ? `Asked for by ${who[0]}, today ${list[0].at}` : `Asked for by ${who.join(" and ")}`; };
+// "2 in Van 1 · 14 in Warehouse": what the van has beside what the warehouse has to give.
+const both = k => [S.place, "Warehouse"].map(pl => held(pl, k) ? `${held(pl, k)} in ${pl}` : `None in ${pl}`).join(" · ");
 const waiting = k => T.filter(t => t.to === S.place && t.part === k && t.state === "asked").reduce((sum, t) => sum + t.n, 0);
 
 function stock(){
@@ -212,7 +214,7 @@ function asked(){
     <div><h1 class="h1">${t.from} to ${t.to}</h1><div class="muted">Asked for by you, today ${t.at} · ${HOLDER[t.from]} to send</div></div>
     <div class="group"><div class="hd"><h2 class="h2">Parts asked for</h2><span class="count">1</span></div>
       <div class="card rows"><div class="row" style="cursor:default"><span class="grow t">${nm(t)}</span><span class="n">${t.n}</span></div></div></div>
-  </div><div class="foot"><button class="btn quiet" data-a="take-back" data-name="cancel transfer button">Cancel transfer</button></div>${tabs()}`;
+  </div><div class="foot"><button class="btn quiet" data-a="take-back" data-name="cancel request button">Cancel request</button></div>${tabs()}`;
 }
 
 // Every part the business keeps, with what this van has of it.
@@ -221,7 +223,7 @@ function found(){
   const rows = ORDER.filter(k => PARTS[k].name.toLowerCase().includes(q));
   if (!rows.length) return `<div class="card empty">No part called "${S.find.trim()}"</div>`;
   return `<div class="card rows" data-name="parts to ask for">${rows.map(k => { const has = held(S.place, k), w = waiting(k);
-    return `<button class="row" data-a="pick" data-k="${k}" data-name="${PARTS[k].name}"><span class="grow"><span class="t">${PARTS[k].name}</span><div class="muted">${has ? `${has} in ${S.place}` : `None in ${S.place}`}${w ? ` · ${w} asked for` : ""}</div></span></button>`; }).join("")}</div>`;
+    return `<button class="row" data-a="pick" data-k="${k}" data-name="${PARTS[k].name}"><span class="grow"><span class="t">${PARTS[k].name}</span><div class="muted">${both(k)}${w ? ` · ${w} asked for` : ""}</div></span></button>`; }).join("")}</div>`;
 }
 
 function ask(){
@@ -280,7 +282,7 @@ function sheet(){
     const p = PARTS[S.pick], has = held(S.place, S.pick);
     body = `<div class="top"><h2 class="h2">${p.name}</h2><button class="x" data-a="close" data-name="cancel">Cancel</button></div>
       <div class="stepper" data-name="number to ask for"><button data-a="ask-less" aria-label="One fewer">−</button><span class="v">${S.qty}</span><button data-a="ask-more" aria-label="One more">+</button></div>
-      <div class="muted">${has ? `${has} in ${S.place}` : `None in ${S.place}`}</div>
+      <div class="muted">${both(S.pick)}</div>
       <button class="btn" data-a="ask" data-name="ask button">Ask for ${S.qty}</button>`;
   }
   if (S.sheet === "cancel") {
@@ -324,7 +326,8 @@ const A = {
     }
     const later = rests.reduce((sum, [, r]) => sum + r.n, 0);
     // Undo puts the parts back and leaves each transfer asked for, as it was.
-    if (went.length) S.toast = { text:`${went.length === 1 ? `${went[0].n} ${nm(went[0])}` : plural(went.length, "part", "parts")} sent to ${to}${later ? ` · ${later} still to send` : ""}`,
+    if (went.length) S.toast = { text: rests.length ? `Sent to ${to} · ${rests.length === 1 ? `${later} ${nm(rests[0][1])}` : `some of ${rests.length} parts`} still to send`
+        : `${went.length === 1 ? `${went[0].n} ${nm(went[0])}` : plural(went.length, "part", "parts")} sent to ${to}`,
       undo:() => { for (const t of went) { HELD[t.from][t.part] = held(t.from, t.part) + t.n; t.state = "asked"; }
         for (const [t, r] of rests) { t.n += r.n; T.splice(T.indexOf(r), 1); } } };
     if (!toSend().some(t => t.to === S.to)) S.view = "stock"; },
@@ -337,7 +340,7 @@ const A = {
     S.toast = { text:`${t.n} ${nm(t)} asked for from Warehouse`, undo:() => { T.splice(T.indexOf(t), 1); } }; },
   "asked-open"(el){ S.open = +el.dataset.id; S.view = "asked"; },
   "take-back"(){ const t = T.find(x => x.id === S.open); t.state = "cancelled"; S.view = "load";
-    S.toast = { text:"Transfer cancelled", undo:() => { t.state = "asked"; } }; },
+    S.toast = { text:"Request cancelled", undo:() => { t.state = "asked"; } }; },
   "out-open"(el){ S.open = +el.dataset.id; S.view = "out"; },
   "cancel-ask"(){ S.sheet = "cancel"; },
   cancel(){ const t = T.find(x => x.id === S.open); HELD[t.from][t.part] = held(t.from, t.part) + t.n; t.state = "returned"; S.sheet = null; S.view = "stock";

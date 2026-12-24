@@ -43,7 +43,7 @@
       "pause": 3000
     },
     {
-      "click": "css:[data-name=\"cancel transfer button\"]",
+      "click": "css:[data-name=\"cancel request button\"]",
       "pause": 4500
     }
   ],
@@ -51,12 +51,12 @@
     "seconds": 17.2,
     "w": 554,
     "h": 1080,
-    "recordedAt": "2026-12-24T08:22:34.689Z",
-    "flow": "e3f3b5fb640377faa28a13e60a5dadd179aabe4dfa478f05820ec5b22c2d38a9",
+    "recordedAt": "2026-12-24T09:24:48.911Z",
+    "flow": "75a94b64101665575977ce34d77650964c513ea3d8f6703cfdf9cb1bf468d68f",
     "files": {
       "mockups/shared/assets/3100e775e8616cd2.woff2": "3100e775e8616cd2611beecfa23a4263d7037586789b43f035236a2e6fbd4c62",
       "mockups/shared/css/a58bb3260c40fd39.css": "a58bb3260c40fd3910659a950907bcec57233de59a0cf97d53a42c2d6f02d729",
-      "mockups/trade/crew-app-transfer/moving-stock-on-the-phone.html": "c7fcbb61af9ab1081abf6e16c90bec4fc489c039790c6ed940873f202b7794fa"
+      "mockups/trade/crew-app-transfer/moving-stock-on-the-phone.html": "bbfed9a18d3d7b8fa1031873a8f304792572962c977ef7b8b2ec1d091d8d1607"
     }
   }
 }
