@@ -464,7 +464,7 @@ build step changes its own line here (CONTRIBUTING.md, Working in parallel).
 - **Step 9** — superseded — by stage 81 and ADR 1002: words are the product's (the owner,
   2026-12-01) — Per-client wording
 
-- **Step 10** — in progress — branch `cloud/product-words` — Neutral strings; the gym product's
+- **Step 10** — built — PR #1144 — Neutral strings; the gym product's
   glossary gives the words back. Built on this branch (ADR 1400): the platform's terms and the
   formatter (`packages/sdk/src/messages.ts`, `@composable-os/sdk/messages`), `Product.glossary` in
   place of `Product.words` with its check, the Gym's glossary (member, coach, gym), labels filled
