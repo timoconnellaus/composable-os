@@ -47,11 +47,17 @@ import {
 } from "./tools.ts";
 import {
   askTransfer,
+  cancelMine,
   cancelTransfer,
+  myTransfers,
+  receiveMine,
   receiveTransfer,
+  sendMine,
   sendTransfer,
   setMinimum,
   transfers,
+  undoReceiveMine,
+  undoSendMine,
 } from "./transfers.ts";
 
 export default defineExtension({
@@ -465,7 +471,8 @@ export default defineExtension({
           type: "boolean",
           label: "Leaves the place below minimum",
           readOnly: true,
-          description: "Asked for knowing it leaves the place it comes from below a minimum.",
+          description:
+            "Sending it left the place it came from below a part's minimum: one to order.",
         },
         askedBy: { type: "user", label: "Asked for by", readOnly: true },
         askedByName: { type: "text", label: "Asked for by (name)", readOnly: true },
@@ -494,7 +501,29 @@ export default defineExtension({
           min: 0,
           description: "Items sent that did not arrive.",
         },
+        restOf: {
+          type: "relation",
+          label: "The rest of",
+          to: "stockkeeping.transfer",
+          readOnly: true,
+          description: "The transfer sent with fewer than were asked for: this is what is left.",
+        },
+        again: {
+          type: "relation",
+          label: "Asked for again after",
+          to: "stockkeeping.transfer",
+          readOnly: true,
+          description: "The transfer whose send was undone: this asks for the same parts again.",
+        },
         requestKey: { type: "text", label: "Request key", readOnly: true, internal: true },
+        token: {
+          type: "text",
+          label: "Being sent by call",
+          readOnly: true,
+          internal: true,
+          description: "The call sending it: another call leaves it alone while it is new.",
+        },
+        tokenAt: { type: "datetime", label: "Being sent since", readOnly: true, internal: true },
       },
       indexes: [
         ["state", "askedAt"],
@@ -509,7 +538,13 @@ export default defineExtension({
         initial: "asked",
         create: { requires: ["from", "to"] },
         moves: [
-          { from: "asked", to: "sent", by: ["host"], tools: ["sendTransfer"], final: true },
+          {
+            from: "asked",
+            to: "sent",
+            by: ["host"],
+            tools: ["sendTransfer", "sendMine"],
+            final: true,
+          },
           {
             from: "asked",
             to: "cancelled",
@@ -537,6 +572,8 @@ export default defineExtension({
         "endedByName",
         "endedAt",
         "short",
+        "restOf",
+        "again",
       ],
     },
     transferline: {
@@ -558,6 +595,14 @@ export default defineExtension({
         },
         part: { type: "relation", label: "Part", to: "stockkeeping.part", readOnly: true },
         quantity: { type: "number", label: "How many", readOnly: true, min: 1 },
+        asked: {
+          type: "number",
+          label: "First asked for",
+          readOnly: true,
+          internal: true,
+          min: 1,
+          description: "What was asked for, where the place had fewer to send.",
+        },
       },
       indexes: [["transfer"], ["part"]],
       unique: [{ fields: ["transfer", "part"] }],
@@ -618,9 +663,25 @@ export default defineExtension({
           internal: true,
           description: "The call making it: another call leaves it alone while it is new.",
         },
+        undo: {
+          type: "boolean",
+          label: "Made by an undone send",
+          readOnly: true,
+          internal: true,
+          description: "Put back by Undo on a send, which asks for the transfer again.",
+        },
+        undoneOf: {
+          type: "relation",
+          label: "Undone receipt of",
+          to: "stockkeeping.transfer",
+          readOnly: true,
+          description:
+            "The transfer this received before the receipt was undone. It no longer ends it.",
+        },
       },
       indexes: [["transfer"], ["place", "at"]],
-      // A sent transfer ends once: received or put back, never both.
+      // A sent transfer ends once: received or put back, never both. An undone receipt lets go
+      // of its transfer (undoneOf), which can then arrive again.
       unique: [{ fields: ["transfer"] }],
       states: {
         field: "state",
@@ -631,7 +692,13 @@ export default defineExtension({
             from: "arriving",
             to: "arrived",
             by: ["host"],
-            tools: ["receiveTransfer", "cancelTransfer"],
+            tools: [
+              "receiveTransfer",
+              "cancelTransfer",
+              "receiveMine",
+              "cancelMine",
+              "undoSendMine",
+            ],
             final: true,
           },
         ],
@@ -671,6 +738,101 @@ export default defineExtension({
       },
       order: ["name", "arrival", "part", "quantity"],
     },
+    unreceive: {
+      label: "Undone receipt",
+      plural: "Undone receipts",
+      icon: "undo-2",
+      titleField: "name",
+      description:
+        "A receipt of a transfer taken back by the one who made it, once for a receipt. Made " +
+        "only by the pack's tools; being undone takes what arrived off the place again.",
+      navigation: "none",
+      fields: {
+        name: { type: "text", label: "Name", readOnly: true },
+        transfer: {
+          type: "relation",
+          label: "Transfer",
+          to: "stockkeeping.transfer",
+          readOnly: true,
+        },
+        arrival: {
+          type: "relation",
+          label: "Receipt",
+          to: "stockkeeping.arrival",
+          readOnly: true,
+        },
+        place: { type: "relation", label: "Place", to: "stockkeeping.place", readOnly: true },
+        state: {
+          type: "select",
+          label: "State",
+          options: [
+            { value: "undoing", label: "Undoing" },
+            { value: "undone", label: "Undone" },
+          ],
+        },
+        by: { type: "user", label: "By", readOnly: true },
+        byName: { type: "text", label: "By (name)", readOnly: true },
+        at: { type: "datetime", label: "When", readOnly: true },
+        finished: {
+          type: "boolean",
+          label: "Finished",
+          readOnly: true,
+          internal: true,
+          description: "The transfer reads as sent again: one not finished was left by a call.",
+        },
+      },
+      indexes: [["transfer"], ["place", "at"]],
+      // A receipt is undone once.
+      unique: [{ fields: ["arrival"] }],
+      states: {
+        field: "state",
+        initial: "undoing",
+        create: { requires: ["transfer", "arrival", "place"] },
+        moves: [
+          {
+            from: "undoing",
+            to: "undone",
+            by: ["host"],
+            tools: ["undoReceiveMine"],
+            final: true,
+          },
+        ],
+      },
+      order: ["name", "transfer", "place", "state", "byName", "at"],
+    },
+    unreceiveline: {
+      label: "Undone receipt part",
+      plural: "Undone receipt parts",
+      icon: "package-minus",
+      titleField: "name",
+      description:
+        "One part of one undone receipt and how many had arrived. It comes off the place again " +
+        "when the receipt is undone.",
+      navigation: "none",
+      fields: {
+        name: { type: "text", label: "Name", readOnly: true },
+        unreceive: {
+          type: "relation",
+          label: "Undone receipt",
+          to: "stockkeeping.unreceive",
+          readOnly: true,
+        },
+        part: { type: "relation", label: "Part", to: "stockkeeping.part", readOnly: true },
+        quantity: { type: "number", label: "How many", readOnly: true, min: 1 },
+      },
+      indexes: [["unreceive"], ["part"]],
+      unique: [{ fields: ["unreceive", "part"] }],
+      stockMoves: {
+        move: "remove",
+        on: "part",
+        quantity: "quantity",
+        when: "undone",
+        through: "unreceive",
+        place: "place",
+        kind: "moved_out",
+      },
+      order: ["name", "unreceive", "part", "quantity"],
+    },
   },
   roles: {
     stockroom: {
@@ -689,6 +851,8 @@ export default defineExtension({
         "stockkeeping.transferline",
         "stockkeeping.arrival",
         "stockkeeping.arrivalline",
+        "stockkeeping.unreceive",
+        "stockkeeping.unreceiveline",
       ],
     },
   },
@@ -724,8 +888,9 @@ export default defineExtension({
   grantable: [USE],
   grantableLabels: {
     [USE]:
-      "Stock: take parts off a van or place they hold as they use them, and put one back. For " +
-      "a tradie or anyone with another role who carries stock.",
+      "Stock: take parts off a van or place they hold as they use them and put one back, and " +
+      "send and receive the transfers that leave it or come to it. For a tradie or anyone with " +
+      "another role who carries stock.",
   },
   tools: {
     places,
@@ -749,5 +914,11 @@ export default defineExtension({
     sendTransfer,
     receiveTransfer,
     cancelTransfer,
+    myTransfers,
+    sendMine,
+    undoSendMine,
+    receiveMine,
+    undoReceiveMine,
+    cancelMine,
   },
 });

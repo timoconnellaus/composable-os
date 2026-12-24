@@ -18,9 +18,9 @@ import { Transfers } from "../blocks/stockkeeping-transfers/transfers.tsx";
 
 const LIST: StockList = {
   places: [
-    { id: "van1", name: "Van 1", holders: ["usr_sam"] },
-    { id: "van2", name: "Van 2", holders: ["usr_dale", "usr_liam"] },
-    { id: "wh", name: "Warehouse", holders: ["usr_pat"] },
+    { id: "van1", name: "Van 1", kind: "vehicle", holders: ["usr_sam"] },
+    { id: "van2", name: "Van 2", kind: "vehicle", holders: ["usr_dale", "usr_liam"] },
+    { id: "wh", name: "Warehouse", kind: "warehouse", holders: ["usr_pat"] },
   ],
   parts: [
     {
@@ -72,6 +72,7 @@ const transfer = (over: Partial<Transfer> = {}): Transfer => ({
   items: 2,
   short: 0,
   belowMinimum: false,
+  restOf: null,
   askedByName: "Jo Marsh",
   askedAt: "2026-03-02T09:02:00.000Z",
   sentByName: null,
@@ -185,26 +186,48 @@ describe("stock below minimum", () => {
     expect(said()).not.toContain("Transfer asked for");
   });
 
-  it("needs the tick to leave the other place below its own minimum", async () => {
+  it("asks without a word when it leaves the other place below its own minimum", async () => {
     const { stock, ask } = office();
     await mount(<Stock stockkeeping={stock} />);
     await press("Below minimum · 1");
     await press("Move stock in: Ceramic disc cartridge 35 mm, Van 2");
     await type("7");
-    expect(said()).toContain("This leaves Warehouse with 7, below its minimum of 8.");
-    await press("Ask for transfer");
-    expect(ask).not.toHaveBeenCalled();
-    expect(said()).toContain("Tick Move anyway, or move fewer");
-    await act(async () => document.body.querySelector<HTMLElement>("[role=checkbox]")?.click());
+    expect(said()).not.toContain("below its minimum of 8.");
+    expect(document.body.querySelector("[role=checkbox]")).toBeNull();
     await press("Ask for transfer");
     expect(ask.mock.calls[0]?.[0]).toMatchObject({
       fromId: "wh",
       lines: [{ partId: "cart", quantity: 7 }],
-      anyway: true,
     });
+    expect(ask.mock.calls[0]?.[0]).not.toHaveProperty("anyway");
   });
 
-  it("never asks for more than the place has, ticked or not", async () => {
+  it("says how many to order for a warehouse below its minimum, and not for a van", async () => {
+    const short: StockList = {
+      ...LIST,
+      parts: LIST.parts.map((part) =>
+        part.partId === "cart"
+          ? {
+              ...part,
+              at: [
+                { placeId: "van1", onHand: 3 },
+                { placeId: "wh", onHand: 5 },
+              ],
+            }
+          : part,
+      ),
+    };
+    const { stock } = office({
+      useStockList: () => ({ data: short, isPending: false, error: null, refetch: vi.fn() }),
+    });
+    await mount(<Stock stockkeeping={stock} />);
+    await press("Below minimum · 2");
+    expect(said()).toContain("Warehouse: 5, minimum 8 · 3 to order");
+    expect(said()).toContain("Van 2: none, minimum 2");
+    expect(said()).not.toContain("2 to order");
+  });
+
+  it("never asks for more than the place has", async () => {
     const { stock, ask } = office();
     await mount(<Stock stockkeeping={stock} />);
     await press("Below minimum · 1");
@@ -310,26 +333,10 @@ describe("transfers", () => {
     expect(refetch).toHaveBeenCalled();
   });
 
-  it("needs the tick to send one that now leaves the place below its minimum", async () => {
-    const { stock, send } = desk([transfer()]);
-    send.mockRejectedValueOnce(
-      refused(
-        "below_minimum",
-        "Sending this leaves Warehouse with 7 of Ceramic disc cartridge 35 mm, below its minimum of 8",
-      ),
-    );
+  it("says which transfer is the rest of one sent with fewer than were asked for", async () => {
+    const { stock } = desk([transfer({ restOf: "t0" })]);
     await mount(<Transfers stockkeeping={stock} />);
-    await press(OPEN);
-    await press("Mark transfer sent");
-    expect(said()).toContain(
-      "Sending this leaves Warehouse with 7 of Ceramic disc cartridge 35 mm, below its minimum of 8.",
-    );
-    await press("Mark transfer sent");
-    expect(send).toHaveBeenCalledTimes(1);
-    expect(said()).toContain("Tick Send anyway, or cancel the transfer");
-    await act(async () => document.body.querySelector<HTMLElement>("[role=checkbox]")?.click());
-    await press("Mark transfer sent");
-    expect(send).toHaveBeenLastCalledWith({ transferId: "t1", anyway: true });
+    expect(said()).toContain("Still to send · Asked for by Jo Marsh");
   });
 
   it("cancels one not sent at once, and asks before putting a sent one back", async () => {

@@ -82,10 +82,18 @@ It requires no other pack, and nothing in it knows a trade. Its id is `stockkeep
   to the place they were going to, each as a [stock move](/reference/behaviours/#stock) the host
   makes, with ledger rows of the kinds `moved_out` and `moved_in`. In between the parts are in
   neither place. What arrived can be fewer than was sent, part by part.
-- **A transfer never quietly leaves a place short.** `askTransfer` refuses more than the place has
-  to give, counting what is already asked to leave it. It refuses one that leaves the place below
-  a part's minimum unless it is asked for anyway. The host refuses a send for more than the place
-  holds.
+- **A transfer never asks for more than there is, and a minimum never holds one up.**
+  `askTransfer` refuses more than the place has to give, counting what is already asked to leave
+  it. A transfer that leaves the place below a part's minimum goes all the same: the place then
+  shows in the list of stock below minimum, to move stock into or, for a warehouse, to order.
+- **A place sends what it has.** When a place holds fewer of a part than were asked for by the
+  time it sends, what it has goes and the rest stays asked for, as a transfer of its own
+  (`restOf`). Only a place with none of any part is refused.
+- **The holder of a place sends and receives on the phone.** `myTransfers` lists what leaves or
+  comes to the places a person holds. `sendMine`, `receiveMine` and `cancelMine` are the same
+  moves as the office's, held to those places, for an account with `stockkeeping:use`.
+  `undoSendMine` and `undoReceiveMine` take a send or a receipt back within ten minutes, for
+  whoever made it, by ledger rows of their own.
 - **Taking a transfer back.** `cancelTransfer` cancels one that has not been sent: nothing had
   moved. One already sent is refused unless `putBack` is given, which adds every part back to the
   place it came from. One already received is refused: the parts go back by a transfer the other

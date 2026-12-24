@@ -1,0 +1,24 @@
+{
+  "checks": [
+    {
+      "hash": "4d612d7f248eb42622547624114c161fb43f464942eb96d477457cb0caf91e44",
+      "at": "2026-12-24T00:58:13.003Z",
+      "note": "New drawing. Checked every state with ux-writing: plain trade labels, buttons name what they do (Receive 3 parts, 1 short; Send 3 Junction box to Van 2), messages say what happened and what to do (Tick Send anyway to send Batten holder; Warehouse has 1. Not sent.)."
+    },
+    {
+      "hash": "6998c58b1805b4064ede3e107dfa6cd1e293146284a6791dba79f9ad273b4894",
+      "at": "2026-12-24T01:01:39.412Z",
+      "note": "Read every state again after recording. Changed one line: a part's unit no longer follows the number held on a send (it read 1 lengths in Warehouse); now 1 in Warehouse."
+    },
+    {
+      "hash": "c7fcbb61af9ab1081abf6e16c90bec4fc489c039790c6ed940873f202b7794fa",
+      "at": "2026-12-24T08:21:16.770Z",
+      "note": "Redrawn: the below-minimum warning, Send anyway and Not sent lines are gone. New words read against ux-writing and U6, U13, U38-U42: Ask for parts, From Warehouse, Search parts, Ask for 4, asked for from Warehouse, Parts asked for, Still to send, Still to come, 1 of 3, None in Warehouse, asked for by you. Changed 'Take back' to Cancel transfer so an unsent and a sent transfer use the same words."
+    },
+    {
+      "hash": "bbfed9a18d3d7b8fa1031873a8f304792572962c977ef7b8b2ec1d091d8d1607",
+      "at": "2026-12-24T09:17:24.024Z",
+      "note": "The send notice names the part still to send (Sent to Van 2 · 2 Conduit 20 mm, 4 m still to send) where it counted kinds then items; the ask list and its sheet say what the warehouse has beside the van's; a request not sent yet has Cancel request and Request cancelled, a sent transfer keeps Cancel transfer."
+    }
+  ]
+}

@@ -678,7 +678,7 @@ describe("a place's holder", () => {
       .filter(([, tool]) => tool.anyStaff)
       .map(([name]) => name)
       .sort();
-    expect(open).toEqual(["countMine", "myPlaces", "myStockAt", "myStocktake"]);
+    expect(open).toEqual(["countMine", "myPlaces", "myStockAt", "myStocktake", "myTransfers"]);
   });
 });
 

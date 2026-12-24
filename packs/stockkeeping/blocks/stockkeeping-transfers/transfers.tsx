@@ -8,7 +8,6 @@ import {
   askedWords,
   countWords,
   endedWords,
-  refusalRule,
   refusalWords,
   sentWords,
   shortWords,
@@ -18,8 +17,7 @@ import {
   transferTitle,
   waitingOn,
 } from "@composable-os/pack-stockkeeping/client";
-import { useId, useState } from "react";
-import { Alert, AlertTitle } from "../ui-alert/alert.tsx";
+import { useState } from "react";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -31,17 +29,19 @@ import {
   AlertDialogTitle,
 } from "../ui-alert-dialog/alert-dialog.tsx";
 import { Button } from "../ui-button/button.tsx";
-import { Checkbox } from "../ui-checkbox/checkbox.tsx";
 import { EmptyState } from "../ui-empty-state/empty-state.tsx";
-import { FieldError, FieldLabel } from "../ui-field/field.tsx";
+import { FieldError } from "../ui-field/field.tsx";
 import { ItemSheet } from "../ui-item-sheet/item-sheet.tsx";
 import { QueueGroup, WorkRow } from "../ui-queue/queue.tsx";
 
 type Staff = readonly { id: string; name?: string | null }[] | undefined;
 
 /** Who asked or sent, and who it waits on: "Asked for by Jo Marsh, Wed 9 Dec, 9:02 am". */
+// The rest of a transfer sent with fewer than were asked for says so: it is still to send.
 const progress = (transfer: Transfer) =>
-  transfer.state === "asked" ? askedWords(transfer) : sentWords(transfer);
+  transfer.state === "asked"
+    ? [transfer.restOf ? "Still to send" : "", askedWords(transfer)].filter(Boolean).join(" · ")
+    : sentWords(transfer);
 
 export function Transfers({ stockkeeping: stock }: { stockkeeping: TransfersHooks }) {
   const list = stock.useTransfers();
@@ -142,11 +142,6 @@ function TransferSheet({
   const cancel = stock.useCancelTransfer();
   const [refusal, setRefusal] = useState<string | null>(null);
   const [asking, setAsking] = useState(false);
-  // The host's words when sending now leaves the place below a minimum (the stock moved since the
-  // transfer was asked for): said with a tick, and sent again with it.
-  const [below, setBelow] = useState<string | null>(null);
-  const [anyway, setAnyway] = useState(false);
-  const anywayId = useId();
   const busy = send.isPending || receive.isPending || cancel.isPending;
   const from = transfer.from.name ?? "the place it left";
   const to = transfer.to.name ?? "the place it goes to";
@@ -162,17 +157,6 @@ function TransferSheet({
     onChanged();
   };
   const id = { transferId: transfer.id };
-  const sendIt = async () => {
-    if (below && !anyway) return setRefusal("Tick Send anyway, or cancel the transfer");
-    setRefusal(null);
-    try {
-      await send.mutateAsync(below ? { ...id, anyway: true } : id);
-    } catch (error) {
-      if (refusalRule(error) === "below_minimum") setBelow(refusalWords(error));
-      else setRefusal(refusalWords(error));
-    }
-    onChanged();
-  };
   const ended = transfer.state !== "asked" && transfer.state !== "sent";
 
   return (
@@ -190,7 +174,7 @@ function TransferSheet({
         ended ? undefined : (
           <>
             {transfer.state === "asked" ? (
-              <Button disabled={busy} onClick={() => void sendIt()}>
+              <Button disabled={busy} onClick={() => void run(() => send.mutateAsync(id))}>
                 Mark transfer sent
               </Button>
             ) : (
@@ -211,24 +195,6 @@ function TransferSheet({
         )
       }
     >
-      {below && transfer.state === "asked" && (
-        <>
-          <Alert variant="warning">
-            <AlertTitle>{below}.</AlertTitle>
-          </Alert>
-          <div className="flex items-center gap-2">
-            <Checkbox
-              id={anywayId}
-              checked={anyway}
-              onCheckedChange={(next: boolean | "indeterminate") => {
-                setAnyway(next === true);
-                setRefusal(null);
-              }}
-            />
-            <FieldLabel htmlFor={anywayId}>Send anyway</FieldLabel>
-          </div>
-        </>
-      )}
       {refusal && <FieldError>{refusal}</FieldError>}
       <QueueGroup
         label={ended ? "Parts" : transfer.state === "asked" ? "Parts to send" : "Parts sent"}

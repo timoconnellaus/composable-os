@@ -1,0 +1,47 @@
+{
+  "name": "Take back a sent transfer",
+  "description": "Later, with the notice gone, Sam opens the sent transfer and cancels it, which asks first and puts the parts back in Van 1.",
+  "before": [
+    {
+      "click": "css:[data-name=\"send to Van 2\"]"
+    },
+    {
+      "click": "css:[data-name=\"send button\"]"
+    },
+    {
+      "click": "css:[data-name=\"Account tab\"]"
+    },
+    {
+      "click": "css:[data-name=\"Van stock tab\"]"
+    }
+  ],
+  "steps": [
+    {
+      "wait": 1500
+    },
+    {
+      "click": "css:[data-name=\"sent Junction box\"]",
+      "pause": 2000
+    },
+    {
+      "click": "css:[data-name=\"cancel transfer button\"]",
+      "pause": 2500
+    },
+    {
+      "click": "css:[data-name=\"cancel transfer confirm\"]",
+      "pause": 3500
+    }
+  ],
+  "video": {
+    "seconds": 14.8,
+    "w": 554,
+    "h": 1080,
+    "recordedAt": "2026-12-24T09:19:49.025Z",
+    "flow": "ec8991359f0ac8490142912055d0f7108058609dda8ea258106a38b3e020ed07",
+    "files": {
+      "mockups/shared/assets/3100e775e8616cd2.woff2": "3100e775e8616cd2611beecfa23a4263d7037586789b43f035236a2e6fbd4c62",
+      "mockups/shared/css/a58bb3260c40fd39.css": "a58bb3260c40fd3910659a950907bcec57233de59a0cf97d53a42c2d6f02d729",
+      "mockups/trade/crew-app-transfer/moving-stock-on-the-phone.html": "bbfed9a18d3d7b8fa1031873a8f304792572962c977ef7b8b2ec1d091d8d1607"
+    }
+  }
+}

@@ -40,7 +40,8 @@
         "x.stockkeeping.countMine",
         "x.stockkeeping.myPlaces",
         "x.stockkeeping.myStockAt",
-        "x.stockkeeping.myStocktake"
+        "x.stockkeeping.myStocktake",
+        "x.stockkeeping.myTransfers"
       ]
     },
     {
@@ -90,7 +91,8 @@
         "x.stockkeeping.countMine",
         "x.stockkeeping.myPlaces",
         "x.stockkeeping.myStockAt",
-        "x.stockkeeping.myStocktake"
+        "x.stockkeeping.myStocktake",
+        "x.stockkeeping.myTransfers"
       ]
     },
     {
@@ -156,7 +158,8 @@
         "x.stockkeeping.countMine",
         "x.stockkeeping.myPlaces",
         "x.stockkeeping.myStockAt",
-        "x.stockkeeping.myStocktake"
+        "x.stockkeeping.myStocktake",
+        "x.stockkeeping.myTransfers"
       ]
     },
     {
@@ -215,7 +218,8 @@
         "x.stockkeeping.countMine",
         "x.stockkeeping.myPlaces",
         "x.stockkeeping.myStockAt",
-        "x.stockkeeping.myStocktake"
+        "x.stockkeeping.myStocktake",
+        "x.stockkeeping.myTransfers"
       ]
     },
     {
@@ -274,7 +278,8 @@
         "x.stockkeeping.countMine",
         "x.stockkeeping.myPlaces",
         "x.stockkeeping.myStockAt",
-        "x.stockkeeping.myStocktake"
+        "x.stockkeeping.myStocktake",
+        "x.stockkeeping.myTransfers"
       ]
     },
     {
@@ -307,7 +312,8 @@
         "x.stockkeeping.countMine",
         "x.stockkeeping.myPlaces",
         "x.stockkeeping.myStockAt",
-        "x.stockkeeping.myStocktake"
+        "x.stockkeeping.myStocktake",
+        "x.stockkeeping.myTransfers"
       ]
     },
     {
@@ -324,7 +330,9 @@
         "stockkeeping.place",
         "stockkeeping.stocktake",
         "stockkeeping.transfer",
-        "stockkeeping.transferline"
+        "stockkeeping.transferline",
+        "stockkeeping.unreceive",
+        "stockkeeping.unreceiveline"
       ],
       "operations": [
         "access.mine",
@@ -354,6 +362,7 @@
         "x.stockkeeping.myPlaces",
         "x.stockkeeping.myStockAt",
         "x.stockkeeping.myStocktake",
+        "x.stockkeeping.myTransfers",
         "x.stockkeeping.places",
         "x.stockkeeping.receiveTransfer",
         "x.stockkeeping.sendTransfer",
@@ -397,6 +406,7 @@
         "x.stockkeeping.myPlaces",
         "x.stockkeeping.myStockAt",
         "x.stockkeeping.myStocktake",
+        "x.stockkeeping.myTransfers",
         "x.ticketing.checkIn",
         "x.ticketing.undoCheckIn"
       ]
@@ -683,9 +693,17 @@
     {
       "permission": "stockkeeping:use",
       "pack": "stockkeeping",
-      "label": "Stock: take parts off a van or place they hold as they use them, and put one back. For a tradie or anyone with another role who carries stock.",
+      "label": "Stock: take parts off a van or place they hold as they use them and put one back, and send and receive the transfers that leave it or come to it. For a tradie or anyone with another role who carries stock.",
       "restricted": false,
-      "operations": ["x.stockkeeping.putBackMine", "x.stockkeeping.useMine"]
+      "operations": [
+        "x.stockkeeping.cancelMine",
+        "x.stockkeeping.putBackMine",
+        "x.stockkeeping.receiveMine",
+        "x.stockkeeping.sendMine",
+        "x.stockkeeping.undoReceiveMine",
+        "x.stockkeeping.undoSendMine",
+        "x.stockkeeping.useMine"
+      ]
     }
   ],
   "requires": {

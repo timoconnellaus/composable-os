@@ -15,7 +15,6 @@
   "dependsOn": [
     "ui-alert",
     "ui-button",
-    "ui-checkbox",
     "ui-empty-state",
     "ui-field",
     "ui-input",

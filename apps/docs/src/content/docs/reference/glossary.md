@@ -2129,13 +2129,16 @@ _Avoid_: stockroom (Shop's single place today, and the role), inventory (for the
 Parts asked to go from one stock place to another. Asking moves nothing. Sending takes them off
 the place they leave; receiving adds what arrived where they were going. Cancelled before it is
 sent, nothing had moved; cancelled after, its parts are put back where they came from, on purpose.
+A place with fewer than were asked for sends what it has, and **the rest** stays asked for as a
+transfer of its own. Whoever holds a place sends what leaves it and receives what comes to it, on
+the phone, and can undo either for ten minutes.
 
 ### Minimum
 
 (Stock pack, ADR 1890)
 
-The fewest of one part one stock place should hold. A place holding fewer is below minimum, and a
-transfer that would leave a place below one is refused unless it is asked for anyway.
+The fewest of one part one stock place should hold. A place holding fewer is below minimum: stock
+is moved in to it, and a warehouse's is ordered. A minimum never holds up a transfer.
 
 ### Stocktake
 

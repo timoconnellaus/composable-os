@@ -1,0 +1,38 @@
+{
+  "name": "Warehouse sends a load",
+  "description": "Pat sends Van 2's load from the warehouse. Nothing warns about the minimum, and the conduit the warehouse is short of goes as far as it can: 1 is sent and 2 stay to send.",
+  "before": [
+    {
+      "press": "p"
+    }
+  ],
+  "steps": [
+    {
+      "wait": 1500
+    },
+    {
+      "click": "css:[data-name=\"send to Van 2\"]",
+      "pause": 3500
+    },
+    {
+      "click": "css:[data-name=\"send button\"]",
+      "pause": 4500
+    },
+    {
+      "click": "css:[data-name=\"back to stock\"]",
+      "pause": 4500
+    }
+  ],
+  "video": {
+    "seconds": 19.5,
+    "w": 554,
+    "h": 1080,
+    "recordedAt": "2026-12-24T09:25:10.244Z",
+    "flow": "5408eec22dd59eab07c5ede3cc67b0c3f657f87a4a5cdc90e57ff5f668769f91",
+    "files": {
+      "mockups/shared/assets/3100e775e8616cd2.woff2": "3100e775e8616cd2611beecfa23a4263d7037586789b43f035236a2e6fbd4c62",
+      "mockups/shared/css/a58bb3260c40fd39.css": "a58bb3260c40fd3910659a950907bcec57233de59a0cf97d53a42c2d6f02d729",
+      "mockups/trade/crew-app-transfer/moving-stock-on-the-phone.html": "bbfed9a18d3d7b8fa1031873a8f304792572962c977ef7b8b2ec1d091d8d1607"
+    }
+  }
+}

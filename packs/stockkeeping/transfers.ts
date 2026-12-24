@@ -14,11 +14,19 @@
 //   - received: refused. The parts go back by a transfer the other way.
 // A sent transfer ends once: received or put back, never both (one arrival for a transfer).
 //
-// A transfer that leaves the place it comes from below a part's minimum is refused
-// (`below_minimum`) unless it is asked for `anyway`; one for more than the place has to give is
-// refused whatever is said (`not_enough`). Both are judged again as it is sent: the host refuses
-// more than the place holds, and `sendTransfer` refuses a send that now leaves the place below a
-// minimum unless the transfer was asked for anyway or the send says `anyway`.
+// A minimum never holds a transfer up (the owner's correction of 2026-12-24: a minimum means
+// order more, never don't transfer). A send that leaves its place below a part's minimum goes,
+// and the transfer keeps that it did (`belowMinimum`); the place shows in the list of stock below
+// minimum. One asked for more than the place has to give is refused (`not_enough`). A place that
+// holds fewer than were asked for by the time it sends, sends what it has: the rest becomes a
+// transfer of its own, still asked for (`restOf`), and only a place with none of any part is
+// refused.
+//
+// The one who holds a place (ADR 1810's holder) sends what leaves it and receives what comes to
+// it, from the phone: `myTransfers`, `sendMine`, `receiveMine`, `cancelMine`. A send and a
+// receipt can each be undone for a few minutes by whoever made it: `undoSendMine` puts the parts
+// back and asks for the transfer again, and `undoReceiveMine` takes what arrived off the place
+// again and leaves the transfer sent. Both write ledger rows of their own.
 import { defineTool, type ExtensionContext, OpsCallError, z } from "@composable-os/sdk";
 import {
   all,
@@ -32,6 +40,7 @@ import {
   id,
   idOf,
   levelsAt,
+  mustHold,
   num,
   PART,
   type Page,
@@ -39,14 +48,18 @@ import {
   refuse,
   staffOf,
   text,
+  UNDO_MINUTES,
+  USE,
 } from "./host.ts";
-import { canGive, leavesBelow, type PlaceStock } from "./minimums.ts";
+import { canGive, type PlaceStock } from "./minimums.ts";
 
 export const MINIMUM = "stockkeeping.minimum";
 export const TRANSFER = "stockkeeping.transfer";
 export const TRANSFER_LINE = "stockkeeping.transferline";
 export const ARRIVAL = "stockkeeping.arrival";
 export const ARRIVAL_LINE = "stockkeeping.arrivalline";
+export const UNRECEIVE = "stockkeeping.unreceive";
+export const UNRECEIVE_LINE = "stockkeeping.unreceiveline";
 
 /** The most parts one transfer moves. */
 export const TRANSFER_MAX_LINES = 50;
@@ -119,8 +132,8 @@ export async function minimumsOf(ctx: ExtensionContext, partIds?: readonly strin
 export const setMinimum = defineTool({
   description:
     "Sets the fewest of one part one stock place should hold. A place holding fewer shows in " +
-    "the stock list as below minimum, and a transfer that would leave it below is refused " +
-    "unless it is asked for anyway. 0 clears it. Moves no stock.",
+    "the stock list as below minimum: one to move stock into, or to order more of. A minimum " +
+    "never holds up a transfer. 0 clears it. Moves no stock.",
   input: z.object({
     placeId: id,
     partId: id,
@@ -290,7 +303,13 @@ const transferOut = z.object({
   parts: z.number(),
   items: z.number(),
   short: z.number().describe("Items sent that did not arrive"),
-  belowMinimum: z.boolean().describe("Asked for knowing it leaves the place below a minimum"),
+  belowMinimum: z
+    .boolean()
+    .describe("Sending it left the place it came from below a part's minimum: one to order"),
+  restOf: z
+    .string()
+    .nullable()
+    .describe("The transfer this is the rest of: that one was sent with fewer than asked for"),
   askedByName: z.string().nullable(),
   askedAt: z.string().nullable(),
   sentByName: z.string().nullable(),
@@ -407,6 +426,7 @@ async function describe(
             ? items - own.reduce((sum, l) => sum + (l.arrived ?? 0), 0)
             : num(v.short),
       belowMinimum: v.belowMinimum === true,
+      restOf: idOf(v.restOf),
       askedByName: text(v.askedByName),
       askedAt: text(v.askedAt),
       sentByName: text(v.sentByName),
@@ -490,9 +510,9 @@ export const askTransfer = defineTool({
     "Asks for parts to be moved from one stock place to another. Moves no stock: the parts come " +
     "off the place they leave when the transfer is sent (sendTransfer) and are added where they " +
     "go when it is received (receiveTransfer). Refused for more of a part than the place has to " +
-    "give, counting what is already asked to leave it (`not_enough`). Refused when it leaves " +
-    "that place below a part's minimum (`below_minimum`), unless anyway is true. Safe to send " +
-    "twice (requestId): the transfer already made is answered. cancelTransfer takes it back.",
+    "give, counting what is already asked to leave it (`not_enough`). A minimum never holds it " +
+    "up. Safe to send twice (requestId): the transfer already made is answered. cancelTransfer " +
+    "takes it back.",
   input: z.object({
     fromId: id.describe("The place the parts leave"),
     toId: id.describe("The place they go to"),
@@ -506,10 +526,6 @@ export const askTransfer = defineTool({
       .min(1)
       .max(TRANSFER_MAX_LINES)
       .describe("Each part once"),
-    anyway: z
-      .boolean()
-      .optional()
-      .describe("Ask for it although it leaves the place it comes from below a minimum"),
     requestId: z
       .string()
       .trim()
@@ -582,25 +598,23 @@ export const askTransfer = defineTool({
     const before = await mine();
     if (before) return finish(before);
 
-    const [from, to, parts, held, moving, minimums] = await Promise.all([
+    const [from, to, parts, held, moving] = await Promise.all([
       get(ctx, PLACE, input.fromId),
       get(ctx, PLACE, input.toId),
       byIds(ctx, PART, [...wanted.keys()]),
       levelsAt(ctx, input.fromId, [...wanted.keys()]),
       movingOf(ctx),
-      minimumsOf(ctx, [...wanted.keys()]),
     ]);
     const fromName = nameOf(from, "This place");
     if (from.values.inUse === false || to.values.inUse === false) {
       throw refuse("not_in_use", "One of these places is no longer in use");
     }
-    let below = false;
     for (const [partId, quantity] of wanted) {
       const part = parts.get(partId);
       if (!part) throw new OpsCallError("not_found", "No such part");
       const stock: PlaceStock = {
         onHand: held.get(partId) ?? 0,
-        minimum: minimums.get(partId)?.get(from.id) ?? 0,
+        minimum: 0,
         in: 0,
         out: moving.get(partId)?.get(from.id)?.out ?? 0,
       };
@@ -615,16 +629,6 @@ export const askTransfer = defineTool({
           },
         );
       }
-      if (leavesBelow(stock, quantity)) {
-        if (!input.anyway) {
-          throw refuse(
-            "below_minimum",
-            `This leaves ${fromName} with ${has - quantity} of ${nameOf(part, "this part")}, below its minimum of ${stock.minimum}`,
-            { partId, left: has - quantity, minimum: stock.minimum },
-          );
-        }
-        below = true;
-      }
     }
     let made: HostRecord;
     try {
@@ -636,7 +640,7 @@ export const askTransfer = defineTool({
           to: to.id,
           parts: wanted.size,
           items: [...wanted.values()].reduce((sum, n) => sum + n, 0),
-          belowMinimum: below,
+          belowMinimum: false,
           asked,
           askedBy: staff.userId,
           askedByName: staff.name,
@@ -660,106 +664,306 @@ export const askTransfer = defineTool({
 const stockRule = (error: unknown) =>
   (error as { details?: { rule?: string } })?.details?.rule === "stock";
 
-export const sendTransfer = defineTool({
-  description:
-    "Marks a transfer sent: its parts come off the place they leave, one ledger row for each, " +
-    "and they are on their way until the transfer is received. Refused when the place no longer " +
-    "has them all (`not_enough`). Refused when sending now leaves that place below a part's " +
-    "minimum (`below_minimum`: the stock moved since it was asked for), unless it was asked for " +
-    "anyway or anyway is true here. Sent again, nothing changes. A person's act: an " +
-    "assistant's call waits for one.",
-  input: z.object({
-    transferId: id,
-    anyway: z
-      .boolean()
-      .optional()
-      .describe("Send it although it now leaves the place it comes from below a minimum"),
-  }),
-  output: transferOut,
-  permission: COUNT,
-  personApproves: true,
-  async handler(input, ctx) {
-    const staff = staffOf(ctx);
-    const transfer = await get(ctx, TRANSFER, input.transferId);
-    if (transfer.values.state === "sent") return oneOut(ctx, transfer.id);
-    if (transfer.values.state !== "asked") {
-      throw refuse("cancelled", "This transfer was cancelled");
-    }
-    // Left by an ask that died before its parts were written: asking again finishes it.
-    if (transfer.values.ready !== true) throw new OpsCallError("not_found", "No such transfer");
-    // The minimum is judged again as it is sent: the place may hold fewer than when it was asked.
-    let below = transfer.values.belowMinimum === true;
-    if (!below) {
-      const fromId = idOf(transfer.values.from) ?? "";
-      const lines = (await linesOf(ctx, [transfer])).get(transfer.id) ?? [];
-      const partIds = lines.flatMap((l) => idOf(l.values.part) ?? []);
-      const [held, minimums] = await Promise.all([
-        levelsAt(ctx, fromId, partIds),
-        minimumsOf(ctx, partIds),
-      ]);
-      const leftOf = (line: HostRecord) =>
-        (held.get(idOf(line.values.part) ?? "") ?? 0) - num(line.values.quantity);
-      // Holding fewer than it sends is the host's refusal, below, and comes before any minimum.
-      for (const line of lines.some((l) => leftOf(l) < 0) ? [] : lines) {
-        const partId = idOf(line.values.part) ?? "";
-        const minimum = minimums.get(partId)?.get(fromId) ?? 0;
-        const left = leftOf(line);
-        if (!minimum || left >= minimum) continue;
-        if (!input.anyway) {
-          const place = await get(ctx, PLACE, fromId);
-          throw refuse(
-            "below_minimum",
-            `Sending this leaves ${nameOf(place, "this place")} with ${left} of ${text(line.values.name) ?? "a part"}, below its minimum of ${minimum}`,
-            { partId, left, minimum },
-          );
-        }
-        below = true;
-      }
-    }
+/**
+ * A transfer the pack makes itself after another (`of`): the rest of one sent in part, or one
+ * asked for again when its send was undone. Made once under `key`, however often this runs, with
+ * exactly `wanted`; not ready, so no list shows it, until `ready` is called.
+ */
+async function follow(
+  ctx: ExtensionContext,
+  key: string,
+  of: HostRecord,
+  wanted: ReadonlyMap<string, number>,
+  link: { restOf?: string; again?: string },
+) {
+  const mine = () => one(ctx, TRANSFER, { field: "requestKey", op: "eq", value: key });
+  let made = await mine();
+  if (!made) {
     try {
-      await ctx.ops.call("record.update", {
+      made = await ctx.ops.call<HostRecord>("record.create", {
         object: TRANSFER,
-        id: transfer.id,
-        from: "asked",
         values: {
-          state: "sent",
-          ...(below && transfer.values.belowMinimum !== true ? { belowMinimum: true } : {}),
-          sentBy: staff.userId,
-          sentByName: staff.name,
-          sentAt: new Date().toISOString(),
+          name: text(of.values.name) ?? "Transfer",
+          from: idOf(of.values.from),
+          to: idOf(of.values.to),
+          parts: wanted.size,
+          items: [...wanted.values()].reduce((sum, n) => sum + n, 0),
+          belowMinimum: false,
+          asked: digest(key),
+          askedBy: idOf(of.values.askedBy),
+          askedByName: text(of.values.askedByName),
+          askedAt: text(of.values.askedAt) ?? new Date().toISOString(),
+          requestKey: key,
+          ...link,
         },
       });
     } catch (error) {
-      const now = await get(ctx, TRANSFER, transfer.id);
-      if (now.values.state === "sent") return oneOut(ctx, transfer.id);
-      if (now.values.state === "cancelled")
-        throw refuse("cancelled", "This transfer was cancelled");
-      if (!stockRule(error)) throw error;
-      // The host refuses to take more than the place has, in the batch of the move. Say which.
-      const from = idOf(transfer.values.from) ?? "";
-      const lines = (await linesOf(ctx, [transfer])).get(transfer.id) ?? [];
-      const [place, held] = await Promise.all([
-        get(ctx, PLACE, from),
-        levelsAt(
-          ctx,
-          from,
-          lines.flatMap((l) => idOf(l.values.part) ?? []),
-        ),
-      ]);
-      const short = lines.find(
-        (l) => (held.get(idOf(l.values.part) ?? "") ?? 0) < num(l.values.quantity),
-      );
-      const onHand = held.get(idOf(short?.values.part) ?? "") ?? 0;
-      throw refuse(
-        "not_enough",
-        short
-          ? `${nameOf(place, "This place")} has ${onHand} of ${text(short.values.name) ?? "a part"} now`
-          : `${nameOf(place, "This place")} no longer has all of these parts`,
-        short ? { partId: idOf(short.values.part), onHand } : {},
-      );
+      if (codeOf(error) !== "conflict") throw error;
+      made = await mine();
+      if (!made) throw error;
     }
+  }
+  if (made.values.ready === true) return made;
+  const [lines, parts] = await Promise.all([
+    linesOf(ctx, [made]).then((by) => by.get(made.id) ?? []),
+    byIds(ctx, PART, [...wanted.keys()]),
+  ]);
+  const have = new Map(lines.map((l) => [idOf(l.values.part) ?? "", l]));
+  for (const line of lines) {
+    const quantity = wanted.get(idOf(line.values.part) ?? "") ?? 0;
+    if (quantity === num(line.values.quantity)) continue;
+    if (quantity > 0) {
+      await ctx.ops.call("record.update", {
+        object: TRANSFER_LINE,
+        id: line.id,
+        values: { quantity },
+      });
+    } else await ctx.ops.call("record.delete", { object: TRANSFER_LINE, id: line.id });
+  }
+  for (const [partId, quantity] of wanted) {
+    if (quantity < 1 || have.has(partId)) continue;
+    try {
+      await ctx.ops.call("record.create", {
+        object: TRANSFER_LINE,
+        values: {
+          name: nameOf(parts.get(partId), "Part"),
+          transfer: made.id,
+          part: partId,
+          quantity,
+        },
+      });
+    } catch (error) {
+      // Run twice at once: the other call wrote this line.
+      if (codeOf(error) !== "conflict") throw error;
+    }
+  }
+  const items = [...wanted.values()].reduce((sum, n) => sum + n, 0);
+  if (num(made.values.items) !== items || num(made.values.parts) !== wanted.size) {
+    await ctx.ops.call("record.update", {
+      object: TRANSFER,
+      id: made.id,
+      values: { parts: wanted.size, items },
+    });
+  }
+  return made;
+}
+
+/** Shows a transfer `follow` made, once it has parts: the lists read it from then on. */
+async function ready(ctx: ExtensionContext, key: string) {
+  const made = await one(ctx, TRANSFER, { field: "requestKey", op: "eq", value: key });
+  if (!made || made.values.ready === true) return made;
+  if (!(await linesOf(ctx, [made])).get(made.id)?.length) return null;
+  return ctx.ops.call<HostRecord>("record.update", {
+    object: TRANSFER,
+    id: made.id,
+    values: { ready: true },
+  });
+}
+
+const restKey = (transferId: string) => `rest-${transferId}`;
+const againKey = (transferId: string) => `again-${transferId}`;
+
+/**
+ * Sends a transfer: what the place has of each part goes now. A part it has fewer of than were
+ * asked for goes as far as it can, and the rest is asked for still, as a transfer of its own that
+ * shows once this one has gone. A line keeps what was first asked for (`asked`), so a send that
+ * died halfway is worked out again from the same numbers.
+ */
+async function send(ctx: ExtensionContext, transfer: HostRecord) {
+  const staff = staffOf(ctx);
+  if (transfer.values.state === "sent") {
+    // Sent by a call that died before the rest was shown: shown now.
+    await ready(ctx, restKey(transfer.id));
     return oneOut(ctx, transfer.id);
-  },
+  }
+  if (transfer.values.state !== "asked") {
+    throw refuse("cancelled", "This transfer was cancelled");
+  }
+  // Left by an ask that died before its parts were written: asking again finishes it.
+  if (transfer.values.ready !== true) throw new OpsCallError("not_found", "No such transfer");
+  // One call sends a transfer: it carries that call's token while its parts are worked out, and
+  // another call leaves it alone for a minute, then takes it (the first died before the move).
+  const sending = () =>
+    refuse("sending", "Someone else is sending this transfer. Try again in a minute.");
+  const token = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
+  if (
+    text(transfer.values.token) &&
+    Date.parse(text(transfer.values.tokenAt) ?? "") + ARRIVAL_LEFT_MS > Date.now()
+  ) {
+    throw sending();
+  }
+  /** Sent or cancelled by another call meanwhile: answered as that call left it. */
+  const moved = async () => {
+    const now = await get(ctx, TRANSFER, transfer.id);
+    if (now.values.state === "sent") {
+      await ready(ctx, restKey(transfer.id));
+      return oneOut(ctx, transfer.id);
+    }
+    if (now.values.state === "cancelled") throw refuse("cancelled", "This transfer was cancelled");
+    return null;
+  };
+  try {
+    await ctx.ops.call("record.update", {
+      object: TRANSFER,
+      id: transfer.id,
+      while: "asked",
+      values: { token, tokenAt: new Date().toISOString() },
+    });
+  } catch (error) {
+    const done = await moved();
+    if (done) return done;
+    throw error;
+  }
+  try {
+    return await sendWith(ctx, transfer, token, staff, sending, moved);
+  } catch (error) {
+    // Refused or failed with nothing sent: the next try need not wait a minute.
+    try {
+      const now = await get(ctx, TRANSFER, transfer.id);
+      if (now.values.state === "asked" && text(now.values.token) === token) {
+        await ctx.ops.call("record.update", {
+          object: TRANSFER,
+          id: transfer.id,
+          while: "asked",
+          values: { token: null, tokenAt: null },
+        });
+      }
+    } catch {
+      // The refusal is what matters; the token runs out by itself.
+    }
+    throw error;
+  }
+}
+
+async function sendWith(
+  ctx: ExtensionContext,
+  transfer: HostRecord,
+  token: string,
+  staff: { userId: string; name: string },
+  sending: () => OpsCallError,
+  moved: () => Promise<TransferOut | null>,
+) {
+  /** Refuses unless the transfer is still asked for and still this call's. */
+  const mine = async () => {
+    const now = await get(ctx, TRANSFER, transfer.id);
+    if (now.values.state !== "asked") {
+      const done = await moved();
+      if (done) return done;
+    }
+    if (text(now.values.token) !== token) throw sending();
+    return null;
+  };
+  const fromId = idOf(transfer.values.from) ?? "";
+  const lines = (await linesOf(ctx, [transfer])).get(transfer.id) ?? [];
+  const partIds = lines.flatMap((l) => idOf(l.values.part) ?? []);
+  const [place, held, minimums, rest] = await Promise.all([
+    get(ctx, PLACE, fromId),
+    levelsAt(ctx, fromId, partIds),
+    minimumsOf(ctx, partIds),
+    one(ctx, TRANSFER, { field: "requestKey", op: "eq", value: restKey(transfer.id) }),
+  ]);
+  const plan = lines.map((line) => {
+    const partId = idOf(line.values.part) ?? "";
+    const full = num(line.values.asked) || num(line.values.quantity);
+    const onHand = Math.max(0, held.get(partId) ?? 0);
+    return { line, partId, full, onHand, give: Math.min(full, onHand) };
+  });
+  const going = plan.filter((p) => p.give > 0);
+  if (!going.length) {
+    const only = plan.length === 1 ? plan[0] : undefined;
+    throw refuse(
+      "not_enough",
+      `${nameOf(place, "This place")} has none of ${
+        only ? (text(only.line.values.name) ?? "this part") : "these parts"
+      } to send`,
+      only ? { partId: only.partId, onHand: 0 } : {},
+    );
+  }
+  // Still asked for and still this call's, now that the stock is read: nothing below is written
+  // under a transfer another call has sent.
+  const gone = await mine();
+  if (gone) return gone;
+  if (rest || plan.some((p) => p.give < p.full || p.give !== num(p.line.values.quantity))) {
+    // The rest first, where no list shows it yet: nothing is asked for twice if this dies.
+    // Parts that went wholly to the rest on an earlier try stay there.
+    const later = new Map(
+      rest
+        ? ((await linesOf(ctx, [rest])).get(rest.id) ?? []).map((l) => [
+            idOf(l.values.part) ?? "",
+            num(l.values.quantity),
+          ])
+        : [],
+    );
+    for (const p of plan) later.set(p.partId, p.full - p.give);
+    for (const [partId, quantity] of later) if (quantity < 1) later.delete(partId);
+    if (later.size || rest) {
+      await follow(ctx, restKey(transfer.id), transfer, later, { restOf: transfer.id });
+    }
+    for (const p of plan) {
+      if (p.give < 1) {
+        await ctx.ops.call("record.delete", { object: TRANSFER_LINE, id: p.line.id });
+      } else if (p.give !== num(p.line.values.quantity) || !num(p.line.values.asked)) {
+        await ctx.ops.call("record.update", {
+          object: TRANSFER_LINE,
+          id: p.line.id,
+          values: { asked: p.full, quantity: p.give },
+        });
+      }
+    }
+    await ctx.ops.call("record.update", {
+      object: TRANSFER,
+      id: transfer.id,
+      values: { parts: going.length, items: going.reduce((sum, p) => sum + p.give, 0) },
+    });
+  }
+  const taken = await mine();
+  if (taken) return taken;
+  // Kept for the list of what to order: never a reason not to send.
+  const below = going.some((p) => {
+    const minimum = minimums.get(p.partId)?.get(fromId) ?? 0;
+    return minimum > 0 && p.onHand - p.give < minimum;
+  });
+  try {
+    await ctx.ops.call("record.update", {
+      object: TRANSFER,
+      id: transfer.id,
+      from: "asked",
+      values: {
+        state: "sent",
+        belowMinimum: below,
+        sentBy: staff.userId,
+        sentByName: staff.name,
+        sentAt: new Date().toISOString(),
+      },
+    });
+  } catch (error) {
+    const done = await moved();
+    if (done) return done;
+    if (!stockRule(error)) throw error;
+    // The place gave some away between the count and the move: sent again, it sends what is left.
+    throw refuse(
+      "not_enough",
+      `${nameOf(place, "This place")} no longer has all of these parts. Send it again.`,
+    );
+  }
+  await ready(ctx, restKey(transfer.id));
+  return oneOut(ctx, transfer.id);
+}
+
+const SEND_WORDS =
+  "its parts come off the place they leave, one ledger row for each, and they are on their way " +
+  "until the transfer is received. A minimum never holds it up: a send that leaves the place " +
+  "below one goes, and the place shows as below minimum. A place with fewer of a part than " +
+  "were asked for sends what it has, and the rest stays asked for as a transfer of its own " +
+  "(restOf); a place with none of any part is refused (`not_enough`). Sent again, nothing changes.";
+
+export const sendTransfer = defineTool({
+  description: `Marks a transfer sent: ${SEND_WORDS} A person's act: an assistant's call waits for one.`,
+  input: z.object({ transferId: id }),
+  output: transferOut,
+  permission: COUNT,
+  personApproves: true,
+  handler: async (input, ctx) => send(ctx, await get(ctx, TRANSFER, input.transferId)),
 });
 
 const sumOf = (records: readonly HostRecord[]) =>
@@ -799,6 +1003,8 @@ async function end(
   transfer: HostRecord,
   kind: "received" | "returned",
   wanted: ReadonlyMap<string, number>,
+  /** Made by an undone send: it asks for the transfer again, which a cancel does not. */
+  undo = false,
 ) {
   const staff = staffOf(ctx);
   const place = idOf(kind === "received" ? transfer.values.to : transfer.values.from) ?? "";
@@ -832,6 +1038,7 @@ async function end(
           byName: staff.name,
           at: new Date().toISOString(),
           token,
+          undo,
         },
       });
     } catch (error) {
@@ -857,6 +1064,7 @@ async function end(
             byName: staff.name,
             at: new Date().toISOString(),
             token,
+            undo,
           },
         });
       }
@@ -917,53 +1125,118 @@ async function end(
     }
   }
   const made = await mine();
-  if (!made || made.values.state !== "arrived") throw busy();
+  if (made?.values.state !== "arrived") throw busy();
   await mark(ctx, transfer, made);
   if (made.values.kind !== kind) throw other();
   return oneOut(ctx, transfer.id);
 }
 
+const receiveInput = z.object({
+  transferId: id,
+  arrived: z
+    .array(z.object({ partId: id, quantity: z.number().int().min(0).max(100_000) }))
+    .max(TRANSFER_MAX_LINES)
+    .optional()
+    .describe("Only the parts that came short, with how many of each arrived"),
+});
+
+async function receive(
+  ctx: ExtensionContext,
+  transfer: HostRecord,
+  input: z.infer<typeof receiveInput>,
+) {
+  if (transfer.values.state !== "sent") {
+    throw transfer.values.state === "cancelled"
+      ? refuse("cancelled", "This transfer was cancelled")
+      : refuse("not_sent", "This transfer has not been sent yet");
+  }
+  const lines = (await linesOf(ctx, [transfer])).get(transfer.id) ?? [];
+  const wanted = new Map(lines.map((l) => [idOf(l.values.part) ?? "", num(l.values.quantity)]));
+  for (const line of input.arrived ?? []) {
+    const sent = wanted.get(line.partId);
+    if (sent === undefined) {
+      throw new OpsCallError("invalid_input", "That part is not in this transfer");
+    }
+    if (line.quantity > sent) {
+      throw new OpsCallError("invalid_input", `Only ${sent} were sent`);
+    }
+    wanted.set(line.partId, line.quantity);
+  }
+  return end(ctx, transfer, "received", wanted);
+}
+
+const RECEIVE_WORDS =
+  "what arrived is added to the place it was going to, one ledger row for each part. Without " +
+  "arrived, everything sent arrived; with it, name the parts that came short and how many of " +
+  "each did arrive (0 for none), and the rest stay as sent. What did not arrive is in neither " +
+  "place: correct the stock where it turns up. Refused for a transfer not sent yet, and for one " +
+  "cancelled and put back. Received again, nothing changes.";
+
 export const receiveTransfer = defineTool({
-  description:
-    "Receives a sent transfer: what arrived is added to the place it was going to, one ledger " +
-    "row for each part. Without arrived, everything sent arrived; with it, name the parts that " +
-    "came short and how many of each did arrive (0 for none), and the rest stay as sent. What " +
-    "did not arrive is in neither place: correct the stock where it turns up. Refused for a " +
-    "transfer not sent yet, and for one cancelled and put back. Received again, nothing " +
-    "changes. A person's act: an assistant's call waits for one.",
-  input: z.object({
-    transferId: id,
-    arrived: z
-      .array(z.object({ partId: id, quantity: z.number().int().min(0).max(100_000) }))
-      .max(TRANSFER_MAX_LINES)
-      .optional()
-      .describe("Only the parts that came short, with how many of each arrived"),
-  }),
+  description: `Receives a sent transfer: ${RECEIVE_WORDS} A person's act: an assistant's call waits for one.`,
+  input: receiveInput,
   output: transferOut,
   permission: COUNT,
   personApproves: true,
-  async handler(input, ctx) {
-    const transfer = await get(ctx, TRANSFER, input.transferId);
-    if (transfer.values.state !== "sent") {
-      throw transfer.values.state === "cancelled"
-        ? refuse("cancelled", "This transfer was cancelled")
-        : refuse("not_sent", "This transfer has not been sent yet");
-    }
-    const lines = (await linesOf(ctx, [transfer])).get(transfer.id) ?? [];
-    const wanted = new Map(lines.map((l) => [idOf(l.values.part) ?? "", num(l.values.quantity)]));
-    for (const line of input.arrived ?? []) {
-      const sent = wanted.get(line.partId);
-      if (sent === undefined) {
-        throw new OpsCallError("invalid_input", "That part is not in this transfer");
-      }
-      if (line.quantity > sent) {
-        throw new OpsCallError("invalid_input", `Only ${sent} were sent`);
-      }
-      wanted.set(line.partId, line.quantity);
-    }
-    return end(ctx, transfer, "received", wanted);
-  },
+  handler: async (input, ctx) => receive(ctx, await get(ctx, TRANSFER, input.transferId), input),
 });
+
+/** Takes a transfer back: one not sent is cancelled, one sent is put back when `putBack`. */
+async function cancel(ctx: ExtensionContext, transferId: string, putBack: boolean) {
+  const staff = staffOf(ctx);
+  let transfer = await get(ctx, TRANSFER, transferId);
+  if (transfer.values.state === "asked") {
+    try {
+      await ctx.ops.call("record.update", {
+        object: TRANSFER,
+        id: transfer.id,
+        from: "asked",
+        values: {
+          state: "cancelled",
+          cancelledByName: staff.name,
+          cancelledAt: new Date().toISOString(),
+        },
+      });
+      return oneOut(ctx, transfer.id);
+    } catch (error) {
+      // Sent or cancelled by someone else at that moment.
+      transfer = await get(ctx, TRANSFER, transferId);
+      if (transfer.values.state === "asked") throw error;
+    }
+  }
+  if (transfer.values.state === "cancelled") return oneOut(ctx, transfer.id);
+  if (transfer.values.state !== "sent") throw new OpsCallError("not_found", "No such transfer");
+  const received = () =>
+    refuse(
+      "already_received",
+      "This transfer has been received. To return the parts, make a transfer back.",
+    );
+  if (transfer.values.outcome === "returned") return oneOut(ctx, transfer.id);
+  if (transfer.values.outcome === "received") throw received();
+  const arrival = await one(ctx, ARRIVAL, {
+    and: [
+      { field: "transfer", op: "eq", value: transfer.id },
+      { field: "state", op: "eq", value: "arrived" },
+    ],
+  });
+  if (arrival) await mark(ctx, transfer, arrival);
+  if (arrival?.values.kind === "returned") return oneOut(ctx, transfer.id);
+  if (arrival) throw received();
+  if (!putBack) {
+    throw refuse(
+      "already_sent",
+      `${text(transfer.values.sentByName) ?? "Someone"} has already sent this transfer`,
+      { sentByName: text(transfer.values.sentByName), sentAt: text(transfer.values.sentAt) },
+    );
+  }
+  const lines = (await linesOf(ctx, [transfer])).get(transfer.id) ?? [];
+  return end(
+    ctx,
+    transfer,
+    "returned",
+    new Map(lines.map((l) => [idOf(l.values.part) ?? "", num(l.values.quantity)])),
+  );
+}
 
 export const cancelTransfer = defineTool({
   description:
@@ -983,59 +1256,325 @@ export const cancelTransfer = defineTool({
   output: transferOut,
   permission: COUNT,
   personApproves: true,
-  async handler(input, ctx) {
+  handler: (input, ctx) => cancel(ctx, input.transferId, input.putBack === true),
+});
+
+// ---------------------------------------------------------------------------------------------
+// The one who holds a place: sending what leaves it and receiving what comes to it
+
+const tooLate = (what: string) =>
+  refuse(
+    "undo_too_late",
+    `A ${what} is undone within ${UNDO_MINUTES} minutes. Ask the office to correct the stock.`,
+  );
+
+export const myTransfers = defineTool({
+  description:
+    "The transfers not ended that leave or come to a stock place you hold (your van): those " +
+    "asked for and not sent, and those sent and not received, newest first, each with its " +
+    "parts and what your own place holds of them. You send the ones that leave your place " +
+    "(sendMine) and receive the ones that come to it (receiveMine). A person's own read.",
+  input: z.object({}),
+  output: z.object({
+    placeIds: z.array(z.string()).describe("The places you hold"),
+    open: z.array(transferOut),
+  }),
+  risk: "read",
+  anyStaff: true,
+  humanOnly: true,
+  async handler(_input, ctx) {
     const staff = staffOf(ctx);
-    let transfer = await get(ctx, TRANSFER, input.transferId);
-    if (transfer.values.state === "asked") {
-      try {
-        await ctx.ops.call("record.update", {
-          object: TRANSFER,
-          id: transfer.id,
-          from: "asked",
-          values: {
-            state: "cancelled",
-            cancelledByName: staff.name,
-            cancelledAt: new Date().toISOString(),
-          },
-        });
-        return oneOut(ctx, transfer.id);
-      } catch (error) {
-        // Sent or cancelled by someone else at that moment.
-        transfer = await get(ctx, TRANSFER, input.transferId);
-        if (transfer.values.state === "asked") throw error;
-      }
+    const held = await all(ctx, HOLDER, { field: "staff", op: "eq", value: staff.userId }, 100);
+    const mine = new Set(held.flatMap((h) => idOf(h.values.place) ?? []));
+    if (!mine.size) return { placeIds: [], open: [] };
+    const { open } = await openTransfers(ctx);
+    const out = await describe(
+      ctx,
+      open.filter((t) => mine.has(idOf(t.values.from) ?? "") || mine.has(idOf(t.values.to) ?? "")),
+      true,
+    );
+    return {
+      placeIds: [...mine],
+      // What another place holds is the office's to read, not the van's.
+      open: out.map((t) => forHolder(t, (placeId) => mine.has(placeId))),
+    };
+  },
+});
+
+/** A transfer as the holder of `placeId` reads it: what another place holds is the office's. */
+const forHolder = (t: TransferOut, mine: (placeId: string) => boolean): TransferOut => ({
+  ...t,
+  lines: t.lines.map((l) => ({
+    ...l,
+    atFrom: mine(t.from.id) ? l.atFrom : null,
+    atTo: mine(t.to.id) ? l.atTo : null,
+  })),
+});
+
+const undoUntil = (from: string | null) =>
+  new Date(Date.parse(from ?? "") + UNDO_MINUTES * 60_000).toISOString();
+
+export const sendMine = defineTool({
+  description: `Sends a transfer that leaves a stock place you hold (your van): ${SEND_WORDS} Refused for a place you do not hold. undoSendMine takes it back for ${UNDO_MINUTES} minutes. A person's own act.`,
+  input: z.object({ transferId: id }),
+  output: z.object({
+    transfer: transferOut,
+    undoUntil: z.string().describe("Until when undoSendMine takes it back (ISO)"),
+  }),
+  permission: USE,
+  humanOnly: true,
+  async handler(input, ctx) {
+    const transfer = await get(ctx, TRANSFER, input.transferId);
+    const from = idOf(transfer.values.from) ?? "";
+    await mustHold(ctx, from);
+    const sent = forHolder(await send(ctx, transfer), (placeId) => placeId === from);
+    return { transfer: sent, undoUntil: undoUntil(sent.sentAt) };
+  },
+});
+
+export const undoSendMine = defineTool({
+  description:
+    `Undoes a send you made, within ${UNDO_MINUTES} minutes of it and before it is received: ` +
+    "every part is put back in the place it left, by a ledger row of its own, and the transfer " +
+    "is asked for again as a new one, which is answered. Refused for a transfer someone else " +
+    "sent, one already received (`already_received`), and once you no longer hold the place. " +
+    "Undone again, nothing changes. A person's own act.",
+  input: z.object({ transferId: id }),
+  output: transferOut,
+  permission: USE,
+  humanOnly: true,
+  async handler(input, ctx) {
+    const transfer = await get(ctx, TRANSFER, input.transferId);
+    const staff = await mustHold(ctx, idOf(transfer.values.from) ?? "");
+    if (transfer.values.state !== "sent") {
+      throw refuse("not_sent", "This transfer has not been sent");
     }
-    if (transfer.values.state === "cancelled") return oneOut(ctx, transfer.id);
-    if (transfer.values.state !== "sent") throw new OpsCallError("not_found", "No such transfer");
-    const received = () =>
-      refuse(
-        "already_received",
-        "This transfer has been received. To return the parts, make a transfer back.",
-      );
-    if (transfer.values.outcome === "returned") return oneOut(ctx, transfer.id);
-    if (transfer.values.outcome === "received") throw received();
+    if (idOf(transfer.values.sentBy) !== staff.userId) {
+      throw new OpsCallError("forbidden", "Someone else sent this transfer");
+    }
+    const from = idOf(transfer.values.from) ?? "";
+    const key = againKey(transfer.id);
+    const arrived = () =>
+      one(ctx, ARRIVAL, {
+        and: [
+          { field: "transfer", op: "eq", value: transfer.id },
+          { field: "state", op: "eq", value: "arrived" },
+        ],
+      });
+    const lines = (await linesOf(ctx, [transfer])).get(transfer.id) ?? [];
+    const wanted = new Map(lines.map((l) => [idOf(l.values.part) ?? "", num(l.values.quantity)]));
+    let arrival = await arrived();
+    if (!arrival) {
+      // Marked as ended with no arrival to say how: nothing here is this undo's.
+      if (transfer.values.outcome) {
+        throw transfer.values.outcome === "received"
+          ? refuse("already_received", "This transfer has been received")
+          : refuse("already_returned", "This transfer was cancelled and its parts were put back");
+      }
+      if (!(Date.now() - Date.parse(text(transfer.values.sentAt) ?? "") <= UNDO_MINUTES * 60_000)) {
+        throw tooLate("send");
+      }
+      await end(ctx, transfer, "returned", wanted, true);
+      arrival = await arrived();
+    }
+    if (arrival?.values.kind === "received") {
+      throw refuse("already_received", "This transfer has been received");
+    }
+    // Put back by a cancel, not by this undo: that stands, and nothing is asked for again.
+    if (arrival?.values.undo !== true) {
+      throw refuse("already_returned", "This transfer was cancelled and its parts were put back");
+    }
+    // The parts are back by this undo: asked for again, once, however often this runs.
+    const again = await follow(ctx, key, transfer, wanted, {
+      again: transfer.id,
+      ...(idOf(transfer.values.restOf) ? { restOf: idOf(transfer.values.restOf) as string } : {}),
+    });
+    await ready(ctx, key);
+    return forHolder(await oneOut(ctx, again.id), (placeId) => placeId === from);
+  },
+});
+
+export const receiveMine = defineTool({
+  description: `Receives a sent transfer that comes to a stock place you hold (your van): ${RECEIVE_WORDS} Refused for a place you do not hold. undoReceiveMine takes it back for ${UNDO_MINUTES} minutes. A person's own act.`,
+  input: receiveInput,
+  output: z.object({
+    transfer: transferOut,
+    undoUntil: z.string().describe("Until when undoReceiveMine takes it back (ISO)"),
+  }),
+  permission: USE,
+  humanOnly: true,
+  async handler(input, ctx) {
+    const transfer = await get(ctx, TRANSFER, input.transferId);
+    const to = idOf(transfer.values.to) ?? "";
+    await mustHold(ctx, to);
+    const received = forHolder(await receive(ctx, transfer, input), (placeId) => placeId === to);
+    return { transfer: received, undoUntil: undoUntil(received.endedAt) };
+  },
+});
+
+export const cancelMine = defineTool({
+  description:
+    "Cancels a transfer already sent from a stock place you hold, before it is received: every " +
+    "part is added back to that place, one ledger row for each. Only when the parts really are " +
+    "back there. Refused for a place you do not hold, for a transfer not sent yet (`not_sent`: " +
+    "the office cancels those), and for one already received (`already_received`). Cancelled " +
+    "again, nothing changes. A person's own act.",
+  input: z.object({ transferId: id }),
+  output: transferOut,
+  permission: USE,
+  humanOnly: true,
+  async handler(input, ctx) {
+    const transfer = await get(ctx, TRANSFER, input.transferId);
+    await mustHold(ctx, idOf(transfer.values.from) ?? "");
+    if (transfer.values.state !== "sent") {
+      throw refuse("not_sent", "This transfer has not been sent");
+    }
+    const from = idOf(transfer.values.from) ?? "";
+    return forHolder(await cancel(ctx, transfer.id, true), (placeId) => placeId === from);
+  },
+});
+
+export const undoReceiveMine = defineTool({
+  description:
+    `Undoes a receipt you made, within ${UNDO_MINUTES} minutes of it: what arrived comes off ` +
+    "your place again, by a ledger row for each part, and the transfer is sent and not " +
+    "received, as it was, to be received again. Refused for a receipt someone else made, when a " +
+    "part has been used since so the place cannot give it back (`used_since`), and once you no " +
+    "longer hold the place. Undone again, nothing changes. A person's own act.",
+  input: z.object({ transferId: id }),
+  output: transferOut,
+  permission: USE,
+  humanOnly: true,
+  async handler(input, ctx) {
+    const transfer = await get(ctx, TRANSFER, input.transferId);
+    const place = idOf(transfer.values.to) ?? "";
+    const staff = await mustHold(ctx, place);
+    const notMine = () => new OpsCallError("forbidden", "Someone else received this transfer");
+    /** The transfer reads as sent again, and the undo is finished. */
+    const reopen = async (undo: HostRecord) => {
+      await ctx.ops.call("record.update", {
+        object: TRANSFER,
+        id: transfer.id,
+        values: { outcome: null, endedByName: null, endedAt: null, short: 0 },
+      });
+      await ctx.ops.call("record.update", {
+        object: UNRECEIVE,
+        id: undo.id,
+        values: { finished: true },
+      });
+      return forHolder(await oneOut(ctx, transfer.id), (placeId) => placeId === place);
+    };
     const arrival = await one(ctx, ARRIVAL, {
       and: [
         { field: "transfer", op: "eq", value: transfer.id },
         { field: "state", op: "eq", value: "arrived" },
       ],
     });
-    if (arrival) await mark(ctx, transfer, arrival);
-    if (arrival?.values.kind === "returned") return oneOut(ctx, transfer.id);
-    if (arrival) throw received();
-    if (!input.putBack) {
-      throw refuse(
-        "already_sent",
-        `${text(transfer.values.sentByName) ?? "Someone"} has already sent this transfer`,
-        { sentByName: text(transfer.values.sentByName), sentAt: text(transfer.values.sentAt) },
-      );
+    if (!arrival) {
+      // An undo that died after it let go of the arrival is finished here.
+      const left =
+        transfer.values.outcome === "received"
+          ? await one(ctx, UNRECEIVE, {
+              and: [
+                { field: "transfer", op: "eq", value: transfer.id },
+                { field: "state", op: "eq", value: "undone" },
+                { field: "finished", op: "eq", value: false },
+              ],
+            })
+          : null;
+      if (!left) {
+        if (transfer.values.state === "sent" && !transfer.values.outcome) {
+          return forHolder(await oneOut(ctx, transfer.id), (placeId) => placeId === place);
+        }
+        throw refuse("not_received", "This transfer has not been received");
+      }
+      if (idOf(left.values.by) !== staff.userId) throw notMine();
+      return reopen(left);
     }
-    const lines = (await linesOf(ctx, [transfer])).get(transfer.id) ?? [];
-    return end(
-      ctx,
-      transfer,
-      "returned",
-      new Map(lines.map((l) => [idOf(l.values.part) ?? "", num(l.values.quantity)])),
-    );
+    if (arrival.values.kind !== "received") {
+      throw refuse("already_returned", "This transfer was cancelled and its parts were put back");
+    }
+    if (idOf(arrival.values.by) !== staff.userId) throw notMine();
+    const mine = () => one(ctx, UNRECEIVE, { field: "arrival", op: "eq", value: arrival.id });
+    let undo = await mine();
+    // Until the parts are off, the time counts: an undo the place refused is not kept for later.
+    if (
+      undo?.values.state !== "undone" &&
+      !(Date.now() - Date.parse(text(arrival.values.at) ?? "") <= UNDO_MINUTES * 60_000)
+    ) {
+      throw tooLate("receipt");
+    }
+    if (!undo) {
+      try {
+        undo = await ctx.ops.call<HostRecord>("record.create", {
+          object: UNRECEIVE,
+          values: {
+            name: text(transfer.values.name) ?? "Transfer",
+            transfer: transfer.id,
+            arrival: arrival.id,
+            place,
+            by: staff.userId,
+            byName: staff.name,
+            at: new Date().toISOString(),
+            finished: false,
+          },
+        });
+      } catch (error) {
+        if (codeOf(error) !== "conflict") throw error;
+        undo = await mine();
+        if (!undo) throw error;
+      }
+    }
+    if (undo.values.state !== "undone") {
+      const [came, have] = await Promise.all([
+        all(ctx, ARRIVAL_LINE, { field: "arrival", op: "eq", value: arrival.id }),
+        all(ctx, UNRECEIVE_LINE, { field: "unreceive", op: "eq", value: undo.id }),
+      ]);
+      const written = new Set(have.map((l) => idOf(l.values.part) ?? ""));
+      for (const line of came) {
+        const part = idOf(line.values.part) ?? "";
+        if (written.has(part)) continue;
+        try {
+          await ctx.ops.call("record.create", {
+            object: UNRECEIVE_LINE,
+            values: {
+              name: text(line.values.name) ?? "Transfer",
+              unreceive: undo.id,
+              part,
+              quantity: num(line.values.quantity),
+            },
+          });
+        } catch (error) {
+          // Undone twice at once: the other call wrote this line.
+          if (codeOf(error) !== "conflict") throw error;
+        }
+      }
+      try {
+        await ctx.ops.call("record.update", {
+          object: UNRECEIVE,
+          id: undo.id,
+          from: "undoing",
+          values: { state: "undone" },
+        });
+      } catch (error) {
+        if ((await mine())?.values.state !== "undone") {
+          // The host refuses to take off more than the place has, in the batch of the move.
+          if (stockRule(error)) {
+            throw refuse(
+              "used_since",
+              "Some of these parts have been used since. Ask the office to correct the stock.",
+            );
+          }
+          throw error;
+        }
+      }
+    }
+    // The arrival stands in the ledger and lets go of the transfer, which can arrive again.
+    await ctx.ops.call("record.update", {
+      object: ARRIVAL,
+      id: arrival.id,
+      values: { transfer: null, undoneOf: transfer.id },
+    });
+    return reopen(undo);
   },
 });

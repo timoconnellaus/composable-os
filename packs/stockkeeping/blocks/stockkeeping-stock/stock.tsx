@@ -28,6 +28,7 @@ import {
   type StockListPart,
   type StockScreenHooks,
   type Transfer,
+  toOrderWords,
   totalWords,
   transferItems,
 } from "@composable-os/pack-stockkeeping/client";
@@ -141,7 +142,7 @@ export function Stock({ stockkeeping: stock }: { stockkeeping: Stock }) {
                 className="self-stretch"
                 title={part.name ?? "Part"}
                 hasAttention
-                attention={[belowWords(place.name, at), movingWords(at)]
+                attention={[belowWords(place.name, at), movingWords(at), toOrderWords(place, at)]
                   .filter(Boolean)
                   .join(" · ")}
                 hasLine

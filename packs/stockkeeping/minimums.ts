@@ -1,7 +1,7 @@
 // Minimums and what is moving (stage 105, ADR 1890): the sums a list of stock below minimum and a
 // transfer share. Nothing here reads or writes: the tools hold the rules with these (a transfer
-// that leaves its place below a minimum is refused unless asked for anyway), and the screens
-// suggest with them.
+// never asks for more than a place has to give; a minimum holds nothing up, it says what to move
+// in or order), and the screens suggest with them.
 
 /** One part at one place. */
 export interface PlaceStock {
@@ -32,10 +32,6 @@ export const canGive = (s: PlaceStock) => Math.max(0, s.onHand - s.out);
 
 /** How many the place can give and stay at its minimum. */
 export const spare = (s: PlaceStock) => Math.max(0, canGive(s) - s.minimum);
-
-/** Whether giving `quantity` leaves the place below its minimum. */
-export const leavesBelow = (s: PlaceStock, quantity: number) =>
-  s.minimum > 0 && canGive(s) - quantity < s.minimum;
 
 /**
  * The places that have any to give to `to`, the one that can spare most first (then as given),
