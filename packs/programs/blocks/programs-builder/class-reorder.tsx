@@ -211,7 +211,10 @@ export function ReorderView({
           <section
             // biome-ignore lint/suspicious/noArrayIndexKey: a block is its place
             key={b}
-            className={cn("flex flex-col gap-2 rounded-lg", draggingThis && "outline-1 outline-border outline-dashed")}
+            className={cn(
+              "flex flex-col gap-2 rounded-lg",
+              draggingThis && "outline-1 outline-border outline-dashed",
+            )}
             data-testid="reorder-block"
           >
             <div

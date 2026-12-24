@@ -495,7 +495,7 @@
     "skin": "web",
     "width": 1280,
     "height": 1340,
-    "fingerprint": "5115606ba67d0a2e"
+    "fingerprint": "2ce42019c297c76b"
   },
   "programs-class-today": {
     "skin": "web",
@@ -728,7 +728,7 @@
   "shop-checkout": {
     "skin": "web",
     "width": 640,
-    "height": 800,
+    "height": 888,
     "fingerprint": "533133f5d8da2f56"
   },
   "shop-item": {
