@@ -1,0 +1,46 @@
+{
+  "name": "Warehouse sends a load",
+  "description": "Pat sends Van 2's load from the warehouse: one part goes, one needs Send anyway because it leaves the warehouse below its minimum, and one can't go because the warehouse has too few.",
+  "before": [
+    {
+      "press": "p"
+    }
+  ],
+  "steps": [
+    {
+      "wait": 1500
+    },
+    {
+      "click": "css:[data-name=\"send to Van 2\"]",
+      "pause": 2500
+    },
+    {
+      "click": "css:[data-name=\"send button\"]",
+      "pause": 4000
+    },
+    {
+      "click": "css:[data-name=\"send button\"]",
+      "pause": 2500
+    },
+    {
+      "click": "css:[data-name=\"send anyway\"] input",
+      "pause": 1500
+    },
+    {
+      "click": "css:[data-name=\"send button\"]",
+      "pause": 4000
+    }
+  ],
+  "video": {
+    "seconds": 22.7,
+    "w": 554,
+    "h": 1080,
+    "recordedAt": "2026-12-24T01:03:36.230Z",
+    "flow": "54cbc14610fab6be542154030ad0a5e0a1fa2471c56bcd6801241835e702fed9",
+    "files": {
+      "mockups/shared/assets/3100e775e8616cd2.woff2": "3100e775e8616cd2611beecfa23a4263d7037586789b43f035236a2e6fbd4c62",
+      "mockups/shared/css/a58bb3260c40fd39.css": "a58bb3260c40fd3910659a950907bcec57233de59a0cf97d53a42c2d6f02d729",
+      "mockups/trade/crew-app-transfer/moving-stock-on-the-phone.html": "6998c58b1805b4064ede3e107dfa6cd1e293146284a6791dba79f9ad273b4894"
+    }
+  }
+}

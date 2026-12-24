@@ -1,0 +1,314 @@
+<!doctype html>
+<html lang="en" data-brand="Tradies">
+<head>
+<meta charset="utf-8">
+<title>Moving stock on the crew's phone</title>
+<meta name="kim-frame" content="390x760">
+<link rel="stylesheet" href="../../shared/css/a58bb3260c40fd39.css">
+<style>
+/* The phone shell (frame, scroll area, foot, tabs, cards, rows, buttons, the notice with Undo) is
+   the one the gym members' app click-through draws, over the same shared theme. */
+html,body{margin:0;background:var(--background);font-family:"Inter Variable",Inter,system-ui,sans-serif}
+.phone{width:390px;height:760px;position:relative;overflow:hidden;background:var(--background);color:var(--foreground);display:flex;flex-direction:column;font-size:15px;line-height:20px}
+.phone *{box-sizing:border-box}
+.scroll{flex:1;min-height:0;overflow:auto;padding:16px 16px 20px;display:flex;flex-direction:column;gap:16px}
+.scroll>*{flex:none}
+.h1{font-weight:800;font-size:26px;line-height:30px;margin:0}
+.h2{font-weight:700;font-size:16px;line-height:20px;margin:0}
+.over{font-size:13px;font-weight:600;color:var(--muted-foreground)}
+.muted{color:var(--muted-foreground);font-size:13px;line-height:18px}
+.back{background:none;border:0;color:var(--foreground);font:inherit;font-weight:600;padding:0;display:flex;align-items:center;gap:6px;cursor:pointer;align-self:flex-start}
+.back svg{width:16px;height:16px}
+.card{background:var(--card);border-radius:12px;border:1px solid var(--border)}
+.btn{font:inherit;font-weight:700;height:52px;border-radius:10px;border:0;background:var(--primary);color:var(--primary-foreground);width:100%;cursor:pointer}
+.btn.quiet{background:transparent;color:var(--foreground);border:1px solid var(--border)}
+.foot{padding:12px 16px;border-top:1px solid var(--border);display:flex;flex-direction:column;gap:8px;background:var(--background)}
+.tabs{display:flex;border-top:1px solid var(--border);background:var(--card)}
+.tab{flex:1;background:none;border:0;font:inherit;font-size:12px;font-weight:600;color:var(--muted-foreground);padding:10px 0 12px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:4px}
+.tab svg{width:22px;height:22px}
+.tab[aria-current=page]{color:var(--foreground)}
+.rows>*+*{border-top:1px solid var(--border)}
+.row{display:flex;align-items:center;gap:12px;padding:14px 12px;width:100%;background:none;border:0;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.row .grow{flex:1;min-width:0}
+.row .t{font-weight:600}
+.row svg.chev{width:16px;height:16px;color:var(--muted-foreground);flex:none}
+.row .n{font-weight:700;font-variant-numeric:tabular-nums}
+.kv{display:flex;justify-content:space-between;align-items:center;padding:12px;gap:12px}
+.kv span{color:var(--muted-foreground)}
+.kv b{font-weight:600;text-align:right}
+.kv a{color:inherit;font-weight:600}
+.toast{position:absolute;left:16px;right:16px;bottom:144px;background:var(--foreground);color:var(--background);border-radius:10px;padding:12px 14px;display:flex;justify-content:space-between;gap:12px;font-weight:600;z-index:6}
+.toast button{background:none;border:0;font:inherit;font-weight:700;text-decoration:underline;color:inherit;cursor:pointer}
+
+.visit{padding:14px 12px;display:flex;flex-direction:column;gap:4px;width:100%;text-align:left;font:inherit;color:inherit;cursor:pointer}
+.visit .time{font-weight:700;font-variant-numeric:tabular-nums}
+.visit .addr{font-weight:600}
+.visit.done{opacity:.62}
+.state{font-size:13px;font-weight:700}
+.state.go{color:var(--foreground);background:var(--primary);color:var(--primary-foreground);border-radius:999px;padding:2px 10px;align-self:flex-start}
+.note{padding:12px;background:var(--muted);border-radius:12px}
+.field{display:flex;flex-direction:column;gap:6px}
+.field label{font-weight:600;font-size:14px}
+.field input,.field textarea,.field select{font:inherit;color:var(--foreground);background:var(--background);border:1px solid var(--border);border-radius:10px;padding:0 12px;height:48px;width:100%}
+.field textarea{height:88px;padding:10px 12px;resize:none}
+.field .msg{color:var(--destructive,#b42318);font-size:13px;font-weight:600}
+/* Only an optional field is marked, in light grey (the owner, 22 Dec). */
+.opt{font-weight:400;color:var(--muted-foreground)}
+/* The shared warning box: orange (the owner, 22 Dec). */
+.warn{padding:12px;border-radius:10px;border:1px solid var(--warning-border);background:var(--warning-bg);color:var(--warning-foreground);font-weight:600}
+.scrim{position:absolute;inset:0;background:rgba(0,0,0,.4);z-index:4}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:var(--background);border-radius:18px 18px 0 0;padding:18px 16px 20px;display:flex;flex-direction:column;gap:14px;z-index:5;box-shadow:0 -8px 30px rgba(0,0,0,.18)}
+.sheet .top{display:flex;justify-content:space-between;align-items:center}
+.x{background:none;border:0;font:inherit;font-weight:600;color:var(--foreground);cursor:pointer;padding:0}
+.stepper{display:flex;align-items:center;justify-content:space-between;background:var(--muted);border-radius:10px;height:56px}
+.stepper button{width:64px;height:56px;background:none;border:0;color:var(--foreground);font-size:26px;cursor:pointer}
+.stepper .v{font-weight:800;font-size:22px;font-variant-numeric:tabular-nums}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.shot{aspect-ratio:1;border-radius:10px;border:1px solid var(--border);background:linear-gradient(145deg,var(--muted),var(--card));display:grid;place-items:center;color:var(--muted-foreground);position:relative}
+.shot svg{width:44px;height:44px}
+.shot i{position:absolute;left:6px;bottom:4px;font-style:normal;font-size:11px;font-weight:600}
+.empty{padding:28px 12px;text-align:center;color:var(--muted-foreground)}
+.addr-row{display:flex;align-items:flex-start;gap:12px}
+.addr-row .h1{flex:1;min-width:0}
+.mapbtn{flex:none;width:48px;height:48px;border-radius:12px;border:1px solid var(--border);background:var(--card);color:var(--foreground);display:grid;place-items:center;cursor:pointer}
+.mapbtn svg{width:24px;height:24px}
+.btn.small{height:44px;width:auto;padding:0 16px;display:inline-flex;align-items:center;gap:8px;align-self:flex-start}
+.btn.small svg{width:18px;height:18px}
+.vcard{display:flex;flex-direction:column}
+.vcard .btn.small{margin:0 12px 14px}
+.mapsapp{position:absolute;inset:0;z-index:8;background:#d7d9dc;color:#1c1d1f;display:flex;flex-direction:column}
+.mapsapp .bar{background:#f4f4f5;padding:10px 14px;font-weight:600;font-size:13px}
+.mapsapp .bar button{background:none;border:0;font:inherit;font-weight:600;color:#1c1d1f;cursor:pointer;padding:0}
+.mapsapp .mid{flex:1;display:grid;place-items:center;font-size:13px;color:#5b5d61;font-weight:600}
+.mapsapp .dest{background:#f4f4f5;padding:16px;display:flex;flex-direction:column;gap:4px}
+.mapsapp .dest b{font-size:18px;line-height:24px}
+.days,.times{display:flex;flex-wrap:wrap;gap:8px}
+.chip{font:inherit;font-weight:600;height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--border);background:var(--background);color:var(--foreground);cursor:pointer}
+.chip.on{background:var(--foreground);color:var(--background);border-color:var(--foreground)}
+.signin{flex:1;display:flex;flex-direction:column;justify-content:center;gap:16px;padding:24px 20px}
+.link{background:none;border:0;font:inherit;font-weight:600;text-decoration:underline;color:var(--foreground);cursor:pointer;padding:0;align-self:flex-start}
+.count{font-weight:700;color:var(--muted-foreground);font-variant-numeric:tabular-nums}
+.group{display:flex;flex-direction:column;gap:8px}
+.group .hd{display:flex;justify-content:space-between;align-items:baseline}
+.rowwrap{display:flex;flex-direction:column}
+.rowwrap .under{padding:0 12px 14px;display:flex;flex-direction:column;gap:10px}
+.tick{display:flex;align-items:center;gap:10px;font-weight:600;min-height:44px;cursor:pointer}
+.tick input{width:22px;height:22px;accent-color:var(--foreground)}
+.bad{color:var(--destructive,#b42318);font-size:13px;font-weight:600}
+.btn.danger{background:var(--destructive,#b42318);color:#fff}
+</style>
+</head>
+<body>
+<div class="phone" id="app" data-name="crew phone"></div>
+<script>
+// The shell and its parts are the approved crew app drawing's (trade/crew-app-first-version). This
+// one draws moving stock: the load list a van receives, parts a van is asked to send, and the
+// warehouse sending a van's load. What the host does is ADR 1890: one part to a transfer, stock
+// leaves a place as it is sent and lands as it is received, fewer can arrive than were sent, a
+// send is refused when the place holds too few or would fall below a minimum (that one with
+// "Send anyway"), and a sent transfer is taken back only by cancelling it, which asks first.
+// The drawing is Sam Okafor, who holds Van 1, until "p" is pressed: then it is Pat Marsh, who
+// holds the Warehouse.
+const I = {
+  chev:'<svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m9 5 7 7-7 7"/></svg>',
+  back:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m15 5-7 7 7 7"/></svg>',
+  day:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>',
+  van:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 7h11v9H2zM13 10h5l3 3v3h-8z"/><circle cx="7" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/></svg>',
+  account:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg>',
+};
+const PARTS = {
+  dpp:{ name:"Double power point 10 A" }, ss:{ name:"Safety switch 20 A" },
+  cable:{ name:"Twin and earth cable 2.5 mm", unit:"Rolls of 100 m" }, bh:{ name:"Batten holder" },
+  con:{ name:"Conduit 20 mm, 4 m", unit:"Lengths" }, jb:{ name:"Junction box" },
+  led:{ name:"LED downlight 9 W" }, sa:{ name:"Smoke alarm 240 V" },
+};
+const ORDER = ["dpp","ss","cable","bh","con","jb","led","sa"];
+const HELD = {
+  "Van 1":{ dpp:2, ss:1, cable:0, bh:6, con:5, jb:9, led:15, sa:0 },
+  "Warehouse":{ dpp:40, ss:12, cable:6, bh:9, con:1, jb:30, led:50, sa:10 },
+};
+const MIN = { "Warehouse":{ bh:8 } };
+const HOLDER = { "Van 1":"Sam Okafor", "Van 2":"Dale Nguyen", "Warehouse":"Pat Marsh" };
+// One part to a transfer, as the office asks for them.
+const T = [
+  { id:1, from:"Warehouse", to:"Van 1", part:"dpp", n:12, state:"sent", by:"Pat Marsh", at:"6:40 am" },
+  { id:2, from:"Warehouse", to:"Van 1", part:"ss", n:2, state:"sent", by:"Pat Marsh", at:"6:40 am" },
+  { id:3, from:"Warehouse", to:"Van 1", part:"cable", n:1, state:"sent", by:"Pat Marsh", at:"6:40 am" },
+  { id:4, from:"Warehouse", to:"Van 1", part:"sa", n:4, state:"asked", by:"Jo Marsh", at:"7:05 am" },
+  { id:5, from:"Van 1", to:"Van 2", part:"jb", n:3, state:"asked", by:"Jo Marsh", at:"7:20 am" },
+  { id:6, from:"Warehouse", to:"Van 2", part:"led", n:6, state:"asked", by:"Jo Marsh", at:"7:22 am" },
+  { id:7, from:"Warehouse", to:"Van 2", part:"bh", n:2, state:"asked", by:"Jo Marsh", at:"7:22 am" },
+  { id:8, from:"Warehouse", to:"Van 2", part:"con", n:3, state:"asked", by:"Jo Marsh", at:"7:22 am" },
+];
+const S = { me:"Sam Okafor", place:"Van 1", tab:"stock", view:"stock", to:null, open:null, sheet:null, edit:null, qty:0, arrived:{}, anyway:{}, refused:{}, msg:"", toast:null };
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+const nm = t => PARTS[t.part].name;
+const held = (place, part) => (HELD[place] || {})[part] ?? 0;
+const incoming = state => T.filter(t => t.to === S.place && t.state === state);
+const toSend = () => T.filter(t => t.from === S.place && t.state === "asked");
+const sentOut = () => T.filter(t => t.from === S.place && t.state === "sent");
+const places = list => [...new Set(list.map(t => t.to))];
+const got = t => S.arrived[t.id] ?? t.n;
+
+function stock(){
+  const on = incoming("sent"), wait = incoming("asked"), send = toSend(), out = sentOut();
+  const van = S.place !== "Warehouse";
+  const load = on.length || wait.length
+    ? [on.length ? plural(on.length, "part to receive", "parts to receive") : "", wait.length ? `${wait.length} not sent yet` : ""].filter(Boolean).join(" · ")
+    : `Nothing on its way to ${S.place}`;
+  return `<div class="scroll">
+    <div><div class="over">${S.place}</div><h1 class="h1">${van ? "Van stock" : "Stock"}</h1></div>
+    ${van ? `<div class="card rows" data-name="load list">
+      <button class="row" data-a="go" data-view="load" data-name="load list row"><span class="grow"><span class="t">Load list</span><div class="muted">${load}</div></span>${I.chev}</button>
+    </div>` : ""}
+    ${send.length ? `<div class="group" data-name="parts to send"><div class="hd"><h2 class="h2">To send</h2><span class="count">${send.length}</span></div>
+      <div class="card rows">${places(send).map(to => { const list = send.filter(t => t.to === to), one = list.length === 1 ? list[0] : null;
+        return `<button class="row" data-a="send-open" data-to="${to}" data-name="send to ${to}"><span class="grow"><span class="t">${one ? `${one.n} ${nm(one)}` : plural(list.length, "part", "parts")} to ${to}</span><div class="muted">Asked for by ${list[0].by}, today ${list[0].at}</div></span>${I.chev}</button>`; }).join("")}</div></div>` : ""}
+    ${out.length ? `<div class="group" data-name="sent, not received yet"><div class="hd"><h2 class="h2">Sent, not received yet</h2><span class="count">${out.length}</span></div>
+      <div class="card rows">${out.map(t => `<button class="row" data-a="out-open" data-id="${t.id}" data-name="sent ${nm(t)}"><span class="grow"><span class="t">${t.n} ${nm(t)} to ${t.to}</span><div class="muted">${HOLDER[t.to]} to receive</div></span>${I.chev}</button>`).join("")}</div></div>` : ""}
+    <div class="group"><h2 class="h2">Parts in ${S.place}</h2>
+    <div class="card rows" data-name="parts in ${S.place}">${ORDER.map(k => `<div class="row" style="cursor:default"><span class="grow"><span class="t">${PARTS[k].name}</span>${PARTS[k].unit ? `<div class="muted">${PARTS[k].unit}</div>` : ""}</span><span class="n">${held(S.place, k)}</span></div>`).join("")}</div></div>
+  </div>${tabs()}`;
+}
+
+function load(){
+  const on = incoming("sent"), wait = incoming("asked");
+  const short = on.reduce((sum, t) => sum + t.n - got(t), 0);
+  return `<div class="scroll">
+    <button class="back" data-a="tab" data-tab="stock" data-name="back to van stock">${I.back}Van stock</button>
+    <h1 class="h1">${S.place} load list</h1>
+    ${on.length ? `<div class="group" data-name="parts to receive"><div class="hd"><h2 class="h2">Sent from ${on[0].from}</h2><span class="count">${on.length}</span></div>
+      <div class="card rows">${on.map(t => `<button class="row" data-a="arrived" data-id="${t.id}" data-name="${nm(t)}"><span class="grow"><span class="t">${nm(t)}</span><div class="muted">${got(t) < t.n ? `${got(t)} arrived, ${t.n - got(t)} short` : `Sent by ${t.by}, today ${t.at}`}</div></span><span class="n">${got(t)}</span>${I.chev}</button>`).join("")}</div></div>` : ""}
+    ${wait.length ? `<div class="group" data-name="not sent yet"><div class="hd"><h2 class="h2">Not sent yet</h2><span class="count">${wait.length}</span></div>
+      <div class="card rows">${wait.map(t => `<div class="row" style="cursor:default"><span class="grow"><span class="t">${nm(t)}</span><div class="muted">${HOLDER[t.from]} to send · asked for by ${t.by}</div></span><span class="n">${t.n}</span></div>`).join("")}</div></div>` : ""}
+    ${on.length || wait.length ? "" : `<div class="card empty">Nothing on its way to ${S.place}</div>`}
+  </div>${on.length ? `<div class="foot"><button class="btn" data-a="receive" data-name="receive button">Receive ${plural(on.length, "part", "parts")}${short ? `, ${short} short` : ""}</button></div>` : ""}${tabs()}`;
+}
+
+function send(){
+  const list = toSend().filter(t => t.to === S.to), ready = list.filter(t => S.refused[t.id] !== "few");
+  return `<div class="scroll">
+    <button class="back" data-a="tab" data-tab="stock" data-name="back to stock">${I.back}${S.place === "Warehouse" ? "Stock" : "Van stock"}</button>
+    <div><h1 class="h1">${S.place} to ${S.to}</h1><div class="muted">Asked for by ${list[0]?.by}, today ${list[0]?.at} · ${HOLDER[S.to]} to receive</div></div>
+    <div class="group" data-name="parts to send"><div class="hd"><h2 class="h2">Parts to send</h2><span class="count">${list.length}</span></div>
+      <div class="card rows">${list.map(t => { const r = S.refused[t.id], left = held(S.place, t.part) - t.n;
+        return `<div class="rowwrap"><div class="row" style="cursor:default"><span class="grow"><span class="t">${nm(t)}</span><div class="muted">${held(S.place, t.part)} in ${S.place}</div></span><span class="n">${t.n}</span></div>
+        ${r === "min" ? `<div class="under"><div class="warn" data-name="below minimum warning">Sending this leaves ${S.place} with ${left}, below its minimum of ${MIN[S.place][t.part]}.</div>
+          <label class="tick" data-name="send anyway"><input type="checkbox" data-a="anyway" data-id="${t.id}" ${S.anyway[t.id] ? "checked" : ""}>Send anyway</label></div>` : ""}
+        ${r === "few" ? `<div class="under"><div class="bad" role="alert" data-name="not enough to send">${S.place} has ${held(S.place, t.part)}. Not sent.</div></div>` : ""}</div>`; }).join("")}</div></div>
+    ${S.msg ? `<div class="field"><div class="msg" role="alert">${S.msg}</div></div>` : ""}
+  </div>${ready.length ? `<div class="foot"><button class="btn" data-a="send" data-name="send button">Send ${ready.length === 1 ? `${ready[0].n} ${nm(ready[0])}` : plural(ready.length, "part", "parts")} to ${S.to}</button></div>` : ""}${tabs()}`;
+}
+
+function out(){
+  const t = T.find(x => x.id === S.open);
+  return `<div class="scroll">
+    <button class="back" data-a="tab" data-tab="stock" data-name="back to stock">${I.back}${S.place === "Warehouse" ? "Stock" : "Van stock"}</button>
+    <div><h1 class="h1">${t.from} to ${t.to}</h1><div class="muted">Sent by ${t.sentBy}, today ${t.sentAt} · ${HOLDER[t.to]} to receive</div></div>
+    <div class="group"><div class="hd"><h2 class="h2">Parts sent</h2><span class="count">1</span></div>
+      <div class="card rows"><div class="row" style="cursor:default"><span class="grow t">${nm(t)}</span><span class="n">${t.n}</span></div></div></div>
+  </div><div class="foot"><button class="btn quiet" data-a="cancel-ask" data-name="cancel transfer button">Cancel transfer</button></div>${tabs()}`;
+}
+
+function day(){
+  return `<div class="scroll">
+    <div><div class="over">Tuesday 3 March</div><h1 class="h1">4 visits today</h1></div>
+    <div class="card rows" data-name="today's visits">${[["7:30 am","12 Example Street, Tarrow Bend","Two power points in the garage · Mira Tannock"],["10:00 am","4 Sample Road, Fig Hollow","Safety check before sale · Oskar Lind"],["1:00 pm","Unit 4, 88 Placeholder Parade, Tarrow Bend","Lights out in the stairwell · Pell Quarrie"],["3:30 pm","Lot 14, Wattle Rise estate","Temporary power for a new build · Ines Varga"]]
+      .map(x => `<div class="visit" style="cursor:default"><span class="time">${x[0]}</span><span class="addr">${x[1]}</span><span class="muted">${x[2]}</span></div>`).join("")}</div>
+  </div>${tabs()}`;
+}
+
+function account(){
+  return `<div class="scroll">
+    <h1 class="h1">Account</h1>
+    <div class="card rows">
+      <div class="kv"><span>Name</span><b>${S.me}</b></div>
+      <div class="kv"><span>Business</span><b>Kestrel Electrical</b></div>
+    </div>
+  </div>${tabs()}`;
+}
+
+function tabs(){
+  const t = (key, label, icon) => `<button class="tab" data-a="tab" data-tab="${key}" ${S.tab === key ? 'aria-current="page"' : ""} data-name="${label} tab">${icon}${label}</button>`;
+  return `<nav class="tabs" data-name="tabs">${S.place === "Warehouse" ? "" : t("day","My day",I.day)}${t("stock", S.place === "Warehouse" ? "Stock" : "Van stock", I.van)}${t("account","Account",I.account)}</nav>`;
+}
+
+function sheet(){
+  if (!S.sheet) return "";
+  let body = "";
+  if (S.sheet === "arrived") {
+    const t = T.find(x => x.id === S.edit), miss = t.n - S.qty;
+    body = `<div class="top"><h2 class="h2">${nm(t)}</h2><button class="x" data-a="close" data-name="cancel">Cancel</button></div>
+      <div class="stepper" data-name="number arrived"><button data-a="less" aria-label="One fewer">−</button><span class="v">${S.qty}</span><button data-a="more" aria-label="One more">+</button></div>
+      <div class="muted">Arrived of ${t.n} sent</div>
+      <button class="btn" data-a="save-arrived" data-name="save arrived button">${miss ? `Save ${S.qty} arrived, ${miss} short` : `Save ${S.qty} arrived`}</button>`;
+  }
+  if (S.sheet === "cancel") {
+    const t = T.find(x => x.id === S.open);
+    body = `<div class="top"><h2 class="h2">Cancel this transfer?</h2></div>
+      <div>It has been sent. Cancelling puts ${t.n} ${nm(t)} back in ${t.from}.</div>
+      <button class="btn danger" data-a="cancel" data-name="cancel transfer confirm">Cancel transfer</button>
+      <button class="btn quiet" data-a="close" data-name="keep transfer">Keep transfer</button>`;
+  }
+  return `<div class="scrim" data-a="close"></div><div class="sheet" role="dialog" aria-label="${S.sheet}">${body}</div>`;
+}
+
+function render(){
+  const views = { stock, load, send, out, day, account };
+  const toast = S.toast ? `<div class="toast" role="status" data-name="notice">${S.toast.text}${S.toast.undo ? `<button data-a="undo" data-name="undo">Undo</button>` : ""}</div>` : "";
+  document.getElementById("app").innerHTML = views[S.view]() + sheet() + toast;
+}
+
+const A = {
+  tab(el){ S.tab = el.dataset.tab; S.view = S.tab; S.sheet = null; S.msg = ""; },
+  go(el){ S.view = el.dataset.view; },
+  arrived(el){ S.edit = +el.dataset.id; S.qty = got(T.find(x => x.id === S.edit)); S.sheet = "arrived"; },
+  less(){ S.qty = Math.max(0, S.qty - 1); },
+  more(){ S.qty = Math.min(T.find(x => x.id === S.edit).n, S.qty + 1); },
+  "save-arrived"(){ S.arrived[S.edit] = S.qty; S.sheet = null; },
+  // Each part is its own transfer: what arrived lands in the van, the rest is in neither place.
+  receive(){ const on = incoming("sent"); let short = 0;
+    for (const t of on) { const n = got(t); HELD[S.place][t.part] = held(S.place, t.part) + n; short += t.n - n; t.state = "received"; }
+    S.view = "stock"; S.toast = { text:`${plural(on.length, "part", "parts")} received in ${S.place}${short ? `, ${short} short` : ""}` }; },
+  "send-open"(el){ S.to = el.dataset.to; S.view = "send"; S.msg = ""; },
+  anyway(el){ S.anyway[+el.dataset.id] = el.checked; S.msg = ""; },
+  // The host judges each one as it is sent: too few in the place is refused, and so is falling
+  // below a minimum until "Send anyway" is ticked. What can go, goes.
+  send(){ const list = toSend().filter(t => t.to === S.to), went = [], to = S.to; S.msg = "";
+    for (const t of list) {
+      const left = held(S.place, t.part) - t.n, min = (MIN[S.place] || {})[t.part] ?? 0;
+      if (left < 0) { S.refused[t.id] = "few"; continue; }
+      if (left < min && !S.anyway[t.id]) { if (S.refused[t.id] === "min") S.msg = `Tick Send anyway to send ${nm(t)}`; S.refused[t.id] = "min"; continue; }
+      HELD[S.place][t.part] = left; t.state = "sent"; t.sentBy = S.me; t.sentAt = "7:41 am"; delete S.refused[t.id]; went.push(t);
+    }
+    // Undo puts the parts back and leaves each transfer asked for, as it was.
+    if (went.length) S.toast = { text:`${went.length === 1 ? `${went[0].n} ${nm(went[0])}` : plural(went.length, "part", "parts")} sent to ${to}`,
+      undo:() => { for (const t of went) { HELD[t.from][t.part] = held(t.from, t.part) + t.n; t.state = "asked"; } } };
+    if (!toSend().some(t => t.to === S.to)) S.view = "stock"; },
+  "out-open"(el){ S.open = +el.dataset.id; S.view = "out"; },
+  "cancel-ask"(){ S.sheet = "cancel"; },
+  cancel(){ const t = T.find(x => x.id === S.open); HELD[t.from][t.part] = held(t.from, t.part) + t.n; t.state = "returned"; S.sheet = null; S.view = "stock";
+    S.toast = { text:`Transfer cancelled. ${t.n} ${nm(t)} back in ${t.from}` }; },
+  close(){ S.sheet = null; },
+  undo(){ S.toast.undo(); S.toast = null; },
+};
+document.getElementById("app").addEventListener("click", e => {
+  const el = e.target.closest("[data-a]");
+  if (!el) return;
+  const a = el.dataset.a;
+  if (a === "anyway") return;
+  if (a !== "undo") S.toast = null;
+  A[a](el);
+  render();
+});
+document.getElementById("app").addEventListener("change", e => {
+  if (e.target.dataset.a !== "anyway") return;
+  A.anyway(e.target);
+  render();
+});
+// "p": the drawing becomes Pat Marsh, who holds the Warehouse.
+document.addEventListener("keydown", e => { if (e.key === "p") { Object.assign(S, { me:"Pat Marsh", place:"Warehouse", tab:"stock", view:"stock", sheet:null, toast:null }); render(); } });
+render();
+</script>
+</body>
+</html>

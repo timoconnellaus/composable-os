@@ -1,0 +1,14 @@
+{
+  "checks": [
+    {
+      "hash": "4d612d7f248eb42622547624114c161fb43f464942eb96d477457cb0caf91e44",
+      "at": "2026-12-24T00:58:13.003Z",
+      "note": "New drawing. Checked every state with ux-writing: plain trade labels, buttons name what they do (Receive 3 parts, 1 short; Send 3 Junction box to Van 2), messages say what happened and what to do (Tick Send anyway to send Batten holder; Warehouse has 1. Not sent.)."
+    },
+    {
+      "hash": "6998c58b1805b4064ede3e107dfa6cd1e293146284a6791dba79f9ad273b4894",
+      "at": "2026-12-24T01:01:39.412Z",
+      "note": "Read every state again after recording. Changed one line: a part's unit no longer follows the number held on a send (it read 1 lengths in Warehouse); now 1 in Warehouse."
+    }
+  ]
+}
