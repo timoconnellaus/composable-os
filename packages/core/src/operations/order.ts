@@ -951,7 +951,7 @@ export const orderList = defineOperation({
   description:
     "A page of orders, newest first unless sorted otherwise, without their lines (order.get has " +
     "them). Filter and sort on an order's fields: state, total, paid, balance, pay, personId, " +
-    "email, createdAt, balanceDueAt. Amounts are in the currency's minor unit. Pass nextCursor " +
+    "email, createdAt, balanceDueAt, location. Amounts are in the currency's minor unit. Pass nextCursor " +
     "back as cursor for the next page. Read-only.",
   input: z.object({
     filter: filterSchema.optional(),

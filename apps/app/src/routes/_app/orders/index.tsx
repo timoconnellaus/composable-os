@@ -27,6 +27,7 @@ import { toast } from "sonner";
 import { useCreditAccess } from "#/components/credit/access";
 import { EmptyState, ErrorState } from "#/components/empty-state";
 import { PageLayout } from "#/components/layout/page-layout";
+import { LocationPick, locationSearch } from "#/components/locations/location-pick";
 import { OrderStateBadge } from "#/components/orders/order-state-badge";
 import { RefundDialog } from "#/components/orders/refund-dialog";
 import { formatDateTime, formatDueDay } from "#/lib/format";
@@ -39,29 +40,37 @@ const ANY = "any";
 
 export const Route = createFileRoute("/_app/orders/")({
   staticData: { pageWidth: "wide" },
-  validateSearch: (search: Record<string, unknown>): { view?: OrdersView } =>
-    VIEWS.includes(search.view as OrdersView) && search.view !== "all"
+  validateSearch: (search: Record<string, unknown>): { view?: OrdersView; location?: string } => ({
+    ...(VIEWS.includes(search.view as OrdersView) && search.view !== "all"
       ? { view: search.view as OrdersView }
-      : {},
+      : {}),
+    ...locationSearch(search),
+  }),
   // The first page of all orders, warmed on hover (in the browser; ADR 1250).
-  loaderDeps: ({ search }) => ({ view: search.view }),
+  loaderDeps: ({ search }) => ({ view: search.view, location: search.location }),
   loader: ({ context, deps }) => {
-    if (!deps.view) preloadInfiniteOp(context.queryClient, "order.list", ordersInput(null));
+    if (!deps.view)
+      preloadInfiniteOp(context.queryClient, "order.list", ordersInput(null, deps.location));
   },
   component: OrdersPage,
 });
 
-/** All orders' list input, in one state or any. */
-function ordersInput(state: OrderStateName | null) {
+/** All orders' list input, in one state or any, at one location or every one. */
+function ordersInput(state: OrderStateName | null, location: string | undefined) {
+  const is = (field: string, value: string) => ({ field, op: "eq" as const, value });
+  const and = [
+    ...(state ? [is("state", state)] : []),
+    ...(location ? [is("location", location)] : []),
+  ];
   return {
-    ...(state ? { filter: { field: "state", op: "eq" as const, value: state } } : {}),
+    ...(and.length ? { filter: { and } } : {}),
     sort: { field: "createdAt", direction: "desc" as const },
     limit: 50,
   };
 }
 
 function OrdersPage() {
-  const { view = "all" } = Route.useSearch();
+  const { view = "all", location } = Route.useSearch();
   const navigate = useNavigate({ from: "/orders/" });
   const { reports } = useCreditAccess();
   const [state, setState] = useState<OrderStateName | typeof ANY>(ANY);
@@ -81,7 +90,11 @@ function OrdersPage() {
         <Tabs
           value={view}
           onValueChange={(next) =>
-            navigate({ search: next === "all" ? {} : { view: next as OrdersView }, replace: true })
+            navigate({
+              search: ({ view: _was, ...kept }) =>
+                next === "all" ? kept : { ...kept, view: next as OrdersView },
+              replace: true,
+            })
           }
         >
           <TabsList>
@@ -93,19 +106,31 @@ function OrdersPage() {
       }
       toolbar={
         view === "all" ? (
-          <Select value={state} onValueChange={(v) => setState(v as OrderStateName | typeof ANY)}>
-            <SelectTrigger size="sm" className="w-40" aria-label="State">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value={ANY}>Any state</SelectItem>
-              {(Object.keys(ORDER_STATE_LABELS) as OrderStateName[]).map((s) => (
-                <SelectItem key={s} value={s}>
-                  {ORDER_STATE_LABELS[s]}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <div className="flex flex-wrap gap-2">
+            <LocationPick
+              all
+              value={location ?? null}
+              onChange={(to) =>
+                navigate({
+                  search: ({ location: _was, ...kept }) => (to ? { ...kept, location: to } : kept),
+                  replace: true,
+                })
+              }
+            />
+            <Select value={state} onValueChange={(v) => setState(v as OrderStateName | typeof ANY)}>
+              <SelectTrigger size="sm" className="w-40" aria-label="State">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={ANY}>Any state</SelectItem>
+                {(Object.keys(ORDER_STATE_LABELS) as OrderStateName[]).map((s) => (
+                  <SelectItem key={s} value={s}>
+                    {ORDER_STATE_LABELS[s]}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
         ) : undefined
       }
     >
@@ -114,7 +139,7 @@ function OrdersPage() {
       ) : view === "paid-late" ? (
         <PaidLate />
       ) : (
-        <AllOrders state={state === ANY ? null : state} />
+        <AllOrders state={state === ANY ? null : state} location={location} />
       )}
     </PageLayout>
   );
@@ -142,8 +167,14 @@ function OrderLink({ id }: { id: string }) {
   );
 }
 
-function AllOrders({ state }: { state: OrderStateName | null }) {
-  const orders = useInfiniteOp("order.list", ordersInput(state));
+function AllOrders({
+  state,
+  location,
+}: {
+  state: OrderStateName | null;
+  location: string | undefined;
+}) {
+  const orders = useInfiniteOp("order.list", ordersInput(state, location));
   const items = useMemo(() => orders.data?.pages.flatMap((p) => p.items) ?? [], [orders.data]);
 
   if (orders.isPending) return <Loading />;

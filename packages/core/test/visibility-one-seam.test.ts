@@ -239,6 +239,9 @@ const REMAINING: Record<string, [reads: number, why: Why]> = {
   "assistant/producers.ts": [5, WHY.sql],
   "assistant/routine-backtest.ts": [1, WHY.sql],
   "assistant/routines.ts": [2, WHY.sql],
+  // More than one location (stage 168, ADR 2280): the location a record is at, through the record
+  // it is reached by, inside a time automation's own query of what is due.
+  "automations/moments.ts": [1, WHY.org],
   "automations/records.ts": [7, WHY.org],
   // The waitlist (ADR 0520): the host's own conditions, its reads of who waits on a class and
   // of an erased booking's class and state.
@@ -284,6 +287,12 @@ const REMAINING: Record<string, [reads: number, why: Why]> = {
   // Measures (stage 82 step 1, ADR 1020): a counted signal tallies on the day it is about, read
   // by id from the records the write itself names (a class's startsAt), in the write's own batch.
   "journeys/measures.ts": [1, WHY.write],
+  // More than one location (stage 168, ADRs 2282 to 2284): who a parent acts for and when a Person
+  // joined, read by the host for the one it was asked about; and opening a location, which counts
+  // who holds a plan and copies rooms, never a Person.
+  "locations/home-move.ts": [1, WHY.write],
+  "locations/home.ts": [1, WHY.write],
+  "locations/opening.ts": [3, WHY.write],
   "notifications/routes.ts": [2, WHY.org],
   // Recipient resolution reads the record's user field, and a deleted record's title from its
   // table so the note names it (COS-62).
