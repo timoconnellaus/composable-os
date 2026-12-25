@@ -49,6 +49,8 @@ export const WORDS: Record<string, string> = {
   "community.app.blocked": "You won't see {name}'s posts",
   "community.app.deletePost": "Delete this post",
   "community.app.deleteComment": "Delete this comment",
+  "community.app.deletePostLine": "Its likes and comments go too. You can't undo this.",
+  "community.app.deleteCommentLine": "You can't undo this.",
   "community.app.deleted": "Deleted",
   "community.app.removedPost": "The {term:business} removed your post",
   "community.app.removedComment": "The {term:business} removed your comment",

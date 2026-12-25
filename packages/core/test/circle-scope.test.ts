@@ -93,7 +93,7 @@ const staffMake = async (object: string, values: Record<string, unknown>) =>
   (await invoke("record.create", { object, values }, context(admin))).id;
 const staffChange = (object: string, id: string, values: Record<string, unknown>) =>
   invoke("record.update", { object, id, values }, context(admin));
-const setting = (values: Record<string, unknown>) =>
+const setting = (values: Record<string, string | number | boolean | null>) =>
   invoke("extensionSettings.update", { extension: CLUB, values }, context(admin));
 const refusal = { ok: false, error: { code: "forbidden" } };
 const missing = { ok: false, error: { code: "not_found" } };
@@ -568,7 +568,7 @@ describe("erasing a person", () => {
     const post = await made(who, CLUB_POST, { words: "My words" });
     const comment = await made(who, CLUB_COMMENT, { words: "My reply", post: kept });
     await invoke("person.delete", { id: who.personId }, context(admin));
-    await invoke("person.erase", { id: who.personId, confirm: true }, context(admin));
+    await invoke("person.erase", { id: who.personId }, context(admin));
     const left = await rawSql.all(
       `SELECT id FROM x_${CLUB}_post WHERE id = ? UNION ALL SELECT id FROM x_${CLUB}_comment WHERE id = ?`,
       post,

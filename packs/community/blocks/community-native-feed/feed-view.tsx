@@ -129,6 +129,7 @@ function SheetContent(props: FeedViewProps & { sheet: FeedSheet }) {
           <Option
             danger
             label={t(post ? "community.app.deletePost" : "community.app.deleteComment")}
+            line={t(post ? "community.app.deletePostLine" : "community.app.deleteCommentLine")}
             onPress={props.onDelete}
           />
         ) : (

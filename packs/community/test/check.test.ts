@@ -221,6 +221,20 @@ describe("telling the admins", () => {
   });
 });
 
+it("says when an author asks for another look, and not what they wrote", async () => {
+  const host = hostWith();
+  const asked = { record: { object: POST, id: "pst_1", data: { words: "Easy 5 km?" } } };
+  await host.runAutomation("postAskedAgain", asked as never);
+  await host.runAutomation("commentAskedAgain", asked as never);
+  expect(host.notifications).toHaveLength(2);
+  expect(JSON.stringify(host.notifications)).not.toContain("Easy 5 km");
+});
+
+it("shows the starter list to whoever checks reports", async () => {
+  const { words } = await hostWith().runTool<{ words: string[] }>("starterWords", {});
+  expect(words.length).toBeGreaterThan(20);
+});
+
 it("a first post waits for the house rules, and a blocked word is refused first", async () => {
   const standing = {
     on: true,
