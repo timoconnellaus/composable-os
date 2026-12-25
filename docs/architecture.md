@@ -2452,7 +2452,7 @@ Set, changed and removed by the person or a rosterer through the tool-only `staf
 [2120](adr/2120-lengths-uses-and-paying-at-the-business.md) to
 [2123](adr/2123-one-to-ones-in-bookings.md)): `staffed.open.length.choice` lets a shift name another
 length of its kind; `allowance.spends.units` has it spend more than one use, kept on the record
-(`core_allowance_uses.units`, migration 2320); `allowance.spends.owed` books it to be paid on the
+(`core_allowance_use.units`, migration 2320); `allowance.spends.owed` books it to be paid on the
 day where the business's field allows; `states.moves.customerWindow` gives a customer's own move its
 window; and the tool-only `allowance.options` says what would pay for a record not made yet, judged as
 its create would be. Bookings' tools (`packs/bookings/one-to-ones.ts`, `one-to-ones-setup.ts`) compose

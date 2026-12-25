@@ -20,8 +20,8 @@ these may be what the caller says it is.
    every writer, a length of another kind.
 2. **A spender says how many uses it spends** (`allowance.spends.units`). It names a read-only field
    and where to read it from. The host sets it when the record is made and keeps it, so changing what
-   a length uses changes nothing already booked. A give-back returns as many as were spent. The limit
-   is still the database's: the trigger adds the units and refuses past the limit.
+   a length uses changes nothing already booked. A give-back returns as many as were spent. The host
+   counts them all in one write, and the database still refuses a count past the limit.
 3. **A booking may be owed** (`allowance.spends.owed`). It spends nothing, as one paid at the desk
    does, and is marked as to be paid. A customer's tool may ask for it, unlike `waived`, because the
    host allows it only where the business's own field says so (`service.payThere`, off by default).
@@ -40,8 +40,7 @@ these may be what the caller says it is.
 
 ## Consequences
 
-- Migration 2320 adds `core_allowance_uses.units`, one for every use there is, and replaces the
-  counter's trigger functions with ones that add it. An older release keeps working beside it, since a
-  use it writes counts as one. Rolling back after two-session bookings exist would lose how many each
+- Migration 2320 adds `core_allowance_use.units`, one for every use there is, and shows it in the view
+  reports read. An older release keeps working beside it, since a use it writes counts as one. Rolling back after two-session bookings exist would lose how many each
   used, so treat it as one way.
 - Paying by card in the app is not here. A one to one is paid by what the member holds, or on the day.
