@@ -198,7 +198,9 @@ export async function marksOf(
       },
       MOST_MARKS,
     );
-    const classes = [...new Set(bookings.map((b) => text(b.values.class)).filter((c) => c !== null))];
+    const classes = [
+      ...new Set(bookings.map((b) => text(b.values.class)).filter((c) => c !== null)),
+    ];
     const days = new Map<string, Day>();
     for (let at = 0; at < classes.length; at += PAGE) {
       const found = await all(ctx, op, CLASS, {

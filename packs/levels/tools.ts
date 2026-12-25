@@ -110,9 +110,7 @@ function inSet(set: LevelSet, records: Records, personId: string, today: string)
     set: set.name,
     kind: set.kind,
     style: set.style,
-    level: at
-      ? { ...look(at.level), standingId: at.standing.id, since: at.standing.since }
-      : null,
+    level: at ? { ...look(at.level), standingId: at.standing.id, since: at.standing.since } : null,
     next: set.kind === "levels" ? nextOf(set, records, personId, today) : null,
     skill: lone ? skillState(lone, records, personId, today) : null,
   };
@@ -170,7 +168,12 @@ const setShape = z.object({
   style,
   parentsSee: z.boolean(),
   classTypes: z.array(z.string()),
-  levels: z.array(levelShape.extend({ id: z.string() })),
+  levels: z.array(
+    levelShape.extend({
+      id: z.string(),
+      skills: z.array(skillShape.extend({ id: z.string() })),
+    }),
+  ),
   skill: skillShape.extend({ id: z.string() }).nullable(),
 });
 
@@ -179,9 +182,26 @@ const written = (skill: LevelSet["skills"][number]) => ({
   name: skill.name,
   video: skill.video,
   runsOutAfter: skill.runsOutAfter,
-  auto: skill.autoClasses
-    ? { classes: skill.autoClasses, classTypes: [...skill.autoTypes] }
-    : null,
+  auto: skill.autoClasses ? { classes: skill.autoClasses, classTypes: [...skill.autoTypes] } : null,
+});
+
+/** A set as it is set up, to show and to change. */
+const asSetUp = (set: LevelSet): z.output<typeof setShape> => ({
+  id: set.id,
+  name: set.name,
+  kind: set.kind,
+  style: set.style,
+  parentsSee: set.parentsSee,
+  classTypes: [...set.classTypes],
+  levels: set.levels.map((level) => ({
+    ...look(level),
+    movedBy: level.movedBy,
+    classesNeeded: level.classesNeeded,
+    classTypes: [...level.classTypes],
+    time: level.timeCount ? { count: level.timeCount, unit: level.timeUnit } : null,
+    skills: set.skills.filter((s) => s.levelId === level.id).map(written),
+  })),
+  skill: set.kind === "skill" && set.skills[0] ? written(set.skills[0]) : null,
 });
 
 export const sets = defineTool({
@@ -213,25 +233,8 @@ export const sets = defineTool({
       ),
     ]);
     return {
-      sets: found.map((set) => ({
-        id: set.id,
-        name: set.name,
-        kind: set.kind,
-        style: set.style,
-        parentsSee: set.parentsSee,
-        classTypes: [...set.classTypes],
-        levels: set.levels.map((level) => ({
-          ...look(level),
-          movedBy: level.movedBy,
-          classesNeeded: level.classesNeeded,
-          classTypes: [...level.classTypes],
-          time: level.timeCount ? { count: level.timeCount, unit: level.timeUnit } : null,
-          skills: set.skills.filter((s) => s.levelId === level.id).map(written),
-        })),
-        skill: set.kind === "skill" && set.skills[0] ? written(set.skills[0]) : null,
-      })),
-      classTypes:
-        types?.items.map((t) => ({ id: t.id, name: text(t.values.name) ?? "" })) ?? null,
+      sets: found.map(asSetUp),
+      classTypes: types?.items.map((t) => ({ id: t.id, name: text(t.values.name) ?? "" })) ?? null,
     };
   },
 });
@@ -278,10 +281,7 @@ export const save = defineTool({
     name: z.string().trim().min(1).max(80),
     kind: z.enum(["levels", "skill"]),
     style: style.default("mark"),
-    parentsSee: z
-      .boolean()
-      .default(true)
-      .describe("Whether a parent sees where their child is"),
+    parentsSee: z.boolean().default(true).describe("Whether a parent sees where their child is"),
     classTypes: z
       .array(id)
       .max(50)
@@ -294,7 +294,10 @@ export const save = defineTool({
       .default({ levels: [], skills: [] }),
   }),
   output: z.union([
-    z.object({ result: z.literal("saved"), id: z.string() }),
+    z.object({
+      result: z.literal("saved"),
+      set: setShape.describe("As it is now, with the ids of what was new"),
+    }),
     z.object({
       result: z.literal("same_name"),
       name: z.string().describe("The name given to two of them"),
@@ -331,9 +334,8 @@ export const save = defineTool({
 
     // What counts classes is Bookings' part of the pack: not sent where it is not there.
     const classes =
-      (await withBookings(() =>
-        ctx.ops.call("record.list", { object: CLASS_TYPE, limit: 1 }),
-      )) !== null;
+      (await withBookings(() => ctx.ops.call("record.list", { object: CLASS_TYPE, limit: 1 }))) !==
+      null;
 
     const setId = await put(
       ctx,
@@ -424,9 +426,14 @@ export const save = defineTool({
           (o) => !kept.has(o.id) && !goneLevels.includes(o.id),
         );
         for (const [at, level] of others.entries()) {
-          await put(ctx, LEVEL, { id: level.id, values: { ...level } }, {
-            order: input.levels.length + at,
-          });
+          await put(
+            ctx,
+            LEVEL,
+            { id: level.id, values: { ...level } },
+            {
+              order: input.levels.length + at,
+            },
+          );
         }
       }
     } catch (error) {
@@ -443,7 +450,9 @@ export const save = defineTool({
     for (const level of goneLevels) {
       await ctx.ops.call("record.delete", { object: LEVEL, id: level });
     }
-    return { result: "saved" as const, id: setId };
+    const [now] = await setsOf(ctx, "record.list", [setId]);
+    if (!now) return { result: "not_found" as const };
+    return { result: "saved" as const, set: asSetUp(now) };
   },
 });
 
@@ -495,7 +504,10 @@ const rowOut = z.object({
       classes: z.object({ attended: z.number(), needed: z.number() }).nullable(),
       skillsDone: z.number(),
       skillsNeeded: z.number(),
-      timeOn: z.string().nullable().describe("The day their time at this level is up, if it is not"),
+      timeOn: z
+        .string()
+        .nullable()
+        .describe("The day their time at this level is up, if it is not"),
       ready: z.boolean(),
     })
     .nullable()
@@ -564,9 +576,7 @@ export const classLevels = defineTool({
       timeZone: z.string(),
       booked: z.number(),
     }),
-    sets: z.array(
-      z.object({ id: z.string(), name: z.string(), style, groups: z.array(groupOut) }),
-    ),
+    sets: z.array(z.object({ id: z.string(), name: z.string(), style, groups: z.array(groupOut) })),
   }),
   risk: "read",
   permission: COACH,
@@ -634,7 +644,12 @@ export const people = defineTool({
     groups: z.array(groupOut),
     skill: z
       .array(
-        z.object({ person: who, doneOn: z.string(), runsOut: z.string().nullable(), counts: z.boolean() }),
+        z.object({
+          person: who,
+          doneOn: z.string(),
+          runsOut: z.string().nullable(),
+          counts: z.boolean(),
+        }),
       )
       .describe("For a single skill: who has it, the ones that ran out too"),
   }),

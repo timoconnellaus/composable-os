@@ -10319,6 +10319,576 @@
     },
     "titleField": "name"
   },
+  "levels.set": {
+    "description": "One entry of the list: levels in order, or one skill on its own. Set up on its own screen.",
+    "fields": {
+      "name": {
+        "label": "Name",
+        "required": true,
+        "type": "text"
+      },
+      "kind": {
+        "default": "levels",
+        "label": "Kind",
+        "options": [
+          {
+            "label": "Levels in order",
+            "value": "levels"
+          },
+          {
+            "label": "One skill",
+            "value": "skill"
+          }
+        ],
+        "required": true,
+        "type": "select"
+      },
+      "style": {
+        "default": "mark",
+        "label": "Drawn as",
+        "options": [
+          {
+            "label": "A belt",
+            "value": "belt"
+          },
+          {
+            "label": "A coloured mark",
+            "value": "mark"
+          }
+        ],
+        "type": "select"
+      },
+      "parentsSee": {
+        "default": "yes",
+        "label": "Parents see it",
+        "options": [
+          {
+            "label": "Yes",
+            "value": "yes"
+          },
+          {
+            "label": "No",
+            "value": "no"
+          }
+        ],
+        "required": true,
+        "type": "select"
+      },
+      "order": {
+        "internal": true,
+        "label": "Order",
+        "min": 0,
+        "step": 1,
+        "type": "number"
+      }
+    },
+    "icon": "signal",
+    "label": "Levels",
+    "navigation": "settings",
+    "place": {
+      "key": "people",
+      "order": 40
+    },
+    "plural": "Levels and skills",
+    "signedIn": {
+      "read": [
+        "name",
+        "kind",
+        "style",
+        "order"
+      ]
+    },
+    "titleField": "name"
+  },
+  "levels.level": {
+    "description": "One level of a set, in its order, and what it takes to reach it.",
+    "fields": {
+      "name": {
+        "label": "Name",
+        "required": true,
+        "type": "text"
+      },
+      "set": {
+        "label": "Set",
+        "required": true,
+        "to": "levels.set",
+        "type": "relation"
+      },
+      "color": {
+        "label": "Colour",
+        "type": "text"
+      },
+      "stripes": {
+        "label": "Stripes",
+        "max": 4,
+        "min": 0,
+        "step": 1,
+        "type": "number"
+      },
+      "order": {
+        "label": "Order",
+        "min": 0,
+        "required": true,
+        "step": 1,
+        "type": "number"
+      },
+      "timeCount": {
+        "description": "So many weeks or months. Empty: none.",
+        "label": "Time at the level before",
+        "max": 120,
+        "min": 1,
+        "step": 1,
+        "type": "number"
+      },
+      "timeUnit": {
+        "default": "months",
+        "label": "Counted in",
+        "options": [
+          {
+            "label": "Weeks",
+            "value": "weeks"
+          },
+          {
+            "label": "Months",
+            "value": "months"
+          }
+        ],
+        "type": "select"
+      },
+      "movedBy": {
+        "default": "coach",
+        "label": "Who moves them up",
+        "options": [
+          {
+            "label": "A {term:staffmember}, any time",
+            "value": "coach"
+          },
+          {
+            "label": "At a grading",
+            "value": "grading"
+          },
+          {
+            "label": "By itself",
+            "value": "itself"
+          }
+        ],
+        "required": true,
+        "type": "select"
+      }
+    },
+    "icon": "signal",
+    "indexes": [
+      [
+        "set",
+        "order"
+      ]
+    ],
+    "label": "Level",
+    "navigation": "settings",
+    "place": {
+      "key": "people",
+      "order": 41
+    },
+    "plural": "Levels",
+    "signedIn": {
+      "read": [
+        "name",
+        "set",
+        "color",
+        "stripes",
+        "order",
+        "timeCount",
+        "timeUnit",
+        "movedBy"
+      ]
+    },
+    "titleField": "name"
+  },
+  "levels.skill": {
+    "description": "One thing a person can do: part of what a level takes, or a set of its own.",
+    "fields": {
+      "name": {
+        "label": "Name",
+        "required": true,
+        "type": "text"
+      },
+      "set": {
+        "label": "Set",
+        "required": true,
+        "to": "levels.set",
+        "type": "relation"
+      },
+      "level": {
+        "description": "The level it is needed for. Empty: it stands alone.",
+        "label": "Level",
+        "to": "levels.level",
+        "type": "relation"
+      },
+      "video": {
+        "label": "Video",
+        "type": "url"
+      },
+      "order": {
+        "internal": true,
+        "label": "Order",
+        "min": 0,
+        "step": 1,
+        "type": "number"
+      },
+      "runsOutAfter": {
+        "description": "Months from the day it was done. Empty: never.",
+        "label": "Runs out after",
+        "max": 120,
+        "min": 1,
+        "step": 1,
+        "type": "number"
+      }
+    },
+    "icon": "check",
+    "indexes": [
+      [
+        "set",
+        "order"
+      ]
+    ],
+    "label": "Skill",
+    "navigation": "settings",
+    "place": {
+      "key": "people",
+      "order": 42
+    },
+    "plural": "Skills",
+    "signedIn": {
+      "read": [
+        "name",
+        "set",
+        "level",
+        "video",
+        "order",
+        "runsOutAfter"
+      ]
+    },
+    "titleField": "name"
+  },
+  "levels.standing": {
+    "customer": {
+      "field": "person",
+      "guardians": {
+        "when": {
+          "field": "parentsSee",
+          "in": [
+            "yes"
+          ],
+          "via": "set"
+        }
+      },
+      "read": [
+        "name",
+        "person",
+        "set",
+        "level",
+        "since",
+        "state"
+      ],
+      "write": []
+    },
+    "description": "That a person reached a level: when, and by whom. The highest one a person holds is the level they are at. Made by moving someone up; a mistake is undone and kept.",
+    "fields": {
+      "name": {
+        "label": "Level",
+        "required": true,
+        "type": "text"
+      },
+      "person": {
+        "label": "Person",
+        "required": true,
+        "to": "person",
+        "type": "relation"
+      },
+      "set": {
+        "label": "Set",
+        "required": true,
+        "to": "levels.set",
+        "type": "relation"
+      },
+      "level": {
+        "label": "The level",
+        "required": true,
+        "to": "levels.level",
+        "type": "relation"
+      },
+      "since": {
+        "label": "Since",
+        "required": true,
+        "type": "date"
+      },
+      "how": {
+        "label": "How",
+        "options": [
+          {
+            "label": "By a {term:staffmember}",
+            "value": "here"
+          },
+          {
+            "label": "Learned elsewhere",
+            "value": "elsewhere"
+          },
+          {
+            "label": "By itself",
+            "value": "itself"
+          }
+        ],
+        "type": "select"
+      },
+      "by": {
+        "label": "By",
+        "readOnly": true,
+        "type": "user"
+      },
+      "byName": {
+        "label": "By",
+        "readOnly": true,
+        "snapshotOf": "by",
+        "type": "text"
+      },
+      "state": {
+        "label": "State",
+        "options": [
+          {
+            "label": "Reached",
+            "value": "given"
+          },
+          {
+            "label": "Undone",
+            "value": "undone"
+          }
+        ],
+        "type": "select"
+      }
+    },
+    "icon": "signal",
+    "indexes": [
+      [
+        "person",
+        "set"
+      ],
+      [
+        "set"
+      ]
+    ],
+    "label": "Level reached",
+    "live": [
+      "person",
+      "set"
+    ],
+    "place": {
+      "key": "people",
+      "order": 43
+    },
+    "plural": "Levels reached",
+    "states": {
+      "field": "state",
+      "initial": "given",
+      "moves": [
+        {
+          "by": [
+            "staff"
+          ],
+          "final": true,
+          "from": "given",
+          "to": "undone"
+        }
+      ]
+    },
+    "timelineLinks": [
+      "person"
+    ],
+    "titleField": "name",
+    "unique": [
+      {
+        "fields": [
+          "person",
+          "level"
+        ],
+        "states": [
+          "given"
+        ]
+      }
+    ]
+  },
+  "levels.done": {
+    "customer": {
+      "field": "person",
+      "guardians": {
+        "when": {
+          "field": "parentsSee",
+          "in": [
+            "yes"
+          ],
+          "via": "set"
+        }
+      },
+      "read": [
+        "name",
+        "person",
+        "set",
+        "skill",
+        "on",
+        "runsOut",
+        "state"
+      ],
+      "write": []
+    },
+    "description": "That a person has a skill: the day they did it, who said so, and the day it runs out. A mistake is undone and kept, and one that ran out is replaced and kept.",
+    "fields": {
+      "name": {
+        "label": "Skill",
+        "required": true,
+        "type": "text"
+      },
+      "person": {
+        "label": "Person",
+        "required": true,
+        "to": "person",
+        "type": "relation"
+      },
+      "set": {
+        "label": "Set",
+        "required": true,
+        "to": "levels.set",
+        "type": "relation"
+      },
+      "skill": {
+        "label": "The skill",
+        "required": true,
+        "to": "levels.skill",
+        "type": "relation"
+      },
+      "on": {
+        "label": "Done",
+        "required": true,
+        "type": "date"
+      },
+      "runsOut": {
+        "description": "The first day it no longer counts. Empty: never.",
+        "label": "Runs out",
+        "type": "date"
+      },
+      "how": {
+        "label": "How",
+        "options": [
+          {
+            "label": "By a {term:staffmember}",
+            "value": "here"
+          },
+          {
+            "label": "Learned elsewhere",
+            "value": "elsewhere"
+          },
+          {
+            "label": "By itself",
+            "value": "itself"
+          }
+        ],
+        "type": "select"
+      },
+      "by": {
+        "label": "By",
+        "readOnly": true,
+        "type": "user"
+      },
+      "byName": {
+        "label": "By",
+        "readOnly": true,
+        "snapshotOf": "by",
+        "type": "text"
+      },
+      "state": {
+        "label": "State",
+        "options": [
+          {
+            "label": "Done",
+            "value": "done"
+          },
+          {
+            "label": "Done again since",
+            "value": "replaced"
+          },
+          {
+            "label": "Undone",
+            "value": "undone"
+          }
+        ],
+        "type": "select"
+      }
+    },
+    "icon": "check",
+    "indexes": [
+      [
+        "person",
+        "set"
+      ],
+      [
+        "set"
+      ],
+      [
+        "runsOut"
+      ]
+    ],
+    "label": "Skill done",
+    "live": [
+      "person",
+      "set"
+    ],
+    "place": {
+      "key": "people",
+      "order": 44
+    },
+    "plural": "Skills done",
+    "states": {
+      "field": "state",
+      "initial": "done",
+      "moves": [
+        {
+          "by": [
+            "staff"
+          ],
+          "final": true,
+          "from": "done",
+          "to": "undone"
+        },
+        {
+          "by": [
+            "staff"
+          ],
+          "from": "done",
+          "to": "replaced"
+        },
+        {
+          "by": [
+            "staff"
+          ],
+          "from": "replaced",
+          "to": "done"
+        }
+      ]
+    },
+    "timelineLinks": [
+      "person"
+    ],
+    "titleField": "name",
+    "unique": [
+      {
+        "fields": [
+          "person",
+          "skill"
+        ],
+        "states": [
+          "done"
+        ]
+      }
+    ]
+  },
   "memberships.plan": {
     "agreements": {
       "inlineStep": true,

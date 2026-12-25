@@ -199,10 +199,7 @@ export function nextOf(
   const classes =
     since && next.classesNeeded && records.marks
       ? {
-          attended: Math.min(
-            attended(records.marks, personId, types, since),
-            next.classesNeeded,
-          ),
+          attended: Math.min(attended(records.marks, personId, types, since), next.classesNeeded),
           needed: next.classesNeeded,
         }
       : null;

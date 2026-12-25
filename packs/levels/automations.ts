@@ -3,17 +3,7 @@
 // by itself after 3 classes") are touched. Nobody is told anything here.
 import { type AutomationContext, defineAutomation } from "@composable-os/sdk";
 import { settle } from "./change.ts";
-import {
-  BOOKING,
-  CLASS,
-  DONE,
-  LEVEL,
-  recordsOf,
-  SET,
-  SKILL,
-  STANDING,
-  setsOf,
-} from "./read.ts";
+import { BOOKING, CLASS, DONE, LEVEL, recordsOf, SET, SKILL, STANDING, setsOf } from "./read.ts";
 import type { LevelSet } from "./rules.ts";
 
 const OWN = [SET, LEVEL, SKILL, STANDING, DONE];
@@ -53,8 +43,7 @@ const countsClasses = (set: LevelSet) =>
 /** Moves up everyone in these sets whose time is up and who has done the rest. */
 async function moveOnTime(ctx: AutomationContext, only: (set: LevelSet) => boolean) {
   const timed = (await setsOf(ctx)).filter(
-    (set) =>
-      only(set) && set.levels.some((level) => level.movedBy === "itself" && level.timeCount),
+    (set) => only(set) && set.levels.some((level) => level.movedBy === "itself" && level.timeCount),
   );
   let moved = 0;
   for (const set of timed) {

@@ -1,0 +1,32 @@
+{
+  "name": "levels-setup",
+  "pack": "levels",
+  "skin": "web",
+  "operations": ["x.levels.sets", "x.levels.save", "x.levels.remove", "x.levels.putBack"],
+  "files": [
+    "editor.tsx",
+    "level-panel.tsx",
+    "setup.tsx",
+    "skill-row.tsx",
+    "type-chips.tsx",
+    "LICENSE"
+  ],
+  "dependsOn": [
+    "levels-parts",
+    "ui-button",
+    "ui-empty-state",
+    "ui-field",
+    "ui-input",
+    "ui-item",
+    "ui-label",
+    "ui-page-layout",
+    "ui-select",
+    "ui-setting-sentence",
+    "ui-toggle-group"
+  ],
+  "packages": {
+    "@composable-os/client": "*",
+    "@composable-os/pack-levels": "*",
+    "lucide-react": "1.67.0"
+  }
+}

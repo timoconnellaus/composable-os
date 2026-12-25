@@ -14,5 +14,12 @@
     "types": [],
     "rootDirs": [".", "../../../blocks"]
   },
-  "include": ["levels-parts/*.tsx", "levels-setup/*.tsx", "levels-people/*.tsx", "levels-class/*.tsx", "levels-person/*.tsx", "levels-mine/*.tsx"]
+  "include": [
+    "levels-parts/*.tsx",
+    "levels-setup/*.tsx",
+    "levels-people/*.tsx",
+    "levels-class/*.tsx",
+    "levels-person/*.tsx",
+    "levels-mine/*.tsx"
+  ]
 }

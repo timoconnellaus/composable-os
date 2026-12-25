@@ -1,0 +1,13 @@
+{
+  "name": "levels-native-mine",
+  "pack": "levels",
+  "skin": "native",
+  "operations": ["x.levels.mine"],
+  "files": ["my-levels.tsx", "LICENSE"],
+  "dependsOn": ["native-base"],
+  "packages": {
+    "@composable-os/pack-levels": "*",
+    "lucide-react-native": "*"
+  },
+  "noPurchase": true
+}
