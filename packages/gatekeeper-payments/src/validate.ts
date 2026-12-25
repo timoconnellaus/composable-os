@@ -329,7 +329,6 @@ const SUBSCRIPTION_CHECKOUT_KEYS = [
   "trialDays",
   "trialEnd",
   "firstPart",
-  "laterPaid",
   "idempotencyKey",
   "tax",
 ] as const;
@@ -368,12 +367,6 @@ export function parseSubscriptionCheckoutInput(
   }
   if (input.intervalCount !== undefined) {
     parsed.intervalCount = assertIntervalCount(input.intervalCount);
-  }
-  if (input.laterPaid !== undefined) {
-    if (typeof input.laterPaid !== "boolean") {
-      throw new TypeError("laterPaid must be true or false.");
-    }
-    parsed.laterPaid = input.laterPaid;
   }
   if (input.trialDays !== undefined && input.trialEnd !== undefined) {
     throw new TypeError("Give trialDays or trialEnd, not both.");

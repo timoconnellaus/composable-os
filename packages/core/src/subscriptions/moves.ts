@@ -29,6 +29,7 @@ import type { IntegrationRuntime } from "../integrations/runtime.ts";
 import { invokeByName } from "../invoke.ts";
 import { notifyStatements } from "../notifications/send.ts";
 import { type AfterCommit, afterCommit, type HandlerContext } from "../operation.ts";
+import { grantedObjects } from "../orders/upfront.ts";
 import { SYSTEM_USER } from "../users.ts";
 import {
   askProvider,
@@ -356,9 +357,14 @@ export async function runPlanPriceSweep(
   };
   const out = { asked: 0, ended: 0 };
   // One read, of two small indexes, answers for a business with neither.
+  const granted = grantedObjects();
+  const upfrontDue = granted.length
+    ? sql`EXISTS (SELECT 1 FROM core_order_grant WHERE ends_at IS NOT NULL AND ends_at <= ${now}
+        AND object_type IN (${sql.join(granted)}))`
+    : sql`FALSE`;
   const found = await sql<{ moves: boolean; upfront: boolean }>`SELECT
     EXISTS (SELECT 1 FROM core_subscription WHERE moves_at IS NOT NULL) AS moves,
-    EXISTS (SELECT 1 FROM core_order_grant WHERE ends_at IS NOT NULL AND ends_at <= ${now}) AS upfront`
+    ${upfrontDue} AS upfront`
     .execute(crm.query)
     .then((r) => r.rows[0]);
   if (found?.moves && (await dueAsks(crm.query, now)).length) {

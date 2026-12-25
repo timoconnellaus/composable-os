@@ -568,7 +568,7 @@ Withdraw a continuation offer that has not been taken, with a reason: it can no 
 
 ## subscription.pause
 
-Pause a subscription for a set time (a membership frozen for an injury or travel): from now or a later moment until a moment, within the plan's shortest and longest pause. While it is paused the payment provider charges nothing, and what the subscription gives stops (no classes, no access); on the end date the provider resumes it and charges a new period, less the unused time of the period it was paused in. Only an active subscription not set to end, on a plan that allows pauses, with no other change waiting. Staff only, with subscriptions:manage; a customer asks staff. Asked of the payment provider: the subscription shows it paused once the provider confirms. A person decides, not an AI assistant.
+Pause a subscription for a set time (a membership frozen for an injury or travel): from now or a later moment until a moment, within the plan's shortest and longest pause. While it is paused the payment provider charges nothing, and what the subscription gives stops (no classes, no access); on the end date the provider resumes it and charges a new period, less the unused time of the period it was paused in. Only an active subscription not set to end, past its first shared payment day when it has one, on a plan that allows pauses, with no other change waiting. Staff only, with subscriptions:manage; a customer asks staff. Asked of the payment provider: the subscription shows it paused once the provider confirms. A person decides, not an AI assistant.
 
 |  |  |
 | --- | --- |

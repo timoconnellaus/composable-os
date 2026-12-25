@@ -145,10 +145,10 @@ describe("what Stripe is asked for", () => {
     });
   });
 
-  it("no card for a price of nothing", async () => {
+  it("the card is taken for a price of nothing too", async () => {
     const { stripe, sent } = provider(() => session);
     await stripe.createSubscriptionCheckout({ ...checkout, amount: 0 });
-    expect(sent[0]?.form.payment_method_collection).toBe("if_required");
+    expect(sent[0]?.form.payment_method_collection).toBe("always");
   });
 
   const change = {

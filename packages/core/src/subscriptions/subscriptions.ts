@@ -314,8 +314,6 @@ export async function startSubscription(
           },
         }
       : {}),
-    // Nothing to pay yet, and a price that comes: the card is taken all the same.
-    ...(plan.unitPrice === 0 && next && next.amount > 0 ? { laterPaid: true } : {}),
     description: plan.title.slice(0, 200) || id,
     returnUrl: input.returnUrl,
     // The address too: the gatekeeper starts a new customer from it if the earlier one is gone.

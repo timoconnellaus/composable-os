@@ -303,12 +303,9 @@ export class StripeProvider implements PaymentProvider {
       form.set("automatic_tax[enabled]", "true");
       form.set("billing_address_collection", "required");
     }
-    // The card is taken on the page even when nothing is charged until a trial ends.
-    // A price of nothing with nothing to pay later asks for no card (stage 151).
-    form.set(
-      "payment_method_collection",
-      input.amount === 0 && !input.firstPart?.amount && !input.laterPaid ? "if_required" : "always",
-    );
+    // The card is taken on the page even when nothing is charged until a trial ends, or the price
+    // is nothing (ADR 2110): a later price or a change of plan is charged to it.
+    form.set("payment_method_collection", "always");
     form.set("subscription_data[metadata][cos_subscription]", input.subscriptionId);
     if (input.firstPart) this.#firstPart(form, input, input.firstPart);
     form.set("subscription_data[billing_mode][type]", "flexible");

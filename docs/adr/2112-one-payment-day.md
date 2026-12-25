@@ -31,6 +31,8 @@ until then, either by the day or as a full payment. Stripe's Checkout can set th
 
 - The provider calls these days a trial in its own dashboard and may send its trial reminder. The
   runbook says to turn that email off.
+- Staff cannot pause a membership in these days: the provider refuses to pause one it calls on
+  trial, so the host refuses first and gives the day it can be paused after.
 - A plan can differ from the business's setting.
 
 ## Not done

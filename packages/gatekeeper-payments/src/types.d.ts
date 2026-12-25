@@ -153,8 +153,6 @@ export interface PaymentsSubscriptionCheckoutInput {
    * for Checkout). Not with `trialDays` or `trialEnd`.
    */
   firstPart?: { amount: number; until: string; description: string };
-  /** The price is 0 now and more later, so the card is taken all the same. */
-  laterPaid?: boolean;
   /** The plan's title, 1 to 200 characters, shown on the provider's page and invoices. */
   description: string;
   /** As for a checkout: https, or http on localhost. */

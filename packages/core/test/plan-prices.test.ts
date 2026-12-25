@@ -484,7 +484,7 @@ describe("a price that moves to another (criterion 2)", () => {
     ]);
   });
 
-  it("starts from nothing to pay, taking the card for the price that comes", async () => {
+  it("starts from nothing to pay, then charges the price that comes", async () => {
     const plan = await newPlan("Free month");
     const full = await newPrice(plan, 80, { unit: "month", count: 1 });
     const free = await newPrice(plan, 0, {
@@ -495,7 +495,7 @@ describe("a price that moves to another (criterion 2)", () => {
       next: full,
     });
     const { started, schedule } = await join(ana, plan, free);
-    expect(gw.subscriptions.at(-1)).toMatchObject({ amount: 0, laterPaid: true });
+    expect(gw.subscriptions.at(-1)).toMatchObject({ amount: 0 });
     expect(started.today).toBe(0);
     await schedule.run(2);
     expect((await orders(started.subscriptionId)).filter((o) => o.total > 0)).toMatchObject([
@@ -615,6 +615,31 @@ describe("a plan paid once, upfront (criterion 4)", () => {
     expect((await membershipsOf(ana.principal.personId))[0]?.values.status).toBe("ended");
   });
 
+  it("ends however many belong to an extension that is not installed now", async () => {
+    const { plan, once } = await upfront();
+    const order = await buy(ana, plan, once);
+    await run("order.checkout", { id: order.id, returnUrl: RETURN }, as(ana));
+    await payments.providerPays(order.id);
+    await rawSql.run(
+      `INSERT INTO core_order_grant (object_type, record_id, order_id, line_id, code, created_at, ends_at)
+       SELECT 'gone.membership', 'gone_' || n, order_id, line_id, NULL, created_at, created_at
+       FROM core_order_grant, generate_series(1, 25) AS n WHERE order_id = ?`,
+      order.id,
+    );
+    now = plusDays(now, 400);
+    expect(await runPlanPriceSweep(db, { integrations: runtime, events, clock })).toEqual({
+      asked: 0,
+      ended: 1,
+    });
+    expect((await membershipsOf(ana.principal.personId))[0]?.values.status).toBe("ended");
+    // Theirs are still there to end once it is back.
+    expect(
+      await rawSql.first(
+        "SELECT count(*)::int AS n FROM core_order_grant WHERE object_type = 'gone.membership' AND ends_at IS NOT NULL",
+      ),
+    ).toEqual({ n: 25 });
+  });
+
   it("ends at once when it is refunded in full", async () => {
     const { plan, once } = await upfront();
     const order = await buy(ana, plan, once);
@@ -669,6 +694,33 @@ describe("one payment day for everybody (criterion 5)", () => {
       [2800, "2027-02-04", null],
       [2800, "2027-02-18", null],
     ]);
+  });
+
+  it("is not paused before that day, when the provider would refuse it, and is after it", async () => {
+    const plan = await newPlan("Paused later", { ...shared, payFirst: "days" });
+    const { started, schedule } = await join(ana, plan, await newPrice(plan, 28));
+    const pause = (from?: string) =>
+      run(
+        "subscription.pause",
+        {
+          id: started.subscriptionId,
+          until: plusDays(now, 30),
+          reason: "Injury",
+          ...(from ? { from } : {}),
+        },
+        staff(),
+      );
+    const asked = gw.changes.length;
+    for (const from of [undefined, plusDays(now, 7)]) {
+      expect(await refusal(pause(from))).toMatchObject({
+        message:
+          "This can't be paused yet: its regular payments start on 4 Feb 2027. Pause it after that day's payment",
+        details: { rule: "before_payment_day" },
+      });
+    }
+    expect(gw.changes.length).toBe(asked);
+    await schedule.run(1);
+    expect(await pause()).toMatchObject({ asked: "sent" });
   });
 
   it("charges the first part in full when the business says so", async () => {

@@ -57,6 +57,7 @@ export function planPricesFixture(id: string, { prices = true } = {}): Extension
                   payDay: { settings: PAY_NAMES, plan: PAY_NAMES },
                 }
               : {}),
+            pause: {},
             grants: {
               object: "membership",
               set: {

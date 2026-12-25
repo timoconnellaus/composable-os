@@ -80,6 +80,12 @@ export function planGrantFor(object: string): RecurringGrantDefinition | undefin
   return undefined;
 }
 
+/** The objects the installed plans grant: what a plan paid upfront gave is ended only among these. */
+export function grantedObjects(): string[] {
+  const names = listObjects().flatMap((o) => o.sellable?.recurring?.grants?.object ?? []);
+  return [...new Set(names)].filter((name) => getObject(name));
+}
+
 /** Makes what each plan paid upfront on a just-paid order gives, as the host, in its batch. */
 export async function grantUpfront(
   ctx: HandlerContext,
@@ -147,11 +153,18 @@ export function endedValues(
 /** The most one tick ends. */
 export const UPFRONT_ENDS_A_TICK = 20;
 
-/** Ends what plans paid upfront gave, once their length is over, in the calling batch. */
+/**
+ * Ends what plans paid upfront gave, once their length is over, in the calling batch. What an
+ * extension not installed now gave is left out, so it never holds up the rest: it is looked at
+ * again once its extension is back.
+ */
 export async function endUpfront(ctx: HandlerContext): Promise<{ ended: number }> {
+  const objects = grantedObjects();
+  if (!objects.length) return { ended: 0 };
   const due = await ctx.db
     .selectFrom("core_order_grant")
     .select(["object_type", "record_id"])
+    .where("object_type", "in", objects)
     .where("ends_at", "is not", null)
     .where("ends_at", "<=", ctx.now)
     .orderBy("ends_at")
@@ -160,7 +173,6 @@ export async function endUpfront(ctx: HandlerContext): Promise<{ ended: number }
   let ended = 0;
   for (const grant of due) {
     const object = getObject(grant.object_type);
-    // Its extension is not installed now: looked at again once it is.
     if (!object) continue;
     const grants = planGrantFor(grant.object_type);
     const row = await viewRow(ctx.db, visibleSource(orgReader(ctx.db), object), grant.record_id);

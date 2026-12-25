@@ -622,7 +622,7 @@ export const subscriptionPause = defineOperation({
     "paused the payment provider charges nothing, and what the subscription gives stops (no " +
     "classes, no access); on the end date the provider resumes it and charges a new period, less " +
     "the unused time of the period it was paused in. Only an active subscription not set to end, " +
-    "on a plan that allows pauses, with no other change waiting. Staff only, with " +
+    "past its first shared payment day when it has one, on a plan that allows pauses, with no other change waiting. Staff only, with " +
     "subscriptions:manage; a customer asks staff. Asked of the payment provider: the subscription " +
     "shows it paused once the provider confirms. A person decides, not an AI assistant.",
   input: z.object({

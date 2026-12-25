@@ -30,6 +30,7 @@
 // `end_outcome`), written with an audit row: only a refusal closes a change; an unknown outcome
 // leaves it open for verified reads to decide, until it expires.
 import { type CoreDatabase, type CoreSubscriptionChangeTable, flag } from "@composable-os/db";
+import { formatDay } from "@composable-os/sdk/display";
 import type { Kysely, Selectable } from "kysely";
 import { ConflictError, ValidationError } from "../errors.ts";
 import { getObject } from "../fields/index.ts";
@@ -628,7 +629,8 @@ export interface RequestedPause {
 /**
  * Asks the provider to pause `row` from now (or `from`) until `until` (decision 10: staff only,
  * for a set time within the plan's bounds). The host refuses what the provider would (on trial,
- * unpaid, paused, set to end) before asking.
+ * unpaid, paused, set to end, or held until a shared payment day, which the provider calls a
+ * trial) before asking.
  */
 export async function requestPause(
   ctx: HandlerContext,
@@ -643,6 +645,14 @@ export async function requestPause(
     throw new ValidationError("Subscriptions to this plan are not paused", { rule: "no_pause" });
   }
   row = await requireActive(ctx, row, "paused");
+  const held = await heldUntil(ctx, row);
+  if (held) {
+    const day = formatDay(held, { zone: (await loadGeneralSettings(ctx.db)).timezone || "UTC" });
+    throw new ConflictError(
+      `This can't be paused yet: its regular payments start on ${day}. Pause it after that day's payment`,
+      { subscription: row.id, rule: "before_payment_day", until: held },
+    );
+  }
   const from = input.from ? moment(input.from, "from") : null;
   if (from !== null && from <= ctx.now) {
     throw new ValidationError("A pause starts now or later", { field: "from", rule: "past" });

@@ -142,8 +142,6 @@ export interface SubscriptionCheckoutRequest {
   intervalCount: number;
   /** What is paid at the start when it is not one full period (a shared payment day). */
   firstPart?: { amount: number; until: string; description: string };
-  /** The price is 0 now and more later: the card is taken all the same. */
-  laterPaid?: boolean;
   description: string;
   returnUrl: string;
   customerEmail?: string;
