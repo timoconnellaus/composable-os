@@ -463,7 +463,7 @@ No fields.
 
 ### cancel
 
-Cancel one of the signed-in customer's bookings. First without `confirm`: the host says whether a cancel now is in time (`cancelled`, the class's use given back) or late (`late_cancelled`, the use kept), by its clock. Then with `confirm: true` and `expect` set to that answer: cancelled as said, or refused if it has become late meanwhile, so a customer never loses a use they were told they would keep. After the class starts it cannot be cancelled.
+Cancel one of the signed-in customer's bookings. First without `confirm`: the host says whether a cancel now is in time (`cancelled`, the class's use given back) or late (`late_cancelled`, the use kept), by its clock. Then with `confirm: true` and `expect` set to that answer: cancelled as said, or refused if it has become late meanwhile, so a customer never loses a use they were told they would keep. A late cancel may also cost an amount (`cost`, `fee`): send the fee they were told as `expectFee`, and a larger one is refused. After the class starts, or once the business lets nobody cancel, it cannot be cancelled.
 
 |  |  |
 | --- | --- |
@@ -477,6 +477,7 @@ Cancel one of the signed-in customer's bookings. First without `confirm`: the ho
 | `bookingId` | string | yes | min length 1, max length 64 |   |
 | `confirm` | boolean |   | default `false` |   |
 | `expect` | `"cancelled"`, `"late_cancelled"` |   |   | What the preview said; with confirm, cancel only into this state |
+| `expectFee` | integer |   | ≥ 0, ≤ 9007199254740991 | The fee the preview said, in minor units; with confirm, never charge more |
 
 #### Output
 
@@ -531,6 +532,8 @@ The signed-in customer's own bookings, soonest class first: each with its state 
 | `bookings[].holderId` | string or null | yes |   |   |
 | `bookings[].bookedAt` | string or null | yes |   | When the booking was made (ISO 8601) |
 | `bookings[].cancelBy` | string or null | yes |   | While booked: until when a cancel is in time and gives the class back (ISO 8601), as the host says; null once a cancel would be late, or when not booked |
+| `bookings[].freeEnded` | string or null | yes |   | While booked and a cancel would be late: when free cancelling ended |
+| `bookings[].cannotCancel` | boolean | yes |   | While booked: it can't be cancelled any more; staff may still |
 | `bookings[].dropInOrderId` | string or null | yes |   | A drop-in's order (pending: pay it with order.checkout); null otherwise |
 | `bookings[].classId` | string or null | yes |   |   |
 | `bookings[].title` | string or null | yes |   |   |
@@ -674,6 +677,102 @@ A person on the staff cancels a booking and gives its use back whatever the time
 
 No fields.
 
+### missed
+
+The late cancels and no-shows of the last days, the newest first: who, which class, and what it came to (charged, a free one, the class used, or nothing and why). With personId, one person's; with classId, one class's, however long ago. Staff let someone off with letOff. Read-only.
+
+|  |  |
+| --- | --- |
+| Risk | `read` |
+| Audiences | `staff` |
+| Permission | `bookings:desk` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `personId` | string |   | min length 1, max length 64 |   |
+| `classId` | string |   | min length 1, max length 64 |   |
+| `days` | integer |   | ≥ 1, ≤ 365, default `7` |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `currency` | string or null | yes |   |   |
+| `items` | array of object | yes |   |   |
+| `items[].bookingId` | string | yes |   |   |
+| `items[].personId` | string or null | yes |   |   |
+| `items[].name` | string or null | yes |   |   |
+| `items[].classId` | string or null | yes |   |   |
+| `items[].classTitle` | string or null | yes |   |   |
+| `items[].startsAt` | string or null | yes |   |   |
+| `items[].timeZone` | string or null | yes |   |   |
+| `items[].miss` | object or null | yes |   | Only of a late cancel or a no-show |
+| `items[].miss.kind` | `"late"`, `"no_show"` | yes |   |   |
+| `items[].miss.at` | string | yes |   | When it was cancelled late, or marked as a no-show |
+| `items[].miss.outcome` | `"due"`, `"used"`, `"fee"`, `"free"`, `"none"`, `"let_off"` | yes |   | due: settled when the class starts (a no-show, half an hour after it ends). used: the class is used. fee: `fee` was charged too. free: one of the year's free ones. none: it doesn't count (`why`). let_off: staff let them off |
+| `items[].miss.fee` | number or null | yes |   | In the business's currency: charged, or, while due, what it is to cost |
+| `items[].miss.credit` | number or null | yes |   | Came back as credit, of one paid for on its own |
+| `items[].miss.why` | `"waitlist"`, `"taken"`, `"changed"`, `"rebooked"` or null | yes |   |   |
+| `items[].miss.reason` | string or null | yes |   | Why staff let them off |
+| `more` | boolean | yes |   | There are more than the newest shown here |
+
+### letOff
+
+A person on the staff lets someone off a late cancel or a no-show, with a reason. The fee comes off their next payment, or comes back as credit when it was already paid; the class goes back on their membership or pass; it stops counting; and a stop on booking ahead it led to ends. A person's own act: the assistant, MCP clients, automations and other code cannot call it. It can't be undone.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff` |
+| Permission | `bookings:desk` |
+| Who may call it | a person only (`humanOnly`) |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `bookingId` | string | yes | min length 1, max length 64 |   |
+| `reason` | string | yes | min length 1, max length 300 |   |
+
+#### Output
+
+No fields.
+
+### myMisses
+
+How many of the year's free late cancels the signed-in customer has used, and, where the business stops people booking ahead after too many missed classes, how many they have now. With personId, a child's (see family). Read-only.
+
+|  |  |
+| --- | --- |
+| Risk | `read` |
+| Audiences | `customer` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `personId` | string |   | min length 1, max length 64 |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `late` | object or null | yes |   | Null when the business has no free ones |
+| `late.allowed` | number | yes |   |   |
+| `late.used` | number | yes |   |   |
+| `late.year` | string | yes |   |   |
+| `missed` | object or null | yes |   | Free no-shows, where the business counts them apart |
+| `missed.allowed` | number | yes |   |   |
+| `missed.used` | number | yes |   |   |
+| `missed.year` | string | yes |   |   |
+| `tooMany` | object or null | yes |   | This many in this many days stops them booking ahead; null when nothing does |
+| `tooMany.most` | number | yes |   |   |
+| `tooMany.days` | number | yes |   |   |
+| `tooMany.stopDays` | number | yes |   |   |
+| `tooMany.count` | number | yes |   |   |
+
 ### day
 
 Staff's day view: every class on one local date (scheduled, cancelled or done), in start order, with its class type, staff member, room, places, how many are booked and held, and whether its class type is booked by staff only. For the front desk and whoever takes the class. Read-only.
@@ -809,6 +908,15 @@ A class's list for staff: the class (as on the day view) and every booking of it
 | `bookings[].onHold` | boolean or null | yes |   | They are on hold: a mark only, never why. Null when not shown. |
 | `bookings[].passedOver` | string or null | yes |   | While waiting: why a free place could not be theirs (what they hold) |
 | `bookings[].online` | boolean | yes |   | They join online, and take no place in the room |
+| `bookings[].miss` | object or null | yes |   | Only of a late cancel or a no-show |
+| `bookings[].miss.kind` | `"late"`, `"no_show"` | yes |   |   |
+| `bookings[].miss.at` | string | yes |   | When it was cancelled late, or marked as a no-show |
+| `bookings[].miss.outcome` | `"due"`, `"used"`, `"fee"`, `"free"`, `"none"`, `"let_off"` | yes |   | due: settled when the class starts (a no-show, half an hour after it ends). used: the class is used. fee: `fee` was charged too. free: one of the year's free ones. none: it doesn't count (`why`). let_off: staff let them off |
+| `bookings[].miss.fee` | number or null | yes |   | In the business's currency: charged, or, while due, what it is to cost |
+| `bookings[].miss.credit` | number or null | yes |   | Came back as credit, of one paid for on its own |
+| `bookings[].miss.why` | `"waitlist"`, `"taken"`, `"changed"`, `"rebooked"` or null | yes |   |   |
+| `bookings[].miss.reason` | string or null | yes |   | Why staff let them off |
+| `bookings[].lateSays` | string or null | yes |   | While booked and a cancel would be late: what it costs them, in words |
 
 ### roster
 
@@ -2415,7 +2523,17 @@ No fields.
 |  |  |
 | --- | --- |
 | Trigger | fieldChanged on bookings.class, field state |
-| Steps | `compose` Read the bookings the cancel cancelled; `send` Email each customer (and their guardians) |
+| Steps | `compose` Read the bookings the cancel cancelled, and the next class like it; `send` Email each customer (and their guardians) |
+| Gatekeepers | `email-send` |
+
+### missSettled
+
+**Late cancel or no-show.** Once a class has started (a no-show, half an hour after it ends), emails whoever cancelled late or did not come what it cost: a fee, one of their free ones, or, where too many stop people booking ahead, the class it used. Nothing for one that doesn't count, and nothing when the business has set none of these. Routine email: Late cancels and no-shows.
+
+|  |  |
+| --- | --- |
+| Trigger | fieldChanged on bookings.booking, field missOutcome |
+| Steps | `compose` Read what it came to; `send` Email the customer (and their guardians) |
 | Gatekeepers | `email-send` |
 
 ### classReminder
@@ -2494,5 +2612,9 @@ The operations its code may call through `ctx.ops`, as its manifest asks for the
 - [`rooms.passes`](/reference/operations/rooms/#roomspasses)
 - [`rooms.week`](/reference/operations/rooms/#roomsweek)
 - [`rooms.check`](/reference/operations/rooms/#roomscheck)
+- [`misses.preview`](/reference/operations/misses/#missespreview)
+- [`misses.mine`](/reference/operations/misses/#missesmine)
+- [`misses.letOff`](/reference/operations/misses/#missesletoff)
+- [`order.settings.get`](/reference/operations/order/#ordersettingsget)
 
 Host modules it asks for: `ops`, `routine-mail`, `email-send`, `storage`.

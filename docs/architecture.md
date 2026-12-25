@@ -2293,6 +2293,18 @@ kept on the record. `person.hold.*` and `person.limit.*` need `people:hold` and 
 `person.may` answers other staff, packs and an AI without why; `me.may` answers a customer. The
 runner's minute step sends the emails of a hold, and nothing else waits for it.
 
+**What a late cancel or a no-show costs** ([ADRs 2240](adr/2240-what-a-late-cancel-or-a-no-show-costs.md)
+to 2242, `packages/core/src/misses/`). An object with `states` and `personRules` may declare `cancelRule`
+(a shipped pack's only): its late and missed states, where each goes when the visit comes back, and one to
+four steps, each from a window's moment and naming the pack's settings for what a cancel then costs.
+`rule.ts` is the one reading of it, for `misses.preview`, for the write (which keeps the fee that was
+quoted, and refuses a customer once a step says so) and for the settling. The minute cron's
+`runMissesDue` settles a late cancel when what was booked starts and a no-show 30 minutes after it ends,
+one batch each, once: a free one, `addPendingCharge` with the miss as its occasion, credit, or nothing with
+its reason; then a hold of kind `missed` when it is one too many. Counts are read from the bookings, so
+there is no table. `misses.letOff` (a person, from a pack's tool) takes the fee, the visit and the count
+back in one batch. Only the host writes the fields of `cancelRuleFields()`.
+
 **Timed moves** ([ADR 0550](adr/0550-timed-moves-and-a-cancel-that-races-a-booking.md),
 `packages/core/src/operations/timed-moves.ts`). `states.after: [{ from, to, at, minutesAfter?,
 ifAnyIn? }]`: once `at` (a datetime of the record or one relation away) plus `minutesAfter` has

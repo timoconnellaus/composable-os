@@ -1,0 +1,50 @@
+# ADR 2240: What a late cancel or a no-show costs is one rule
+
+Status: accepted, 2026-12-25 (stage 164; [the spec](../stages/164-late-cancels-and-no-shows.md)).
+Amends stage 31's decision 11 (a no-show has no other consequence). Builds on ADRs
+[0503](0503-time-windows-and-staff-only-on-the-transition-engine.md),
+[0550](0550-timed-moves-and-a-cancel-that-races-a-booking.md),
+[2060](2060-one-place-that-says-whether-a-person-may-book.md) and
+[2201](2201-an-amount-waits-for-the-next-payment.md).
+
+## Context
+
+A late cancel kept the visit it used and nothing else. Businesses also charge a fee, forgive one or two a
+year, refuse late cancels, or stop people who miss many. Classes, one to ones and rooms need the same
+thing with different numbers. The member must see the cost before they agree to it, and the number they
+see must be the number they pay.
+
+## Decision
+
+1. **An object declares `cancelRule`**: its late and missed states, where each goes when the visit comes
+   back, when what was booked starts and ends, and one to four steps. A step begins at a moment and says
+   what a cancel costs from then: the visit, a fee, part of the price back, or that it can't be cancelled.
+   Every number is a setting of the pack, or a field of the record's kind. It holds money, so only a pack
+   shipped with the platform may declare it.
+2. **One reading of it** (`packages/core/src/misses/rule.ts`) answers the preview, the write and the
+   settling. A pack or a screen never works the cost out.
+3. **What was quoted is kept.** The booking is written with the fee and the credit it was told about.
+   Settling reads those, not the settings of the day. The screen sends the fee it showed (`expectFee`), and
+   a cancel that would cost more is refused, to ask again.
+4. **Counts are read from the bookings.** No table holds a number that could drift. Free ones and misses
+   are counted each time, so letting someone off changes them by itself. No migration is needed: the fields
+   are the pack's own.
+5. **Too many becomes a hold** (`core_person_stop`, kind `missed`): it is refused, emailed and ended as
+   any other. A miss counts towards one stop only.
+6. **What isn't the person's doing never counts.** The host works out why and keeps the reason.
+7. **Everything starts off.** An empty fee is no fee, an empty "too many" is never.
+
+## Consequences
+
+- One to ones and rooms get this by declaring their own steps. The host, the emails' amounts and "let
+  off" are ready for them.
+- The one thing that changes for a business already running: a late cancel whose place somebody else took
+  gives the class back. `exemptGivesBack` turns that off.
+- Fees need the order currency. Without one there is none.
+- Counting is a query over one person's bookings, and the settling asks for it once per miss.
+- An older release ignores the new states' reasons and settings, so a rollback is safe. Late cancels made
+  meanwhile are settled when the new release is back, up to 14 days on.
+
+## Not done
+
+A rule that differs by the plan somebody holds, and stops counted apart for classes and rooms.

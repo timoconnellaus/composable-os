@@ -23,6 +23,6 @@ Drawn with dummy data.
 
 Through its hooks; the host decides what each caller may do.
 
-None.
+- [`x.bookings.myMisses`](/packs/bookings/tools/#mymisses)
 
 Source: [packs/bookings/blocks/bookings-native-member-app](https://github.com/timoconnellaus/composable-os/tree/main/packs/bookings/blocks/bookings-native-member-app).

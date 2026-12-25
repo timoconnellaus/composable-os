@@ -104,6 +104,8 @@ describe("a contact's page in the fixture's menu, with its packs", () => {
     expect(sectionsOf(tabs, "Bookings")).toEqual([
       "booking-rules",
       "getting-in",
+      // What they missed, first: it may be why they can't book (stage 164).
+      "bookings.personMisses",
       "bookings.personBookings",
       "bookings.personAppointments",
     ]);

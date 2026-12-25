@@ -15,7 +15,7 @@ Drawn with dummy data.
 | Skin | native |
 | Pack | [bookings](/packs/bookings/screens/) |
 | Add it | `cos add bookings-native-timetable` |
-| Files | `timetable-screen.tsx`, `timetable-view.tsx`, `filter-sheet.tsx`, `class-link.tsx`, `bookings-screen.tsx`, `cancel-booking.ts`, `classes-view.tsx`, `class-view.tsx`, `LICENSE` |
+| Files | `timetable-screen.tsx`, `timetable-view.tsx`, `filter-sheet.tsx`, `class-link.tsx`, `bookings-screen.tsx`, `cancel-booking.ts`, `late-cancel-sheet.tsx`, `classes-view.tsx`, `class-view.tsx`, `LICENSE` |
 | Depends on | [native-agree](/reference/blocks/native-agree/), [native-base](/reference/blocks/native-base/), [native-birth-date](/reference/blocks/native-birth-date/) |
 | Packages | `@composable-os/client`, `@composable-os/pack-bookings`, `lucide-react-native` |
 

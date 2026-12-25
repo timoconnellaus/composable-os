@@ -902,6 +902,30 @@
         ]
       },
       {
+        "label": "Late cancels and no-shows",
+        "collapsed": true,
+        "items": [
+          {
+            "slug": "capabilities/late-cancels"
+          },
+          {
+            "slug": "capabilities/late-cancels/operations"
+          },
+          {
+            "slug": "capabilities/late-cancels/permissions"
+          },
+          {
+            "slug": "capabilities/late-cancels/behaviours"
+          },
+          {
+            "slug": "capabilities/late-cancels/screens"
+          },
+          {
+            "slug": "capabilities/late-cancels/decisions"
+          }
+        ]
+      },
+      {
         "label": "Client notes",
         "collapsed": true,
         "items": [
@@ -1345,6 +1369,9 @@
           },
           {
             "slug": "reference/operations/messages"
+          },
+          {
+            "slug": "reference/operations/misses"
           },
           {
             "slug": "reference/operations/my"

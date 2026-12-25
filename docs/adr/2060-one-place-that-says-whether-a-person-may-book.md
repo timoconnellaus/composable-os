@@ -72,3 +72,9 @@ children too.
 
 [ADR 2291](2291-may-they-come-in-now.md) asks this question first, for a hold that covers the door,
 then adds the place and the time.
+
+## Amended 2026-12-25: too many late cancels or no-shows (stage 164)
+
+The host itself may now start a hold (kind `missed`, no `set_by`), when a business's own rule says how many
+in how many days ([ADR 2240](2240-what-a-late-cancel-or-a-no-show-costs.md)). It is refused, emailed and
+ended as any other. A free place on the day may still be booked where the business allows it.
