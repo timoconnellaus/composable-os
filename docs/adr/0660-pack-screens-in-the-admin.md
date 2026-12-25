@@ -245,3 +245,7 @@ are gone.
 record's page, and a way to go to one. A generated view's back link, a timetable's class and a
 button to the desk need somewhere to go; the addresses stay the admin's, and what each shows is
 still the host's.
+
+**Amended 2026-12-25 (stage 147, [ADR 2071](2071-a-screen-on-another-packs-record.md)):** a record
+screen may be on an object of a pack it names in `uses`, and a screen's own page links to the other
+screens on the same record.
