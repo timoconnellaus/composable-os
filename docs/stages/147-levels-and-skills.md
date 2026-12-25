@@ -113,4 +113,5 @@ Decisions made while building are in the ADRs above.
   platform changes, docs and demo: ADRs 2070-2073, no migration. The
   member app's Training tab shows it (stage 141's slots). Left: the native coach's class list has no Levels
   view; the desk's side sheet of a class does not show it either; the site names it once the
-  member's screen has been tried on a phone
+  member's screen has been tried on a phone; `cos add bookings-native-member-app`
+  should leave out a tab's part whose pack is not in `product.ts`, in place of asking for every pack
