@@ -136,6 +136,42 @@ describe("me.phone.register and me.phone.remove", () => {
   });
 });
 
+describe("a person merged or erased", () => {
+  it("merging keeps their phone with the account that is kept; erasing leaves none", async () => {
+    const made = await createCustomer(admin, "Merged");
+    const now = new Date().toISOString();
+    await rawSql.run(
+      "INSERT INTO core_customer (id, person_id, email, email_verified, created_at, updated_at) VALUES (?, ?, ?, TRUE, ?, ?) ON CONFLICT DO NOTHING",
+      made.principal.customerId,
+      made.principal.personId,
+      `${made.principal.customerId.toLowerCase()}@members.test`,
+      now,
+      now,
+    );
+    const kept = token();
+    const mine = await session(made.principal);
+    await call(made, "me.phone.register", { platform: "ios", token: kept }, mine);
+    const survivor = (await invokeByName(
+      "person.create",
+      { givenName: unique("Survivor") },
+      context(admin),
+    )) as { id: string };
+    await invokeByName(
+      "person.merge",
+      { survivorId: survivor.id, mergedId: made.principal.personId },
+      context(admin),
+    );
+    const now2 = new Date().toISOString();
+    expect((await phonesOf(db.query, { person: survivor.id }, now2)).map((p) => p.token)).toEqual([
+      kept,
+    ]);
+    expect(await phones(made)).toEqual([]);
+
+    await invokeByName("person.erase", { id: survivor.id }, context(admin));
+    expect(await rawSql.all("SELECT id FROM core_push_device WHERE token = ?", kept)).toEqual([]);
+  });
+});
+
 describe("phone.register, for staff", () => {
   it("turns on the phone of the member of staff's own app; an AI acting for them cannot", async () => {
     const id = await session({ userId: admin.id });

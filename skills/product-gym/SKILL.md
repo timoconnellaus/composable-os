@@ -234,6 +234,10 @@ The reasons are written elsewhere; read them, do not copy them here.
   and app (no price or Buy in the app); a review is its writer's and shows once a person at the gym
   publishes it; a member keeps their own date and people start and move on without staff; a block
   from the library says "Library" or "Changed for Nina".
+- [ADR 2080](../../docs/adr/2080-alerts-to-the-businesss-own-app.md) and
+  [2082](../../docs/adr/2082-the-ways-a-message-goes.md): alerts on members' phones from the gym's own
+  app, with the gym's own keys. Settings, Messages ticks App, Email and Text for each kind and sets
+  quiet hours (9 pm to 7 am to start with); a cancelled class and a place that came free go at once.
 - [Stage 79's spec](../../docs/stages/79-places-and-presets.md).
 - The mockups in [`.kim/mockups/`](../../.kim/mockups/).
 
@@ -279,6 +283,9 @@ set-up screen is not built.
 
 ## Where things live
 
+- Alerts on the phone (stage 148) are built against a fake sender and not tried on a real phone: that
+  waits for a gym with its own Apple and Google keys. The gym's member app has no `mobile.app.alerts`
+  until then.
 - `products/gym/product.ts`: packs, menu, glossary (its words), `words` for what a pack names neutrally, theme.
 - `products/gym/setup.ts` also holds what a gym's Pipelines start from (ADR 1370 as amended
   2026-12-22): six moves (what moves a card, each naming Bookings' or Memberships' journey

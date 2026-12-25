@@ -187,6 +187,17 @@ export async function prepareRows(db: Db, p: Prepare): Promise<PreparedRoutineMa
   }
   const zoneFor = async (slot: RoutineSlotManifest) =>
     "at" in slot && slot.zone ? zoneOf(await walk(records, object, record, slot.zone)) : null;
+  // A kind's slots are for all its messages: a choice this one's words never use is not asked for
+  // ("a place is free" has no reason, "we could not move you in" has one).
+  const said = new Set(
+    [message, message.guardian].flatMap((m) =>
+      m
+        ? [m.subject, m.text, m.textMessage, m.push?.title, m.push?.body].flatMap((words) =>
+            words ? [...parseTemplate(words).slots] : [],
+          )
+        : [],
+    ),
+  );
   const packValues = async (guardian: boolean) => {
     const out: Record<string, string | null> = {};
     for (const [name, slot] of Object.entries(spec.slots)) {
@@ -198,6 +209,7 @@ export async function prepareRows(db: Db, p: Prepare): Promise<PreparedRoutineMa
         "business" in slot
       )
         continue;
+      if ("choice" in slot && p.values?.[name] === undefined && !said.has(name)) continue;
       records.context = name;
       out[name] = packValue(name, slot, p.values?.[name], await zoneFor(slot), guardian);
     }

@@ -585,7 +585,7 @@ export function appBuild(product: ClientProductDefinition, environment?: string)
           colours: app.colours,
           listing: own?.listing ?? app.listing,
           purchases: app.purchases,
-          alerts: app.alerts ?? null,
+          ...(app.alerts ? { alerts: app.alerts } : {}),
         }
       : null,
   };

@@ -263,6 +263,21 @@ const AUTOMATIONS = {
   confirmation: ["bookingConfirmed", { message: "booked" }],
   reminder: ["classReminder", {}],
   cancellation: ["classCancelled", { values: { money: "membership" } }],
+  change: [
+    "classChanged",
+    {
+      message: "changed",
+      values: {
+        moved: false,
+        notMoved: true,
+        endChanged: false,
+        roomChanged: true,
+        stays: "booking",
+        keep: true,
+      },
+    },
+  ],
+  waitingList: ["placeFree", { message: "placeFree" }],
 } as const;
 
 /** Prepares one of Bookings' messages at `now`, as its automation's run would. */
@@ -373,7 +388,7 @@ describe("an alert to a member's phones", { timeout: 60_000 }, () => {
     const first = await phone(who);
     const second = await phone(who, "android");
     const id = await booking(who);
-    for (const kind of ["confirmation", "reminder", "cancellation"] as const) {
+    for (const kind of Object.keys(AUTOMATIONS) as (keyof typeof AUTOMATIONS)[]) {
       ledger.clear();
       const { rows } = await prepare(kind, id);
       expect(rows.push.status).toBe("ready");
@@ -450,14 +465,19 @@ describe("an alert to a member's phones", { timeout: 60_000 }, () => {
     await send(cancelled.rows.push, late);
     expect(shownOn(mine).map((s) => s.title)).toEqual(["Class cancelled"]);
 
+    // Nor can a place that came free wait: whoever books first gets it.
+    const free = await prepare("waitingList", id, late);
+    await send(free.rows.push, late);
+    expect(shownOn(mine).map((s) => s.title)).toEqual(["Class cancelled", "A place is free"]);
+
     const reminder = await prepare("reminder", id, late);
     const sevenAm = local(2, "07:00");
     expect(reminder.rows.push).toMatchObject({ status: "waiting", wait_until: sevenAm });
     await send(reminder.rows.push, late);
-    expect(shownOn(mine)).toHaveLength(1);
+    expect(shownOn(mine)).toHaveLength(2);
     await releaseWaitingRoutineMessages(db.query, sevenAm);
     await send(reminder.rows.push, sevenAm);
-    expect(shownOn(mine)).toHaveLength(2);
+    expect(shownOn(mine)).toHaveLength(3);
   });
 
   it("an alert about a child goes to the parent's phone", async () => {
