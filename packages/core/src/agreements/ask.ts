@@ -48,7 +48,7 @@ import {
   peopleFacts,
   personFacts,
 } from "./due.ts";
-import { type HostMailSettled, tryHostMail } from "./host-mail.ts";
+import { type HostMailSettled, hostMailWaiting, tryHostMail } from "./host-mail.ts";
 
 type Db = Kysely<CoreDatabase>;
 
@@ -412,22 +412,14 @@ async function cancelStaleAsks(db: Db, at: string): Promise<void> {
   );
 }
 
-/** Whether an ask is open or an email is still to go: the one read of an idle minute. */
-async function anythingOpen(db: Db): Promise<boolean> {
-  const { rows } = await sql<{ open: boolean }>`SELECT
-    EXISTS (SELECT 1 FROM core_agreement_ask WHERE done_at IS NULL)
-    OR EXISTS (SELECT 1 FROM core_agreement_ask_mail WHERE state IN ('queued', 'sending', 'waiting'))
-    AS open`.execute(db);
-  return Boolean(rows[0]?.open);
-}
-
 /**
  * Sends the emails that are due: `mailIds` (right after they were queued), or what the minute cron
- * finds, after closing the asks that are done.
+ * finds, after closing the asks that are done. The cron passes `waiting`, what its one read for
+ * every kind of host mail said; without it that is read here.
  */
 export async function sendAgreementAskMail(
   deps: CopyDeps,
-  options: { mailIds?: readonly string[] } = {},
+  options: { mailIds?: readonly string[]; waiting?: boolean | undefined } = {},
 ): Promise<CopyRun> {
   const run: CopyRun = { sent: 0, waiting: 0, failed: 0, retrying: 0, notSetUp: null };
   const db = deps.db;
@@ -435,7 +427,7 @@ export async function sendAgreementAskMail(
   const at = now.toISOString();
   if (options.mailIds && !options.mailIds.length) return run;
   if (!options.mailIds) {
-    if (!(await anythingOpen(db))) return run;
+    if (!(options.waiting ?? (await hostMailWaiting(db, at)).asks)) return run;
     await settleAgreementAsks(db, at);
   }
   await cancelStaleAsks(db, at);

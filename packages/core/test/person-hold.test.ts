@@ -15,10 +15,13 @@ import {
   createRegistry,
   type InvocationContext,
   newId,
+  OperationError,
   runWaitlistDue,
+  ValidationError,
 } from "../src/index.ts";
 import { sendPersonStopMail } from "../src/person-stops/mail.ts";
 import { personMay } from "../src/person-stops/may.ts";
+import { errorForAudit } from "../src/pipeline/audit.ts";
 import { mailDouble } from "./agreement-mail-double.ts";
 import { fixtureOperations } from "./customer-fixtures.ts";
 import { rawSql } from "./database.ts";
@@ -242,6 +245,25 @@ beforeAll(async () => {
   [yoga, boxing] = [await kind("Yoga"), await kind("Boxing")];
 }, 60_000);
 
+it("an audit row keeps a private sentence's public half, through a pack's tool as well", () => {
+  const refusal = { rule: "person_on_hold", logged: "Bookings are on hold." };
+  const own = new ValidationError(`Bookings are on hold. ${WHY}`, refusal);
+  const byTool = new OperationError("extension_error", own.message, {
+    tool: "book",
+    details: refusal,
+  });
+  expect(errorForAudit(own)).toEqual({
+    code: "invalid_input",
+    message: "Bookings are on hold.",
+    details: { rule: "person_on_hold" },
+  });
+  expect(errorForAudit(byTool)).toEqual({
+    code: "extension_error",
+    message: "Bookings are on hold.",
+    details: { tool: "book", details: { rule: "person_on_hold" } },
+  });
+});
+
 describe("the declaration", () => {
   it("passes the contract, and its mistakes are named", () => {
     expect(validateManifest(fixture("okhold")).issues).toEqual([]);
@@ -350,6 +372,22 @@ describe("a person on hold", () => {
       anywayReason: "One last class",
       anywayRules: "person_on_hold",
     });
+    // Given to someone else, it was never about them: they are asked about afresh, and what was
+    // said of the first is not kept.
+    const give = (to: Buyer) =>
+      run(
+        "record.update",
+        { object: BOOKING, id: made.id, values: { person: to.principal.personId } },
+        staff(),
+      );
+    const alsoHeld = await buyer("also");
+    await hold(alsoHeld);
+    expect(await refusal(give(alsoHeld))).toMatchObject({
+      details: { rule: "person_on_hold", anyway: false },
+    });
+    await give(await buyer("neither"));
+    const given = await values(made.id);
+    expect([given.anywayReason ?? null, given.anywayRules ?? null]).toEqual([null, null]);
     // Someone who is not on hold keeps nothing.
     const free = await book(await buyer("free"), k, { anyway: { reason: "Not needed" } });
     expect((await values(free.id)).anywayRules ?? null).toBeNull();
@@ -518,8 +556,14 @@ describe("who may read why", () => {
     );
     expect(staffSees.items[0]).toMatchObject({ book: false, message: HELD });
     // Nor in the audit or the timeline.
+    // The member's own refused booking is in the audit, which an admin's AI may read: it says they
+    // are on hold, and not why.
+    const refused = await rawSql.all(
+      "SELECT * FROM core_audit WHERE error::text LIKE '%person_on_hold%'",
+    );
+    expect(JSON.stringify(refused)).toContain("Bookings are on hold until");
     const logs = [
-      ...(await rawSql.all("SELECT * FROM core_audit WHERE operation LIKE 'person.hold%'")),
+      ...(await rawSql.all("SELECT * FROM core_audit")),
       ...(await rawSql.all("SELECT * FROM core_activity")),
     ];
     expect(logs.length).toBeGreaterThan(1);

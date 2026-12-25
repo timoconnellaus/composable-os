@@ -151,6 +151,12 @@ describe("a member on hold", () => {
     expect(desk).toMatchObject({ result: "refused", reason: "on_hold", anyway: true });
     expect(message.startsWith(String(desk.message))).toBe(true);
     expect(desk.message).not.toContain(WHY);
+    // Nor does the audit keep it, which an admin's AI may read.
+    const kept = await rawSql.all<{ row: string }>(
+      "SELECT CAST(to_jsonb(a) AS text) AS row FROM core_audit a",
+    );
+    expect(kept.length).toBeGreaterThan(5);
+    expect(JSON.stringify(kept)).not.toContain(WHY);
   });
 
   it("is booked anyway by staff with a reason, never by the assistant, who is not told why", async () => {

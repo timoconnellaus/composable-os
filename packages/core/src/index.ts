@@ -64,6 +64,7 @@ export {
   agreementPoints,
   versionHash,
 } from "./agreements/documents.ts";
+export { hostMailWaiting } from "./agreements/host-mail.ts";
 export { runAgreementRetention } from "./agreements/retention.ts";
 export { runAgreementsDue } from "./agreements/schedule.ts";
 export * from "./ai/cache-review.ts";

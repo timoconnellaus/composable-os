@@ -62,10 +62,11 @@ test("staff put a member on hold, book them anyway, and end it", async ({ page }
   const does = byName(page, "part:hold-does");
   await expect(does).toContainText("1 booking is");
   await expect(does).toContainText(booked.title);
-  await page.getByLabel(`Why, as ${name} reads it`).fill("See the front desk first.");
   await page.getByRole("button", { name: "Private note" }).click();
   await page.getByLabel(/^Private note, for staff/).fill("Spoke on the phone");
-  await page.getByRole("button", { name: `Put ${name} on hold` }).click();
+  // Enter in the box itself starts it, with what is typed there.
+  await page.getByLabel(`Why, as ${name} reads it`).fill("See the front desk first.");
+  await page.getByLabel(`Why, as ${name} reads it`).press("Enter");
 
   const holds = byName(page, "part:person-holds");
   await expect(holds).toContainText("On hold until you end it");

@@ -104,6 +104,25 @@ function seesWhy(ctx: HandlerContext): boolean {
   return byStaffThemselves(ctx) && holdsPermission(ctx.user, ctx.permissionGrants, "people:hold");
 }
 
+/** Whether what staff said on the record, when they booked it anyway, was about `personId`. */
+function sameKeptPerson(
+  object: ObjectDefinition,
+  before: Record<string, unknown>,
+  personId: string | null,
+): boolean {
+  const field = object.personRules?.person;
+  return field !== undefined && textOf(before[field]) === personId;
+}
+
+/** Whether the caller may ask again with a reason: staff, making the record (a change takes none). */
+function mayAskAnyway(
+  ctx: HandlerContext,
+  object: ObjectDefinition,
+  before: Record<string, unknown> | null,
+): boolean {
+  return Boolean(object.personRules?.anyway) && before === null && byStaffThemselves(ctx);
+}
+
 /** Goes past `rule` when the call may and says why; else throws `refusal`. */
 function passOrRefuse(
   ctx: HandlerContext,
@@ -115,8 +134,12 @@ function passOrRefuse(
   refusal: () => ValidationError,
 ): void {
   const kept = object.personRules?.anyway;
-  // Staff already decided it for this record (a held person put on a waitlist, now moved in).
-  const earlier = kept && before ? textOf(before[kept.rules])?.split(" ") : undefined;
+  // Staff already decided it for this record and this Person (a held person put on a waitlist, now
+  // moved in). Given to someone else, the record is asked about them afresh.
+  const earlier =
+    kept && before && sameKeptPerson(object, before, check.personId)
+      ? textOf(before[kept.rules])?.split(" ")
+      : undefined;
   if (earlier?.includes(rule)) return;
   if (!anyway || !kept) throw refusal();
   if (!byStaffThemselves(ctx)) {
@@ -153,6 +176,9 @@ export async function enforceHold(
   if (!may.book) {
     const why = seesWhy(ctx);
     const message = await heldWordsNow(ctx.db, may, ctx.now, why);
+    // The audit is read by more people than may know why, and by an AI: its row says they are on
+    // hold and until when, as anyone else is told.
+    const logged = why ? { logged: await heldWordsNow(ctx.db, may, ctx.now, false) } : {};
     passOrRefuse(
       ctx,
       object,
@@ -167,7 +193,8 @@ export async function enforceHold(
           steps: why
             ? [...new Set(may.reasons.filter((r) => r.covers !== "door").map((r) => r.step))]
             : [],
-          anyway: Boolean(object.personRules?.anyway) && byStaffThemselves(ctx),
+          anyway: mayAskAnyway(ctx, object, before),
+          ...logged,
         }),
     );
   }
@@ -238,7 +265,14 @@ export async function enforceLimit(
   check: PersonCheck | null,
   anyway?: BookAnyway,
 ): Promise<Record<string, unknown>> {
-  if (!check) return {};
+  const kept = object.personRules?.anyway;
+  // Why someone was booked anyway is about them: a record given to another Person does not keep it.
+  const stale =
+    kept && before && (before[kept.reason] || before[kept.rules])
+      ? !sameKeptPerson(object, before, textOf(after[object.personRules?.person ?? ""]))
+      : false;
+  const cleared = kept && stale ? { [kept.reason]: null, [kept.rules]: null } : {};
+  if (!check) return cleared;
   const limit = check.may.limit;
   if (limit && !limitAllows(limit, await bookedThing(ctx, object, after))) {
     passOrRefuse(
@@ -254,13 +288,12 @@ export async function enforceLimit(
           {
             rule: LIMITED_RULE,
             until: limit.until,
-            anyway: Boolean(object.personRules?.anyway) && byStaffThemselves(ctx),
+            anyway: mayAskAnyway(ctx, object, before),
           },
         ),
     );
   }
-  const kept = object.personRules?.anyway;
   return kept && check.passed.length
     ? { [kept.reason]: check.reason, [kept.rules]: check.passed.join(" ") }
-    : {};
+    : cleared;
 }

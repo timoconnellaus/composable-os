@@ -178,9 +178,16 @@ async function stopMessage(
   };
 }
 
-/** Sends the hold emails that are due: the minute cron's step. A quiet minute is one indexed read. */
-export async function sendPersonStopMail(deps: CopyDeps): Promise<CopyRun> {
+/**
+ * Sends the hold emails that are due: the minute cron's step. The cron passes `waiting`, what its
+ * one read for every kind of host mail said; when that is false nothing is read here.
+ */
+export async function sendPersonStopMail(
+  deps: CopyDeps,
+  options: { waiting?: boolean | undefined } = {},
+): Promise<CopyRun> {
   const run: CopyRun = { sent: 0, waiting: 0, failed: 0, retrying: 0, notSetUp: null };
+  if (options.waiting === false) return run;
   const db = deps.db;
   const now = deps.clock?.() ?? new Date();
   const at = now.toISOString();

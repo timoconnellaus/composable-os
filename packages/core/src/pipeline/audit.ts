@@ -3,7 +3,7 @@
 
 import type { CrmDb } from "@composable-os/db";
 import { type Compilable, type CompiledQuery, sql } from "kysely";
-import type { OperationError } from "../errors.ts";
+import type { OperationError, SerializedOperationError } from "../errors.ts";
 import type { GateDecision } from "../gate.ts";
 import { errorForLog } from "../log.ts";
 import type { AnyOperation, RecordChange } from "../operation.ts";
@@ -153,6 +153,32 @@ interface AuditRow {
   pendingActionId?: string | null;
 }
 
+/**
+ * A refusal as its audit row keeps it. Some sentences are for the caller alone (why someone is on
+ * hold): such an error says in `details.logged` what the row holds in place of its message. It is in
+ * the details, not the class, so it holds when the refusal passes through a pack's tool.
+ */
+export function errorForAudit(error: OperationError): SerializedOperationError {
+  const kept = error.toJSON();
+  const details = asDetails(kept.details);
+  // A tool's error holds the refusal it met in its own details.
+  const inner = asDetails(details?.details);
+  if (typeof details?.logged === "string") {
+    const { logged, ...rest } = details;
+    return { code: kept.code, message: logged as string, details: rest };
+  }
+  if (typeof inner?.logged === "string") {
+    const { logged, ...rest } = inner;
+    return { code: kept.code, message: logged as string, details: { ...details, details: rest } };
+  }
+  return kept;
+}
+
+const asDetails = (value: unknown) =>
+  value && typeof value === "object" && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : undefined;
+
 export function auditInsert(db: CrmDb, row: AuditRow): Compilable {
   return db.query.insertInto("core_audit").values({
     id: row.id,
@@ -171,7 +197,7 @@ export function auditInsert(db: CrmDb, row: AuditRow): Compilable {
           ),
     gate_decision: row.gate,
     outcome: row.outcome,
-    error: row.error ? JSON.stringify(row.error.toJSON()) : null,
+    error: row.error ? JSON.stringify(errorForAudit(row.error)) : null,
     pending_action_id: row.pendingActionId ?? null,
   });
 }

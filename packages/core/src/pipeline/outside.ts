@@ -79,6 +79,7 @@ import {
   auditChangeInserts,
   auditRedactions,
   defaultSummary,
+  errorForAudit,
   laterOf,
   readCountHour,
   redactInput,
@@ -347,7 +348,7 @@ function outsideAuditInsert(db: CrmDb, row: OutsideAudit): Compilable {
           ),
     gate_decision: row.gate,
     outcome: row.outcome,
-    error: row.error ? JSON.stringify(row.error.toJSON()) : null,
+    error: row.error ? JSON.stringify(errorForAudit(row.error)) : null,
     pending_action_id: null,
   });
 }

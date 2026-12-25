@@ -37,12 +37,14 @@ them.
 6. **Book anyway.** A person on the staff may book someone the answer refuses, with a reason:
    `anyway: { reason }` on the write. The reason and the rules passed are kept on the record
    (`anywayReason`, `anywayRules`). Never a customer, an AI, an automation, or a tool a person only
-   approved. Later rules about a person (ages, limits) use the same shape.
+   approved. It is about that Person: a record given to someone else is asked about them afresh, and
+   the reason is cleared. Later rules about a person (ages, limits) use the same shape.
 7. **Who may see what.** `people:hold` is a new permission: admins hold it, and others by a grant.
    Setting, ending and listing holds is for a person holding it (`actors: ["human"]`, not on MCP).
    `person.hold.list` is the only operation that answers with the note. `person.may` tells other
    staff, an AI and a pack that someone is on hold and until when, never why. The person reads their
-   own words through `me.may`, for themselves or a child linked to them.
+   own words through `me.may`, for themselves or a child linked to them. The audit row of a refused
+   booking keeps the sentence without the words (`details.logged`), because staff and an AI read it.
 8. **A visitor's paid place stands.** Someone on hold who pays as a visitor, not signed in, can't be
    refused without telling a stranger who is on hold. The place is theirs and admins are told.
 9. **Merging** keeps a live hold of either Person. **Erasing** removes the holds, limit and emails.

@@ -22,6 +22,7 @@ import { PageLayout } from "#/components/layout/page-layout";
 import { useBusinessZone, useHoldAccess } from "#/components/people/hold-access";
 import { UntilSentence } from "#/components/people/hold-until";
 import { formatDateTime, holdDay, nextDay } from "#/lib/format";
+import { callOp } from "#/lib/operations";
 import { errorMessage, useOp, useOpMutation } from "#/lib/query";
 
 export const Route = createFileRoute("/_app/people/$id_/hold")({
@@ -110,10 +111,16 @@ function HoldForm({ personId, name, zone }: { personId: string; name: string; zo
     personId,
     covers,
     ...(until ? { until } : {}),
-    ...(said ? { words: said } : {}),
     cancel: cancel && covers !== "door",
   };
   const preview = useOp("person.hold.preview", what, { placeholderData: keepPreviousData });
+  // The words change the message and nothing else, so they are read apart: leaving their box never
+  // turns the button off under a click.
+  const worded = useOp(
+    "person.hold.preview",
+    { ...what, words: said },
+    { enabled: said !== "", placeholderData: keepPreviousData },
+  );
   const payments = useOp(
     "subscription.list",
     { filter: { field: "holderPersonId", op: "eq", value: personId }, limit: 20 },
@@ -124,7 +131,27 @@ function HoldForm({ personId, name, zone }: { personId: string; name: string; zo
     (s) => s.state === "active" && !s.cancelAtPeriodEnd && !s.change,
   );
   const shown = preview.data;
+  const ours = said ? worded.data?.message : shown?.message;
+  const oursReady = said ? !!worded.data && !worded.isPlaceholderData : !preview.isPlaceholderData;
   const day = shown?.until ? holdDay(shown.until, zone) : null;
+
+  /** The words are finished. A message nobody has changed follows them. */
+  function onSaid() {
+    const next = words.trim();
+    if (next === said) return;
+    setSaid(next);
+    if (message === ours) setMessage(null);
+  }
+
+  /** The host's message with the words as they are now, whether or not their box was left. */
+  async function currentMessage(typed: string): Promise<string> {
+    if (typed === said && oursReady && ours !== undefined) return ours;
+    const fresh = await callOp("person.hold.preview", {
+      ...what,
+      ...(typed ? { words: typed } : {}),
+    });
+    return fresh.message;
+  }
 
   async function onStart() {
     if (until === "") {
@@ -136,21 +163,23 @@ function HoldForm({ personId, name, zone }: { personId: string; name: string; zo
     setRefusal(null);
     setStarting(true);
     try {
-      const text = message ?? shown.message;
+      // Enter starts it from the box itself, so what is typed is read here, not when it was left.
+      const typed = words.trim();
+      const tells = tell && shown.tells.length > 0;
+      const changed = message !== null && message !== ours ? message : null;
+      const text = tells ? (changed ?? (await currentMessage(typed))) : "";
       const held = await start.mutateAsync({
         personId,
         covers,
         ...(until ? { until } : {}),
-        ...(said ? { words: said } : {}),
+        ...(typed ? { words: typed } : {}),
         ...(note?.trim() ? { note: note.trim() } : {}),
         ...(what.cancel && shown.bookings.length
           ? { cancelBookings: shown.bookings.map((b) => b.id) }
           : {}),
-        ...(tell && shown.tells.length && text.trim() ? { message: text.trim() } : {}),
+        ...(text.trim() ? { message: text.trim() } : {}),
       });
-      toast.success(
-        tell && shown.tells.length ? `${name} is on hold and is being told` : `${name} is on hold`,
-      );
+      toast.success(text.trim() ? `${name} is on hold and is being told` : `${name} is on hold`);
       if (pay === "pause" && held.until) await pauseAll(held.until);
       await navigate({ to: "/people/$id", params: { id: personId } });
     } catch (error) {
@@ -216,7 +245,7 @@ function HoldForm({ personId, name, zone }: { personId: string; name: string; zo
           maxLength={300}
           value={words}
           onChange={(event) => setWords(event.target.value)}
-          onBlur={() => setSaid(words.trim())}
+          onBlur={onSaid}
         />
       </Field>
       {note === null ? (
@@ -282,6 +311,8 @@ function HoldForm({ personId, name, zone }: { personId: string; name: string; zo
             <MessageRow
               name={name}
               preview={shown}
+              ours={ours ?? shown.message}
+              ready={oursReady}
               tell={tell}
               onTellChange={setTell}
               message={message}
@@ -362,6 +393,8 @@ function BookingsRow({
 function MessageRow({
   name,
   preview,
+  ours,
+  ready,
   tell,
   onTellChange,
   message,
@@ -369,6 +402,10 @@ function MessageRow({
 }: {
   name: string;
   preview: Preview;
+  /** The host's own message, with the words as they were last read. */
+  ours: string;
+  /** False while a newer one is on its way. */
+  ready: boolean;
   tell: boolean;
   onTellChange: (tell: boolean) => void;
   message: string | null;
@@ -406,9 +443,7 @@ function MessageRow({
         {`${who} ${preview.tells.length > 1 ? "get" : "gets"} this email`}
       </p>
       {message === null ? (
-        <p className="whitespace-pre-line rounded-md bg-muted px-3 py-2 text-sm">
-          {preview.message}
-        </p>
+        <p className="whitespace-pre-line rounded-md bg-muted px-3 py-2 text-sm">{ours}</p>
       ) : (
         <Textarea
           aria-labelledby="hold-message-label"
@@ -424,7 +459,8 @@ function MessageRow({
           variant="outline"
           size="sm"
           className="max-md:h-11"
-          onClick={() => onMessageChange(message === null ? preview.message : null)}
+          disabled={message === null && !ready}
+          onClick={() => onMessageChange(message === null ? ours : null)}
         >
           {message === null ? "Change" : "Use ours"}
         </Button>

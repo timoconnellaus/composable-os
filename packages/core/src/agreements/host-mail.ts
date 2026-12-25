@@ -1,6 +1,8 @@
 // One try of one of the host's own emails (ADR 0645), and what its row becomes after it: the same
 // for every table of host mail that is sent this way (an ask of a parent, ADR 1900; a hold on a
 // person, ADR 2062). The caller claims the row first and stores the answer.
+import type { CoreDatabase } from "@composable-os/db";
+import { type Kysely, sql } from "kysely";
 import type { IntegrationCallResult } from "../integrations/runtime.ts";
 import {
   askAgainAt,
@@ -13,6 +15,32 @@ import {
   QUEUE_FULL_WAIT_MS,
   retryAt,
 } from "./copy.ts";
+
+/** Which kinds of host mail have something to do. */
+export interface HostMailWaiting {
+  /** An ask of a parent is open, or an email about one is still to go. */
+  asks: boolean;
+  /** An email about a hold is due. */
+  holds: boolean;
+}
+
+/**
+ * Whether any host mail has something to do: the one read a quiet minute makes for all of it, in
+ * place of one for each kind (apps/runner/test/idle-minute-cost.test.ts). A new kind joins it here.
+ */
+export async function hostMailWaiting(
+  db: Kysely<CoreDatabase>,
+  at: string,
+): Promise<HostMailWaiting> {
+  const { rows } = await sql<HostMailWaiting>`SELECT
+    (EXISTS (SELECT 1 FROM core_agreement_ask WHERE done_at IS NULL)
+      OR EXISTS (SELECT 1 FROM core_agreement_ask_mail
+        WHERE state IN ('queued', 'sending', 'waiting'))) AS asks,
+    EXISTS (SELECT 1 FROM core_person_stop_mail
+      WHERE state IN ('queued', 'sending', 'waiting') AND next_at <= CAST(${at} AS timestamptz))
+      AS holds`.execute(db);
+  return { asks: Boolean(rows[0]?.asks), holds: Boolean(rows[0]?.holds) };
+}
 
 /** What a claimed row is set to. */
 export interface HostMailSettled {
