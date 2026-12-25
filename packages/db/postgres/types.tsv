@@ -3259,7 +3259,6 @@ core_gift_card	mail_key	-	text	judgment	migration 2350 (ADR 2150): no SQLite col
 core_gift_card	mail_attempts	-	bigint	judgment	migration 2350 (ADR 2150): no SQLite column
 core_gift_card	mail_next_at	-	timestamptz	judgment	migration 2350 (ADR 2150): no SQLite column
 core_gift_card	mail_claimed_at	-	timestamptz	judgment	migration 2350 (ADR 2150): no SQLite column
-core_gift_card	mail_action_id	-	text	judgment	migration 2350 (ADR 2150): no SQLite column
 core_gift_card	mail_error	-	text	judgment	migration 2350 (ADR 2150): no SQLite column
 core_gift_card	sent_at	-	timestamptz	judgment	migration 2350 (ADR 2150): no SQLite column
 core_gift_card	created_at	-	timestamptz	judgment	migration 2350 (ADR 2150): no SQLite column
