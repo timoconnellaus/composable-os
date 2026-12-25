@@ -404,7 +404,12 @@ describe("a special day and the timetable", () => {
       values: { name: "Boiler broke, ring Sam", from: "2027-03-18", until: "2027-03-18" },
     });
     const day = (await run("openingHours.get", {})).days.find((d: Any) => d.date === "2027-03-18");
-    expect(day).toMatchObject({ name: "Boiler broke, ring Sam", open: { as: "closed" } });
+    // Staff read the reason; nothing offers it as the name customers read.
+    expect(day).toMatchObject({
+      name: "Boiler broke, ring Sam",
+      publicName: null,
+      open: { as: "closed" },
+    });
     expect((await run("openingHours.now", {}, "2027-03-18T00:00:00.000Z")).open.now).toBe(false);
     // Given hours of its own in Settings, the day's hours win, and its classes stay off.
     await run("openingHours.day.set", {
@@ -415,7 +420,7 @@ describe("a special day and the timetable", () => {
       classes: "cancel",
     });
     expect((await run("record.get", { object: CLOSURE, id: made.id })).values.name).toBe(
-      "Short day",
+      "Boiler broke, ring Sam",
     );
     expect((await run("openingHours.now", {}, "2027-03-18T00:00:00.000Z")).open.now).toBe(true);
     // Reopened on the timetable: back to usual in Settings too.
@@ -430,7 +435,12 @@ describe("a special day and the timetable", () => {
       object: CLOSURE,
       values: { name: "Closed", from: "2027-03-18", until: "2027-03-18" },
     });
-    const keep = { ...goodFriday({ date: "2027-03-18", name: "Closed" }), staffed: usual };
+    const unsaid = { ...goodFriday({ date: "2027-03-18", name: "Closed" }), staffed: usual };
+    // Nothing said about the classes: the timetable stays closed.
+    const left = await run("openingHours.day.set", unsaid);
+    expect(left.day.closures).toHaveLength(1);
+    expect((await run("record.list", { object: CLOSURE })).items).toHaveLength(1);
+    const keep = { ...unsaid, classes: "keep" };
     await run("openingHours.day.set", keep);
     expect((await run("record.list", { object: CLOSURE })).items).toHaveLength(0);
     await run("record.create", {
@@ -447,12 +457,33 @@ describe("a special day and the timetable", () => {
     });
   });
 
-  it("does not close every location's timetable from one location's day", async () => {
+  it("neither closes nor reopens every location's timetable from one location's day", async () => {
     await setHours();
+    const boiler = await run("record.create", {
+      object: CLOSURE,
+      values: { name: "Boiler", from: "2027-03-18", until: "2027-03-18" },
+    });
+    expect((await run("openingHours.day.get", { date: GOOD_FRIDAY })).canCloseTimetable).toBe(true);
     const other = await run("location.create", { name: `Second ${ext}` });
     expect(
       await refusal(run("openingHours.day.set", goodFriday({ classes: "cancel" }))),
     ).toMatchObject({ details: { rule: "special_day_locations" } });
+    expect((await run("openingHours.day.get", { date: GOOD_FRIDAY })).canCloseTimetable).toBe(
+      false,
+    );
+    // Its hours still change, a closed day included.
+    const shut = await run("openingHours.day.set", goodFriday({ open: closed, classes: "keep" }));
+    expect(shut.day).toMatchObject({ open: { as: "closed" }, closures: [] });
+    // A day closed on the timetable stays closed there, asked from either location.
+    for (const location of [undefined, other.id]) {
+      const reopen = goodFriday({ date: "2027-03-18", staffed: usual, classes: "keep", location });
+      expect(await refusal(run("openingHours.day.set", reopen))).toMatchObject({
+        details: { rule: "special_day_locations" },
+      });
+    }
+    expect((await run("record.list", { object: CLOSURE })).items.map((c: Any) => c.id)).toEqual([
+      boiler.id,
+    ]);
     // The second location has said nothing of its own, and has none of the main one's rooms.
     const there = await run("openingHours.now", { location: other.id });
     expect(there.open.now).toBeNull();

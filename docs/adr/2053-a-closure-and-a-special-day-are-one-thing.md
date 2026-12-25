@@ -29,9 +29,12 @@ and messages go exactly as when it is made on the timetable.
 - **A closure over several days is changed on the timetable**, where its dates are. Settings shows
   it and says so (`special_day_in_closure`).
 - **The reason typed on the timetable is for staff.** A visitor is told the day is closed, and its
-  name only when it is a public holiday or was named in Settings.
+  name only when it is a public holiday or was named in Settings. Settings does not offer the reason
+  as the name, and naming the day leaves the reason as staff wrote it.
 - **Only with one open location.** A closure shuts every location's timetable. While more than one
-  is open, Settings keeps the classes and says to cancel them there (`special_day_locations`).
+  is open, Settings neither closes nor reopens it, and says to do that there
+  (`special_day_locations`). The day's own hours still change.
+- **Leaving `classes` out leaves the timetable as it is.** Only `keep` said outright reopens a day.
 
 A special day whose classes still run is said over the timetable's week, so nobody finds out from
 the empty desk.

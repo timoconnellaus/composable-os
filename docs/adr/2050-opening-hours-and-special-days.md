@@ -21,7 +21,8 @@ Each is a list of `{ days, from, to }` on the location's own clock. A day may ha
 - **Not set is null; nobody on is an empty list.** Null says nothing, and nothing is refused
   because of it, so a business that never opens the page works as before.
 - Two stretches that overlap are refused (`hours_overlap`).
-- Staffed time counts only while the location is open.
+- Staffed time counts only while the location is open, on every day. Where Open is not set, it is
+  taken as it stands.
 
 **A special day is one row for a location and a date** (`core_special_day`): a name, and for Open
 and Staffed apart one of `usual`, `hours` (with that day's times) or `closed`. It replaces what

@@ -162,6 +162,48 @@ describe("the nights the clocks change", () => {
   });
 });
 
+describe("inside the opening hours, on an ordinary day", () => {
+  const OPEN: Weekly = [{ days: ["mon", "tue"], from: "08:00", to: "18:00" }];
+  const long: Weekly = [{ days: ["mon"], from: "06:00", to: "22:00" }];
+  const creche = (own: Weekly): ThingHours => ({ as: "own", key: "r:1", own });
+
+  it("staffed and a room's own hours stop where the place shuts", () => {
+    const m = model({ open: OPEN, staffed: long });
+    const inside = [{ from: "08:00", to: "18:00" }];
+    expect(spansOf(staffedOn(m, "2027-03-22"), ZONE)).toEqual(inside);
+    expect(spansOf(thingOn(m, creche(long), "2027-03-22"), ZONE)).toEqual(inside);
+    expect(spansOf(thingOn(m, { as: "staffed", key: "r:2" }, "2027-03-22"), ZONE)).toEqual(inside);
+    // 7:00 pm on Monday: shut, and next open on the Monday after.
+    const evening = at("2027-03-22T08:00:00.000Z");
+    expect(stateAt(m, evening, staffedOn)).toMatchObject({
+      now: false,
+      changesAt: "2027-03-28T21:00:00.000Z",
+    });
+    // Never open, so never staffed.
+    expect(staffedOn(model({ open: [], staffed: long }), "2027-03-22")).toEqual([]);
+  });
+
+  it("nobody has said when it is open: they are as set", () => {
+    const m = model({ staffed: long });
+    expect(spansOf(staffedOn(m, "2027-03-22"), ZONE)).toEqual([{ from: "06:00", to: "22:00" }]);
+    expect(thingOn(m, creche(long), "2027-03-22")).toHaveLength(1);
+  });
+
+  it("a stretch over midnight is held by both days' opening, and ends where a closed day begins", () => {
+    const night: Weekly = [{ days: ["thu"], from: "22:00", to: "06:00" }];
+    const m = model({ open: ALWAYS, staffed: night });
+    expect(spansOf(staffedOn(m, "2027-03-25"), ZONE)).toEqual([{ from: "22:00", to: "06:00" }]);
+    const shut = { ...m, days: new Map([["2027-03-26", rule({ open: closed as never })]]) };
+    expect(spansOf(staffedOn(shut, "2027-03-25"), ZONE)).toEqual([{ from: "22:00", to: "00:00" }]);
+    // Open Thursday 10:00 pm to 6:00 am: a room's Friday 4:00 to 9:00 am runs until 6:00.
+    const early = model({ open: night });
+    const room = creche([{ days: ["fri"], from: "04:00", to: "09:00" }]);
+    expect(spansOf(thingOn(early, room, "2027-03-26"), ZONE)).toEqual([
+      { from: "04:00", to: "06:00" },
+    ]);
+  });
+});
+
 describe("special days", () => {
   it("24 hours until a closed day months ahead, and open again after it", () => {
     const m = model({
@@ -250,6 +292,17 @@ describe("public holidays", () => {
     expect(holidaysOf("AU-VIC", "2027-11-01", "2027-11-30")).toEqual([
       { date: "2027-11-02", name: "Melbourne Cup Day" },
     ]);
+  });
+  it("lists this Christmas as Fair Work's 2026 page does", () => {
+    const dates = (region: string) =>
+      holidaysOf(region, "2026-12-24", "2026-12-31").map((h) => h.date.slice(-2));
+    for (const id of ["AU-ACT", "AU-NSW", "AU-VIC", "AU-WA"]) {
+      expect(dates(id)).toEqual(["25", "26", "28"]);
+    }
+    expect(dates("AU-TAS")).toEqual(["25", "28"]);
+    expect(dates("AU-QLD")).toEqual(["24", "25", "26", "28"]);
+    expect(dates("AU-NT")).toEqual(["24", "25", "26", "28", "31"]);
+    expect(dates("AU-SA")).toEqual(["24", "25", "26", "28", "31"]);
   });
   it("every region has a list, one name a date, none past the date it is known to", () => {
     for (const region of HOLIDAY_REGIONS) {

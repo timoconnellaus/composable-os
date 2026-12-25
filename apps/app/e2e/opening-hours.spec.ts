@@ -41,17 +41,19 @@ test(
       object: "bookings.classtype",
       values: { name: unique("Strength ") },
     });
-    await op(page.request, "record.create", {
-      object: "bookings.class",
-      values: {
-        title,
-        classType: kind.id,
-        startsAt: `${date}T02:00:00.000Z`,
-        endsAt: `${date}T03:00:00.000Z`,
-        places: 8,
-        state: "scheduled",
-      },
-    });
+    const addClass = (hour: number) =>
+      op(page.request, "record.create", {
+        object: "bookings.class",
+        values: {
+          title,
+          classType: kind.id,
+          startsAt: `${date}T0${hour}:00:00.000Z`,
+          endsAt: `${date}T0${hour + 1}:00:00.000Z`,
+          places: 8,
+          state: "scheduled",
+        },
+      });
+    await addClass(2);
 
     await open(page, "/settings/opening-hours");
     await page.getByRole("button", { name: "Add opening hours" }).click();
@@ -78,8 +80,13 @@ test(
     await page.getByRole("combobox", { name: "Classes" }).click();
     await page.getByRole("option", { name: "Cancel it" }).click();
     await expect(page.getByText("Nobody is booked yet.")).toBeVisible();
+    // A class added meanwhile: nothing is cancelled until the page has shown the new number.
+    await addClass(4);
     await page.getByRole("button", { name: "Save", exact: true }).click();
-    await expect(page.getByText("Coach training saved. 1 class cancelled.")).toBeVisible();
+    await expect(page.getByText("Bookings changed while this was open.")).toBeVisible();
+    await expect(page.getByText("2 that day")).toBeVisible();
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(page.getByText("Coach training saved. 2 classes cancelled.")).toBeVisible();
 
     // The website asks with no sign-in, and is told the hours and the day, never a class's name.
     const visitor = await browser.newContext({ baseURL: baseURL ?? "", storageState: undefined });

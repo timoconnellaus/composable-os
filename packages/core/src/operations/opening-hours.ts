@@ -87,6 +87,10 @@ const dayOut = z.object({
   date: z.string(),
   until: z.string().describe("The last day: the same as date but for a closure of several days"),
   name: z.string(),
+  publicName: z
+    .string()
+    .nullable()
+    .describe("The name customers read; null: closed on the timetable, whose reason is for staff"),
   holiday: z.boolean().describe("A public holiday of the region"),
   usual: z.boolean().describe("Nothing differs: the usual hours, and what is on stays on"),
   open: dayHoursOut,
@@ -147,6 +151,7 @@ const entryOut = (entry: DayEntry) => ({
   date: entry.date,
   until: entry.until,
   name: entry.name,
+  publicName: entry.publicName,
   holiday: entry.holiday,
   usual: isUsual(entry),
   open: entry.open,
@@ -425,6 +430,12 @@ export const openingHoursDayGet = defineOperation({
       .object({ open: z.array(spanSchema).nullable(), staffed: z.array(spanSchema).nullable() })
       .describe("The usual week's times for that weekday; null where not set"),
     classes: classesOut,
+    canCloseTimetable: z
+      .boolean()
+      .describe(
+        "Whether openingHours.day.set may take the day off the timetable or put it back: only " +
+          "while one location is open, because a closure is every location's",
+      ),
   }),
   permission: "records:read",
   risk: "read",
@@ -442,6 +453,7 @@ export const openingHoursDayGet = defineOperation({
         staffed: spansOf(staffedOn(usual, input.date), loaded.place.timezone),
       },
       classes,
+      canCloseTimetable: await oneLocation(ctx),
     };
   },
 });
@@ -460,9 +472,10 @@ export const openingHoursDaySet = defineOperation({
     "day, as closing it on the timetable does: every class is cancelled, none is made, and the " +
     "people booked are told and refunded as they are today. When classes are on, cancel is " +
     "refused with how many classes and bookings (rule special_day_confirm): call again with " +
-    "confirm set to those. Everything usual and classes kept puts the day back. keep also undoes " +
-    "a one-day closure, but a class already cancelled stays cancelled. Refused for a day that " +
-    "has passed. A request from an AI always waits for a person to apply it.",
+    "confirm set to those. keep also undoes a one-day closure, but a class already cancelled " +
+    "stays cancelled. Left out, the timetable stays as it is. Everything usual and the timetable " +
+    "open puts the day back. Closing or reopening the timetable is refused while more than one " +
+    "location is open: that is done on the timetable. Refused for a day that has passed. A request from an AI always waits for a person to apply it.",
   input: z.object({
     location: locationId,
     date: localDate,
@@ -470,7 +483,10 @@ export const openingHoursDaySet = defineOperation({
     open: dayHoursIn,
     staffed: dayHoursIn,
     things: z.array(dayThing).max(100).default([]),
-    classes: z.enum(["keep", "cancel"]).default("keep"),
+    classes: z
+      .enum(["keep", "cancel"])
+      .optional()
+      .describe("Left out: the timetable stays as it is, closed or not"),
     confirm: z
       .object({ classes: z.number().int().min(0), people: z.number().int().min(0) })
       .optional()
@@ -509,8 +525,10 @@ export const openingHoursDaySet = defineOperation({
     const covering = await closuresBetween(ctx, input.date, input.date);
     const done =
       input.classes === "cancel"
-        ? await stopClasses(ctx, input, covering)
-        : await letClassesRun(ctx, input.date, covering);
+        ? await stopClasses(ctx, input, covering, row?.name)
+        : input.classes === "keep"
+          ? await letClassesRun(ctx, input.date, covering)
+          : { closures: covering.map(refOf), cancelled: { classes: 0, people: 0 } };
     const next: SpecialDayRow = {
       id: row?.id ?? newId("specialDay"),
       date: input.date,
@@ -536,6 +554,8 @@ export const openingHoursDaySet = defineOperation({
 
 const keptHours = (hours: DayHours) => (hours.as === "hours" ? hours.hours : []);
 
+const refOf = ({ object, id }: ClosureRow) => ({ object, id });
+
 interface ClassesDone {
   closures: { object: string; id: string }[];
   cancelled: { classes: number; people: number };
@@ -546,19 +566,24 @@ async function stopClasses(
   ctx: HandlerContext,
   input: { date: string; name: string; confirm?: { classes: number; people: number } | undefined },
   covering: readonly ClosureRow[],
+  nameBefore: string | undefined,
 ): Promise<ClassesDone> {
-  const closures = covering.map(({ object, id }) => ({ object, id }));
+  const closures = covering.map(refOf);
   const missing = closureObjects().filter(
     (c) => !covering.some((row) => row.object === c.object.name),
   );
-  // Its reason, as staff read it on the timetable, follows the day's name.
+  // A closure this day named follows its name; a reason staff typed on the timetable stays theirs.
   for (const row of covering) {
     const object = getObject(row.object);
-    if (!object?.titleField || row.from !== row.until || row.name === input.name) continue;
+    if (!object?.titleField || row.from !== row.until) continue;
+    if (row.name !== nameBefore || row.name === input.name) continue;
     await updateRecord(ctx, object, row.id, { [object.titleField]: input.name });
   }
   if (!missing.length) return { closures, cancelled: { classes: 0, people: 0 } };
-  await assertOneLocation(ctx);
+  await assertOneLocation(
+    ctx,
+    "Closing the timetable closes it at every location. Close the day on the timetable instead.",
+  );
   const { classes, confirms } = await classesOn(ctx, input.date);
   const count = classes?.count ?? 0;
   const people = classes?.people ?? 0;
@@ -601,6 +626,12 @@ async function letClassesRun(
       { rule: "special_day_in_closure", from: longer.from, until: longer.until },
     );
   }
+  if (covering.length) {
+    await assertOneLocation(
+      ctx,
+      "This day is closed on the timetable for every location. Reopen it on the timetable instead.",
+    );
+  }
   for (const row of covering) {
     const object = getObject(row.object);
     if (object) await trashRecord(ctx, object, row.id);
@@ -608,19 +639,22 @@ async function letClassesRun(
   return { closures: [], cancelled: { classes: 0, people: 0 } };
 }
 
-/** A closure is the whole organisation's, so a day stops classes only while there is one place. */
-async function assertOneLocation(ctx: HandlerContext): Promise<void> {
+/** Whether one location at most is open. */
+async function oneLocation(ctx: HandlerContext): Promise<boolean> {
   const rows = await ctx.db
     .selectFrom("core_location")
     .select("id")
     .where("state", "=", "open")
     .limit(2)
     .execute();
-  if (rows.length < 2) return;
-  throw new ConflictError(
-    "Closing the timetable closes it at every location. Close the day on the timetable instead.",
-    { rule: "special_day_locations" },
-  );
+  return rows.length < 2;
+}
+
+/** A closure is the whole organisation's, so a day changes it only while there is one place. */
+async function assertOneLocation(ctx: HandlerContext, message: string): Promise<void> {
+  if (!(await oneLocation(ctx))) {
+    throw new ConflictError(message, { rule: "special_day_locations" });
+  }
 }
 
 const audited = (row: SpecialDayRow | undefined | null) =>

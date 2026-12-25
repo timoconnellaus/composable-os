@@ -22,6 +22,7 @@ import {
   rowsOf,
   spansProblem,
 } from "#/components/settings/opening-hours";
+import { OperationCallError } from "#/lib/operations";
 import { errorMessage, useOp, useOpMutation } from "#/lib/query";
 
 export const Route = createFileRoute("/_app/settings/opening-hours/$date")({
@@ -80,6 +81,7 @@ function SpecialDayPage() {
             hours={hours.data}
             answer={day.data}
             isAdmin={isAdmin}
+            onCountsChanged={() => day.refetch()}
           />
         ) : (
           <Skeleton className="h-64 w-full" />
@@ -94,19 +96,22 @@ function DayEditor({
   hours,
   answer,
   isAdmin,
+  onCountsChanged,
 }: {
   date: string;
   hours: Hours;
   answer: DayAnswer;
   isAdmin: boolean;
+  /** Reads the day again: the host refused because the counts on the page no longer hold. */
+  onCountsChanged: () => Promise<unknown>;
 }) {
   const navigate = useNavigate();
   const save = useOpMutation("openingHours.day.set", {
     invalidates: ["openingHours.", "record.", "x."],
   });
-  const { day, classes } = answer;
+  const { day, classes, canCloseTimetable } = answer;
   const stopped = Boolean(day?.closures.length);
-  const [name, setName] = useState(day?.name ?? "");
+  const [name, setName] = useState(day?.publicName ?? "");
   const [open, setOpen] = useState<DayAs>(day?.open.as ?? "usual");
   const [openRows, setOpenRows] = useState(() => dayRows(day?.open.hours));
   const [staffed, setStaffed] = useState<DayAs>(day?.staffed.as ?? "usual");
@@ -131,8 +136,10 @@ function DayEditor({
       const as = things[`${t.object} ${t.id}`];
       return as ? [{ object: t.object, id: t.id, as }] : [];
     });
-    // With nothing on and nobody let in, the timetable is closed too: no class is made later.
-    const cancel = stop || (open === "closed" && classes !== null && count === 0);
+    // With nothing on and nobody let in, the timetable is closed too: no class is made later. Not
+    // while other locations share it: the day is closed here and the timetable stays theirs.
+    const cancel =
+      stopped || count > 0 ? stop : open === "closed" && classes !== null && canCloseTimetable;
     if (!day && open === "usual" && staffed === "usual" && !kept.length && !cancel) {
       return setProblem("Choose what is different on this day.");
     }
@@ -155,6 +162,10 @@ function DayEditor({
       );
       await navigate({ to: BACK.to });
     } catch (error) {
+      const details = error instanceof OperationCallError ? error.details : undefined;
+      if ((details as { rule?: unknown } | undefined)?.rule === "special_day_confirm") {
+        await onCountsChanged();
+      }
       setProblem(errorMessage(error));
     }
   }
@@ -248,7 +259,7 @@ function DayEditor({
                   onChange={(as) => setThings({ ...things, [`${t.object} ${t.id}`]: as })}
                 />
               ))}
-          {classes && (count > 0 || stopped) ? (
+          {classes && canCloseTimetable && (count > 0 || stopped) ? (
             <ChoiceRow<"keep" | "cancel">
               title={classes.many}
               line={stopped ? "Off the timetable" : `${count} that day`}
@@ -270,6 +281,13 @@ function DayEditor({
           ) : null}
         </CardContent>
       </Card>
+      {classes && !canCloseTimetable && (count > 0 || stopped) ? (
+        <p className="rounded-md bg-muted p-3 text-sm">
+          {stopped
+            ? `${classes.many} are off the timetable at every location. To put them back, reopen the day on the timetable.`
+            : `${count} ${(count === 1 ? classes.one : classes.many).toLowerCase()} that day, at all locations. To cancel, close the day on the timetable.`}
+        </p>
+      ) : null}
       {classes && count > 0 && stop && !stopped ? (
         <p className="rounded-md bg-muted p-3 text-sm">
           {classes.people

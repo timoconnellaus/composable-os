@@ -8,8 +8,9 @@
 // - A **weekly** shape is a list of stretches. `null` is "not set", which is not the same as an
 //   empty list ("never"): a business that has said nothing is told nothing.
 // - A **special day** stands in place of the weekly shape for the stretches that start on its date.
-//   A stretch of the day before still runs into it. On a special day "staffed" and a thing's own
-//   hours never reach past the hours the place is open.
+//   A stretch of the day before still runs into it.
+// - "Staffed" and a thing's own hours never reach past the hours the place is open, on any day.
+//   Where nobody has said when it is open, they are taken as they stand.
 import { z } from "zod";
 import { addDaysToDate } from "../automations/cron.ts";
 import { type Range, WEEKDAYS } from "../staffing/hours.ts";
@@ -143,13 +144,23 @@ export function openOn(model: HoursModel, date: string): Range[] | null {
     : weeklyOn(model.open, date, model.zone);
 }
 
+/**
+ * `ranges`, which start on `date`, kept inside the hours the place is open. The day before and the
+ * day after count too: either's opening may hold part of a stretch that crosses midnight.
+ */
+function whileOpen(model: HoursModel, date: string, ranges: Range[] | null): Range[] | null {
+  if (!ranges || openOn(model, date) === null) return ranges;
+  const near = [addDaysToDate(date, -1), date, addDaysToDate(date, 1)];
+  return clipped(ranges, joined(near.flatMap((d) => openOn(model, d) ?? [])));
+}
+
 /** When someone is on, for the stretches that start on `date`; null: nobody has said. */
 export function staffedOn(model: HoursModel, date: string): Range[] | null {
   const rule = model.days.get(date);
-  if (!rule) return weeklyOn(model.staffed, date, model.zone);
-  const staffed = dayOn(rule.staffed, model.staffed, date, model.zone);
-  if (!staffed || rule.open.as === "usual") return staffed;
-  return clipped(staffed, openOn(model, date) ?? []);
+  const staffed = rule
+    ? dayOn(rule.staffed, model.staffed, date, model.zone)
+    : weeklyOn(model.staffed, date, model.zone);
+  return whileOpen(model, date, staffed);
 }
 
 /** When a record that keeps hours is open, for the stretches that start on `date`. */
@@ -162,9 +173,7 @@ export function thingOn(model: HoursModel, thing: ThingHours, date: string): Ran
   // Its own hours: shut on a day the place is shut or nobody is on, unless that day says it keeps
   // its usual ones, and never open while the place is not.
   if (rule && !named && (rule.open.as === "closed" || rule.staffed.as === "closed")) return [];
-  const own = weeklyOn(thing.own, date, model.zone);
-  if (!rule || !own || rule.open.as === "usual") return own;
-  return clipped(own, openOn(model, date) ?? []);
+  return whileOpen(model, date, weeklyOn(thing.own, date, model.zone));
 }
 
 /** Whether something is on now, and when that next changes. */

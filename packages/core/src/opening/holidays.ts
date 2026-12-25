@@ -5,8 +5,8 @@
 // `until` is the last date a region's list is known to. Each list is brought up to date once a
 // year, when the next year's dates are published; past its end nothing is listed, never guessed.
 //
-// Australia: https://www.fairwork.gov.au/employment-conditions/public-holidays/2027-public-holidays
-//   and each state's page: nsw.gov.au/about-nsw/public-holidays; business.vic.gov.au, Victorian
+// Australia: https://www.fairwork.gov.au/employment-conditions/public-holidays/2026-public-holidays,
+//   the same page for 2027, and each state's page: nsw.gov.au/about-nsw/public-holidays; business.vic.gov.au, Victorian
 //   public holidays 2028; qld.gov.au/recreation/travel/holidays/public; wa.gov.au, Public holidays
 //   in Western Australia; safework.sa.gov.au, Public holidays 2025 to 2028;
 //   nt.gov.au/nt-public-holidays; worksafe.tas.gov.au, Public holidays; act.gov.au, ACT public
@@ -58,10 +58,15 @@ const except = (...codes: string[]) =>
   );
 
 const AUSTRALIA: readonly Row[] = [
+  ["2026-12-24", "Christmas Eve, from 7:00 pm", au("NT SA")],
+  ["2026-12-24", "Christmas Eve, from 6:00 pm", au("QLD")],
   ["2026-12-25", "Christmas Day", au(AU)],
-  ["2026-12-26", "Boxing Day", except("SA")],
+  ["2026-12-26", "Boxing Day", except("SA", "TAS")],
   ["2026-12-26", "Proclamation Day", au("SA")],
-  ["2026-12-28", "Boxing Day (extra day)", au("NSW")],
+  ["2026-12-28", "Boxing Day (extra day)", except("SA", "TAS")],
+  ["2026-12-28", "Proclamation Day (extra day)", au("SA")],
+  ["2026-12-28", "Boxing Day", au("TAS")],
+  ["2026-12-31", "New Year's Eve, from 7:00 pm", au("NT SA")],
 
   ["2027-01-01", "New Year's Day", au(AU)],
   ["2027-01-26", "Australia Day", au(AU)],
