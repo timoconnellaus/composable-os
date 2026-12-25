@@ -14,6 +14,7 @@ import {
   cancelledWords,
   classTime,
   coachOf,
+  isShownBooking,
   lengthAndCoach,
   linkLine,
   refusalMessage,
@@ -34,14 +35,6 @@ type Hooks = Pick<
   BookingsHooks,
   "useMyBookings" | "useCancel" | "useLeaveWaitlist" | "useJoinLink"
 >;
-
-/** The states of a booking that still holds (or waits for) a place. */
-const LIVE = new Set(["booked", "waiting", "pending"]);
-
-/** Whether a booking is still theirs to see: one live, or of a class the business cancelled. */
-const isShown = (b: MyBooking): boolean =>
-  LIVE.has(b.state ?? "") ||
-  (b.classState === "cancelled" && b.startsAt !== null && Date.parse(b.startsAt) > Date.now());
 
 const NOTHING_TO_DO = { actions: [] };
 
@@ -75,7 +68,7 @@ export function bookingDays(
   const today: ClassesViewRow[] = [];
   const later: ClassesViewRow[] = [];
   for (const b of bookings) {
-    if (!isShown(b)) continue;
+    if (!isShownBooking(b)) continue;
     const isToday = dateIn(b.startsAt, b.timeZone) === todayIn(b.timeZone);
     (isToday ? today : later).push({
       id: b.id,
@@ -152,7 +145,7 @@ export function BookingsScreen({
     mine.refetch?.();
   };
   // A booking that is over (cancelled, left) has no page: the list is shown.
-  const opened = mine.data?.bookings.find((b) => b.id === openId && isShown(b));
+  const opened = mine.data?.bookings.find((b) => b.id === openId && isShownBooking(b));
   const answering = cancel.isPending || leave.isPending;
   useWholeScreen(Boolean(opened));
   const now = useClock();

@@ -511,7 +511,7 @@ export const foundPeople: Out<"x.bookings.findPeople"> = {
 
 /** A class type with nothing of its own to say online or in labels. */
 const HERE_ONLY = {
-  labels: [],
+  labels: [] as string[],
   online: "in_person" as const,
   onlineLink: null,
   offWebsite: false,
@@ -519,6 +519,7 @@ const HERE_ONLY = {
 
 /** The gym's streams with the classes in them, as the timetable's Classes view reads them. */
 export const streams: Out<"x.bookings.streams"> = {
+  labels: [label("Beginner"), label("Low impact"), label("Women only"), label("Silent")],
   streams: [
     {
       id: "str_strength",

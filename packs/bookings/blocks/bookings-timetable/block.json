@@ -7,6 +7,7 @@
     "x.bookings.mine",
     "me.family",
     "x.bookings.book",
+    "x.bookings.joinLink",
     "x.bookings.cancel",
     "x.bookings.buy",
     "order.checkout",
@@ -16,20 +17,25 @@
   "files": [
     "timetable.tsx",
     "timetable-view.tsx",
+    "class-link.ts",
     "my-bookings.tsx",
     "my-bookings-view.tsx",
     "LICENSE"
   ],
   "dependsOn": [
+    "ui-alert",
     "ui-button",
     "web-agree",
     "ui-select",
     "ui-field",
     "ui-empty-state",
-    "ui-at-width",
     "ui-dialog",
+    "ui-item-sheet",
     "ui-page-layout",
-    "ui-queue"
+    "ui-pressable",
+    "ui-queue",
+    "ui-toggle-group",
+    "ui-utils"
   ],
   "packages": {
     "@composable-os/client": "*",

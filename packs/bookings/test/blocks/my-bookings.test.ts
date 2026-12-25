@@ -23,12 +23,39 @@ describe("my bookings", () => {
       [booking("b1", "booked", "Handstands"), booking("b2", "waiting", "Kettlebell Conditioning")],
       "Amara Thorne",
     );
-    const rows = props.queueGroups.flatMap((g) => g.workRows);
-    const named = rows.map((r) => [r.label, r.rowActionPress?.buttonPress?.["aria-label"]]);
+    const rows = props.groups.flatMap((g) => g.rows);
+    const named = rows.map((r) => [r.action?.label, r.action?.press?.["aria-label"]]);
     expect(named).toEqual([
       ["Cancel booking", "Cancel booking for Handstands"],
       ["Leave the waitlist", "Leave the waitlist for Kettlebell Conditioning"],
     ]);
     for (const [shown, name] of named) expect(name?.startsWith(shown ?? "")).toBe(true);
+  });
+
+  it("keeps a class the gym cancelled, with what it wrote for its members and nothing to press", () => {
+    const cancelled = {
+      ...booking("b3", "cancelled", "Spin"),
+      classState: "cancelled",
+      cancelledReason: "Mia is away today.",
+    } as MyBooking;
+    const [row] = myBookingsProps([cancelled], "Amara Thorne").groups.flatMap((g) => g.rows);
+    expect(row).toMatchObject({
+      status: "Cancelled",
+      attention: "Cancelled. Mia is away today.",
+      strong: false,
+    });
+    expect(row?.action).toBeUndefined();
+  });
+
+  it("asks before a waitlist is left in its own words, at every width", () => {
+    const waiting = booking("b2", "waiting", "Kettlebell Conditioning");
+    const { question } = myBookingsProps([waiting], "Amara Thorne", {
+      kind: "leave",
+      booking: waiting,
+    });
+    expect(question).toMatchObject({
+      title: "Leave the Kettlebell Conditioning waitlist?",
+      yes: "Leave the waitlist",
+    });
   });
 });

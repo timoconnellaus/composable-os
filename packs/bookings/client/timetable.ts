@@ -13,7 +13,15 @@ import {
 import type { z } from "@composable-os/sdk";
 import { t } from "../messages/en.ts";
 import type { timetable } from "../tools.ts";
-import type { MyBooking, TimetableClass } from "./index.ts";
+import {
+  cancelByLabel,
+  cancelByOf,
+  type MyBooking,
+  placesOf,
+  placesOfLabel,
+  type TimetableClass,
+  waitlistPlace,
+} from "./index.ts";
 
 type Input = z.input<(typeof timetable)["input"]>;
 type Choices = z.output<(typeof timetable)["output"]>["choices"];
@@ -316,7 +324,18 @@ export const classLength = (klass: { startsAt: string | null; endsAt: string | n
 export const cancelledLine = (klass: TimetableClass): string =>
   cancelledWords({ cancelledReason: klass.cancelled?.reason ?? null });
 
-/** The same, of a member's booking of one. */
+/** The states of a booking that still holds (or waits for) a place. */
+const LIVE = new Set(["booked", "waiting", "pending"]);
+
+/**
+ * Whether a booking is still theirs to see: one live, or of a class the business cancelled, which
+ * stays until the class would have started.
+ */
+export const isShownBooking = (b: MyBooking): boolean =>
+  LIVE.has(b.state ?? "") ||
+  (b.classState === "cancelled" && b.startsAt !== null && Date.parse(b.startsAt) > Date.now());
+
+/** A member's booking of a cancelled class, in the same words. */
 export function cancelledWords(booking: Pick<MyBooking, "cancelledReason">): string {
   const why = booking.cancelledReason?.trim();
   return why ? t("gym.classes.cancelledWhy", { reason: why }) : t("gym.classes.cancelledDot");
@@ -360,4 +379,71 @@ export function linkLine(
   if (linkOpen(online, now)) return t("gym.classes.linkOpen");
   if (Date.parse(online.opensAt) <= now) return t("gym.classes.linkClosed");
   return t("gym.classes.linkOpens", { time: formatClock(online.opensAt, zone) });
+}
+
+/** One line of a class's own page: "Coach", "Sam for Mia". */
+export interface ClassFact {
+  label: string;
+  value: string;
+}
+
+/**
+ * A class's facts on its own page: who and where, then the member's place (booked, on the
+ * waitlist) or the places left, and until when a cancel is free.
+ */
+export function classFacts(
+  klass: TimetableClass,
+  booking: MyBooking | undefined,
+  waiting: MyBooking | undefined,
+  now = Date.now(),
+): ClassFact[] {
+  const facts: ClassFact[] = [];
+  const add = (label: string, value: string | null | undefined) => {
+    if (value) facts.push({ label, value });
+  };
+  add(t("gym.bookings.coach"), coachOf(klass, true));
+  if (klass.state === "cancelled") {
+    const next = nextOne(klass);
+    add(next?.label ?? "", next?.when);
+    return facts;
+  }
+  if (!klass.online?.only) add(t("gym.bookings.where"), klass.room?.name);
+  const about = () => {
+    add(t("gym.classes.labels"), klass.labels.map((label) => label.name).join(", "));
+    add(t("gym.classes.goodToKnow"), klass.notes);
+    add(t("gym.classes.ifWet"), klass.wetPlace);
+  };
+  const link = () => {
+    if (klass.online) add(t("gym.classes.online"), linkLine(klass.online, klass.timeZone, now));
+  };
+  if (booking) {
+    add(
+      t("gym.bookings.yourPlace"),
+      t(booking.online?.joining ? "gym.classes.joiningOnline" : "gym.bookings.booked"),
+    );
+    link();
+    about();
+    add(t("gym.bookings.cancelForFree"), cancelByLabel(booking));
+    return facts;
+  }
+  // How many are left is the business's to say, or not.
+  if (klass.places.available != null || klass.places.status === "sold_out") {
+    add(
+      t(klass.online && !klass.online.only ? "gym.classes.atTheGym" : "gym.bookings.placesLeft"),
+      klass.online && !klass.online.only ? placesOfLabel(klass.places) : placesOf(klass.places),
+    );
+  }
+  link();
+  about();
+  if (waiting) {
+    add(t("gym.bookings.yourPlace"), waitlistPlace(waiting.position));
+    return facts;
+  }
+  if (klass.places.status === "sold_out") {
+    const count = klass.waitlist?.waiting ?? 0;
+    if (count > 0) add(t("gym.bookings.waitlist"), t("gym.bookings.waitlistWaiting", { count }));
+    return facts;
+  }
+  add(t("gym.bookings.cancelForFree"), cancelByOf(klass));
+  return facts;
 }
