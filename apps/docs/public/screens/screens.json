@@ -321,37 +321,37 @@
     "skin": "web",
     "width": 1100,
     "height": 808,
-    "fingerprint": "37564356e701ad31"
+    "fingerprint": "d6d7afea66cad229"
   },
   "levels-mine": {
     "skin": "web",
     "width": 640,
     "height": 1034,
-    "fingerprint": "e4758200822c4a77"
+    "fingerprint": "9ab35bb3934b25b3"
   },
   "levels-native-mine": {
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "02a7b85c6ed67746"
+    "fingerprint": "06a2d65403bfff92"
   },
   "levels-parts": {
     "skin": "web",
     "width": 480,
     "height": 741,
-    "fingerprint": "23747e4930f4ed17"
+    "fingerprint": "e16843871b398419"
   },
   "levels-people": {
     "skin": "web",
     "width": 1024,
     "height": 741,
-    "fingerprint": "7c05865d7497f167"
+    "fingerprint": "870dae6e07b0a3e0"
   },
   "levels-person": {
     "skin": "web",
     "width": 640,
     "height": 873,
-    "fingerprint": "b5da8222fc05f26a"
+    "fingerprint": "86235ec884399eaf"
   },
   "levels-setup": {
     "skin": "web",
