@@ -12,7 +12,7 @@ Requires [bookings](/packs/bookings/): the host refuses to install it while one 
 
 ## Membership plan (`memberships.plan`)
 
-A membership paid every month: unlimited classes, or a number a week or a month, of the class types and times it allows. One free trial per person per plan.
+A membership: unlimited classes, or a number a week or a month, of the class types and times it allows. What it costs is its prices. One free trial per person per plan.
 
 |  |  |
 | --- | --- |
@@ -20,7 +20,7 @@ A membership paid every month: unlimited classes, or a number a week or a month,
 | Title field | `title` |
 | Listed in | the menu, in its suggested place |
 | Suggested place | `people`, position 30 |
-| Behaviours | [`byHand`](/reference/behaviours/#byhand), [`public`](/reference/behaviours/#public), [`sellable`](/reference/behaviours/#sellable), [`agreements`](/reference/behaviours/#agreements) |
+| Behaviours | [`public`](/reference/behaviours/#public), [`sellable`](/reference/behaviours/#sellable), [`agreements`](/reference/behaviours/#agreements) |
 
 ### Fields
 
@@ -29,7 +29,9 @@ A membership paid every month: unlimited classes, or a number a week or a month,
 | `title` | `text` | Title | yes |   |   |
 | `summary` | `text` | What it gives, in a line |   |   | Shown with the plan: "3 classes a week, off-peak". |
 | `description` | `text` | Description |   |   |   |
-| `price` | `currency` | Price per month | yes |   |   |
+| `price` | `currency` | Price per month, before prices |   | read-only |   |
+| `group` | `text` | Group |   |   | The heading it stands under in the list of plans: "Adults", "Juniors". |
+| `position` | `number` | Order |   | min 0; max 1000 | Plans are listed in this order. Empty: after the others, by name. |
 | `uses` | `number` | Classes per period |   | min 1; max 1000 | Empty: unlimited. |
 | `per` | `select` | Per | yes | one of `week`, `month`; default `"week"` |   |
 | `covers` | `multiSelect` | Pays for |   | one of `classes`, `sessions` | Classes, one-to-one sessions (Bookings' appointments), or both. Empty: classes only. |
@@ -42,6 +44,11 @@ A membership paid every month: unlimited classes, or a number a week or a month,
 | `includesOnline` | `boolean` | Includes online courses |   |   | Members on this plan get every online course, online programs included, at no extra cost. |
 | `pauseMinDays` | `number` | Shortest pause (days) |   | min 1; max 366 | Staff pause a membership for at least this long. Empty: 1 day. |
 | `pauseMaxDays` | `number` | Longest pause (days) |   | min 1; max 366 | And at most this long. Empty: a year. |
+| `payDay` | `select` | Payment day |   | one of `joined`, `shared` | Empty: as the Memberships settings say. |
+| `payWeekday` | `select` | Weekday, for prices paid by the week |   | one of `1`, `2`, `3`, `4`, `5`, `6`, `7` |   |
+| `payDate` | `number` | Date, for prices paid by the month or year |   | min 1; max 28 |   |
+| `payFirst` | `select` | The first payment is |   | one of `days`, `full` |   |
+| `showAs` | `select` | Members see its prices as |   | one of `weeks`, `always`, `never` |   |
 | `status` | `select` | Status |   | one of `draft`, `on_sale`, `retired`; default `"draft"` |   |
 
 ### Relations
@@ -56,21 +63,15 @@ A membership paid every month: unlimited classes, or a number a week or a month,
 
 ```json
 {
-  "byHand": {
-    "label": "New membership plan",
-    "fields": [
-      "title",
-      "price",
-      "per",
-      "uses"
-    ]
-  },
   "public": {
     "read": [
       "title",
       "summary",
       "description",
-      "price",
+      "group",
+      "position",
+      "showAs",
+      "covers",
       "uses",
       "per",
       "classTypes",
@@ -100,6 +101,36 @@ A membership paid every month: unlimited classes, or a number a week or a month,
     },
     "recurring": {
       "interval": "month",
+      "prices": {
+        "object": "price",
+        "plan": "plan",
+        "amount": "amount",
+        "unit": "unit",
+        "count": "count",
+        "lengthUnit": "lengthUnit",
+        "length": "length",
+        "next": "next",
+        "shown": "shown",
+        "order": "position",
+        "saleWindow": {
+          "from": "saleFrom",
+          "until": "saleTo"
+        }
+      },
+      "payDay": {
+        "settings": {
+          "day": "payDay",
+          "weekday": "payWeekday",
+          "date": "payDate",
+          "first": "payFirst"
+        },
+        "plan": {
+          "day": "payDay",
+          "weekday": "payWeekday",
+          "date": "payDate",
+          "first": "payFirst"
+        }
+      },
       "trialDays": "trialDays",
       "pause": {
         "minDays": "pauseMinDays",
@@ -148,6 +179,78 @@ A membership paid every month: unlimited classes, or a number a week or a month,
       "guardian"
     ],
     "inlineStep": true
+  }
+}
+```
+
+</details>
+
+## Plan price (`memberships.price`)
+
+One price of a membership plan: how much, how often it is paid, how long it lasts and the price it moves to after. A plan can have several, for the customer to choose from.
+
+|  |  |
+| --- | --- |
+| Plural | Plan prices |
+| Title field | `title` |
+| Listed in | no menu: reached by links and search |
+| Behaviours | [`public`](/reference/behaviours/#public) |
+| Indexes | `plan` |
+
+### Fields
+
+| Field | Type | Label | Required | Details | Description |
+| --- | --- | --- | --- | --- | --- |
+| `title` | `text` | Price |   | read-only | Written when the plan is saved: $64 every 2 weeks, 12 months. |
+| `plan` | `relation` | Plan | yes | to `memberships.plan` |   |
+| `amount` | `currency` | Amount | yes | min 0 |   |
+| `unit` | `select` | Paid by the | yes | one of `week`, `month`, `year`, `once`; default `"week"` |   |
+| `count` | `number` | Every how many |   | min 1; max 52 | 2 with Week: every 2 weeks. Empty: 1. |
+| `lengthUnit` | `select` | Lasts for a number of |   | one of `none`, `weeks`, `months`, `payments`; default `"none"` |   |
+| `length` | `number` | How many |   | min 1; max 520 |   |
+| `next` | `relation` | Then moves to |   | to `memberships.price` | The price it moves to by itself when its length is over. Empty: it keeps going at the same price. |
+| `position` | `number` | Order |   | min 0; max 1000 |   |
+| `shown` | `select` | Members see it |   | one of `shown`, `hidden`; default `"shown"` |   |
+| `saleFrom` | `datetime` | On sale from |   |   |   |
+| `saleTo` | `datetime` | On sale until |   |   |   |
+
+### Relations
+
+- `plan` → `memberships.plan`
+- `next` → `memberships.price`
+
+### Behaviour declarations
+
+<details>
+<summary>The declarations as the manifest gives them</summary>
+
+```json
+{
+  "public": {
+    "read": [
+      "title",
+      "plan",
+      "amount",
+      "unit",
+      "count",
+      "lengthUnit",
+      "length",
+      "next",
+      "position",
+      "saleFrom",
+      "saleTo"
+    ],
+    "when": [
+      {
+        "field": "shown",
+        "in": [
+          "shown"
+        ]
+      },
+      {
+        "via": "plan"
+      }
+    ]
   }
 }
 ```

@@ -198,7 +198,7 @@ function PriceChoice({
   const shown = shownPrice(price, currency, plan.showAs);
   return (
     <FieldLabel
-      className={`flex cursor-pointer items-center gap-3 rounded-xl border bg-card px-4 py-3 ${
+      className={`flex w-full cursor-pointer items-center gap-3 rounded-xl border bg-card px-4 py-3 ${
         chosen ? "border-primary ring-1 ring-primary" : "border-border"
       }`}
     >

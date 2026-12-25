@@ -1,12 +1,12 @@
 ---
 title: "memberships-plans"
-description: "Joining a gym on its site (stage 32b): the membership plans on sale with the host's price per month, what each allows and its trial, and a button that opens the payment provider's page."
+description: "Joining a gym on its site (stage 32b, plan prices stage 151): the membership plans on sale, each with its lowest price as the business shows it, and a plan's own page: what it gives, its prices as choices with their contract, what is paid today and after, and Join."
 editUrl: false
 ---
 
-Joining a gym on its site (stage 32b): the membership plans on sale with the host's price per month, what each allows and its trial, and a button that opens the payment provider's page. The price is the host's (`usePlans`); whether the trial is given, and the page, are the host's (`useSubscribe`, `subscription.start`): one trial per person per plan object, signed in. The membership itself is granted by the host once the provider confirms the subscription. Web only. A guest who wants the trial confirms their address with a code here, on the plan, when the app passes `signIn` (the web sign-in block's two calls), and goes on to the provider's page signed in, with the trial (ADR 0459). Whether a new address gets a code is the host's. What must be agreed to first (stage 44: the membership terms, a waiver) is the host's answer too: when "Join" is refused with it, the documents are shown inline (the web-agree block's step) and "Join" is tried again. A visitor's agreements travel in subscription.start, held in memory until then; a member's are recorded as they agree. A minor is told a parent or guardian buys it.
+Joining a gym on its site (stage 32b, plan prices stage 151): the membership plans on sale, each with its lowest price as the business shows it, and a plan's own page: what it gives, its prices as choices with their contract, what is paid today and after, and Join. What a price comes to is the host's (`useQuote`, `subscription.quote`), and it keeps to the same when they join; whether the trial is given, and the payment page, are the host's too (`useSubscribe`, `subscription.start`): one trial per person per plan object, signed in. A price paid once upfront is an order (`useBuyPlan`). The membership is granted by the host once the provider confirms. A plan whose price is hidden says to contact the business. Web only. Drawn from the mock-up .kim/mockups/gym/plan-prices/member.html, "Plans" and a plan. A guest who wants the trial confirms their address with a code here, on the plan, when the app passes `signIn` (the web sign-in block's two calls), and goes on to the provider's page signed in, with the trial (ADR 0459). Whether a new address gets a code is the host's. What must be agreed to first (stage 44: the membership terms, a waiver) is the host's answer too: when "Join" is refused with it, the documents are shown inline (the web-agree block's step) and "Join" is tried again. A visitor's agreements travel in subscription.start, held in memory until then; a member's are recorded as they agree. A minor is told a parent or guardian buys it.
 
-<img class="cos-screen" src="/screens/memberships-plans.png" alt="memberships-plans, drawn with dummy data" width="720" height="710" loading="lazy" decoding="async" />
+<img class="cos-screen" src="/screens/memberships-plans.png" alt="memberships-plans, drawn with dummy data" width="720" height="708" loading="lazy" decoding="async" />
 
 Drawn with dummy data.
 
@@ -16,15 +16,18 @@ Drawn with dummy data.
 | Pack | [memberships](/packs/memberships/screens/) |
 | Add it | `cos add memberships-plans` |
 | Files | `plans.tsx`, `LICENSE` |
-| Depends on | [ui-button](/reference/blocks/ui-button/), [ui-card](/reference/blocks/ui-card/), [ui-input](/reference/blocks/ui-input/), [web-agree](/reference/blocks/web-agree/), [ui-hooks](/reference/blocks/ui-hooks/), [ui-field](/reference/blocks/ui-field/), [ui-empty-state](/reference/blocks/ui-empty-state/) |
-| Packages | `@composable-os/client`, `@composable-os/pack-memberships` |
+| Depends on | [ui-button](/reference/blocks/ui-button/), [ui-empty-state](/reference/blocks/ui-empty-state/), [ui-field](/reference/blocks/ui-field/), [ui-hooks](/reference/blocks/ui-hooks/), [ui-input](/reference/blocks/ui-input/), [ui-page-layout](/reference/blocks/ui-page-layout/), [ui-pressable](/reference/blocks/ui-pressable/), [ui-radio-group](/reference/blocks/ui-radio-group/), [web-agree](/reference/blocks/web-agree/) |
+| Packages | `@composable-os/client`, `@composable-os/pack-memberships`, `lucide-react` |
 
 ## Operations it calls
 
 Through its hooks; the host decides what each caller may do.
 
 - [`x.memberships.plans`](/packs/memberships/tools/#plans)
+- [`subscription.quote`](/reference/operations/subscription/#subscriptionquote)
 - [`subscription.start`](/reference/operations/subscription/#subscriptionstart)
+- [`x.memberships.buyPlan`](/packs/memberships/tools/#buyplan)
+- [`order.checkout`](/reference/operations/order/#ordercheckout)
 - [`me.agreements.due`](/reference/operations/me/#meagreementsdue)
 - [`me.agreements.accept`](/reference/operations/me/#meagreementsaccept)
 - [`agreement.guestVersions`](/reference/operations/agreement/#agreementguestversions)

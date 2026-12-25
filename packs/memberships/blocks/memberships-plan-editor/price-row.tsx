@@ -178,9 +178,10 @@ export function PriceRow({
       </div>
       {problem ? (
         <FieldError id={errorId}>{problem}</FieldError>
-      ) : shownAs ? (
-        <span className="text-xs text-muted-foreground">{shownAs}</span>
-      ) : null}
+      ) : (
+        // Its line is kept while the price is empty, so typing one does not move the form.
+        <span className="min-h-4 text-xs text-muted-foreground">{shownAs}</span>
+      )}
       {(moves.length > 0 || next) && price.length ? (
         <SettingSentence
           control="pick"

@@ -10353,7 +10353,7 @@
         "type": "currency"
       },
       "group": {
-        "description": "The heading it stands under in the list of plans: \"Classes\", \"Coaching\".",
+        "description": "The heading it stands under in the list of plans: \"Adults\", \"Juniors\".",
         "label": "Group",
         "type": "text"
       },
