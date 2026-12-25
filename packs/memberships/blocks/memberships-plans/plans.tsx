@@ -1,8 +1,13 @@
-// Joining a gym on its site (stage 32b): the membership plans on sale with the host's price per
-// month, what each allows and its trial, and a button that opens the payment provider's page. The
-// price is the host's (`usePlans`); whether the trial is given, and the page, are the host's
-// (`useSubscribe`, `subscription.start`): one trial per person per plan object, signed in. The
-// membership itself is granted by the host once the provider confirms the subscription. Web only.
+// Joining a gym on its site (stage 32b, plan prices stage 151): the membership plans on sale, each
+// with its lowest price as the business shows it, and a plan's own page: what it gives, its prices
+// as choices with their contract, what is paid today and after, and Join. What a price comes to is
+// the host's (`useQuote`, `subscription.quote`), and it keeps to the same when they join; whether
+// the trial is given, and the payment page, are the host's too (`useSubscribe`,
+// `subscription.start`): one trial per person per plan object, signed in. A price paid once upfront
+// is an order (`useBuyPlan`). The membership is granted by the host once the provider confirms. A
+// plan whose price is hidden says to contact the business. Web only.
+//
+// Drawn from the mock-up .kim/mockups/gym/plan-prices/member.html, "Plans" and a plan.
 //
 // A guest who wants the trial confirms their address with a code here, on the plan, when the app
 // passes `signIn` (the web sign-in block's two calls), and goes on to the provider's page signed
@@ -18,6 +23,9 @@ import {
   type AgreementsHooks,
   agreementRefusal,
   forgetAfter,
+  formatDay,
+  formatMinor,
+  priceWords,
   purchaseErrorWords,
   type RefusedDocument,
   say,
@@ -26,16 +34,33 @@ import {
 import type {
   MembershipsHooks,
   NoTrial,
+  Plan,
+  PlanPrice,
   StartedSubscription,
 } from "@composable-os/pack-memberships/client";
-import { allowsWords, formatPrice, PLAN } from "@composable-os/pack-memberships/client";
+import {
+  afterWords,
+  allowsWords,
+  everyOf,
+  leadPrice,
+  leadPriceWords,
+  lengthWords,
+  PLAN,
+  paymentRows,
+  shownPrice,
+  thenWords,
+} from "@composable-os/pack-memberships/client";
+import { t } from "@composable-os/pack-memberships/messages";
+import { ChevronRightIcon } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { Button } from "../ui-button/button.tsx";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../ui-card/card.tsx";
 import { EmptyState } from "../ui-empty-state/empty-state.tsx";
 import { Field, FieldError, FieldLabel, Form } from "../ui-field/field.tsx";
 import { useForgetOnLeave } from "../ui-hooks/use-forget-on-leave.ts";
 import { Input } from "../ui-input/input.tsx";
+import { PageBack, PageBackMark } from "../ui-page-layout/page-layout.tsx";
+import { Pressable } from "../ui-pressable/pressable.tsx";
+import { RadioGroup, RadioGroupItem } from "../ui-radio-group/radio-group.tsx";
 import { GuestAgreementStep, MemberAgreementStep } from "../web-agree/agreement-step.tsx";
 
 /** The agreements hooks the inline step uses: a member's (due, accept) and a visitor's (words). */
@@ -67,14 +92,10 @@ function noTrialWords(reason: NoTrial): string {
   }
 }
 
-export function Plans({
-  memberships,
-  agreements,
-  returnUrl,
-  signedIn,
-  signIn,
-}: {
-  memberships: Pick<MembershipsHooks, "usePlans" | "useSubscribe">;
+type Hooks = Pick<MembershipsHooks, "usePlans" | "useQuote" | "useSubscribe" | "useBuyPlan">;
+
+export interface PlansProps {
+  memberships: Hooks;
   /** For what must be agreed to first, shown inline. Without it, the refusal is only named. */
   agreements?: PlansAgreements;
   /** Where the provider's page sends the member back to (one of the host's listed origins). */
@@ -83,56 +104,187 @@ export function Plans({
   signedIn: boolean;
   /** A guest confirms their address with a code here for the trial. */
   signIn?: PlansSignIn;
+  /** The plan open first: a link to one plan's page. */
+  planId?: string;
+  /** Where "Contact us" goes, for a plan whose price is not shown. Left out, only the words. */
+  contactUrl?: string;
+}
+
+/** Plans under their headings, in the business's order; those with none first. */
+function grouped(plans: readonly Plan[]): { group: string | null; plans: Plan[] }[] {
+  const out: { group: string | null; plans: Plan[] }[] = [];
+  for (const plan of plans) {
+    const at = out.find((g) => g.group === plan.group);
+    if (at) at.plans.push(plan);
+    else out.push({ group: plan.group, plans: [plan] });
+  }
+  return out;
+}
+
+export function Plans({ planId, ...props }: PlansProps) {
+  const { data, isPending, error } = props.memberships.usePlans();
+  const [open, setOpen] = useState<string | null>(planId ?? null);
+  if (isPending) return <p aria-busy="true">Loading the memberships…</p>;
+  if (error || !data) return <FieldError>We could not load the memberships.</FieldError>;
+  if (!data.plans.length) return <EmptyState title="No memberships are on sale yet." />;
+  const plan = data.plans.find((p) => p.id === open);
+  if (plan) {
+    return (
+      <PlanPage
+        key={plan.id}
+        plan={plan}
+        currency={data.currency}
+        onBack={() => setOpen(null)}
+        {...props}
+      />
+    );
+  }
+  return (
+    <section className="grid gap-6" aria-label="Memberships">
+      {grouped(data.plans).map(({ group, plans }) => (
+        <div key={group ?? ""} className="grid gap-3">
+          {group ? <h2 className="text-base font-semibold">{group}</h2> : null}
+          {plans.map((p) => (
+            <Pressable
+              key={p.id}
+              className="flex w-full items-center gap-3 rounded-xl border border-border bg-card px-4 py-3.5 text-left"
+              press={{ onClick: () => setOpen(p.id), "data-testid": "plan" }}
+            >
+              <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                <span className="flex flex-wrap items-baseline justify-between gap-x-4">
+                  <span className="font-medium">{p.title}</span>
+                  <span className="font-medium">
+                    {leadPriceWords(leadPrice(p.prices, data.currency, p.showAs))}
+                  </span>
+                </span>
+                <span className="text-sm text-muted-foreground">{p.summary ?? allowsWords(p)}</span>
+                {p.trialDays ? (
+                  <span className="text-sm">
+                    {t("gym.memberships.plans.trialOf", { count: p.trialDays })}
+                  </span>
+                ) : null}
+              </span>
+              <ChevronRightIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+            </Pressable>
+          ))}
+        </div>
+      ))}
+    </section>
+  );
+}
+
+/** A line of the plan's page: what it is, and its value. */
+function Line({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex items-baseline justify-between gap-4 px-4 py-3">
+      <dt className="text-sm">{label}</dt>
+      <dd className="text-right text-sm font-medium">{value}</dd>
+    </div>
+  );
+}
+
+/** One of a plan's prices, to choose. */
+function PriceChoice({
+  price,
+  plan,
+  currency,
+  chosen,
+}: {
+  price: PlanPrice;
+  plan: Plan;
+  currency: string | null;
+  chosen: boolean;
 }) {
-  const { data, isPending, error } = memberships.usePlans();
+  const shown = shownPrice(price, currency, plan.showAs);
+  return (
+    // biome-ignore lint/a11y/noLabelWithoutControl: the radio button inside is the control.
+    <label
+      className={`flex cursor-pointer items-center gap-3 rounded-xl border bg-card px-4 py-3 ${
+        chosen ? "border-primary ring-1 ring-primary" : "border-border"
+      }`}
+    >
+      <RadioGroupItem value={price.id} />
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="font-medium">{lengthWords(price)}</span>
+        <span className="text-sm text-muted-foreground">
+          {afterWords(price, price.next, currency)}
+        </span>
+      </span>
+      <span className="flex shrink-0 flex-col items-end">
+        <span className="font-medium">{shown.amount}</span>
+        <span className="text-sm text-muted-foreground">{shown.per}</span>
+      </span>
+    </label>
+  );
+}
+
+function PlanPage({
+  memberships,
+  agreements,
+  returnUrl,
+  signedIn,
+  signIn,
+  contactUrl,
+  plan,
+  currency,
+  onBack,
+}: Omit<PlansProps, "planId"> & { plan: Plan; currency: string | null; onBack: () => void }) {
   const subscribe = memberships.useSubscribe();
+  const buyPlan = memberships.useBuyPlan();
+  const [priceId, setPriceId] = useState<string | null>(plan.prices[0]?.id ?? null);
+  const price = plan.prices.find((p) => p.id === priceId) ?? null;
+  const once = price?.unit === "once";
+  const quote = memberships.useQuote(plan.id, price ? { id: price.id, once } : null);
   const [email, setEmail] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
-  const [noTrial, setNoTrial] = useState<{ planId: string; started: StartedSubscription } | null>(
-    null,
-  );
+  const [noTrial, setNoTrial] = useState<StartedSubscription | null>(null);
   const [confirmed, setConfirmed] = useState(false);
   const [codeSent, setCodeSent] = useState(false);
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
-  // What the host said must be agreed to first, for which plan, and as whom.
-  const [due, setDue] = useState<{
-    planId: string;
-    hasTrial: boolean;
-    customer: boolean;
-    documents: RefusedDocument[];
-  } | null>(null);
-  // A visitor's agreements for one plan: this component's state only, kept if the membership does
+  // What the host said must be agreed to first, and as whom.
+  const [due, setDue] = useState<{ customer: boolean; documents: RefusedDocument[] } | null>(null);
+  // A visitor's agreements for this plan: this component's state only, kept if the membership does
   // not start (nothing typed twice), forgotten once it starts and when they leave the page.
-  const [agreed, setAgreed] = useState<{ planId: string; given: AgreeInput[] } | null>(null);
+  const [agreed, setAgreed] = useState<AgreeInput[] | null>(null);
   // A member's "a copy is on its way".
   const [said, setSaid] = useState<string | null>(null);
   useForgetOnLeave(() => setAgreed(null));
   const asCustomer = signedIn || confirmed;
-  if (isPending) return <p aria-busy="true">Loading the memberships…</p>;
-  if (error || !data) return <FieldError>We could not load the memberships.</FieldError>;
-  if (!data.plans.length) return <EmptyState title="No memberships are on sale yet." />;
+  // A trial is for a price paid again and again; one paid upfront starts and is paid today.
+  const trial = !once && plan.trialDays && plan.trialDays > 0 ? plan.trialDays : null;
+  const pending = busy || subscribe.isPending || buyPlan.start.isPending;
 
-  async function onSubscribe(
-    planId: string,
-    hasTrial: boolean,
-    customer = asCustomer,
-    given: AgreeInput[] | null = agreed?.planId === planId ? agreed.given : null,
-  ) {
+  async function onJoin(customer = asCustomer, given: AgreeInput[] | null = agreed) {
+    if (!price) return;
     setProblem(null);
     setNoTrial(null);
     try {
-      const outcome = await withAgreements((previous) =>
-        forgetAfter(subscribe, {
-          plan: { object: PLAN, id: planId },
-          returnUrl,
+      const outcome = await withAgreements(async (previous) => {
+        const who = {
           ...(customer ? {} : { email }),
           ...(!customer && given && previous?.kind !== "read_again" ? { agreements: given } : {}),
-        }),
-      );
+        };
+        return once
+          ? {
+              order: await forgetAfter(buyPlan.start, {
+                planId: plan.id,
+                priceId: price.id,
+                ...who,
+              }),
+            }
+          : {
+              started: await forgetAfter(subscribe, {
+                plan: { object: PLAN, id: plan.id },
+                priceId: price.id,
+                returnUrl,
+                ...who,
+              }),
+            };
+      });
       if (outcome.kind !== "done") setAgreed(null);
       if (outcome.kind === "due") {
-        if (agreements) setDue({ planId, hasTrial, customer, documents: outcome.documents });
+        if (agreements) setDue({ customer, documents: outcome.documents });
         else {
           setProblem(
             `Something must be agreed to first: ${outcome.documents.map((d) => d.title).join(", ")}.`,
@@ -144,12 +296,20 @@ export function Plans({
         setProblem(outcome.message);
         return;
       }
-      const started = outcome.value;
       // Recorded with the checkout: nothing of it is kept here any more.
       setAgreed(null);
-      // Never sent to a page that charges today without a word: the host's reason for no trial.
-      if (hasTrial && started.noTrial) setNoTrial({ planId, started });
-      else window.location.assign(started.url);
+      const { order, started } = outcome.value;
+      if (order) {
+        const page = await forgetAfter(buyPlan.checkout, {
+          id: order.id,
+          ...(order.token ? { token: order.token } : {}),
+          returnUrl,
+        });
+        window.location.assign(page.url);
+      } else if (trial && started.noTrial) {
+        // Never sent to a page that charges today without a word: the host's reason for no trial.
+        setNoTrial(started);
+      } else window.location.assign(started.url);
     } catch (e) {
       const refusal = agreementRefusal(e);
       if (refusal) setAgreed(null);
@@ -164,7 +324,7 @@ export function Plans({
     }
   }
 
-  async function onCode(event: FormEvent, planId: string) {
+  async function onCode(event: FormEvent) {
     event.preventDefault();
     if (!signIn) return;
     setBusy(true);
@@ -177,7 +337,7 @@ export function Plans({
         const account = await signIn.confirm(email, code);
         if (account === "ready") {
           setConfirmed(true);
-          await onSubscribe(planId, true, true);
+          await onJoin(true);
         } else if (account === "needs_attention") {
           setProblem(
             "Your address is confirmed, but we need to sort out your record first, and we have told the team. You can join now and pay from today.",
@@ -194,9 +354,8 @@ export function Plans({
   }
 
   if (due && agreements) {
-    const { planId, hasTrial, customer } = due;
     const back = () => setDue(null);
-    return customer ? (
+    return due.customer ? (
       <MemberAgreementStep
         agreements={agreements}
         documents={due.documents}
@@ -205,7 +364,7 @@ export function Plans({
         onAgreed={(copy) => {
           setDue(null);
           setSaid(copy);
-          void onSubscribe(planId, hasTrial, true, null);
+          void onJoin(true, null);
         }}
       />
     ) : (
@@ -216,21 +375,20 @@ export function Plans({
         onCancel={back}
         onAgreed={(given) => {
           setDue(null);
-          setAgreed({ planId, given });
-          void onSubscribe(planId, hasTrial, false, given);
+          setAgreed(given);
+          void onJoin(false, given);
         }}
       />
     );
   }
 
-  const reason = noTrial?.started.noTrial;
+  const reason = noTrial?.noTrial;
   if (noTrial && reason) {
-    const { planId, started } = noTrial;
     return (
       <section className="grid max-w-sm gap-3" aria-label="Memberships" data-no-trial={reason}>
         <p role="status">{noTrialWords(reason)}</p>
         {reason === "sign_in" && signIn ? (
-          <Form className="grid gap-2" onSubmit={(e) => void onCode(e, planId)}>
+          <Form className="grid gap-2" onSubmit={(e) => void onCode(e)}>
             {codeSent ? (
               <>
                 <p className="text-sm">{`If ${email} can sign in here, we have emailed it a code.`}</p>
@@ -246,77 +404,160 @@ export function Plans({
                 </Field>
               </>
             ) : null}
-            <Button type="submit" disabled={busy || subscribe.isPending}>
+            <Button type="submit" disabled={pending}>
               {codeSent ? "Confirm and start my free trial" : "Email me a code for the free trial"}
             </Button>
             {problem ? <FieldError>{problem}</FieldError> : null}
           </Form>
         ) : null}
-        <Button variant="outline" onClick={() => window.location.assign(started.url)}>
+        <Button variant="outline" onClick={() => window.location.assign(noTrial.url)}>
           Continue and pay from today
         </Button>
       </section>
     );
   }
 
+  // What the host says of the price chosen; while it answers, the price itself.
+  const comes = quote.data && quote.data.priceId === price?.id ? quote.data : null;
+  const rows = comes ? paymentRows(comes) : [];
   return (
-    <section className="grid gap-4" aria-label="Memberships">
-      {data.plans.map((plan) => {
-        const trial = plan.trialDays && plan.trialDays > 0 ? plan.trialDays : null;
-        return (
-          <Card key={plan.id}>
-            <CardHeader>
-              <CardTitle>{plan.title}</CardTitle>
-              <CardDescription>
-                {`${formatPrice(plan.price, data.currency)} a month · ${plan.summary ?? allowsWords(plan)}`}
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              {plan.description ? <p>{plan.description}</p> : null}
-              <Form
-                className="grid max-w-sm gap-2"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  void onSubscribe(plan.id, trial !== null);
-                }}
-              >
-                {asCustomer ? null : (
-                  <>
-                    {trial ? (
-                      <p>{`Sign in for your ${trial}-day free trial, or join now and pay from today.`}</p>
-                    ) : null}
-                    <Field need="required" missing="Add your email" className="gap-2">
-                      <FieldLabel htmlFor={`member-email-${plan.id}`}>Your email</FieldLabel>
-                      <Input
-                        id={`member-email-${plan.id}`}
-                        type="email"
-                        value={email}
-                        onChange={(e) => setEmail(e.target.value)}
-                      />
-                    </Field>
-                  </>
-                )}
-                <Button type="submit" disabled={subscribe.isPending}>
-                  {asCustomer && trial ? `Start your ${trial}-day free trial` : "Join"}
-                </Button>
-                {asCustomer && trial ? (
-                  <p className="text-sm">
-                    Your card is taken now and charged when the trial ends, unless you cancel. One
-                    free trial per person.
-                  </p>
-                ) : null}
-              </Form>
-            </CardContent>
-          </Card>
-        );
-      })}
-      {said ? <p role="status">{said}</p> : null}
-      {agreed ? (
-        <p className="text-sm">
-          What you agreed to is kept for this membership: press Join to try again.
-        </p>
-      ) : null}
-      {problem ? <FieldError>{problem}</FieldError> : null}
+    <section
+      className="mx-auto grid w-full max-w-lg gap-4"
+      aria-label={plan.title ?? "Membership"}
+      data-testid="plan-page"
+    >
+      <PageBack asChild>
+        <button type="button" onClick={onBack}>
+          <PageBackMark />
+          {t("gym.memberships.plans.backToPlans")}
+        </button>
+      </PageBack>
+      <div className="grid gap-1">
+        <h2 className="font-heading text-2xl tracking-tight break-words">{plan.title}</h2>
+        <p className="text-muted-foreground">{plan.summary ?? allowsWords(plan)}</p>
+      </div>
+      {plan.description ? <p className="whitespace-pre-line">{plan.description}</p> : null}
+      {price ? (
+        <Form
+          className="grid gap-4"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void onJoin();
+          }}
+        >
+          <RadioGroup
+            className="gap-2"
+            value={price.id}
+            onValueChange={(id) => {
+              setPriceId(id);
+              setProblem(null);
+            }}
+            aria-label={t("gym.memberships.plans.price")}
+          >
+            {plan.prices.map((p) => (
+              <PriceChoice
+                key={p.id}
+                price={p}
+                plan={plan}
+                currency={currency}
+                chosen={p.id === price.id}
+              />
+            ))}
+          </RadioGroup>
+          <dl
+            className="divide-y divide-border rounded-xl border border-border bg-card"
+            aria-busy={comes ? undefined : true}
+          >
+            {rows.length ? (
+              rows.map((row) => <Line key={row.label} label={row.label} value={row.value} />)
+            ) : (
+              <Line
+                label={t("gym.memberships.plans.youPay")}
+                value={priceWords(price.amount, currency, everyOf(price))}
+              />
+            )}
+            {comes?.freeUntil ? (
+              <Line
+                label={t("gym.memberships.plans.freeUntil")}
+                value={formatDay(comes.freeUntil)}
+              />
+            ) : null}
+            {comes?.committedUntil ? (
+              <Line
+                label={t("gym.memberships.plans.contract")}
+                value={t("gym.memberships.plans.contractToDay", {
+                  day: formatDay(comes.committedUntil),
+                })}
+              />
+            ) : null}
+            {comes?.endsAt ? (
+              <Line label={t("gym.memberships.plans.endsOn")} value={formatDay(comes.endsAt)} />
+            ) : null}
+          </dl>
+          {asCustomer ? null : (
+            <>
+              {trial ? (
+                <p className="text-sm">{`Sign in for your ${trial}-day free trial, or join now and pay from today.`}</p>
+              ) : null}
+              <Field need="required" missing="Add your email" className="gap-2">
+                <FieldLabel htmlFor={`member-email-${plan.id}`}>Your email</FieldLabel>
+                <Input
+                  id={`member-email-${plan.id}`}
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                />
+              </Field>
+            </>
+          )}
+          {said ? <p role="status">{said}</p> : null}
+          {agreed ? (
+            <p className="text-sm">
+              What you agreed to is kept for this membership: press Join to try again.
+            </p>
+          ) : null}
+          {problem ? <FieldError>{problem}</FieldError> : null}
+          {quote.error ? <FieldError>{t("gym.memberships.plans.noQuote")}</FieldError> : null}
+          <div className="sticky bottom-0 grid gap-2 border-t border-border bg-background pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+            <div className="flex min-h-6 flex-wrap items-baseline justify-between gap-x-4">
+              {comes ? (
+                <>
+                  <span className="font-medium" data-testid="plan-today">
+                    {t("gym.memberships.plans.today", {
+                      amount: formatMinor(comes.today, comes.currency),
+                    })}
+                  </span>
+                  <span className="text-sm text-muted-foreground" data-testid="plan-then">
+                    {thenWords(comes)}
+                  </span>
+                </>
+              ) : null}
+            </div>
+            <Button type="submit" size="touch" disabled={pending || Boolean(quote.error)}>
+              {asCustomer && trial && (!comes || comes.trialDays)
+                ? `Start your ${trial}-day free trial`
+                : "Join"}
+            </Button>
+            {asCustomer && trial && (!comes || comes.trialDays) ? (
+              <p className="text-sm">
+                Your card is taken now and charged when the trial ends, unless you cancel. One free
+                trial per person.
+              </p>
+            ) : null}
+          </div>
+        </Form>
+      ) : (
+        <div className="grid gap-3 rounded-xl border border-border bg-card p-4">
+          <p>{t("gym.memberships.plans.contactUsLine")}</p>
+          {contactUrl ? (
+            <Button asChild size="touch">
+              <a href={contactUrl}>{t("gym.memberships.plans.contactUs")}</a>
+            </Button>
+          ) : (
+            <p className="font-medium">{t("gym.memberships.plans.contactUs")}</p>
+          )}
+        </div>
+      )}
     </section>
   );
 }

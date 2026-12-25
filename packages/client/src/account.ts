@@ -14,7 +14,15 @@
 // `deletePreviewWords`), and `sensitive`, which makes the host's `sign_in_again` its own outcome
 // so a block signs the customer in again in place and carries on (ADR 0715).
 import type { QueryName } from "./client.ts";
-import { formatDay, formatDayTime, formatMinor, monthName } from "./display.ts";
+import {
+  eachWords,
+  everyWords,
+  formatDay,
+  formatDayTime,
+  formatMinor,
+  monthName,
+  type PaidEvery,
+} from "./display.ts";
 import type { ClientHolding, PackClient, UseMutation, UseQuery } from "./hooks.ts";
 import { packHooks } from "./hooks.ts";
 import { joinName, splitName } from "./names.ts";
@@ -135,6 +143,8 @@ export interface AccountSubscription {
   amount: number;
   currency: string;
   interval: "week" | "month" | "year";
+  /** Paid every this many of `interval`: 2 with week is every 2 weeks. */
+  intervalCount: number;
   trialEnd: string | null;
   currentPeriodEnd: string | null;
   cancelAtPeriodEnd: boolean;
@@ -239,7 +249,8 @@ export interface DeleteEnding {
   title: string;
   amount: number;
   currency: string;
-  interval: string;
+  interval: "week" | "month" | "year";
+  intervalCount: number;
   endsAt: string | null;
   /** Asked to end at the period's end now, already set to end, or ending with a cooling off. */
   ending: "period_end" | "already" | "cooling_off";
@@ -722,6 +733,12 @@ export function canResume(sub: AccountSubscription): boolean {
   return isLive(sub) && sub.cancelAtPeriodEnd;
 }
 
+/** How often it is paid, as the shared words take it. */
+const paidEvery = (sub: { interval: PaidEvery["interval"]; intervalCount: number }): PaidEvery => ({
+  interval: sub.interval,
+  count: sub.intervalCount,
+});
+
 /**
  * What a subscription's state means to its payer, in words, from what the host reports. Display
  * only: whether it gives access is the host's (the seam), never worked out from this.
@@ -733,7 +750,7 @@ export function subscriptionStatus(sub: AccountSubscription, locale?: string): s
     case "trialing":
       return ends
         ? `Free, ending on ${day(ends)}: nothing will be charged`
-        : `Free until ${day(sub.trialEnd ?? sub.currentPeriodEnd)}, then charged each ${sub.interval}`;
+        : `Free until ${day(sub.trialEnd ?? sub.currentPeriodEnd)}, then charged ${eachWords(paidEvery(sub))}`;
     case "active":
       return ends
         ? `Active until ${day(ends)}, then it ends`
@@ -759,7 +776,7 @@ export function subscriptionStatus(sub: AccountSubscription, locale?: string): s
 
 /** One period's price in words (`$29.00 a month`), as the host gave it. */
 export function subscriptionPrice(sub: AccountSubscription, locale?: string): string {
-  return `${formatMinor(sub.amount, sub.currency, { locale })} a ${sub.interval}`;
+  return `${formatMinor(sub.amount, sub.currency, { locale })} ${everyWords(paidEvery(sub))}`;
 }
 
 /** What a native shell says where money is managed on the website (ADR 0714). */
@@ -1159,7 +1176,7 @@ export function deletePreviewWords(
 ): { ends: string[]; cancelled: string[]; left: string[]; erase: string } {
   const money = (minor: number, currency: string) => formatMinor(minor, currency, { locale });
   const ends = preview.subscriptions.map((sub) => {
-    const what = `${sub.title} (${money(sub.amount, sub.currency)} a ${sub.interval})`;
+    const what = `${sub.title} (${money(sub.amount, sub.currency)} ${everyWords(paidEvery(sub))})`;
     const when = sub.endsAt ? ` on ${accountDay(sub.endsAt, locale)}` : "";
     switch (sub.ending) {
       case "period_end":

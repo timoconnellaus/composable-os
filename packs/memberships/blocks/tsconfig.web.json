@@ -15,6 +15,7 @@
     "rootDirs": [".", "../../../blocks"]
   },
   "include": [
+    "memberships-plan-editor/*.tsx",
     "memberships-plans/*.tsx",
     "memberships-passes/*.tsx",
     "memberships-mine/*.tsx",

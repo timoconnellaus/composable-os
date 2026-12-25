@@ -21,7 +21,9 @@ import {
   type UseQuery,
 } from "@composable-os/client";
 import type { z } from "@composable-os/sdk";
-import type { buy, givePass, holdings, mine, passTypes, plans, voidPass } from "../tools.ts";
+import type { buyPlan, plans, savePlan, staffPlans } from "../plan-tools.ts";
+import type { buy, givePass, holdings, mine, passTypes, voidPass } from "../tools.ts";
+import { chargedWords, type SubscriptionEvery, type SubscriptionPrice } from "./plan-prices.ts";
 import { membershipsQueueFilter } from "./queue-filter.ts";
 
 type Io<T extends { input: z.ZodType; output: z.ZodType }> = {
@@ -29,7 +31,11 @@ type Io<T extends { input: z.ZodType; output: z.ZodType }> = {
   output: z.output<T["output"]>;
 };
 
+export * from "./plan-form.ts";
+export * from "./plan-prices.ts";
+
 export const PLAN = "memberships.plan";
+export const PRICE = "memberships.price";
 export const MEMBERSHIP = "memberships.membership";
 export const PASS = "memberships.pass";
 export const PASSTYPE = "memberships.passtype";
@@ -53,6 +59,15 @@ export interface MembershipSubscription {
   amount: number;
   currency: string;
   interval: "week" | "month" | "year";
+  /** Paid every this many of `interval`: 2 with week is every 2 weeks. */
+  intervalCount: number;
+  /** The plan's price it was agreed at. */
+  priceId: string | null;
+  /** The contract's last moment; null with no contract. */
+  committedUntil: string | null;
+  /** When it moves by itself to the price agreed to follow, and that price. */
+  movesAt: string | null;
+  movesTo: SubscriptionPrice | null;
   trialEnd: string | null;
   currentPeriodEnd: string | null;
   cancelAtPeriodEnd: boolean;
@@ -68,14 +83,19 @@ export interface MembershipSubscription {
   failingSince?: string | null;
 }
 
-/** A plan change or a pause, as the host shows it on the subscription (ADRs 0530, 0531). */
+/**
+ * A plan change, a pause, or a price moving as agreed when they joined (`move`, ADR 2111), as the
+ * host shows it on the subscription (ADRs 0530, 0531).
+ */
 export interface SubscriptionChange {
   id: string;
-  kind: "upgrade" | "downgrade" | "pause";
+  kind: "upgrade" | "downgrade" | "pause" | "move";
   state: "requested" | "waiting" | "applied" | "lapsed" | "withdrawn";
   toPlanId: string | null;
   toPlanTitle: string | null;
   toAmount: number | null;
+  toInterval?: "week" | "month" | "year" | null;
+  toIntervalCount?: number | null;
   pauseFrom: string | null;
   pauseUntil: string | null;
   effectiveAt: string | null;
@@ -170,16 +190,51 @@ export interface StartedSubscription {
   amount: number;
   currency: string;
   interval: "week" | "month" | "year";
+  intervalCount: number;
+  priceId: string | null;
+  /** Taken today, in the minor unit. */
+  today: number;
+  committedUntil: string | null;
   trialDays: number | null;
   freeUntil: string | null;
   noTrial: NoTrial | null;
   expiresAt: string | null;
 }
 
+/** Payments of one amount, in the order they are taken (`subscription.quote`). */
+export interface QuotedPayments {
+  amount: number;
+  from: string;
+  /** Null: one payment by itself. */
+  every: SubscriptionEvery | null;
+  /** How many; null: until the member leaves. */
+  times: number | null;
+}
+
+/** What subscription.quote answers, amounts in the minor unit. */
+export interface PlanQuote {
+  planId: string;
+  planTitle: string;
+  priceId: string | null;
+  currency: string;
+  amount: number;
+  every: SubscriptionEvery | null;
+  today: number;
+  trialDays: number | null;
+  freeUntil: string | null;
+  payments: QuotedPayments[];
+  committedUntil: string | null;
+  movesAt: string | null;
+  endsAt: string | null;
+}
+
 /** The operations this entry calls, as the generated client types them. */
 export type MembershipsOperations = {
   "x.memberships.plans": { kind: "query" } & Io<typeof plans>;
   "x.memberships.passTypes": { kind: "query" } & Io<typeof passTypes>;
+  "x.memberships.buyPlan": { kind: "mutation" } & Io<typeof buyPlan>;
+  "x.memberships.staffPlans": { kind: "query" } & Io<typeof staffPlans>;
+  "x.memberships.savePlan": { kind: "mutation" } & Io<typeof savePlan>;
   "x.memberships.buy": { kind: "mutation" } & Io<typeof buy>;
   "x.memberships.mine": { kind: "query" } & Io<typeof mine>;
   "x.memberships.holdings": { kind: "query" } & Io<typeof holdings>;
@@ -206,11 +261,19 @@ export type MembershipsOperations = {
     input: { id: string; token?: string; returnUrl: string };
     output: { url: string };
   };
+  // What a plan comes to at one of its prices, before anyone pays (stage 151, ADR 2111).
+  "subscription.quote": {
+    kind: "query";
+    input: { plan: { object: string; id: string }; priceId?: string; once?: boolean };
+    output: PlanQuote;
+  };
   // A membership is a subscription to a plan (stage 32a): the host's own operations, web only.
   "subscription.start": {
     kind: "mutation";
     input: {
       plan: { object: string; id: string };
+      /** Which of the plan's prices; needed when it has several. */
+      priceId?: string;
       returnUrl: string;
       email?: string;
       offerId?: string;
@@ -249,7 +312,7 @@ export type MembershipsOperations = {
   // Stage 32b: another plan (a member's own, on the web; staff any) and a pause (staff only).
   "subscription.change": {
     kind: "mutation";
-    input: { id: string; planId: string; reason?: string };
+    input: { id: string; planId: string; priceId?: string; reason?: string };
     output: RequestedChange;
   };
   // Stage 44 step 7 (ADR 0647): whether a payer may end their own in its cooling-off period, and
@@ -296,6 +359,12 @@ type Out<N extends keyof MembershipsOperations> = MembershipsOperations[N]["outp
 export type Holding = Out<"x.memberships.mine">["holdings"][number];
 /** A plan on sale, as `plans` gives it. */
 export type Plan = Out<"x.memberships.plans">["plans"][number];
+/** One of its prices. */
+export type PlanPrice = Plan["prices"][number];
+/** A plan as staff see and save it. */
+export type StaffPlan = Out<"x.memberships.staffPlans">["plans"][number];
+/** What the plan editor saves. */
+export type PlanInput = MembershipsOperations["x.memberships.savePlan"]["input"];
 /** A pass type on sale, as `passTypes` gives it. */
 export type PassType = Out<"x.memberships.passTypes">["passTypes"][number];
 
@@ -318,12 +387,21 @@ export function allowsWords(item: {
   weekdays: readonly string[];
   fromMinute: number | null;
   untilMinute: number | null;
+  /** What it pays for; left out or empty: classes. */
+  covers?: readonly string[];
 }): string {
   const per = item.per === "month" ? " a month" : item.per === "week" ? " a week" : "";
+  const sessions = item.covers?.includes("sessions") ?? false;
+  const classes = !sessions || item.covers?.includes("classes");
+  const what = (one: boolean) =>
+    [
+      classes && (one ? "class" : "classes"),
+      sessions && (one ? "one-to-one session" : "one-to-one sessions"),
+    ]
+      .filter(Boolean)
+      .join(one ? " or " : " and ");
   const count =
-    item.uses === null
-      ? "Unlimited classes"
-      : `${item.uses} ${item.uses === 1 ? "class" : "classes"}${per}`;
+    item.uses === null ? `Unlimited ${what(false)}` : `${item.uses} ${what(item.uses === 1)}${per}`;
   const days = item.weekdays.length
     ? item.weekdays.map((d) => DAY_NAMES[Number(d)] ?? d).join(", ")
     : "";
@@ -360,7 +438,7 @@ export function subscriptionStatus(sub: MembershipSubscription): string {
     case "trialing":
       return ends
         ? `Free, ending on ${day(ends)}: nothing will be charged`
-        : `Free until ${day(sub.trialEnd ?? sub.currentPeriodEnd)}, then charged each ${sub.interval}`;
+        : `Free until ${day(sub.trialEnd ?? sub.currentPeriodEnd)}, then charged ${chargedWords(sub)}`;
     case "active":
       return ends
         ? `Active until ${day(ends)}, then it ends`
@@ -399,6 +477,8 @@ export function changeWords(sub: MembershipSubscription): string | null {
     if (c.state === "applied") return null;
     return `Pause asked: ${c.pauseFrom ? `from ${day(c.pauseFrom)}` : "from now"} until ${day(c.pauseUntil)}`;
   }
+  // Agreed when they joined: what it moves to and when is said with the contract (moveWords).
+  if (c.kind === "move") return null;
   if (c.state === "lapsed")
     return `The change to ${c.toPlanTitle} was not paid, so it did not happen`;
   if (c.endOutcome === "refused" || c.endOutcome === "unknown") {
@@ -430,6 +510,10 @@ export function changeRefusalWords(details: { rule?: unknown } | undefined): str
       return "Your membership cannot be changed just now.";
     case "same_plan":
       return "That is the plan you are on.";
+    case "sale_window":
+    case "not_for_sale":
+    case "choose_price":
+      return "That price is not on sale just now.";
     default:
       return "We could not change your plan.";
   }
@@ -571,6 +655,13 @@ export type { UseMutation, UseQuery } from "@composable-os/client";
  */
 export const MEMBERSHIPS_HOOKS_CALL = {
   usePlans: ["x.memberships.plans"],
+  // What a price comes to today and after, before joining (stage 151).
+  useQuote: ["subscription.quote"],
+  useBuyPlan: ["x.memberships.buyPlan", "order.checkout"],
+  // Staff: every plan with its prices, and the plan editor's save (stage 151).
+  useStaffPlans: ["x.memberships.staffPlans"],
+  useSavePlan: ["x.memberships.savePlan"],
+  usePlanChoices: ["record.list"],
   usePassTypes: ["x.memberships.passTypes"],
   useBuyPass: ["x.memberships.buy", "order.checkout"],
   useMine: ["x.memberships.mine"],
@@ -625,6 +716,44 @@ function allMembershipsHooks(
     /** The membership plans on sale, with the host's prices and trial days. */
     usePlans() {
       return useQuery(api.query("x.memberships.plans", {}));
+    },
+    /**
+     * What a plan comes to at one of its prices: taken today, each payment after, the contract's
+     * last day. The host's answer, the same it keeps to when they join.
+     */
+    useQuote(planId: string, price: { id: string; once: boolean } | null) {
+      return useQuery({
+        ...api.query("subscription.quote", {
+          plan: { object: PLAN, id: planId },
+          ...(price ? { priceId: price.id, once: price.once } : {}),
+        }),
+        enabled: price !== null,
+      });
+    },
+    /** Start an order for a plan paid once upfront; then `checkout` it (web only). */
+    useBuyPlan() {
+      return {
+        start: useMutation({ ...api.mutation("x.memberships.buyPlan"), gcTime: 0 }),
+        checkout: useMutation(api.mutation("order.checkout")),
+      };
+    },
+    /** Staff: every plan, with its prices and how many hold it. */
+    useStaffPlans() {
+      return useQuery(api.query("x.memberships.staffPlans", {}));
+    },
+    /** Staff: save a plan with its prices, as a draft or on sale. */
+    useSavePlan() {
+      return useMutation(api.mutation("x.memberships.savePlan"));
+    },
+    /** Staff: the class types or the one-to-one services a plan can be limited to, by name. */
+    usePlanChoices(of: "bookings.classtype" | "bookings.service") {
+      return useQuery(
+        api.query("record.list", {
+          object: of,
+          sort: { field: "name", direction: "asc" },
+          limit: 200,
+        }),
+      );
     },
     /** The passes on sale, with the host's prices. */
     usePassTypes() {
@@ -738,7 +867,7 @@ function allMembershipsHooks(
       return useQuery(
         api.query("subscription.list", {
           filter: membershipsQueueFilter(PLAN),
-          sort: { field: "createdAt", direction: "asc" },
+          sort: { field: "name", direction: "asc" },
           limit: 100,
         }),
       );

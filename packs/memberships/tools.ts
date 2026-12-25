@@ -1,41 +1,41 @@
-// The Memberships tools. They become operations x.memberships.<tool>, run in the sandbox, and reach
+// The Memberships tools but the plans' own (plan-tools.ts). They become operations x.memberships.<tool>, run in the sandbox, and reach
 // the host only through ctx.ops. None holds a rule: a plan's price, the trial, a pass's price, its
 // uses and expiry, the intro offer's one per person, and what a membership or a pass may be spent
 // on are the host's (`sellable`, `recurring.grants`, `allowance`). What is left is the host's
 // count (`allowance.get`). A tool asks, and reports what the host answered.
 import { defineTool, type ExtensionContext, OpsCallError, z } from "@composable-os/sdk";
 
-const PLAN = "memberships.plan";
+export const PLAN = "memberships.plan";
 const MEMBERSHIP = "memberships.membership";
 const PASSTYPE = "memberships.passtype";
 const PASS = "memberships.pass";
 
-interface RecordShape {
+export interface RecordShape {
   id: string;
   title?: string | null;
   values: Record<string, unknown>;
 }
-interface ListShape {
+export interface ListShape {
   items: RecordShape[];
   nextCursor?: string | null;
   currency?: string | null;
 }
 
-const id = z.string().min(1).max(64);
-const text = (value: unknown): string | null =>
+export const id = z.string().min(1).max(64);
+export const text = (value: unknown): string | null =>
   value === null || value === undefined || value === "" ? null : String(value);
-const num = (value: unknown): number | null =>
+export const num = (value: unknown): number | null =>
   typeof value === "number" ? value : value == null || value === "" ? null : Number(value);
-const list = (value: unknown): string[] =>
+export const list = (value: unknown): string[] =>
   Array.isArray(value) ? value.map(String) : value == null || value === "" ? [] : [String(value)];
 
-const currency = z
+export const currency = z
   .string()
   .nullable()
   .describe("The currency prices are in (ISO 4217), the deployment's one; null until it is set");
 
 /** What a plan, a pass type, a membership or a pass allows, as its record says. */
-const limitsOut = z.object({
+export const limitsOut = z.object({
   classTypes: z.array(z.string()).describe("Class type ids; empty: every class type"),
   weekdays: z.array(z.string()).describe("1 Monday to 7 Sunday; empty: every day"),
   fromMinute: z
@@ -44,7 +44,7 @@ const limitsOut = z.object({
     .describe("Classes starting at or after, minutes after midnight"),
   untilMinute: z.number().nullable().describe("Classes starting before, minutes after midnight"),
 });
-const limitsOf = (v: Record<string, unknown>) => ({
+export const limitsOf = (v: Record<string, unknown>) => ({
   classTypes: list(v.classTypes),
   weekdays: list(v.weekdays),
   fromMinute: num(v.fromMinute),
@@ -53,58 +53,14 @@ const limitsOf = (v: Record<string, unknown>) => ({
 
 // --- What is on sale -----------------------------------------------------------------------------
 
-/** What a plan and a pass type on sale both say of themselves. */
-const onSale = (p: RecordShape) => ({
+/** What a plan and a pass type on sale both say of themselves (a plan's prices are apart). */
+export const onSale = (p: RecordShape) => ({
   id: p.id,
   title: text(p.values.title),
   summary: text(p.values.summary),
   description: text(p.values.description),
-  price: num(p.values.price),
   uses: num(p.values.uses),
   ...limitsOf(p.values),
-});
-
-export const plans = defineTool({
-  description:
-    "The membership plans on sale: each plan's title, a line on what it gives, description, " +
-    "price per month (in the major unit of `currency`), classes per week or month (null: " +
-    "unlimited), the class types, days and times it allows, and the days of its free trial. " +
-    "Whether a person gets the trial is the host's, when they subscribe (subscription.start): " +
-    "one per person, signed in. Read-only.",
-  input: z.object({}),
-  output: z.object({
-    plans: z.array(
-      limitsOut.extend({
-        id: z.string(),
-        title: z.string().nullable(),
-        summary: z.string().nullable(),
-        description: z.string().nullable(),
-        price: z.number().nullable().describe("Per month, in the major unit of `currency`"),
-        uses: z.number().nullable().describe("Classes per period; null: unlimited"),
-        per: z.enum(["week", "month"]).nullable(),
-        trialDays: z.number().nullable(),
-      }),
-    ),
-    currency,
-  }),
-  risk: "read",
-  audiences: ["customer", "public"],
-  async handler(_input, ctx) {
-    const page = await ctx.ops.call<ListShape>("public.list", {
-      object: PLAN,
-      sort: { field: "price", direction: "asc" },
-      limit: 50,
-    });
-    return {
-      plans: page.items.map((p) => ({
-        ...onSale(p),
-        per:
-          p.values.per === "month" ? ("month" as const) : p.values.per ? ("week" as const) : null,
-        trialDays: num(p.values.trialDays),
-      })),
-      currency: page.currency ?? null,
-    };
-  },
 });
 
 export const passTypes = defineTool({
@@ -141,6 +97,7 @@ export const passTypes = defineTool({
     return {
       passTypes: page.items.map((p) => ({
         ...onSale(p),
+        price: num(p.values.price),
         validDays: num(p.values.validDays),
         onePerPerson: p.values.onePerPerson === true,
       })),
