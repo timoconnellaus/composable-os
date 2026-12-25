@@ -189,10 +189,16 @@ describe("places.mine with the fixture's menu and packs", () => {
       "To review",
       "Recent activity",
       "Sign at the desk",
+      "Who's in now",
     ]);
     expect(tabsOf(answer, "sales")).toEqual(["Leads", "Deals"]);
     // The memberships that need someone (stage 96 step 9) come first, by their pack's place.
-    expect(tabsOf(answer, "members")).toEqual(["To sort", "Memberships", "Passes"]);
+    expect(tabsOf(answer, "members")).toEqual([
+      "To sort",
+      "Plans and passes",
+      "Memberships",
+      "Passes",
+    ]);
     // Routes are today's: links and bookmarks keep working.
     const jobs = answer.places.find((p) => p.key === "jobs");
     // The work orders (stage 96 step 2) first, by the Jobs pack's place.
@@ -240,14 +246,18 @@ describe("places.mine with the fixture's menu and packs", () => {
     );
     expect(answer.settings.find((s) => s.place === "members")?.entries.map((e) => e.ref)).toEqual([
       "memberships",
-      "memberships.plan",
       "memberships.passtype",
     ]);
     // Core's own set-up pages are the business's rules, under the place each is about: the
     // business as a whole first (General), orders under Payments, the inbox's categories under
     // Inbox (ADR 1000 decision 7). None is machinery.
     expect(answer.settings[0]).toMatchObject({ place: "settings", label: "General" });
-    expect(answer.settings[0]?.entries.map((e) => e.ref)).toEqual(["general", "routineEmail"]);
+    expect(answer.settings[0]?.entries.map((e) => e.ref)).toEqual([
+      "general",
+      "gettingIn",
+      "openingHours",
+      "routineEmail",
+    ]);
     const core = (place: string) =>
       answer.settings
         .find((s) => s.place === place)
@@ -255,6 +265,21 @@ describe("places.mine with the fixture's menu and packs", () => {
         .map((e) => e.ref);
     expect(core("payments")).toEqual(["orders"]);
     expect(core("inbox")).toEqual(["inbox"]);
+    expect(core("people")).toContain("ages");
+  });
+
+  it("shows Ages and families only where something installed can have ages (ADR 2041)", async () => {
+    const pages = async () =>
+      (await placesOf(await account("admin"))).settings.flatMap((s) => s.entries.map((e) => e.ref));
+    expect(await pages()).toContain("ages");
+    // A trades business: jobs, crews and quotes, with no classes and no plans.
+    await rawSql.run("DELETE FROM core_extensions WHERE id IN ('bookings', 'memberships')");
+    try {
+      expect(await pages()).not.toContain("ages");
+    } finally {
+      await install(manifestOf("bookings"));
+      await install(manifestOf("memberships"));
+    }
   });
 
   it("gives a member the product's places cut down to what a member may open", async () => {
@@ -711,6 +736,35 @@ describe("the caller's places grouped into slices (stage 86 Part B, buildSlices)
       ["members", "Members", ["inbox"]],
       ["team", "Team", ["checklists"]],
       ["payments", "Payments", ["orders"]],
+    ]);
+  });
+
+  it("files a set-up screen under the settings the product names, before the lists beside it", () => {
+    // ADR 2123: a screen a business sets something up on is a page of its settings, in no menu.
+    const entry = (kind: "list" | "screen", ref: string): SettingsOffer => ({
+      entry: { kind, ref, label: ref, route: `/x/${ref}`, mayChange: true },
+      pack: "bookings",
+      suggests: null,
+    });
+    const menu = {
+      ...gym.menu,
+      settings: {
+        ...gym.menu.settings,
+        classes: { lists: ["bookings.room"], screens: ["bookings/oneToOneSetup"] },
+      },
+    };
+    const groups = buildSettings(menu, [
+      entry("list", "bookings.room"),
+      entry("screen", "bookings/oneToOneSetup"),
+    ]);
+    expect(groups.map((g) => [g.place, g.entries.map((e) => [e.kind, e.ref])])).toEqual([
+      [
+        "classes",
+        [
+          ["screen", "bookings/oneToOneSetup"],
+          ["list", "bookings.room"],
+        ],
+      ],
     ]);
   });
 });

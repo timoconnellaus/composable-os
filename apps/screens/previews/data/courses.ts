@@ -382,6 +382,7 @@ export const subscription: CourseSubscription = {
   amount: 1900,
   currency: CURRENCY,
   interval: "month",
+  intervalCount: 1,
   trialEnd: at("09:00", dayAfter(-44)),
   currentPeriodEnd: at("09:00", dayAfter(18)),
   cancelAtPeriodEnd: false,

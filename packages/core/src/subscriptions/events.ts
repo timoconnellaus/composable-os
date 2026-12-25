@@ -12,7 +12,12 @@
 //   - `invoice_paid` with money on it is a paid period: an order born paid (periods.ts).
 //   - A failed renewal and an invoice the provider cannot finalize tell staff once each; a
 //     renewal needing the payer to confirm it keeps the provider's link for the payer.
-import { type CoreDatabase, type CoreSubscriptionTable, flag } from "@composable-os/db";
+import {
+  type CoreDatabase,
+  type CoreSubscriptionCheckoutTable,
+  type CoreSubscriptionTable,
+  flag,
+} from "@composable-os/db";
 import { type Kysely, type Selectable, sql } from "kysely";
 import { guestMinorNotice } from "../agreements/enforce.ts";
 import { NotFoundError } from "../errors.ts";
@@ -28,16 +33,22 @@ import {
   type ChangeRow,
   closeStale,
   declinedUpgradeWords,
+  everyWords,
   expectedPart,
   followChange,
   lateChange,
+  NO_MOVE,
   openChange,
+  type PriceTerms,
+  showsTerms,
+  termsOf,
   upgradeNeedsAction,
 } from "./changes.ts";
 import { followCoolOff } from "./cooling-off.ts";
 import { askEraseEnd, eraseEndFor } from "./erase.ts";
 import { followSubscriptionGrant } from "./grants.ts";
 import { type PeriodTerms, recordPaidPeriod } from "./periods.ts";
+import { addLength } from "./terms.ts";
 import { useTrial } from "./trial.ts";
 
 export type SubscriptionRow = Selectable<CoreSubscriptionTable>;
@@ -117,18 +128,18 @@ export function reductionsOnly(
 }
 
 /**
- * Whether a read's price, currency or interval is not what the subscription was agreed at. `other`:
- * a price also agreed, a plan change the host asked for (stage 32b, ADR 0530).
+ * Whether a read's price, currency or how often it is paid is not what the subscription was agreed
+ * at. `also`: prices also agreed, a plan change the host asked for (stage 32b, ADR 0530) or the
+ * price it moves to (ADR 2111). A price is its amount and how often it is paid, together: $64 every
+ * month never passes for $64 every 2 weeks.
  */
 function termsDiffer(
   row: SubscriptionRow,
   read: ProviderSubscription,
-  other: number | null = null,
+  also: readonly PriceTerms[] = [],
 ): boolean {
   return (
-    read.currency !== row.currency ||
-    (read.amount !== row.amount && read.amount !== other) ||
-    (read.interval !== null && read.interval !== row.interval)
+    read.currency !== row.currency || ![termsOf(row), ...also].some((t) => showsTerms(read, t))
   );
 }
 
@@ -145,6 +156,10 @@ export function subscriptionSnapshot(row: SubscriptionRow): Record<string, unkno
     amount: row.amount,
     currency: row.currency,
     interval: row.interval,
+    intervalCount: row.interval_count,
+    priceId: row.price_id,
+    committedUntil: row.committed_until,
+    movesAt: row.moves_at,
     state: row.state,
     trialEnd: row.trial_end,
     currentPeriodStart: row.current_period_start,
@@ -314,15 +329,15 @@ export async function applySubscriptionEvent(
     if (!change) closeStale(ctx, found.stale);
     // Its price, currency or interval changed at the provider (its dashboard): staff are told
     // once for the subscription, and only what reduces what the member holds is applied.
-    terms = termsDiffer(existing, read, alsoAgreed(change));
+    terms = termsDiffer(existing, read, alsoAgreed(existing, change));
     if (terms) {
       await tellStaff(
         ctx,
         "A subscription was changed at the provider",
         `The ${event.provider} subscription ${read.ref} now says ` +
-          `${formatMoney(read.amount, read.currency)} every ${read.interval ?? "period"}; ` +
+          `${formatMoney(read.amount, read.currency)} every ${everyWords(read.interval, read.intervalCount)}; ` +
           `subscription ${existing.id} was agreed at ${formatMoney(existing.amount, existing.currency)} ` +
-          `every ${existing.interval}. Only its ending, pausing or failing is mirrored until it is ` +
+          `every ${everyWords(existing.interval, existing.interval_count)}. Only its ending, pausing or failing is mirrored until it is ` +
           "put back as agreed; periods paid on it are recorded as paid, flagged. Check it with the provider.",
         existing.id,
         `subscription.terms_changed:${event.provider}:${existing.id}`,
@@ -482,6 +497,34 @@ export async function applySubscriptionEvent(
 }
 
 /**
+ * The price a new subscription moves to and when (ADR 2111), as agreed at its checkout: counted
+ * from its first full payment, which is when its free time or its first part is over.
+ */
+function moveFrom(
+  checkout: Selectable<CoreSubscriptionCheckoutTable>,
+  read: ProviderSubscription,
+  now: string,
+): Pick<
+  SubscriptionRow,
+  "moves_at" | "then_price_id" | "then_amount" | "then_interval" | "then_interval_count"
+> {
+  const { moves_after: count, moves_after_unit: unit } = checkout;
+  if (!count || !unit) return NO_MOVE;
+  const start = read.trialEnd ?? checkout.first_until ?? read.currentPeriodStart ?? now;
+  return {
+    moves_at: addLength(
+      start,
+      { unit, count },
+      { interval: checkout.interval, count: checkout.interval_count },
+    ),
+    then_price_id: checkout.then_price_id,
+    then_amount: checkout.then_amount,
+    then_interval: checkout.then_interval,
+    then_interval_count: checkout.then_interval_count,
+  };
+}
+
+/**
  * The host's record for a subscription the provider just reported, from the checkout the host
  * opened for it. Returns why not when no checkout of this host's explains it or it is not what
  * was agreed (staff are told).
@@ -564,6 +607,10 @@ async function createFromCheckout(
     amount: checkout.amount,
     currency: checkout.currency,
     interval: checkout.interval,
+    interval_count: checkout.interval_count,
+    price_id: checkout.price_id,
+    committed_until: checkout.committed_until,
+    ...moveFrom(checkout, read, ctx.now),
     tax_code: checkout.tax_code,
     state: "incomplete",
     provider: event.provider,
@@ -591,8 +638,8 @@ async function createFromCheckout(
       ctx,
       "A subscription does not match what was agreed",
       `The ${event.provider} subscription ${read.ref} says ${formatMoney(read.amount, read.currency)} ` +
-        `every ${read.interval ?? "period"}; the checkout for ${checkout.id} was ` +
-        `${formatMoney(checkout.amount, checkout.currency)} every ${checkout.interval}. No ` +
+        `every ${everyWords(read.interval, read.intervalCount)}; the checkout for ${checkout.id} was ` +
+        `${formatMoney(checkout.amount, checkout.currency)} every ${everyWords(checkout.interval, checkout.interval_count)}. No ` +
         "subscription was made here; a period paid on it is recorded as an order, flagged. Check " +
         "it with the provider.",
       null,
@@ -779,6 +826,7 @@ function postSubscriptionMove(
       amount: row.amount,
       currency: row.currency,
       interval: row.interval,
+      intervalCount: row.interval_count,
     },
     links: [{ object: "person", id: row.payer_person_id }],
   });

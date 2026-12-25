@@ -3,15 +3,18 @@
 // first delivery did not, and tell staff of subscriptions with no event: stage 32a).
 import {
   applyPendingPaymentEvents,
+  confirmCreditOrders,
   invoke,
   jobsEventSink,
-  orderExpiryDue,
+  ordersWorkDue,
   type PaymentEventDeps,
   parseFloor,
   runCoolOffSweep,
+  runPlanPriceSweep,
   runRefundsDue,
   runUnsettledGuests,
   SYSTEM_USER,
+  sendGiftCards,
   sweepSubscriptions,
 } from "@composable-os/core";
 import { jobScopeOf } from "@composable-os/db/job-scopes";
@@ -33,12 +36,20 @@ export function paymentEventDeps(env: Env, clock?: () => Date): PaymentEventDeps
 /** The minute of each hour the subscription sweep's unindexed reads run in (an hour's first tick). */
 export const SUBSCRIPTION_SWEEP_MINUTE = 0;
 
+/**
+ * Plan prices are looked at every 5 minutes, in the minutes ending in 2 and 7: a move is asked for
+ * days ahead, and what a plan paid upfront gave stops by its own `until`, so neither waits on this.
+ */
+const PLAN_PRICE_SWEEP_EVERY = 5;
+const PLAN_PRICE_SWEEP_MINUTE = 2;
+
 /** The minute cron's orders step. With nothing due it is indexed reads that return nothing, and no write. */
 export async function runOrdersTick(env: Env, at: Date) {
   const deps = paymentEventDeps(env, () => at);
   const events = await applyPendingPaymentEvents(deps);
-  // Through the pipeline only when an order is due: a quiet minute writes no audit row.
-  const expired = (await orderExpiryDue(deps.crm.query, at.toISOString()))
+  // Through the pipeline only when there is work: a quiet minute is one read and no audit row.
+  const due = await ordersWorkDue(deps.crm.query, at.toISOString());
+  const expired = due.expire
     ? await invoke(
         "order.expireDue",
         {},
@@ -53,6 +64,31 @@ export async function runOrdersTick(env: Env, at: Date) {
         },
       )
     : { expired: [] };
+  // Credit and gift cards (stage 155): what ran out, gift cards to send, and the confirmation of
+  // an order credit paid in full, which no payment event sends.
+  if (due.sweep) {
+    await invoke(
+      "credit.sweep",
+      {},
+      {
+        actor: "automation",
+        user: SYSTEM_USER,
+        origin: { surface: "system", automationId: "system.credit" },
+        db: deps.crm,
+        clock: () => at,
+        ...(deps.events ? { events: deps.events } : {}),
+        ...(deps.floor ? { floor: deps.floor } : {}),
+      },
+    );
+  }
+  const giftCards = due.cards
+    ? await sendGiftCards({
+        db: deps.crm.query,
+        integrations: deps.integrations,
+        clock: () => at,
+      })
+    : null;
+  if (due.confirm) await confirmCreditOrders(deps);
   // Subscriptions with no event (stage 32a): past due too long every minute (an indexed read);
   // events not arriving, and offers whose plan has gone, once an hour: no index holds their
   // reads, so each reads the whole table (docs/cloudflare-costs.md). Each looks at a one-day
@@ -76,6 +112,16 @@ export async function runOrdersTick(env: Env, at: Date) {
     events: deps.events,
     clock: () => at,
   });
+  // Prices that move by themselves, and plans paid upfront whose time is over (ADRs 2111, 2113).
+  const planPrices =
+    at.getUTCMinutes() % PLAN_PRICE_SWEEP_EVERY === PLAN_PRICE_SWEEP_MINUTE
+      ? await runPlanPriceSweep(deps.crm, {
+          integrations: deps.integrations,
+          floor: deps.floor,
+          events: deps.events,
+          clock: () => at,
+        })
+      : { asked: 0, ended: 0 };
   // Paid guest drop-ins nobody said whose by the time booking closed: one call each (ADR 0560).
   const unsettled = await runUnsettledGuests(deps.crm, {
     floor: deps.floor,
@@ -85,9 +131,11 @@ export async function runOrdersTick(env: Env, at: Date) {
   return {
     events,
     expired: expired.expired.length,
+    giftCards: giftCards?.sent ?? 0,
     subscriptions,
     refunds,
     coolingOff,
+    planPrices,
     unsettled,
   };
 }

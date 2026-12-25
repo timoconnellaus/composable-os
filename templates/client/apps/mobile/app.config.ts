@@ -83,6 +83,12 @@ export default ({ config }: ConfigContext): ExpoConfig => {
             supportsTablet: false,
             // The app uses only the platform's own encryption (HTTPS): no export paperwork.
             config: { usesNonExemptEncryption: false },
+            // iOS 16 asks before the app opens the "new event" page (src/calendar.ts); the store
+            // wants these words whichever iOS a phone runs.
+            infoPlist: {
+              NSCalendarsUsageDescription:
+                "To put a booking in your calendar when you press Add to phone calendar.",
+            },
           },
           android: {
             package: store.ids.android,

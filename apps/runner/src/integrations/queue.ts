@@ -49,7 +49,7 @@ export type QueueCaller =
       // `accounting`: the sync's reads and entries on the connected books (`callAsHost`, ADR
       // 0881), the only queue a connection whose gatekeeper implements accounting opens.
       // `invoices`: a quote's or an invoice's email (`callAsHost`, ADR 1630), the only queue
-      // that may attach the document.
+      // that may attach the document. `gift-cards`: a gift card's email (`callAsHost`, ADR 2152).
       purpose:
         | "sync"
         | "webhook"
@@ -58,7 +58,8 @@ export type QueueCaller =
         | "probe"
         | "agreements"
         | "accounting"
-        | "invoices";
+        | "invoices"
+        | "gift-cards";
       user: ActingUser;
     }
   | {
@@ -533,14 +534,17 @@ export class HostQueue {
                       ? // A quote's or an invoice's email is host code's words from the document:
                         // no AI wrote it, so the outbound check never reads it (ADR 1630).
                         { surface: "system" as const, automationId: "system.invoices" }
-                      : this.#caller.purpose === "accounting"
-                        ? // The sync's entries are composed by host code from host records: no AI
-                          // wrote them, so the outbound check never reads them (ADR 0881).
-                          { surface: "system" as const, automationId: "system.accounting" }
-                        : {
-                            surface: "automation" as const,
-                            automationId: `${this.#caller.purpose}:${host.connectionId}`,
-                          },
+                      : this.#caller.purpose === "gift-cards"
+                        ? // It holds the card's code, which no model may read (ADR 2152).
+                          { surface: "system" as const, automationId: "system.gift-cards" }
+                        : this.#caller.purpose === "accounting"
+                          ? // The sync's entries are composed by host code from host records: no AI
+                            // wrote them, so the outbound check never reads them (ADR 0881).
+                            { surface: "system" as const, automationId: "system.accounting" }
+                          : {
+                              surface: "automation" as const,
+                              automationId: `${this.#caller.purpose}:${host.connectionId}`,
+                            },
             };
     const submission: OutboundSubmission = {
       connectionId: host.connectionId,
@@ -564,8 +568,13 @@ export class HostQueue {
       (this.#caller.purpose === "orders" ||
         this.#caller.purpose === "agreements" ||
         this.#caller.purpose === "invoices" ||
+        this.#caller.purpose === "gift-cards" ||
         this.#caller.purpose === "accounting")
         ? { hostMessage: true }
+        : {}),
+      // A gift card's email holds its code: it goes or is refused, never held (ADR 2152).
+      ...(this.#caller.kind === "system" && this.#caller.purpose === "gift-cards"
+        ? { neverHeld: true }
         : {}),
 
       // Routine mail (ADR 0590): the host's decision, which the gate applies only with the
@@ -619,19 +628,22 @@ export class HostQueue {
         const outcome = parseApplyOutcome(error instanceof Error ? error.message : String(error));
         // An agreement's copy: the provider's words may name the recipient, and an admin's MCP
         // client reads the audit, so its row keeps the outcome only (ADR 0645).
-        const agreements = this.#caller.kind === "system" && this.#caller.purpose === "agreements";
+        // The same for a gift card's email.
+        const quiet =
+          this.#caller.kind === "system" &&
+          (this.#caller.purpose === "agreements" || this.#caller.purpose === "gift-cards");
         this.failed.push({
           action,
           actionKind: description.actionKind?.tag ?? null,
           title: description.title,
-          ...(agreements ? { ...outcome, message: `Not sent (${outcome.outcome})` } : outcome),
+          ...(quiet ? { ...outcome, message: `Not sent (${outcome.outcome})` } : outcome),
         });
         await auditOutboundApplied(
           db,
           submission,
           {
             ok: false,
-            message: agreements
+            message: quiet
               ? `Not sent (${outcome.outcome})`
               : // The books' gatekeeper's words, cut as the outbox keeps them (ADR 0882).
                 (error instanceof Error ? error.message : String(error)).slice(

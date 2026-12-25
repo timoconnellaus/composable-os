@@ -6,7 +6,9 @@ import {
   BotIcon,
   Building2Icon,
   CheckSquareIcon,
+  ClockIcon,
   CopyIcon,
+  DoorOpenIcon,
   HomeIcon,
   InboxIcon,
   LayoutDashboardIcon,
@@ -60,6 +62,8 @@ export interface NavItem {
     | "/settings/integrations"
     | "/settings/ai"
     | "/settings/duplicates"
+    | "/settings/opening-hours"
+    | "/settings/getting-in"
     | "/settings/orders"
     | "/settings/inbox"
     | "/status";
@@ -224,6 +228,18 @@ export const SETTINGS_NAV: NavItem[] = [
     icon: CopyIcon,
     keywords: ["merge", "dedupe", "scan", "phone", "settings"],
     adminOnly: true,
+  },
+  {
+    to: "/settings/opening-hours",
+    label: "Opening hours",
+    icon: ClockIcon,
+    keywords: ["staffed", "public holidays", "special days", "closed", "rooms", "settings"],
+  },
+  {
+    to: "/settings/getting-in",
+    label: "Getting in",
+    icon: DoorOpenIcon,
+    keywords: ["door", "door code", "access", "after hours", "check in", "off-peak", "settings"],
   },
   {
     to: "/settings/orders",

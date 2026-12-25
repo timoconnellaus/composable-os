@@ -287,6 +287,7 @@ function read(id: string, overrides: Partial<ProviderSubscription> = {}): Provid
     amount: 3000,
     currency: CURRENCY,
     interval: "month",
+    intervalCount: 1,
     cancelAtPeriodEnd: false,
     cancelAt: null,
     trialEnd: null,

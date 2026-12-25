@@ -2326,3 +2326,8 @@ they were not on `main`), each with a test that fails without the fix
 
 Not changed: the staff origin's bundle holds the desk's two route components (one admin build);
 on the staff origin their calls are not found, and the server answers the paths as not found.
+
+## Amended 2026-12-25: decision 20 (stage 144, [ADR 2040](../adr/2040-a-date-of-birth-and-who-is-a-child.md))
+The host may now hold a date of birth. Where it does, the date decides who is a minor, against the
+age the business sets (18, or 16), and a linked child stops being one on the day with nothing to
+clear. Staff's mark still makes anyone a minor.

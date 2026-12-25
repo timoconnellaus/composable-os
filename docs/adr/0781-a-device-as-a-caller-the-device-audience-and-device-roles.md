@@ -122,3 +122,9 @@ may choose what it shows for itself, within one rule:
 - **Its read tool is still called only with the arguments of what it is showing,** whoever chose
   it: the check above does not change.
 
+## Note, 2026-12-25: a device role of the host's own (stage 169, ADR 2293)
+
+`host.checkin` is a device role no pack declares. It reaches `device.heartbeat` and `visit.arrive`,
+holds no permission and has no screen of a pack. Bookings' `bookings.checkin` role and its two tools,
+planned in stage 51, are not built: checking in is the host's
+([ADR 2293](2293-the-check-in-tablet-is-the-hosts.md)).

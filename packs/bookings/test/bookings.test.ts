@@ -31,6 +31,16 @@ const CLASS = {
   available: 9,
 };
 
+/** What the host says of a class for whoever books: open, and past no limit. */
+const openEntry = (id: string, more: Record<string, unknown> = {}) => ({
+  id,
+  opensAt: "2020-01-01T00:00:00.000Z",
+  closesAt: "2099-01-01T00:00:00.000Z",
+  opens: { holds: false, days: 7, holderDays: 7 },
+  limits: [],
+  ...more,
+});
+
 const refusal = (rule: string, extra: Record<string, unknown> = {}) => {
   throw new ExtensionToolError("invalid_input", `Refused: ${rule}`, { rule, ...extra });
 };
@@ -48,6 +58,7 @@ function host(operations: Record<string, (input: Record<string, unknown>) => unk
       person: [{ id: "per_ann", displayName: "Ann" }],
     },
     operations: {
+      "openingHours.day.get": () => ({ day: null }),
       "public.list": (input) => {
         const rows: Record<string, Record<string, unknown>[]> = {
           "bookings.class": [CLASS],
@@ -74,6 +85,10 @@ function host(operations: Record<string, (input: Record<string, unknown>) => unk
         waitlist: { waiting: 0, closesAt: "2026-12-02T05:00:00.000Z" },
         requests: { cancel: "2026-12-02T03:00:00.000Z" },
       }),
+      "capacity.entry": (input) => ({
+        entries: (input.ids as string[]).map((id) => openEntry(id)),
+      }),
+      "capacity.clashes": () => ({ clashes: [] }),
       "person.get": (input) =>
         input.id === "per_ann" ? { id: "per_ann", displayName: "Ann" } : null,
       // A list's health notes (stage 44): the host's yes or no per Person, nothing of the form.
@@ -82,6 +97,14 @@ function host(operations: Record<string, (input: Record<string, unknown>) => unk
         expect(input).toEqual({ records: "bookings.booking", value: "cls_1" });
         return { notes: [{ personId: "per_ann", healthNote: true }] };
       },
+      // Whether each may book, as the host says (stage 146); nobody is on hold.
+      "person.may": (input) => ({
+        items: (input as { personIds: string[] }).personIds.map((personId) => ({
+          personId,
+          book: true,
+          comeIn: true,
+        })),
+      }),
       // The member and the child staff linked to them (ADR 0540), as the host says.
       "me.family": () => ({
         self: { personId: "per_me", name: "Mo" },
@@ -119,6 +142,9 @@ describe("bookings pack (test host)", () => {
       "booking",
       // Stage 49 step 5 (ADR 0764): one-to-one sessions (test/appointments.test.ts).
       "service",
+      // Stage 152 (ADR 2120): a service's other lengths, and what one of the staff costs on top.
+      "servicelength",
+      "serviceextra",
       "appointment",
     ]);
     // The class type's own rules; empty means the organisation's setting.
@@ -128,12 +154,17 @@ describe("bookings pack (test host)", () => {
       "stream",
       "colour",
       "opensDays",
+      "opensMinute",
       "closesMinutes",
       "lateMinutes",
       "promotionMinutes",
       "reminderMinutes",
       "dropInPrice",
       "staffOnly",
+      // Who it is for (stage 144, ADR 2041).
+      "agesFrom",
+      "agesTo",
+      "agesIn",
       // Pay only (stage 45 step 6, ADR 0627): set-up and pack-down minutes for the coach.
       "rosterBeforeMinutes",
       "rosterAfterMinutes",
@@ -155,7 +186,7 @@ describe("bookings pack (test host)", () => {
       cancel: "cancelled",
       ended: { field: "state", in: ["ended"] },
       closures: { object: "closure", from: "fromDate", until: "untilDate" },
-      horizonDays: 57,
+      horizonDays: 58,
       horizonAtLeast: { object: "classtype", field: "opensDays" },
     });
   });
@@ -177,12 +208,23 @@ describe("bookings pack (test host)", () => {
     expect(states?.create?.window).toEqual({
       from: {
         at: "class.startsAt",
-        daysBefore: { field: "class.classType.opensDays", setting: "opensDays" },
+        daysBefore: {
+          field: "class.classType.opensDays",
+          setting: "opensDays",
+          held: "opensDays",
+          unheld: "payPerClassOpensDays",
+        },
+        atMinute: { field: "class.classType.opensMinute", setting: "opensMinute" },
         zone: "class.timezone",
       },
       until: {
         at: "class.startsAt",
-        minutesBefore: { field: "class.classType.closesMinutes", setting: "closesMinutes" },
+        minutesBefore: {
+          field: "class.classType.closesMinutes",
+          setting: "closesMinutes",
+          held: "closesMinutes",
+          unheld: "payPerClassClosesMinutes",
+        },
       },
     });
     expect(states?.create?.staffOnly).toEqual("class.classType.staffOnly");
@@ -258,6 +300,8 @@ describe("bookings pack (test host)", () => {
       "public.list",
       "public.get",
       "capacity.get",
+      "capacity.entry",
+      "capacity.clashes",
       "duplicate.check",
       "waitlist.position",
       "me.family",
@@ -269,10 +313,19 @@ describe("bookings pack (test host)", () => {
       "notification.send",
       // A class list's "health note" mark (stage 44, decision 18).
       "agreement.listHealthNotes",
+      // Its "On hold" mark (stage 146).
+      "person.may",
       "staffing.free",
       "staffing.week",
+      // One to ones (stage 152): what would pay, and who gives one, on its set-up screen.
+      "allowance.options",
+      "staffing.qualify",
+      "staffing.qualifications",
+      "staffing.hours.list",
       // A wall screen's classes, from the booking system's timetable file (stage 83 step 5).
       "outside.classes",
+      // A special day (stage 145).
+      "openingHours.day.get",
     ]);
     const rules = m.objects.classtype?.fields ?? {};
     for (const name of [
@@ -307,6 +360,14 @@ describe("bookings pack (test host)", () => {
       ["leaveWaitlist", ["customer"], "write"],
       ["mine", ["customer"], "read"],
       ["family", ["customer"], "read"],
+      // One to ones a member books (stage 152).
+      ["oneToOnes", ["customer", "public"], "read"],
+      ["oneToOneTimes", ["customer", "public"], "read"],
+      ["oneToOneCheck", ["customer"], "read"],
+      ["bookOneToOne", ["customer"], "write"],
+      ["myOneToOnes", ["customer"], "read"],
+      ["cancelOneToOne", ["customer"], "write"],
+      ["moveOneToOne", ["customer"], "write"],
       // A paired screen reads today's classes from the timetable file: times, names, coaches.
       ["screenClasses", ["device"], "read"],
     ]);
@@ -543,6 +604,7 @@ describe("bookings pack (test host)", () => {
         title: "Strength",
         classType: "ct_1",
         stream: null,
+        ages: null,
         startsAt: CLASS.startsAt,
         endsAt: CLASS.endsAt,
         timeZone: "Australia/Sydney",
@@ -552,6 +614,7 @@ describe("bookings pack (test host)", () => {
         places: { status: "available", available: 9, places: 14 },
         waitlist: { waiting: 0, closesAt: "2026-12-02T05:00:00.000Z" },
         cancelBy: "2026-12-02T03:00:00.000Z",
+        opensAt: "2020-01-01T00:00:00.000Z",
       },
     ]);
     const asked = h.calls.find((c) => c.operation === "public.list");
@@ -599,7 +662,8 @@ describe("bookings pack (test host)", () => {
       ["state_window_not_open", { opensAt: "2026-11-24T19:00:00.000Z" }, "not_open"],
       ["state_window_closed", {}, "closed"],
       ["state_staff_only", {}, "staff_only"],
-      ["allowance", { reason: "no_uses_left" }, "no_use"],
+      ["allowance", { reason: "no_uses_left", uses: 3, period: "week:2026-11-30" }, "used_up"],
+      ["allowance", { reason: "ended" }, "no_use"],
       ["capacity", {}, "full"],
     ];
     for (const [rule, extra, reason] of cases) {
@@ -1055,6 +1119,7 @@ describe("bookings pack (test host)", () => {
         promotedAt: null,
         cancelBy: "2098-12-31T23:00:00.000Z",
         healthNote: true,
+        onHold: false,
         passedOver: null,
       },
     ]);
@@ -1133,7 +1198,7 @@ describe("bookings pack (test host)", () => {
     const booking = m.objects.booking?.states;
     const moves = booking?.moves ?? [];
     expect(moves.find((x) => x.from === "booked" && x.to === "attended")).toMatchObject({
-      by: ["staff"],
+      by: ["staff", "host"],
       window: { from: { at: "class.startsAt", minutesBefore: 60 } },
       bindsStaff: true,
     });
@@ -1293,6 +1358,7 @@ describe("bookings pack (test host)", () => {
         markedBy: null,
         promotedAt: null,
         healthNote: true,
+        onHold: false,
       },
     ]);
     // A list the host gives no mark for (the assistant reading it): no mark, the list as before.
@@ -1306,6 +1372,28 @@ describe("bookings pack (test host)", () => {
       { caller: STAFF },
     );
     expect(unmarked.bookings[0]?.healthNote).toBeNull();
+  });
+
+  it("both lists say who is on hold and nothing of why, and make no mark for a caller not told", async () => {
+    const lists = (may: () => unknown) => {
+      const h = host({ "person.may": may });
+      const read = (tool: string) =>
+        h.runTool<{ bookings: { onHold: boolean | null }[] }>(
+          tool,
+          { classId: "cls_1" },
+          { caller: STAFF },
+        );
+      return Promise.all(["roster", "classList"].map(read));
+    };
+    const held = await lists(() => ({
+      items: [{ personId: "per_ann", book: false, comeIn: true, words: "Never shown here" }],
+    }));
+    expect(held.map((l) => l.bookings[0]?.onHold)).toEqual([true, true]);
+    expect(JSON.stringify(held)).not.toContain("Never shown here");
+    const untold = await lists(() => {
+      throw new ExtensionToolError("forbidden", "Only staff");
+    });
+    expect(untold.map((l) => l.bookings[0]?.onHold)).toEqual([null, null]);
   });
 
   it("move makes the new booking naming the old one, so the host moves both in one batch", async () => {
@@ -1426,6 +1514,12 @@ describe("bookings pack (test host)", () => {
         at: "class.startsAt",
         until: "class.endsAt",
         zone: "class.timezone",
+        only: "changes",
+      },
+      "bookings.appointment": {
+        at: "startsAt",
+        until: "endsAt",
+        zone: "timezone",
         only: "changes",
       },
     });

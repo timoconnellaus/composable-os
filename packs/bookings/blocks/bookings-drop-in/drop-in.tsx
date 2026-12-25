@@ -12,10 +12,14 @@
 // only until that call. A minor whose purchase needs the payer's agreement is told a parent or
 // guardian buys it.
 import {
+  type AgeRefusal,
   type AgreeInput,
   type AgreementsHooks,
+  ageRefusal,
   agreementRefusal,
+  asksBirthDate,
   forgetAfter,
+  type PayingOrder,
   purchaseErrorWords,
   type RefusedDocument,
   withAgreements,
@@ -24,6 +28,7 @@ import type { BookingsHooks, TimetableClass } from "@composable-os/pack-bookings
 import {
   classTime,
   formatAmount,
+  opensLabel,
   placesLabel,
   refusalMessage,
 } from "@composable-os/pack-bookings/client";
@@ -34,11 +39,15 @@ import { Field, FieldError, FieldLabel, Form } from "../ui-field/field.tsx";
 import { useForgetOnLeave } from "../ui-hooks/use-forget-on-leave.ts";
 import { Input } from "../ui-input/input.tsx";
 import { GuestAgreementStep, MemberAgreementStep } from "../web-agree/agreement-step.tsx";
+import { BirthDateStep } from "../web-birth-date/birth-date-step.tsx";
+import { type PayHooks, PayOrder } from "../web-pay/pay.tsx";
 
 /** The agreements hooks the inline step uses: a member's (due, accept) and a visitor's (words). */
 export type DropInAgreements = Pick<AgreementsHooks, "useDue" | "useAccept" | "useGuestVersions">;
 
-type Hooks = Pick<BookingsHooks, "useTimetable" | "useBuy">;
+/** `useGiveBirthDate` is a signed-in member's: a visitor signs in for a class with ages. */
+type Hooks = Pick<BookingsHooks, "useTimetable" | "useBuy"> &
+  Partial<Pick<BookingsHooks, "useGiveBirthDate">>;
 
 /** What the buyer is shown before they leave for the provider's page. */
 export interface StartedDropIn {
@@ -57,6 +66,7 @@ export interface StartedDropIn {
 export function DropIn({
   bookings,
   agreements,
+  credit,
   signedIn,
   returnUrl,
   onStarted,
@@ -65,6 +75,11 @@ export function DropIn({
 }: {
   bookings: Hooks;
   agreements?: DropInAgreements;
+  /**
+   * For credit and gift cards, used before the card (`createCreditHooks`). Left out, the payment
+   * page opens straight away.
+   */
+  credit?: PayHooks | undefined;
   signedIn: boolean;
   returnUrl: string;
   onStarted?: (started: StartedDropIn) => void;
@@ -83,6 +98,7 @@ export function DropIn({
         klass={chosen}
         bookings={bookings}
         agreements={agreements}
+        credit={credit}
         signedIn={signedIn}
         returnUrl={returnUrl}
         onStarted={onStarted}
@@ -105,14 +121,23 @@ export function DropIn({
               <strong>{klass.title ?? "Class"}</strong>
               <span>{classTime(klass)}</span>
               <span className="text-muted-foreground text-sm">
-                {[klass.staffMember?.name, klass.room?.name, placesLabel(klass.places)]
+                {[
+                  opensLabel(klass),
+                  klass.ages,
+                  klass.staffMember?.name,
+                  klass.room?.name,
+                  placesLabel(klass.places),
+                ]
                   .filter(Boolean)
                   .join(" · ")}
               </span>
             </div>
-            <Button variant="outline" onClick={() => setChosen(klass)}>
-              Pay for {klass.title ?? "this class"}
-            </Button>
+            {/* Nothing to pay for until it opens. */}
+            {opensLabel(klass) ? null : (
+              <Button variant="outline" className="max-md:h-11" onClick={() => setChosen(klass)}>
+                Pay for {klass.title ?? "this class"}
+              </Button>
+            )}
           </li>
         ))}
       </ul>
@@ -124,14 +149,16 @@ function PayForm({
   klass,
   bookings,
   agreements,
+  credit,
   signedIn,
   returnUrl,
   onStarted,
   onBack,
 }: {
   klass: TimetableClass;
-  bookings: Pick<BookingsHooks, "useBuy">;
+  bookings: Omit<Hooks, "useTimetable">;
   agreements: DropInAgreements | undefined;
+  credit: PayHooks | undefined;
   signedIn: boolean;
   returnUrl: string;
   onStarted: ((started: StartedDropIn) => void) | undefined;
@@ -146,11 +173,15 @@ function PayForm({
   // What the host said must be agreed to first, and a minor's "a parent or guardian buys it".
   const [due, setDue] = useState<RefusedDocument[] | null>(null);
   const [minor, setMinor] = useState<string | null>(null);
+  // A class for some ages, and no date of birth held: asked for here, once (stage 144).
+  const [needs, setNeeds] = useState<(AgeRefusal & { personId: string }) | null>(null);
   // A visitor's agreements for this attempt: in this component's state only (never the app's
   // cache), kept if the payment cannot start so nothing is typed twice, forgotten once it starts,
   // when they go back, and when they leave the page.
   const [agreed, setAgreed] = useState<AgreeInput[] | null>(null);
   const [busy, setBusy] = useState(false);
+  // The order started, when credit or a gift card may pay some of it first.
+  const [paying, setPaying] = useState<PayingOrder | null>(null);
   useForgetOnLeave(() => setAgreed(null));
   const name = klass.title ?? "Class";
 
@@ -184,13 +215,22 @@ function PayForm({
         return;
       }
       const held = outcome.value;
+      const age = ageRefusal(held);
+      if (bookings.useGiveBirthDate && asksBirthDate(age)) {
+        setNeeds(age);
+        return;
+      }
       if (held.result === "refused") {
-        setMessage(refusalMessage(held, klass.timeZone));
+        setMessage(refusalMessage(held));
         return;
       }
       // Recorded with the order: nothing of it is kept here any more.
       setAgreed(null);
       onStarted?.({ orderId: held.orderId, bookingId: held.bookingId, token: held.token });
+      if (credit) {
+        setPaying({ id: held.orderId, token: held.token });
+        return;
+      }
       setMessage(`Your place is held. ${formatAmount(held.total, held.currency)} to pay.`);
       const page = await forgetAfter(buy.checkout, {
         id: held.orderId,
@@ -212,6 +252,16 @@ function PayForm({
     await pay();
   }
 
+  if (paying && credit) {
+    return (
+      <PayOrder
+        credit={credit}
+        order={paying}
+        returnUrl={returnUrl}
+        onBack={() => setPaying(null)}
+      />
+    );
+  }
   if (minor) {
     return (
       <section className="grid gap-3" aria-label={`Pay for ${name}`}>
@@ -220,6 +270,20 @@ function PayForm({
           Back
         </Button>
       </section>
+    );
+  }
+  if (needs && bookings.useGiveBirthDate) {
+    return (
+      <BirthDateStep
+        hooks={{ useGiveBirthDate: bookings.useGiveBirthDate }}
+        asked={needs}
+        continueLabel="Continue to payment"
+        onCancel={() => setNeeds(null)}
+        onGiven={() => {
+          setNeeds(null);
+          void pay();
+        }}
+      />
     );
   }
   if (due && agreements) {

@@ -31,7 +31,7 @@ From a tool called by the public or a customer: one record the public may read, 
 | `object` | string | yes |   |   |
 | `id` | string | yes |   |   |
 | `values` | map of any | yes |   |   |
-| `currency` | string or null |   |   | For an object that is for sale: the currency every price of it is in (the deployment's one currency), or null until one is set. Absent for any other object. |
+| `currency` | string or null |   |   | For an object that is for sale or shows a price: the currency every price of it is in (the deployment's one currency), or null until one is set. Absent for any other object. |
 
 ## public.list
 
@@ -65,4 +65,4 @@ From a tool called by the public or a customer: a page of the records of an obje
 | `items[].id` | string | yes |   |   |
 | `items[].values` | map of any | yes |   |   |
 | `nextCursor` | string or null | yes |   |   |
-| `currency` | string or null |   |   | For an object that is for sale: the currency every price of it is in (the deployment's one currency), or null until one is set. Absent for any other object. |
+| `currency` | string or null |   |   | For an object that is for sale or shows a price: the currency every price of it is in (the deployment's one currency), or null until one is set. Absent for any other object. |

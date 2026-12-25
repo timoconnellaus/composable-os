@@ -249,3 +249,7 @@ still the host's.
 **Amended 2026-12-25 (stage 147, [ADR 2071](2071-a-screen-on-another-packs-record.md)):** a record
 screen may be on an object of a pack it names in `uses`, and a screen's own page links to the other
 screens on the same record.
+
+**Amended 2026-12-25 (stage 153, ADR 2132):** a screen may be its pack's own settings page
+(`onSettings`), drawn in the pack's part of Settings in place of the host's form; and a record
+screen may name the fields it shows (`record.covers`), which Details then leaves out.

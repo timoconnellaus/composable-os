@@ -3,7 +3,7 @@ import { sameEmailPeople } from "../customers/accounts.ts";
 import { mailboxKey } from "../customers/limits.ts";
 import { getObject } from "../fields/index.ts";
 import { linkAnswerOf } from "../intake/links.ts";
-import { hasLiveGuardian } from "../visibility/guardians.ts";
+import { guardianAnswersFor } from "../visibility/guardians.ts";
 import { opensToGuardians } from "../visibility/index.ts";
 import { type Db, type Records, text, type Values } from "./records.ts";
 
@@ -128,7 +128,7 @@ export async function receiptRecipientsOf(
     const answer = await linkAnswerOf(db, text(record.id) ?? "");
     const by = answer?.used_by ?? null;
     if (!by) return { ...nobody, personId };
-    if (by === personId && (await hasLiveGuardian(db, personId))) return { ...nobody, personId };
+    if (by === personId && (await guardianAnswersFor(db, personId))) return { ...nobody, personId };
     if (answer?.used_with === "account") {
       const customer = await db
         .selectFrom("core_customer")

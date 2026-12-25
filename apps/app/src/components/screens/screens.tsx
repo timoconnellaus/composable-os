@@ -156,11 +156,12 @@ const ADDRESSES = { rules: ADDRESS_RULES, lookup: addressLookup };
 /**
  * Core's own staff screens (`pack: "core"`, `CORE_SCREENS` in screens.mine): the admin's own
  * components, each a chunk of its own, given nothing from the shell. Stage 44 step 6: Sign at
- * the desk.
+ * the desk. Stage 169: Who's in now.
  */
 const CORE_SCREENS: Readonly<Record<string, () => Promise<ComponentType>>> = {
   desk: () =>
     import("#/components/agreements/sign-at-desk").then((m) => m.SignAtDeskScreen as ComponentType),
+  door: () => import("#/components/door/whos-in").then((m) => m.WhosInScreen as ComponentType),
 };
 
 /** Whether the build holds this screen (a screen the host lists that this build lacks: none). */
@@ -178,6 +179,8 @@ export const drawsOwnHeader = (pack: string, key: string) =>
 const CORE_SCREEN_WIDTHS: Readonly<Record<string, PageWidth>> = {
   // Sign at the desk: a form.
   desk: "narrow",
+  // Who's in now: a search and a list.
+  door: "narrow",
 };
 
 /**
@@ -409,6 +412,9 @@ function PackScreenView({
   // records it has open (`?record=`, the builder's program), as `recordId`.
   if (recordId) props[screen.record?.as ?? "recordId"] = recordId;
   props.viewer = reader;
+  // A fixed-role account reads a person's basics only (stage 79 step 12): a screen does not ask
+  // for more about them, such as their ages, which the host would refuse.
+  props.basicsOnly = Boolean(context.packRole);
   props.links = links;
   // Every screen is given the texts hooks (stage 98, ADR 1320), for the conversation block a
   // pack places: the host decides each call, whatever the screen.
@@ -449,6 +455,23 @@ export function useEditingScreen(
   if (tab) return { label: tab.label, tab: `s:${tab.pack}.${tab.key}` };
   const page = built.find((s) => s.place && !s.record && s.writes.includes(object));
   return page ? { label: page.label, route: page.route } : null;
+}
+
+/**
+ * The fields of `object` that a record screen the signed-in person is given shows on its page
+ * (`record.covers`, ADR 2132): the page's Details leaves them out.
+ */
+export function useCoveredFields(object: string): ReadonlySet<string> {
+  const screens = useMyScreens().data?.screens;
+  return useMemo(
+    () =>
+      new Set(
+        (screens ?? [])
+          .filter((s) => s.record?.object === object && isBuiltScreen(s.pack, s.key))
+          .flatMap((s) => s.record?.covers ?? []),
+      ),
+    [screens, object],
+  );
 }
 
 /**

@@ -99,6 +99,7 @@ export function sessions(current: "browser" | "device"): Out<"me.sessions.list">
 export const portal: AccountPortal = {
   paysSubscription: true,
   sections: [
+    { key: "calendar", pack: null, label: "Calendar", order: 0, web: null, native: null },
     {
       key: "memberships.memberships",
       pack: "memberships",
@@ -108,10 +109,19 @@ export const portal: AccountPortal = {
       native: { block: "memberships-native-mine", export: "MyMembershipsScreen" },
     },
     { key: "orders", pack: null, label: "Orders", order: 60, web: null, native: null },
+    { key: "credit", pack: null, label: "Gym credit", order: 65, web: null, native: null },
     { key: "agreements", pack: null, label: "Agreements", order: 70, web: null, native: null },
     { key: "family", pack: null, label: "Family", order: 80, web: null, native: null },
     { key: "payment", pack: null, label: "Payment method", order: 85, web: null, native: null },
     { key: "details", pack: null, label: "Your details", order: 90, web: null, native: null },
+    {
+      key: "calendarLink",
+      pack: null,
+      label: "Keep my phone calendar up to date",
+      order: 91,
+      web: null,
+      native: null,
+    },
     {
       key: "contact",
       pack: null,
@@ -325,6 +335,7 @@ const subscription = (
   amount: 6500,
   currency: "GBP",
   interval: "month",
+  intervalCount: 1,
   trialEnd: null,
   currentPeriodEnd: "2026-03-28T00:00:00.000Z",
   cancelAtPeriodEnd: false,
@@ -565,14 +576,30 @@ export const memberships: {
   },
   plans: {
     currency: "GBP",
+    for: { personId: "p_10", name: "Rachel Moore", self: true, age: null },
     plans: [
       {
         id: "pln_offpeak",
         title: "Off-peak",
         summary: "Weekdays before 4pm",
         description: null,
-        price: 45,
+        group: null,
+        covers: ["classes"],
+        showAs: "weeks",
+        prices: [
+          {
+            id: "pri_offpeak",
+            amount: 45,
+            unit: "month",
+            count: 1,
+            lengthUnit: "none",
+            length: null,
+            next: null,
+          },
+        ],
         uses: null,
+        ages: null,
+        fits: true,
         per: null,
         trialDays: 7,
         classTypes: [],
@@ -585,8 +612,23 @@ export const memberships: {
         title: "Unlimited membership",
         summary: "Every class, every day",
         description: null,
-        price: 65,
+        group: null,
+        covers: ["classes"],
+        showAs: "weeks",
+        prices: [
+          {
+            id: "pri_unlimited",
+            amount: 65,
+            unit: "month",
+            count: 1,
+            lengthUnit: "none",
+            length: null,
+            next: null,
+          },
+        ],
         uses: null,
+        ages: null,
+        fits: true,
         per: null,
         trialDays: 7,
         classTypes: [],
@@ -596,7 +638,10 @@ export const memberships: {
       },
     ],
   },
-  subscriptions: { items: [unlimited], nextCursor: null },
+  subscriptions: {
+    items: [{ ...unlimited, priceId: null, committedUntil: null, movesAt: null, movesTo: null }],
+    nextCursor: null,
+  },
   coolingOff: {
     items: [
       {
@@ -677,6 +722,7 @@ export const deletePreview: DeletePreview = {
       amount: 6500,
       currency: "GBP",
       interval: "month",
+      intervalCount: 1,
       endsAt: "2026-03-28T00:00:00.000Z",
       ending: "period_end",
     },

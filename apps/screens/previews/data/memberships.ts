@@ -13,14 +13,30 @@ const anyDay = { classTypes: [], weekdays: [], fromMinute: null, untilMinute: nu
 
 export const plans: Out<"x.memberships.plans"> = {
   currency: "GBP",
+  for: { personId: "p_10", name: "Rachel Moore", self: true, age: null },
   plans: [
     {
       id: "plan_offpeak",
       title: "Off-peak",
       summary: "8 classes a month, weekdays 10:00 to 16:00",
       description: "For flexible days: any class that starts between ten and four on a weekday.",
-      price: 39,
+      group: null,
+      covers: ["classes"],
+      showAs: "weeks",
+      prices: [
+        {
+          id: "pr_off",
+          amount: 48,
+          unit: "week",
+          count: 2,
+          lengthUnit: "none",
+          length: null,
+          next: null,
+        },
+      ],
       uses: 8,
+      ages: null,
+      fits: true,
       per: "month",
       trialDays: null,
       classTypes: [],
@@ -33,8 +49,23 @@ export const plans: Out<"x.memberships.plans"> = {
       title: "Three a week",
       summary: null,
       description: "Three classes every week, any time, any class on the timetable.",
-      price: 59,
+      group: null,
+      covers: ["classes"],
+      showAs: "weeks",
+      prices: [
+        {
+          id: "pr_three",
+          amount: 59,
+          unit: "month",
+          count: 1,
+          lengthUnit: "none",
+          length: null,
+          next: null,
+        },
+      ],
       uses: 3,
+      ages: null,
+      fits: true,
       per: "week",
       trialDays: 7,
       ...anyDay,
@@ -44,8 +75,41 @@ export const plans: Out<"x.memberships.plans"> = {
       title: "Unlimited",
       summary: "Every class, every day",
       description: "Book as many classes as you like, plus a free guest pass each month.",
-      price: 85,
+      group: null,
+      covers: ["classes"],
+      showAs: "weeks",
+      prices: [
+        {
+          id: "pr_free",
+          amount: 64,
+          unit: "week",
+          count: 2,
+          lengthUnit: "none",
+          length: null,
+          next: null,
+        },
+        {
+          id: "pr_year",
+          amount: 54,
+          unit: "week",
+          count: 2,
+          lengthUnit: "months",
+          length: 12,
+          next: null,
+        },
+        {
+          id: "pr_upfront",
+          amount: 620,
+          unit: "once",
+          count: 1,
+          lengthUnit: "months",
+          length: 6,
+          next: null,
+        },
+      ],
       uses: null,
+      ages: null,
+      fits: true,
       per: null,
       trialDays: 7,
       ...anyDay,
@@ -53,8 +117,134 @@ export const plans: Out<"x.memberships.plans"> = {
   ],
 };
 
+const day = (n: number) => at("12:00", dayAfter(n, TODAY));
+
+/** What the host says each price comes to, by its id. */
+export function quoteFor(input: { priceId?: string }): Out<"subscription.quote"> {
+  const plan = plans.plans.find((p) => p.prices.some((x) => x.id === input.priceId));
+  const price = plan?.prices.find((x) => x.id === input.priceId);
+  if (!plan || !price) throw new Error("No such price");
+  const every = price.unit === "once" ? null : { interval: price.unit, count: price.count };
+  const amount = price.amount * 100;
+  const free = every && plan.trialDays ? plan.trialDays : null;
+  return {
+    planId: plan.id,
+    planTitle: plan.title ?? "",
+    priceId: price.id,
+    currency: "GBP",
+    amount,
+    every,
+    today: free ? 0 : amount,
+    trialDays: free,
+    freeUntil: free ? day(free) : null,
+    payments: [{ amount, from: day(free ?? 0), every, times: every ? null : 1 }],
+    committedUntil: every && price.length ? day(365 + (free ?? 0)) : null,
+    movesAt: null,
+    endsAt: every ? null : day(184),
+  };
+}
+
+type StaffPlan = Out<"x.memberships.staffPlans">["plans"][number];
+const staffPlan = (
+  id: string,
+  title: string,
+  more: Partial<StaffPlan> & Pick<StaffPlan, "prices">,
+): StaffPlan => ({
+  id,
+  status: "on_sale",
+  members: 0,
+  title,
+  summary: null,
+  description: null,
+  group: null,
+  covers: ["classes"],
+  uses: null,
+  per: "week",
+  classTypes: [],
+  services: [],
+  includesOnline: false,
+  trialDays: null,
+  payDay: null,
+  payWeekday: null,
+  payDate: null,
+  payFirst: null,
+  showAs: "weeks",
+  agesFrom: null,
+  agesTo: null,
+  agesIn: "years",
+  ...more,
+});
+const staffPrice = (
+  id: string,
+  amount: number,
+  more: Partial<StaffPlan["prices"][number]> = {},
+): StaffPlan["prices"][number] => ({
+  id,
+  amount,
+  unit: "week",
+  count: 2,
+  lengthUnit: "none",
+  length: null,
+  nextId: null,
+  shown: true,
+  saleFrom: null,
+  saleTo: null,
+  ...more,
+});
+
+/** Every plan as staff see it: one with two prices, a short price that moves, a draft, a hidden one. */
+export const staffPlans: Out<"x.memberships.staffPlans"> = {
+  currency: "AUD",
+  plans: [
+    staffPlan("plan_full", "Full Gym", {
+      members: 184,
+      summary: "Every class and open gym",
+      prices: [
+        staffPrice("pr_full", 64),
+        staffPrice("pr_full_year", 54, { lengthUnit: "months", length: 12 }),
+      ],
+    }),
+    staffPlan("plan_off", "Off-peak", {
+      members: 22,
+      summary: "Weekdays 9 am to 4 pm",
+      prices: [staffPrice("pr_off", 48)],
+    }),
+    staffPlan("plan_start", "Six week start", {
+      members: 1,
+      uses: 3,
+      prices: [
+        staffPrice("pr_start", 14, { lengthUnit: "weeks", length: 7, nextId: "pr_after" }),
+        staffPrice("pr_after", 50),
+      ],
+    }),
+    staffPlan("plan_team", "Competition team", {
+      members: 9,
+      uses: 5,
+      prices: [staffPrice("pr_team", 72, { shown: false })],
+    }),
+    staffPlan("plan_open", "Open gym", { status: "draft", prices: [] }),
+  ],
+};
+
+/** The class types and services a plan may be limited to, and the pass types, by object. */
+export function staffRecords(input: { object: string }): Out<"record.list"> {
+  const named = (names: string[]) =>
+    names.map((name, at) => ({ id: `${input.object}_${at}`, values: { name } }));
+  const items =
+    input.object === "bookings.classtype"
+      ? named(["Barbell Basics", "Mobility", "Open Conditioning"])
+      : input.object === "memberships.passtype"
+        ? passTypes.passTypes.map(({ id, ...values }) => ({
+            id,
+            values: { ...values, status: "on_sale" },
+          }))
+        : [];
+  return { items, nextCursor: null };
+}
+
 export const passTypes: Out<"x.memberships.passTypes"> = {
   currency: "GBP",
+  for: { personId: "p_10", name: "Rachel Moore", self: true, age: null },
   passTypes: [
     {
       id: "pt_intro",
@@ -63,6 +253,8 @@ export const passTypes: Out<"x.memberships.passTypes"> = {
       description: "New to the studio? Try every class for a week.",
       price: 25,
       uses: null,
+      ages: null,
+      fits: true,
       validDays: 7,
       onePerPerson: true,
       ...anyDay,
@@ -74,6 +266,8 @@ export const passTypes: Out<"x.memberships.passTypes"> = {
       description: null,
       price: 14,
       uses: 1,
+      ages: null,
+      fits: true,
       validDays: 30,
       onePerPerson: false,
       ...anyDay,
@@ -85,6 +279,8 @@ export const passTypes: Out<"x.memberships.passTypes"> = {
       description: "Ten classes to use within three months. Works out at £12 a class.",
       price: 120,
       uses: 10,
+      ages: null,
+      fits: true,
       validDays: 90,
       onePerPerson: false,
       ...anyDay,
@@ -193,6 +389,11 @@ export const subscription: MembershipSubscription = {
   amount: 5900,
   currency: "GBP",
   interval: "month",
+  intervalCount: 1,
+  priceId: "pr_three",
+  committedUntil: null,
+  movesAt: null,
+  movesTo: null,
   trialEnd: null,
   currentPeriodEnd: at("00:00", "2026-03-18"),
   cancelAtPeriodEnd: false,

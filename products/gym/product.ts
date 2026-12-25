@@ -83,6 +83,7 @@ export const gym = defineProduct({
           { label: "Today", parts: [{ core: "today" }, { screen: "dailychecks/today" }] },
           { core: "tasks" },
           { core: "approvals", label: "Waiting for you" },
+          { screen: "core/door" },
           { screen: "core/desk" },
         ],
       },
@@ -95,6 +96,7 @@ export const gym = defineProduct({
         holds: [
           { screen: "bookings/timetable" },
           { screen: "bookings/classList" },
+          { screen: "bookings/oneToOnes" },
           { screen: "bookings/desk", label: "Book someone in" },
         ],
       },
@@ -103,7 +105,10 @@ export const gym = defineProduct({
         key: "appointments",
         label: "Appointments",
         icon: "calendar-clock",
-        holds: [{ list: "bookings.appointment" }],
+        holds: [
+          { list: "bookings.appointment" },
+          { list: "bookings.appointment", view: "appointmentsToPay" },
+        ],
       },
       {
         key: "weeklyClasses",
@@ -152,6 +157,8 @@ export const gym = defineProduct({
           { screen: "pipelines/board" },
           { screen: "pipelines/campaigns" },
           { screen: "memberships/queue" },
+          // Plans with their prices, and the plan editor (stage 151); passes open from it.
+          { screen: "memberships/plans" },
           { list: "memberships.membership" },
           { list: "memberships.pass" },
         ],
@@ -318,11 +325,11 @@ export const gym = defineProduct({
           "bookings.room",
           "bookings.staffmember",
           "bookings.closure",
-          "bookings.service",
           "levels.set",
         ],
+        screens: ["bookings/oneToOneSetup"],
       },
-      members: { packs: ["memberships"], lists: ["memberships.plan", "memberships.passtype"] },
+      members: { packs: ["memberships"], lists: ["memberships.passtype"] },
       online: { lists: ["courses.plan", "courses.theme", "courses.progress"] },
       events: { packs: ["ticketing"], lists: ["ticketing.tickettype"] },
       shop: { packs: ["shop"], lists: ["shop.delivery"] },
@@ -330,6 +337,8 @@ export const gym = defineProduct({
       website: { packs: ["forms"], lists: ["content.category", "knowledge.helptopic"] },
     },
     leaves: [
+      // Plans and passes is the way in to plans, which only its editor makes (ADR 2110).
+      "memberships.plan",
       // The builder is the way in to programs (its list, and a program opens in it, ADR 1260), the
       // bank screen to exercises, the roster to duty shifts, Patterns to duty series, a person's
       // training to logged sets, the timetable to classes.
@@ -358,6 +367,8 @@ export const gym = defineProduct({
       "levels.skill",
       "levels.standing",
       "levels.done",
+      // One to ones are set up on their own screen (stage 152); it opens this list's records.
+      "bookings.service",
       // Pipelines, their steps and the sources people arrive from are set up on the pipeline
       // pages (stage 103), never as bare lists.
       "pipelines.pipeline",
@@ -421,7 +432,7 @@ export const gym = defineProduct({
         key: "plan",
         label: "Add a membership plan",
         in: "Members",
-        opens: { list: "memberships.plan" },
+        opens: { screen: "memberships/plans" },
       },
       { key: "members", label: "Import members", in: "Members", opens: { import: "person" } },
     ],

@@ -1,0 +1,11 @@
+{
+  "name": "native-opening-hours",
+  "pack": null,
+  "skin": "native",
+  "operations": ["openingHours.now"],
+  "files": ["opening-hours-screen.tsx", "LICENSE"],
+  "dependsOn": ["native-base"],
+  "packages": {
+    "@composable-os/client": "*"
+  }
+}

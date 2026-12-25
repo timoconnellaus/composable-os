@@ -5,6 +5,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { PURCHASE_OPERATION } from "../packages/create-composable-os/src/purchase-rules.ts";
 import {
   blockFolders,
   lintBillingNames,
@@ -106,12 +107,17 @@ test("a billing operation named as a string, in a subfolder, and unlisted is cau
   assert.deepEqual(lintUnlisted('call("x.courses.buy")', ["x.courses.buy"]), []);
 });
 
+// The one to ones say what a service given in person costs, paid for at the business (ADR 2122):
+// not marked, so held to buying nothing by its operations here.
+const SAYS_A_PRICE = /bookings-native-one-to-ones$/;
+
 test("every native bookings block is marked noPurchase, and none can buy a drop-in", async () => {
   const { readFileSync } = await import("node:fs");
   const natives = blockFolders(root).filter((dir) => /bookings-native-/.test(dir));
   assert.ok(natives.length >= 1);
   for (const dir of natives) {
-    assert.equal(JSON.parse(readFileSync(join(dir, "block.json"), "utf8")).noPurchase, true, dir);
+    const spec = JSON.parse(readFileSync(join(dir, "block.json"), "utf8"));
+    if (!SAYS_A_PRICE.test(dir)) assert.equal(spec.noPurchase, true, dir);
   }
   // Booking with a use already held is not a purchase; paying for a drop-in (x.bookings.buy, step
   // 8) is, and a noPurchase block may not name it, in its code or its operations.
@@ -119,7 +125,7 @@ test("every native bookings block is marked noPurchase, and none can buy a drop-
   assert.equal(lintNoPurchase("const go = bookings.useBuy();")[0]?.rule, "no-purchase");
   for (const dir of natives) {
     const ops = JSON.parse(readFileSync(join(dir, "block.json"), "utf8")).operations ?? [];
-    assert.ok(!ops.includes("x.bookings.buy") && !ops.includes("order.checkout"), dir);
+    assert.ok(!ops.some((op) => PURCHASE_OPERATION.test(op)), dir);
   }
   // The web drop-in block is the one that buys.
   const dropIn = blockFolders(root).find((dir) => /bookings-drop-in$/.test(dir));

@@ -1,4 +1,9 @@
 import {
+  createOpeningHoursHooks,
+  OPENING_HOURS_HOOKS_CALL,
+  type OpeningHoursOperations,
+} from "@composable-os/client";
+import {
   BOOKINGS_HOOKS_CALL,
   type BookingsOperations,
   createBookingsHooks,
@@ -22,6 +27,7 @@ import { accountHooks, agreementsHooks, signIn } from "./data/account.ts";
 import { justMe, myWeek, week } from "./data/bookings.ts";
 import { pictureUrl } from "./data/content.ts";
 import { newsAnswers } from "./data/news.ts";
+import { hoursNow } from "./data/opening-hours.ts";
 import { listRead, progress, today } from "./data/programs.ts";
 
 // The gym's app as it opens for a member signed in: Home, with their next class and the gym's news.
@@ -44,6 +50,11 @@ const bookings = createBookingsHooks(
   }),
 );
 
+const hours = createOpeningHoursHooks(
+  react,
+  fakeClient<OpeningHoursOperations>(OPENING_HOURS_HOOKS_CALL, { "openingHours.now": hoursNow }),
+);
+
 const content = createContentHooks(
   react,
   fakeClient<ContentOperations>(CONTENT_HOOKS_CALL, newsAnswers),
@@ -60,6 +71,7 @@ const tabs = memberTabs({
   home: [newsPart({ content, openUrl: () => undefined, mediaUrl: pictureUrl, zone: TIME_ZONE })],
   training: <TrainingTab programs={programs} />,
   bookings,
+  hours,
   account: accountHooks("device"),
   agreements: agreementsHooks(),
   websiteUrl: "https://www.example.com/account",

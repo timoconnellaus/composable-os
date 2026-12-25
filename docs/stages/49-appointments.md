@@ -89,9 +89,9 @@ gym's rooms on the same calendar, which stage 43 did not cover.
   required at create only, and no attended mark without a coach. Nothing opened to customers or
   the public; the appointment emails are step 6's and 10's.
 
-- **Step 6** — not built — needs: step 4, step 5 — Members book online: freeTimes, book, move, cancel (web
-  and native blocks); the coach role's own reach; confirmation and reminder mail; staff screens; the
-  My account section.
+- **Step 6** — built — PR #1322 — Members book online, as
+  [stage 152](152-one-to-ones-a-member-books.md) says it: the phone and website blocks, the coach's
+  own day, confirmation, change and reminder mail, the set-up screen and the My account section.
 
 - **Step 7** — not built — needs: step 5, stage 43 step 3, stage 43 step 4 — Outside practitioners as
   providers: the profile's practitioner field, the claim keyed by a practitioner account, hours,

@@ -203,3 +203,18 @@ export function run<T = Record<string, unknown>>(
 ): Promise<T> {
   return invokeByName(name, input, ctx) as Promise<T>;
 }
+
+/**
+ * A membership plan with one price a month, as `staff`: the plan, then its price's record (stage
+ * 151). Its id. Of `values`, `price` is the amount, in the major unit.
+ */
+export async function createMonthlyPlan(
+  staff: InvocationContext,
+  { price, ...values }: Record<string, unknown> & { price: number },
+): Promise<string> {
+  const make = async (object: string, of: Record<string, unknown>) =>
+    ((await invokeByName("record.create", { object, values: of }, staff)) as { id: string }).id;
+  const plan = await make("memberships.plan", values);
+  await make("memberships.price", { plan, amount: price, unit: "month", count: 1 });
+  return plan;
+}

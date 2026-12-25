@@ -28,7 +28,16 @@ import Runner from "../src/runner.ts";
 import { setPreset } from "./automation-fixture.ts";
 import { rawSql } from "./database.ts";
 import { executionContext } from "./execution-context.ts";
-import { createAdmin, db, host, newCustomer, refusal, run, unique } from "./helpers.ts";
+import {
+  createAdmin,
+  createMonthlyPlan,
+  db,
+  host,
+  newCustomer,
+  refusal,
+  run,
+  unique,
+} from "./helpers.ts";
 import { waitDelivered } from "./jobs.ts";
 import { filesByName, packFiles } from "./pack-files.ts";
 
@@ -192,7 +201,7 @@ afterAll(async () => {
 
 describe("a membership, through the fake provider", () => {
   it("a member subscribes, the provider's events grant the membership, and a booking spends it", async () => {
-    const plan = await create(PLAN, {
+    const plan = await createMonthlyPlan(staff(admin), {
       title: unique("Three a week "),
       price: 45,
       uses: 3,

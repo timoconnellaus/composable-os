@@ -4,7 +4,7 @@ description: "A setting written as a sentence, with the choice or the switch ins
 editUrl: false
 ---
 
-A setting written as a sentence, with the choice or the switch inside it.
+A setting written as a sentence, with the choice or the switch inside it. A sentence of more than one choice ("Booking opens [7 days] before, at [8:00 am]") is a SettingLine holding its words and a SettingChoice for each, as the gym app's Class settings draws it (stage 153).
 
 <img class="cos-screen" src="/screens/ui-setting-sentence.png" alt="ui-setting-sentence, drawn with dummy data" width="480" height="166" loading="lazy" decoding="async" />
 

@@ -29,22 +29,25 @@ import {
 } from "../places.ts";
 import { currentGlossary, currentProduct, inProductWords } from "../product.ts";
 import { activityList } from "./activity.ts";
+import { agesSettings, agesUpdateSettings } from "./ages.ts";
 import { agreementCreate, agreementList } from "./agreement.ts";
 import { approvalList } from "./approval.ts";
 import { checklistList, checklistSave } from "./checklist.ts";
 import { dashboardList } from "./dashboard.ts";
+import { doorSettingsGet, doorSettingsUpdate } from "./door.ts";
 import { duplicateList, duplicateSettings, duplicateUpdateSettings } from "./duplicate.ts";
 import { extensionSettingsUpdate } from "./extension-ui.ts";
 import { inboxList } from "./inbox.ts";
 import { inboxSettingsGet, inboxSettingsUpdate } from "./inbox-settings.ts";
 import { noteKindsList, noteKindsSave } from "./note-kind.ts";
+import { openingHoursGet, openingHoursSet } from "./opening-hours.ts";
 import { orderList, orderSettingsGet, orderSettingsUpdate } from "./order.ts";
 import { organisationList } from "./organisation.ts";
 import { personList } from "./person.ts";
 import { personFind } from "./person-basics.ts";
 import { recordCreate, recordList } from "./record.ts";
 import { routineMailGet, routineMailSettingsUpdate } from "./routine-mail.ts";
-import { myScreens } from "./screens.ts";
+import { hasDoor, myScreens } from "./screens.ts";
 import { settingsGet, settingsUpdate } from "./settings.ts";
 import { subscriptionList } from "./subscription.ts";
 import { suggestedContactList } from "./suggestions.ts";
@@ -119,7 +122,7 @@ const placesOut = z.object({
       label: z.string(),
       entries: z.array(
         z.object({
-          kind: z.enum(["packSettings", "list", "core"]),
+          kind: z.enum(["packSettings", "list", "screen", "core"]),
           ref: z.string(),
           label: z.string(),
           route: z.string(),
@@ -180,11 +183,20 @@ const CORE_PAGE_GATES: Readonly<Record<CorePageId, AnyOperation | "staff" | null
 const CORE_SETTINGS_GATES: Readonly<Record<string, { reads: AnyOperation; writes: AnyOperation }>> =
   {
     general: { reads: settingsGet as AnyOperation, writes: settingsUpdate as AnyOperation },
+    openingHours: {
+      reads: openingHoursGet as AnyOperation,
+      writes: openingHoursSet as AnyOperation,
+    },
+    gettingIn: {
+      reads: doorSettingsGet as AnyOperation,
+      writes: doorSettingsUpdate as AnyOperation,
+    },
     routineEmail: {
       reads: routineMailGet as AnyOperation,
       writes: routineMailSettingsUpdate as AnyOperation,
     },
     agreements: { reads: agreementList as AnyOperation, writes: agreementCreate as AnyOperation },
+    ages: { reads: agesSettings as AnyOperation, writes: agesUpdateSettings as AnyOperation },
     notes: { reads: noteKindsList as AnyOperation, writes: noteKindsSave as AnyOperation },
     duplicates: {
       reads: duplicateSettings as AnyOperation,
@@ -207,8 +219,8 @@ function offersOf(
   user: { id: string; role: import("../principals.ts").Role },
   rights: StaffRights,
   rows: readonly { id: string; manifest: string; source: string }[],
-  /** Lists with a place that the preset files under Settings (membership plans). */
-  filedLists: ReadonlySet<string>,
+  /** Lists and screens with a place that the preset files under Settings (membership plans). */
+  filed: ReadonlySet<string>,
 ): { offers: Map<string, Offer>; settings: SettingsOffer[] } {
   const offers = new Map<string, Offer>();
   const settings: SettingsOffer[] = [];
@@ -239,6 +251,21 @@ function offersOf(
       onToday: screen.onToday,
       passes: true,
     });
+    // A set-up screen the preset files under Settings is offered there instead (ADR 2123). Its gate
+    // is the tools it opens, the save among them: whoever is given it may change what it holds.
+    if (filed.has(ref) && !rights.packRole) {
+      settings.push({
+        entry: {
+          kind: "screen",
+          ref,
+          label: screen.label,
+          route: screen.route,
+          mayChange: true,
+        },
+        pack: screen.pack,
+        suggests: null,
+      });
+    }
   }
   // A set-up list whose records have a screen as their page (ADR 1260) opens that screen
   // (ADR 2073), for whoever may open it.
@@ -264,6 +291,8 @@ function offersOf(
       });
     }
   }
+  let anyAges = false;
+  let anyDoor = false;
   for (const row of rows) {
     let manifest: ExtensionManifest;
     try {
@@ -274,6 +303,8 @@ function offersOf(
     const mayList = (object: string) => personMayCall(recordList, user, rights, { object });
     for (const [name, object] of Object.entries(manifest.objects ?? {})) {
       const ref = `${row.id}.${name}`;
+      if (object.ages) anyAges = true;
+      if (hasDoor(object)) anyDoor = true;
       if (object.navigation === "settings") {
         if (!isPackRole && mayList(ref)) {
           settings.push({
@@ -300,7 +331,7 @@ function offersOf(
         passes,
       });
       // A list the preset files under Settings (membership plans) is offered there instead.
-      if (filedLists.has(ref) && !isPackRole && passes) {
+      if (filed.has(ref) && !isPackRole && passes) {
         settings.push({
           entry: {
             kind: "list",
@@ -348,7 +379,13 @@ function offersOf(
       });
     }
   }
-  return { offers, settings };
+  // Ages are for a business with something to set them on (ADR 2041), and getting in for one people
+  // come to (ADR 2290): a trades business has neither.
+  const none = new Set([...(anyAges ? [] : ["ages"]), ...(anyDoor ? [] : ["gettingIn"])]);
+  return {
+    offers,
+    settings: settings.filter(({ entry }) => entry.kind !== "core" || !none.has(entry.ref)),
+  };
 }
 
 export const placesMine = defineOperation({
@@ -394,10 +431,13 @@ export const placesMine = defineOperation({
         .execute(),
     ]);
     const role = rights.packRole?.key ?? rights.packRole?.name.split(".")[1] ?? ctx.user.role;
-    const filedLists = new Set(
-      Object.values(menu?.settings ?? {}).flatMap((held) => held.lists ?? []),
+    const filed = new Set(
+      Object.values(menu?.settings ?? {}).flatMap((held) => [
+        ...(held.lists ?? []),
+        ...(held.screens ?? []),
+      ]),
     );
-    const { offers, settings } = offersOf(ctx.user, rights, rows, filedLists);
+    const { offers, settings } = offersOf(ctx.user, rights, rows, filed);
     const business = buildSettings(menu, settings);
     // A role with nothing to change in Settings has no Settings entry (U15).
     const changes = business.some((place) => place.entries.some((e) => e.mayChange));

@@ -2,6 +2,7 @@
 //
 // Who may call what:
 //   subscription.start    staff, customers and the public   the provider's page to subscribe on
+//   subscription.quote    staff, customers and the public   what a plan's price comes to, first
 //   subscription.get      staff; a customer, their own      one subscription through the seam
 //   subscription.list     staff; a customer, their own      a page of subscriptions
 //   subscription.cancel   staff (subscriptions:manage); a customer, their own: end it at period end
@@ -25,6 +26,8 @@
 // subscription.start, .cancel, .resume and .portal are `hostInternal`: the host calls the
 // gatekeeper for a caller outside the org, so they keep the database; each touches only the
 // caller's own subscription (through the seam) or the checkout it opens.
+
+import { anywaySchema } from "@composable-os/sdk";
 import { z } from "zod";
 import { guestAcceptancesSchema } from "../agreements/enforce.ts";
 import { ForbiddenError } from "../errors.ts";
@@ -45,7 +48,9 @@ import {
   releaseFollowUp,
   sweepCoolOffs,
 } from "../subscriptions/cooling-off.ts";
+import { sweepMoves } from "../subscriptions/moves.ts";
 import { subscriptionPayments } from "../subscriptions/payments.ts";
+import { quotePlan } from "../subscriptions/quote.ts";
 import {
   cancelAtPeriodEnd,
   cancelNow,
@@ -72,6 +77,20 @@ export const subscriptionSchema = z.object({
     .describe("The price of one period, in the currency's minor unit, tax included"),
   currency: z.string(),
   interval: z.enum(["week", "month", "year"]),
+  intervalCount: z.number().describe("Paid every this many of `interval` (2 with week: 2 weeks)"),
+  priceId: z.string().nullable().describe("The plan's price it was agreed at, when it has several"),
+  committedUntil: when.describe("The contract's last moment; null with no contract"),
+  movesAt: when.describe(
+    "When its price moves to `movesTo`, as agreed at joining; null: it does not",
+  ),
+  movesTo: z
+    .object({
+      amount: z.number(),
+      interval: z.enum(["week", "month", "year"]),
+      intervalCount: z.number(),
+    })
+    .nullable()
+    .describe("The price it moves to at `movesAt`"),
   taxed: z.boolean(),
   trialEnd: when,
   currentPeriodStart: when,
@@ -90,7 +109,9 @@ export const subscriptionSchema = z.object({
   change: z
     .object({
       id: z.string(),
-      kind: z.enum(["upgrade", "downgrade", "pause"]),
+      kind: z
+        .enum(["upgrade", "downgrade", "pause", "move"])
+        .describe("move: the price agreed at joining to follow a short one, asked for by the host"),
       state: z
         .enum(["requested", "waiting", "applied", "lapsed", "withdrawn"])
         .describe(
@@ -101,6 +122,8 @@ export const subscriptionSchema = z.object({
       toPlanId: z.string().nullable(),
       toPlanTitle: z.string().nullable(),
       toAmount: z.number().nullable(),
+      toInterval: z.enum(["week", "month", "year"]).nullable(),
+      toIntervalCount: z.number().nullable(),
       pauseFrom: when,
       pauseUntil: when.describe("When a pause ends and the provider charges again"),
       effectiveAt: when.describe("When a downgrade takes effect (its period's end)"),
@@ -140,6 +163,17 @@ function fromRecord(record: VisibleRecord, staff: boolean): Subscription {
     amount: v.amount,
     currency: v.currency,
     interval: v.interval,
+    intervalCount: Number(v.intervalCount),
+    priceId: text(v.priceId),
+    committedUntil: text(v.committedUntil),
+    movesAt: text(v.movesAt),
+    movesTo: v.movesAt
+      ? {
+          amount: Number(v.thenAmount),
+          interval: v.thenInterval,
+          intervalCount: Number(v.thenIntervalCount),
+        }
+      : null,
     taxed: Boolean(v.taxed),
     trialEnd: text(v.trialEnd),
     currentPeriodStart: text(v.currentPeriodStart),
@@ -159,6 +193,8 @@ function fromRecord(record: VisibleRecord, staff: boolean): Subscription {
           toPlanId: text(v.changeToPlanId),
           toPlanTitle: text(v.changeToPlanTitle),
           toAmount: v.changeToAmount == null ? null : Number(v.changeToAmount),
+          toInterval: v.changeToInterval ?? null,
+          toIntervalCount: v.changeToIntervalCount == null ? null : Number(v.changeToIntervalCount),
           pauseFrom: text(v.pauseFrom),
           pauseUntil: text(v.pauseUntil),
           effectiveAt: text(v.changeEffectiveAt),
@@ -197,13 +233,20 @@ export const subscriptionStart = defineOperation({
     "continuation offer included (a guest passes their acceptances in `agreements`; a " +
     "signed-in customer agrees first; staff send a link or record paper). " +
     "The host prices it from the plan: no " +
-    "price is sent. Coming back to `returnUrl` changes nothing: the subscription exists once the " +
+    "price is sent, only which of the plan's prices (`priceId`) when it has several, kept as it " +
+    "is now whatever happens to the plan later. Coming back to `returnUrl` changes nothing: the subscription exists once the " +
     "provider confirms it. Returns the page's address and what will be charged, in minor units.",
   input: z.object({
     plan: z.object({
       object: z.string().min(1).max(80).describe("The plan's object"),
       id: z.string().min(1).max(64).describe("The plan"),
     }),
+    priceId: z
+      .string()
+      .min(1)
+      .max(64)
+      .optional()
+      .describe("The plan's price to join on; needed when the plan has several"),
     returnUrl: z.string().min(1).max(2000).describe("Where the payer comes back to"),
     email: z
       .string()
@@ -230,6 +273,7 @@ export const subscriptionStart = defineOperation({
           "the payer. The payer, named by email, is billed; the trial and access are the holder's.",
       ),
     agreements: guestAcceptancesSchema.optional(),
+    anyway: anywaySchema.optional(),
   }),
   output: z.object({
     subscriptionId: z.string(),
@@ -237,6 +281,9 @@ export const subscriptionStart = defineOperation({
     amount: z.number(),
     currency: z.string(),
     interval: z.enum(["week", "month", "year"]),
+    intervalCount: z.number().describe("Paid every this many of `interval`"),
+    today: z.number().describe("Paid on the provider's page now, in minor units"),
+    committedUntil: z.string().nullable().describe("The contract's last moment, or null"),
     trialDays: z.number().nullable().describe("The free days given; null: charged from the start"),
     freeUntil: z
       .string()
@@ -263,7 +310,7 @@ export const subscriptionStart = defineOperation({
   // nothing yet: counted per address at the flood level.
   publicLimit: { tier: "write", perCaller: {}, group: "subscription.start" },
   // Naming another holder is staff's until the family link (ADR 0487, amended).
-  staffInput: ["holderPersonId"],
+  staffInput: ["holderPersonId", "anyway"],
   hostInternal: true,
   mcp: { expose: false },
   // What a visitor typed, drew and answered never reaches the audit log.
@@ -271,12 +318,98 @@ export const subscriptionStart = defineOperation({
   auditSummary: (output, input) => ({
     subscriptionId: output.subscriptionId,
     plan: input.plan,
+    ...(input.priceId ? { priceId: input.priceId } : {}),
     amount: output.amount,
     ...(input.offerId ? { offerId: input.offerId, freeUntil: output.freeUntil } : {}),
     ...(input.holderPersonId ? { holderPersonId: input.holderPersonId } : {}),
   }),
   async handler(input, ctx) {
     return startSubscription(ctx, input);
+  },
+});
+
+const everySchema = z.object({
+  interval: z.enum(["week", "month", "year"]),
+  count: z.number(),
+});
+
+export const subscriptionQuote = defineOperation({
+  name: "subscription.quote",
+  description:
+    "What a plan costs at one of its prices, before anyone pays: what is taken today, every " +
+    "payment after it in order (the days before a shared payment day, the price, the last days " +
+    "of a short price, the price it moves to), the contract's last day, and, for a plan paid " +
+    "once upfront (`once`), when it ends. The same answer subscription.start keeps to. A " +
+    "signed-in customer's own trial is counted; a guest has none. Read-only.",
+  input: z.object({
+    plan: z.object({
+      object: z.string().min(1).max(80).describe("The plan's object"),
+      id: z.string().min(1).max(64).describe("The plan"),
+    }),
+    priceId: z
+      .string()
+      .min(1)
+      .max(64)
+      .optional()
+      .describe("Which of the plan's prices; needed when it has several"),
+    once: z.boolean().default(false).describe("The price is one paid once, upfront"),
+  }),
+  output: z.object({
+    planId: z.string(),
+    planTitle: z.string(),
+    priceId: z.string().nullable(),
+    currency: z.string(),
+    amount: z.number().describe("One payment, in minor units, tax included"),
+    every: everySchema.nullable().describe("How often it is paid; null: once"),
+    today: z.number().describe("Taken today, in minor units"),
+    trialDays: z.number().nullable(),
+    freeUntil: when.describe("Free until then: nothing is taken today"),
+    payments: z
+      .array(
+        z.object({
+          amount: z.number(),
+          from: z.string().describe("When the first of them is taken"),
+          every: everySchema.nullable().describe("How often; null: one payment by itself"),
+          times: z.number().nullable().describe("How many; null: until the customer leaves"),
+        }),
+      )
+      .describe("Every payment, in the order they are taken"),
+    committedUntil: when.describe("The contract's last moment; null with no contract"),
+    movesAt: when.describe("When the price moves to the next one"),
+    endsAt: when.describe("When a plan paid once ends by itself"),
+  }),
+  permission: "records:read",
+  risk: "read",
+  // Opened with subscription.start (a reviewed change, ADR 0402; ADR 2111): what a price comes to,
+  // only for a price the caller may buy.
+  audiences: ["staff", "customer", "public"],
+  publicLimit: { tier: "read", perCaller: {}, group: "subscription.quote" },
+  hostInternal: true,
+  mcp: { idempotent: true },
+  async handler(input, ctx) {
+    return quotePlan(ctx, input);
+  },
+});
+
+export const subscriptionMoveSweep = defineOperation({
+  name: "subscription.moveSweep",
+  description:
+    "The host's minute step for prices that move by themselves: asks the payment provider for " +
+    "the last days of a short price and then for the price agreed to follow it, as each day " +
+    "comes. Bounded; nothing when nothing is due. The host's own cron only.",
+  input: z.object({}),
+  output: z.object({ asked: z.number() }),
+  permission: "subscriptions:manage",
+  risk: "write",
+  actors: ["automation"],
+  // The host keeping what the member agreed to when they joined: never queued under a floor.
+  hostStep: true,
+  mcp: { expose: false },
+  async handler(_input, ctx) {
+    if (ctx.origin.surface !== "system") {
+      throw new ForbiddenError("Only the host's own cron moves a price");
+    }
+    return sweepMoves(ctx);
   },
 });
 
@@ -420,7 +553,7 @@ export const subscriptionChange = defineOperation({
     "unlimited). A dearer plan is an upgrade: it takes effect now, and the payment provider " +
     "charges the rest of the current period at once, prorated; the new plan applies only once " +
     "that charge is paid, so nothing is given that was not paid for. A cheaper (or same-priced) " +
-    "plan is a downgrade: nothing is refunded or prorated, the customer keeps the current plan until " +
+    "plan, or one paid at another time (monthly instead of every 2 weeks), is a downgrade: nothing is refunded or prorated, the customer keeps the current plan until " +
     "its period ends, and the new price is charged from the next period. What the subscription " +
     "grants (a membership's classes) follows the plan when it takes effect. Only an active " +
     "subscription not set to end, with no other change waiting. A signed-in customer changes " +
@@ -430,7 +563,14 @@ export const subscriptionChange = defineOperation({
   input: z.object({
     id: subscriptionId,
     planId: z.string().min(1).max(64).describe("The plan to move to (a record of the same object)"),
+    priceId: z
+      .string()
+      .min(1)
+      .max(64)
+      .optional()
+      .describe("Which of that plan's prices; needed when it has several"),
     reason: z.string().trim().min(1).max(500).default("Changed by the payer").describe("Why"),
+    anyway: anywaySchema.optional(),
   }),
   output: z.object({
     id: z.string(),
@@ -441,6 +581,8 @@ export const subscriptionChange = defineOperation({
       .nullable()
       .describe("When a downgrade takes effect (the period's end); null for an upgrade: once paid"),
     amount: z.number().describe("The new plan's price per period, minor units, tax included"),
+    interval: z.enum(["week", "month", "year"]),
+    intervalCount: z.number(),
     currency: z.string(),
     asked: z
       .enum(["sent", "pending", "unknown", "not_needed"])
@@ -456,6 +598,7 @@ export const subscriptionChange = defineOperation({
   // on the web (decision 5), through the host's rules (the plan priced by the host, one change at
   // a time, an upgrade applied only once paid).
   audiences: ["staff", "customer"],
+  staffInput: ["anyway"],
   actors: ["human"],
   hostInternal: true,
   mcp: { expose: false },
@@ -468,7 +611,12 @@ export const subscriptionChange = defineOperation({
   }),
   async handler(input, ctx) {
     const row = await subscriptionForChange(ctx, input.id);
-    return requestPlanChange(ctx, row, { planId: input.planId, reason: input.reason });
+    return requestPlanChange(ctx, row, {
+      planId: input.planId,
+      priceId: input.priceId,
+      reason: input.reason,
+      anyway: input.anyway,
+    });
   },
 });
 
@@ -480,7 +628,7 @@ export const subscriptionPause = defineOperation({
     "paused the payment provider charges nothing, and what the subscription gives stops (no " +
     "classes, no access); on the end date the provider resumes it and charges a new period, less " +
     "the unused time of the period it was paused in. Only an active subscription not set to end, " +
-    "on a plan that allows pauses, with no other change waiting. Staff only, with " +
+    "past its first shared payment day when it has one, on a plan that allows pauses, with no other change waiting. Staff only, with " +
     "subscriptions:manage; a customer asks staff. Asked of the payment provider: the subscription " +
     "shows it paused once the provider confirms. A person decides, not an AI assistant.",
   input: z.object({
@@ -847,6 +995,8 @@ export const subscriptionCoolOffRelease = defineOperation({
 
 export const subscriptionOperations = [
   subscriptionStart,
+  subscriptionQuote,
+  subscriptionMoveSweep,
   subscriptionGet,
   subscriptionList,
   subscriptionCancel,

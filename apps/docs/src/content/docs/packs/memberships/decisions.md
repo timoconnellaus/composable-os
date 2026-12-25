@@ -25,5 +25,11 @@ The decisions this pack rests on, as recorded in the repository's ADRs.
 | [ADR 0647](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/0647-cooling-off-a-new-member-ends-it-for-a-full-refund-a-person-approves.md) | Cooling off: a new member ends it for a full refund, a person approves each refund |
 | [ADR 0764](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/0764-appointments-in-the-bookings-pack.md) | Appointments in the Bookings pack, booked by staff |
 | [ADR 0980](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/0980-general-and-domain-packs.md) | General and domain packs, and the class type in Bookings |
+| [ADR 2040](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2040-a-date-of-birth-and-who-is-a-child.md) | A date of birth, and who is a child |
+| [ADR 2041](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2041-ages-checked-wherever-someone-books-or-buys.md) | Ages, checked wherever someone books or buys |
+| [ADR 2110](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2110-a-plans-prices-are-records.md) | A plan's prices are records, and a hidden price is refused by the host |
+| [ADR 2111](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2111-what-a-member-agreed-is-kept-on-their-subscription.md) | What a member agreed is kept on their subscription, and the host makes the move |
+| [ADR 2112](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2112-one-payment-day.md) | One payment day for everybody, by holding the first charge |
+| [ADR 2113](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2113-a-plan-paid-once-upfront-is-an-order.md) | A plan paid once, upfront, is an order |
 
 The specification is stage 32's, [32-memberships.md](https://github.com/timoconnellaus/composable-os/blob/main/docs/stages/32-memberships.md).

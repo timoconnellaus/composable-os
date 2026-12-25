@@ -73,6 +73,7 @@
         "packs/bookings/blocks/bookings-drop-in/**",
         "packs/bookings/blocks/bookings-parts/**",
         "packs/bookings/blocks/bookings-screen-classes/**",
+        "packs/memberships/blocks/memberships-plan-editor/**",
         "packs/memberships/blocks/memberships-plans/**",
         "packs/memberships/blocks/memberships-passes/**",
         "packs/memberships/blocks/memberships-mine/**",

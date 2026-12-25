@@ -77,7 +77,7 @@ procedure or a draft. The help page's address is `/help/<address>` unless the si
 `cos add web-account` (or `native-account`) copies the customer's own area: **Needs your
 attention** at the top (`me.attention`: each item says whose it is, a child's by name, and leads to
 the section that deals with it), then the sections the host lists for the customer (`me.portal`):
-each installed pack's (bookings, memberships and passes, courses, tickets, training), then orders,
+Calendar, each installed pack's (bookings, memberships and passes, courses, tickets, training), then orders,
 agreements, family, payment method, your details (with changing the sign-in address), contact
 preferences, sign-in and devices, and **Delete my account**. The page names no pack:
 `account-sections.gen.ts` lists the packs' copied section blocks.
@@ -104,6 +104,21 @@ copies it with its sections. After `cos upgrade`, a pack's section whose copied 
 the release's (it lacks the export the section now names) is left out of the wiring, so the app
 still compiles, and named with `cos diff <block>`; the upgrade also lists every copied block that
 changed upstream.
+
+## The customer's calendar
+
+`createCalendarHooks` (`@composable-os/client`) reads everything booked for a customer and the children
+they act for (`me.calendar`), whichever pack it is. Two blocks draw it, a month over a list:
+
+- **On the web**, give `web-account` the `calendar` hooks, the host's address as `hostUrl` and, where the
+  site has a page to book on, `book`. It shows Calendar first, and "Keep my phone calendar up to date".
+- **In the app**, `native-calendar`'s `CalendarScreen` is a tab or a screen. A pressed entry opens the page
+  its pack draws, passed in as `openers` by the entry's kind; for a gym, `calendarTab`
+  (`bookings-native-calendar`) does this. `native-account` takes `calendarLink` for the phone's link.
+
+The template app has both, with "Add to phone calendar" (`src/calendar.ts`, expo-calendar) and the last
+list kept on the phone for when there is no signal. The app takes that list off the phone at sign-out and
+again at the next sign-in; an app of your own does the same with `forgetCalendar`.
 
 ## Contact preferences and the one-tap stop
 

@@ -15,6 +15,7 @@ import {
   invoke,
   LIST_MAX_LIMIT,
   loadPerson,
+  MAIN_LOCATION_ID,
   type OutsideInvocationContext,
   type PublicPrincipal,
   refreshSchemaRegistry,
@@ -280,14 +281,31 @@ export async function installShop(): Promise<void> {
           fields: {
             label: { type: "text", label: "Label" },
             person: { type: "relation", label: "Person", to: "person" },
+            startsAt: { type: "datetime", label: "Starts at" },
+            endsAt: { type: "datetime", label: "Ends at" },
+            state: {
+              type: "select",
+              label: "State",
+              options: [
+                { value: "held", label: "Held" },
+                { value: "over", label: "Over" },
+              ],
+            },
             staffNote: { type: "text", label: "Staff note" },
+          },
+          states: {
+            field: "state",
+            initial: "held",
+            moves: [{ from: "held", to: "over", by: ["staff"] }],
           },
           customer: {
             field: "person",
-            read: ["person", "label"],
+            read: ["person", "label", "startsAt", "endsAt", "state"],
             write: ["label"],
             guardians: {},
           },
+          // In me.calendar and the private feed (stages 62 and 142).
+          calendarEntry: { starts: "startsAt", ends: "endsAt", title: "label", live: ["held"] },
         },
         day: {
           label: "Day",
@@ -593,6 +611,40 @@ export async function createCustomer(
       }
     }
   }
+  // On hold (stage 146, ADR 2060): why, and the private note.
+  const stop = `pst_${tag}`;
+  await rawSql.run(
+    "INSERT INTO core_person_stop (id, person_id, kind, covers, words, note, starts_at, set_at) VALUES (?, ?, 'staff', 'both', ?, ?, ?, ?)",
+    stop,
+    person.id,
+    `HoldWords-${tag}`,
+    `HoldNote-${tag}`,
+    new Date().toISOString(),
+    new Date().toISOString(),
+  );
+  customer.secrets.push(stop, `HoldWords-${tag}`, `HoldNote-${tag}`);
+  // Getting in (stage 169, ADRs 2290 and 2292): why staff let them past, and what stopped them.
+  const [visit, doorEvent] = [`vis_${tag}`, `dre_${tag}`];
+  const now = new Date().toISOString();
+  await rawSql.run(
+    "INSERT INTO core_visit (id, person_id, location_id, at, how, reason, created_at) VALUES (?, ?, ?, ?, 'staff', ?, ?)",
+    visit,
+    person.id,
+    MAIN_LOCATION_ID,
+    now,
+    `VisitReason-${tag}`,
+    now,
+  );
+  await rawSql.run(
+    "INSERT INTO core_door_event (id, person_id, location_id, what, reason, at, last_at) VALUES (?, ?, ?, 'stopped', ?, ?, ?)",
+    doorEvent,
+    person.id,
+    MAIN_LOCATION_ID,
+    `DoorReason-${tag}`,
+    now,
+    now,
+  );
+  customer.secrets.push(visit, doorEvent, `VisitReason-${tag}`, `DoorReason-${tag}`);
   await givePrograms(admin, customer, person.id, tag);
   if (options.family) await giveFamily(admin, customer, person.id, tag);
   return customer;
@@ -640,6 +692,8 @@ async function giveFamily(
     });
     await make(HOLDING, {
       label: `Holding${who}-${tag}`,
+      startsAt: new Date(Date.now() + 86_400_000).toISOString(),
+      endsAt: new Date(Date.now() + 90_000_000).toISOString(),
       person: owner,
       staffNote: `HoldingStaff${who}-${tag}`,
     });
@@ -919,9 +973,29 @@ export async function snapshot(customer: Customer): Promise<string> {
       customer.principal.personId,
     ),
   );
+  // And what stops them booking (ADR 2060).
+  rows.push(
+    await rawSql.all(
+      "SELECT * FROM core_person_stop WHERE person_id = ? ORDER BY id",
+      customer.principal.personId,
+    ),
+  );
+  // And when they came in (ADR 2290).
+  for (const table of ["core_visit", "core_door_event"]) {
+    rows.push(
+      await rawSql.all(
+        `SELECT * FROM ${table} WHERE person_id = ? ORDER BY id`,
+        customer.principal.personId,
+      ),
+    );
+  }
   // Their children and the links (ADR 0540): no one else's call may change them either.
   for (const id of customer.dependants) {
     rows.push(await rawSql.first("SELECT * FROM core_person WHERE id = ?", id));
+  }
+  // Their dates of birth (stage 144): given once by them or their parent, by nobody else.
+  for (const id of [customer.principal.personId, ...customer.dependants]) {
+    rows.push(await rawSql.first("SELECT * FROM core_person_birth_date WHERE person_id = ?", id));
   }
   rows.push(
     await rawSql.all(

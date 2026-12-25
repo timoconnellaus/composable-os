@@ -1,0 +1,45 @@
+# ADR 2291: May they come in now, with a place and a time
+
+Status: accepted, 2026-12-25 (stage 169). Builds on
+[ADR 2060](2060-one-place-that-says-whether-a-person-may-book.md) (the one question about a person)
+and [ADR 2050](2050-opening-hours-and-special-days.md) (opening and staffed hours).
+
+## Context
+
+Whether someone may come in depends on more than a hold: their plan, the hour, whether anyone is on,
+their age, what they have signed, what they owe. The phone, the tablet and the front desk must give
+one answer, and the person must be told what to do about it.
+
+## Decision
+
+1. **One function answers** (`mayComeIn` in `packages/core/src/door/may.ts`) for a Person, a location
+   and now. It gives the first reason that stops them, with one sentence and the step that fixes it,
+   in this order: a hold; no plan or pass that opens here; closed; outside their plan's times; only
+   when someone is on; too young when nobody is on; a document for that; a document for getting in;
+   money owed.
+2. **Something booked lets them in by itself**, from a few minutes before it starts (15, the
+   business's to change) until it ends. The other reasons still apply.
+3. **Each plan and pass says when it gets in, for each location** (`core_door_plan`): any time it is
+   open, when someone is on, set hours (several stretches a day), only for their bookings, or never;
+   and whether it does when nobody is on. A plan paid for every period starts at any time it is open.
+   **A pass bought once starts at "only for their bookings"**, because a pass of ten would otherwise be
+   unlimited visits.
+4. **Hours nobody has set stop nobody, except for the code.** A code opens an empty building, so for
+   the code, staffed hours that are not set mean nobody is on. Settings says so in orange.
+5. **At the desk somebody is on**, whatever the hours say, when staff check someone in.
+6. **Documents are asked for at two points of the host's own**, `door` and `door_alone`
+   ([ADR 0641](0641-agreement-points-a-pack-declares-documents-a-person-attaches.md)): the waiver, and
+   an extra agreement to be there when nobody is on. A business attaches them where it attaches every
+   other document.
+7. **Who hears why.** The person reads the sentence on their own phone. Staff read a few words, and why
+   someone is on hold only with `people:hold`. The tablet says "Please see the desk" and nothing
+   else. An AI gets the few words.
+8. It is asked again every time, so a hold set a moment ago stops a code screen already open.
+
+## Consequences
+
+- "Nobody under 18 alone" is a setting (`alone_age`), not a rule of the product. With an age set,
+  someone with no date of birth is asked for it.
+- An induction, a photo and what one person may do at the door are not reasons yet: the records they
+  need were not on main when this was built.
+- A business with no door settings goes on as it did: staff let people in.

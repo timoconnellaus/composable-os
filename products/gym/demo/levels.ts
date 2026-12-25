@@ -1,6 +1,6 @@
-// The demo gym's Juniors: a children's class twice a week, six belts with their skills, and an
-// induction that runs out after a year. Leo has done all that his orange belt takes, so a coach
-// sees him ready to move up, and his mother sees the same.
+// The demo gym's belts: Junior Movers twice a week after school beside its Saturday, six belts with
+// their skills, and an induction that runs out after a year. Leo (family.ts) has done all that his
+// orange belt takes, so a coach sees him ready to move up, and his mother sees the same.
 import {
   addDays,
   addMinutes,
@@ -13,6 +13,8 @@ import {
   WEEKDAY_KEYS,
   weekday,
 } from "@composable-os/demo-data";
+import { bornFor } from "./ages.ts";
+import { AVA, LEO } from "./family.ts";
 import { HISTORY_DAYS } from "./timetable.ts";
 
 /** Mondays and Wednesdays after school. */
@@ -55,46 +57,40 @@ const BELTS = [
 ] as const;
 const CLASSES_EACH = 15;
 
-/** The children: the belt each is at, for how many days, how often they come, and what they can do. */
+/** The children, Priya's two and four more: the belt each is at, for how many days, how often they come, and what they can do. */
 const JUNIORS = [
   {
     key: "leo",
-    given: "Leo",
-    family: "Nair",
+    who: LEO,
     belt: "yellow",
     since: 70,
     misses: [3, 9, 14],
     can: 4,
   },
-  { key: "ava", given: "Ava", family: "Nair", belt: "white", since: 40, misses: [], can: 1 },
+  { key: "ava", who: AVA, belt: "white", since: 40, misses: [], can: 1 },
   {
     key: "mia",
-    given: "Mia",
-    family: "Ellis",
+    who: "person:mia",
     belt: "yellow",
     since: 70,
     misses: [2, 5, 8, 11],
     can: 3,
   },
-  { key: "noah", given: "Noah", family: "Sato", belt: "green", since: 50, misses: [6], can: 1 },
-  { key: "zara", given: "Zara", family: "Grant", belt: "orange", since: 30, misses: [], can: 2 },
-  { key: "finn", given: "Finn", family: "Doyle", belt: null, since: 0, misses: [], can: 0 },
+  { key: "noah", who: "person:noah", belt: "green", since: 50, misses: [6], can: 1 },
+  { key: "zara", who: "person:zara", belt: "orange", since: 30, misses: [], can: 2 },
+  { key: "finn", who: "person:finn", belt: null, since: 0, misses: [], can: 0 },
+] as const;
+
+const NEW = [
+  { key: "person:mia", givenName: "Mia", familyName: "Ellis", age: 8 },
+  { key: "person:noah", givenName: "Noah", familyName: "Sato", age: 11 },
+  { key: "person:zara", givenName: "Zara", familyName: "Grant", age: 10 },
+  { key: "person:finn", givenName: "Finn", familyName: "Doyle", age: 7 },
 ] as const;
 
 export function levelSteps(o: DemoOptions): DemoStep[] {
   const first = addDays(o.anchor, -HISTORY_DAYS);
   const startedAt = localInstant(first, "05:00", o.timeZone);
-  const person = (key: string, given: string, family: string, email?: string): DemoStep => ({
-    key: `person:${key}`,
-    op: "person.create",
-    input: defined({
-      givenName: given,
-      familyName: family,
-      emails: email ? [{ email }] : undefined,
-    }),
-    at: startedAt,
-    makes: { object: "person" },
-  });
   const generate = (at?: string): DemoStep => ({
     key: `generate:juniors:${at?.slice(0, 10) ?? "now"}`,
     op: "recurring.generate",
@@ -104,22 +100,6 @@ export function levelSteps(o: DemoOptions): DemoStep[] {
   });
 
   const steps: DemoStep[] = [
-    ...imports(
-      "bookings.classtype",
-      [
-        {
-          key: "classtype:juniors",
-          values: {
-            name: "Juniors",
-            order: 6,
-            colour: "#db2777",
-            opensDays: 14,
-            closesMinutes: 30,
-          },
-        },
-      ],
-      { at: startedAt },
-    ),
     ...imports(
       "bookings.series",
       [
@@ -144,15 +124,15 @@ export function levelSteps(o: DemoOptions): DemoStep[] {
     generate(startedAt),
     generate(localInstant(addDays(o.anchor, -7), "05:00", o.timeZone)),
     generate(),
-    person("priya", "Priya", "Nair", "priya.nair@example.com"),
-    ...JUNIORS.map((j) => person(j.key, j.given, j.family)),
-    ...["leo", "ava"].map(
-      (child): DemoStep => ({
-        key: `family:${child}`,
-        op: "person.link.add",
-        input: { guardianId: ref("person:priya"), dependantId: ref(`person:${child}`) },
-      }),
-    ),
+    ...NEW.flatMap(({ key, age, ...input }): DemoStep[] => [
+      { key, op: "person.create", input, at: startedAt, makes: { object: "person" } },
+      {
+        key: `${key}:born`,
+        op: "person.birthDate.set",
+        input: { personId: ref(key), birthDate: bornFor(o.anchor, age, 40 + age) },
+        at: startedAt,
+      },
+    ]),
     ...imports("levels.set", [
       {
         key: "levels:juniors",
@@ -219,7 +199,7 @@ export function levelSteps(o: DemoOptions): DemoStep[] {
       steps.push({
         key: `booking:juniors:${date}:${j.key}`,
         op: "x.bookings.bookFor",
-        input: { classId, personId: ref(`person:${j.key}`), paidAtDesk: true },
+        input: { classId, personId: ref(j.who), paidAtDesk: true },
         ...(past ? { at: addMinutes(startsAt, -24 * 60) } : {}),
         makes: { object: "bookings.booking", idField: "bookingId" },
         tolerate: ["refused"],
@@ -239,7 +219,7 @@ export function levelSteps(o: DemoOptions): DemoStep[] {
   for (const j of JUNIORS) {
     if (!j.belt) continue;
     const at = BELTS.findIndex((belt) => belt.key === j.belt);
-    const personId = ref(`person:${j.key}`);
+    const personId = ref(j.who);
     steps.push({
       key: `standing:${j.key}`,
       op: "x.levels.move",

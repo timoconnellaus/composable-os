@@ -1,7 +1,12 @@
 // Ask for a refund of an order's payments (order.refund). Nothing is sent from here: each refund
 // goes to the Approvals inbox, and a person with the refund permission approves it there. The
 // amount is typed in major units and defaults to everything that can still be refunded.
+// What a card, cash or a transfer paid can go back as credit instead, when the buyer agreed
+// (order.refundAsCredit, stage 155): that happens at once. What credit or a gift card paid always
+// goes back onto it.
+import { creditNameInline } from "@composable-os/client";
 import { Button } from "@composable-os/ui/components/button";
+import { Checkbox } from "@composable-os/ui/components/checkbox";
 import {
   Dialog,
   DialogContent,
@@ -12,6 +17,7 @@ import {
 } from "@composable-os/ui/components/dialog";
 import { Field, FieldError, FieldLabel, Form } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
+import { RadioGroup, RadioGroupItem } from "@composable-os/ui/components/radio-group";
 import { Skeleton } from "@composable-os/ui/components/skeleton";
 import { Textarea } from "@composable-os/ui/components/textarea";
 import { Link } from "@tanstack/react-router";
@@ -22,29 +28,45 @@ import { errorMessage, useOp, useOpMutation } from "#/lib/query";
 export function RefundDialog({
   orderId,
   currency,
+  canCredit = false,
   open,
   onOpenChange,
 }: {
   orderId: string;
   currency: string;
+  /** The order is for a person, who could have credit instead. */
+  canCredit?: boolean;
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
   const payments = useOp("order.payments", { id: orderId }, { enabled: open });
   const refund = useOpMutation("order.refund", { invalidates: ["approval."] });
-  const refundable = payments.data?.refundable.reduce((sum, p) => sum + p.refundable, 0);
+  const asCredit = useOpMutation("order.refundAsCredit", { invalidates: ["credit."] });
+  const [way, setWay] = useState<"back" | "credit">("back");
+  const [agreed, setAgreed] = useState(false);
+  const left = (methods: (method: string) => boolean) =>
+    payments.data?.refundable
+      .filter((p) => methods(p.method))
+      .reduce((sum, p) => sum + p.refundable, 0);
+  const all = left(() => true);
+  const notCredit = left((method) => method !== "stored_value");
+  const offersCredit = canCredit && Boolean(notCredit);
+  const refundable = way === "credit" ? notCredit : all;
   const [amount, setAmount] = useState("");
   const [reason, setReason] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const [sent, setSent] = useState(false);
+  const [done, setDone] = useState<string | null>(null);
+  const [waits, setWaits] = useState(false);
 
   useEffect(() => {
     if (!open) return;
     setReason("");
     setError(null);
-    setSent(false);
-    refund.reset();
-  }, [open, refund.reset]);
+    setDone(null);
+    setWaits(false);
+    setWay("back");
+    setAgreed(false);
+  }, [open]);
 
   useEffect(() => {
     if (open && refundable !== undefined) setAmount(toMajorInput(refundable, currency));
@@ -66,13 +88,33 @@ export function RefundDialog({
       setError("Say why");
       return;
     }
+    if (way === "credit" && !agreed) {
+      setError("Ask them first: they have a right to their money back");
+      return;
+    }
+    const input = {
+      id: orderId,
+      reason: reason.trim(),
+      ...(minor === refundable ? {} : { amount: minor }),
+    };
     try {
-      await refund.mutateAsync({
-        id: orderId,
-        reason: reason.trim(),
-        ...(minor === refundable ? {} : { amount: minor }),
-      });
-      setSent(true);
+      if (way === "credit") {
+        const given = await asCredit.mutateAsync({ ...input, agreed: true });
+        setDone(`${formatMoney(given.amount, currency)} added to their ${creditNameInline()}.`);
+        return;
+      }
+      const asked = await refund.mutateAsync(input);
+      setWaits(asked.refunds.length > 0);
+      setDone(
+        [
+          ...(asked.refunds.length ? ["Refund sent for approval."] : []),
+          ...(asked.credited
+            ? [
+                `${formatMoney(asked.credited, currency)} is back on the credit or gift card that paid it.`,
+              ]
+            : []),
+        ].join(" "),
+      );
     } catch (err) {
       setError(errorMessage(err));
     }
@@ -84,16 +126,19 @@ export function RefundDialog({
         <DialogHeader>
           <DialogTitle>Refund</DialogTitle>
           <DialogDescription>
-            The refund waits in Approvals until a person with the refund permission approves it.
+            Money sent back waits in Approvals until a person with the refund permission approves
+            it. What credit or a gift card paid goes back on it.
           </DialogDescription>
         </DialogHeader>
-        {sent ? (
+        {done !== null ? (
           <div className="grid gap-4">
             <p className="text-sm" role="status" data-testid="refund-requested">
-              Refund sent for approval.{" "}
-              <Link to="/approvals" className="font-medium underline underline-offset-4">
-                Open Approvals
-              </Link>
+              {done}{" "}
+              {waits && (
+                <Link to="/approvals" className="font-medium underline underline-offset-4">
+                  Open Approvals
+                </Link>
+              )}
             </p>
             <DialogFooter>
               <Button onClick={() => onOpenChange(false)}>Done</Button>
@@ -112,6 +157,22 @@ export function RefundDialog({
           </div>
         ) : (
           <Form onSubmit={onSubmit} className="grid gap-4">
+            {offersCredit && (
+              <RadioGroup
+                value={way}
+                onValueChange={(next) => setWay(next as "back" | "credit")}
+                aria-label="How to give it back"
+              >
+                <FieldLabel className="min-h-11 items-center gap-3 font-normal">
+                  <RadioGroupItem value="back" />
+                  The way they paid
+                </FieldLabel>
+                <FieldLabel className="min-h-11 items-center gap-3 font-normal">
+                  <RadioGroupItem value="credit" />
+                  As {creditNameInline()}, to spend at once
+                </FieldLabel>
+              </RadioGroup>
+            )}
             <Field need="required" missing="Add an amount" className="grid gap-2">
               <FieldLabel htmlFor="refund-amount">Amount ({currency})</FieldLabel>
               <Input
@@ -137,6 +198,12 @@ export function RefundDialog({
                 maxLength={500}
               />
             </Field>
+            {way === "credit" && (
+              <FieldLabel className="min-h-11 items-center gap-3 font-normal">
+                <Checkbox checked={agreed} onCheckedChange={(on) => setAgreed(on === true)} />
+                They agreed to credit instead of their money back
+              </FieldLabel>
+            )}
             {(error || payments.isError) && (
               <FieldError>{error ?? errorMessage(payments.error)}</FieldError>
             )}
@@ -144,8 +211,16 @@ export function RefundDialog({
               <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
                 Cancel
               </Button>
-              <Button type="submit" data-testid="refund-submit" disabled={refund.isPending}>
-                {refund.isPending ? "Sending…" : "Ask for refund"}
+              <Button
+                type="submit"
+                data-testid="refund-submit"
+                disabled={refund.isPending || asCredit.isPending}
+              >
+                {refund.isPending || asCredit.isPending
+                  ? "Sending…"
+                  : way === "credit"
+                    ? "Give as credit"
+                    : "Ask for refund"}
               </Button>
             </DialogFooter>
           </Form>

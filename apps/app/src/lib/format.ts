@@ -1,5 +1,6 @@
 // Small display helpers shared by lists and record pages.
 import {
+  addDays,
   dateIn,
   END_OF_DAY,
   formatClockValue,
@@ -45,6 +46,20 @@ export function formatDateTime(value: string | null | undefined, zone?: string |
 /** A date, or an instant's local day. A date-only value (YYYY-MM-DD) is that calendar day. */
 export function formatDate(value: string | null | undefined): string {
   return formatDay(value) || (value ?? "");
+}
+
+/**
+ * The day something about a person ends, said as the host says it to them (`Tue 16 Feb`): in the
+ * business's zone, with its year only when it is not this one.
+ */
+export function holdDay(value: string, zone?: string): string {
+  const year = dateIn(value, zone).slice(0, 4) !== dateIn(new Date(), zone).slice(0, 4);
+  return formatDay(value, { ...(zone ? { zone } : {}), weekday: "short", year });
+}
+
+/** Tomorrow in `zone`, `YYYY-MM-DD`: the first day something can end on. */
+export function nextDay(zone: string): string {
+  return addDays(dateIn(new Date(), zone), 1);
 }
 
 /**

@@ -151,7 +151,8 @@ module (the till): whichever is built first builds it once, to this design.
 
 - **Step 7** — not built — needs: step 3, step 4 — Gift vouchers for a named thing.
 
-- **Step 8** — not built — needs: step 3, step 7 — Gift cards and account credit.
+- **Step 8** — superseded — by stage 155 — Gift cards and account credit. Built there without
+  waiting for step 7 (vouchers for a named thing): amended 2026-12-25, ADRs 2150 to 2154.
 
 - **Step 9** — not built — needs: step 4, step 7 — Referrals (money-off-next-payment rewards also
   after step 6).

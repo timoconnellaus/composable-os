@@ -31,6 +31,7 @@ import {
   openIntegrations,
   sentMail,
 } from "./integration-helpers.ts";
+import { monthlyPlan, openPlan } from "./membership-plans.ts";
 
 test.skip(
   process.env.E2E_REUSE_SERVER === "1" && process.env.E2E_COOLING_OFF_REUSED !== "1",
@@ -215,14 +216,8 @@ async function signInMember(
 
 /** A member subscribed to `title`'s plan (no trial), paid on the fake provider's page. */
 async function joined(memberPage: Page, origin: string, title: string): Promise<string> {
-  await memberPage.goto(
-    block("memberships-plans", "Plans", { returnUrl: `${origin}/blocks`, signedIn: true }),
-  );
-  const plans = memberPage.getByRole("region", { name: "Memberships" });
-  await plans
-    .locator("[data-slot=card]", { hasText: title })
-    .getByRole("button", { name: "Join" })
-    .click();
+  const plan = await openPlan(memberPage, origin, title);
+  await plan.getByRole("button", { name: "Join" }).click();
   await expect(memberPage.getByRole("heading", { name: /Fake payment page/i })).toBeVisible({
     timeout: 30_000,
   });
@@ -260,10 +255,7 @@ test("a new member ends their membership in the cooling-off period and sees a fu
   await setUp(page, baseURL ?? "");
   const refundsBefore = new Set(await waitingRefunds(page.request));
   const title = unique("Cool three a week ");
-  await op(page.request, "record.create", {
-    object: "memberships.plan",
-    values: { title, price: 41.5, uses: 3, per: "week", status: "on_sale" },
-  });
+  await monthlyPlan(page.request, { title, price: 41.5, uses: 3, per: "week", status: "on_sale" });
   try {
     const member = await signInMember(page, browser, baseURL ?? "");
     const memberPage = await member.newPage();
@@ -340,10 +332,7 @@ test("a member who cooled off once is refused the second time, and told why", as
   const first = unique("Cool first ");
   const second = unique("Cool second ");
   for (const title of [first, second]) {
-    await op(page.request, "record.create", {
-      object: "memberships.plan",
-      values: { title, price: 33, uses: 2, per: "week", status: "on_sale" },
-    });
+    await monthlyPlan(page.request, { title, price: 33, uses: 2, per: "week", status: "on_sale" });
   }
   try {
     const member = await signInMember(page, browser, baseURL ?? "");

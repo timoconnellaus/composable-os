@@ -3,6 +3,7 @@
 // object (a booking's class type, in Programs) is checked here, against the registry, by the same
 // walker and the same rule: every field on the way is one the customer reads.
 import {
+  CALENDAR_PATH_KEYS,
   CALENDAR_PATH_TYPES,
   CALENDAR_PUBLIC_ONLY_KEYS,
   type CalendarPathObject,
@@ -62,7 +63,7 @@ export function calendarEntryHostIssues(m: ExtensionManifest): { path: string; m
       const other = getObject(target);
       return other ? registryPathObject(other) : null;
     };
-    for (const key of ["starts", "ends", "title", "place"] as const) {
+    for (const key of CALENDAR_PATH_KEYS) {
       const declared = entry[key];
       if (declared === undefined) continue;
       const result = walkCalendarPath(
