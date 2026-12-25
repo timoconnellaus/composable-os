@@ -224,29 +224,30 @@ CREATE FUNCTION core_same_people(person text) RETURNS TABLE (person_id text) LAN
 $$;
 
 -- The three rules that count people, asking it (triggers/commerce.sql and subscriptions.sql); a
--- held use past its page's life counts no more.
-CREATE FUNCTION core_discount_use_past(u core_discount_use) RETURNS boolean LANGUAGE sql STABLE AS $$
-  SELECT (u.max_uses IS NOT NULL AND (
+-- held use past its page's life counts no more. The use is given as jsonb: a function whose header
+-- names a table cannot be copied before its tables are (postgres-draft.ts).
+CREATE FUNCTION core_discount_use_past(u jsonb) RETURNS boolean LANGUAGE sql STABLE AS $$
+  SELECT ((u->>'max_uses')::integer IS NOT NULL AND (
       SELECT count(*) FROM core_discount_use o
-      WHERE o.discount_object = u.discount_object AND o.discount_id = u.discount_id
+      WHERE o.discount_object = (u->>'discount_object') AND o.discount_id = (u->>'discount_id')
         AND (o.state = 'used' OR (o.state = 'held' AND (o.expires_at IS NULL OR o.expires_at > now())))
-    ) >= u.max_uses)
-    OR (u.code_max_uses IS NOT NULL AND (
+    ) >= (u->>'max_uses')::integer)
+    OR ((u->>'code_max_uses')::integer IS NOT NULL AND (
       SELECT count(*) FROM core_discount_use o
-      WHERE o.code_object = u.code_object AND o.code_id = u.code_id
+      WHERE o.code_object = (u->>'code_object') AND o.code_id = (u->>'code_id')
         AND (o.state = 'used' OR (o.state = 'held' AND (o.expires_at IS NULL OR o.expires_at > now())))
-    ) >= u.code_max_uses)
-    OR (u.max_per_person IS NOT NULL AND (
+    ) >= (u->>'code_max_uses')::integer)
+    OR ((u->>'max_per_person')::integer IS NOT NULL AND (
       SELECT count(*) FROM core_discount_use o
-      WHERE o.discount_object = u.discount_object AND o.discount_id = u.discount_id
+      WHERE o.discount_object = (u->>'discount_object') AND o.discount_id = (u->>'discount_id')
         AND (o.state = 'used' OR (o.state = 'held' AND (o.expires_at IS NULL OR o.expires_at > now())))
-        AND o.person_id IN (SELECT s.person_id FROM core_same_people(u.person_id) s)
-    ) >= u.max_per_person)
+        AND o.person_id IN (SELECT s.person_id FROM core_same_people(u->>'person_id') s)
+    ) >= (u->>'max_per_person')::integer)
 $$;
 
 CREATE OR REPLACE FUNCTION core_discount_use_limit() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
-  IF NEW.state IN ('held', 'used') AND NEW.kind = 'code' AND core_discount_use_past(NEW) THEN
+  IF NEW.state IN ('held', 'used') AND NEW.kind = 'code' AND core_discount_use_past(to_jsonb(NEW)) THEN
     RAISE EXCEPTION 'core_discount_use_limit';
   END IF;
   RETURN NEW;
@@ -255,7 +256,7 @@ $$;
 
 CREATE OR REPLACE FUNCTION core_discount_use_auto_limit() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
-  IF NEW.state IN ('held', 'used') AND NEW.kind = 'automatic' AND core_discount_use_past(NEW) THEN
+  IF NEW.state IN ('held', 'used') AND NEW.kind = 'automatic' AND core_discount_use_past(to_jsonb(NEW)) THEN
     RAISE EXCEPTION 'core_discount_use_auto_limit';
   END IF;
   RETURN NEW;

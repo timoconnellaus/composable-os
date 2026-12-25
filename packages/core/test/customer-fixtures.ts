@@ -586,17 +586,18 @@ export async function createCustomer(
     at,
     `ProofWords-${tag}`,
   );
+  // Twelve characters is the longest a postcode may be; the end of the tag is what differs.
+  const postcode = `PC${tag
+    .toUpperCase()
+    .replace(/[^A-Z0-9]/g, "")
+    .slice(-10)}`;
   await rawSql.run(
     "INSERT INTO core_person_postcode (person_id, postcode, given_by, set_at) VALUES (?, ?, 'person', ?)",
     person.id,
-    `PC${tag}`.toUpperCase().replace(/[^A-Z0-9]/g, ""),
+    postcode,
     at,
   );
-  customer.secrets.push(
-    `ppf_${tag}`,
-    `ProofWords-${tag}`,
-    `PC${tag}`.toUpperCase().replace(/[^A-Z0-9]/g, ""),
-  );
+  customer.secrets.push(`ppf_${tag}`, `ProofWords-${tag}`, postcode);
   await givePrograms(admin, customer, person.id, tag);
   if (options.family) await giveFamily(admin, customer, person.id, tag);
   return customer;
