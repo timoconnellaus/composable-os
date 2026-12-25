@@ -160,6 +160,8 @@ describe("default closed (criterion 1)", () => {
       "media.serve",
       "my.get",
       "my.list",
+      // Stage 145 (ADR 2050): when the business is open and staffed.
+      "openingHours.now",
       // Stage 34 step 4 (ADR 0693): a promo code on their own pending order, and off it.
       "order.applyCode",
       // Stage 25 (ADR 0428): a customer starts, reads and cancels their own orders.
@@ -226,6 +228,8 @@ describe("default closed (criterion 1)", () => {
       "invoice.view",
       "media.play",
       "media.serve",
+      // Stage 145 (ADR 2050): the website says the opening hours.
+      "openingHours.now",
       "order.applyCode",
       "order.checkout",
       // Stage 37 step 3: a guest's delivery by the order's token (ADR 0682), a basket's quote
@@ -607,6 +611,8 @@ describe("the closed handler context (ADR 0413)", () => {
       // Stage 42 (ADR 0476) and stage 28 (ADR 0444): they read which records show an item.
       "media.play",
       "media.serve",
+      // Stage 145 (ADR 2050): the hours and the closed dates; rooms go through the seam.
+      "openingHours.now",
       // Stage 34 step 4 (ADR 0693): the host reprices the caller's own pending order with a code.
       "order.applyCode",
       // Stage 25 (ADR 0428): the host itself starts and changes an order for the caller.

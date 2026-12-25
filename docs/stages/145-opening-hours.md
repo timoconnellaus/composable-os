@@ -85,13 +85,13 @@ hours are kept for each location, and the page sets the main one's.
 
 ## Status
 
-- **Step 1** — built — branch `claude/project-thread-qkhigc` — The hours and the question
+- **Step 1** — built — PR #1297 — The hours and the question
 
-- **Step 2** — built — branch `claude/project-thread-qkhigc` — Rooms and closures
+- **Step 2** — built — PR #1297 — Rooms and closures
 
-- **Step 3** — built — branch `claude/project-thread-qkhigc` — Settings, Opening hours
+- **Step 3** — built — PR #1297 — Settings, Opening hours
 
-- **Step 4** — built — branch `claude/project-thread-qkhigc` — The gym's page in the member app
+- **Step 4** — built — PR #1297 — The gym's page in the member app
 
   What differs from the plan: no web block (a website reads `openingHours.now` itself). The page
   in the member app is a row called "Opening hours", with the location's name under its title. Its
