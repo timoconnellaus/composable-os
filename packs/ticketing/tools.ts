@@ -245,7 +245,7 @@ export const orderStart = defineTool({
       .describe(
         "A guest only: their acceptances of what is due, passed on to the host as they are (each " +
           "{ versionId, typedName, signature?, answers? }); the host checks and records them. A " +
-          "signed-in member agrees first.",
+          "signed-in customer agrees first.",
       ),
   }),
   output: orderOutput,

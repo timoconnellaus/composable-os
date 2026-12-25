@@ -34,7 +34,7 @@ A thing in the shop (a club hoodie, a protein bar), with its pictures and where 
 | `image2` | `image` | Second picture |   |   |   |
 | `image3` | `image` | Third picture |   |   |   |
 | `category` | `text` | Category |   |   | Drinks, clothing, supplements: how the shop and the stock list group it. |
-| `whereSold` | `select` | Where sold | yes | one of `both`, `online`, `in_person`; default `"both"`; a person's to change | Online (posted or collected), in person (bought at the gym with Take it now), or both. A fridge drink is in person only. |
+| `whereSold` | `select` | Where sold | yes | one of `both`, `online`, `in_person`; default `"both"`; a person's to change | Online (posted or collected), in person (bought at the business with Take it now), or both. A fridge drink is in person only. |
 | `option1Name` | `text` | First option |   |   | What the variants' first option is called, e.g. Size. |
 | `option2Name` | `text` | Second option |   |   | e.g. Colour. |
 | `option3Name` | `text` | Third option |   |   | e.g. Flavour. |
@@ -219,7 +219,7 @@ One version of an item that is bought and counted (large, black), with its price
 
 ## Delivery option (`shop.delivery`)
 
-A way an order's goods reach the buyer: posted, collected, or taken now at the gym. Its price is the host's postage; a paid post or collect order gets a shipment to pack.
+A way an order's goods reach the buyer: posted, collected, or taken now at the business. Its price is the host's postage; a paid post or collect order gets a shipment to pack.
 
 |  |  |
 | --- | --- |

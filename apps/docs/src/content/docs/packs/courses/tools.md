@@ -120,7 +120,7 @@ One published course by its address (slug): its fields, its description, its out
 | `sale.coachAbout` | string or null | yes |   |   |
 | `sale.weeks` | number or null | yes |   | A program's length, where its lessons are sessions |
 | `sale.sessionsPerWeek` | number or null | yes |   |   |
-| `reviews` | array of object | yes |   | Members' reviews, newest first: empty unless the business shows them |
+| `reviews` | array of object | yes |   | Customers' reviews, newest first: empty unless the business shows them |
 | `reviews[].id` | string | yes |   |   |
 | `reviews[].by` | string | yes |   | The first name it is shown under |
 | `reviews[].stars` | number | yes |   |   |
@@ -279,7 +279,7 @@ Start an order for one course or one bundle. A signed-in customer buys as themse
 | `courseId` | string |   | min length 1, max length 64 |   |
 | `bundleId` | string |   | min length 1, max length 64 |   |
 | `email` | string |   | max length 320 | A guest's email address |
-| `agreements` | array of map of any |   | at most 20 | A guest only: their acceptances of what is due, passed on to the host as they are (each { versionId, typedName, signature?, answers? }); the host checks and records them. A signed-in member agrees first. |
+| `agreements` | array of map of any |   | at most 20 | A guest only: their acceptances of what is due, passed on to the host as they are (each { versionId, typedName, signature?, answers? }); the host checks and records them. A signed-in customer agrees first. |
 
 #### Output
 

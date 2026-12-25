@@ -508,7 +508,7 @@ export class HostQueue {
                   ? routine.routine
                     ? `Routine text ${routine.kind} (${routine.id})`
                     : `Routine text ${routine.kind}, held for a person: ${routine.heldReason ?? "not routine"}. ` +
-                      "Approving it sends this text to the member's number."
+                      "Approving it sends this text to the customer's number."
                   : routine.routine
                     ? `Routine email ${routine.kind} (${routine.id})`
                     : routine.ordinary

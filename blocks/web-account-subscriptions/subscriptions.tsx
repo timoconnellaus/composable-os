@@ -17,6 +17,7 @@ import {
   canResume,
   isLive,
   type SubscriptionsPartHooks,
+  say,
   subscriptionPrice,
   subscriptionStatus,
 } from "@composable-os/client";
@@ -134,7 +135,11 @@ export function MySubscriptions<S extends AccountSubscription>({
                       return;
                     }
                     void act(
-                      () => cancel.mutateAsync({ id: sub.id, reason: "Cancelled by the member" }),
+                      () =>
+                        cancel.mutateAsync({
+                          id: sub.id,
+                          reason: say("Cancelled by the {term:customer}"),
+                        }),
                       "Asked to cancel. It ends when the period does; it shows here once the payment provider confirms.",
                     );
                   }}

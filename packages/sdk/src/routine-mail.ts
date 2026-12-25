@@ -17,6 +17,7 @@
 
 import { z } from "zod";
 import { formatClock, formatDay, formatMinor, isTimeZone } from "./display.ts";
+import { glossaryInForce, renderTerms } from "./messages.ts";
 import { TEXT_MAX_SEGMENTS, textForm, textSegments } from "./text-count.ts";
 
 export { TEXT_MAX_SEGMENTS, textForm, textSegments };
@@ -466,13 +467,17 @@ export interface ParsedTemplate {
   error: string | null;
 }
 
-/** Parses a template; `error` says what is wrong with it (the manifest check reports it). */
+/**
+ * Parses a template; `error` says what is wrong with it (the manifest check reports it). A term
+ * ({term:business}, ADR 1400) is words, not a slot: it reads in the words in force here, and the
+ * host fills a kind's in its product's words before any reach this (routineKinds).
+ */
 export function parseTemplate(template: string): ParsedTemplate {
   const slots = new Set<string>();
   const bare = new Set<string>();
   const lines: Part[][] = [];
   let error: string | null = null;
-  for (const line of template.split("\n")) {
+  for (const line of renderTerms(template, glossaryInForce()).split("\n")) {
     const parts: Part[] = [];
     let optional: Piece[] | null = null;
     let i = 0;

@@ -9,7 +9,7 @@
 // after; R4 their bookings, coming up and past; R5 each booking names its class; R2: three short
 // sections on one page, no tabs). Booking someone in is in Classes, where the class is chosen.
 
-import { formatClock, formatDay } from "@composable-os/client";
+import { formatClock, formatDay, say } from "@composable-os/client";
 import { Badge } from "@composable-os/ui/components/badge";
 import { Button } from "@composable-os/ui/components/button";
 import { Field, FieldLabel } from "@composable-os/ui/components/field";
@@ -39,7 +39,7 @@ export function CoachMemberFinder() {
   return (
     <div className={cn(pageWidthClass("narrow"), "grid gap-4 px-4 py-6 sm:px-6")}>
       <h1 className="text-xl font-semibold" data-page-title tabIndex={-1}>
-        Members
+        {say("{Term:customers}")}
       </h1>
       <Field className="gap-1">
         <FieldLabel htmlFor="member-find">Find someone</FieldLabel>
@@ -55,7 +55,7 @@ export function CoachMemberFinder() {
       {text.length < 2 ? (
         <EmptyState
           icon={SearchIcon}
-          title="Find a member"
+          title={say("Find a {term:customer}")}
           description="Type at least two letters of their name or email to see what they hold and their bookings."
         />
       ) : found.isPending ? (
@@ -114,7 +114,7 @@ export function CoachPersonBasics({ id }: { id: string }) {
   if (basics.isError) {
     return (
       <ErrorState
-        title="Could not load this member"
+        title={say("Could not load this {term:customer}")}
         error={basics.error}
         onRetry={() => basics.refetch()}
         className="mx-4 my-6"

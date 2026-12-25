@@ -23,7 +23,7 @@ const num = (value: unknown) => (typeof value === "number" ? value : null);
 export const askAfterClasses = defineAutomation({
   label: "Ask after a number of classes",
   description:
-    "When a member is marked as attended for the class that brings them to the number in " +
+    "When a {term:customer} is marked as attended for the class that brings them to the number in " +
     "Settings (the 10th unless changed; 0 turns it off), asks them for a review about that " +
     "class type. A child is never asked, and nobody is asked twice within the cool-down.",
   onlyWith: ["bookings"],

@@ -16,6 +16,7 @@ import {
   plural,
   purchaseErrorWords,
   type RefusedDocument,
+  say,
   withAgreements,
 } from "@composable-os/client";
 import type { CoursesHooks } from "@composable-os/pack-courses/client";
@@ -186,7 +187,7 @@ export function CoursePage({
       labels={{
         whoFor: "Who it's for",
         byTheEnd: "By the end",
-        coach: "Your coach",
+        coach: say("Your {term:staffmember}"),
         inside: "What's inside",
         sample: "Try a session",
         reviews: "Reviews",

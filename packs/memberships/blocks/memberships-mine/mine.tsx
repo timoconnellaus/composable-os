@@ -12,6 +12,7 @@
 // worked out here. A membership ended that way stays shown, with where its refund is.
 // Every action is the host's operation, on their own subscription only. Web only: the app shows
 // the same and does nothing to it.
+import { say } from "@composable-os/client";
 import type {
   CoolingOffStatus,
   Holding,
@@ -121,7 +122,7 @@ export function MyMemberships({
       const asked = await change.mutateAsync({
         id: sub.id,
         planId,
-        reason: "Changed by the member",
+        reason: say("Changed by the {term:customer}"),
       });
       setChoosing(null);
       setSaid(

@@ -369,7 +369,7 @@ test("the desk cancels a place from a class's sheet, and books someone onto its 
   // The week is still in use beside the panel: a class's coach is changed on its card, and the
   // panel says so.
   await chip.click();
-  await card.getByRole("combobox", { name: "Coach" }).click();
+  await card.getByRole("combobox", { name: "Staff member" }).click();
   await page.getByRole("option", { name: coach }).click();
   await expect(sheet).toContainText(coach);
   await card.getByRole("button", { name: "Close" }).click();
@@ -394,7 +394,7 @@ test("the desk cancels a place from a class's sheet, and books someone onto its 
   await sheet.getByRole("button", { name: "Book someone in" }).click();
   const book = page.getByRole("dialog", { name: `Book someone into ${klass.name}` });
   await book.getByRole("combobox").click();
-  await page.getByRole("combobox", { name: "Search member" }).fill(added.name);
+  await page.getByRole("combobox", { name: "Search customer" }).fill(added.name);
   await page.getByRole("option", { name: new RegExp(added.name) }).click();
   await book.getByRole("button", { name: /to the waitlist/ }).click();
   await expect(book).toHaveCount(0);
@@ -445,8 +445,8 @@ test("a coach's day: their places, ticking today's names, booking someone in on 
   // one per pack (ADR 0990, UI rule U13), described by every pack's part.
   await open(page, "/settings/users");
   await page.getByLabel("Fixed role", { exact: true }).click();
-  await expect(page.getByRole("option", { name: "Coach", exact: true })).toHaveCount(1);
-  await page.getByRole("option", { name: "Coach", exact: true }).click();
+  await expect(page.getByRole("option", { name: "Staff member", exact: true })).toHaveCount(1);
+  await page.getByRole("option", { name: "Staff member", exact: true }).click();
   await expect(page.getByText(/^Classes: .* Clients: /)).toBeVisible();
   // Given Programs' spelling of it, the account holds the one coach role.
   const coach = await staffAccount(browser, page, baseURL ?? "", unique("Coach "), {

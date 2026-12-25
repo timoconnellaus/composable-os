@@ -9,11 +9,11 @@
     "./client": "./client/index.ts",
     "./messages": "./messages/en.ts"
   },
-  "description": "Bookings: a gym's or studio's timetable (weekly series that make dated classes in local time), rooms, coaches, closures, and the bookings members make and cancel within the class type's rules, spending a membership's or pass's use (stage 31a). Its class types are its own (stage 78). Installed in every deployment of a product that lists it. Bundled as source into cos-runner.",
+  "description": "Bookings: a business's timetable (weekly series that make dated classes in local time), rooms, staff, closures, and the bookings customers make and cancel within the class type's rules, spending a membership's or pass's use (stage 31a). Its class types are its own (stage 78). Installed in every deployment of a product that lists it. Bundled as source into cos-runner.",
   "composableOs": {
     "optional": true,
     "label": "Bookings",
-    "description": "A timetable of classes made from weekly series, booked and cancelled by members on the web and in the app within the gym's rules."
+    "description": "A timetable of classes made from weekly series, booked and cancelled by customers on the web and in the app within the business's rules."
   },
   "scripts": {
     "typecheck": "tsgo --noEmit && tsgo --noEmit -p blocks/tsconfig.web.json && tsgo --noEmit -p blocks/tsconfig.native.json && tsgo --noEmit -p test/blocks/tsconfig.json",

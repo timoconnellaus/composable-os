@@ -218,7 +218,7 @@ function describeEmail(change: StoredEmail) {
   const { input } = change;
   const builder = buildDescription(
     `Gives customer ${input.customerRef} at ${PROVIDER_TITLES[change.provider]} a new email ` +
-      "address, the one the member proved by a code when they changed their sign-in address. " +
+      "address, the one the customer proved by a code when they changed their sign-in address. " +
       "The provider sends its receipts and its own emails there from now on. No money moves.",
   )
     .inline("Provider", PROVIDER_TITLES[change.provider])

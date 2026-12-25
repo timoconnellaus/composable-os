@@ -7,7 +7,7 @@
 // the first call only the extension's own files are parsed. Synchronous and CPU-bound.
 import type { SourceIssue } from "@composable-os/core";
 import type ts from "typescript";
-import { isExtensionSource } from "./build.ts";
+import { isExtensionSource, SDK_IMPORTS } from "./build.ts";
 import { resolveOwnImport } from "./resolve.ts";
 
 /** The declarations a check reads: virtual paths, their text and every import's resolution. */
@@ -24,7 +24,6 @@ const MAX_MESSAGE_LENGTH = 2_000;
 
 /** Extension files live under this virtual directory; issue paths are relative to it. */
 const ROOT = "/ext/";
-const SDK_SPECIFIER = "@composable-os/sdk";
 
 /**
  * A type checker for extension source over `types`, using compiler `ts`. Keep the result: it
@@ -72,7 +71,7 @@ export function createTypechecker(
     specifier: string,
     files: Record<string, string>,
   ): ts.ResolvedModuleFull | undefined {
-    if (specifier === SDK_SPECIFIER) {
+    if (SDK_IMPORTS.includes(specifier)) {
       return { resolvedFileName: types.entry, extension: ts.Extension.Dts };
     }
     if (!specifier.startsWith("./") && !specifier.startsWith("../")) return undefined;

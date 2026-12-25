@@ -57,6 +57,7 @@ import {
 } from "../journeys/index.ts";
 import { defineOperation, type HandlerContext } from "../operation.ts";
 import { holdsPermission } from "../principals.ts";
+import { inProductWords } from "../product.ts";
 import { jsonList } from "../records/common.ts";
 import { ALWAYS_REVIEWED_PUBLISHERS } from "../records/publish.ts";
 import { loadRoutineMailSettings } from "../routine-mail/index.ts";
@@ -1457,7 +1458,7 @@ export const journeySignalsList = defineOperation({
       .execute();
     const items = [];
     for (const row of rows) {
-      const manifest = jsonColumn(row.manifest) as {
+      const manifest = inProductWords(jsonColumn(row.manifest)) as {
         label?: string | null;
         journeySignals?: Record<
           string,

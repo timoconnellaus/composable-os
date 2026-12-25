@@ -24,6 +24,7 @@ import { ConflictError, NotFoundError } from "../errors.ts";
 import { getObject } from "../fields/index.ts";
 import type { ObjectDefinition } from "../fields/types.ts";
 import { loadRecord } from "../operations/record.ts";
+import { inProductWords } from "../product.ts";
 import type { Reader } from "../visibility/index.ts";
 
 type Db = Kysely<CoreDatabase>;
@@ -64,7 +65,7 @@ async function declarations(
   for (const row of await query.execute()) {
     if (row.messageBlanks == null) continue;
     try {
-      out.set(row.id, jsonColumn<MessageBlanksManifest>(row.messageBlanks));
+      out.set(row.id, inProductWords(jsonColumn<MessageBlanksManifest>(row.messageBlanks)));
     } catch {
       // A manifest that cannot be read declares nothing.
     }

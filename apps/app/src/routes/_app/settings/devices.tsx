@@ -4,6 +4,7 @@
 // enrolled it, when it was last seen, the browser and network it last came from and any change
 // flagged, a lock-out from wrong codes, changes its use, and revokes it. The host decides every
 // one of these (an admin who is a person; every admin is told); the page only shows its answers.
+import { say } from "@composable-os/client";
 import { Badge } from "@composable-os/ui/components/badge";
 import { Button } from "@composable-os/ui/components/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@composable-os/ui/components/card";
@@ -65,7 +66,9 @@ function DevicesPage() {
     <PageLayout
       title="Devices"
       back={{ to: "/settings", label: "Settings" }}
-      description="The business's own tablets, each enrolled by an admin for one use. A desk signing tablet holds no sign-in: a member signs on it in a session someone on the staff starts."
+      description={say(
+        "The business's own tablets, each enrolled by an admin for one use. A desk signing tablet holds no sign-in: a {term:customer} signs on it in a session someone on the staff starts.",
+      )}
       actions={
         list.data?.configured ? (
           <Button onClick={() => setEnrolling(true)}>Enrol a device</Button>
@@ -296,8 +299,9 @@ function EnrolDialog({ deskUrl, onClose }: { deskUrl: string | null; onClose: ()
         <DialogHeader>
           <DialogTitle>Enrol a device</DialogTitle>
           <DialogDescription>
-            For desk signing: a member signs on it in a session someone on the staff starts. A
-            check-in tablet and a till come with their packs.
+            {say(
+              "For desk signing: a {term:customer} signs on it in a session someone on the staff starts. A check-in tablet and a till come with their packs.",
+            )}
           </DialogDescription>
         </DialogHeader>
         {made ? (

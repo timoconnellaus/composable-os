@@ -31,7 +31,7 @@ interface Comment {
   madeByName: string | null;
 }
 
-test("an admin pins a review comment on the weekly class form's Coach field, then marks it done", async ({
+test("an admin pins a review comment on the weekly class form's Staff member field, then marks it done", async ({
   page,
 }) => {
   test.setTimeout(180_000);

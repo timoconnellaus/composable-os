@@ -60,7 +60,7 @@ const shift = z.object({
   zone: z.string().nullable(),
   place: z.string().nullable(),
   uncovered: z.boolean().describe("Nobody is on it"),
-  noAccount: z.boolean().describe("Its person has no staff account (a visiting coach)"),
+  noAccount: z.boolean().describe("Its person has no staff account (a visiting staff member)"),
   account: z.string().nullable(),
   name: z.string().nullable().describe("Who is on it"),
   mine: z.boolean().describe("It is the caller's"),
@@ -179,7 +179,7 @@ export const week = defineTool({
     "The roster: every shift from `from` to `to` (local dates, both included, at most 62 days; " +
     "a week from today when left out), classes and duty shifts alike, each with its kind, time, " +
     "place and who is on it (or nobody), and its open offer. Someone who rosters also sees each " +
-    "shift's warnings. Shows nothing of a class's bookings or members.",
+    "shift's warnings. Shows nothing of a class's bookings or customers.",
   input: z.object({ from: localDate.optional(), to: localDate.optional() }),
   output: roster,
   risk: "read",
@@ -540,7 +540,9 @@ const candidate = z.object({
   account: z.string(),
   name: z.string(),
   eligible: z.boolean().describe("Qualified, free and available: could take it"),
-  noProfile: z.boolean().describe("The shift cannot name them (a class needs a coach profile)"),
+  noProfile: z
+    .boolean()
+    .describe("The shift cannot name them (whoever takes a class needs a profile)"),
   warnings: z.array(warning),
   clash,
 });
@@ -625,7 +627,7 @@ export const patterns = defineTool({
 
 export const setPattern = defineTool({
   description:
-    "Change a regular pattern's person (a class series' coach, a duty series' person), or nobody " +
+    "Change a regular pattern's person (a class series' staff member, a duty series' person), or nobody " +
     "(account null), from a date (today when left out): its shifts from then follow, except " +
     "those that keep their own person. Refused whole if it would put them on two shifts at once " +
     "on any date, naming the dates. Whoever rosters; an assistant may ask, and a person applies it.",

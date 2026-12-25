@@ -1,6 +1,7 @@
 // Turning extension source into sandbox modules: transpile TypeScript (sucrase: types stripped,
 // ES modules kept), then check and rewrite imports. Extension code may import only its own files
-// (relative paths that stay inside the extension) and `@composable-os/sdk`. Host modules are never imported
+// (relative paths that stay inside the extension) and `@composable-os/sdk`, whose words
+// (`@composable-os/sdk/messages`, what a pack's messages file reads) are the same module. Host modules are never imported
 // by extension code: the fixed entry module (src/executor/worker-code.ts) wires only the declared
 // ones and hands them to tools as `ctx`, so an undeclared module cannot be reached (ADR 0025).
 // `node:*`, other packages, dynamic `import()` and `require` are refused here; the Dynamic
@@ -11,6 +12,8 @@ import type { transform as sucraseTransform } from "sucrase";
 import { resolveOwnImport } from "./resolve.ts";
 
 export const SDK_SPECIFIER = "cos-sdk";
+/** What extension code may import by name: both are the one SDK module the sandbox holds. */
+export const SDK_IMPORTS: readonly string[] = ["@composable-os/sdk", "@composable-os/sdk/messages"];
 export const MAX_FILES = 100;
 export const MAX_SOURCE_BYTES = 1_000_000;
 
@@ -106,7 +109,7 @@ export function buildExtension(files: Record<string, string>, transform: Transfo
       issues.push({ code: "import", path, message: "import.meta is not available in extensions" });
     }
     const rewrite = (_match: string, head: string, quote: string, specifier: string) => {
-      if (specifier === "@composable-os/sdk") return `${head}${quote}${SDK_SPECIFIER}${quote}`;
+      if (SDK_IMPORTS.includes(specifier)) return `${head}${quote}${SDK_SPECIFIER}${quote}`;
       if (specifier.startsWith("./") || specifier.startsWith("../")) {
         const target = resolveOwnImport(path, specifier, (p) => Object.hasOwn(files, p));
         if (!target) {

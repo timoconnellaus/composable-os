@@ -3,6 +3,7 @@
 // (never from anything the extension says about itself).
 import type { ExtensionManifest, PermissionsManifest } from "@composable-os/sdk";
 import { automationSummary, manifestSummaryContext, triggerText } from "../automations/summary.ts";
+import { inProductWords } from "../product.ts";
 import type { SchemaChange } from "./reconciler.ts";
 
 // --- Diff --------------------------------------------------------------------------------------
@@ -380,7 +381,7 @@ export function computeImpact(input: {
       widens,
     },
     modules: [...requested.modules],
-    triggers: Object.entries(manifest.automations).map(([name, a]) => ({
+    triggers: Object.entries(inProductWords(manifest.automations)).map(([name, a]) => ({
       name,
       label: a.label,
       trigger: triggerText(a, labels),

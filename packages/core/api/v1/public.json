@@ -4259,7 +4259,7 @@
     },
     {
       "name": "x.bookings.buy",
-      "description": "Pay for one class (a drop-in), on the website: for a visitor, or a member with nothing to spend on it. The host makes the booking held while it is paid for (a place kept), prices it from the class's drop-in price, and starts its order; nothing is paid here. The buyer then calls order.checkout with the order's id (and a guest's token) to pay on the provider's page: the verified payment books them; an order left unpaid expires after a few minutes and the place goes back. The same rules as booking hold (when booking opens and closes, booked by the gym only, one booking per person per class); a full class is refused (only members with a membership or pass wait for a place). A signed-in member buys as themselves, or for a child the gym linked to them (forPersonId; they pay, it is the child's booking); a guest gives their email address. Cancelled in time, or by the gym, the money goes back to the card once a member of staff approves the refund; cancelled late, it is kept. Amounts in the currency's minor unit. (Extension tool from Bookings 0.1.0.)",
+      "description": "Pay for one class (a drop-in), on the website: for a visitor, or a customer with nothing to spend on it. The host makes the booking held while it is paid for (a place kept), prices it from the class's drop-in price, and starts its order; nothing is paid here. The buyer then calls order.checkout with the order's id (and a guest's token) to pay on the provider's page: the verified payment books them; an order left unpaid expires after a few minutes and the place goes back. The same rules as booking hold (when booking opens and closes, booked by the business only, one booking per person per class); a full class is refused (only customers with a membership or pass wait for a place). A signed-in customer buys as themselves, or for a child the business linked to them (forPersonId; they pay, it is the child's booking); a guest gives their email address. Cancelled in time, or by the business, the money goes back to the card once a member of staff approves the refund; cancelled late, it is kept. Amounts in the currency's minor unit. (Extension tool from Bookings 0.1.0.)",
       "risk": "write",
       "audiences": ["public"],
       "kind": "mutation",
@@ -4275,7 +4275,7 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 64,
-            "description": "A child of theirs to book for instead (a dependant the gym linked to them; see family). The child's own membership or pass pays, never the parent's."
+            "description": "A child of theirs to book for instead (a dependant the business linked to them; see family). The child's own membership or pass pays, never the parent's."
           },
           "email": {
             "type": "string",
@@ -4293,7 +4293,7 @@
               "properties": {},
               "additionalProperties": {}
             },
-            "description": "A guest only: their acceptances of what is due, passed on to the host as they are (each { versionId, typedName, signature?, answers? }); the host checks and records them. A signed-in member agrees first."
+            "description": "A guest only: their acceptances of what is due, passed on to the host as they are (each { versionId, typedName, signature?, answers? }); the host checks and records them. A signed-in customer agrees first."
           }
         },
         "required": ["classId"],
@@ -4371,7 +4371,7 @@
                   "ask_desk",
                   "try_later"
                 ],
-                "description": "no_drop_in: the class cannot be paid for online (no drop-in price). ask_desk: the address given cannot be used. try_later: too many places are held for payment just now. waitlist_closed: the class is full and it is too close to the start to wait for a place (nobody is moved in from the waitlist then). not_open: booking has not opened yet (see opensAt). closed: booking has closed. not_running: the class was cancelled or is over. person_exists: someone on file has that email (see people). possible_duplicates: people on file may be this person (see people; book one of them, or ask again with confirmNew). staff_only: this class is booked by the gym. no_use: nothing the member holds can pay for it (see detail). already_booked: they already have a place. full: no places left. too_late: the class has started, so it cannot be cancelled. not_found: no such class or booking of theirs. changed: it changed meanwhile; try again."
+                "description": "no_drop_in: the class cannot be paid for online (no drop-in price). ask_desk: the address given cannot be used. try_later: too many places are held for payment just now. waitlist_closed: the class is full and it is too close to the start to wait for a place (nobody is moved in from the waitlist then). not_open: booking has not opened yet (see opensAt). closed: booking has closed. not_running: the class was cancelled or is over. person_exists: someone on file has that email (see people). possible_duplicates: people on file may be this person (see people; book one of them, or ask again with confirmNew). staff_only: this class is booked by the business. no_use: nothing the customer holds can pay for it (see detail). already_booked: they already have a place. full: no places left. too_late: the class has started, so it cannot be cancelled. not_found: no such class or booking of theirs. changed: it changed meanwhile; try again."
               },
               "message": {
                 "type": "string"
@@ -4420,7 +4420,7 @@
     },
     {
       "name": "x.bookings.classGet",
-      "description": "One scheduled class of the timetable: its name, class type, start and end in its own time zone, coach, room, notes for members, how many places are left of how many, how many wait and until when its waitlist moves people in, and until when a place booked now is cancelled in time. Not found once it is not scheduled. Never who is booked. Read-only. (Extension tool from Bookings 0.1.0.)",
+      "description": "One scheduled class of the timetable: its name, class type, start and end in its own time zone, staff member, room, notes for customers, how many places are left of how many, how many wait and until when its waitlist moves people in, and until when a place booked now is cancelled in time. Not found once it is not scheduled. Never who is booked. Read-only. (Extension tool from Bookings 0.1.0.)",
       "risk": "read",
       "audiences": ["public"],
       "kind": "query",
@@ -4630,7 +4630,7 @@
     },
     {
       "name": "x.bookings.timetable",
-      "description": "The gym's timetable: its scheduled classes between two times (default: the next 7 days), soonest first, each with its name, class type, start and end in its own time zone, coach, room, notes for members, how many places are left of how many, how many wait and until when its waitlist moves people in, and until when a place booked now is cancelled in time. Filter by class type or coach. Only what the public may read: never who is booked. Booking rules (when booking opens, whether the gym books it) are the host's: book answers with them. Read-only. (Extension tool from Bookings 0.1.0.)",
+      "description": "The business's timetable: its scheduled classes between two times (default: the next 7 days), soonest first, each with its name, class type, start and end in its own time zone, staff member, room, notes for customers, how many places are left of how many, how many wait and until when its waitlist moves people in, and until when a place booked now is cancelled in time. Filter by class type or staff member. Only what the public may read: never who is booked. Booking rules (when booking opens, whether the business books it) are the host's: book answers with them. Read-only. (Extension tool from Bookings 0.1.0.)",
       "risk": "read",
       "audiences": ["public"],
       "kind": "query",
@@ -4957,7 +4957,7 @@
               "properties": {},
               "additionalProperties": {}
             },
-            "description": "A guest only: their acceptances of what is due, passed on to the host as they are (each { versionId, typedName, signature?, answers? }); the host checks and records them. A signed-in member agrees first."
+            "description": "A guest only: their acceptances of what is due, passed on to the host as they are (each { versionId, typedName, signature?, answers? }); the host checks and records them. A signed-in customer agrees first."
           }
         },
         "additionalProperties": {}
@@ -5418,7 +5418,7 @@
               "required": ["id", "by", "stars", "words"],
               "additionalProperties": false
             },
-            "description": "Members' reviews, newest first: empty unless the business shows them"
+            "description": "Customers' reviews, newest first: empty unless the business shows them"
           },
           "currency": {
             "description": "The currency prices are in (ISO 4217), the deployment's one; null until it is set",
@@ -5518,7 +5518,7 @@
     },
     {
       "name": "x.forms.form",
-      "description": "A form by its address, as the caller may answer it now: its version, title, questions and thank-you words, whether it is anonymous, whether a Turnstile token is needed, and the host's token of when it was shown (send it back with the answers). A form that is not open to the caller now (a draft, closed, not published, out of its dates, for signed-in customers only, or no such address) is not found, the same answer whatever the reason. Or open the form a personal link is for: `link`, the token from its email (no sign-in needed; a signed-in member's own link from Needs your attention is `linkedForm`). A link that cannot be used (used, expired, unknown) is one answer whatever is wrong, and opening it uses nothing. Read-only. (Extension tool from Forms 0.1.0.)",
+      "description": "A form by its address, as the caller may answer it now: its version, title, questions and thank-you words, whether it is anonymous, whether a Turnstile token is needed, and the host's token of when it was shown (send it back with the answers). A form that is not open to the caller now (a draft, closed, not published, out of its dates, for signed-in customers only, or no such address) is not found, the same answer whatever the reason. Or open the form a personal link is for: `link`, the token from its email (no sign-in needed; a signed-in customer's own link from Needs your attention is `linkedForm`). A link that cannot be used (used, expired, unknown) is one answer whatever is wrong, and opening it uses nothing. Read-only. (Extension tool from Forms 0.1.0.)",
       "risk": "read",
       "audiences": ["public"],
       "kind": "query",
@@ -5763,7 +5763,7 @@
               "properties": {},
               "additionalProperties": {}
             },
-            "description": "A guest only: their acceptances of what is due, passed on to the host as they are (each { versionId, typedName, signature?, answers? }); the host checks and records them. A signed-in member agrees first."
+            "description": "A guest only: their acceptances of what is due, passed on to the host as they are (each { versionId, typedName, signature?, answers? }); the host checks and records them. A signed-in customer agrees first."
           }
         },
         "required": ["passTypeId"],
@@ -6100,7 +6100,7 @@
     },
     {
       "name": "x.shop.deliveryOptions",
-      "description": "The ways an online order can reach its buyer, for a checkout's choice: each active post option (its price, free over an amount, the countries it posts to) and each collect option (where to collect). An option with no price yet is not offered. Take it now is for buying at the gym, not here. Prices are in the major unit of `currency`, shown as set: order.quote prices the order with the option chosen, and the host refuses an option that is off or does not post to the address. Read-only. (Extension tool from Shop 0.1.0.)",
+      "description": "The ways an online order can reach its buyer, for a checkout's choice: each active post option (its price, free over an amount, the countries it posts to) and each collect option (where to collect). An option with no price yet is not offered. Take it now is for buying at the business, not here. Prices are in the major unit of `currency`, shown as set: order.quote prices the order with the option chosen, and the host refuses an option that is off or does not post to the address. Read-only. (Extension tool from Shop 0.1.0.)",
       "risk": "read",
       "audiences": ["public"],
       "kind": "query",
@@ -6609,7 +6609,7 @@
               "properties": {},
               "additionalProperties": {}
             },
-            "description": "A guest only: their acceptances of what is due, passed on to the host as they are (each { versionId, typedName, signature?, answers? }); the host checks and records them. A signed-in member agrees first."
+            "description": "A guest only: their acceptances of what is due, passed on to the host as they are (each { versionId, typedName, signature?, answers? }); the host checks and records them. A signed-in customer agrees first."
           }
         },
         "required": ["lines"],

@@ -15,7 +15,7 @@
 // Not designed yet (stage 96 step 7's Status): booking someone into a class with places (the desk
 // does it, as before), who came to a done class ("13 of 14 came"), the gym's closed weeks.
 import type { ScreenLinks } from "@composable-os/client";
-import { addDays, clockIn, formatDay, plural, todayIn, weekOf } from "@composable-os/client";
+import { addDays, clockIn, formatDay, plural, say, todayIn, weekOf } from "@composable-os/client";
 import type { BookingsHooks } from "@composable-os/pack-bookings/client";
 import {
   classTime,
@@ -410,7 +410,7 @@ export function sheetProps(
       onValueChange: (id) => on.moveTo?.change(id),
     },
     memberSearchSelect: {
-      label: "Member",
+      label: t("gym.timetable.member"),
       options: (on.member?.options ?? []).map((p) => ({
         value: p.id,
         label: p.name ?? "No name",
@@ -442,8 +442,8 @@ const NO_SHEET: Pick<StaffTimetableViewProps, SheetKey> = {
   name3: "",
   name4: "",
   summary: "",
-  memberSearchSelect: { label: "Member", options: [], value: null, onValueChange: () => {} },
-  moveToSearchSelect: { label: "Move to", options: [], value: null, onValueChange: () => {} },
+  memberSearchSelect: { label: "", options: [], value: null, onValueChange: () => {} },
+  moveToSearchSelect: { label: "", options: [], value: null, onValueChange: () => {} },
 };
 
 type SheetHooks = Pick<
@@ -762,7 +762,7 @@ export function StaffTimetable({
             className="max-md:min-h-11"
             onClick={() => setClosing(phone ? chosen : monday < today ? today : monday)}
           >
-            Close the gym
+            {say("Close the {term:business}")}
           </Button>
         ) : null}
       </div>

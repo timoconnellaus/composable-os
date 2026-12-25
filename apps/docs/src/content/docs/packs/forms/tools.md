@@ -12,7 +12,7 @@ Each tool is called as `x.forms.<tool>`. Its description is the one a model read
 
 ### form
 
-A form by its address, as the caller may answer it now: its version, title, questions and thank-you words, whether it is anonymous, whether a Turnstile token is needed, and the host's token of when it was shown (send it back with the answers). A form that is not open to the caller now (a draft, closed, not published, out of its dates, for signed-in customers only, or no such address) is not found, the same answer whatever the reason. Or open the form a personal link is for: `link`, the token from its email (no sign-in needed; a signed-in member's own link from Needs your attention is `linkedForm`). A link that cannot be used (used, expired, unknown) is one answer whatever is wrong, and opening it uses nothing. Read-only.
+A form by its address, as the caller may answer it now: its version, title, questions and thank-you words, whether it is anonymous, whether a Turnstile token is needed, and the host's token of when it was shown (send it back with the answers). A form that is not open to the caller now (a draft, closed, not published, out of its dates, for signed-in customers only, or no such address) is not found, the same answer whatever the reason. Or open the form a personal link is for: `link`, the token from its email (no sign-in needed; a signed-in customer's own link from Needs your attention is `linkedForm`). A link that cannot be used (used, expired, unknown) is one answer whatever is wrong, and opening it uses nothing. Read-only.
 
 |  |  |
 | --- | --- |
@@ -72,7 +72,7 @@ Send answers to a form the caller may answer (from `form`). The host checks the 
 
 ### linkedForm
 
-The form a signed-in member's own personal link is for (or a child's they are a guardian of): `linkId` is the id Needs your attention gives (me.attention, kind form_to_fill). As `form` gives it; a link that cannot be used is one answer. Read-only.
+The form a signed-in customer's own personal link is for (or a child's they are a guardian of): `linkId` is the id Needs your attention gives (me.attention, kind form_to_fill). As `form` gives it; a link that cannot be used is one answer. Read-only.
 
 |  |  |
 | --- | --- |
@@ -101,7 +101,7 @@ The form a signed-in member's own personal link is for (or a child's they are a 
 
 ### submitLinked
 
-Send answers by a signed-in member's own personal link (or a child's they are a guardian of), from Needs your attention: `linkId` as `linkedForm` opened it. The answers are the link's person's, once; a link that cannot be used is one answer, the same as for a token.
+Send answers by a signed-in customer's own personal link (or a child's they are a guardian of), from Needs your attention: `linkId` as `linkedForm` opened it. The answers are the link's person's, once; a link that cannot be used is one answer, the same as for a token.
 
 |  |  |
 | --- | --- |

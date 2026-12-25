@@ -218,6 +218,23 @@ describe("the practitioner entry point (stage 43, ADR 0581)", () => {
   });
 });
 
+describe("the product's words (ADR 1400)", () => {
+  it("the generated client tells the app a product's own words, and nothing for the platform's", () => {
+    const contract = productContract([deals, greeter]);
+    const customer = { one: "member", other: "members" };
+    const own = renderClient(contract, { product: "fixture-b", glossary: { customer } });
+    expect(own["customer.ts"]).toContain(
+      'import { type ClientOptions, createClient, setGlossary } from "@composable-os/client";',
+    );
+    expect(own["customer.ts"]).toContain(
+      'setGlossary({"customer":{"one":"member","other":"members"}});',
+    );
+    const plain = renderClient(contract, { product: "fixture-b", glossary: {} });
+    expect(plain).toEqual(renderClient(contract, { product: "fixture-b" }));
+    expect(plain["customer.ts"]).not.toContain("setGlossary");
+  });
+});
+
 describe("the bundle split (criterion 7)", () => {
   it("the built customer entry point contains no staff operation name", async () => {
     const contract = productContract([deals, greeter]);

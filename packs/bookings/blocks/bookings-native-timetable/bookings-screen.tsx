@@ -4,7 +4,7 @@
 // the host's answer, asked first and confirmed on the page, with what it costs.
 // Not designed yet, so the old way stays: loading and a failed load. Not built:
 // a place that came free and why the gym cancelled a class (the host does not say yet).
-import { dateIn, formatDay, todayIn } from "@composable-os/client";
+import { dateIn, formatDay, say, todayIn } from "@composable-os/client";
 import type { BookingsHooks, MyBooking } from "@composable-os/pack-bookings/client";
 import {
   bookedAtLabel,
@@ -36,7 +36,7 @@ const NOTICE_MS = 8000;
 
 /** A booking's status: booked, its waitlist place, or a drop-in not yet paid. */
 function statusOf(booking: MyBooking): string {
-  if (booking.classState === "cancelled") return "Cancelled by the gym";
+  if (booking.classState === "cancelled") return say("Cancelled by the {term:business}");
   if (booking.state === "waiting") return waitlistPlace(booking.position);
   if (booking.state === "pending") return "Not paid yet";
   return t("gym.bookings.booked");

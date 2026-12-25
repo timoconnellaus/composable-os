@@ -91,6 +91,45 @@ and `pass` as the platform's defaults. Stage 78 step 10, settled later (ADR 1130
 - **Other languages.** A term has two forms, enough for English. A language with more plural
   forms needs more forms per term.
 
+### Amended 2026-12-25: the packs, their blocks and the lint
+
+The first three points above are built (stage 78 step 10).
+
+- **Every general pack's labels, messages, help, notices and seeds refer to terms.** The Gym's
+  text was compared with what it said before, line by line, and is the same but for a few lines
+  that were wrong for every product (Jobs said "plumber's licence" to any trade).
+- **A page and an app are told the glossary once** (`setGlossary`, in `@composable-os/sdk/messages`
+  and `@composable-os/client`): the staff app from its server's first page, a client's web and phone
+  app from their generated client, which carries the product's glossary. A pack's messages file
+  makes its `t` with `packWords`, and a base block says a line with `say`; both read the words in
+  force. So a word is read as it is drawn, never as a file loads.
+- **What extension code writes is filled by the host as it is written**: a notice, a task, an
+  email, a status line, and a seed's records. These are the business's own records from then on,
+  so a record a business already has keeps the name it was given (a gym's "Collect at the gym"),
+  and one written before a change of product keeps the words of that day. This is the one place
+  decision 4's "never stored" does not hold: a sent email cannot be read again in other words.
+- **Extension code may import `@composable-os/sdk/messages`** beside `@composable-os/sdk` (ADR
+  0025). It is the same module in the sandbox; the narrow path keeps the rest of the sdk out of a
+  phone app that uses a pack's messages.
+- **The lint is `scripts/check-industry-words.mjs`**, in `pnpm lint`. It refuses a trade's word
+  ("coach", "gym", "member", "tradie", "plumber", "TAFE" and the like) in a general pack, a base
+  block, the platform and the staff app, and a term read as a file loads. What a pack may say, with
+  the reason, is `scripts/industry-words.mjs`; the old ones left, nearly all in the platform's own
+  descriptions, are counted per file in `scripts/industry-words-left.json`, which only shrinks. The
+  packs' own documents (`packs/*/docs`) are not read by it.
+- **A client's own product with no glossary says the platform's words** ("customer", "staff
+  member", "business"), where a general pack used to say the gym's. Writing the typed client then
+  says so, with where to give the words.
+
+- **A term brings no article.** "a {term:customer}" is written for words that start with a
+  consonant, as every shipped product's do. A product whose word is "athlete" reads "a athlete" until
+  terms gain an article form; write "the" or a plural where a sentence allows it.
+- **`extension.get` answers a pack's manifest as it was written**, terms and all: it is what the
+  author reads. Every other answer is in the product's words. The docs site shows the platform's
+  words, and its check refuses a page with a term left in it.
+
+Still left: `build.setWords`, and other languages.
+
 ## Consequences
 
 - `Product.words` is gone; nothing read it.

@@ -12,7 +12,7 @@ Each tool is called as `x.bookings.<tool>`. Its description is the one a model r
 
 ### timetable
 
-The gym's timetable: its scheduled classes between two times (default: the next 7 days), soonest first, each with its name, class type, start and end in its own time zone, coach, room, notes for members, how many places are left of how many, how many wait and until when its waitlist moves people in, and until when a place booked now is cancelled in time. Filter by class type or coach. Only what the public may read: never who is booked. Booking rules (when booking opens, whether the gym books it) are the host's: book answers with them. Read-only.
+The business's timetable: its scheduled classes between two times (default: the next 7 days), soonest first, each with its name, class type, start and end in its own time zone, staff member, room, notes for customers, how many places are left of how many, how many wait and until when its waitlist moves people in, and until when a place booked now is cancelled in time. Filter by class type or staff member. Only what the public may read: never who is booked. Booking rules (when booking opens, whether the business books it) are the host's: book answers with them. Read-only.
 
 |  |  |
 | --- | --- |
@@ -61,7 +61,7 @@ The gym's timetable: its scheduled classes between two times (default: the next 
 
 ### classGet
 
-One scheduled class of the timetable: its name, class type, start and end in its own time zone, coach, room, notes for members, how many places are left of how many, how many wait and until when its waitlist moves people in, and until when a place booked now is cancelled in time. Not found once it is not scheduled. Never who is booked. Read-only.
+One scheduled class of the timetable: its name, class type, start and end in its own time zone, staff member, room, notes for customers, how many places are left of how many, how many wait and until when its waitlist moves people in, and until when a place booked now is cancelled in time. Not found once it is not scheduled. Never who is booked. Read-only.
 
 |  |  |
 | --- | --- |
@@ -157,7 +157,7 @@ No fields.
 
 ### classAdd
 
-Add a class to the timetable: makes the class (a class type of this name, in the stream given, or in none) and one weekly class for each time, each time with its own days, start and minutes; all the times or none. The host then makes its dated classes ahead. Refused, with nothing made, when a class of that name is already on (name_taken) or when two of the times are the same day and start (same_time). No coach is set here: each dated class gets its coach on the timetable.
+Add a class to the timetable: makes the class (a class type of this name, in the stream given, or in none) and one weekly class for each time, each time with its own days, start and minutes; all the times or none. The host then makes its dated classes ahead. Refused, with nothing made, when a class of that name is already on (name_taken) or when two of the times are the same day and start (same_time). No staff member is set here: each dated class gets its staff member on the timetable.
 
 |  |  |
 | --- | --- |
@@ -245,7 +245,7 @@ No fields.
 
 ### closeGym
 
-Close the gym for a day or a run of days (a holiday): no class is held or made on them, and every class already on them is cancelled. When classes with people booked or waiting would be cancelled, nothing is changed and the answer is confirm with how many classes and bookings: call again with confirm set to that number of classes. The people booked are then emailed that their class is cancelled, as when one class is cancelled. A person's act: called by anyone else it waits for a person to approve it. Refused when until is before from (dates) or the last day has passed (past).
+Close the business for a day or a run of days (a holiday): no class is held or made on them, and every class already on them is cancelled. When classes with people booked or waiting would be cancelled, nothing is changed and the answer is confirm with how many classes and bookings: call again with confirm set to that number of classes. The people booked are then emailed that their class is cancelled, as when one class is cancelled. A person's act: called by anyone else it waits for a person to approve it. Refused when until is before from (dates) or the last day has passed (past).
 
 |  |  |
 | --- | --- |
@@ -270,7 +270,7 @@ No fields.
 
 ### openGym
 
-Open the gym again on days it was closed: the closure is removed, and the weekly classes of its days that were never made are made by the next run. A class the closure cancelled stays cancelled. A person's act: called by anyone else it waits for a person to approve it. Refused when the closure is not found (not_found).
+Open the business again on days it was closed: the closure is removed, and the weekly classes of its days that were never made are made by the next run. A class the closure cancelled stays cancelled. A person's act: called by anyone else it waits for a person to approve it. Refused when the closure is not found (not_found).
 
 |  |  |
 | --- | --- |
@@ -291,7 +291,7 @@ No fields.
 
 ### book
 
-Book the signed-in member into a class with what they already hold (a membership or a pass): the host spends one use of the one whose use would lapse first, or of `holderId` when they name one. No money moves. When the class is full they join its waitlist (unless `waitlist` is false): that spends nothing, and if a place frees before the class type's cut-off the host moves the first waiter in and spends their use then. Asked again by a member already waiting, it books them if a place is free to them (never one held for the queue), else says where they stand. Answers booked, waiting (with their position), or refused with the reason the host gave: booking not open yet (with when it opens), closed, booked by the gym only, nothing to pay with, already booked or waiting, full, or too close to the start to wait. A parent books a child the gym linked to them with forPersonId (see family): the same rules, and the child's own membership or pass pays.
+Book the signed-in customer into a class with what they already hold (a membership or a pass): the host spends one use of the one whose use would lapse first, or of `holderId` when they name one. No money moves. When the class is full they join its waitlist (unless `waitlist` is false): that spends nothing, and if a place frees before the class type's cut-off the host moves the first waiter in and spends their use then. Asked again by a customer already waiting, it books them if a place is free to them (never one held for the queue), else says where they stand. Answers booked, waiting (with their position), or refused with the reason the host gave: booking not open yet (with when it opens), closed, booked by the business only, nothing to pay with, already booked or waiting, full, or too close to the start to wait. A parent books a child the business linked to them with forPersonId (see family): the same rules, and the child's own membership or pass pays.
 
 |  |  |
 | --- | --- |
@@ -303,7 +303,7 @@ Book the signed-in member into a class with what they already hold (a membership
 | Field | Type | Required | Limits | Description |
 | --- | --- | --- | --- | --- |
 | `classId` | string | yes | min length 1, max length 64 |   |
-| `forPersonId` | string |   | min length 1, max length 64 | A child of theirs to book for instead (a dependant the gym linked to them; see family). The child's own membership or pass pays, never the parent's. |
+| `forPersonId` | string |   | min length 1, max length 64 | A child of theirs to book for instead (a dependant the business linked to them; see family). The child's own membership or pass pays, never the parent's. |
 | `holderId` | string |   | min length 1, max length 64 | A membership or pass of theirs to spend, when they hold several |
 | `waitlist` | boolean |   | default `true` | When the class is full, join its waitlist (default) rather than be refused |
 
@@ -313,7 +313,7 @@ No fields.
 
 ### buy
 
-Pay for one class (a drop-in), on the website: for a visitor, or a member with nothing to spend on it. The host makes the booking held while it is paid for (a place kept), prices it from the class's drop-in price, and starts its order; nothing is paid here. The buyer then calls order.checkout with the order's id (and a guest's token) to pay on the provider's page: the verified payment books them; an order left unpaid expires after a few minutes and the place goes back. The same rules as booking hold (when booking opens and closes, booked by the gym only, one booking per person per class); a full class is refused (only members with a membership or pass wait for a place). A signed-in member buys as themselves, or for a child the gym linked to them (forPersonId; they pay, it is the child's booking); a guest gives their email address. Cancelled in time, or by the gym, the money goes back to the card once a member of staff approves the refund; cancelled late, it is kept. Amounts in the currency's minor unit.
+Pay for one class (a drop-in), on the website: for a visitor, or a customer with nothing to spend on it. The host makes the booking held while it is paid for (a place kept), prices it from the class's drop-in price, and starts its order; nothing is paid here. The buyer then calls order.checkout with the order's id (and a guest's token) to pay on the provider's page: the verified payment books them; an order left unpaid expires after a few minutes and the place goes back. The same rules as booking hold (when booking opens and closes, booked by the business only, one booking per person per class); a full class is refused (only customers with a membership or pass wait for a place). A signed-in customer buys as themselves, or for a child the business linked to them (forPersonId; they pay, it is the child's booking); a guest gives their email address. Cancelled in time, or by the business, the money goes back to the card once a member of staff approves the refund; cancelled late, it is kept. Amounts in the currency's minor unit.
 
 |  |  |
 | --- | --- |
@@ -325,9 +325,9 @@ Pay for one class (a drop-in), on the website: for a visitor, or a member with n
 | Field | Type | Required | Limits | Description |
 | --- | --- | --- | --- | --- |
 | `classId` | string | yes | min length 1, max length 64 |   |
-| `forPersonId` | string |   | min length 1, max length 64 | A child of theirs to book for instead (a dependant the gym linked to them; see family). The child's own membership or pass pays, never the parent's. |
+| `forPersonId` | string |   | min length 1, max length 64 | A child of theirs to book for instead (a dependant the business linked to them; see family). The child's own membership or pass pays, never the parent's. |
 | `email` | string |   | max length 320 | A guest's email address |
-| `agreements` | array of map of any |   | at most 20 | A guest only: their acceptances of what is due, passed on to the host as they are (each { versionId, typedName, signature?, answers? }); the host checks and records them. A signed-in member agrees first. |
+| `agreements` | array of map of any |   | at most 20 | A guest only: their acceptances of what is due, passed on to the host as they are (each { versionId, typedName, signature?, answers? }); the host checks and records them. A signed-in customer agrees first. |
 
 #### Output
 
@@ -335,7 +335,7 @@ No fields.
 
 ### cancel
 
-Cancel one of the signed-in member's bookings. First without `confirm`: the host says whether a cancel now is in time (`cancelled`, the class's use given back) or late (`late_cancelled`, the use kept), by its clock. Then with `confirm: true` and `expect` set to that answer: cancelled as said, or refused if it has become late meanwhile, so a member never loses a use they were told they would keep. After the class starts it cannot be cancelled.
+Cancel one of the signed-in customer's bookings. First without `confirm`: the host says whether a cancel now is in time (`cancelled`, the class's use given back) or late (`late_cancelled`, the use kept), by its clock. Then with `confirm: true` and `expect` set to that answer: cancelled as said, or refused if it has become late meanwhile, so a customer never loses a use they were told they would keep. After the class starts it cannot be cancelled.
 
 |  |  |
 | --- | --- |
@@ -356,7 +356,7 @@ No fields.
 
 ### leaveWaitlist
 
-Take the signed-in member off a class's waitlist (one of their bookings that is waiting). Nothing was spent, so nothing is given back. Refused when it is no longer waiting (they were moved in meanwhile: cancel that booking instead).
+Take the signed-in customer off a class's waitlist (one of their bookings that is waiting). Nothing was spent, so nothing is given back. Refused when it is no longer waiting (they were moved in meanwhile: cancel that booking instead).
 
 |  |  |
 | --- | --- |
@@ -375,7 +375,7 @@ No fields.
 
 ### mine
 
-The signed-in member's own bookings, soonest class first: each with its state (booked, waiting, cancelled, cancelled late…), for one waiting its place on the waitlist, the membership or pass it spent from, and its class (name, start and end in its own time zone, coach, room, the stream it is in, whether it still runs), when it was booked and, while cancelling is in time, until when (cancelBy; later a cancel is late). With personId, a child's the gym linked to them instead (see family). Only their own and their children's bookings exist here. Read-only.
+The signed-in customer's own bookings, soonest class first: each with its state (booked, waiting, cancelled, cancelled late…), for one waiting its place on the waitlist, the membership or pass it spent from, and its class (name, start and end in its own time zone, staff member, room, the stream it is in, whether it still runs), when it was booked and, while cancelling is in time, until when (cancelBy; later a cancel is late). With personId, a child's the business linked to them instead (see family). Only their own and their children's bookings exist here. Read-only.
 
 |  |  |
 | --- | --- |
@@ -420,7 +420,7 @@ The signed-in member's own bookings, soonest class first: each with its state (b
 
 ### findPeople
 
-Staff look a person up before booking them: People on file whose name or email contains the text, at most 10, with their email. Use it at the desk before adding a walk-in, so a member is booked as themselves. Read-only.
+Staff look a person up before booking them: People on file whose name or email contains the text, at most 10, with their email. Use it at the desk before adding a walk-in, so a customer is booked as themselves. Read-only.
 
 |  |  |
 | --- | --- |
@@ -475,7 +475,7 @@ No fields.
 
 ### cancelFor
 
-Staff cancel a booking, decided by the host's clock as a member's own cancel is: in time (`cancelled`, the use given back) until the class type's late-cancel time, late (`late_cancelled`, the use kept) after it, not at all once the class has started. With `keepUse` it is cancelled late whatever the time. To give a use back after the late point, a person uses returnUse. The place is given back either way. Only a booked booking can be cancelled; one that has moved on is reported as changed.
+Staff cancel a booking, decided by the host's clock as a customer's own cancel is: in time (`cancelled`, the use given back) until the class type's late-cancel time, late (`late_cancelled`, the use kept) after it, not at all once the class has started. With `keepUse` it is cancelled late whatever the time. To give a use back after the late point, a person uses returnUse. The place is given back either way. Only a booked booking can be cancelled; one that has moved on is reported as changed.
 
 |  |  |
 | --- | --- |
@@ -497,7 +497,7 @@ No fields.
 
 ### returnUse
 
-A person on the staff cancels a booking and gives its use back whatever the time: after the late-cancel point, or after the class (a member who was ill, a class the coach missed). A person's own act: the assistant, MCP clients, automations and other code cannot call it. The reason is kept on the booking and in the audit log. Only a booked booking.
+A person on the staff cancels a booking and gives its use back whatever the time: after the late-cancel point, or after the class (a customer who was ill, a class the staff member missed). A person's own act: the assistant, MCP clients, automations and other code cannot call it. The reason is kept on the booking and in the audit log. Only a booked booking.
 
 |  |  |
 | --- | --- |
@@ -519,7 +519,7 @@ No fields.
 
 ### day
 
-Staff's day view: every class on one local date (scheduled, cancelled or done), in start order, with its class type, coach, room, places, how many are booked and held, and whether its class type is booked by staff only. For the front desk and coaches. Read-only.
+Staff's day view: every class on one local date (scheduled, cancelled or done), in start order, with its class type, staff member, room, places, how many are booked and held, and whether its class type is booked by staff only. For the front desk and whoever takes the class. Read-only.
 
 |  |  |
 | --- | --- |
@@ -532,7 +532,7 @@ Staff's day view: every class on one local date (scheduled, cancelled or done), 
 | Field | Type | Required | Limits | Description |
 | --- | --- | --- | --- | --- |
 | `date` | string | yes | pattern `^\d{4}-\d{2}-\d{2}$` | The local date, YYYY-MM-DD |
-| `timeZone` | string |   | min length 1, max length 64, default `"UTC"` | The zone the date is in (the gym's, e.g. Australia/Sydney) |
+| `timeZone` | string |   | min length 1, max length 64, default `"UTC"` | The zone the date is in (the business's, e.g. Australia/Sydney) |
 
 #### Output
 
@@ -554,7 +554,7 @@ Staff's day view: every class on one local date (scheduled, cancelled or done), 
 | `classes[].endsAt` | string or null | yes |   |   |
 | `classes[].timeZone` | string or null | yes |   | The class's IANA time zone: show its times in this zone. |
 | `classes[].staffMember` | string or null | yes |   |   |
-| `classes[].staffMemberId` | string or null | yes |   | The coach's record; null when it has no coach |
+| `classes[].staffMemberId` | string or null | yes |   | The staff member's record; null when it has no staff member |
 | `classes[].room` | string or null | yes |   |   |
 | `classes[].places` | number or null | yes |   |   |
 | `classes[].booked` | number | yes |   | Places taken |
@@ -563,7 +563,7 @@ Staff's day view: every class on one local date (scheduled, cancelled or done), 
 | `classes[].state` | string or null | yes |   |   |
 | `classes[].staffOnly` | boolean | yes |   | Its class type is booked by staff only |
 | `classes[].weekly` | boolean | yes |   | Made by a weekly class: it can be moved for every week |
-| `closed` | object or null | yes |   | The closure the date is in, when the gym is closed that day |
+| `closed` | object or null | yes |   | The closure the date is in, when the business is closed that day |
 | `closed.id` | string | yes |   | The closure |
 | `closed.reason` | string or null | yes |   |   |
 | `closed.from` | string | yes |   |   |
@@ -571,7 +571,7 @@ Staff's day view: every class on one local date (scheduled, cancelled or done), 
 
 ### classList
 
-A class's list for staff and coaches: the class (as on the day view) and every booking of it with the person's name, its state (booked, waiting, cancelled, cancelled late…), whether they paid at the desk, the membership or pass it spent from, who booked it, until when a booked one's cancel is in time (cancelBy, as mine gives it), and for the waitlist when they were moved in or why they were passed over. Waiters are in the order they joined. Read-only.
+A class's list for staff: the class (as on the day view) and every booking of it with the person's name, its state (booked, waiting, cancelled, cancelled late…), whether they paid at the desk, the membership or pass it spent from, who booked it, until when a booked one's cancel is in time (cancelBy, as mine gives it), and for the waitlist when they were moved in or why they were passed over. Waiters are in the order they joined. Read-only.
 
 |  |  |
 | --- | --- |
@@ -604,7 +604,7 @@ A class's list for staff and coaches: the class (as on the day view) and every b
 | `class.endsAt` | string or null | yes |   |   |
 | `class.timeZone` | string or null | yes |   | The class's IANA time zone: show its times in this zone. |
 | `class.staffMember` | string or null | yes |   |   |
-| `class.staffMemberId` | string or null | yes |   | The coach's record; null when it has no coach |
+| `class.staffMemberId` | string or null | yes |   | The staff member's record; null when it has no staff member |
 | `class.room` | string or null | yes |   |   |
 | `class.places` | number or null | yes |   |   |
 | `class.booked` | number | yes |   | Places taken |
@@ -629,7 +629,7 @@ A class's list for staff and coaches: the class (as on the day view) and every b
 
 ### roster
 
-A class's list for its coach: the class (as on the day view) and every booking of it with the person's name and its state (booked, ticked, not come, waiting in the order they joined, cancelled…), who marked it and when. Nothing about what anyone paid with. Read-only.
+A class's list for its staff member: the class (as on the day view) and every booking of it with the person's name and its state (booked, ticked, not come, waiting in the order they joined, cancelled…), who marked it and when. Nothing about what anyone paid with. Read-only.
 
 |  |  |
 | --- | --- |
@@ -662,7 +662,7 @@ A class's list for its coach: the class (as on the day view) and every booking o
 | `class.endsAt` | string or null | yes |   |   |
 | `class.timeZone` | string or null | yes |   | The class's IANA time zone: show its times in this zone. |
 | `class.staffMember` | string or null | yes |   |   |
-| `class.staffMemberId` | string or null | yes |   | The coach's record; null when it has no coach |
+| `class.staffMemberId` | string or null | yes |   | The staff member's record; null when it has no staff member |
 | `class.room` | string or null | yes |   |   |
 | `class.places` | number or null | yes |   |   |
 | `class.booked` | number | yes |   | Places taken |
@@ -684,7 +684,7 @@ A class's list for its coach: the class (as on the day view) and every booking o
 
 ### markAttended
 
-Tick a booking on a class's list: they came. From an hour before the class, and any time after it (a late correction: a no-show ticked becomes attended). Of two coaches ticking one name at once, one tick is made and the other is told who was first. A booking that is cancelled, waiting or moved cannot be ticked. The use it spent stays spent.
+Tick a booking on a class's list: they came. From an hour before the class, and any time after it (a late correction: a no-show ticked becomes attended). Of two staff members ticking one name at once, one tick is made and the other is told who was first. A booking that is cancelled, waiting or moved cannot be ticked. The use it spent stays spent.
 
 |  |  |
 | --- | --- |
@@ -744,7 +744,7 @@ No fields.
 
 ### markAll
 
-Tick everyone still booked on a class's list at once (from an hour before the class). Each name is ticked from where it is or not at all, so a name another coach ticked meanwhile is counted as already ticked, not twice.
+Tick everyone still booked on a class's list at once (from an hour before the class). Each name is ticked from where it is or not at all, so a name another staff member ticked meanwhile is counted as already ticked, not twice.
 
 |  |  |
 | --- | --- |
@@ -764,7 +764,7 @@ No fields.
 
 ### move
 
-Staff move a member's booking to another class, with the use it spent, in one batch: the old booking is moved (its place given back, to the waitlist first before its cut-off), a new booking is made on the other class, and the use is spent again on it from the same membership or pass. Refused whole, with nothing changed, when the other class is full (places held for its waitlist included: raise its places first), was cancelled or is over, they are already booked on it, or the use cannot be spent in that class's week or period. Only a booked booking, before its class starts. A booking paid at the desk moves paid at the desk. Audited.
+Staff move a customer's booking to another class, with the use it spent, in one batch: the old booking is moved (its place given back, to the waitlist first before its cut-off), a new booking is made on the other class, and the use is spent again on it from the same membership or pass. Refused whole, with nothing changed, when the other class is full (places held for its waitlist included: raise its places first), was cancelled or is over, they are already booked on it, or the use cannot be spent in that class's week or period. Only a booked booking, before its class starts. A booking paid at the desk moves paid at the desk. Audited.
 
 |  |  |
 | --- | --- |
@@ -786,7 +786,7 @@ No fields.
 
 ### cancelClass
 
-Cancel a scheduled class that has not ended, with a reason: in the same batch every booking of it holding a place or a use (booked, waiting, held while paying, ticked as come, marked not come, cancelled late) is cancelled by the gym, each place given back and each use returned once. A person's act: the assistant, MCP clients and automations may ask, and it waits for a person to approve it. When it cannot be done (no such class, not scheduled, already ended, or it changed twice while being done) it fails with the reason, so an approved request shows it did not apply. (Emails to the members, and refunds of paid drop-ins, come in a later release.)
+Cancel a scheduled class that has not ended, with a reason: in the same batch every booking of it holding a place or a use (booked, waiting, held while paying, ticked as come, marked not come, cancelled late) is cancelled by the business, each place given back and each use returned once. A person's act: the assistant, MCP clients and automations may ask, and it waits for a person to approve it. When it cannot be done (no such class, not scheduled, already ended, or it changed twice while being done) it fails with the reason, so an approved request shows it did not apply. (Emails to the customers, and refunds of paid drop-ins, come in a later release.)
 
 |  |  |
 | --- | --- |
@@ -812,7 +812,7 @@ Cancel a scheduled class that has not ended, with a reason: in the same batch ev
 
 ### family
 
-Who the signed-in member may book for: themselves, and the children (dependants) the gym has linked to them, each with their name and id. Pass a child's id as book's forPersonId and mine's personId. Only the gym's staff link a parent to a child. Read-only.
+Who the signed-in customer may book for: themselves, and the children (dependants) the business has linked to them, each with their name and id. Pass a child's id as book's forPersonId and mine's personId. Only the business's staff link a parent to a child. Read-only.
 
 |  |  |
 | --- | --- |
@@ -834,7 +834,7 @@ No fields.
 
 ### bookAppointment
 
-Staff book a one-to-one session (an appointment) for a client: a service, a start time, a coach (or none: the first qualified coach free then), and the client (personId; look them up with findPeople). It ends after the service's length. The host refuses it when the coach is on anything else then (a class, a duty or another session, the service's buffer included), when no room the service needs is free, when the coach has no staff account, or when nothing the client holds pays for the service; staff may book any time, outside the booking windows and the coach's open hours, and are told what it was made with (warnings: the coach away, not qualified, outside open hours, the client busy). It spends one session of a pass or membership covering the service, unless paidAtDesk. The room is the first of the service's rooms free then unless roomId names one. Audited.
+Staff book a one-to-one session (an appointment) for a client: a service, a start time, a staff member (or none: the first qualified staff member free then), and the client (personId; look them up with findPeople). It ends after the service's length. The host refuses it when the staff member is on anything else then (a class, a duty or another session, the service's buffer included), when no room the service needs is free, when the staff member has no staff account, or when nothing the client holds pays for the service; staff may book any time, outside the booking windows and the staff member's open hours, and are told what it was made with (warnings: the staff member away, not qualified, outside open hours, the client busy). It spends one session of a pass or membership covering the service, unless paidAtDesk. The room is the first of the service's rooms free then unless roomId names one. Audited.
 
 |  |  |
 | --- | --- |
@@ -849,7 +849,7 @@ Staff book a one-to-one session (an appointment) for a client: a service, a star
 | `serviceId` | string | yes | min length 1, max length 64 |   |
 | `startsAt` | string (date-time) | yes | pattern `^(?:(?:\d\d[2468][048]\|\d\d[13579][26]\|\d\d0[48]\|[02468][048]00\|[13579][26]00)-02-29\|\d{4}-(?:(?:0[13578]\|1[02])-(?:0[1-9]\|[12]\d\|3[01])\|(?:0[469]\|11)-(?:0[1-9]\|[12]\d\|30)\|(?:02)-(?:0[1-9]\|1\d\|2[0-8])))T(?:(?:[01]\d\|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$` | When it starts (ISO 8601) |
 | `personId` | string | yes | min length 1, max length 64 | The client |
-| `staffMemberId` | string |   | min length 1, max length 64 | Left out: any coach free then |
+| `staffMemberId` | string |   | min length 1, max length 64 | Left out: any staff member free then |
 | `roomId` | string |   | min length 1, max length 64 |   |
 | `holderId` | string |   | min length 1, max length 64 | A pass or membership to spend |
 | `paidAtDesk` | boolean |   | default `false` | Paid at the desk: it spends no session |
@@ -861,7 +861,7 @@ No fields.
 
 ### moveAppointment
 
-Staff move a booked appointment to another start time, or another coach, or both, in one batch: a new appointment is made at the new time and the old one is moved, the session it spent moving with it (a session paid at the desk stays paid). The host refuses it whole, nothing changed, when the coach is on anything else then, no room is free, or it has started. Same warnings as booking. Only a booked appointment, before it starts.
+Staff move a booked appointment to another start time, or another staff member, or both, in one batch: a new appointment is made at the new time and the old one is moved, the session it spent moving with it (a session paid at the desk stays paid). The host refuses it whole, nothing changed, when the staff member is on anything else then, no room is free, or it has started. Same warnings as booking. Only a booked appointment, before it starts.
 
 |  |  |
 | --- | --- |
@@ -875,7 +875,7 @@ Staff move a booked appointment to another start time, or another coach, or both
 | --- | --- | --- | --- | --- |
 | `appointmentId` | string | yes | min length 1, max length 64 |   |
 | `startsAt` | string (date-time) | yes | pattern `^(?:(?:\d\d[2468][048]\|\d\d[13579][26]\|\d\d0[48]\|[02468][048]00\|[13579][26]00)-02-29\|\d{4}-(?:(?:0[13578]\|1[02])-(?:0[1-9]\|[12]\d\|3[01])\|(?:0[469]\|11)-(?:0[1-9]\|[12]\d\|30)\|(?:02)-(?:0[1-9]\|1\d\|2[0-8])))T(?:(?:[01]\d\|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$` | The new start (ISO 8601) |
-| `staffMemberId` | string |   | min length 1, max length 64 | Left out: the same coach |
+| `staffMemberId` | string |   | min length 1, max length 64 | Left out: the same staff member |
 | `note` | string |   | max length 2000 |   |
 
 #### Output
@@ -907,7 +907,7 @@ No fields.
 
 ### cancelAppointmentByUs
 
-The business cancels an appointment that is booked, held while paying or not paid yet (the coach is ill, the room is closed): it is cancelled by the business and the session it spent is given back, whatever the time, with the reason kept. A person's act: the assistant, MCP clients and automations may ask, and it waits for a person to approve it. Fails with the reason when it cannot be done, so an approved request shows it did not apply. (The client's email comes in a later release.)
+The business cancels an appointment that is booked, held while paying or not paid yet (the staff member is ill, the room is closed): it is cancelled by the business and the session it spent is given back, whatever the time, with the reason kept. A person's act: the assistant, MCP clients and automations may ask, and it waits for a person to approve it. Fails with the reason when it cannot be done, so an approved request shows it did not apply. (The client's email comes in a later release.)
 
 |  |  |
 | --- | --- |
@@ -975,7 +975,7 @@ No fields.
 
 ### reassignAppointment
 
-Give an appointment still to come to another coach (decision 7: the coach is off or away), keeping its time, room and how it was paid. The host refuses it when that coach is on anything else then (buffers included) or has no staff account, and says what it was made with (warnings: not qualified for the service, away, outside their open hours). (The client's email comes in a later release.)
+Give an appointment still to come to another staff member (decision 7: the staff member is off or away), keeping its time, room and how it was paid. The host refuses it when that staff member is on anything else then (buffers included) or has no staff account, and says what it was made with (warnings: not qualified for the service, away, outside their open hours). (The client's email comes in a later release.)
 
 |  |  |
 | --- | --- |
@@ -997,7 +997,7 @@ No fields.
 
 ### staffMemberDay
 
-The coaches' day for staff: for each coach (or one, with staffMemberId), their classes, appointments (service, client, room, state) and other shifts (duties) on one local date of the organisation, in start order. Classes and appointments cancelled, moved or done are left out but for attended and no-show sessions. Read-only.
+Each staff member's day, for the desk: for each staff member (or one, with staffMemberId), their classes, appointments (service, client, room, state) and other shifts (duties) on one local date of the organisation, in start order. Classes and appointments cancelled, moved or done are left out but for attended and no-show sessions. Read-only.
 
 |  |  |
 | --- | --- |
@@ -1037,7 +1037,7 @@ The coaches' day for staff: for each coach (or one, with staffMemberId), their c
 
 ### screenClasses
 
-Today's classes on a screen on the wall, from the booking system's timetable as last loaded from a file (the outside connection, not this pack's classes): each one's start and end, its name, its type, its location and its coach's first name. Never who is booked, nor places left. Called by a screen showing it.
+Today's classes on a screen on the wall, from the booking system's timetable as last loaded from a file (the outside connection, not this pack's classes): each one's start and end, its name, its type, its location and its staff member's first name. Never who is booked, nor places left. Called by a screen showing it.
 
 |  |  |
 | --- | --- |
@@ -1068,12 +1068,12 @@ No fields.
 
 ### bookingConfirmed
 
-**Booking confirmed.** When a booking becomes booked (made by the member, a parent or staff; a drop-in paid for; moved in from the waiting list; or moved by staff to another class), emails the member and their parents or guardians the class, its time and room, with an add-to-calendar file (a move also takes the old class off the calendar). Routine email: Booking confirmations.
+**Booking confirmed.** When a booking becomes booked (made by the customer, a parent or staff; a drop-in paid for; moved in from the waiting list; or moved by staff to another class), emails the customer and their parents or guardians the class, its time and room, with an add-to-calendar file (a move also takes the old class off the calendar). Routine email: Booking confirmations.
 
 |  |  |
 | --- | --- |
 | Trigger | record on bookings.booking (created, updated) |
-| Steps | `compose` Check the booking is still booked; `send` Email the member (and their guardians) |
+| Steps | `compose` Check the booking is still booked; `send` Email the customer (and their guardians) |
 | Gatekeepers | `email-send` |
 
 ### waitlistPassedOver
@@ -1083,7 +1083,7 @@ No fields.
 |  |  |
 | --- | --- |
 | Trigger | fieldChanged on bookings.booking, field passedOverReason |
-| Steps | `compose` Read why they were passed over; `send` Email the member (and their guardians) |
+| Steps | `compose` Read why they were passed over; `send` Email the customer (and their guardians) |
 | Gatekeepers | `email-send` |
 
 ### placeFree
@@ -1098,22 +1098,22 @@ No fields.
 
 ### classChanged
 
-**Class time or room changed.** When staff change a scheduled class's time, day, end or room (one class, or a series from a date), emails everyone booked or waiting what it is now, with an updated add-to-calendar file; several changes within two minutes make one email. A change of coach sends nothing. Routine email: Class changes.
+**Class time or room changed.** When staff change a scheduled class's time, day, end or room (one class, or a series from a date), emails everyone booked or waiting what it is now, with an updated add-to-calendar file; several changes within two minutes make one email. A change of staff member sends nothing. Routine email: Class changes.
 
 |  |  |
 | --- | --- |
 | Trigger | record on bookings.class (updated) |
-| Steps | `note` Note what changed; `settle` ; `compose` Read who is booked or waiting; `send` Email each member (and their guardians); `release` Give up the class's turn |
+| Steps | `note` Note what changed; `settle` ; `compose` Read who is booked or waiting; `send` Email each customer (and their guardians); `release` Give up the class's turn |
 | Gatekeepers | `email-send` |
 
 ### classCancelled
 
-**Class cancelled by the gym.** When the gym cancels a class (staff, a closure, or a series ended), emails everyone whose booking it cancelled: the class, the reason, that nothing was used from their membership or pass, and for a paid drop-in that the money goes back to their card once approved. Routine email: Class cancellations.
+**Class cancelled by the business.** When the business cancels a class (staff, a closure, or a series ended), emails everyone whose booking it cancelled: the class, the reason, that nothing was used from their membership or pass, and for a paid drop-in that the money goes back to their card once approved. Routine email: Class cancellations.
 
 |  |  |
 | --- | --- |
 | Trigger | fieldChanged on bookings.class, field state |
-| Steps | `compose` Read the bookings the cancel cancelled; `send` Email each member (and their guardians) |
+| Steps | `compose` Read the bookings the cancel cancelled; `send` Email each customer (and their guardians) |
 | Gatekeepers | `email-send` |
 
 ### classReminder
@@ -1123,7 +1123,7 @@ No fields.
 |  |  |
 | --- | --- |
 | Trigger | dateRelative on bookings.class, field startsAt |
-| Steps | `compose` Read who is booked; `send` Email each member (and their guardians) |
+| Steps | `compose` Read who is booked; `send` Email each customer (and their guardians) |
 | Gatekeepers | `email-send` |
 
 ### dropInOrder
@@ -1147,12 +1147,12 @@ No fields.
 
 ### feedbackAfterClass
 
-**Feedback after a class.** A few hours after a member is ticked as come (the feedback setting, 3 hours by default), when a feedback form is chosen, emails them (or a child's parents or guardians) a link to it that works once and for a week. The host makes the link, sends it at most once a month to a member, and never to someone who stopped these emails. Routine email: Feedback after a class.
+**Feedback after a class.** A few hours after a customer is ticked as come (the feedback setting, 3 hours by default), when a feedback form is chosen, emails them (or a child's parents or guardians) a link to it that works once and for a week. The host makes the link, sends it at most once a month to a customer, and never to someone who stopped these emails. Routine email: Feedback after a class.
 
 |  |  |
 | --- | --- |
 | Trigger | dateRelative on bookings.booking, field markedAt |
-| Steps | `compose` Check a feedback form is chosen and they came; `send` Email the member (or their guardians) the form's link |
+| Steps | `compose` Check a feedback form is chosen and they came; `send` Email the customer (or their guardians) the form's link |
 | Gatekeepers | `email-send` |
 
 ## Dashboards

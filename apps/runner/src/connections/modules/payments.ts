@@ -631,7 +631,7 @@ function paymentsSession(context: SessionContext): Session {
       // asks, for a member who proved the address (ADR 0712).
       if (!(await isHostOrdersQueue(queue))) {
         throw new Error(
-          "A customer's email is changed only by the host, after the member proved the address.",
+          "A customer's email is changed only by the host, after the customer proved the address.",
         );
       }
       return change("customer_email", parsed);

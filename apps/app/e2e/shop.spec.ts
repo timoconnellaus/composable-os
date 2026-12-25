@@ -100,7 +100,7 @@ test("a visitor picks a hoodie's size, puts it in the basket and reaches the pay
     await shopper.goto(
       block("shop-checkout", "Checkout", { signedIn: false, returnUrl: `${origin}/blocks` }),
     );
-    await shopper.getByRole("radio", { name: /Collect at the gym/ }).click();
+    await shopper.getByRole("radio", { name: /Collect at the business/ }).click();
     await shopper.getByLabel(/Email/).fill(`${unique("visitor")}@buyers.test`);
     await expect(shopper.getByText("Total $70.00")).toBeVisible({ timeout: 30_000 });
     await shopper.getByRole("button", { name: "Pay", exact: true }).click();

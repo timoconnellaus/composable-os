@@ -227,7 +227,7 @@ Put an item that is out of service back in service, once it is safe to use: a ma
 
 ### retire
 
-Retire an item for good (worn out, replaced, sold, lost), with why: it leaves the register's usual list, is no longer listed for members, and cannot come back. Its faults and history stay. A manager's (equipment:manage); the assistant, an MCP client or an automation may ask, and it waits for a person to approve it.
+Retire an item for good (worn out, replaced, sold, lost), with why: it leaves the register's usual list, is no longer listed for customers, and cannot come back. Its faults and history stay. A manager's (equipment:manage); the assistant, an MCP client or an automation may ask, and it waits for a person to approve it.
 
 |  |  |
 | --- | --- |
@@ -357,7 +357,7 @@ Change an item's tag (the code on its sticker), when a sticker is replaced or wa
 
 ### setListed
 
-List an item for members, or stop listing it: a listed item is in the members' Out of order list while it is out of service (its name, category, location, state and since when, nothing else), and members may report a fault on it. Not listed, members see nothing of it. Once an item is added only a manager (equipment:manage) changes this, so nobody hides an item that must not be used from members. A retired item is never listed. The assistant, an MCP client or an automation may ask, and it waits for a person to approve it.
+List an item for customers, or stop listing it: a listed item is in the customers' Out of order list while it is out of service (its name, category, location, state and since when, nothing else), and customers may report a fault on it. Not listed, customers see nothing of it. Once an item is added only a manager (equipment:manage) changes this, so nobody hides an item that must not be used from customers. A retired item is never listed. The assistant, an MCP client or an automation may ask, and it waits for a person to approve it.
 
 |  |  |
 | --- | --- |
@@ -382,7 +382,7 @@ List an item for members, or stop listing it: a listed item is in the members' O
 
 ### reportFaultAsMember
 
-Report a problem with a piece of equipment, as a signed-in member: which item (one the business lists for members), what is wrong and how bad (safety_risk, not_working, worn). Do not describe an injury: tell a member of staff. The staff are told at once and look at it; nothing is taken out of use by a member's report. One open report per member per item: reporting the same item again while staff have not closed the first answers with it (alreadyReported). An item that is not listed, or not there, is not found. Your reports and their state are in My reports (my.list of equipment.fault).
+Report a problem with a piece of equipment, as a signed-in customer: which item (one the business lists for customers), what is wrong and how bad (safety_risk, not_working, worn). Do not describe an injury: tell a member of staff. The staff are told at once and look at it; nothing is taken out of use by a customer's report. One open report per customer per item: reporting the same item again while staff have not closed the first answers with it (alreadyReported). An item that is not listed, or not there, is not found. Your reports and their state are in My reports (my.list of equipment.fault).
 
 |  |  |
 | --- | --- |
@@ -726,7 +726,7 @@ What maintenance has cost, per item, for finished maintenance due from `from` to
 
 ### memberReport
 
-**Tell of a member's report.** When a signed-in member reports a fault, tells the item's keeper, or the admins when it has none, at once. A safety risk says so first. Nothing is taken out of service: a person decides.
+**Tell of a customer's report.** When a signed-in customer reports a fault, tells the item's keeper, or the admins when it has none, at once. A safety risk says so first. Nothing is taken out of service: a person decides.
 
 |  |  |
 | --- | --- |

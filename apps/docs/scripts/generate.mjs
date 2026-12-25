@@ -168,6 +168,12 @@ export async function generate({ root, markdownOnly = false, config = defaultCon
     }
   }
 
+  // A term is filled before it is published (ADR 1400); only what explains the notation shows it.
+  for (const p of pages) {
+    const term = TERMS_EXPLAINED.has(p.path) ? null : /\{term:\w+\}/i.exec(p.content);
+    if (term) problems.push(`${p.path}: shows ${term[0]}, a term nobody filled in (ADR 1400)`);
+  }
+
   // Nothing private, no prices. A name is matched in any case, inside identifiers too; only what a
   // reader sees counts (a link's target is a file's path, not text on the page).
   for (const p of pages) {
@@ -228,6 +234,9 @@ export async function generate({ root, markdownOnly = false, config = defaultCon
   const side = ctx.facts ? `${JSON.stringify(sidebar(ctx), null, 2)}\n` : null;
   return { pages, llms, sidebar: side, problems };
 }
+
+/** The pages that explain how a pack refers to a product's words, so show `{term:customer}`. */
+const TERMS_EXPLAINED = new Set(["guides/products.md", "reference/glossary.md"]);
 
 /** llms.txt (llmstxt.org): the site's pages, each with its description, from the same pages. */
 function llmsTxt(pages, config) {

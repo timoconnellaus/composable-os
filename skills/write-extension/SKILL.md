@@ -934,7 +934,8 @@ is refused, and `cos ext check` lists them. See Bookings, Memberships, Forms and
   automation.
 - **No UI.** An extension declares views, tabs, panels and dashboards and the host renders them,
   so every product screen keeps working when the host changes.
-- **Imports:** only `@composable-os/sdk` and the extension's own files. No `node:*`, no other
+- **Imports:** only `@composable-os/sdk` (a messages file reads its words from
+  `@composable-os/sdk/messages`) and the extension's own files. No `node:*`, no other
   package, no `fetch`.
 - **Tests are required.** The first test above, then one for every tool and every automation.
 

@@ -65,7 +65,7 @@ export const form = defineTool({
     "open to the caller now (a draft, closed, not published, out of its dates, for signed-in " +
     "customers only, or no such address) is not found, the same answer whatever the reason. " +
     "Or open the form a personal link is for: `link`, the token from its email (no sign-in " +
-    "needed; a signed-in member's own link from Needs your attention is `linkedForm`). A link " +
+    "needed; a signed-in customer's own link from Needs your attention is `linkedForm`). A link " +
     "that cannot be used (used, expired, unknown) is one answer whatever is wrong, and opening " +
     "it uses nothing. Read-only.",
   input: z.object({
@@ -111,7 +111,7 @@ function drawn(open: OpenForm) {
 
 export const linkedForm = defineTool({
   description:
-    "The form a signed-in member's own personal link is for (or a child's they are a guardian " +
+    "The form a signed-in customer's own personal link is for (or a child's they are a guardian " +
     "of): `linkId` is the id Needs your attention gives (me.attention, kind form_to_fill). As " +
     "`form` gives it; a link that cannot be used is one answer. Read-only.",
   input: z.object({
@@ -174,7 +174,7 @@ export const submit = defineTool({
 
 export const submitLinked = defineTool({
   description:
-    "Send answers by a signed-in member's own personal link (or a child's they are a guardian " +
+    "Send answers by a signed-in customer's own personal link (or a child's they are a guardian " +
     "of), from Needs your attention: `linkId` as `linkedForm` opened it. The answers are the " +
     "link's person's, once; a link that cannot be used is one answer, the same as for a token.",
   input: z.object({

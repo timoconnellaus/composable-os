@@ -5,10 +5,12 @@ import { StrictMode, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { type Chrome, ChromeShell } from "../../../parts/shell/chrome.tsx";
 import "../../../frames/frames.css";
+import { wearWords } from "../../../src/words.ts";
 import { Programs } from "./programs.tsx";
 
 document.documentElement.dataset.brand = "Gym";
 document.documentElement.dataset.theme = "Light";
+wearWords(true);
 
 const chrome: Omit<Chrome, "width" | "height"> = {
   businessName: "Northside Movement",

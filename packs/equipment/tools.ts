@@ -666,7 +666,7 @@ export const putBack = defineTool({
 export const retire = defineTool({
   description:
     "Retire an item for good (worn out, replaced, sold, lost), with why: it leaves the register's " +
-    "usual list, is no longer listed for members, and cannot come back. Its faults and history " +
+    "usual list, is no longer listed for customers, and cannot come back. Its faults and history " +
     "stay. A manager's (equipment:manage); the assistant, an MCP client or an automation may " +
     "ask, and it waits for a person to approve it.",
   input: z.object({ itemId: ids, reason }),
@@ -936,11 +936,11 @@ export const correctTag = defineTool({
 
 export const setListed = defineTool({
   description:
-    "List an item for members, or stop listing it: a listed item is in the members' Out of order " +
+    "List an item for customers, or stop listing it: a listed item is in the customers' Out of order " +
     "list while it is out of service (its name, category, location, state and since when, nothing " +
-    "else), and members may report a fault on it. Not listed, members see nothing of it. Once an " +
+    "else), and customers may report a fault on it. Not listed, customers see nothing of it. Once an " +
     "item is added only a manager (equipment:manage) changes this, so nobody hides an item that " +
-    "must not be used from members. A retired item is never listed. The assistant, an MCP client " +
+    "must not be used from customers. A retired item is never listed. The assistant, an MCP client " +
     "or an automation may ask, and it waits for a person to approve it.",
   input: z.object({ itemId: ids, listed: z.boolean() }),
   output: z.object({ itemId: z.string(), listForMembers: z.enum(["listed", "not_listed"]) }),
@@ -951,10 +951,14 @@ export const setListed = defineTool({
     const now = await readItem(ctx, input.itemId);
     const state = text(now.values.state) ?? "";
     if (state === "retired" && input.listed) {
-      throw new OpsCallError("conflict", "The item is retired: it is not listed for members", {
-        reason: "retired",
-        state,
-      });
+      throw new OpsCallError(
+        "conflict",
+        "The item is retired: it is not listed for {term:customers}",
+        {
+          reason: "retired",
+          state,
+        },
+      );
     }
     const value = input.listed ? "listed" : "not_listed";
     await ctx.ops.call<HostRecord>("record.update", {
@@ -1009,10 +1013,10 @@ const memberReportOutput = z.object({
 
 export const reportFaultAsMember = defineTool({
   description:
-    "Report a problem with a piece of equipment, as a signed-in member: which item (one the " +
-    "business lists for members), what is wrong and how bad (safety_risk, not_working, worn). " +
+    "Report a problem with a piece of equipment, as a signed-in customer: which item (one the " +
+    "business lists for customers), what is wrong and how bad (safety_risk, not_working, worn). " +
     "Do not describe an injury: tell a member of staff. The staff are told at once and look at " +
-    "it; nothing is taken out of use by a member's report. One open report per member per item: " +
+    "it; nothing is taken out of use by a customer's report. One open report per customer per item: " +
     "reporting the same item again while staff have not closed the first answers with it " +
     "(alreadyReported). An item that is not listed, or not there, is not found. Your reports and " +
     "their state are in My reports (my.list of equipment.fault).",

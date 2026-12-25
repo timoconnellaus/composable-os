@@ -126951,7 +126951,7 @@
     },
     {
       "name": "x.bookings.bookAppointment",
-      "description": "Staff book a one-to-one session (an appointment) for a client: a service, a start time, a coach (or none: the first qualified coach free then), and the client (personId; look them up with findPeople). It ends after the service's length. The host refuses it when the coach is on anything else then (a class, a duty or another session, the service's buffer included), when no room the service needs is free, when the coach has no staff account, or when nothing the client holds pays for the service; staff may book any time, outside the booking windows and the coach's open hours, and are told what it was made with (warnings: the coach away, not qualified, outside open hours, the client busy). It spends one session of a pass or membership covering the service, unless paidAtDesk. The room is the first of the service's rooms free then unless roomId names one. Audited. (Extension tool from Bookings 0.1.0.)",
+      "description": "Staff book a one-to-one session (an appointment) for a client: a service, a start time, a staff member (or none: the first qualified staff member free then), and the client (personId; look them up with findPeople). It ends after the service's length. The host refuses it when the staff member is on anything else then (a class, a duty or another session, the service's buffer included), when no room the service needs is free, when the staff member has no staff account, or when nothing the client holds pays for the service; staff may book any time, outside the booking windows and the staff member's open hours, and are told what it was made with (warnings: the staff member away, not qualified, outside open hours, the client busy). It spends one session of a pass or membership covering the service, unless paidAtDesk. The room is the first of the service's rooms free then unless roomId names one. Audited. (Extension tool from Bookings 0.1.0.)",
       "risk": "write",
       "audiences": [
         "staff"
@@ -126987,7 +126987,7 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 64,
-            "description": "Left out: any coach free then"
+            "description": "Left out: any staff member free then"
           },
           "roomId": {
             "type": "string",
@@ -127084,7 +127084,7 @@
                   ],
                   "additionalProperties": false
                 },
-                "description": "Made anyway: the coach away, not qualified, outside their open hours, client busy"
+                "description": "Made anyway: the staff member away, not qualified, outside their open hours, client busy"
               }
             },
             "required": [
@@ -127124,7 +127124,7 @@
                   "same_time",
                   "changed"
                 ],
-                "description": "double_booked: the coach is on something else then (a class, a duty or another session, buffers included; see message). room_taken: no room the service may use is free then. no_account: the coach has no staff account, so cannot be booked. no_staff_member_free: nobody qualified is free at that time (any coach). no_use: nothing the client holds pays for this service (see detail): book it paid at the desk. not_offered: the service is no longer offered. not_booked: it is not booked (see state). too_late: it has started. started: it has started, so it cannot be moved. not_started: it can be marked once it has started. same_time: it is already at that time with that coach. changed: it changed meanwhile."
+                "description": "double_booked: the staff member is on something else then (a class, a duty or another session, buffers included; see message). room_taken: no room the service may use is free then. no_account: the staff member has no staff account, so cannot be booked. no_staff_member_free: nobody qualified is free at that time (any staff member). no_use: nothing the client holds pays for this service (see detail): book it paid at the desk. not_offered: the service is no longer offered. not_booked: it is not booked (see state). too_late: it has started. started: it has started, so it cannot be moved. not_started: it can be marked once it has started. same_time: it is already at that time with that staff member. changed: it changed meanwhile."
               },
               "message": {
                 "type": "string"
@@ -127353,7 +127353,7 @@
                   "ask_desk",
                   "try_later"
                 ],
-                "description": "no_drop_in: the class cannot be paid for online (no drop-in price). ask_desk: the address given cannot be used. try_later: too many places are held for payment just now. waitlist_closed: the class is full and it is too close to the start to wait for a place (nobody is moved in from the waitlist then). not_open: booking has not opened yet (see opensAt). closed: booking has closed. not_running: the class was cancelled or is over. person_exists: someone on file has that email (see people). possible_duplicates: people on file may be this person (see people; book one of them, or ask again with confirmNew). staff_only: this class is booked by the gym. no_use: nothing the member holds can pay for it (see detail). already_booked: they already have a place. full: no places left. too_late: the class has started, so it cannot be cancelled. not_found: no such class or booking of theirs. changed: it changed meanwhile; try again."
+                "description": "no_drop_in: the class cannot be paid for online (no drop-in price). ask_desk: the address given cannot be used. try_later: too many places are held for payment just now. waitlist_closed: the class is full and it is too close to the start to wait for a place (nobody is moved in from the waitlist then). not_open: booking has not opened yet (see opensAt). closed: booking has closed. not_running: the class was cancelled or is over. person_exists: someone on file has that email (see people). possible_duplicates: people on file may be this person (see people; book one of them, or ask again with confirmNew). staff_only: this class is booked by the business. no_use: nothing the customer holds can pay for it (see detail). already_booked: they already have a place. full: no places left. too_late: the class has started, so it cannot be cancelled. not_found: no such class or booking of theirs. changed: it changed meanwhile; try again."
               },
               "message": {
                 "type": "string"
@@ -127521,7 +127521,7 @@
                   "same_time",
                   "changed"
                 ],
-                "description": "double_booked: the coach is on something else then (a class, a duty or another session, buffers included; see message). room_taken: no room the service may use is free then. no_account: the coach has no staff account, so cannot be booked. no_staff_member_free: nobody qualified is free at that time (any coach). no_use: nothing the client holds pays for this service (see detail): book it paid at the desk. not_offered: the service is no longer offered. not_booked: it is not booked (see state). too_late: it has started. started: it has started, so it cannot be moved. not_started: it can be marked once it has started. same_time: it is already at that time with that coach. changed: it changed meanwhile."
+                "description": "double_booked: the staff member is on something else then (a class, a duty or another session, buffers included; see message). room_taken: no room the service may use is free then. no_account: the staff member has no staff account, so cannot be booked. no_staff_member_free: nobody qualified is free at that time (any staff member). no_use: nothing the client holds pays for this service (see detail): book it paid at the desk. not_offered: the service is no longer offered. not_booked: it is not booked (see state). too_late: it has started. started: it has started, so it cannot be moved. not_started: it can be marked once it has started. same_time: it is already at that time with that staff member. changed: it changed meanwhile."
               },
               "message": {
                 "type": "string"
@@ -127564,7 +127564,7 @@
     },
     {
       "name": "x.bookings.cancelAppointmentByUs",
-      "description": "The business cancels an appointment that is booked, held while paying or not paid yet (the coach is ill, the room is closed): it is cancelled by the business and the session it spent is given back, whatever the time, with the reason kept. A person's act: the assistant, MCP clients and automations may ask, and it waits for a person to approve it. Fails with the reason when it cannot be done, so an approved request shows it did not apply. (The client's email comes in a later release.) (Extension tool from Bookings 0.1.0.)",
+      "description": "The business cancels an appointment that is booked, held while paying or not paid yet (the staff member is ill, the room is closed): it is cancelled by the business and the session it spent is given back, whatever the time, with the reason kept. A person's act: the assistant, MCP clients and automations may ask, and it waits for a person to approve it. Fails with the reason when it cannot be done, so an approved request shows it did not apply. (The client's email comes in a later release.) (Extension tool from Bookings 0.1.0.)",
       "risk": "destructive",
       "audiences": [
         "staff"
@@ -127619,7 +127619,7 @@
     },
     {
       "name": "x.bookings.cancelClass",
-      "description": "Cancel a scheduled class that has not ended, with a reason: in the same batch every booking of it holding a place or a use (booked, waiting, held while paying, ticked as come, marked not come, cancelled late) is cancelled by the gym, each place given back and each use returned once. A person's act: the assistant, MCP clients and automations may ask, and it waits for a person to approve it. When it cannot be done (no such class, not scheduled, already ended, or it changed twice while being done) it fails with the reason, so an approved request shows it did not apply. (Emails to the members, and refunds of paid drop-ins, come in a later release.) (Extension tool from Bookings 0.1.0.)",
+      "description": "Cancel a scheduled class that has not ended, with a reason: in the same batch every booking of it holding a place or a use (booked, waiting, held while paying, ticked as come, marked not come, cancelled late) is cancelled by the business, each place given back and each use returned once. A person's act: the assistant, MCP clients and automations may ask, and it waits for a person to approve it. When it cannot be done (no such class, not scheduled, already ended, or it changed twice while being done) it fails with the reason, so an approved request shows it did not apply. (Emails to the customers, and refunds of paid drop-ins, come in a later release.) (Extension tool from Bookings 0.1.0.)",
       "risk": "destructive",
       "audiences": [
         "staff"
@@ -127679,7 +127679,7 @@
     },
     {
       "name": "x.bookings.cancelFor",
-      "description": "Staff cancel a booking, decided by the host's clock as a member's own cancel is: in time (`cancelled`, the use given back) until the class type's late-cancel time, late (`late_cancelled`, the use kept) after it, not at all once the class has started. With `keepUse` it is cancelled late whatever the time. To give a use back after the late point, a person uses returnUse. The place is given back either way. Only a booked booking can be cancelled; one that has moved on is reported as changed. (Extension tool from Bookings 0.1.0.)",
+      "description": "Staff cancel a booking, decided by the host's clock as a customer's own cancel is: in time (`cancelled`, the use given back) until the class type's late-cancel time, late (`late_cancelled`, the use kept) after it, not at all once the class has started. With `keepUse` it is cancelled late whatever the time. To give a use back after the late point, a person uses returnUse. The place is given back either way. Only a booked booking can be cancelled; one that has moved on is reported as changed. (Extension tool from Bookings 0.1.0.)",
       "risk": "write",
       "audiences": [
         "staff"
@@ -127761,7 +127761,7 @@
                   "ask_desk",
                   "try_later"
                 ],
-                "description": "no_drop_in: the class cannot be paid for online (no drop-in price). ask_desk: the address given cannot be used. try_later: too many places are held for payment just now. waitlist_closed: the class is full and it is too close to the start to wait for a place (nobody is moved in from the waitlist then). not_open: booking has not opened yet (see opensAt). closed: booking has closed. not_running: the class was cancelled or is over. person_exists: someone on file has that email (see people). possible_duplicates: people on file may be this person (see people; book one of them, or ask again with confirmNew). staff_only: this class is booked by the gym. no_use: nothing the member holds can pay for it (see detail). already_booked: they already have a place. full: no places left. too_late: the class has started, so it cannot be cancelled. not_found: no such class or booking of theirs. changed: it changed meanwhile; try again."
+                "description": "no_drop_in: the class cannot be paid for online (no drop-in price). ask_desk: the address given cannot be used. try_later: too many places are held for payment just now. waitlist_closed: the class is full and it is too close to the start to wait for a place (nobody is moved in from the waitlist then). not_open: booking has not opened yet (see opensAt). closed: booking has closed. not_running: the class was cancelled or is over. person_exists: someone on file has that email (see people). possible_duplicates: people on file may be this person (see people; book one of them, or ask again with confirmNew). staff_only: this class is booked by the business. no_use: nothing the customer holds can pay for it (see detail). already_booked: they already have a place. full: no places left. too_late: the class has started, so it cannot be cancelled. not_found: no such class or booking of theirs. changed: it changed meanwhile; try again."
               },
               "message": {
                 "type": "string"
@@ -127837,7 +127837,7 @@
     },
     {
       "name": "x.bookings.classAdd",
-      "description": "Add a class to the timetable: makes the class (a class type of this name, in the stream given, or in none) and one weekly class for each time, each time with its own days, start and minutes; all the times or none. The host then makes its dated classes ahead. Refused, with nothing made, when a class of that name is already on (name_taken) or when two of the times are the same day and start (same_time). No coach is set here: each dated class gets its coach on the timetable. (Extension tool from Bookings 0.1.0.)",
+      "description": "Add a class to the timetable: makes the class (a class type of this name, in the stream given, or in none) and one weekly class for each time, each time with its own days, start and minutes; all the times or none. The host then makes its dated classes ahead. Refused, with nothing made, when a class of that name is already on (name_taken) or when two of the times are the same day and start (same_time). No staff member is set here: each dated class gets its staff member on the timetable. (Extension tool from Bookings 0.1.0.)",
       "risk": "write",
       "audiences": [
         "staff"
@@ -127964,7 +127964,7 @@
     },
     {
       "name": "x.bookings.classList",
-      "description": "A class's list for staff and coaches: the class (as on the day view) and every booking of it with the person's name, its state (booked, waiting, cancelled, cancelled late…), whether they paid at the desk, the membership or pass it spent from, who booked it, until when a booked one's cancel is in time (cancelBy, as mine gives it), and for the waitlist when they were moved in or why they were passed over. Waiters are in the order they joined. Read-only. (Extension tool from Bookings 0.1.0.)",
+      "description": "A class's list for staff: the class (as on the day view) and every booking of it with the person's name, its state (booked, waiting, cancelled, cancelled late…), whether they paid at the desk, the membership or pass it spent from, who booked it, until when a booked one's cancel is in time (cancelBy, as mine gives it), and for the waitlist when they were moved in or why they were passed over. Waiters are in the order they joined. Read-only. (Extension tool from Bookings 0.1.0.)",
       "risk": "read",
       "audiences": [
         "staff"
@@ -128094,7 +128094,7 @@
                 ]
               },
               "staffMemberId": {
-                "description": "The coach's record; null when it has no coach",
+                "description": "The staff member's record; null when it has no staff member",
                 "type": [
                   "string",
                   "null"
@@ -128697,7 +128697,7 @@
     },
     {
       "name": "x.bookings.closeGym",
-      "description": "Close the gym for a day or a run of days (a holiday): no class is held or made on them, and every class already on them is cancelled. When classes with people booked or waiting would be cancelled, nothing is changed and the answer is confirm with how many classes and bookings: call again with confirm set to that number of classes. The people booked are then emailed that their class is cancelled, as when one class is cancelled. A person's act: called by anyone else it waits for a person to approve it. Refused when until is before from (dates) or the last day has passed (past). (Extension tool from Bookings 0.1.0.)",
+      "description": "Close the business for a day or a run of days (a holiday): no class is held or made on them, and every class already on them is cancelled. When classes with people booked or waiting would be cancelled, nothing is changed and the answer is confirm with how many classes and bookings: call again with confirm set to that number of classes. The people booked are then emailed that their class is cancelled, as when one class is cancelled. A person's act: called by anyone else it waits for a person to approve it. Refused when until is before from (dates) or the last day has passed (past). (Extension tool from Bookings 0.1.0.)",
       "risk": "destructive",
       "audiences": [
         "staff"
@@ -128849,7 +128849,7 @@
     },
     {
       "name": "x.bookings.day",
-      "description": "Staff's day view: every class on one local date (scheduled, cancelled or done), in start order, with its class type, coach, room, places, how many are booked and held, and whether its class type is booked by staff only. For the front desk and coaches. Read-only. (Extension tool from Bookings 0.1.0.)",
+      "description": "Staff's day view: every class on one local date (scheduled, cancelled or done), in start order, with its class type, staff member, room, places, how many are booked and held, and whether its class type is booked by staff only. For the front desk and whoever takes the class. Read-only. (Extension tool from Bookings 0.1.0.)",
       "risk": "read",
       "audiences": [
         "staff"
@@ -128865,7 +128865,7 @@
           },
           "timeZone": {
             "default": "UTC",
-            "description": "The zone the date is in (the gym's, e.g. Australia/Sydney)",
+            "description": "The zone the date is in (the business's, e.g. Australia/Sydney)",
             "type": "string",
             "minLength": 1,
             "maxLength": 64
@@ -128991,7 +128991,7 @@
                   ]
                 },
                 "staffMemberId": {
-                  "description": "The coach's record; null when it has no coach",
+                  "description": "The staff member's record; null when it has no staff member",
                   "type": [
                     "string",
                     "null"
@@ -129093,7 +129093,7 @@
                 "type": "null"
               }
             ],
-            "description": "The closure the date is in, when the gym is closed that day"
+            "description": "The closure the date is in, when the business is closed that day"
           }
         },
         "required": [
@@ -129178,7 +129178,7 @@
                   "same_time",
                   "changed"
                 ],
-                "description": "double_booked: the coach is on something else then (a class, a duty or another session, buffers included; see message). room_taken: no room the service may use is free then. no_account: the coach has no staff account, so cannot be booked. no_staff_member_free: nobody qualified is free at that time (any coach). no_use: nothing the client holds pays for this service (see detail): book it paid at the desk. not_offered: the service is no longer offered. not_booked: it is not booked (see state). too_late: it has started. started: it has started, so it cannot be moved. not_started: it can be marked once it has started. same_time: it is already at that time with that coach. changed: it changed meanwhile."
+                "description": "double_booked: the staff member is on something else then (a class, a duty or another session, buffers included; see message). room_taken: no room the service may use is free then. no_account: the staff member has no staff account, so cannot be booked. no_staff_member_free: nobody qualified is free at that time (any staff member). no_use: nothing the client holds pays for this service (see detail): book it paid at the desk. not_offered: the service is no longer offered. not_booked: it is not booked (see state). too_late: it has started. started: it has started, so it cannot be moved. not_started: it can be marked once it has started. same_time: it is already at that time with that staff member. changed: it changed meanwhile."
               },
               "message": {
                 "type": "string"
@@ -129221,7 +129221,7 @@
     },
     {
       "name": "x.bookings.findPeople",
-      "description": "Staff look a person up before booking them: People on file whose name or email contains the text, at most 10, with their email. Use it at the desk before adding a walk-in, so a member is booked as themselves. Read-only. (Extension tool from Bookings 0.1.0.)",
+      "description": "Staff look a person up before booking them: People on file whose name or email contains the text, at most 10, with their email. Use it at the desk before adding a walk-in, so a customer is booked as themselves. Read-only. (Extension tool from Bookings 0.1.0.)",
       "risk": "read",
       "audiences": [
         "staff"
@@ -129284,7 +129284,7 @@
     },
     {
       "name": "x.bookings.markAll",
-      "description": "Tick everyone still booked on a class's list at once (from an hour before the class). Each name is ticked from where it is or not at all, so a name another coach ticked meanwhile is counted as already ticked, not twice. (Extension tool from Bookings 0.1.0.)",
+      "description": "Tick everyone still booked on a class's list at once (from an hour before the class). Each name is ticked from where it is or not at all, so a name another staff member ticked meanwhile is counted as already ticked, not twice. (Extension tool from Bookings 0.1.0.)",
       "risk": "write",
       "audiences": [
         "staff"
@@ -129354,7 +129354,7 @@
                   "changed",
                   "not_today"
                 ],
-                "description": "not_started: the list opens an hour before the class (see opensAt). not_booked: the booking is not one that can be marked (cancelled, waiting, moved…; see state). changed: it changed meanwhile; look again. not_today: a coach marks names on today's classes only; another day's are the desk's."
+                "description": "not_started: the list opens an hour before the class (see opensAt). not_booked: the booking is not one that can be marked (cancelled, waiting, moved…; see state). changed: it changed meanwhile; look again. not_today: a staff member marks names on today's classes only; another day's are the desk's."
               },
               "state": {
                 "type": [
@@ -129473,7 +129473,7 @@
                   "same_time",
                   "changed"
                 ],
-                "description": "double_booked: the coach is on something else then (a class, a duty or another session, buffers included; see message). room_taken: no room the service may use is free then. no_account: the coach has no staff account, so cannot be booked. no_staff_member_free: nobody qualified is free at that time (any coach). no_use: nothing the client holds pays for this service (see detail): book it paid at the desk. not_offered: the service is no longer offered. not_booked: it is not booked (see state). too_late: it has started. started: it has started, so it cannot be moved. not_started: it can be marked once it has started. same_time: it is already at that time with that coach. changed: it changed meanwhile."
+                "description": "double_booked: the staff member is on something else then (a class, a duty or another session, buffers included; see message). room_taken: no room the service may use is free then. no_account: the staff member has no staff account, so cannot be booked. no_staff_member_free: nobody qualified is free at that time (any staff member). no_use: nothing the client holds pays for this service (see detail): book it paid at the desk. not_offered: the service is no longer offered. not_booked: it is not booked (see state). too_late: it has started. started: it has started, so it cannot be moved. not_started: it can be marked once it has started. same_time: it is already at that time with that staff member. changed: it changed meanwhile."
               },
               "message": {
                 "type": "string"
@@ -129516,7 +129516,7 @@
     },
     {
       "name": "x.bookings.markAttended",
-      "description": "Tick a booking on a class's list: they came. From an hour before the class, and any time after it (a late correction: a no-show ticked becomes attended). Of two coaches ticking one name at once, one tick is made and the other is told who was first. A booking that is cancelled, waiting or moved cannot be ticked. The use it spent stays spent. (Extension tool from Bookings 0.1.0.)",
+      "description": "Tick a booking on a class's list: they came. From an hour before the class, and any time after it (a late correction: a no-show ticked becomes attended). Of two staff members ticking one name at once, one tick is made and the other is told who was first. A booking that is cancelled, waiting or moved cannot be ticked. The use it spent stays spent. (Extension tool from Bookings 0.1.0.)",
       "risk": "write",
       "audiences": [
         "staff"
@@ -129623,7 +129623,7 @@
                   "changed",
                   "not_today"
                 ],
-                "description": "not_started: the list opens an hour before the class (see opensAt). not_booked: the booking is not one that can be marked (cancelled, waiting, moved…; see state). changed: it changed meanwhile; look again. not_today: a coach marks names on today's classes only; another day's are the desk's."
+                "description": "not_started: the list opens an hour before the class (see opensAt). not_booked: the booking is not one that can be marked (cancelled, waiting, moved…; see state). changed: it changed meanwhile; look again. not_today: a staff member marks names on today's classes only; another day's are the desk's."
               },
               "state": {
                 "type": [
@@ -129771,7 +129771,7 @@
                   "changed",
                   "not_today"
                 ],
-                "description": "not_started: the list opens an hour before the class (see opensAt). not_booked: the booking is not one that can be marked (cancelled, waiting, moved…; see state). changed: it changed meanwhile; look again. not_today: a coach marks names on today's classes only; another day's are the desk's."
+                "description": "not_started: the list opens an hour before the class (see opensAt). not_booked: the booking is not one that can be marked (cancelled, waiting, moved…; see state). changed: it changed meanwhile; look again. not_today: a staff member marks names on today's classes only; another day's are the desk's."
               },
               "state": {
                 "type": [
@@ -129812,7 +129812,7 @@
     },
     {
       "name": "x.bookings.move",
-      "description": "Staff move a member's booking to another class, with the use it spent, in one batch: the old booking is moved (its place given back, to the waitlist first before its cut-off), a new booking is made on the other class, and the use is spent again on it from the same membership or pass. Refused whole, with nothing changed, when the other class is full (places held for its waitlist included: raise its places first), was cancelled or is over, they are already booked on it, or the use cannot be spent in that class's week or period. Only a booked booking, before its class starts. A booking paid at the desk moves paid at the desk. Audited. (Extension tool from Bookings 0.1.0.)",
+      "description": "Staff move a customer's booking to another class, with the use it spent, in one batch: the old booking is moved (its place given back, to the waitlist first before its cut-off), a new booking is made on the other class, and the use is spent again on it from the same membership or pass. Refused whole, with nothing changed, when the other class is full (places held for its waitlist included: raise its places first), was cancelled or is over, they are already booked on it, or the use cannot be spent in that class's week or period. Only a booked booking, before its class starts. A booking paid at the desk moves paid at the desk. Audited. (Extension tool from Bookings 0.1.0.)",
       "risk": "write",
       "audiences": [
         "staff"
@@ -129905,7 +129905,7 @@
                   "ask_desk",
                   "try_later"
                 ],
-                "description": "no_drop_in: the class cannot be paid for online (no drop-in price). ask_desk: the address given cannot be used. try_later: too many places are held for payment just now. waitlist_closed: the class is full and it is too close to the start to wait for a place (nobody is moved in from the waitlist then). not_open: booking has not opened yet (see opensAt). closed: booking has closed. not_running: the class was cancelled or is over. person_exists: someone on file has that email (see people). possible_duplicates: people on file may be this person (see people; book one of them, or ask again with confirmNew). staff_only: this class is booked by the gym. no_use: nothing the member holds can pay for it (see detail). already_booked: they already have a place. full: no places left. too_late: the class has started, so it cannot be cancelled. not_found: no such class or booking of theirs. changed: it changed meanwhile; try again."
+                "description": "no_drop_in: the class cannot be paid for online (no drop-in price). ask_desk: the address given cannot be used. try_later: too many places are held for payment just now. waitlist_closed: the class is full and it is too close to the start to wait for a place (nobody is moved in from the waitlist then). not_open: booking has not opened yet (see opensAt). closed: booking has closed. not_running: the class was cancelled or is over. person_exists: someone on file has that email (see people). possible_duplicates: people on file may be this person (see people; book one of them, or ask again with confirmNew). staff_only: this class is booked by the business. no_use: nothing the customer holds can pay for it (see detail). already_booked: they already have a place. full: no places left. too_late: the class has started, so it cannot be cancelled. not_found: no such class or booking of theirs. changed: it changed meanwhile; try again."
               },
               "message": {
                 "type": "string"
@@ -130057,7 +130057,7 @@
     },
     {
       "name": "x.bookings.moveAppointment",
-      "description": "Staff move a booked appointment to another start time, or another coach, or both, in one batch: a new appointment is made at the new time and the old one is moved, the session it spent moving with it (a session paid at the desk stays paid). The host refuses it whole, nothing changed, when the coach is on anything else then, no room is free, or it has started. Same warnings as booking. Only a booked appointment, before it starts. (Extension tool from Bookings 0.1.0.)",
+      "description": "Staff move a booked appointment to another start time, or another staff member, or both, in one batch: a new appointment is made at the new time and the old one is moved, the session it spent moving with it (a session paid at the desk stays paid). The host refuses it whole, nothing changed, when the staff member is on anything else then, no room is free, or it has started. Same warnings as booking. Only a booked appointment, before it starts. (Extension tool from Bookings 0.1.0.)",
       "risk": "write",
       "audiences": [
         "staff"
@@ -130087,7 +130087,7 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 64,
-            "description": "Left out: the same coach"
+            "description": "Left out: the same staff member"
           },
           "note": {
             "type": "string",
@@ -130166,7 +130166,7 @@
                   ],
                   "additionalProperties": false
                 },
-                "description": "Made anyway: the coach away, not qualified, outside their open hours, client busy"
+                "description": "Made anyway: the staff member away, not qualified, outside their open hours, client busy"
               },
               "fromAppointmentId": {
                 "type": "string"
@@ -130210,7 +130210,7 @@
                   "same_time",
                   "changed"
                 ],
-                "description": "double_booked: the coach is on something else then (a class, a duty or another session, buffers included; see message). room_taken: no room the service may use is free then. no_account: the coach has no staff account, so cannot be booked. no_staff_member_free: nobody qualified is free at that time (any coach). no_use: nothing the client holds pays for this service (see detail): book it paid at the desk. not_offered: the service is no longer offered. not_booked: it is not booked (see state). too_late: it has started. started: it has started, so it cannot be moved. not_started: it can be marked once it has started. same_time: it is already at that time with that coach. changed: it changed meanwhile."
+                "description": "double_booked: the staff member is on something else then (a class, a duty or another session, buffers included; see message). room_taken: no room the service may use is free then. no_account: the staff member has no staff account, so cannot be booked. no_staff_member_free: nobody qualified is free at that time (any staff member). no_use: nothing the client holds pays for this service (see detail): book it paid at the desk. not_offered: the service is no longer offered. not_booked: it is not booked (see state). too_late: it has started. started: it has started, so it cannot be moved. not_started: it can be marked once it has started. same_time: it is already at that time with that staff member. changed: it changed meanwhile."
               },
               "message": {
                 "type": "string"
@@ -130253,7 +130253,7 @@
     },
     {
       "name": "x.bookings.openGym",
-      "description": "Open the gym again on days it was closed: the closure is removed, and the weekly classes of its days that were never made are made by the next run. A class the closure cancelled stays cancelled. A person's act: called by anyone else it waits for a person to approve it. Refused when the closure is not found (not_found). (Extension tool from Bookings 0.1.0.)",
+      "description": "Open the business again on days it was closed: the closure is removed, and the weekly classes of its days that were never made are made by the next run. A class the closure cancelled stays cancelled. A person's act: called by anyone else it waits for a person to approve it. Refused when the closure is not found (not_found). (Extension tool from Bookings 0.1.0.)",
       "risk": "destructive",
       "audiences": [
         "staff"
@@ -130321,7 +130321,7 @@
     },
     {
       "name": "x.bookings.reassignAppointment",
-      "description": "Give an appointment still to come to another coach (decision 7: the coach is off or away), keeping its time, room and how it was paid. The host refuses it when that coach is on anything else then (buffers included) or has no staff account, and says what it was made with (warnings: not qualified for the service, away, outside their open hours). (The client's email comes in a later release.) (Extension tool from Bookings 0.1.0.)",
+      "description": "Give an appointment still to come to another staff member (decision 7: the staff member is off or away), keeping its time, room and how it was paid. The host refuses it when that staff member is on anything else then (buffers included) or has no staff account, and says what it was made with (warnings: not qualified for the service, away, outside their open hours). (The client's email comes in a later release.) (Extension tool from Bookings 0.1.0.)",
       "risk": "write",
       "audiences": [
         "staff"
@@ -130413,7 +130413,7 @@
                   ],
                   "additionalProperties": false
                 },
-                "description": "Made anyway: the coach away, not qualified, outside their open hours, client busy"
+                "description": "Made anyway: the staff member away, not qualified, outside their open hours, client busy"
               }
             },
             "required": [
@@ -130453,7 +130453,7 @@
                   "same_time",
                   "changed"
                 ],
-                "description": "double_booked: the coach is on something else then (a class, a duty or another session, buffers included; see message). room_taken: no room the service may use is free then. no_account: the coach has no staff account, so cannot be booked. no_staff_member_free: nobody qualified is free at that time (any coach). no_use: nothing the client holds pays for this service (see detail): book it paid at the desk. not_offered: the service is no longer offered. not_booked: it is not booked (see state). too_late: it has started. started: it has started, so it cannot be moved. not_started: it can be marked once it has started. same_time: it is already at that time with that coach. changed: it changed meanwhile."
+                "description": "double_booked: the staff member is on something else then (a class, a duty or another session, buffers included; see message). room_taken: no room the service may use is free then. no_account: the staff member has no staff account, so cannot be booked. no_staff_member_free: nobody qualified is free at that time (any staff member). no_use: nothing the client holds pays for this service (see detail): book it paid at the desk. not_offered: the service is no longer offered. not_booked: it is not booked (see state). too_late: it has started. started: it has started, so it cannot be moved. not_started: it can be marked once it has started. same_time: it is already at that time with that staff member. changed: it changed meanwhile."
               },
               "message": {
                 "type": "string"
@@ -130496,7 +130496,7 @@
     },
     {
       "name": "x.bookings.returnUse",
-      "description": "A person on the staff cancels a booking and gives its use back whatever the time: after the late-cancel point, or after the class (a member who was ill, a class the coach missed). A person's own act: the assistant, MCP clients, automations and other code cannot call it. The reason is kept on the booking and in the audit log. Only a booked booking. (Extension tool from Bookings 0.1.0.)",
+      "description": "A person on the staff cancels a booking and gives its use back whatever the time: after the late-cancel point, or after the class (a customer who was ill, a class the staff member missed). A person's own act: the assistant, MCP clients, automations and other code cannot call it. The reason is kept on the booking and in the audit log. Only a booked booking. (Extension tool from Bookings 0.1.0.)",
       "risk": "destructive",
       "audiences": [
         "staff"
@@ -130573,7 +130573,7 @@
                   "ask_desk",
                   "try_later"
                 ],
-                "description": "no_drop_in: the class cannot be paid for online (no drop-in price). ask_desk: the address given cannot be used. try_later: too many places are held for payment just now. waitlist_closed: the class is full and it is too close to the start to wait for a place (nobody is moved in from the waitlist then). not_open: booking has not opened yet (see opensAt). closed: booking has closed. not_running: the class was cancelled or is over. person_exists: someone on file has that email (see people). possible_duplicates: people on file may be this person (see people; book one of them, or ask again with confirmNew). staff_only: this class is booked by the gym. no_use: nothing the member holds can pay for it (see detail). already_booked: they already have a place. full: no places left. too_late: the class has started, so it cannot be cancelled. not_found: no such class or booking of theirs. changed: it changed meanwhile; try again."
+                "description": "no_drop_in: the class cannot be paid for online (no drop-in price). ask_desk: the address given cannot be used. try_later: too many places are held for payment just now. waitlist_closed: the class is full and it is too close to the start to wait for a place (nobody is moved in from the waitlist then). not_open: booking has not opened yet (see opensAt). closed: booking has closed. not_running: the class was cancelled or is over. person_exists: someone on file has that email (see people). possible_duplicates: people on file may be this person (see people; book one of them, or ask again with confirmNew). staff_only: this class is booked by the business. no_use: nothing the customer holds can pay for it (see detail). already_booked: they already have a place. full: no places left. too_late: the class has started, so it cannot be cancelled. not_found: no such class or booking of theirs. changed: it changed meanwhile; try again."
               },
               "message": {
                 "type": "string"
@@ -130649,7 +130649,7 @@
     },
     {
       "name": "x.bookings.roster",
-      "description": "A class's list for its coach: the class (as on the day view) and every booking of it with the person's name and its state (booked, ticked, not come, waiting in the order they joined, cancelled…), who marked it and when. Nothing about what anyone paid with. Read-only. (Extension tool from Bookings 0.1.0.)",
+      "description": "A class's list for its staff member: the class (as on the day view) and every booking of it with the person's name and its state (booked, ticked, not come, waiting in the order they joined, cancelled…), who marked it and when. Nothing about what anyone paid with. Read-only. (Extension tool from Bookings 0.1.0.)",
       "risk": "read",
       "audiences": [
         "staff"
@@ -130779,7 +130779,7 @@
                 ]
               },
               "staffMemberId": {
-                "description": "The coach's record; null when it has no coach",
+                "description": "The staff member's record; null when it has no staff member",
                 "type": [
                   "string",
                   "null"
@@ -130939,7 +130939,7 @@
     },
     {
       "name": "x.bookings.staffMemberDay",
-      "description": "The coaches' day for staff: for each coach (or one, with staffMemberId), their classes, appointments (service, client, room, state) and other shifts (duties) on one local date of the organisation, in start order. Classes and appointments cancelled, moved or done are left out but for attended and no-show sessions. Read-only. (Extension tool from Bookings 0.1.0.)",
+      "description": "Each staff member's day, for the desk: for each staff member (or one, with staffMemberId), their classes, appointments (service, client, room, state) and other shifts (duties) on one local date of the organisation, in start order. Classes and appointments cancelled, moved or done are left out but for attended and no-show sessions. Read-only. (Extension tool from Bookings 0.1.0.)",
       "risk": "read",
       "audiences": [
         "staff"
@@ -131497,7 +131497,7 @@
                   "changed",
                   "not_today"
                 ],
-                "description": "not_started: the list opens an hour before the class (see opensAt). not_booked: the booking is not one that can be marked (cancelled, waiting, moved…; see state). changed: it changed meanwhile; look again. not_today: a coach marks names on today's classes only; another day's are the desk's."
+                "description": "not_started: the list opens an hour before the class (see opensAt). not_booked: the booking is not one that can be marked (cancelled, waiting, moved…; see state). changed: it changed meanwhile; look again. not_today: a staff member marks names on today's classes only; another day's are the desk's."
               },
               "state": {
                 "type": [
@@ -135377,7 +135377,7 @@
     },
     {
       "name": "x.equipment.retire",
-      "description": "Retire an item for good (worn out, replaced, sold, lost), with why: it leaves the register's usual list, is no longer listed for members, and cannot come back. Its faults and history stay. A manager's (equipment:manage); the assistant, an MCP client or an automation may ask, and it waits for a person to approve it. (Extension tool from Equipment 0.3.0.)",
+      "description": "Retire an item for good (worn out, replaced, sold, lost), with why: it leaves the register's usual list, is no longer listed for customers, and cannot come back. Its faults and history stay. A manager's (equipment:manage); the assistant, an MCP client or an automation may ask, and it waits for a person to approve it. (Extension tool from Equipment 0.3.0.)",
       "risk": "destructive",
       "audiences": [
         "staff"
@@ -135433,7 +135433,7 @@
     },
     {
       "name": "x.equipment.setListed",
-      "description": "List an item for members, or stop listing it: a listed item is in the members' Out of order list while it is out of service (its name, category, location, state and since when, nothing else), and members may report a fault on it. Not listed, members see nothing of it. Once an item is added only a manager (equipment:manage) changes this, so nobody hides an item that must not be used from members. A retired item is never listed. The assistant, an MCP client or an automation may ask, and it waits for a person to approve it. (Extension tool from Equipment 0.3.0.)",
+      "description": "List an item for customers, or stop listing it: a listed item is in the customers' Out of order list while it is out of service (its name, category, location, state and since when, nothing else), and customers may report a fault on it. Not listed, customers see nothing of it. Once an item is added only a manager (equipment:manage) changes this, so nobody hides an item that must not be used from customers. A retired item is never listed. The assistant, an MCP client or an automation may ask, and it waits for a person to approve it. (Extension tool from Equipment 0.3.0.)",
       "risk": "write",
       "audiences": [
         "staff"
@@ -142645,7 +142645,7 @@
     },
     {
       "name": "x.jobs.moveMyVisit",
-      "description": "A tradie moves a visit they are on to another time, from the phone. Only a visit still booked (not started, done, missed or cancelled), and only to a time moveTimes would offer for that day: still to come, on the quarter hour, within the working day, everyone on the visit free, inside their usual hours, nobody away, and the travel gap clear (move_not_offered otherwise; move_not_checked when the host will not answer). There is no moving anyway: that is the office's (moveVisit). The whole crew moves with it, the visit keeps its length, and it keeps who moved it and from when, for the office. A person's own act. (Extension tool from Jobs 0.1.0.)",
+      "description": "Staff move a visit they are on to another time, from the phone. Only a visit still booked (not started, done, missed or cancelled), and only to a time moveTimes would offer for that day: still to come, on the quarter hour, within the working day, everyone on the visit free, inside their usual hours, nobody away, and the travel gap clear (move_not_offered otherwise; move_not_checked when the host will not answer). There is no moving anyway: that is the office's (moveVisit). The whole crew moves with it, the visit keeps its length, and it keeps who moved it and from when, for the office. A person's own act. (Extension tool from Jobs 0.1.0.)",
       "risk": "write",
       "audiences": [
         "staff"
@@ -162862,7 +162862,7 @@
                 },
                 "noProfile": {
                   "type": "boolean",
-                  "description": "The shift cannot name them (a class needs a coach profile)"
+                  "description": "The shift cannot name them (whoever takes a class needs a profile)"
                 },
                 "warnings": {
                   "type": "array",
@@ -167333,7 +167333,7 @@
                 },
                 "noAccount": {
                   "type": "boolean",
-                  "description": "Its person has no staff account (a visiting coach)"
+                  "description": "Its person has no staff account (a visiting staff member)"
                 },
                 "account": {
                   "type": [
@@ -172292,7 +172292,7 @@
     },
     {
       "name": "x.rostering.setPattern",
-      "description": "Change a regular pattern's person (a class series' coach, a duty series' person), or nobody (account null), from a date (today when left out): its shifts from then follow, except those that keep their own person. Refused whole if it would put them on two shifts at once on any date, naming the dates. Whoever rosters; an assistant may ask, and a person applies it. (Extension tool from Rostering 0.1.0.)",
+      "description": "Change a regular pattern's person (a class series' staff member, a duty series' person), or nobody (account null), from a date (today when left out): its shifts from then follow, except those that keep their own person. Refused whole if it would put them on two shifts at once on any date, naming the dates. Whoever rosters; an assistant may ask, and a person applies it. (Extension tool from Rostering 0.1.0.)",
       "risk": "write",
       "audiences": [
         "staff"
@@ -173749,7 +173749,7 @@
     },
     {
       "name": "x.rostering.week",
-      "description": "The roster: every shift from `from` to `to` (local dates, both included, at most 62 days; a week from today when left out), classes and duty shifts alike, each with its kind, time, place and who is on it (or nobody), and its open offer. Someone who rosters also sees each shift's warnings. Shows nothing of a class's bookings or members. (Extension tool from Rostering 0.1.0.)",
+      "description": "The roster: every shift from `from` to `to` (local dates, both included, at most 62 days; a week from today when left out), classes and duty shifts alike, each with its kind, time, place and who is on it (or nobody), and its open offer. Someone who rosters also sees each shift's warnings. Shows nothing of a class's bookings or customers. (Extension tool from Rostering 0.1.0.)",
       "risk": "read",
       "audiences": [
         "staff"
@@ -173842,7 +173842,7 @@
                 },
                 "noAccount": {
                   "type": "boolean",
-                  "description": "Its person has no staff account (a visiting coach)"
+                  "description": "Its person has no staff account (a visiting staff member)"
                 },
                 "account": {
                   "type": [

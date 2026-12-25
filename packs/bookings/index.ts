@@ -127,7 +127,7 @@ const BOOKING_STATES = [
   { value: "excused", label: "Cancelled, class given back" },
   { value: "attended", label: "Attended" },
   { value: "no_show", label: "No-show" },
-  { value: "cancelled_by_us", label: "Cancelled by the gym" },
+  { value: "cancelled_by_us", label: "Cancelled by the {term:business}" },
   { value: "moved", label: "Moved" },
   { value: "expired", label: "Expired" },
 ];
@@ -270,8 +270,8 @@ export default defineExtension({
   tier: "general",
   label: "Bookings",
   description:
-    "A timetable of classes made from weekly series, rooms and coaches, and the bookings members " +
-    "make and cancel within the gym's rules, by class type.",
+    "A timetable of classes made from weekly series, rooms and {term:staffmembers}, and the bookings {term:customers} " +
+    "make and cancel within the {term:business}'s rules, by class type.",
   permissions: {
     // person.get / person.createWith: a booking's person on a class list, and a walk-in staff book.
     read: ["person"],
@@ -359,7 +359,7 @@ export default defineExtension({
           type: "number",
           label: "Booking opens (days before)",
           description:
-            "Members may book this many days before a class, at the same time of day. Empty: the " +
+            "{Term:customers} may book this many days before a class, at the same time of day. Empty: the " +
             "organisation's setting.",
           min: 0,
           max: 365,
@@ -368,7 +368,7 @@ export default defineExtension({
         },
         closesMinutes: minutes(
           "Booking closes (minutes before)",
-          "Members may book until this many minutes before a class starts (0: until it starts). " +
+          "{Term:customers} may book until this many minutes before a class starts (0: until it starts). " +
             "Empty: the organisation's setting.",
         ),
         lateMinutes: minutes(
@@ -384,7 +384,7 @@ export default defineExtension({
         reminderMinutes: {
           ...minutes(
             "Reminder (minutes before)",
-            "When members booked into a class are emailed a reminder, at most two days before. " +
+            "When {term:customers} booked into a class are emailed a reminder, at most two days before. " +
               "Empty: the organisation's setting.",
           ),
           // At most two days: the reminder's minute scan reads the classes this far ahead (ADR 0570).
@@ -404,7 +404,7 @@ export default defineExtension({
         staffOnly: {
           type: "boolean",
           label: "Booked by staff only",
-          description: "Members cannot book its classes themselves; staff book them in.",
+          description: "{Term:customers} cannot book its classes themselves; staff book them in.",
           personApproves: true,
         },
         // Preparation and pack-down (stage 45 decision 19, ADR 0627): minutes added to the coach's
@@ -413,8 +413,8 @@ export default defineExtension({
           type: "number",
           label: "Set-up minutes (pay)",
           description:
-            "Minutes before each class counted in its coach's pay hours (set-up). Empty: none. " +
-            "They never stop a coach taking the class before.",
+            "Minutes before each class counted in its {term:staffmember}'s pay hours (set-up). Empty: none. " +
+            "They never stop a {term:staffmember} taking the class before.",
           min: 0,
           max: 240,
           step: 1,
@@ -424,8 +424,8 @@ export default defineExtension({
           type: "number",
           label: "Pack-down minutes (pay)",
           description:
-            "Minutes after each class counted in its coach's pay hours (pack-down). Empty: none. " +
-            "They never stop a coach taking the class after.",
+            "Minutes after each class counted in its {term:staffmember}'s pay hours (pack-down). Empty: none. " +
+            "They never stop a {term:staffmember} taking the class after.",
           min: 0,
           max: 240,
           step: 1,
@@ -494,12 +494,12 @@ export default defineExtension({
     staffmember: {
       // Was `coach` (stage 78 step 3, ADR 1130): renamed in place where a host holds it.
       renamedFrom: "coach",
-      label: "Coach",
-      plural: "Coaches",
+      label: "{Term:staffmember}",
+      plural: "{Term:staffmembers}",
       icon: "user-round",
       titleField: "name",
       // Made by hand in the admin (ADR 1050): the New button's words and what it asks.
-      byHand: { label: "New coach", fields: ["name", "user"] },
+      byHand: { label: "New {term:staffmember}", fields: ["name", "user"] },
       description: "Who teaches classes. Name, photo and bio are shown on the timetable.",
       navigation: "settings",
       place: { key: "bookings" },
@@ -510,7 +510,8 @@ export default defineExtension({
         user: {
           type: "user",
           label: "Staff account",
-          description: "Their staff account, if they have one (a visiting coach may not).",
+          description:
+            "Their staff account, if they have one (a visiting {term:staffmember} may not).",
         },
         active: { type: "boolean", label: "Active", default: true },
       },
@@ -576,7 +577,7 @@ export default defineExtension({
         // client or code may ask, and a person applies it. It changes someone's working week.
         staffMember: {
           type: "relation",
-          label: "Coach",
+          label: "{Term:staffmember}",
           to: "bookings.staffmember",
           renamedFrom: "coach",
           personApproves: true,
@@ -648,7 +649,7 @@ export default defineExtension({
       },
       titleDefault: { from: ["classType"] },
       description:
-        "One dated class: made by a series, or a one-off. Members book its places; its record " +
+        "One dated class: made by a series, or a one-off. {Term:customers} book its places; its record " +
         "page is its list.",
       place: { key: "bookings", order: 30 },
       fields: {
@@ -663,14 +664,14 @@ export default defineExtension({
         // A person's to change (ADR 0626), as the series' coach: an AI's swap waits for a person.
         staffMember: {
           type: "relation",
-          label: "Coach",
+          label: "{Term:staffmember}",
           to: "bookings.staffmember",
           renamedFrom: "coach",
           personApproves: true,
         },
         // Required: a class is never unlimited by leaving its places empty.
         places: { type: "number", label: "Places", required: true, min: 0, step: 1 },
-        notes: { type: "longText", label: "Notes for members" },
+        notes: { type: "longText", label: "Notes for {term:customers}" },
         state: {
           type: "select",
           label: "State",
@@ -687,7 +688,7 @@ export default defineExtension({
           readOnly: true,
           description:
             "Moved, or its state changed, by hand: its series no longer changes it. A field " +
-            "changed by hand alone (another coach that day) stays this class's own, and later " +
+            "changed by hand alone (another {term:staffmember} that day) stays this class's own, and later " +
             "changes to its series still reach the rest.",
         },
         cancelledReason: {
@@ -699,7 +700,7 @@ export default defineExtension({
         // A class that is not scheduled cannot be booked by a member (the booking's create rule).
         closed: {
           type: "formula",
-          label: "Closed to members",
+          label: "Closed to {term:customers}",
           expression: 'coalesce(state, "scheduled") != "scheduled"',
         },
       },
@@ -797,11 +798,11 @@ export default defineExtension({
       // Made by hand in the admin (ADR 1050): the New button's words and what it asks.
       byHand: {
         label: "New closure",
-        help: "Days the gym is shut: no class is held or booked on them.",
+        help: "Days the {term:business} is shut: no class is held or booked on them.",
         fields: ["name", "fromDate", "untilDate"],
       },
       description:
-        "Dates the gym is closed (holidays): no classes are made on them, and classes already " +
+        "Dates the {term:business} is closed (holidays): no classes are made on them, and classes already " +
         "made are cancelled (a person confirms when any have bookings).",
       navigation: "settings",
       place: { key: "bookings" },
@@ -891,15 +892,15 @@ export default defineExtension({
           type: "user",
           label: "Booked by",
           readOnly: true,
-          description: "The staff account that booked it. Empty when the member booked.",
+          description: "The staff account that booked it. Empty when the {term:customer} booked.",
         },
         madeBy: {
           type: "relation",
-          label: "Booked by (member)",
+          label: "Booked by ({term:customer})",
           to: "person",
           readOnly: true,
           description:
-            "The member who made it, set by the host: the person themselves, or the parent or " +
+            "The {term:customer} who made it, set by the host: the person themselves, or the parent or " +
             "guardian who booked for them. Empty when staff booked. Nobody edits it.",
         },
         movedFrom: {
@@ -915,7 +916,7 @@ export default defineExtension({
           type: "datetime",
           label: "Attendance marked",
           readOnly: true,
-          description: "When a coach ticked them as come, or marked them as not come.",
+          description: "When a {term:staffmember} ticked them as come, or marked them as not come.",
         },
         markedBy: {
           type: "user",
@@ -1215,7 +1216,8 @@ export default defineExtension({
         bufferBefore: {
           type: "number",
           label: "Buffer before (minutes)",
-          description: "Minutes kept free before each session, for the coach and the room.",
+          description:
+            "Minutes kept free before each session, for the {term:staffmember} and the room.",
           min: 0,
           max: 240,
           step: 5,
@@ -1223,7 +1225,8 @@ export default defineExtension({
         bufferAfter: {
           type: "number",
           label: "Buffer after (minutes)",
-          description: "Minutes kept free after each session, for the coach and the room.",
+          description:
+            "Minutes kept free after each session, for the {term:staffmember} and the room.",
           min: 0,
           max: 240,
           step: 5,
@@ -1277,8 +1280,8 @@ export default defineExtension({
           label: "Who books it",
           default: "members_visitors",
           options: [
-            { value: "members_visitors", label: "Members and visitors" },
-            { value: "members", label: "Members only" },
+            { value: "members_visitors", label: "{Term:customers} and visitors" },
+            { value: "members", label: "{Term:customers} only" },
             { value: "staff", label: "Staff only" },
           ],
           personApproves: true,
@@ -1310,7 +1313,7 @@ export default defineExtension({
       // room must be free and it spends what the client holds, as the desk's booking does.
       byHand: {
         label: "Book an appointment",
-        help: "One session with a coach for a client. It uses a session of a pass or membership they hold, unless they paid at the desk.",
+        help: "One session with a {term:staffmember} for a client. It uses a session of a pass or membership they hold, unless they paid at the desk.",
         fields: ["person", "service", "startsAt", "staffMember", "room", "paidOtherwise", "note"],
         tool: {
           name: "bookAppointment",
@@ -1327,7 +1330,7 @@ export default defineExtension({
         },
       },
       description:
-        "One booked one-to-one session: a client, a coach, a service, a start and an end, and " +
+        "One booked one-to-one session: a client, a {term:staffmember}, a service, a start and an end, and " +
         "the room it takes.",
       place: { key: "bookings", order: 33 },
       // Live (stage 74): a change to a coach's appointments tells whoever reads that coach's day.
@@ -1341,7 +1344,7 @@ export default defineExtension({
         // (reassignAppointment, which an AI may only ask a person to do).
         staffMember: {
           type: "relation",
-          label: "Coach",
+          label: "{Term:staffmember}",
           to: "bookings.staffmember",
           renamedFrom: "coach",
         },
@@ -1846,7 +1849,7 @@ export default defineExtension({
     },
     attended: {
       label: "Class attended",
-      description: "A coach ticks the person's name on a class's list.",
+      description: "A {term:staffmember} ticks the person's name on a class's list.",
       object: "booking",
       enters: ["attended"],
       counted: true,
@@ -1867,7 +1870,8 @@ export default defineExtension({
   measures: {
     daysSinceVisit: {
       label: "Days since last visit",
-      description: "Days since a coach last ticked them on a class; never, since they started.",
+      description:
+        "Days since a {term:staffmember} last ticked them on a class; never, since they started.",
       shape: "daysSince",
       signal: "attended",
       baseline: "memberships.started",
@@ -1910,7 +1914,7 @@ export default defineExtension({
       type: "number",
       label: "Booking opens (days before)",
       description:
-        "Members may book a class this many days before it, at the same time of day. At most " +
+        "{Term:customers} may book a class this many days before it, at the same time of day. At most " +
         "56, the timetable's horizon; a class type may open further ahead.",
       default: 7,
       min: 0,
@@ -1920,7 +1924,8 @@ export default defineExtension({
     closesMinutes: {
       type: "number",
       label: "Booking closes (minutes before)",
-      description: "Members may book until this many minutes before a class (0: until it starts).",
+      description:
+        "{Term:customers} may book until this many minutes before a class (0: until it starts).",
       default: 0,
       min: 0,
       max: 10_080,
@@ -1971,7 +1976,7 @@ export default defineExtension({
       type: "number",
       label: "Reminder (minutes before)",
       description:
-        "When members booked into a class are emailed a reminder, unless its class type sets " +
+        "When {term:customers} booked into a class are emailed a reminder, unless its class type sets " +
         "its own: at most two days (2,880 minutes) before.",
       default: 180,
       min: 0,
@@ -2010,9 +2015,9 @@ export default defineExtension({
     },
     bookingsUrl: {
       type: "text",
-      label: "Where members see their bookings",
+      label: "Where {term:customers} see their bookings",
       description:
-        "The page on your site where a signed-in member sees their bookings (https), linked from " +
+        "The page on your site where a signed-in {term:customer} sees their bookings (https), linked from " +
         "every booking email, when it is on your site (Settings → Routine email). Empty: the emails " +
         "say to sign in.",
       // The link every member email carries: a person's to change, as the booking rules are.
@@ -2025,7 +2030,7 @@ export default defineExtension({
       label: "Feedback form (its address)",
       description:
         "The address of a Forms form answered by personal link (open, published, Who may answer: " +
-        "By personal link) that members are asked to " +
+        "By personal link) that {term:customers} are asked to " +
         "answer after a class they came to, with a link that works once and for a week; at most " +
         "once a month each, a child's to their parent or guardian. Empty: nobody is asked.",
       personApproves: true,
@@ -2033,7 +2038,7 @@ export default defineExtension({
     feedbackMinutes: {
       type: "number",
       label: "Feedback asked (minutes after the tick)",
-      description: "How long after a member is ticked as come the feedback email goes.",
+      description: "How long after a {term:customer} is ticked as come the feedback email goes.",
       default: 180,
       min: 0,
       max: 2_880,
@@ -2048,7 +2053,7 @@ export default defineExtension({
   // key): an admin sees one Coach, described by every part's sentence.
   roles: {
     staffmember: {
-      label: "Coach",
+      label: "{Term:staffmember}",
       description:
         "Classes: sees the timetable and each class's list, books someone in, finds anyone by " +
         "name with what they hold and their bookings, and ticks who came on today's classes " +
@@ -2085,10 +2090,10 @@ export default defineExtension({
     "bookings:desk":
       "Front desk: find people; book, cancel and move classes and one-to-one sessions for " +
       "anyone; give a use back; mark sessions; see any day's classes and lists and every " +
-      "coach's day with its clients. For a coach who also works the desk.",
+      "{term:staffmember}'s day with its clients. For a {term:staffmember} who also works the desk.",
     "bookings:appointments":
       "Appointments: book one-to-one sessions for clients, move, cancel and mark them, give a " +
-      "session back, give a session to another coach, and see any coach's day. For a coach who " +
+      "session back, give a session to another {term:staffmember}, and see any {term:staffmember}'s day. For a {term:staffmember} who " +
       "manages the others' sessions.",
   },
   tools: {
@@ -2180,7 +2185,8 @@ export default defineExtension({
   screenViews: {
     classes: {
       label: "Today's classes",
-      description: "Today's classes from the loaded timetable: times, names and coaches.",
+      description:
+        "Today's classes from the loaded timetable: times, names and {term:staffmembers}.",
       block: "bookings-screen-classes",
       export: "ClassesView",
       read: "screenClasses",

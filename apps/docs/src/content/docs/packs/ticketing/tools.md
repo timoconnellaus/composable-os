@@ -75,7 +75,7 @@ Start an order for tickets: one or more ticket types and how many of each, paid 
 | `lines[].quantity` | integer |   | ≥ 1, ≤ 100, default `1` |   |
 | `pay` | `"full"`, `"deposit"` |   | default `"full"` |   |
 | `email` | string |   | max length 320 | A guest's email address. A signed-in customer passes none. |
-| `agreements` | array of map of any |   | at most 20 | A guest only: their acceptances of what is due, passed on to the host as they are (each { versionId, typedName, signature?, answers? }); the host checks and records them. A signed-in member agrees first. |
+| `agreements` | array of map of any |   | at most 20 | A guest only: their acceptances of what is due, passed on to the host as they are (each { versionId, typedName, signature?, answers? }); the host checks and records them. A signed-in customer agrees first. |
 
 #### Output
 

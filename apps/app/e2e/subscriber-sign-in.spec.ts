@@ -1,7 +1,7 @@
 // A new visitor starts a course plan with its free trial (ADR 0459), in a real browser against the
 // real host: with "anyone starting a subscription" off, the visitor's address gets no code; an
 // admin turns it on in Settings → Users; the visitor subscribes on the plan as a guest, is told the
-// trial is for signed-in members, confirms their address with the code emailed to them there, goes
+// trial is for signed-in customers, confirms their address with the code emailed to them there, goes
 // on to the provider's (fake) page with the trial, pays, and holds every course. The subscribe
 // block is the Courses pack's own web block, mounted at `/blocks` (development only), with the
 // host's customer sign-in by code (`"signIn": "customer"`).
@@ -167,7 +167,9 @@ test("a new visitor confirms their address with a code and starts a course plan 
     await expect(card.getByText(title)).toBeVisible();
     await plan.getByLabel("Your email").fill(email);
     await plan.getByRole("button", { name: "Subscribe" }).click();
-    await expect(card.getByRole("status")).toContainText("The free trial is for signed-in members");
+    await expect(card.getByRole("status")).toContainText(
+      "The free trial is for signed-in customers",
+    );
 
     // They confirm their address with the emailed code, on the plan, and go on with the trial.
     await card.getByRole("button", { name: "Email me a code for the free trial" }).click();
@@ -378,7 +380,9 @@ test("an imported subscriber with no account confirms a code on the plan and is 
     const plan = card.locator('[data-slot="card"]').filter({ hasText: title });
     await plan.getByLabel("Your email").fill(email);
     await plan.getByRole("button", { name: "Subscribe" }).click();
-    await expect(card.getByRole("status")).toContainText("The free trial is for signed-in members");
+    await expect(card.getByRole("status")).toContainText(
+      "The free trial is for signed-in customers",
+    );
     await card.getByRole("button", { name: "Email me a code for the free trial" }).click();
     const code = await codeFor(page, outbox, email, 1);
     await card.getByLabel("The code we emailed you").fill(code);

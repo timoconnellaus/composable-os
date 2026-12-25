@@ -20,6 +20,7 @@ import {
   forgetAfter,
   purchaseErrorWords,
   type RefusedDocument,
+  say,
   withAgreements,
 } from "@composable-os/client";
 import type {
@@ -50,7 +51,9 @@ export interface PlansSignIn {
 function noTrialWords(reason: NoTrial): string {
   switch (reason) {
     case "sign_in":
-      return "The free trial is for signed-in members. Sign in for it, or continue and pay from today.";
+      return say(
+        "The free trial is for signed-in {term:customers}. Sign in for it, or continue and pay from today.",
+      );
     case "used":
       return "You have had your free trial, so this membership is paid from today.";
     case "held":

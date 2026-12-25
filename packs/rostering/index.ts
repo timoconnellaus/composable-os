@@ -639,7 +639,7 @@ export default defineExtension({
     // A coach's own shifts (stage 79 step 12, ADR 0990: one role with Bookings' and Programs'
     // coach): what the rostered team gets, so every coach is rostered without a grant.
     staffmember: {
-      label: "Coach",
+      label: "{Term:staffmember}",
       description:
         "Shifts: sees the roster and their own shifts, offers and takes shifts, says when they " +
         "are away, records their time and asks for leave, sees their own leave balances, has " +
@@ -655,7 +655,7 @@ export default defineExtension({
     "rostering:roster":
       "Rostering: see the roster and their own shifts, offer and take shifts, say when they are " +
       "away, record their time and ask for leave, have their own calendar feed and see their " +
-      "own hours. For a coach or anyone with another role who is rostered.",
+      "own hours. For a {term:staffmember} or anyone with another role who is rostered.",
     "rostering:manage":
       "Rostering, rosters others: put people on shifts, say who may do which work, record " +
       "others' time off, see shifts with nobody on them, mark a shift not worked, see everyone's " +

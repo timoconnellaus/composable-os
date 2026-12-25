@@ -116,7 +116,7 @@ export default defineExtension({
       titleDefault: { from: ["place"] },
       byHand: { label: "New place holder", fields: ["place", "staff"] },
       description:
-        "A staff account that holds a place (a tradie and their van): they read its stock and " +
+        "A staff account that holds a place (a {term:staffmember} and their van): they read its stock and " +
         "count it in a stocktake. A place has any number.",
       place: { key: "stock", order: 41 },
       fields: {
@@ -893,7 +893,7 @@ export default defineExtension({
     [USE]:
       "Stock: take parts off a van or place they hold as they use them and put one back, and " +
       "send and receive the transfers that leave it or come to it, and ask the warehouse for " +
-      "parts. For a tradie or anyone with " +
+      "parts. For a {term:staffmember} with a van, or anyone with " +
       "another role who carries stock.",
   },
   tools: {

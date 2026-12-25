@@ -6,6 +6,7 @@ import {
   type AutomationDefinition,
   coreRegistry,
   errorForLog,
+  inProductWords,
   jobsEventSink,
   loadAutomationSettings,
   loadTriggerRecord,
@@ -393,7 +394,7 @@ export async function notifyHeld(
     .select(["label"])
     .where("id", "=", params.automationId)
     .executeTakeFirst();
-  const label = row?.label ?? params.automationId;
+  const label = inProductWords(row?.label ?? params.automationId);
   const plan = await notifyStatements(
     crm.query,
     {
@@ -477,7 +478,7 @@ export async function finishRun(
           to: owner?.owner_user_id ? [{ userId: owner.owner_user_id }] : [{ role: "admin" }],
           type: "automation.failed",
           title: owner
-            ? `“${owner.label}” could not run`
+            ? `“${inProductWords(owner.label)}” could not run`
             : `An automation run failed: ${row.automation_id}`,
           body: detail.error?.message ?? null,
           ...(owner

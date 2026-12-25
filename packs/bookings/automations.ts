@@ -32,7 +32,7 @@ const CLASS_TYPE = "bookings.classtype";
 const MAIL = {
   id: "mail",
   gatekeeper: "email-send",
-  purpose: "Email members about their bookings",
+  purpose: "Email {term:customers} about their bookings",
 } as const;
 
 /** How long a change to a class settles before it is told, so several edits make one email. */
@@ -182,8 +182,8 @@ export function bookedKind(
 export const bookingConfirmed = defineAutomation({
   label: "Booking confirmed",
   description:
-    "When a booking becomes booked (made by the member, a parent or staff; a drop-in paid for; " +
-    "moved in from the waiting list; or moved by staff to another class), emails the member and " +
+    "When a booking becomes booked (made by the {term:customer}, a parent or staff; a drop-in paid for; " +
+    "moved in from the waiting list; or moved by staff to another class), emails the {term:customer} and " +
     "their parents or guardians the class, its time and room, with an add-to-calendar file (a " +
     "move also takes the old class off the calendar). Routine email: Booking confirmations.",
   trigger: { type: "record", object: BOOKING, on: ["created", "updated"] },
@@ -194,7 +194,7 @@ export const bookingConfirmed = defineAutomation({
   connections: [MAIL],
   steps: [
     { name: "compose", label: "Check the booking is still booked", reads: [BOOKING] },
-    { name: "send", label: "Email the member (and their guardians)" },
+    { name: "send", label: "Email the {term:customer} (and their guardians)" },
   ],
   async run(event, step, ctx) {
     const id = event.record?.id;
@@ -224,7 +224,7 @@ export const waitlistPassedOver = defineAutomation({
   connections: [MAIL],
   steps: [
     { name: "compose", label: "Read why they were passed over", reads: [BOOKING] },
-    { name: "send", label: "Email the member (and their guardians)" },
+    { name: "send", label: "Email the {term:customer} (and their guardians)" },
   ],
   async run(event, step, ctx) {
     const id = event.record?.id;
@@ -365,7 +365,7 @@ export const classChanged = defineAutomation({
   description:
     "When staff change a scheduled class's time, day, end or room (one class, or a series from a " +
     "date), emails everyone booked or waiting what it is now, with an updated add-to-calendar " +
-    "file; several changes within two minutes make one email. A change of coach sends nothing. " +
+    "file; several changes within two minutes make one email. A change of {term:staffmember} sends nothing. " +
     "Routine email: Class changes.",
   trigger: { type: "record", object: CLASS, on: ["updated"], includeBulk: true },
   conditions: { field: "state", op: "eq", value: "scheduled" },
@@ -377,7 +377,7 @@ export const classChanged = defineAutomation({
     { name: "note", label: "Note what changed" },
     { name: "settle", kind: "sleep", duration: SETTLE },
     { name: "compose", label: "Read who is booked or waiting", reads: [BOOKING, CLASS] },
-    { name: "send", label: "Email each member (and their guardians)" },
+    { name: "send", label: "Email each {term:customer} (and their guardians)" },
     { name: "release", label: "Give up the class's turn" },
   ],
   async run(event, step, ctx) {
@@ -441,9 +441,9 @@ interface OrderShape {
 }
 
 export const classCancelled = defineAutomation({
-  label: "Class cancelled by the gym",
+  label: "Class cancelled by the {term:business}",
   description:
-    "When the gym cancels a class (staff, a closure, or a series ended), emails everyone whose " +
+    "When the {term:business} cancels a class (staff, a closure, or a series ended), emails everyone whose " +
     "booking it cancelled: the class, the reason, that nothing was used from their membership or " +
     "pass, and for a paid drop-in that the money goes back to their card once approved. Routine " +
     "email: Class cancellations.",
@@ -463,7 +463,7 @@ export const classCancelled = defineAutomation({
       reads: [BOOKING, CLASS],
       calls: ["order.get"],
     },
-    { name: "send", label: "Email each member (and their guardians)" },
+    { name: "send", label: "Email each {term:customer} (and their guardians)" },
   ],
   async run(event, step, ctx) {
     const classId = event.record?.id;
@@ -513,7 +513,7 @@ export const classReminder = defineAutomation({
   connections: [MAIL],
   steps: [
     { name: "compose", label: "Read who is booked", reads: [BOOKING, CLASS] },
-    { name: "send", label: "Email each member (and their guardians)" },
+    { name: "send", label: "Email each {term:customer} (and their guardians)" },
   ],
   async run(event, step, ctx) {
     const classId = event.record?.id;
@@ -636,10 +636,10 @@ export const noAttendanceTaken = defineAutomation({
 export const feedbackAfterClass = defineAutomation({
   label: "Feedback after a class",
   description:
-    "A few hours after a member is ticked as come (the feedback setting, 3 hours by default), " +
+    "A few hours after a {term:customer} is ticked as come (the feedback setting, 3 hours by default), " +
     "when a feedback form is chosen, emails them (or a child's parents or guardians) a link to " +
     "it that works once and for a week. The host makes the link, sends it at most once a month " +
-    "to a member, and never to someone who stopped these emails. Routine email: Feedback after " +
+    "to a {term:customer}, and never to someone who stopped these emails. Routine email: Feedback after " +
     "a class.",
   trigger: {
     type: "dateRelative",
@@ -651,7 +651,7 @@ export const feedbackAfterClass = defineAutomation({
   connections: [MAIL],
   steps: [
     { name: "compose", label: "Check a feedback form is chosen and they came", reads: [BOOKING] },
-    { name: "send", label: "Email the member (or their guardians) the form's link" },
+    { name: "send", label: "Email the {term:customer} (or their guardians) the form's link" },
   ],
   async run(event, step, ctx) {
     const bookingId = event.record?.id;

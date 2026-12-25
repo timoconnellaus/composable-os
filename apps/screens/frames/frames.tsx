@@ -8,6 +8,7 @@ import { Toaster, toast } from "@composable-os/ui/components/sonner";
 import { Component, type ComponentType, createElement, Fragment, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { type Chrome, ChromeShell } from "../parts/shell/chrome";
+import { wearWords } from "../src/words.ts";
 import "./frames.css";
 
 type Loader = () => Promise<unknown>;
@@ -111,6 +112,7 @@ async function renderFrame(spec: FrameSpec): Promise<{ ok: boolean; error?: stri
   else delete html.dataset.theme;
   if (spec.brand && spec.brand !== "Composable OS") html.dataset.brand = spec.brand;
   else delete html.dataset.brand;
+  wearWords(spec.brand !== "Tradies");
   const errors: string[] = [];
   const onError = (e: string) => errors.push(e);
   window.addEventListener("error", (e) => onError(String(e.message)), { once: true });

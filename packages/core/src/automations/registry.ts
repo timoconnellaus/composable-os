@@ -4,6 +4,7 @@
 import { type CoreDatabase, jsonColumn, jsonColumnOf } from "@composable-os/db";
 import { type AutomationManifest, automationManifestSchema } from "@composable-os/sdk";
 import { type Compilable, type Kysely, sql } from "kysely";
+import { inProductWords } from "../product.ts";
 import { jsonList } from "../records/common.ts";
 import { WAITING_FOR_CONNECTIONS } from "./bindings.ts";
 import { AUTOMATION_SETTINGS, type AutomationDefinition, DEFAULT_RAILS } from "./types.ts";
@@ -88,10 +89,13 @@ export interface AutomationRow {
   owner_user_id?: string | null;
 }
 
-/** A spec: `core_automations.spec` as either database gives it (text, or parsed `jsonb`). */
+/**
+ * A spec: `core_automations.spec` as either database gives it (text, or parsed `jsonb`), its
+ * labels and the words its steps write in the product's own (ADR 1400).
+ */
 export function parseSpec(json: unknown): AutomationManifest | null {
   try {
-    const parsed = automationManifestSchema.safeParse(jsonColumn(json));
+    const parsed = automationManifestSchema.safeParse(inProductWords(jsonColumn(json)));
     return parsed.success ? parsed.data : null;
   } catch {
     return null;

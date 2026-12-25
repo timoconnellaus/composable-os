@@ -1,31 +1,34 @@
 // The Bookings pack's words: its screens as the Gym designs draw them. Each word key its screens
 // show, with its words. Words with values name each one {name}, and t() fills them from the values
 // given. Stage 94 makes this the words file its checks read.
+import { packWords } from "@composable-os/sdk/messages";
+
 export const WORDS: Record<string, string> = {
   "gym.app.agree.andBook": "Agree and book class",
   "gym.app.agree.andJoinWaitlist": "Agree and join the waitlist",
   "gym.app.agree.askAgain": "Ask again",
-  "gym.app.agree.askGym": "Ask the gym to link them",
+  "gym.app.agree.askGym": "Ask the {term:business} to link them",
   "gym.app.agree.asked": "Asked {when}. No place is held until you book.",
   "gym.app.agree.askedAgain": "Asked again {when}. No place is held until you book.",
   "gym.app.agree.askedAgainNamed": "Asked {names} again",
   "gym.app.agree.askedLine": "We'll tell you when they've agreed. No place is held until you book.",
   "gym.app.agree.backToClass": "Back to class",
   "gym.app.agree.canDo":
-    "{names} can do it on their phone, or sign a paper form at the gym. Then you can book.",
+    "{names} can do it on their phone, or sign a paper form at the {term:business}. Then you can book.",
   "gym.app.agree.childDone": "{name} can book now",
   "gym.app.agree.guardianLine":
-    "They can do it in their own account, or sign a paper form at the gym. Then you can book.",
-  "gym.app.agree.gymAsked": "We asked the gym",
+    "They can do it in their own account, or sign a paper form at the {term:business}. Then you can book.",
+  "gym.app.agree.gymAsked": "We asked the {term:business}",
   "gym.app.agree.gymAskedLine":
-    "Once they link your parent or guardian, you can ask them here. They can also sign a paper form at the gym.",
+    "Once they link your parent or guardian, you can ask them here. They can also sign a paper form at the {term:business}.",
   "gym.app.agree.nobodyLinked":
-    "Nobody is linked to your account yet. The gym can link them, or they can sign a paper form at the gym.",
-  "gym.app.agree.notSent": "We could not email {names}. They can sign a paper form at the gym.",
+    "Nobody is linked to your account yet. The {term:business} can link them, or they can sign a paper form at the {term:business}.",
+  "gym.app.agree.notSent":
+    "We could not email {names}. They can sign a paper form at the {term:business}.",
   "gym.app.agree.notYet": "{names} hasn't agreed yet",
   "gym.app.agree.notYetSeveral": "{names} haven't agreed yet",
   "gym.app.agree.nowFull": "This class is now full",
-  "gym.app.agree.paperForm": "They can also sign a paper form at the gym.",
+  "gym.app.agree.paperForm": "They can also sign a paper form at the {term:business}.",
   "gym.app.agree.saved": "Your agreements are saved.",
   "gym.app.agree.waiting": "Waiting for {names} to agree",
   "gym.app.booking.cancel": "Cancel booking",
@@ -33,7 +36,7 @@ export const WORDS: Record<string, string> = {
   "gym.app.checkInCode": "Check-in code",
   "gym.app.class.book": "Book",
   "gym.app.class.bookClass": "Book class",
-  "gym.app.class.cancelledByGym": "Cancelled by the gym: {reason}",
+  "gym.app.class.cancelledByGym": "Cancelled by the {term:business}: {reason}",
   "gym.app.class.joinWaitlist": "Join the waitlist",
   "gym.app.class.leaveWaitlist": "Leave the waitlist",
   "gym.app.class.seeMemberships": "See memberships",
@@ -63,7 +66,7 @@ export const WORDS: Record<string, string> = {
   "gym.bookings.cancelPlaceLate": "Cancel place late",
   "gym.bookings.classIsFull": "{className} is full",
   "gym.bookings.classes": "Classes",
-  "gym.bookings.coach": "Coach",
+  "gym.bookings.coach": "{Term:staffmember}",
   "gym.bookings.comingUp": "Coming up",
   "gym.bookings.keepBooking": "Keep booking",
   "gym.bookings.keepPlace": "Keep place",
@@ -144,9 +147,9 @@ export const WORDS: Record<string, string> = {
   "gym.timetable.close": "Close",
   "gym.timetable.dayCount": "{count} classes",
   "gym.timetable.empty.action": "Open Class settings",
-  "gym.timetable.empty.closed": "The gym is closed from {from} to {to}.",
+  "gym.timetable.empty.closed": "The {term:business} is closed from {from} to {to}.",
   "gym.timetable.empty.title": "No classes this week",
-  "gym.timetable.member": "Member",
+  "gym.timetable.member": "{Term:customer}",
   "gym.timetable.moveTo": "Move to",
   "gym.timetable.nextWeek": "Next week",
   "gym.timetable.placeGiven": "{name} has the place and is told by email.",
@@ -159,14 +162,8 @@ export const WORDS: Record<string, string> = {
   "gym.website.timetable": "Timetable",
 };
 
-/** The words for a key, with each {name} filled from the values given (nothing for a value not given). */
-export function t(
-  key: string,
-  values?: Record<string, string | number | null | undefined>,
-): string {
-  const words = WORDS[key] ?? key;
-  if (!values) return words;
-  return words.replace(/\{([A-Za-z_]\w*)\}/g, (said, name: string) =>
-    name in values ? String(values[name] ?? "") : said,
-  );
-}
+/**
+ * The words for a key, with each {name} filled from the values given and each {term:...} in the
+ * product's own words (ADR 1400).
+ */
+export const t = packWords(WORDS);

@@ -29,6 +29,7 @@ import type { HandlerContext } from "../operation.ts";
 import { schemaObjectNames } from "../operations/query.ts";
 import { type RolePack, rolePartProblems } from "../pack-roles.ts";
 import { CORE_PERMISSION_NAMESPACES } from "../principals.ts";
+import { inProductWords } from "../product.ts";
 import { followsHostIssues } from "../records/follows.ts";
 import { routineMailAvailableNotice } from "../routine-mail/index.ts";
 import { todayItemSqlIssues } from "../today/declaration.ts";
@@ -1012,7 +1013,7 @@ async function roleJoinsOf(
   }
   return keys.flatMap((key) => {
     const holders = byKey.get(key) ?? 0;
-    const label = manifest.roles?.[key]?.label ?? key;
+    const label = inProductWords(manifest.roles?.[key]?.label ?? key);
     return holders > 0 ? [{ key, label, holders }] : [];
   });
 }

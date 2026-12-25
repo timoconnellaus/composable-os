@@ -5,7 +5,13 @@
 // Nothing here decides who may watch, what is for sale or what a course costs. A lesson's material
 // arrives only for a holder (the host removes it for everyone else), and a video plays only with a
 // token the host signs in `media.play`, which `usePlayback` asks for again before it expires.
-import { accountDay, type ClientHolding, type PackClient, packHooks } from "@composable-os/client";
+import {
+  accountDay,
+  type ClientHolding,
+  type PackClient,
+  packHooks,
+  say,
+} from "@composable-os/client";
 import type { z } from "@composable-os/sdk";
 import {
   LESSON_KINDS,
@@ -107,7 +113,9 @@ export type NoTrial = "sign_in" | "used" | "permission" | "held" | "unconfirmed"
 export function noTrialWords(reason: NoTrial): string {
   switch (reason) {
     case "sign_in":
-      return "The free trial is for signed-in members. Sign in for it, or continue and pay from today.";
+      return say(
+        "The free trial is for signed-in {term:customers}. Sign in for it, or continue and pay from today.",
+      );
     case "used":
       return "You have had your free trial on this plan, so this one is paid from today.";
     case "held":

@@ -27,8 +27,8 @@ const WAITED =
 export const bookingsOverview: DashboardDeclaration = {
   title: "Bookings",
   description:
-    "Attendance by class type, hour and coach; how full classes are; late cancels and no-shows " +
-    "by month and member; waiting-list joins and how many got in; first visits and whether " +
+    "Attendance by class type, hour and {term:staffmember}; how full classes are; late cancels and no-shows " +
+    "by month and {term:customer}; waiting-list joins and how many got in; first visits and whether " +
     "they came back.",
   filters: [{ type: "dateRange", id: "dates", label: "Classes from", default: "this_month" }],
   widgets: [
@@ -46,7 +46,8 @@ export const bookingsOverview: DashboardDeclaration = {
       id: "no-shows",
       type: "kpi",
       title: "No-shows",
-      description: "Bookings marked as not come (by a coach, or after the class by the host).",
+      description:
+        "Bookings marked as not come (by a {term:staffmember}, or after the class by the host).",
       sql: `SELECT count(*) AS value ${BOOKINGS} AND b.state = 'no_show'`,
       mapping: { value: "value" },
       options: { compare: true },
@@ -105,8 +106,8 @@ GROUP BY hour ORDER BY hour`,
     {
       id: "by-staff-member",
       type: "bar",
-      title: "Attendance by coach",
-      description: "Who came, per coach of the class.",
+      title: "Attendance by {term:staffmember}",
+      description: "Who came, per {term:staffmember} of the class.",
       sql: `SELECT coalesce(co.name, 'No coach') AS coach, count(*) AS came
 ${BOOKINGS.replace("WHERE", "LEFT JOIN rec_x_bookings_staffmember co ON co.id = c.staff_member WHERE")} AND b.state = 'attended'
 GROUP BY co.id, co.name ORDER BY came DESC, coach LIMIT 20`,
@@ -145,7 +146,7 @@ GROUP BY t.id, t.name ORDER BY joined DESC, type LIMIT 20`,
       type: "table",
       title: "First visits",
       description:
-        "Members whose first class they came to is in the dates, and how many classes they came " +
+        "{Term:customers} whose first class they came to is in the dates, and how many classes they came " +
         "to after it (0: they have not come back).",
       sql: `WITH came AS (
   SELECT b.person AS person, c.starts_at AS at
@@ -167,8 +168,9 @@ ORDER BY f.first, p.display_name LIMIT 100`,
     {
       id: "misses-by-member",
       type: "table",
-      title: "Late cancels and no-shows by member",
-      description: "Members with a late cancel or a no-show on a class in the dates, most first.",
+      title: "Late cancels and no-shows by {term:customer}",
+      description:
+        "{Term:customers} with a late cancel or a no-show on a class in the dates, most first.",
       sql: `SELECT p.id AS id, p.display_name AS member,
   sum(CASE WHEN b.state = 'late_cancelled' THEN 1 ELSE 0 END) AS late_cancels,
   sum(CASE WHEN b.state = 'no_show' THEN 1 ELSE 0 END) AS no_shows

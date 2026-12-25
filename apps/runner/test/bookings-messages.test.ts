@@ -492,7 +492,7 @@ describe("a change or a cancellation by the gym (criterion 13)", { timeout: 60_0
       const mails = await mailsOnce(person.email, 2);
       expect(mails.map((m) => m.subject)).toEqual([
         expect.stringMatching(/^Booked: /),
-        expect.stringMatching(/^Cancelled by the gym: /),
+        expect.stringMatching(/^Cancelled by the business: /),
       ]);
       expect(mails[1]?.text).toContain("The reason: The coach is unwell");
       expect(mails[1]?.attachments?.[0]?.content).toContain("METHOD:CANCEL");
@@ -720,7 +720,7 @@ describe("a closure of more classes than the runs-per-minute rail (ADR 0573)", (
         async () =>
           expect(
             (await mailTo(person.email)).filter((m) =>
-              m.subject.startsWith("Cancelled by the gym"),
+              m.subject.startsWith("Cancelled by the business"),
             ),
           ).toHaveLength(1),
         { timeout: 60_000, interval: 250 },

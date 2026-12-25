@@ -227,9 +227,9 @@ describe("places.mine with the fixture's menu and packs", () => {
       "bookings",
       "bookings.classtype",
       "bookings.closure",
-      "bookings.staffmember",
       "bookings.room",
       "bookings.service",
+      "bookings.staffmember",
       "bookings.stream",
     ]);
     expect(bookings?.entries.every((e) => e.mayChange)).toBe(true);
