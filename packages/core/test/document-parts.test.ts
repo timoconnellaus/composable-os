@@ -275,6 +275,36 @@ describe("a version of the pack that changes what a part adds (issue #1152, 3)",
     expect(await generation()).toBeGreaterThan(before);
   });
 
+  it("reads what is published a page at a time, and all of it", async () => {
+    const course = await createCourse("Many");
+    await publish(course.id);
+    await turn(needed, false);
+    // More versions than one page holds, each a copy of this one.
+    await rawSql.run(
+      "INSERT INTO core_publish_version (object_type, record_id, version, content, bytes, current, published_at) SELECT object_type, 'copy_' || lpad(CAST(n AS text), 3, '0'), 1, content, bytes, true, published_at FROM core_publish_version, generate_series(1, 120) n WHERE record_id = ?",
+      course.id,
+    );
+    await turn(needed, true);
+    const listed = await rawSql.first<{ n: number }>(
+      "SELECT count(DISTINCT record_id) AS n FROM core_published_media WHERE object_type = ? AND media_id = ?",
+      COURSE,
+      picture,
+    );
+    expect(Number(listed?.n)).toBe(121);
+  });
+
+  it("an object that keeps no versions any more lists no media, and lists it again once it does", async () => {
+    const course = await createCourse("Ended");
+    await publish(course.id);
+    const next = schoolPack(lesson());
+    const { course: object } = next.objects;
+    delete (object as { publishable?: unknown }).publishable;
+    await install(school, "2", next);
+    expect(await mediaOf(course.id)).toEqual([]);
+    await install(school, "3", schoolPack(lesson()));
+    expect(await mediaOf(course.id)).toEqual([[picture, "all"]]);
+  });
+
   it("an upgrade that leaves the documents as they are reads nothing again", async () => {
     const course = await createCourse("Unchanged");
     await publish(course.id);

@@ -19,7 +19,7 @@ import { clearPublishedTextWrite, publishedTextWrites } from "../content/publish
 import { type FieldDiff, valuesEqual } from "../diff.ts";
 import { sha256Hex } from "../digest.ts";
 import { ConflictError, ValidationError } from "../errors.ts";
-import { fieldsChanged } from "../extensions/schema.ts";
+import { schemaRead } from "../extensions/schema.ts";
 import type { ObjectDefinition, PublishableDefinition } from "../fields/types.ts";
 import type { HandlerContext } from "../operation.ts";
 import type { Actor } from "../principals.ts";
@@ -298,7 +298,7 @@ export function stillPublishableGuard(
 }
 
 /**
- * The statement that fails a publish's batch at commit when the object's fields have changed since
+ * The statement that fails a publish's batch at commit when the object or its fields have changed since
  * the call read them (issue #1152): what a version shows is worked out from the document schema,
  * so a publish planned before a part turned on would list none of the media of the kind it adds.
  * An `unmoved` guard that can never hold, as `stillPublishableGuard`'s. None for a definition the
@@ -309,9 +309,9 @@ export function schemaUnchangedGuard(
   object: ObjectDefinition,
   id: string,
 ): CompiledQuery | null {
-  const changed = fieldsChanged(object);
+  const changed = schemaRead(object);
   if (changed === null) return null;
-  return sql`INSERT INTO core_write_guard (kind, object_type, record_id, expected) SELECT 'unmoved', CAST(${object.name} AS text), CAST(${id} AS text), -1 WHERE (SELECT max(updated_at) FROM core_extension_fields WHERE object = ${object.name}) IS DISTINCT FROM CAST(${changed} AS timestamptz)`.compile(
+  return sql`INSERT INTO core_write_guard (kind, object_type, record_id, expected) SELECT 'unmoved', CAST(${object.name} AS text), CAST(${id} AS text), -1 WHERE (SELECT updated_at FROM core_extension_objects WHERE name = ${object.name}) IS DISTINCT FROM CAST(${changed.object} AS timestamptz) OR (SELECT max(updated_at) FROM core_extension_fields WHERE object = ${object.name}) IS DISTINCT FROM CAST(${changed.fields} AS timestamptz)`.compile(
     ctx.db,
   );
 }
@@ -398,44 +398,34 @@ export function unpublishWrites(object: string, id: string): CompiledQuery[] {
   ];
 }
 
-/**
- * The record's rows of core_published_media, replaced by `uses`. With `version`, only while that
- * version is still the current one: what was read is not written over a publish that landed since.
- */
-function publishedMediaWrites(
-  object: string,
-  id: string,
-  uses: MediaUse[],
-  version?: number,
-): CompiledQuery[] {
-  const still =
-    version === undefined
-      ? { sql: "", parameters: [] }
-      : {
-          sql: " AND EXISTS (SELECT 1 FROM core_publish_version v WHERE v.object_type = ? AND v.record_id = ? AND v.version = ? AND v.current)",
-          parameters: [object, id, version],
-        };
+/** The record's rows of core_published_media, replaced by `uses`. */
+function publishedMediaWrites(object: string, id: string, uses: MediaUse[]): CompiledQuery[] {
   return [
-    CompiledQuery.raw(
-      `DELETE FROM core_published_media WHERE object_type = ? AND record_id = ?${still.sql}`,
-      [object, id, ...still.parameters],
-    ),
+    CompiledQuery.raw("DELETE FROM core_published_media WHERE object_type = ? AND record_id = ?", [
+      object,
+      id,
+    ]),
     ...uses.map((use) =>
       CompiledQuery.raw(
-        `INSERT INTO core_published_media (media_id, object_type, record_id, field, reach) SELECT CAST(? AS text), CAST(? AS text), CAST(? AS text), CAST(? AS text), CAST(? AS text) WHERE true${still.sql} ON CONFLICT DO NOTHING`,
-        [use.media, object, id, use.field, use.reach, ...still.parameters],
+        "INSERT INTO core_published_media (media_id, object_type, record_id, field, reach) VALUES (?, ?, ?, ?, ?) ON CONFLICT DO NOTHING",
+        [use.media, object, id, use.field, use.reach],
       ),
     ),
   ];
 }
 
+/** The most versions `republishedMediaWrites` holds the content of at once. */
+const REPUBLISH_PAGE = 50;
+
 /**
  * The current versions of `objects` read again for the media they show. What a version shows is
  * found with the object's document schema, so a version published while one of its lesson or block
  * kinds was off (a declared part, ADR 1130) lists none of that kind's media: when the schema
- * changes, its objects are read again as they are now. A record published between this read and the
- * batch had its media found with the schema before, so the batch fails (`moved_meanwhile`, a
- * conflict: look again); one unpublished meanwhile keeps what that wrote.
+ * changes, its objects are read again as they are now. Read a page at a time, and only a record
+ * whose media differ is written, so an upgrade that changes no media costs reads alone. A record
+ * published between this read and the batch had its media found with the schema before, so the
+ * batch fails (`moved_meanwhile`, a conflict: look again); one unpublished meanwhile keeps what
+ * that wrote.
  */
 export async function republishedMediaWrites(
   db: Kysely<CoreDatabase>,
@@ -444,25 +434,78 @@ export async function republishedMediaWrites(
   const writes: CompiledQuery[] = [];
   for (const object of objects) {
     if (!object.publishable) continue;
-    const versions = await db
-      .selectFrom("core_publish_version")
-      .select(["record_id", "version", "content"])
-      .where("object_type", "=", object.name)
-      .where(sql<boolean>`current`)
-      .orderBy("record_id")
-      .execute();
-    for (const { record_id, version, content } of versions) {
-      const uses = mediaUsesOf(object, jsonColumn(content) as Record<string, unknown>);
-      writes.push(...publishedMediaWrites(object.name, record_id, uses, Number(version)));
+    const read: [id: string, version: number][] = [];
+    for (let after = ""; ; ) {
+      const page = await db
+        .selectFrom("core_publish_version")
+        .select(["record_id", "version", "content"])
+        .where("object_type", "=", object.name)
+        .where(sql<boolean>`current`)
+        .where("record_id", ">", after)
+        .orderBy("record_id")
+        .limit(REPUBLISH_PAGE)
+        .execute();
+      const last = page.at(-1);
+      if (!last) break;
+      after = last.record_id;
+      read.push(...page.map((v): [string, number] => [v.record_id, Number(v.version)]));
+      writes.push(...(await changedMediaWrites(db, object, page)));
+      if (page.length < REPUBLISH_PAGE) break;
     }
-    const read = JSON.stringify(versions.map((v) => [v.record_id, Number(v.version)]));
     writes.push(
-      sql`INSERT INTO core_write_guard (kind, object_type, record_id, expected) SELECT 'unmoved', CAST(${object.name} AS text), '', -1 WHERE EXISTS (SELECT 1 FROM core_publish_version v WHERE v.object_type = ${object.name} AND v.current AND NOT EXISTS (SELECT 1 FROM jsonb_array_elements(CAST(${read} AS jsonb)) r WHERE r->>0 = v.record_id AND CAST(r->>1 AS bigint) = v.version))`.compile(
+      sql`INSERT INTO core_write_guard (kind, object_type, record_id, expected) SELECT 'unmoved', CAST(${object.name} AS text), '', -1 WHERE EXISTS (SELECT 1 FROM core_publish_version v WHERE v.object_type = ${object.name} AND v.current AND NOT EXISTS (SELECT 1 FROM jsonb_array_elements(CAST(${JSON.stringify(read)} AS jsonb)) r WHERE r->>0 = v.record_id AND CAST(r->>1 AS bigint) = v.version))`.compile(
         db,
       ),
     );
   }
   return writes;
+}
+
+/** The media rows of `versions` that are not what each shows now, replaced while it is current. */
+async function changedMediaWrites(
+  db: Kysely<CoreDatabase>,
+  object: ObjectDefinition,
+  versions: readonly { record_id: string; version: number; content: unknown }[],
+): Promise<CompiledQuery[]> {
+  const rows = await db
+    .selectFrom("core_published_media")
+    .select(["record_id", "media_id", "field", "reach"])
+    .where("object_type", "=", object.name)
+    .where(
+      "record_id",
+      "in",
+      versions.map((v) => v.record_id),
+    )
+    .execute();
+  const keys = (uses: readonly MediaUse[]) =>
+    JSON.stringify(uses.map((u) => [u.media, u.field, u.reach].join("|")).sort());
+  const changed = versions.flatMap((v) => {
+    const uses = mediaUsesOf(object, jsonColumn(v.content as string) as Record<string, unknown>);
+    const listed = rows
+      .filter((r) => r.record_id === v.record_id)
+      .map((r) => ({ media: r.media_id, field: r.field, reach: r.reach }) as MediaUse);
+    return keys(uses) === keys(listed)
+      ? []
+      : [{ id: v.record_id, version: Number(v.version), uses }];
+  });
+  if (!changed.length) return [];
+  const shown = changed.flatMap(({ id, version, uses }) =>
+    uses.map((use) => ({ id, version, ...use })),
+  );
+  const records = JSON.stringify(changed.map(({ id, version }) => ({ id, version })));
+  return [
+    sql`DELETE FROM core_published_media m USING jsonb_to_recordset(CAST(${records} AS jsonb)) AS r(id text, version bigint), core_publish_version v WHERE m.object_type = ${object.name} AND m.record_id = r.id AND v.object_type = m.object_type AND v.record_id = r.id AND v.version = r.version AND v.current`.compile(
+      db,
+    ),
+    sql`INSERT INTO core_published_media (media_id, object_type, record_id, field, reach) SELECT u.media, v.object_type, v.record_id, u.field, u.reach FROM jsonb_to_recordset(CAST(${JSON.stringify(shown)} AS jsonb)) AS u(id text, version bigint, media text, field text, reach text) JOIN core_publish_version v ON v.object_type = ${object.name} AND v.record_id = u.id AND v.version = u.version AND v.current ON CONFLICT DO NOTHING`.compile(
+      db,
+    ),
+  ];
+}
+
+/** The media rows of an object that keeps no versions any more: nothing of it is published. */
+export function noPublishedMediaWrite(object: string): CompiledQuery {
+  return CompiledQuery.raw("DELETE FROM core_published_media WHERE object_type = ?", [object]);
 }
 
 /** A publish of `content` at `at`, replacing any scheduled before. */

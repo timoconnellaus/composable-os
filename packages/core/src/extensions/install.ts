@@ -34,7 +34,7 @@ import { type RolePack, rolePartProblems } from "../pack-roles.ts";
 import { CORE_PERMISSION_NAMESPACES } from "../principals.ts";
 import { inProductWords } from "../product.ts";
 import { followsHostIssues } from "../records/follows.ts";
-import { republishedMediaWrites } from "../records/publish.ts";
+import { noPublishedMediaWrite, republishedMediaWrites } from "../records/publish.ts";
 import { routineMailAvailableNotice } from "../routine-mail/index.ts";
 import { todayItemSqlIssues } from "../today/declaration.ts";
 import { hasAccessSourceKind } from "../visibility/access.ts";
@@ -1374,10 +1374,18 @@ async function documentSchemaWrites(
       current.objects.some((was) => was.name === o.name) &&
       !sameJson(publishedDocuments(current, o.name), publishedDocuments(next, o.name)),
   );
-  if (!changed.length) return [];
+  // Published before and keeping no versions now: what they showed is not shown any more.
+  const ended = current.objects.filter(
+    (o) =>
+      o.extensionId === id &&
+      publishedDocuments(current, o.name) !== null &&
+      publishedDocuments(next, o.name) === null,
+  );
+  if (!changed.length && !ended.length) return [];
   const registry = buildRegistry(next);
   return [
-    ...changed.map((o) => generationWrite(o.name, ctx.now)),
+    ...ended.map((o) => noPublishedMediaWrite(o.name)),
+    ...[...changed, ...ended].map((o) => generationWrite(o.name, ctx.now)),
     ...(await republishedMediaWrites(
       ctx.db,
       changed.flatMap((o) => registry.get(o.name) ?? []),

@@ -260,7 +260,7 @@ export const MODULE_STATE = {
     "independent",
     "a lookup function set at load; what it reads is the client's schema",
   ],
-  "packages/core/src/extensions/schema.ts#fieldsChangedAt": [
+  "packages/core/src/extensions/schema.ts#schemaReads": [
     "independent",
     "keyed by a loaded definition, which one client's registry made and holds",
   ],

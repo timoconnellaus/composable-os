@@ -231,7 +231,8 @@ What a published version shows is worked out from the schema of its documents, s
 step whenever that schema changes: a part turning on or off, and an upgrade or rollback that adds,
 changes or drops what a part (or the pack itself) puts in a document. The host compares the schema of
 the object's published documents before and after, and when it differs it lists the media of every
-current version again and moves the public's cache on.
+current version again, a page at a time and writing only what differs, and moves the public's cache on.
+An object that keeps no versions any more lists none.
 
 A publish and such a change can land together. Whichever commits second is refused as a conflict
 (`moved_meanwhile`) and is done again: a publish checks that the object's fields are as it read them,

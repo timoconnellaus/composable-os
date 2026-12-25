@@ -1832,18 +1832,24 @@ const registry = clientState<{
   } | null;
 }>(() => ({ cached: null }));
 
-// When the fields of each loaded object last changed, by its definition: what one was read as, not
-// what the registry holds by the time it is asked, which another call may have loaded again.
-const fieldsChangedAt = new WeakMap<ObjectDefinition, string>();
+/** When an object's declaration and the last of its fields had changed, as they were read. */
+export interface SchemaRead {
+  object: string;
+  fields: string | null;
+}
+
+// By the loaded definition: what one was read as, not what the registry holds by the time it is
+// asked, which another call may have loaded again. Both times, since the two tables are read apart.
+const schemaReads = new WeakMap<ObjectDefinition, SchemaRead>();
 
 /**
- * When the fields of `object` had last changed as the registry loaded it: null for a core object,
- * or a definition the registry did not make. A write that keeps something worked out from the
- * object's fields checks it at commit (`schemaUnchangedGuard`), and a cached answer is kept under
- * it (content/cache.ts).
+ * When `object` had last changed as the registry loaded it: null for a core object, or a
+ * definition the registry did not make. A write that keeps something worked out from the object's
+ * fields checks it at commit (`schemaUnchangedGuard`), and a cached answer is kept under it
+ * (content/cache.ts).
  */
-export function fieldsChanged(object: ObjectDefinition): string | null {
-  return fieldsChangedAt.get(object) ?? null;
+export function schemaRead(object: ObjectDefinition): SchemaRead | null {
+  return schemaReads.get(object) ?? null;
 }
 
 /** Storage of an active extension field, by object and registry field name. */
@@ -1896,11 +1902,11 @@ export async function refreshSchemaRegistry(db: Kysely<CoreDatabase>): Promise<v
   const tables = new Map(
     state.objects.filter((o) => o.status === "active").map((o) => [o.name, o.tableName]),
   );
-  for (const f of state.fields) {
-    const object = objects.get(f.object);
-    if (object && f.updatedAt > (fieldsChangedAt.get(object) ?? "")) {
-      fieldsChangedAt.set(object, f.updatedAt);
-    }
+  for (const o of state.objects) {
+    const object = objects.get(o.name);
+    if (!object) continue;
+    const times = state.fields.filter((f) => f.object === o.name).map((f) => f.updatedAt);
+    schemaReads.set(object, { object: o.updatedAt, fields: times.sort().at(-1) ?? null });
   }
   held.cached = { stamp, objects, storage, tables };
   setExtensionObjects(objects);
