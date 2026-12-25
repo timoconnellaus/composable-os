@@ -318,8 +318,15 @@ export function checkObjectCancelRule(
   ) => {
     if (!from) return;
     setting(`${key}.setting`, from.setting, type);
-    if (from.field !== undefined && resolveFieldPath(m, object, from.field)?.type !== type) {
+    const field = from.field === undefined ? undefined : resolveFieldPath(m, object, from.field);
+    if (from.field !== undefined && field?.type !== type) {
       contract(`${at}.${key}.field`, `"${from.field}" must name a ${type} field`);
+    }
+    // What people are charged or refused is a person's to set: the host tells them of it as one's.
+    const settings = m.settings ?? {};
+    const set = Object.hasOwn(settings, from.setting) ? settings[from.setting] : undefined;
+    if ((set && set.personApproves !== true) || (field && field.personApproves !== true)) {
+      contract(`${at}.${key}`, "What a cancel costs must be set by a person (personApproves)");
     }
   };
   const { checkBound } = windowChecks(m, object, name, contract);

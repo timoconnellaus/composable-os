@@ -1381,6 +1381,14 @@ export const leaveWaitlist = defineTool({
   },
 });
 
+/** The first name of the child a booking is for, as their parent reads it; null for one's own. */
+async function childOf(ctx: Ctx, booking: RecordShape): Promise<string | null> {
+  const person = text(booking.values.person);
+  const { self, dependants } = await familyOf(ctx);
+  if (!person || person === self.personId) return null;
+  return dependants.find((d) => d.personId === person)?.name.split(" ")[0] || null;
+}
+
 export const cancel = defineTool({
   description:
     "Cancel one of the signed-in customer's bookings. First without `confirm`: the host says " +
@@ -1422,6 +1430,8 @@ export const cancel = defineTool({
   async handler(input, ctx) {
     // A drop-in (ADR 0560) gets its money back, not a use: read which this booking is.
     let dropIn = false;
+    // A parent cancelling a child's reads the child's name.
+    let child: string | null = null;
     const inTime = (done: boolean) =>
       dropIn
         ? done
@@ -1439,8 +1449,8 @@ export const cancel = defineTool({
         dropIn,
         message: late
           ? done
-            ? lateDone(late)
-            : lateWords(late, startsAt, Date.now())
+            ? lateDone(late, child)
+            : lateWords(late, startsAt, Date.now(), child)
           : inTime(done),
         ...(late ? { cost: late.cost, fee: late.fee, freeUntil: late.freeUntil } : {}),
       };
@@ -1463,12 +1473,14 @@ export const cancel = defineTool({
       };
       if (!input.confirm) {
         const cost = await asked();
+        if (cost) child = await childOf(ctx, own);
         const classId = text(own.values.class);
         const klass =
           cost && classId ? (await byIds(ctx, "my.list", CLASS, [classId])).get(classId) : null;
         return say(cost, false, text(klass?.startsAt));
       }
       const cost = input.expect === "cancelled" ? null : await asked();
+      if (cost) child = await childOf(ctx, own);
       // Never more than they were told, a setting changed meanwhile included.
       if (cost?.fee && input.expectFee !== undefined && cost.fee > input.expectFee) {
         return refuse("changed", "What cancelling costs has just changed. Look again.");

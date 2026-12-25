@@ -67,9 +67,15 @@ const fixture = (id: string) =>
       lateMinutes: { type: "number", label: "Late", default: 240 },
       earlyBefore: { type: "number", label: "Early" },
       nightAt: { type: "number", label: "Night" },
-      after: { type: "select", label: "After", options: costs, default: "uses" },
-      lateFee: { type: "number", label: "Late fee" },
-      noShowFee: { type: "number", label: "No-show fee" },
+      after: {
+        type: "select",
+        label: "After",
+        options: costs,
+        default: "uses",
+        personApproves: true,
+      },
+      lateFee: { type: "number", label: "Late fee", personApproves: true },
+      noShowFee: { type: "number", label: "No-show fee", personApproves: true },
       freeCount: { type: "number", label: "Free" },
       freeEach: { type: "boolean", label: "Each", default: false },
       freeYear: {
@@ -95,8 +101,8 @@ const fixture = (id: string) =>
           lateMinutes: number("Late"),
           earlyBefore: number("Early"),
           nightAt: number("Night"),
-          lateFee: number("Late fee"),
-          after: { type: "select", label: "After", options: costs },
+          lateFee: { type: "number", label: "Late fee", personApproves: true },
+          after: { type: "select", label: "After", options: costs, personApproves: true },
         },
       },
       klass: {
@@ -442,9 +448,17 @@ describe("the declaration", () => {
     rule.ends = "klass.kind.lateMinutes";
     rule.steps[0].fee.setting = "after";
     rule.free.each = "freeCount";
+    delete broken.settings.noShowFee.personApproves;
     delete broken.objects.booking.fields.missFee;
     const paths = validateManifest(broken).issues.map((i) => i.path);
-    for (const path of ["late", "back.missed", "ends", "steps.0.fee.setting", "free.each"]) {
+    for (const path of [
+      "late",
+      "back.missed",
+      "ends",
+      "steps.0.fee.setting",
+      "missedFee",
+      "free.each",
+    ]) {
       expect(paths).toContain(`objects.booking.cancelRule.${path}`);
     }
     expect(paths).toContain("objects.booking.fields.missFee");

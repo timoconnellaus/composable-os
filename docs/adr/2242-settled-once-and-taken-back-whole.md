@@ -23,6 +23,9 @@ able to forgive, before the fee is paid or after.
    For classes that is the front desk (`bookings:desk`). It is on the booking and in the audit log.
 6. **Putting a mistake right does the same**: a no-show who was there, or a class the business cancels.
 
+7. **The email with what it came to is routine** (ADR [0590](0590-routine-mail.md)): the amount is the
+   host's own sum of settings only a person may change.
+
 ## Consequences
 
 - A member is told the cost at once and gets the email with what it came to after the class.

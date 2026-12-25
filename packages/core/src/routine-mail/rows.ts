@@ -67,6 +67,9 @@ import {
 import { type RoutineMailSettings, siteLink, siteOriginOf } from "./settings.ts";
 import { STOP_WORDS, stopScopeOf } from "./stop.ts";
 
+/** The amounts the host works out for a late cancel or a no-show (`cancelRuleFields`). */
+const MISS_AMOUNTS: ReadonlySet<string> = new Set(["missFee", "missCredit"]);
+
 /** What the calendar file read, among the slots: checked for an email that carries one. */
 const CALENDAR = "$calendar";
 
@@ -363,7 +366,11 @@ export async function prepareRows(db: Db, p: Prepare): Promise<PreparedRoutineMa
             ? own
               ? sender
               : ["person", "customer", "default", "host"]
-            : ["person", "default"],
+            : // What a late cancel cost: the host's own sum, of amounts only a person sets (the
+              // contract check of `cancelRule`), written by nobody else (ADR 2242).
+              own && definition?.cancelRule && MISS_AMOUNTS.has(field)
+              ? ["person", "default", "host"]
+              : ["person", "default"],
           `${source.object} ${source.id}'s ${field}`,
         );
       }

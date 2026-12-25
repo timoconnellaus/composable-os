@@ -51,6 +51,22 @@ describe("before they confirm", () => {
     );
   });
 
+  it("names the child when a parent cancels for them", () => {
+    const says = (values: Partial<CancelCost>) => lateWords(cost(values), null, NOW, "Leo");
+    const free = { allowed: 1, used: 0, year: "2027" };
+    expect(says({ cost: "free_one", free })).toBe(
+      "This is Leo's free one for 2027, so Leo gets the class back.",
+    );
+    expect(says({ cost: "nothing_counted", why: "waitlist" })).toBe(
+      "Leo's place came up after free cancelling ended, so cancelling costs nothing.",
+    );
+    const tooMany = { most: 3, days: 30, stopDays: 7, count: 2 };
+    expect(says({ cost: "fee", fee: 1000, tooMany })).toBe(
+      "There's a fee of $10.00, and it uses the class. It makes 3 missed in 30 days, so Leo won't be able to book ahead for 7 days.",
+    );
+    expect(lateDone(cost({ cost: "fee", fee: 1000 }), "Leo")).toBe("Cancelled. The fee is $10.00.");
+  });
+
   it("one that doesn't count says why, and never that it stops them", () => {
     const tooMany = { most: 3, days: 30, stopDays: 7, count: 2 };
     expect(says({ cost: "nothing_counted", why: "waitlist", tooMany })).toBe(
