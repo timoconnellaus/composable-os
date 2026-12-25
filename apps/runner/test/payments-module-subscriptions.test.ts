@@ -388,7 +388,9 @@ describe("the fake provider's subscriptions", () => {
         h.call("createSubscriptionCheckout", [subscriptionInput(id, overrides)]),
       ).rejects.toThrow();
     await refused({ interval: "day" });
-    await refused({ amount: 0 });
+    await refused({ amount: -1 });
+    await refused({ amount: 1.5 });
+    await refused({ intervalCount: 0 });
     await refused({ trialDays: 7, trialEnd: new Date(Date.now() + 5 * 86_400_000).toISOString() });
     // Stripe Checkout's trial_end must be at least 48 hours ahead.
     await refused({ trialEnd: new Date(Date.now() + 3_600_000).toISOString() });
@@ -407,6 +409,8 @@ describe("the fake provider's subscriptions", () => {
       Date.parse("2030-12-01T00:00:00Z"),
     );
     expect(ok.trialEnd).toBe("2030-12-31T14:00:00.000Z");
+    // Nothing to pay is a price (stage 151): the card is still taken for the one that follows.
+    expect(parseSubscriptionCheckoutInput(subscriptionInput(id, { amount: 0 })).amount).toBe(0);
   });
 });
 
