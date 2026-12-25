@@ -77,11 +77,11 @@ out on purpose), and the Home feed that puts posts beside what's on (16).
 
 ## Status
 
-- **Step 1** — in progress — branch `claude/project-thread-wjckkh` — The scope: the `circle`
+- **Step 1** — built — PR #1321 — The scope: the `circle`
   declaration, the seam's rules, `circle.standing` and `circle.replies`, with isolation tests
   (ADR 2090, no migration)
 
-- **Step 2** — in progress — branch `claude/project-thread-wjckkh` — The pack, its screens and the
+- **Step 2** — built — PR #1321 — The pack, its screens and the
   gym: posts, comments, likes, groups, reports, blocks, blocked words, house rules, To check and
   the settings, off for every business. Left: the feed's place in the member app's tabs (piece
   01), photos (10, 16), and the lawyer's look at the age rule and at who answers for members' posts
