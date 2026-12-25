@@ -3,8 +3,8 @@
 // and the step that fixes it. The first that stops them is the one said, in this order:
 //
 //   a hold · what they have (a plan or pass that opens here, or a booking around now) · the hours it
-//   is open · when their plan gets in · what they must have first · nobody on: the plan, their age, the extra documents · the
-//   documents for getting in · money owed
+//   is open · when their plan gets in · what they must have first · nobody on: the plan, their age, the
+//   extra documents · the documents for getting in · money owed
 //
 // A booking with money still to pay opens nothing by itself (`personRules.came.paid`): where nothing
 // else lets them in, paying for it is what they are asked to do.
@@ -270,7 +270,9 @@ async function* reasonsFor(
   // What they are booked into lets them in by itself, a little before it starts until it ends.
   if (!booked.some((b) => !b.unpaid)) {
     const toPay = booked[0];
+    let onPlan = true;
     for await (const reason of planReasons()) {
+      onPlan = false;
       if (!toPay) {
         yield reason;
         continue;
@@ -280,8 +282,9 @@ async function* reasonsFor(
       });
       break;
     }
-    // Needs are asked of whoever comes in on a plan: a booking, an induction say, was asked its own.
-    if (!toPay) yield* needsReason();
+    // Needs are asked of whoever comes in on a plan, with something booked still to pay for or not: a
+    // booking that lets them in, an induction say, was asked its own.
+    if (!toPay || onPlan) yield* needsReason();
   }
 
   if (alone && here.door.aloneAge !== null) {

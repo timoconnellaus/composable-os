@@ -712,6 +712,23 @@ describe("something booked with money still to pay", () => {
     });
     expect((await asks(planned)).code).toBe(CODE);
   });
+
+  it("is no way round what the door needs first, for somebody a plan lets in", async () => {
+    const who = await onPlan();
+    const skill = await create(SKILL, { name: "Induction" });
+    await settings({ needs: { items: [{ of: SKILL, id: skill }] } });
+    expect((await asks(who)).reason?.code).toBe("needs");
+    await create(`${EXT}.session`, {
+      name: "S",
+      person: who.principal.personId,
+      startsAt: AT_10,
+      endsAt: minutes(AT_10, 60),
+      amount: 3000,
+    });
+    expect((await asks(who)).reason?.code).toBe("needs");
+    await settings({ needs: null });
+    expect((await asks(who)).code).toBe(CODE);
+  });
 });
 
 describe("the code", () => {
