@@ -421,6 +421,12 @@ extension declares it; it never implements it. Each behaviour the platform has i
   series change to the rest, and cancels what a closure covers. Never create the dated records
   in a tool or an automation. See `RecurringScheduleSpec` in `packages/sdk/src/recurring.ts` and
   ADR 0500.
+- **`keepsHours`** on an object that is open or shut (a room, a sauna): `keepsHours: { field:
+  "<select>" }`, a `select` with exactly the answers `business` (the same as the location), `staffed`
+  (only while someone is on) and `own` (its own hours, kept by the host). You write the labels
+  (`Same as the {term:business}`). The host lists its records in Settings → Opening hours and
+  answers whether each is open in `openingHours.now`; never compare a clock with hours in a tool
+  (ADR 2051). See Bookings' `room`.
 - **`staffed`** on an object whose records are shifts someone works (a class its coach teaches, a
   duty shift): `staffed: { who: { field: "<user field>" } | { field: "<relation to another of
   your objects>", account: "<its user field>" }, starts, ends, zone?, kind: "<relation: what
