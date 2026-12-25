@@ -24,6 +24,7 @@ import { ValidationError } from "../errors.ts";
 import { fieldStorage, objectTableOf } from "../extensions/schema.ts";
 import { getObject, listObjects } from "../fields/index.ts";
 import type { FieldDefinition, ObjectDefinition } from "../fields/types.ts";
+import { neededRecords } from "../needs/facts.ts";
 import { needsName } from "../needs/write.ts";
 import type { HandlerContext } from "../operation.ts";
 import { visibleSource } from "../visibility/index.ts";
@@ -218,6 +219,15 @@ export async function recordUsers(
       if (row.running) add(holder, String(row.id), "running");
     }
   }
+  // A group (a set of levels) is held by what needs one of its records (ADR 2170).
+  const members: RecordUser[] = [];
+  for (const member of listObjects()) {
+    const group = member.fields.find((f) => f.name === member.needed?.in);
+    if (group?.options?.to !== object.name) continue;
+    for (const one of await neededRecords(ctx.db, member, { by: "group", ids: [id] })) {
+      members.push(...(await recordUsers(ctx, member, one.id)));
+    }
+  }
   const out: RecordUser[] = [];
   for (const holder of new Set(users.map((u) => u.object))) {
     const ids = users.filter((u) => u.object === holder).map((u) => u.id);
@@ -239,6 +249,7 @@ export async function recordUsers(
       out.push({ object: holder.name, id: u.id, title: seen.get(u.id) ?? null, where });
     }
   }
+  for (const user of members) if (!out.some((o) => o.id === user.id)) out.push(user);
   return out;
 }
 

@@ -14,6 +14,8 @@ export interface SkillForm {
   runsOutAfter: number | null;
   autoClasses: string;
   autoTypes: string[];
+  /** Where people get it, as `class:<id>` or `oneToOne:<id>`. Empty: they ask. */
+  from: string;
 }
 
 export interface LevelForm {
@@ -61,6 +63,7 @@ export const newSkill = (name = ""): SkillForm => ({
   runsOutAfter: null,
   autoClasses: "",
   autoTypes: [],
+  from: "",
 });
 
 export const newLevel = (name: string, color: string): LevelForm => ({
@@ -97,6 +100,7 @@ const skillOf = (skill: NonNullable<OneSet["skill"]>): SkillForm => ({
   runsOutAfter: skill.runsOutAfter,
   autoClasses: skill.auto ? String(skill.auto.classes) : "",
   autoTypes: [...(skill.auto?.classTypes ?? [])],
+  from: skill.from ? `${skill.from.kind}:${skill.from.id}` : "",
 });
 
 /** One already there, to change. */
@@ -142,6 +146,20 @@ const webAddress = (typed: string) => {
   }
 };
 
+/** What still needs a level or skill that was to be removed, by name. */
+export function neededWords({ name, by }: { name: string; by: readonly string[] }): string {
+  const [first = "", other = ""] = by;
+  if (by.length < 2) return t("levels.needed", { by: first, name });
+  if (by.length === 2) return t("levels.neededTwo", { by: first, other, name });
+  return t("levels.neededMany", { by: first, n: by.length - 1, name });
+}
+
+/** What the choice of where people get a skill stands for. */
+function fromOf(choice: string): { kind: "class" | "oneToOne"; id: string } | null {
+  const [kind, id] = choice.split(":");
+  return id && (kind === "class" || kind === "oneToOne") ? { kind, id } : null;
+}
+
 /** What to ask the host to save, or the first thing to put right. */
 export function inputOf(form: SetForm): { input: SaveInput } | { problem: Problem } {
   let problem: Problem | null = null;
@@ -166,6 +184,7 @@ export function inputOf(form: SetForm): { input: SaveInput } | { problem: Proble
       video: video || null,
       runsOutAfter: skill.runsOutAfter,
       auto: typeof auto === "number" ? { classes: auto, classTypes: skill.autoTypes } : null,
+      from: fromOf(skill.from),
     };
   };
 

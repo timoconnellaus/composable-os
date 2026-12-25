@@ -158,7 +158,12 @@ const classes = (id: string) =>
           write: ["klass"],
           guardians: { write: true },
         },
-        agesOf: { person: "person", of: "klass", on: "klass.startsAt", enter: ["booked", "waiting"] },
+        agesOf: {
+          person: "person",
+          of: "klass",
+          on: "klass.startsAt",
+          enter: ["booked", "waiting"],
+        },
         claims: {
           on: "klass",
           confirmed: ["booked"],
@@ -332,7 +337,9 @@ describe("a skill", () => {
     await book(k, leo);
     const later = await klass([skill(intro)]);
     const e = await refusal(book(later, leo, "booked", "2026-03-06T00:00:00.000Z"));
-    expect(e.message).toBe("Reformer needs Reformer Intro first. Leo's Reformer Intro has run out.");
+    expect(e.message).toBe(
+      "Reformer needs Reformer Intro first. Leo's Reformer Intro has run out.",
+    );
   });
 
   it("asks for all of them, or any one", async () => {
@@ -352,13 +359,18 @@ describe("a skill", () => {
   it("can be for people under an age, on the day of the class", async () => {
     const k = await klass([skill(induction)], { under: 17 }, "Open gym");
     const teen = await person("Zoe", "2010-01-01");
-    expect((await refusal(book(k, teen))).message).toBe("Under 17, Open gym needs Induction first.");
+    expect((await refusal(book(k, teen))).message).toBe(
+      "Under 17, Open gym needs Induction first.",
+    );
     await book(k, await person("Sam", "1996-01-01"));
     // 17 on the day of the class.
     await book(k, await person("Kit", "2009-03-10"));
     const unknown = await person("Mia");
     const e = await refusal(book(k, unknown));
-    expect(e.details).toMatchObject({ rule: "birth_date_needed", words: "Under 17 needs Induction" });
+    expect(e.details).toMatchObject({
+      rule: "birth_date_needed",
+      words: "Under 17 needs Induction",
+    });
     // Someone who has it is never asked their age.
     await has(unknown, induction);
     await book(k, unknown);
@@ -456,12 +468,16 @@ describe("the operations", () => {
     ]);
     expect((await refusal(priya.call("needs.check", input))).code).toBe("not_found");
     const visitor = (personIds: string[]) =>
-      invoke("needs.check", { ...input, personIds } as never, {
-        principal: { kind: "public" },
-        db,
-        origin: { surface: "client" },
-        clock: () => new Date(NOW),
-      } as OutsideInvocationContext) as Promise<Record<string, unknown>>;
+      invoke(
+        "needs.check",
+        { ...input, personIds } as never,
+        {
+          principal: { kind: "public" },
+          db,
+          origin: { surface: "client" },
+          clock: () => new Date(NOW),
+        } as OutsideInvocationContext,
+      ) as Promise<Record<string, unknown>>;
     expect((await visitor([])).items).toMatchObject([
       { words: "Needs Reformer Intro", people: [] },
       { words: null },
@@ -488,6 +504,12 @@ describe("what may be asked for", () => {
       const e = await refusal(staff("record.delete", { object, id }));
       expect(e.details).toMatchObject({ reason: "in_use", usedBy: [{ id: k }] });
     }
+    expect((await refusal(staff("record.delete", { object: SET, id: set }))).details).toMatchObject(
+      {
+        reason: "in_use",
+        usedBy: [{ id: k }],
+      },
+    );
     await staff("record.update", { object: KLASS, id: k, values: { needs: null } });
     await staff("record.delete", { object: SKILL, id: intro });
   });
