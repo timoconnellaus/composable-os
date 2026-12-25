@@ -19,6 +19,7 @@ import { clearPublishedTextWrite, publishedTextWrites } from "../content/publish
 import { type FieldDiff, valuesEqual } from "../diff.ts";
 import { sha256Hex } from "../digest.ts";
 import { ConflictError, ValidationError } from "../errors.ts";
+import { fieldsChanged } from "../extensions/schema.ts";
 import type { ObjectDefinition, PublishableDefinition } from "../fields/types.ts";
 import type { HandlerContext } from "../operation.ts";
 import type { Actor } from "../principals.ts";
@@ -296,6 +297,25 @@ export function stillPublishableGuard(
   );
 }
 
+/**
+ * The statement that fails a publish's batch at commit when the object's fields have changed since
+ * the call read them (issue #1152): what a version shows is worked out from the document schema,
+ * so a publish planned before a part turned on would list none of the media of the kind it adds.
+ * An `unmoved` guard that can never hold, as `stillPublishableGuard`'s. None for a definition the
+ * registry did not load.
+ */
+export function schemaUnchangedGuard(
+  ctx: Pick<HandlerContext, "db">,
+  object: ObjectDefinition,
+  id: string,
+): CompiledQuery | null {
+  const changed = fieldsChanged(object);
+  if (changed === null) return null;
+  return sql`INSERT INTO core_write_guard (kind, object_type, record_id, expected) SELECT 'unmoved', CAST(${object.name} AS text), CAST(${id} AS text), -1 WHERE (SELECT max(updated_at) FROM core_extension_fields WHERE object = ${object.name}) IS DISTINCT FROM CAST(${changed} AS timestamptz)`.compile(
+    ctx.db,
+  );
+}
+
 /** The number the record's next version takes. */
 export async function nextVersion(ctx: HandlerContext, object: string, id: string) {
   const latest = await sql<{ version: number | null }>`
@@ -412,9 +432,10 @@ function publishedMediaWrites(
 /**
  * The current versions of `objects` read again for the media they show. What a version shows is
  * found with the object's document schema, so a version published while one of its lesson or block
- * kinds was off (a declared part, ADR 1130) lists none of that kind's media: when the part turns
- * on, its objects are read again as they are now. A record published or unpublished between this
- * read and the batch keeps what that wrote.
+ * kinds was off (a declared part, ADR 1130) lists none of that kind's media: when the schema
+ * changes, its objects are read again as they are now. A record published between this read and the
+ * batch had its media found with the schema before, so the batch fails (`moved_meanwhile`, a
+ * conflict: look again); one unpublished meanwhile keeps what that wrote.
  */
 export async function republishedMediaWrites(
   db: Kysely<CoreDatabase>,
@@ -434,6 +455,12 @@ export async function republishedMediaWrites(
       const uses = mediaUsesOf(object, jsonColumn(content) as Record<string, unknown>);
       writes.push(...publishedMediaWrites(object.name, record_id, uses, Number(version)));
     }
+    const read = JSON.stringify(versions.map((v) => [v.record_id, Number(v.version)]));
+    writes.push(
+      sql`INSERT INTO core_write_guard (kind, object_type, record_id, expected) SELECT 'unmoved', CAST(${object.name} AS text), '', -1 WHERE EXISTS (SELECT 1 FROM core_publish_version v WHERE v.object_type = ${object.name} AND v.current AND NOT EXISTS (SELECT 1 FROM jsonb_array_elements(CAST(${read} AS jsonb)) r WHERE r->>0 = v.record_id AND CAST(r->>1 AS bigint) = v.version))`.compile(
+        db,
+      ),
+    );
   }
   return writes;
 }

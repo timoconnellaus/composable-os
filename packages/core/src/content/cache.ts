@@ -6,14 +6,18 @@
 // change or a delete therefore moves the key, and the next read is the new answer: nothing is
 // purged, and nothing stale is served. Old keys age out.
 //
-// The key also holds the object's random `epoch`, so two deployments behind one cache never share
-// an entry. Where no cache exists (a test without one, a runtime without the Cache API) reads go
-// to the database every time.
+// The key also holds when the object's fields last changed, as the read's own definition of it has
+// it: a read that began before a schema change and ends after it keeps its answer where only reads
+// of the old schema look. And it holds the object's random `epoch`, so two deployments behind one
+// cache never share an entry. Where no cache exists (a test without one, a runtime without the
+// Cache API) reads go to the database every time.
 import type { CoreDatabase } from "@composable-os/db";
 import { CompiledQuery, type Kysely } from "kysely";
 import { clientScopesHeld, currentClientId } from "../client-scope.ts";
 import { sha256Hex, toHex } from "../digest.ts";
+import { fieldsChanged } from "../extensions/schema.ts";
 import { getObject } from "../fields/index.ts";
+import type { ObjectDefinition } from "../fields/types.ts";
 import type { RecordChange } from "../operation.ts";
 
 /** How long a cached answer is kept, in seconds. A changed generation stops it being read first. */
@@ -75,7 +79,7 @@ export { sha256Hex };
  */
 export async function cachedContent<T>(
   db: Kysely<CoreDatabase>,
-  object: string,
+  object: ObjectDefinition,
   key: unknown,
   read: () => Promise<T>,
 ): Promise<T> {
@@ -89,12 +93,11 @@ export async function cachedContent<T>(
   const row = await db
     .selectFrom("core_content_generation")
     .select(["generation", "epoch"])
-    .where("object_type", "=", object)
+    .where("object_type", "=", object.name)
     .executeTakeFirst();
   if (!row) return read();
-  const hash = await sha256Hex(
-    JSON.stringify(client === null ? [object, key] : [object, key, client]),
-  );
+  const parts = [object.name, fieldsChanged(object), key];
+  const hash = await sha256Hex(JSON.stringify(client === null ? parts : [...parts, client]));
   const request = new Request(
     `https://content-cache.invalid/${row.epoch}/${Number(row.generation)}/${hash}`,
   );

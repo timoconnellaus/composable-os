@@ -114,7 +114,7 @@ export const contentGet = defineOperation({
       throw contentNotFound(input.object);
     }
     const reader = publicReader(ctx);
-    return cachedContent(ctx.db, object.name, ["get", input.slug], async () => {
+    return cachedContent(ctx.db, object, ["get", input.slug], async () => {
       const found = await bySlug(reader, object, input.slug);
       if (found) return { kind: "record" as const, ...found };
       // An old address: the record it points to, if the public reads it now (ADR 0442).
@@ -165,7 +165,7 @@ export const contentList = defineOperation({
     );
     const sort = input.sort ?? (newest ? { field: newest, direction: "desc" as const } : undefined);
     const { object: _object, ...page } = input;
-    return cachedContent(ctx.db, object.name, ["list", { ...page, sort }], async () => {
+    return cachedContent(ctx.db, object, ["list", { ...page, sort }], async () => {
       const result = await listVisible(publicReader(ctx), object, {
         ...page,
         ...(sort ? { sort } : {}),
@@ -266,9 +266,9 @@ export const contentSearch = defineOperation({
     const offset = Number(input.cursor ?? 0);
     // A staff search is not cached: the generation follows what the public reads only.
     const cached = staffRead
-      ? <T>(_db: unknown, _object: string, _key: unknown, read: () => Promise<T>) => read()
+      ? <T>(_db: unknown, _object: unknown, _key: unknown, read: () => Promise<T>) => read()
       : cachedContent;
-    return cached(ctx.db, object.name, ["search", terms, offset, input.limit], async () => {
+    return cached(ctx.db, object, ["search", terms, offset, input.limit], async () => {
       const reader = staffRead ? staffReader(ctx) : publicReader(ctx);
       // The generated `words` column (stage 67 step 6).
       const matches = await searchPublishedText({

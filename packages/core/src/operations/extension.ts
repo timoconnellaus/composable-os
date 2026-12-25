@@ -524,7 +524,8 @@ function statusOperation(name: "extension.disable" | "extension.enable") {
       );
       // The parts of other extensions that need it go off, or on again (stage 78 step 5): hidden
       // with their data kept, then shown with it. Enabled, its own are resolved as things are now.
-      if ((row.status === "active") === disable) {
+      // A quarantined pack is neither yet: its parts elsewhere stayed on when it was stopped.
+      if (row.status !== (disable ? "disabled" : "active")) {
         const active = new Set(
           (
             await ctx.db

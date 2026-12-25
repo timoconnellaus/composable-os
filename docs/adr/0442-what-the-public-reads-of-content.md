@@ -130,3 +130,10 @@ with the same one not-found and the same cache. See
 with the one not-found. One may declare a `customer`, its author, beside `public`: then it has no slug
 and `public.read` never lists the author. `customerVia` is still refused. When a slug is
 declared, `public.read` still lists it. See [ADR 0810](0810-publishable-with-an-author.md).
+
+## Note, 2026-12-25 (issue #1152: the key holds the schema a read used)
+
+The cache's key also holds when the object's fields last changed, as the read's own definition of the
+object has it. A read that loaded the schema before a change and the generation after it kept an
+answer in the old shape under the new generation, for up to an hour. It now keeps it under a key only
+a read of the old schema asks for.

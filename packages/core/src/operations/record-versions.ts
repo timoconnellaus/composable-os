@@ -56,6 +56,7 @@ import {
   publishWrites,
   scheduleOf,
   scheduleWrite,
+  schemaUnchangedGuard,
   snapshotOf,
   stillPublishableGuard,
   unpublishWrites,
@@ -427,8 +428,9 @@ export const recordUnpublish = defineOperation({
 
 /** The guard that the record is still in a state it may be published in, as a list. */
 function guarded(ctx: HandlerContext, object: ObjectDefinition, id: string): CompiledQuery[] {
-  const guard = stillPublishableGuard(ctx, object, id);
-  return guard ? [guard] : [];
+  return [stillPublishableGuard(ctx, object, id), schemaUnchangedGuard(ctx, object, id)].filter(
+    (guard) => guard !== null,
+  );
 }
 
 export const recordPublishDue = defineOperation({
