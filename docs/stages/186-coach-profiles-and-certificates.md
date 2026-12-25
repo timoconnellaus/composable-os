@@ -51,6 +51,8 @@ Drawings: `.kim/mockups/gym/coach-pages/index.html`: `team-1` to `team-5` (the o
 | That somebody can't be put on a class | "not a free time" | yes | yes, with why | "can't be put on this class" |
 
 The host holds each of these for every read: a screen, an app, the assistant and another pack.
+An assistant acting for whoever rosters is told only that somebody lacks a certificate, never which or
+when it ends.
 
 ### Words
 

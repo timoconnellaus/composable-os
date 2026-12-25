@@ -13,6 +13,7 @@ import { objectTableOf } from "../extensions/schema.ts";
 import { getObject, listObjects } from "../fields/index.ts";
 import type { ObjectDefinition, StaffedDefinition } from "../fields/types.ts";
 import type { HandlerContext } from "../operation.ts";
+import { isStaffPersonsCall } from "../records/anyway.ts";
 import { callerOf, type Mover } from "../records/transitions.ts";
 import {
   instantSeconds,
@@ -26,6 +27,7 @@ import { orgReader, visibleSource } from "../visibility/index.ts";
 import {
   type CertificateGap,
   certificatesBlock,
+  gapLines,
   gapWords,
   shiftGaps,
   todayOf,
@@ -697,7 +699,8 @@ export async function staffedWritten(
  * business says it can't be done (ADR 2460). Never for a shift that has ended (a record of who
  * worked it is corrected as it was), and never for what they already lacked on this shift: a class
  * they were on keeps them, and is listed for a stand-in. Only whoever rosters, and the person,
- * learn which certificate and when it ends.
+ * learn which certificate and when it ends, and only at the screen: an assistant acting for them
+ * learns that one is lacked, and the audit log keeps no more than anyone else is told.
  */
 async function assertCertified(
   ctx: HandlerContext,
@@ -726,14 +729,16 @@ async function assertCertified(
   const name = await nameOf(ctx, shift.account);
   const label = object.label.toLowerCase();
   const mayKnow = actingAccount(ctx) === shift.account || (await mayRoster(ctx));
-  const today = await todayOf(ctx);
-  const why = mayKnow
-    ? added.map((g) => gapWords(name, g, today)).join(" ")
-    : "Ask whoever rosters.";
-  throw new ConflictError(`${name} can't be put on this ${label}. ${why}`, {
-    rule: "certificate",
-    account: shift.account,
-    ...(mayKnow ? { certificates: added.map((g) => g.id) } : {}),
+  const refused = `${name} can't be put on this ${label}.`;
+  const bare = { rule: "certificate", account: shift.account };
+  const ask = `${refused} Ask whoever rosters.`;
+  if (!mayKnow) throw new ConflictError(ask, bare);
+  const why = (await gapLines(ctx, name, added)).join(" ");
+  if (!isStaffPersonsCall(ctx)) throw new ConflictError(`${refused} ${why}`, bare);
+  throw new ConflictError(`${refused} ${why}`, {
+    ...bare,
+    certificates: added.map((g) => g.id),
+    logged: { message: ask, details: bare },
   });
 }
 
@@ -1597,8 +1602,7 @@ export async function warningsFor(
   // A certificate it needs and they lack (ADR 2460), told as time off is: to them and whoever rosters.
   if (mayKnow) {
     const gaps = known ?? (await shiftGaps(ctx, object, values, shift));
-    const today = gaps.length ? await todayOf(ctx) : "";
-    for (const gap of gaps) out.push(warn("certificate", gapWords(name, gap, today)));
+    for (const line of await gapLines(ctx, name, gaps)) out.push(warn("certificate", line));
   }
   // A booked shift staff make outside its person's open hours, or over its client's own (ADR
   // 0763): made, and said. A customer's is refused instead (staffing/free.ts).

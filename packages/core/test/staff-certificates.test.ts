@@ -149,6 +149,8 @@ const OPERATIONS = [
   ),
   "staffing.assign",
   "staffing.candidates",
+  "staffing.check",
+  "staffing.week",
 ];
 type Flags = { actor?: string; now?: string; personApproves?: boolean };
 /** A call from a shipped pack's tool run called for `user` (staffing-offers.test.ts). */
@@ -352,13 +354,101 @@ describe("a certificate that ends on Friday", () => {
   });
 
   it("tells somebody who doesn't roster only that they can't", async () => {
+    // The fixture's pack declares who rosters, and an ordinary member isn't one of them.
     await settings({ rule: "block" });
-    // Without a pack that declares who rosters, anybody may put people on: the refusal is still bare.
     const k = await kind("Teens");
     const kai = await coach("Kai");
-    await ask("Insurance", [k]);
-    const refusal = await klass(k, kai.profile, SAT).catch((error) => error);
-    expect(refusal.message).toMatch(/^Kai can't be put on this class\. Kai has no Insurance/);
+    const insurance = await ask("Insurance", [k]);
+    await hold(admin, insurance, { account: kai.user.id, until: FRI });
+    const desk = await createUser("member");
+    // They put nobody on a class, but may move one: from Friday, which Kai's covers, to Saturday.
+    const made = (await klass(k, kai.profile, FRI)).id;
+    const move = (by: ActingUser) =>
+      invoke(
+        "record.update",
+        {
+          object: KLASS,
+          id: made,
+          values: { startsAt: `${SAT}T10:00:00.000Z`, endsAt: `${SAT}T10:59:00.000Z` },
+        },
+        as(by),
+      );
+    const refusal = await move(desk).catch((error) => error);
+    expect(refusal.message).toBe("Kai can't be put on this class. Ask whoever rosters.");
+    expect(refusal.details).toEqual({ rule: "certificate", account: kai.user.id });
+    // Whoever rosters reads why, and the audit log, which others and an assistant read, does not.
+    await expect(move(admin)).rejects.toMatchObject({
+      message: expect.stringMatching(/^Kai can't be put on this class\. Kai's Insurance.* 5 Jun/),
+    });
+    const kept = await rawSql.all(
+      "SELECT error FROM core_audit WHERE operation = 'record.update' AND error::text LIKE ?",
+      `%${kai.user.id}%`,
+    );
+    expect(kept.length).toBeGreaterThan(0);
+    expect(JSON.stringify(kept)).not.toMatch(/Insurance|5 Jun/);
+  });
+
+  it("tells an assistant of whoever rosters that one is lacked, never which or when", async () => {
+    await settings({ rule: "warn" });
+    const k = await kind("Toddlers");
+    const noa = await coach("Noa");
+    const aid = await ask("First aid", [k]);
+    await hold(admin, aid, { account: noa.user.id, until: FRI });
+    const ai = (name: string, input: Record<string, unknown>) =>
+      invoke(
+        name as never,
+        input as never,
+        tool(admin, { actor: "assistant", personApproves: true }),
+      );
+    const LACKS = "Noa lacks a certificate this needs.";
+    const bare = (answer: unknown) => {
+      expect(JSON.stringify(answer)).toContain(LACKS);
+      expect(JSON.stringify(answer)).not.toMatch(/First aid|5 Jun|runs out|2026-06-05/);
+    };
+    const open = (await klass(k, null, SAT)).id;
+    const shift = { object: KLASS, id: open };
+    // Asked first, listed, and in the answer to the write.
+    bare(await ai("staffing.check", { ...shift, account: noa.user.id }));
+    bare(await ai("staffing.candidates", shift));
+    bare(await ai("staffing.assign", { ...shift, account: noa.user.id }));
+    bare(await ai("staffing.week", { from: SAT, to: SAT }));
+    const values = { startsAt: `${SAT}T09:30:00.000Z` };
+    const asAssistant = context(admin, { actor: "assistant", clock: () => new Date(NOW) });
+    bare(await invoke("record.update", { object: KLASS, id: open, values }, asAssistant));
+    // A person reads the date in each of them.
+    for (const read of [
+      invoke("staffing.check", { ...shift, account: noa.user.id }, tool(admin)),
+      invoke("staffing.candidates", shift, tool(admin)),
+      invoke("staffing.week", { from: SAT, to: SAT }, tool(admin)),
+    ]) {
+      expect(JSON.stringify(await read)).toContain("5 Jun 2026");
+    }
+    // The refusal, where the business says they can't.
+    await settings({ rule: "block" });
+    const second = (await klass(k, null, SAT, { time: "15:00" })).id;
+    for (const refused of [
+      () => ai("staffing.assign", { object: KLASS, id: second, account: noa.user.id }),
+      () =>
+        invoke(
+          "record.update",
+          { object: KLASS, id: second, values: { coach: noa.profile } },
+          asAssistant,
+        ),
+    ]) {
+      const error = await refused().catch((e: unknown) => e);
+      expect(error).toMatchObject({
+        message: `Noa can't be put on this class. ${LACKS}`,
+        details: { rule: "certificate", account: noa.user.id },
+      });
+      expect(JSON.stringify(error)).not.toContain(aid);
+    }
+    // Nor from the audit log, whoever made the call.
+    const log = await rawSql.all(
+      "SELECT * FROM core_audit WHERE user_id IN (?, ?)",
+      admin.id,
+      extUser.id,
+    );
+    expect(JSON.stringify(log)).not.toMatch(/5 Jun|runs out/);
   });
 });
 
@@ -673,11 +763,56 @@ describe("reminders", () => {
     expect((await noticesTo(there)).some((n) => `${n.title} ${n.body}`.includes("Rae"))).toBe(
       false,
     );
-    // One already renewed is never mentioned.
+    // One whose renewal somebody has checked is never mentioned.
     await rawSql.run("UPDATE core_staff_certificate SET reminded = '[]' WHERE id = ?", one.id);
     await hold(admin, aid, { account: rae.user.id, from: "2027-03-01", until: "2028-03-01" });
     await run("2027-02-18T09:00:00.000Z");
     expect(await mine()).toHaveLength(2);
+  });
+
+  it("a renewal nobody has checked is told to whoever rosters, not to its holder", async () => {
+    await settings({});
+    const bo = await coach("Bo");
+    const aid = await ask("First aid", []);
+    await hold(admin, aid, { account: bo.user.id, until: "2028-03-03" });
+    const renewal = await hold(bo.user, aid, { from: "2028-03-01", until: "2030-03-01" });
+    expect(renewal.checked).toBe(false);
+    const run = (now: string) => runStaffingDue(db, { clock: () => new Date(now) });
+    const told = async () =>
+      (await noticesTo(manager)).filter((n) =>
+        /Bo's First aid.*runs out on 3 Mar 2028\. The new one is waiting to be checked/.test(
+          `${n.title} ${n.body}`.replaceAll("\n", " "),
+        ),
+      );
+    await run("2028-01-03T09:00:00.000Z");
+    expect(await told()).toHaveLength(1);
+    await run("2028-01-04T09:00:00.000Z");
+    expect(await told()).toHaveLength(1);
+    await run("2028-02-18T09:00:00.000Z");
+    expect(await told()).toHaveLength(2);
+    expect((await noticesTo(bo.user)).filter((n) => n.title.includes("runs out"))).toHaveLength(0);
+
+    // Added after both reminders have gone, it is still told, once.
+    const cy = await coach("Cy");
+    await hold(admin, aid, { account: cy.user.id, until: "2028-03-05" });
+    await run("2028-02-21T09:00:00.000Z");
+    const late = await hold(cy.user, aid, { from: "2028-03-01", until: "2030-03-01" });
+    const waiting = async () =>
+      (await noticesTo(manager)).filter((n) =>
+        /Cy's First aid[^\n]*waiting to be checked/.test(`${n.title} ${n.body}`),
+      );
+    expect(await waiting()).toHaveLength(0);
+    await run("2028-02-22T09:00:00.000Z");
+    await run("2028-02-23T09:00:00.000Z");
+    expect(await waiting()).toHaveLength(1);
+    // Checked, neither is mentioned again.
+    await invoke("staffing.certificates.check", { id: late.id }, tool(manager));
+    await rawSql.run(
+      "UPDATE core_staff_certificate SET reminded = '[]' WHERE account_id = ?",
+      cy.user.id,
+    );
+    await run("2028-02-24T09:00:00.000Z");
+    expect(await waiting()).toHaveLength(1);
   });
 });
 

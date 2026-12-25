@@ -439,7 +439,10 @@ export const gym = defineProduct({
   // What a gym calls its staff (ADR 2461). Coach is Bookings' own role.
   staffRoles: {
     admin: { label: "Owner", description: "Everything, including billing and roles" },
-    manager: { label: "Manager", description: "Everything but billing and roles" },
+    manager: {
+      label: "Manager",
+      description: "What Front desk does, plus the roster, refunds and reports",
+    },
     member: { label: "Front desk", description: "Bookings, check-in, selling" },
   },
   packRoleLines: {

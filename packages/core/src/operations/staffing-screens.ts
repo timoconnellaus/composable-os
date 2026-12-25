@@ -32,6 +32,7 @@ import {
   certificatesBlock,
   gapsOn,
   gapWords,
+  lacksOne,
   shiftDates,
   todayOf,
   zoneOf,
@@ -265,7 +266,7 @@ export const staffingCandidates = defineOperation({
       ? await claimsOf(ctx, accounts, claimSpan.starts, claimSpan.ends)
       : new Map<string, HeldClaim[]>();
     // Who is away is a person's to read (ADR 0629): an assistant acting for a rosterer learns
-    // clashes and qualifications, never who is away.
+    // clashes and qualifications, never who is away, nor which certificate somebody lacks.
     const person = ctx.extension?.tool?.calledBy?.actor === "human";
     const away = span && person ? await awayRowsOf(ctx, accounts, span.starts, span.ends) : null;
     const kind = s.shift.kind;
@@ -311,7 +312,8 @@ export const staffingCandidates = defineOperation({
         );
       }
       const gaps = book && dates ? gapsOn(book, p.account, work, dates.from, dates.until) : [];
-      for (const gap of gaps) warnings.push(warn("certificate", gapWords(p.name, gap, today)));
+      if (gaps.length && !person) warnings.push(warn("certificate", lacksOne(p.name)));
+      else for (const gap of gaps) warnings.push(warn("certificate", gapWords(p.name, gap, today)));
       const c = clashing.get(p.account);
       const clash = c
         ? {

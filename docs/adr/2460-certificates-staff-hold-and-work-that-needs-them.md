@@ -37,14 +37,18 @@ private: a member may know that a coach has first aid, never when it ends or its
    whoever rosters.
 8. **Who is told why.** Whoever rosters, and the person: which certificate, and that it is missing or
    when it ran out. Other staff: "can't be put on this class. Ask whoever rosters." A customer
-   choosing a time: the time is not free, as any other.
+   choosing a time: the time is not free, as any other. **Which one and when is a person's to read at
+   the screen**: an assistant, an MCP client or an automation acting for whoever rosters is told only
+   "Mei lacks a certificate this needs", in a check, the roster, the list of people, a write's answer
+   and its refusal. The audit log's row for a refusal holds no more than other staff are told.
 9. **Free times leave out somebody without a certificate only under `block`.**
 10. **Work already given is listed, not taken away.** `staffing.certificates.team` answers each person's
     standing and the shifts in the next four weeks that need a stand-in.
 11. **Reminders** go once at each of two numbers of days before the end (`certificateRemindFirst`,
     `certificateRemindLast`: 60 and 14), from 07:00 in the business's time zone, unless a later one is
-    already held. The person gets one; each person who rosters where they work gets one notice listing
-    everybody.
+    held and checked. The person gets one; each person who rosters where they work gets one notice listing
+    everybody. While the later one waits to be checked, the person gets none and whoever rosters is told
+    that it waits: on the first day it does, and at each reminder.
 12. **The file is a record file** (ADR 0834) of the object type `staffCertificate`. `file.serve` answers
     its holder and whoever rosters, writes each opening to the audit log, and refuses everybody else.
 13. **A person acts, never the assistant**: every write is `humanOnly` or waits for a person.

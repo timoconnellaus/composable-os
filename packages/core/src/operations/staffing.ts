@@ -29,7 +29,7 @@ import { invoke } from "../invoke.ts";
 import { defineOperation, type HandlerContext } from "../operation.ts";
 import { jsonList } from "../records/common.ts";
 import { isTimezone, loadGeneralSettings } from "../settings.ts";
-import { gapWords, todayOf } from "../staffing/certificates.ts";
+import { gapWords, lacksOne, todayOf } from "../staffing/certificates.ts";
 import { shiftTitle, shiftZone } from "../staffing/changes.ts";
 import { staffingDue, staffingWorkDue, uncoveredShifts } from "../staffing/due.ts";
 import { eligibilityOf, eligibleAccounts } from "../staffing/eligibility.ts";
@@ -1086,7 +1086,11 @@ export const staffingTake = defineOperation({
       const mine = await staffName(ctx.db, actingAccount(ctx));
       throw new ConflictError(
         `You can't take this one. ${e.gaps.map((g) => gapWords(mine, g, today)).join(" ")}`,
-        { rule: "certificate" },
+        {
+          rule: "certificate",
+          // The audit log is read by more people than may know when a certificate ends.
+          logged: { message: lacksOne(mine), details: { rule: "certificate" } },
+        },
       );
     }
     if (!e.person) {

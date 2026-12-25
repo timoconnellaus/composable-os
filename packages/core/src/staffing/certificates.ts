@@ -20,6 +20,7 @@ import { sql } from "kysely";
 import type { ObjectDefinition } from "../fields/types.ts";
 import type { HandlerContext } from "../operation.ts";
 import { packRoleKey } from "../pack-roles.ts";
+import { isStaffPersonsCall } from "../records/anyway.ts";
 import { jsonList } from "../records/common.ts";
 import { loadGeneralSettings } from "../settings.ts";
 import { localParts } from "../time/local.ts";
@@ -259,6 +260,25 @@ export function gapWords(name: string, gap: CertificateGap, today: string): stri
   if (gap.state === "unchecked") return `${its} has not been checked yet.`;
   return `${name} has no ${gap.name}.`;
 }
+
+/**
+ * The gaps in the words `ctx`'s caller may read. A certificate's dates and state are a person's at
+ * the screen: a person reads each gap, and an assistant, an MCP client or an automation learns only
+ * that one is lacked.
+ */
+export async function gapLines(
+  ctx: HandlerContext,
+  name: string,
+  gaps: readonly CertificateGap[],
+): Promise<string[]> {
+  if (!gaps.length) return [];
+  if (!isStaffPersonsCall(ctx)) return [lacksOne(name)];
+  const today = await todayOf(ctx);
+  return gaps.map((gap) => gapWords(name, gap, today));
+}
+
+/** That somebody lacks a certificate, without which, since when or why. */
+export const lacksOne = (name: string) => `${name} lacks a certificate this needs.`;
 
 /** The organisation's date now. */
 export async function todayOf(ctx: Pick<HandlerContext, "db" | "now">): Promise<string> {
