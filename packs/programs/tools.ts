@@ -985,6 +985,8 @@ const sessionOut = z.object({
   classTypeName: z.string().nullable(),
   focus: z.string().nullable(),
   state: z.string().nullable(),
+  own: z.boolean().optional().describe("The person's own workout: no program and no coach set it"),
+  ownKey: z.string().nullable().optional(),
   plan: z
     .record(z.string(), z.unknown())
     .nullable()
@@ -1010,6 +1012,7 @@ function sessionOf(record: RecordShape): SessionOut {
     classTypeName: text(v.classTypeName),
     focus: text(v.focus),
     state: text(v.state),
+    ...(v.source === "own" ? { own: true, ownKey: text(v.ownKey) } : {}),
     plan: (v.plan as Record<string, unknown> | null) ?? null,
   };
 }
@@ -2080,7 +2083,7 @@ export const progress = defineTool({
   description:
     "A person's training at a glance: for each exercise they logged, how many sets, the first " +
     "and last date, and their bests; for each of their assignments, sessions planned, done " +
-    "and skipped; and `tally`, the sessions they trained this week (Monday to Sunday, in the " +
+    "and skipped; the workouts of their own they finished; and `tally`, the sessions they trained this week (Monday to Sunday, in the " +
     "business's time zone), the weeks in a row they trained, and their sessions in all. " +
     "A session counts on the date its sets carry: a planned session's own date, a weekly " +
     "class's day. " +
@@ -2108,6 +2111,7 @@ export const progress = defineTool({
         planned: z.number(),
       }),
     ),
+    own: z.number().optional().describe("Workouts of their own they finished"),
     tally: z.object({
       thisWeek: z.number().describe("Sessions trained this week, Monday to Sunday"),
       weeksInARow: z
@@ -2195,6 +2199,21 @@ export const progress = defineTool({
         planned: count("planned"),
       });
     }
+    const own = input.assignmentId
+      ? 0
+      : (
+          await all(
+            ctx,
+            SESSION,
+            and(
+              person,
+              { field: "source", op: "eq", value: "own" },
+              { field: "state", op: "eq", value: "done" },
+            ),
+            { field: "date", direction: "desc" },
+            1000,
+          )
+        ).items.length;
     return {
       exercises: ids.map((exerciseId) => {
         const mine = byExercise.get(exerciseId) ?? [];
@@ -2208,6 +2227,7 @@ export const progress = defineTool({
         };
       }),
       assignments: summaries,
+      own,
       tally: { ...tally, capped: trained.capped },
       capped: sets.capped,
     };

@@ -112,6 +112,15 @@ import {
   unsaved,
 } from "./logging.ts";
 
+import {
+  createOwnStore,
+  type OwnKept,
+  type OwnOperations,
+  type OwnStore,
+  outOfReach,
+  ownView,
+} from "./own.ts";
+
 /** A date as every screen words it: `3 Dec 2026` (issue #577). */
 export { formatDay } from "@composable-os/client";
 export {
@@ -138,6 +147,7 @@ export * from "./class-builder.ts";
 export * from "./library.ts";
 export * from "./logging.ts";
 export * from "./online.ts";
+export * from "./own.ts";
 export * from "./sheet.ts";
 export type {
   Block,
@@ -185,7 +195,7 @@ export interface VersionSummary {
 }
 
 /** The operations this entry calls, as the generated client types them. */
-export type ProgramsOperations = {
+export type ProgramsOperations = OwnOperations & {
   "x.programs.assign": { kind: "mutation" } & Io<typeof assign>;
   "x.programs.today": { kind: "query" } & Io<typeof today>;
   "x.programs.sessionGet": { kind: "query" } & Io<typeof sessionGet>;
@@ -540,7 +550,20 @@ export interface PastSession {
   setsDone: number;
   /** Sets its plan asks of this person (for an item with levels, the level they took). */
   setsPlanned: number;
+  /** A workout of their own: no program and no coach set it. */
+  own?: boolean;
+  /** An own workout's key, to delete it by. */
+  ownKey?: string | null;
 }
+
+/**
+ * Where a session comes from, in words: its program, or "own workout" for one the person made
+ * themselves (null for a class's, which says its class).
+ */
+export const sessionFrom = (s: {
+  programTitle: string | null;
+  own?: boolean | undefined;
+}): string | null => s.programTitle ?? (s.own ? t("gym.own.ownWorkout") : null);
 
 /** A page of past sessions, newest first: pass `nextCursor` back for older ones. */
 export interface PastSessionsPage {
@@ -683,6 +706,8 @@ export function pastSessionsOf(
       state: str(s.values.state),
       setsDone: logged.length,
       setsPlanned: plannedSets(s.values.plan as Session | null, logged),
+      ownKey: s.values.source === "own" ? str(s.values.ownKey) : null,
+      own: s.values.source === "own",
     };
   });
 }
@@ -745,8 +770,10 @@ function describeAmount(actual: {
   reps: number | null;
   seconds: number | null;
   load: number | null;
+  metres?: number | null | undefined;
 }): string {
   const parts: string[] = [];
+  if (typeof actual.metres === "number") parts.push(`${actual.metres} m`);
   if (actual.reps !== null) parts.push(`${actual.reps} reps`);
   if (actual.seconds !== null) parts.push(`${actual.seconds} s`);
   if (actual.load !== null) {
@@ -764,7 +791,12 @@ export function describeDone(set: Pick<LoggedSet, "actual" | "rpe">): string {
 
 /** Sets done, grouped when they repeat, as `describeSets` writes targets: "3 × 8 reps @ 20 kg". */
 export function describeDoneSets(
-  sets: readonly { reps: number | null; seconds: number | null; load: number | null }[],
+  sets: readonly {
+    reps: number | null;
+    seconds: number | null;
+    load: number | null;
+    metres?: number | null | undefined;
+  }[],
 ): string {
   const groups: { text: string; count: number }[] = [];
   for (const set of sets) {
@@ -786,8 +818,9 @@ export function pastSessionLine(s: {
   programTitle: string | null;
   date: string | null;
   focus: string | null;
+  own?: boolean | undefined;
 }): string {
-  return [s.programTitle, formatDay(s.date), s.focus].filter(Boolean).join(" · ");
+  return [sessionFrom(s), formatDay(s.date), s.focus].filter(Boolean).join(" · ");
 }
 
 /** One logged set of an exercise, as a row: "24 Feb 2026 · set 1 · level 3". */
@@ -1754,6 +1787,16 @@ export const PROGRAMS_HOOKS_CALL = {
   useOnlineStartWaiting: ["x.programs.onlineStartWaiting"],
   useKeyDateSet: ["x.programs.keyDateSet"],
   useStartsMine: ["x.programs.startsMine"],
+  // A member's own workouts (stage 143).
+  useOwnWorkouts: [
+    "x.programs.ownTraining",
+    "x.programs.ownBank",
+    "x.programs.ownSave",
+    "x.programs.ownDelete",
+    "x.programs.workoutSave",
+    "x.programs.workoutDelete",
+    "x.programs.goalSet",
+  ],
   useCoursesOffering: ["record.list"],
   // An online program's sales page (stage 101): the course that sells it, written from the program.
   useSalesPage: ["record.get", "record.list"],
@@ -1795,6 +1838,7 @@ function allProgramsHooks(
   const { useQuery, useMutation, useState } = react;
   const useEffect: UseEffect = react.useEffect ?? (() => undefined);
   const logs = sessionLogs(api);
+  const owns = ownStores(api);
   const needsEffect = () => {
     if (!react.useEffect) {
       throw new Error("Logging sets needs the app's useEffect: pass it to createProgramsHooks");
@@ -1855,6 +1899,64 @@ function allProgramsHooks(
       const [, setSeen] = useState(0);
       useEffect(() => logs.subscribe(() => setSeen((n) => n + 1)), []);
       return { count: logs.unsaved(), failure: logs.failure(), flush: logs.flush };
+    },
+    /**
+     * A member's own workouts (`./own.ts`): theirs from the host with what waits on the device
+     * over it, the exercises to pick from, and the workout under way. `kept` is where the app
+     * keeps them (AsyncStorage, localStorage), with a key for each signed-in person: without it
+     * they last as long as the app is open.
+     */
+    useOwnWorkouts(kept?: OwnKept) {
+      needsEffect();
+      const store = owns.of(kept);
+      const [, setSeen] = useState(0);
+      useEffect(() => store.subscribe(() => setSeen((n) => n + 1)), [store]);
+      const state = store.getState();
+      const training = useQuery(api.query("x.programs.ownTraining", {}));
+      const under = state.draft?.mode === "now" ? { exceptKey: state.draft.key } : {};
+      const bank = useQuery({
+        ...api.query("x.programs.ownBank", under),
+        enabled: state.ready,
+      });
+      const [answer, exercises] = [training.data, bank.data];
+      useEffect(() => {
+        if (answer) store.answered("training", answer);
+        return undefined;
+      }, [answer, store]);
+      useEffect(() => {
+        if (exercises) store.answered("bank", exercises);
+        return undefined;
+      }, [exercises, store]);
+      // A finished save goes through the app's own mutations, so what it makes stale (today,
+      // the history, the bests) is read again; one of a workout under way makes nothing stale.
+      const save = useMutation(api.mutation("x.programs.ownSave")).mutateAsync;
+      const remove = useMutation(api.mutation("x.programs.ownDelete")).mutateAsync;
+      const keep = useMutation(api.mutation("x.programs.workoutSave")).mutateAsync;
+      const forget = useMutation(api.mutation("x.programs.workoutDelete")).mutateAsync;
+      const goal = useMutation(api.mutation("x.programs.goalSet")).mutateAsync;
+      store.sendWith({
+        "x.programs.ownSave": (input) =>
+          input.state === "started"
+            ? api.mutation("x.programs.ownSave").mutationFn(input)
+            : save(input),
+        "x.programs.ownDelete": remove,
+        "x.programs.workoutSave": keep,
+        "x.programs.workoutDelete": forget,
+        "x.programs.goalSet": goal,
+      });
+      return {
+        /** The device and the host are still being read, and there is nothing kept to show. */
+        isPending: !state.ready || (training.isPending && !state.training),
+        /** They could not be read, and nothing is kept: a refusal, or no signal yet. */
+        error: state.training ? null : training.error,
+        view: ownView(state, training.data),
+        bank: exercises ?? state.bank ?? undefined,
+        bankError: bank.error,
+        /** The host could not be reached: what the device keeps is what is shown. */
+        offline: outOfReach(training.error),
+        state,
+        store,
+      };
     },
     useHistory(input: In<"x.programs.history">) {
       return useQuery(api.query("x.programs.history", input));
@@ -3011,6 +3113,30 @@ export function programSetupOf(values: Record<string, unknown>): ProgramSetup {
     copiedFrom: typeof values.copiedFrom === "string" ? values.copiedFrom : null,
     sameSession: values.sameSession === true,
     inTurn: values.inTurn === true,
+  };
+}
+
+/** The own workouts of one hooks object, by the person's key: they live as long as the app. */
+function ownStores(api: ProgramsClient) {
+  const stores = new Map<string, OwnStore>();
+  return {
+    of(kept: OwnKept | undefined): OwnStore {
+      const key = kept?.key ?? "";
+      const found = stores.get(key);
+      if (found) return found;
+      const store = createOwnStore({
+        kept,
+        send: {
+          "x.programs.ownSave": api.mutation("x.programs.ownSave").mutationFn,
+          "x.programs.ownDelete": api.mutation("x.programs.ownDelete").mutationFn,
+          "x.programs.workoutSave": api.mutation("x.programs.workoutSave").mutationFn,
+          "x.programs.workoutDelete": api.mutation("x.programs.workoutDelete").mutationFn,
+          "x.programs.goalSet": api.mutation("x.programs.goalSet").mutationFn,
+        },
+      });
+      stores.set(key, store);
+      return store;
+    },
   };
 }
 

@@ -26,14 +26,21 @@ type Hooks = PastSessionsHooks & Pick<ProgramsHooks, "useHistory" | "useProgress
 const shortDay = (date: string | null) => formatDay(date, { weekday: "short", year: false });
 
 /** A best, as one number: the heaviest load, else the longest time, else the most reps. */
-const bestText = (b: { load: number | null; reps: number | null; seconds: number | null }) =>
+const bestText = (b: {
+  load: number | null;
+  reps: number | null;
+  seconds: number | null;
+  metres?: number | null | undefined;
+}) =>
   b.load !== null
     ? `${b.load} kg`
     : b.seconds !== null
       ? `${b.seconds} s`
       : b.reps !== null
         ? plural(b.reps, "rep")
-        : "";
+        : typeof b.metres === "number"
+          ? `${b.metres} m`
+          : "";
 
 /** Progress's props from the host's answers. */
 export function progressProps(
@@ -49,7 +56,8 @@ export function progressProps(
   const monday = weekOf(today);
   const thisWeek = (week ?? []).filter((s) => s.date !== null && s.date >= monday);
   return {
-    value: `${sum((a) => a.done)} of ${sum((a) => a.sessions)}`,
+    // Their own workouts count with the program's: each was planned and done by them.
+    value: `${sum((a) => a.done) + (progress.own ?? 0)} of ${sum((a) => a.sessions) + (progress.own ?? 0)}`,
     value2: `${thisWeek.filter((s) => s.state === "done").length} of ${thisWeek.length}`,
     // The first session the member has: progress counts from there.
     since: since(
@@ -74,7 +82,7 @@ export function progressProps(
 function bestPerDay(sets: HistoryOut["sets"]) {
   const days = new Map<string, HistoryOut["sets"][number]>();
   const measure = (s: HistoryOut["sets"][number]) =>
-    s.actual.load ?? s.actual.seconds ?? s.actual.reps ?? 0;
+    s.actual.load ?? s.actual.metres ?? s.actual.seconds ?? s.actual.reps ?? 0;
   for (const s of sets) {
     if (!s.date) continue;
     const best = days.get(s.date);
@@ -86,12 +94,14 @@ function bestPerDay(sets: HistoryOut["sets"]) {
 }
 
 /** What a set did, short: "5 @ 67.5 kg", "32 s", "8 reps". */
-const setText = (a: { reps: number | null; seconds: number | null; load: number | null }) =>
-  a.load !== null
-    ? `${a.reps ?? a.seconds ?? ""}${a.seconds !== null && a.reps === null ? " s" : ""} @ ${a.load} kg`
-    : a.seconds !== null
-      ? `${a.seconds} s`
-      : plural(a.reps ?? 0, "rep");
+const setText = (a: HistoryOut["sets"][number]["actual"]) =>
+  typeof a.metres === "number" && a.load === null
+    ? `${a.metres} m`
+    : a.load !== null
+      ? `${a.reps ?? a.seconds ?? ""}${a.seconds !== null && a.reps === null ? " s" : ""} @ ${a.load} kg`
+      : a.seconds !== null
+        ? `${a.seconds} s`
+        : plural(a.reps ?? 0, "rep");
 
 /** One exercise's props: its trend over the days it was done and each day's best set. */
 export function exerciseProgressProps(
@@ -102,7 +112,13 @@ export function exerciseProgressProps(
   const first = days[0];
   const last = days.at(-1);
   const unit = (v: number, at: (typeof days)[number]) =>
-    at.set.actual.load !== null ? `${v} kg` : at.set.actual.seconds !== null ? `${v} s` : `${v}`;
+    at.set.actual.load !== null
+      ? `${v} kg`
+      : typeof at.set.actual.metres === "number"
+        ? `${v} m`
+        : at.set.actual.seconds !== null
+          ? `${v} s`
+          : `${v}`;
   return {
     exerciseName: history.exercise.name ?? "Exercise",
     line: plural(history.sets.length, "set") + " logged",
