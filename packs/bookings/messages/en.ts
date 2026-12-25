@@ -519,6 +519,7 @@ export const WORDS: Record<string, string> = {
   "gym.repeat.every": "Every {day}",
   "gym.repeat.everyWeek": "Every week",
   "gym.repeat.keep": "Keep the {count} already booked",
+  "gym.repeat.keepAny": "Keep those already booked",
   "gym.repeat.keepOne": "Keep the one already booked",
   "gym.repeat.keepOn": "Keep repeating",
   "gym.repeat.movedTo": "Moved to {when}",

@@ -20,8 +20,8 @@ export function StopQuestion({
   onClose,
 }: {
   weekday: number;
-  /** How many are booked, or waited for, already. */
-  held: number;
+  /** How many are booked, or waited for, already; null when the host has not counted them. */
+  held: number | null;
   busy: boolean;
   onStop: (keep: boolean) => void;
   onClose: () => void;
@@ -35,10 +35,10 @@ export function StopQuestion({
           <DialogDescription>{t("gym.repeat.stopLine")}</DialogDescription>
         </DialogHeader>
         <DialogFooter className="sm:flex-col">
-          {held ? (
+          {held !== 0 ? (
             <>
               <Button className="max-md:h-11" disabled={busy} onClick={() => onStop(true)}>
-                {keepLabel(held)}
+                {held === null ? t("gym.repeat.keepAny") : keepLabel(held)}
               </Button>
               <Button
                 variant="destructive"
@@ -46,7 +46,7 @@ export function StopQuestion({
                 disabled={busy}
                 onClick={() => onStop(false)}
               >
-                {t("gym.repeat.stopAll", { count: held })}
+                {t("gym.repeat.stopAll", { count: held ?? 2 })}
               </Button>
             </>
           ) : (

@@ -569,6 +569,16 @@ extension declares it; it never implements it. Each behaviour the platform has i
   Customers are bound, in the database, however many write at once; staff read `capacity.entry` and
   go on. Word a refusal (`limit_at_once` and so on) in your tool. See `LimitsSpec` in
   `packages/sdk/src/limits.ts` and ADR 2131.
+- **`repeats`** on an object: someone's place at one weekday and local time every week, which the host
+  books as booking opens for them (a class every Tuesday). The records it makes are another object of
+  the extension with `claims` and a customer's create window; name the fields for the person, what is
+  repeated, the weekday and minute, and those the host fills (`setAt`, `series`, `through`, `nextAt`,
+  `last`, each `readOnly`). `kept` and `allowed` name settings: the places repeats may take, and who may
+  set one. Watch `last.at` in an automation to tell people of a week not booked. The host books by the
+  person's own rules, so never book from an automation of your own. See `RepeatsSpec` in
+  `packages/sdk/src/repeats.ts`, `packs/bookings/repeats.ts` and ADR 2260.
+- **`customerIf`** on a `states` move by `customer`: a boolean setting of the extension. Off, only staff
+  and the host make the move (ADR 2262).
 - **`allowance`** on an object: its records hold uses that something else spends (a pass, a
   membership), or spend them (a booking, a visit). A holder declares `allowance: { holds: { person,
   uses, per, spendsOn, from?, until?, live?, zone? } }`: a relation to person, a number field

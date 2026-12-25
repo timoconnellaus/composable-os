@@ -9975,6 +9975,59 @@
       "invalidates": []
     },
     {
+      "name": "repeat.may",
+      "description": "Whether someone may set a repeat of their own on a record (a class): why is nobody when the organisation has repeats off, plans when nothing they hold allows it, null when they may. Staff may name any person; a signed-in customer asks about themselves or a child they act for. Staff may always set one for them. Read-only.",
+      "risk": "read",
+      "audiences": ["customer"],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 81,
+            "description": "The object whose records are repeats"
+          },
+          "on": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The class"
+          },
+          "person": {
+            "description": "Left out: the customer asking",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": ["object", "on"]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "may": {
+            "type": "boolean"
+          },
+          "why": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": ["nobody", "plans"]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": ["may", "why"],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
       "name": "settings.memberApp",
       "description": "Get whether the phone app the business's customers use is light or dark. mode is null when nobody chose, and the app then keeps the look it was built with. offered says whether this kind of business has such an app. Nothing else from the settings. Read-only.",
       "risk": "read",
@@ -12213,6 +12266,7 @@
         "me.sessions.list",
         "my.get",
         "my.list",
+        "x.bookings.changeOptions",
         "x.bookings.classGet",
         "x.bookings.family",
         "x.bookings.mine",
@@ -12220,6 +12274,114 @@
         "x.bookings.oneToOneCheck",
         "x.bookings.oneToOneTimes",
         "x.bookings.oneToOnes",
+        "x.bookings.repeatFor",
+        "x.bookings.repeats",
+        "x.bookings.timetable"
+      ],
+      "pack": "bookings"
+    },
+    {
+      "name": "x.bookings.bookDates",
+      "description": "Book the signed-in customer (or a child, forPersonId) into several classes in one go: the next dates of the same class (repeatFor lists them), at most 12. Each is booked by the same rules as pressing Book; one that cannot be is answered with the reason and the others are booked all the same. (Extension tool from Bookings 0.1.0.)",
+      "risk": "write",
+      "audiences": ["customer"],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "classIds": {
+            "minItems": 1,
+            "maxItems": 12,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
+          },
+          "forPersonId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "A child of theirs to book for instead (a dependant the business linked to them; see family). The child's own membership or pass pays, never the parent's."
+          },
+          "holderId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "A membership or pass of theirs to spend"
+          },
+          "waitlist": {
+            "default": false,
+            "description": "Join the waitlist of a full one",
+            "type": "boolean"
+          }
+        },
+        "required": ["classIds"],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "dates": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "classId": {
+                  "type": "string"
+                },
+                "startsAt": {
+                  "type": ["string", "null"]
+                },
+                "result": {
+                  "type": "string",
+                  "enum": ["booked", "waiting", "refused"]
+                },
+                "message": {
+                  "description": "Why it was refused, in words",
+                  "type": ["string", "null"]
+                }
+              },
+              "required": ["classId", "startsAt", "result", "message"],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": ["dates"],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "me.agreements.asked",
+        "me.agreements.due",
+        "me.agreements.get",
+        "me.agreements.list",
+        "me.agreements.pdf",
+        "me.attention",
+        "me.birthDate.get",
+        "me.birthday.get",
+        "me.calendar",
+        "me.calendarFeed.status",
+        "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
+        "me.family",
+        "me.get",
+        "me.may",
+        "me.portal",
+        "me.sessions.list",
+        "my.get",
+        "my.list",
+        "x.bookings.changeOptions",
+        "x.bookings.classGet",
+        "x.bookings.family",
+        "x.bookings.mine",
+        "x.bookings.myOneToOnes",
+        "x.bookings.oneToOneCheck",
+        "x.bookings.oneToOneTimes",
+        "x.bookings.oneToOnes",
+        "x.bookings.repeatFor",
+        "x.bookings.repeats",
         "x.bookings.timetable"
       ],
       "pack": "bookings"
@@ -12478,6 +12640,7 @@
         "me.sessions.list",
         "my.get",
         "my.list",
+        "x.bookings.changeOptions",
         "x.bookings.classGet",
         "x.bookings.family",
         "x.bookings.mine",
@@ -12485,6 +12648,8 @@
         "x.bookings.oneToOneCheck",
         "x.bookings.oneToOneTimes",
         "x.bookings.oneToOnes",
+        "x.bookings.repeatFor",
+        "x.bookings.repeats",
         "x.bookings.timetable"
       ],
       "pack": "bookings"
@@ -12738,6 +12903,7 @@
         "me.sessions.list",
         "my.get",
         "my.list",
+        "x.bookings.changeOptions",
         "x.bookings.classGet",
         "x.bookings.family",
         "x.bookings.mine",
@@ -12745,6 +12911,8 @@
         "x.bookings.oneToOneCheck",
         "x.bookings.oneToOneTimes",
         "x.bookings.oneToOnes",
+        "x.bookings.repeatFor",
+        "x.bookings.repeats",
         "x.bookings.timetable"
       ],
       "pack": "bookings"
@@ -12966,6 +13134,7 @@
         "me.sessions.list",
         "my.get",
         "my.list",
+        "x.bookings.changeOptions",
         "x.bookings.classGet",
         "x.bookings.family",
         "x.bookings.mine",
@@ -12973,6 +13142,8 @@
         "x.bookings.oneToOneCheck",
         "x.bookings.oneToOneTimes",
         "x.bookings.oneToOnes",
+        "x.bookings.repeatFor",
+        "x.bookings.repeats",
         "x.bookings.timetable"
       ],
       "pack": "bookings"
@@ -13161,6 +13332,7 @@
         "me.sessions.list",
         "my.get",
         "my.list",
+        "x.bookings.changeOptions",
         "x.bookings.classGet",
         "x.bookings.family",
         "x.bookings.mine",
@@ -13168,8 +13340,835 @@
         "x.bookings.oneToOneCheck",
         "x.bookings.oneToOneTimes",
         "x.bookings.oneToOnes",
+        "x.bookings.repeatFor",
+        "x.bookings.repeats",
         "x.bookings.timetable"
       ],
+      "pack": "bookings"
+    },
+    {
+      "name": "x.bookings.change",
+      "description": "Change one of the signed-in customer's booked classes (or a child's) to another time, in one step: the old place is given up only as the new one is held, and what paid for the old one pays for the new. Refused with nothing changed when the other is full, not open to them, or costs more than they paid, and once changing is no longer free. (Extension tool from Bookings 0.1.0.)",
+      "risk": "write",
+      "audiences": ["customer"],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "bookingId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "toClassId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": ["bookingId", "toClassId"],
+        "additionalProperties": {}
+      },
+      "output": {
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "result": {
+                "type": "string",
+                "const": "changed"
+              },
+              "bookingId": {
+                "type": "string",
+                "description": "The new booking"
+              },
+              "classId": {
+                "type": "string"
+              },
+              "startsAt": {
+                "type": ["string", "null"]
+              },
+              "timeZone": {
+                "type": ["string", "null"]
+              }
+            },
+            "required": ["result", "bookingId", "classId", "startsAt", "timeZone"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "result": {
+                "type": "string",
+                "const": "refused"
+              },
+              "reason": {
+                "type": "string",
+                "enum": [
+                  "not_open",
+                  "closed",
+                  "staff_only",
+                  "no_use",
+                  "already_booked",
+                  "full",
+                  "too_late",
+                  "not_found",
+                  "changed",
+                  "not_running",
+                  "person_exists",
+                  "possible_duplicates",
+                  "waitlist_closed",
+                  "no_drop_in",
+                  "ask_desk",
+                  "try_later",
+                  "used_up",
+                  "overlap",
+                  "in_row",
+                  "most_in_day",
+                  "most_at_once",
+                  "ages",
+                  "birth_date_needed",
+                  "on_hold",
+                  "limited"
+                ],
+                "description": "used_up: their plan's or pass's classes for that week, month or in all are used (see offer). overlap: they are in another class at the same time. in_row: straight before or after another, and two in a row is not allowed. most_in_day, most_at_once: they have as many classes booked as one person may, on that day or in all. ages: the class is for other ages (see ages, and message says how old they are). birth_date_needed: the class has ages and no date of birth is held (see ages): the customer gives it once, staff add it to the person, then try again. on_hold: the person's bookings are on hold (until when, in message). limited: it is outside what this one person can book. Staff may book them anyway when anyway names a code. no_drop_in: the class cannot be paid for online (no drop-in price). ask_desk: the address given cannot be used. try_later: too many places are held for payment just now. waitlist_closed: the class is full and it is too close to the start to wait for a place (nobody is moved in from the waitlist then). not_open: booking has not opened yet (see opensAt). closed: booking has closed. not_running: the class was cancelled or is over. person_exists: someone on file has that email (see people). possible_duplicates: people on file may be this person (see people; book one of them, or ask again with confirmNew). staff_only: this class is booked by the business. no_use: nothing the customer holds can pay for it (see detail). already_booked: they already have a place. full: no places left. too_late: the class has started, so it cannot be cancelled. not_found: no such class or booking of theirs. changed: it changed meanwhile; try again."
+              },
+              "message": {
+                "type": "string"
+              },
+              "detail": {
+                "description": "The host's reason for an allowance refusal (no_uses_left, ended, not_covered…)",
+                "type": ["string", "null"]
+              },
+              "opensAt": {
+                "type": ["string", "null"]
+              },
+              "closesAt": {
+                "type": ["string", "null"]
+              },
+              "until": {
+                "description": "For on_hold and limited: until when, if known",
+                "type": ["string", "null"]
+              },
+              "anyway": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": ["person_on_hold", "person_limited"]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "For on_hold and limited: the code to name in anyway.rules to ask again, with a reason; null when the caller may not"
+              },
+              "people": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "reasons": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": ["id", "name", "reasons"],
+                  "additionalProperties": false
+                },
+                "description": "For person_exists and possible_duplicates: who is already on file"
+              },
+              "offer": {
+                "type": "object",
+                "properties": {
+                  "planId": {
+                    "type": "string"
+                  },
+                  "title": {
+                    "type": "string"
+                  }
+                },
+                "required": ["planId", "title"],
+                "additionalProperties": false,
+                "description": "For used_up: the plan on sale that covers the next most"
+              },
+              "ages": {
+                "type": "object",
+                "properties": {
+                  "personId": {
+                    "description": "Who; null for a visitor with no account",
+                    "type": ["string", "null"]
+                  },
+                  "name": {
+                    "type": ["string", "null"]
+                  },
+                  "self": {
+                    "type": "boolean",
+                    "description": "They are the one asking"
+                  },
+                  "title": {
+                    "type": "string",
+                    "description": "What it is: the class type, plan or pass"
+                  },
+                  "words": {
+                    "type": "string",
+                    "description": "Its ages: \"Ages 6 to 12\", \"16 and over\""
+                  },
+                  "signIn": {
+                    "type": "boolean",
+                    "description": "A visitor must sign in, to be asked their date of birth"
+                  }
+                },
+                "required": ["personId", "name", "self", "title", "words", "signIn"],
+                "additionalProperties": false,
+                "description": "For ages and birth_date_needed: who it is about, and the ages"
+              }
+            },
+            "required": ["result", "reason", "message", "detail", "opensAt", "closesAt"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "result": {
+                "type": "string",
+                "const": "refused"
+              },
+              "reason": {
+                "type": "string",
+                "enum": ["not_booked", "change_off", "dearer"],
+                "description": "not_booked: only a booked class changes. change_off: the business has it turned off. dearer: the other costs more than was paid; cancel this one and buy that."
+              },
+              "message": {
+                "type": "string"
+              },
+              "detail": {
+                "description": "The host's reason for an allowance refusal (no_uses_left, ended, not_covered…)",
+                "type": ["string", "null"]
+              },
+              "opensAt": {
+                "type": ["string", "null"]
+              },
+              "closesAt": {
+                "type": ["string", "null"]
+              },
+              "until": {
+                "description": "For on_hold and limited: until when, if known",
+                "type": ["string", "null"]
+              },
+              "anyway": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": ["person_on_hold", "person_limited"]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "For on_hold and limited: the code to name in anyway.rules to ask again, with a reason; null when the caller may not"
+              },
+              "people": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "reasons": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": ["id", "name", "reasons"],
+                  "additionalProperties": false
+                },
+                "description": "For person_exists and possible_duplicates: who is already on file"
+              },
+              "offer": {
+                "type": "object",
+                "properties": {
+                  "planId": {
+                    "type": "string"
+                  },
+                  "title": {
+                    "type": "string"
+                  }
+                },
+                "required": ["planId", "title"],
+                "additionalProperties": false,
+                "description": "For used_up: the plan on sale that covers the next most"
+              },
+              "ages": {
+                "type": "object",
+                "properties": {
+                  "personId": {
+                    "description": "Who; null for a visitor with no account",
+                    "type": ["string", "null"]
+                  },
+                  "name": {
+                    "type": ["string", "null"]
+                  },
+                  "self": {
+                    "type": "boolean",
+                    "description": "They are the one asking"
+                  },
+                  "title": {
+                    "type": "string",
+                    "description": "What it is: the class type, plan or pass"
+                  },
+                  "words": {
+                    "type": "string",
+                    "description": "Its ages: \"Ages 6 to 12\", \"16 and over\""
+                  },
+                  "signIn": {
+                    "type": "boolean",
+                    "description": "A visitor must sign in, to be asked their date of birth"
+                  }
+                },
+                "required": ["personId", "name", "self", "title", "words", "signIn"],
+                "additionalProperties": false,
+                "description": "For ages and birth_date_needed: who it is about, and the ages"
+              }
+            },
+            "required": ["result", "reason", "message", "detail", "opensAt", "closesAt"],
+            "additionalProperties": false
+          }
+        ]
+      },
+      "invalidates": [
+        "me.agreements.asked",
+        "me.agreements.due",
+        "me.agreements.get",
+        "me.agreements.list",
+        "me.agreements.pdf",
+        "me.attention",
+        "me.birthDate.get",
+        "me.birthday.get",
+        "me.calendar",
+        "me.calendarFeed.status",
+        "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
+        "me.family",
+        "me.get",
+        "me.may",
+        "me.portal",
+        "me.sessions.list",
+        "my.get",
+        "my.list",
+        "x.bookings.changeOptions",
+        "x.bookings.classGet",
+        "x.bookings.family",
+        "x.bookings.mine",
+        "x.bookings.myOneToOnes",
+        "x.bookings.oneToOneCheck",
+        "x.bookings.oneToOneTimes",
+        "x.bookings.oneToOnes",
+        "x.bookings.repeatFor",
+        "x.bookings.repeats",
+        "x.bookings.timetable"
+      ],
+      "pack": "bookings"
+    },
+    {
+      "name": "x.bookings.changeOptions",
+      "description": "The other times one of the signed-in customer's booked classes can be changed to: classes of the same class type, open for them to book now, with a place free and theirs not already, soonest first. Refused once changing is no longer free, or where the business has it turned off. Read-only. (Extension tool from Bookings 0.1.0.)",
+      "risk": "read",
+      "audiences": ["customer"],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "bookingId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": ["bookingId"],
+        "additionalProperties": {}
+      },
+      "output": {
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "result": {
+                "type": "string",
+                "const": "options"
+              },
+              "until": {
+                "description": "Until when changing is free (ISO 8601)",
+                "type": ["string", "null"]
+              },
+              "classes": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "title": {
+                      "description": "The class's name (its class type's, unless renamed)",
+                      "type": ["string", "null"]
+                    },
+                    "classType": {
+                      "type": ["string", "null"]
+                    },
+                    "stream": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "name": {
+                              "type": ["string", "null"]
+                            },
+                            "colour": {
+                              "description": "The stream's colour, by its key (teal, orange)",
+                              "type": ["string", "null"]
+                            },
+                            "icon": {
+                              "description": "The stream's icon, by its key (dumbbell, flame)",
+                              "type": ["string", "null"]
+                            }
+                          },
+                          "required": ["id", "name", "colour", "icon"],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The stream the class's class type is in; null when it is in none"
+                    },
+                    "startsAt": {
+                      "description": "When it starts (ISO 8601, UTC)",
+                      "type": ["string", "null"]
+                    },
+                    "endsAt": {
+                      "type": ["string", "null"]
+                    },
+                    "timeZone": {
+                      "description": "The class's IANA time zone: show its times in this zone.",
+                      "type": ["string", "null"]
+                    },
+                    "room": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "name": {
+                              "type": ["string", "null"]
+                            }
+                          },
+                          "required": ["id", "name"],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "staffMember": {
+                      "anyOf": [
+                        {
+                          "allOf": [
+                            {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "id": {
+                                      "type": "string"
+                                    },
+                                    "name": {
+                                      "type": ["string", "null"]
+                                    }
+                                  },
+                                  "required": ["id", "name"],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "photo": {
+                                  "type": ["string", "null"]
+                                }
+                              },
+                              "additionalProperties": false
+                            }
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "notes": {
+                      "type": ["string", "null"]
+                    },
+                    "places": {
+                      "type": "object",
+                      "properties": {
+                        "status": {
+                          "type": "string",
+                          "enum": ["available", "low", "sold_out"]
+                        },
+                        "available": {
+                          "description": "Places left; null when unlimited",
+                          "type": ["number", "null"]
+                        },
+                        "places": {
+                          "description": "How many places the class has; null when unlimited",
+                          "type": ["number", "null"]
+                        }
+                      },
+                      "required": ["status"],
+                      "additionalProperties": false
+                    },
+                    "waitlist": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "waiting": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991,
+                              "description": "How many wait for a place (never who)"
+                            },
+                            "closesAt": {
+                              "description": "When the waitlist stops moving people in (ISO 8601); null when not known",
+                              "type": ["string", "null"]
+                            }
+                          },
+                          "required": ["waiting", "closesAt"],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The class's waitlist, as the host tells anyone; null when the host gave none"
+                    },
+                    "ages": {
+                      "description": "Who it is for by age: \"Ages 6 to 12\", \"16 and over\"; null when for everyone",
+                      "type": ["string", "null"]
+                    },
+                    "cancelBy": {
+                      "description": "Until when a place booked now may be cancelled in time, giving the class back (ISO 8601, as the host works it out); null when not known. Later a cancel is late.",
+                      "type": ["string", "null"]
+                    },
+                    "opensAt": {
+                      "description": "When booking opens for the person asking, by the class's rules and the plan or pass they hold (ISO 8601); in the past once it is open, null when not known.",
+                      "type": ["string", "null"]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "title",
+                    "classType",
+                    "stream",
+                    "startsAt",
+                    "endsAt",
+                    "timeZone",
+                    "room",
+                    "staffMember",
+                    "notes",
+                    "places",
+                    "waitlist",
+                    "ages",
+                    "cancelBy",
+                    "opensAt"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": ["result", "until", "classes"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "result": {
+                "type": "string",
+                "const": "refused"
+              },
+              "reason": {
+                "type": "string",
+                "enum": [
+                  "not_open",
+                  "closed",
+                  "staff_only",
+                  "no_use",
+                  "already_booked",
+                  "full",
+                  "too_late",
+                  "not_found",
+                  "changed",
+                  "not_running",
+                  "person_exists",
+                  "possible_duplicates",
+                  "waitlist_closed",
+                  "no_drop_in",
+                  "ask_desk",
+                  "try_later",
+                  "used_up",
+                  "overlap",
+                  "in_row",
+                  "most_in_day",
+                  "most_at_once",
+                  "ages",
+                  "birth_date_needed",
+                  "on_hold",
+                  "limited"
+                ],
+                "description": "used_up: their plan's or pass's classes for that week, month or in all are used (see offer). overlap: they are in another class at the same time. in_row: straight before or after another, and two in a row is not allowed. most_in_day, most_at_once: they have as many classes booked as one person may, on that day or in all. ages: the class is for other ages (see ages, and message says how old they are). birth_date_needed: the class has ages and no date of birth is held (see ages): the customer gives it once, staff add it to the person, then try again. on_hold: the person's bookings are on hold (until when, in message). limited: it is outside what this one person can book. Staff may book them anyway when anyway names a code. no_drop_in: the class cannot be paid for online (no drop-in price). ask_desk: the address given cannot be used. try_later: too many places are held for payment just now. waitlist_closed: the class is full and it is too close to the start to wait for a place (nobody is moved in from the waitlist then). not_open: booking has not opened yet (see opensAt). closed: booking has closed. not_running: the class was cancelled or is over. person_exists: someone on file has that email (see people). possible_duplicates: people on file may be this person (see people; book one of them, or ask again with confirmNew). staff_only: this class is booked by the business. no_use: nothing the customer holds can pay for it (see detail). already_booked: they already have a place. full: no places left. too_late: the class has started, so it cannot be cancelled. not_found: no such class or booking of theirs. changed: it changed meanwhile; try again."
+              },
+              "message": {
+                "type": "string"
+              },
+              "detail": {
+                "description": "The host's reason for an allowance refusal (no_uses_left, ended, not_covered…)",
+                "type": ["string", "null"]
+              },
+              "opensAt": {
+                "type": ["string", "null"]
+              },
+              "closesAt": {
+                "type": ["string", "null"]
+              },
+              "until": {
+                "description": "For on_hold and limited: until when, if known",
+                "type": ["string", "null"]
+              },
+              "anyway": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": ["person_on_hold", "person_limited"]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "For on_hold and limited: the code to name in anyway.rules to ask again, with a reason; null when the caller may not"
+              },
+              "people": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "reasons": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": ["id", "name", "reasons"],
+                  "additionalProperties": false
+                },
+                "description": "For person_exists and possible_duplicates: who is already on file"
+              },
+              "offer": {
+                "type": "object",
+                "properties": {
+                  "planId": {
+                    "type": "string"
+                  },
+                  "title": {
+                    "type": "string"
+                  }
+                },
+                "required": ["planId", "title"],
+                "additionalProperties": false,
+                "description": "For used_up: the plan on sale that covers the next most"
+              },
+              "ages": {
+                "type": "object",
+                "properties": {
+                  "personId": {
+                    "description": "Who; null for a visitor with no account",
+                    "type": ["string", "null"]
+                  },
+                  "name": {
+                    "type": ["string", "null"]
+                  },
+                  "self": {
+                    "type": "boolean",
+                    "description": "They are the one asking"
+                  },
+                  "title": {
+                    "type": "string",
+                    "description": "What it is: the class type, plan or pass"
+                  },
+                  "words": {
+                    "type": "string",
+                    "description": "Its ages: \"Ages 6 to 12\", \"16 and over\""
+                  },
+                  "signIn": {
+                    "type": "boolean",
+                    "description": "A visitor must sign in, to be asked their date of birth"
+                  }
+                },
+                "required": ["personId", "name", "self", "title", "words", "signIn"],
+                "additionalProperties": false,
+                "description": "For ages and birth_date_needed: who it is about, and the ages"
+              }
+            },
+            "required": ["result", "reason", "message", "detail", "opensAt", "closesAt"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "result": {
+                "type": "string",
+                "const": "refused"
+              },
+              "reason": {
+                "type": "string",
+                "enum": ["not_booked", "change_off", "dearer"],
+                "description": "not_booked: only a booked class changes. change_off: the business has it turned off. dearer: the other costs more than was paid; cancel this one and buy that."
+              },
+              "message": {
+                "type": "string"
+              },
+              "detail": {
+                "description": "The host's reason for an allowance refusal (no_uses_left, ended, not_covered…)",
+                "type": ["string", "null"]
+              },
+              "opensAt": {
+                "type": ["string", "null"]
+              },
+              "closesAt": {
+                "type": ["string", "null"]
+              },
+              "until": {
+                "description": "For on_hold and limited: until when, if known",
+                "type": ["string", "null"]
+              },
+              "anyway": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": ["person_on_hold", "person_limited"]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "For on_hold and limited: the code to name in anyway.rules to ask again, with a reason; null when the caller may not"
+              },
+              "people": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "reasons": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": ["id", "name", "reasons"],
+                  "additionalProperties": false
+                },
+                "description": "For person_exists and possible_duplicates: who is already on file"
+              },
+              "offer": {
+                "type": "object",
+                "properties": {
+                  "planId": {
+                    "type": "string"
+                  },
+                  "title": {
+                    "type": "string"
+                  }
+                },
+                "required": ["planId", "title"],
+                "additionalProperties": false,
+                "description": "For used_up: the plan on sale that covers the next most"
+              },
+              "ages": {
+                "type": "object",
+                "properties": {
+                  "personId": {
+                    "description": "Who; null for a visitor with no account",
+                    "type": ["string", "null"]
+                  },
+                  "name": {
+                    "type": ["string", "null"]
+                  },
+                  "self": {
+                    "type": "boolean",
+                    "description": "They are the one asking"
+                  },
+                  "title": {
+                    "type": "string",
+                    "description": "What it is: the class type, plan or pass"
+                  },
+                  "words": {
+                    "type": "string",
+                    "description": "Its ages: \"Ages 6 to 12\", \"16 and over\""
+                  },
+                  "signIn": {
+                    "type": "boolean",
+                    "description": "A visitor must sign in, to be asked their date of birth"
+                  }
+                },
+                "required": ["personId", "name", "self", "title", "words", "signIn"],
+                "additionalProperties": false,
+                "description": "For ages and birth_date_needed: who it is about, and the ages"
+              }
+            },
+            "required": ["result", "reason", "message", "detail", "opensAt", "closesAt"],
+            "additionalProperties": false
+          }
+        ]
+      },
+      "invalidates": [],
       "pack": "bookings"
     },
     {
@@ -13628,6 +14627,7 @@
         "me.sessions.list",
         "my.get",
         "my.list",
+        "x.bookings.changeOptions",
         "x.bookings.classGet",
         "x.bookings.family",
         "x.bookings.mine",
@@ -13635,13 +14635,15 @@
         "x.bookings.oneToOneCheck",
         "x.bookings.oneToOneTimes",
         "x.bookings.oneToOnes",
+        "x.bookings.repeatFor",
+        "x.bookings.repeats",
         "x.bookings.timetable"
       ],
       "pack": "bookings"
     },
     {
       "name": "x.bookings.mine",
-      "description": "The signed-in customer's own bookings, soonest class first: each with its state (booked, waiting, cancelled, cancelled late…), for one waiting its place on the waitlist, the membership or pass it spent from, and its class (name, start and end in its own time zone, staff member, room, the stream it is in, whether it still runs), when it was booked and, while cancelling is in time, until when (cancelBy; later a cancel is late). With personId, a child's the business linked to them instead (see family). Only their own and their children's bookings exist here. Read-only. (Extension tool from Bookings 0.1.0.)",
+      "description": "The signed-in customer's own bookings, soonest class first: each with its state (booked, waiting, cancelled, cancelled late…), for one waiting its place on the waitlist, the membership or pass it spent from, and its class (name, start and end in its own time zone, staff member, room, the stream it is in, whether it still runs), when it was booked and, while cancelling is in time, until when (cancelBy; later a cancel is late), and until when it can be changed to another time (changeBy). With personId, a child's the business linked to them instead (see family). Only their own and their children's bookings exist here. Read-only. (Extension tool from Bookings 0.1.0.)",
       "risk": "read",
       "audiences": ["customer"],
       "kind": "query",
@@ -13703,6 +14705,10 @@
                 },
                 "cancelBy": {
                   "description": "While booked: until when a cancel is in time and gives the class back (ISO 8601), as the host says; null once a cancel would be late, or when not booked",
+                  "type": ["string", "null"]
+                },
+                "changeBy": {
+                  "description": "While booked: until when they may change it to another time for free (ISO 8601; see changeOptions); null once it is too late, or where the business has it turned off",
                   "type": ["string", "null"]
                 },
                 "dropInOrderId": {
@@ -13773,6 +14779,7 @@
                 "holderId",
                 "bookedAt",
                 "cancelBy",
+                "changeBy",
                 "dropInOrderId",
                 "classId",
                 "title",
@@ -14024,6 +15031,7 @@
         "me.sessions.list",
         "my.get",
         "my.list",
+        "x.bookings.changeOptions",
         "x.bookings.classGet",
         "x.bookings.family",
         "x.bookings.mine",
@@ -14031,6 +15039,8 @@
         "x.bookings.oneToOneCheck",
         "x.bookings.oneToOneTimes",
         "x.bookings.oneToOnes",
+        "x.bookings.repeatFor",
+        "x.bookings.repeats",
         "x.bookings.timetable"
       ],
       "pack": "bookings"
@@ -14731,6 +15741,1320 @@
           }
         },
         "required": ["currency", "services"],
+        "additionalProperties": false
+      },
+      "invalidates": [],
+      "pack": "bookings"
+    },
+    {
+      "name": "x.bookings.repeatFollow",
+      "description": "Follow a class the business moved: a weekly booking that is asking (its class is no longer at its time) goes on at the new time, keeping its place in the order people set theirs. To say no, stop it (repeatStop). (Extension tool from Bookings 0.1.0.)",
+      "risk": "write",
+      "audiences": ["customer"],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "repeatId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": ["repeatId"],
+        "additionalProperties": {}
+      },
+      "output": {
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "result": {
+                "type": "string",
+                "const": "following"
+              },
+              "repeatId": {
+                "type": "string"
+              },
+              "weekday": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "minute": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": ["result", "repeatId", "weekday", "minute"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "result": {
+                "type": "string",
+                "const": "refused"
+              },
+              "reason": {
+                "type": "string",
+                "enum": [
+                  "not_open",
+                  "closed",
+                  "staff_only",
+                  "no_use",
+                  "already_booked",
+                  "full",
+                  "too_late",
+                  "not_found",
+                  "changed",
+                  "not_running",
+                  "person_exists",
+                  "possible_duplicates",
+                  "waitlist_closed",
+                  "no_drop_in",
+                  "ask_desk",
+                  "try_later",
+                  "used_up",
+                  "overlap",
+                  "in_row",
+                  "most_in_day",
+                  "most_at_once",
+                  "ages",
+                  "birth_date_needed",
+                  "on_hold",
+                  "limited"
+                ],
+                "description": "used_up: their plan's or pass's classes for that week, month or in all are used (see offer). overlap: they are in another class at the same time. in_row: straight before or after another, and two in a row is not allowed. most_in_day, most_at_once: they have as many classes booked as one person may, on that day or in all. ages: the class is for other ages (see ages, and message says how old they are). birth_date_needed: the class has ages and no date of birth is held (see ages): the customer gives it once, staff add it to the person, then try again. on_hold: the person's bookings are on hold (until when, in message). limited: it is outside what this one person can book. Staff may book them anyway when anyway names a code. no_drop_in: the class cannot be paid for online (no drop-in price). ask_desk: the address given cannot be used. try_later: too many places are held for payment just now. waitlist_closed: the class is full and it is too close to the start to wait for a place (nobody is moved in from the waitlist then). not_open: booking has not opened yet (see opensAt). closed: booking has closed. not_running: the class was cancelled or is over. person_exists: someone on file has that email (see people). possible_duplicates: people on file may be this person (see people; book one of them, or ask again with confirmNew). staff_only: this class is booked by the business. no_use: nothing the customer holds can pay for it (see detail). already_booked: they already have a place. full: no places left. too_late: the class has started, so it cannot be cancelled. not_found: no such class or booking of theirs. changed: it changed meanwhile; try again."
+              },
+              "message": {
+                "type": "string"
+              },
+              "detail": {
+                "description": "The host's reason for an allowance refusal (no_uses_left, ended, not_covered…)",
+                "type": ["string", "null"]
+              },
+              "opensAt": {
+                "type": ["string", "null"]
+              },
+              "closesAt": {
+                "type": ["string", "null"]
+              },
+              "until": {
+                "description": "For on_hold and limited: until when, if known",
+                "type": ["string", "null"]
+              },
+              "anyway": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": ["person_on_hold", "person_limited"]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "For on_hold and limited: the code to name in anyway.rules to ask again, with a reason; null when the caller may not"
+              },
+              "people": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "reasons": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": ["id", "name", "reasons"],
+                  "additionalProperties": false
+                },
+                "description": "For person_exists and possible_duplicates: who is already on file"
+              },
+              "offer": {
+                "type": "object",
+                "properties": {
+                  "planId": {
+                    "type": "string"
+                  },
+                  "title": {
+                    "type": "string"
+                  }
+                },
+                "required": ["planId", "title"],
+                "additionalProperties": false,
+                "description": "For used_up: the plan on sale that covers the next most"
+              },
+              "ages": {
+                "type": "object",
+                "properties": {
+                  "personId": {
+                    "description": "Who; null for a visitor with no account",
+                    "type": ["string", "null"]
+                  },
+                  "name": {
+                    "type": ["string", "null"]
+                  },
+                  "self": {
+                    "type": "boolean",
+                    "description": "They are the one asking"
+                  },
+                  "title": {
+                    "type": "string",
+                    "description": "What it is: the class type, plan or pass"
+                  },
+                  "words": {
+                    "type": "string",
+                    "description": "Its ages: \"Ages 6 to 12\", \"16 and over\""
+                  },
+                  "signIn": {
+                    "type": "boolean",
+                    "description": "A visitor must sign in, to be asked their date of birth"
+                  }
+                },
+                "required": ["personId", "name", "self", "title", "words", "signIn"],
+                "additionalProperties": false,
+                "description": "For ages and birth_date_needed: who it is about, and the ages"
+              }
+            },
+            "required": ["result", "reason", "message", "detail", "opensAt", "closesAt"],
+            "additionalProperties": false
+          }
+        ]
+      },
+      "invalidates": [
+        "me.agreements.asked",
+        "me.agreements.due",
+        "me.agreements.get",
+        "me.agreements.list",
+        "me.agreements.pdf",
+        "me.attention",
+        "me.birthDate.get",
+        "me.birthday.get",
+        "me.calendar",
+        "me.calendarFeed.status",
+        "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
+        "me.family",
+        "me.get",
+        "me.may",
+        "me.portal",
+        "me.sessions.list",
+        "my.get",
+        "my.list",
+        "x.bookings.changeOptions",
+        "x.bookings.classGet",
+        "x.bookings.family",
+        "x.bookings.mine",
+        "x.bookings.myOneToOnes",
+        "x.bookings.oneToOneCheck",
+        "x.bookings.oneToOneTimes",
+        "x.bookings.oneToOnes",
+        "x.bookings.repeatFor",
+        "x.bookings.repeats",
+        "x.bookings.timetable"
+      ],
+      "pack": "bookings"
+    },
+    {
+      "name": "x.bookings.repeatFor",
+      "description": "What the signed-in customer (or a child, forPersonId) can do with a class beyond booking it once: whether they may have it booked every week at its day and time, the weekly booking they have there already, and the coming dates open for them to book now in one go. Read-only. (Extension tool from Bookings 0.1.0.)",
+      "risk": "read",
+      "audiences": ["customer"],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "classId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "forPersonId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "A child of theirs to book for instead (a dependant the business linked to them; see family). The child's own membership or pass pays, never the parent's."
+          }
+        },
+        "required": ["classId"],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "weekday": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "1 Monday to 7 Sunday"
+          },
+          "minute": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Minutes after midnight, by the class's own clock"
+          },
+          "may": {
+            "type": "boolean"
+          },
+          "repeatId": {
+            "type": ["string", "null"]
+          },
+          "held": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "How many of its dates are booked or waited for already"
+          },
+          "dates": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "classId": {
+                  "type": "string"
+                },
+                "startsAt": {
+                  "type": "string"
+                }
+              },
+              "required": ["classId", "startsAt"],
+              "additionalProperties": false
+            },
+            "description": "The dates of the same class open to book now, first first"
+          }
+        },
+        "required": ["weekday", "minute", "may", "repeatId", "held", "dates"],
+        "additionalProperties": false
+      },
+      "invalidates": [],
+      "pack": "bookings"
+    },
+    {
+      "name": "x.bookings.repeatSet",
+      "description": "Book a class every week for the signed-in customer (or a child, forPersonId): the class named, the same class on the coming weeks whose booking is open to them now, and from then on each week as booking opens for them, before anyone else, in the order people set theirs. Each is booked by the same rules as pressing Book and paid from what they hold; one that cannot be is told with the reason and the next week is tried again. Refused, with nothing set, when this class cannot be booked for a reason that will not pass by next week. (Extension tool from Bookings 0.1.0.)",
+      "risk": "write",
+      "audiences": ["customer"],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "classId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "forPersonId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "A child of theirs to book for instead (a dependant the business linked to them; see family). The child's own membership or pass pays, never the parent's."
+          },
+          "waitlist": {
+            "default": true,
+            "description": "Join the waitlist in a week it is full",
+            "type": "boolean"
+          },
+          "until": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "description": "The last day; left out, until they stop it"
+          }
+        },
+        "required": ["classId"],
+        "additionalProperties": {}
+      },
+      "output": {
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "result": {
+                "type": "string",
+                "const": "set"
+              },
+              "repeatId": {
+                "type": "string"
+              },
+              "weekday": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "minute": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "dates": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "classId": {
+                      "type": "string"
+                    },
+                    "startsAt": {
+                      "type": ["string", "null"]
+                    },
+                    "result": {
+                      "type": "string",
+                      "enum": ["booked", "waiting", "refused"]
+                    },
+                    "message": {
+                      "description": "Why it was refused, in words",
+                      "type": ["string", "null"]
+                    }
+                  },
+                  "required": ["classId", "startsAt", "result", "message"],
+                  "additionalProperties": false
+                },
+                "description": "What came of each date open now, this class first"
+              }
+            },
+            "required": ["result", "repeatId", "weekday", "minute", "dates"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "result": {
+                "type": "string",
+                "const": "refused"
+              },
+              "reason": {
+                "type": "string",
+                "enum": [
+                  "not_open",
+                  "closed",
+                  "staff_only",
+                  "no_use",
+                  "already_booked",
+                  "full",
+                  "too_late",
+                  "not_found",
+                  "changed",
+                  "not_running",
+                  "person_exists",
+                  "possible_duplicates",
+                  "waitlist_closed",
+                  "no_drop_in",
+                  "ask_desk",
+                  "try_later",
+                  "used_up",
+                  "overlap",
+                  "in_row",
+                  "most_in_day",
+                  "most_at_once",
+                  "ages",
+                  "birth_date_needed",
+                  "on_hold",
+                  "limited"
+                ],
+                "description": "used_up: their plan's or pass's classes for that week, month or in all are used (see offer). overlap: they are in another class at the same time. in_row: straight before or after another, and two in a row is not allowed. most_in_day, most_at_once: they have as many classes booked as one person may, on that day or in all. ages: the class is for other ages (see ages, and message says how old they are). birth_date_needed: the class has ages and no date of birth is held (see ages): the customer gives it once, staff add it to the person, then try again. on_hold: the person's bookings are on hold (until when, in message). limited: it is outside what this one person can book. Staff may book them anyway when anyway names a code. no_drop_in: the class cannot be paid for online (no drop-in price). ask_desk: the address given cannot be used. try_later: too many places are held for payment just now. waitlist_closed: the class is full and it is too close to the start to wait for a place (nobody is moved in from the waitlist then). not_open: booking has not opened yet (see opensAt). closed: booking has closed. not_running: the class was cancelled or is over. person_exists: someone on file has that email (see people). possible_duplicates: people on file may be this person (see people; book one of them, or ask again with confirmNew). staff_only: this class is booked by the business. no_use: nothing the customer holds can pay for it (see detail). already_booked: they already have a place. full: no places left. too_late: the class has started, so it cannot be cancelled. not_found: no such class or booking of theirs. changed: it changed meanwhile; try again."
+              },
+              "message": {
+                "type": "string"
+              },
+              "detail": {
+                "description": "The host's reason for an allowance refusal (no_uses_left, ended, not_covered…)",
+                "type": ["string", "null"]
+              },
+              "opensAt": {
+                "type": ["string", "null"]
+              },
+              "closesAt": {
+                "type": ["string", "null"]
+              },
+              "until": {
+                "description": "For on_hold and limited: until when, if known",
+                "type": ["string", "null"]
+              },
+              "anyway": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": ["person_on_hold", "person_limited"]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "For on_hold and limited: the code to name in anyway.rules to ask again, with a reason; null when the caller may not"
+              },
+              "people": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "reasons": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": ["id", "name", "reasons"],
+                  "additionalProperties": false
+                },
+                "description": "For person_exists and possible_duplicates: who is already on file"
+              },
+              "offer": {
+                "type": "object",
+                "properties": {
+                  "planId": {
+                    "type": "string"
+                  },
+                  "title": {
+                    "type": "string"
+                  }
+                },
+                "required": ["planId", "title"],
+                "additionalProperties": false,
+                "description": "For used_up: the plan on sale that covers the next most"
+              },
+              "ages": {
+                "type": "object",
+                "properties": {
+                  "personId": {
+                    "description": "Who; null for a visitor with no account",
+                    "type": ["string", "null"]
+                  },
+                  "name": {
+                    "type": ["string", "null"]
+                  },
+                  "self": {
+                    "type": "boolean",
+                    "description": "They are the one asking"
+                  },
+                  "title": {
+                    "type": "string",
+                    "description": "What it is: the class type, plan or pass"
+                  },
+                  "words": {
+                    "type": "string",
+                    "description": "Its ages: \"Ages 6 to 12\", \"16 and over\""
+                  },
+                  "signIn": {
+                    "type": "boolean",
+                    "description": "A visitor must sign in, to be asked their date of birth"
+                  }
+                },
+                "required": ["personId", "name", "self", "title", "words", "signIn"],
+                "additionalProperties": false,
+                "description": "For ages and birth_date_needed: who it is about, and the ages"
+              }
+            },
+            "required": ["result", "reason", "message", "detail", "opensAt", "closesAt"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "result": {
+                "type": "string",
+                "const": "refused"
+              },
+              "reason": {
+                "type": "string",
+                "enum": ["repeats_off", "not_on_plan"]
+              },
+              "message": {
+                "type": "string"
+              },
+              "detail": {
+                "description": "The host's reason for an allowance refusal (no_uses_left, ended, not_covered…)",
+                "type": ["string", "null"]
+              },
+              "opensAt": {
+                "type": ["string", "null"]
+              },
+              "closesAt": {
+                "type": ["string", "null"]
+              },
+              "until": {
+                "description": "For on_hold and limited: until when, if known",
+                "type": ["string", "null"]
+              },
+              "anyway": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": ["person_on_hold", "person_limited"]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "For on_hold and limited: the code to name in anyway.rules to ask again, with a reason; null when the caller may not"
+              },
+              "people": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "reasons": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": ["id", "name", "reasons"],
+                  "additionalProperties": false
+                },
+                "description": "For person_exists and possible_duplicates: who is already on file"
+              },
+              "offer": {
+                "type": "object",
+                "properties": {
+                  "planId": {
+                    "type": "string"
+                  },
+                  "title": {
+                    "type": "string"
+                  }
+                },
+                "required": ["planId", "title"],
+                "additionalProperties": false,
+                "description": "For used_up: the plan on sale that covers the next most"
+              },
+              "ages": {
+                "type": "object",
+                "properties": {
+                  "personId": {
+                    "description": "Who; null for a visitor with no account",
+                    "type": ["string", "null"]
+                  },
+                  "name": {
+                    "type": ["string", "null"]
+                  },
+                  "self": {
+                    "type": "boolean",
+                    "description": "They are the one asking"
+                  },
+                  "title": {
+                    "type": "string",
+                    "description": "What it is: the class type, plan or pass"
+                  },
+                  "words": {
+                    "type": "string",
+                    "description": "Its ages: \"Ages 6 to 12\", \"16 and over\""
+                  },
+                  "signIn": {
+                    "type": "boolean",
+                    "description": "A visitor must sign in, to be asked their date of birth"
+                  }
+                },
+                "required": ["personId", "name", "self", "title", "words", "signIn"],
+                "additionalProperties": false,
+                "description": "For ages and birth_date_needed: who it is about, and the ages"
+              }
+            },
+            "required": ["result", "reason", "message", "detail", "opensAt", "closesAt"],
+            "additionalProperties": false
+          }
+        ]
+      },
+      "invalidates": [
+        "me.agreements.asked",
+        "me.agreements.due",
+        "me.agreements.get",
+        "me.agreements.list",
+        "me.agreements.pdf",
+        "me.attention",
+        "me.birthDate.get",
+        "me.birthday.get",
+        "me.calendar",
+        "me.calendarFeed.status",
+        "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
+        "me.family",
+        "me.get",
+        "me.may",
+        "me.portal",
+        "me.sessions.list",
+        "my.get",
+        "my.list",
+        "x.bookings.changeOptions",
+        "x.bookings.classGet",
+        "x.bookings.family",
+        "x.bookings.mine",
+        "x.bookings.myOneToOnes",
+        "x.bookings.oneToOneCheck",
+        "x.bookings.oneToOneTimes",
+        "x.bookings.oneToOnes",
+        "x.bookings.repeatFor",
+        "x.bookings.repeats",
+        "x.bookings.timetable"
+      ],
+      "pack": "bookings"
+    },
+    {
+      "name": "x.bookings.repeatSkip",
+      "description": "Leave one week out of a weekly booking of the signed-in customer's (or a child's): its place is given back if it is booked already, and it is not booked again. Refused once giving the place back would be a late cancel. With skip false the week is put back, and booked now if its booking is open. (Extension tool from Bookings 0.1.0.)",
+      "risk": "write",
+      "audiences": ["customer"],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "repeatId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "date": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "description": "The class's local day (from repeats)"
+          },
+          "skip": {
+            "default": true,
+            "type": "boolean"
+          }
+        },
+        "required": ["repeatId", "date"],
+        "additionalProperties": {}
+      },
+      "output": {
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "result": {
+                "type": "string",
+                "enum": ["skipped", "put_back"]
+              },
+              "booked": {
+                "type": "boolean",
+                "description": "Put back: it is booked, or on the waitlist, now"
+              },
+              "message": {
+                "description": "Put back but not booked: why",
+                "type": ["string", "null"]
+              }
+            },
+            "required": ["result", "booked", "message"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "result": {
+                "type": "string",
+                "const": "refused"
+              },
+              "reason": {
+                "type": "string",
+                "enum": [
+                  "not_open",
+                  "closed",
+                  "staff_only",
+                  "no_use",
+                  "already_booked",
+                  "full",
+                  "too_late",
+                  "not_found",
+                  "changed",
+                  "not_running",
+                  "person_exists",
+                  "possible_duplicates",
+                  "waitlist_closed",
+                  "no_drop_in",
+                  "ask_desk",
+                  "try_later",
+                  "used_up",
+                  "overlap",
+                  "in_row",
+                  "most_in_day",
+                  "most_at_once",
+                  "ages",
+                  "birth_date_needed",
+                  "on_hold",
+                  "limited"
+                ],
+                "description": "used_up: their plan's or pass's classes for that week, month or in all are used (see offer). overlap: they are in another class at the same time. in_row: straight before or after another, and two in a row is not allowed. most_in_day, most_at_once: they have as many classes booked as one person may, on that day or in all. ages: the class is for other ages (see ages, and message says how old they are). birth_date_needed: the class has ages and no date of birth is held (see ages): the customer gives it once, staff add it to the person, then try again. on_hold: the person's bookings are on hold (until when, in message). limited: it is outside what this one person can book. Staff may book them anyway when anyway names a code. no_drop_in: the class cannot be paid for online (no drop-in price). ask_desk: the address given cannot be used. try_later: too many places are held for payment just now. waitlist_closed: the class is full and it is too close to the start to wait for a place (nobody is moved in from the waitlist then). not_open: booking has not opened yet (see opensAt). closed: booking has closed. not_running: the class was cancelled or is over. person_exists: someone on file has that email (see people). possible_duplicates: people on file may be this person (see people; book one of them, or ask again with confirmNew). staff_only: this class is booked by the business. no_use: nothing the customer holds can pay for it (see detail). already_booked: they already have a place. full: no places left. too_late: the class has started, so it cannot be cancelled. not_found: no such class or booking of theirs. changed: it changed meanwhile; try again."
+              },
+              "message": {
+                "type": "string"
+              },
+              "detail": {
+                "description": "The host's reason for an allowance refusal (no_uses_left, ended, not_covered…)",
+                "type": ["string", "null"]
+              },
+              "opensAt": {
+                "type": ["string", "null"]
+              },
+              "closesAt": {
+                "type": ["string", "null"]
+              },
+              "until": {
+                "description": "For on_hold and limited: until when, if known",
+                "type": ["string", "null"]
+              },
+              "anyway": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": ["person_on_hold", "person_limited"]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "For on_hold and limited: the code to name in anyway.rules to ask again, with a reason; null when the caller may not"
+              },
+              "people": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "reasons": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": ["id", "name", "reasons"],
+                  "additionalProperties": false
+                },
+                "description": "For person_exists and possible_duplicates: who is already on file"
+              },
+              "offer": {
+                "type": "object",
+                "properties": {
+                  "planId": {
+                    "type": "string"
+                  },
+                  "title": {
+                    "type": "string"
+                  }
+                },
+                "required": ["planId", "title"],
+                "additionalProperties": false,
+                "description": "For used_up: the plan on sale that covers the next most"
+              },
+              "ages": {
+                "type": "object",
+                "properties": {
+                  "personId": {
+                    "description": "Who; null for a visitor with no account",
+                    "type": ["string", "null"]
+                  },
+                  "name": {
+                    "type": ["string", "null"]
+                  },
+                  "self": {
+                    "type": "boolean",
+                    "description": "They are the one asking"
+                  },
+                  "title": {
+                    "type": "string",
+                    "description": "What it is: the class type, plan or pass"
+                  },
+                  "words": {
+                    "type": "string",
+                    "description": "Its ages: \"Ages 6 to 12\", \"16 and over\""
+                  },
+                  "signIn": {
+                    "type": "boolean",
+                    "description": "A visitor must sign in, to be asked their date of birth"
+                  }
+                },
+                "required": ["personId", "name", "self", "title", "words", "signIn"],
+                "additionalProperties": false,
+                "description": "For ages and birth_date_needed: who it is about, and the ages"
+              }
+            },
+            "required": ["result", "reason", "message", "detail", "opensAt", "closesAt"],
+            "additionalProperties": false
+          }
+        ]
+      },
+      "invalidates": [
+        "me.agreements.asked",
+        "me.agreements.due",
+        "me.agreements.get",
+        "me.agreements.list",
+        "me.agreements.pdf",
+        "me.attention",
+        "me.birthDate.get",
+        "me.birthday.get",
+        "me.calendar",
+        "me.calendarFeed.status",
+        "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
+        "me.family",
+        "me.get",
+        "me.may",
+        "me.portal",
+        "me.sessions.list",
+        "my.get",
+        "my.list",
+        "x.bookings.changeOptions",
+        "x.bookings.classGet",
+        "x.bookings.family",
+        "x.bookings.mine",
+        "x.bookings.myOneToOnes",
+        "x.bookings.oneToOneCheck",
+        "x.bookings.oneToOneTimes",
+        "x.bookings.oneToOnes",
+        "x.bookings.repeatFor",
+        "x.bookings.repeats",
+        "x.bookings.timetable"
+      ],
+      "pack": "bookings"
+    },
+    {
+      "name": "x.bookings.repeatStop",
+      "description": "Stop a weekly booking of the signed-in customer's (or a child's). Those already booked stay booked with keep true; with keep false each is cancelled while that is free, and one whose cancel would be late stays booked (kept says how many). (Extension tool from Bookings 0.1.0.)",
+      "risk": "write",
+      "audiences": ["customer"],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "repeatId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "keep": {
+            "type": "boolean"
+          }
+        },
+        "required": ["repeatId", "keep"],
+        "additionalProperties": {}
+      },
+      "output": {
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "result": {
+                "type": "string",
+                "const": "stopped"
+              },
+              "cancelled": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991,
+                "description": "How many already booked were cancelled, in time"
+              },
+              "kept": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991,
+                "description": "How many already booked stay booked"
+              }
+            },
+            "required": ["result", "cancelled", "kept"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "result": {
+                "type": "string",
+                "const": "refused"
+              },
+              "reason": {
+                "type": "string",
+                "enum": [
+                  "not_open",
+                  "closed",
+                  "staff_only",
+                  "no_use",
+                  "already_booked",
+                  "full",
+                  "too_late",
+                  "not_found",
+                  "changed",
+                  "not_running",
+                  "person_exists",
+                  "possible_duplicates",
+                  "waitlist_closed",
+                  "no_drop_in",
+                  "ask_desk",
+                  "try_later",
+                  "used_up",
+                  "overlap",
+                  "in_row",
+                  "most_in_day",
+                  "most_at_once",
+                  "ages",
+                  "birth_date_needed",
+                  "on_hold",
+                  "limited"
+                ],
+                "description": "used_up: their plan's or pass's classes for that week, month or in all are used (see offer). overlap: they are in another class at the same time. in_row: straight before or after another, and two in a row is not allowed. most_in_day, most_at_once: they have as many classes booked as one person may, on that day or in all. ages: the class is for other ages (see ages, and message says how old they are). birth_date_needed: the class has ages and no date of birth is held (see ages): the customer gives it once, staff add it to the person, then try again. on_hold: the person's bookings are on hold (until when, in message). limited: it is outside what this one person can book. Staff may book them anyway when anyway names a code. no_drop_in: the class cannot be paid for online (no drop-in price). ask_desk: the address given cannot be used. try_later: too many places are held for payment just now. waitlist_closed: the class is full and it is too close to the start to wait for a place (nobody is moved in from the waitlist then). not_open: booking has not opened yet (see opensAt). closed: booking has closed. not_running: the class was cancelled or is over. person_exists: someone on file has that email (see people). possible_duplicates: people on file may be this person (see people; book one of them, or ask again with confirmNew). staff_only: this class is booked by the business. no_use: nothing the customer holds can pay for it (see detail). already_booked: they already have a place. full: no places left. too_late: the class has started, so it cannot be cancelled. not_found: no such class or booking of theirs. changed: it changed meanwhile; try again."
+              },
+              "message": {
+                "type": "string"
+              },
+              "detail": {
+                "description": "The host's reason for an allowance refusal (no_uses_left, ended, not_covered…)",
+                "type": ["string", "null"]
+              },
+              "opensAt": {
+                "type": ["string", "null"]
+              },
+              "closesAt": {
+                "type": ["string", "null"]
+              },
+              "until": {
+                "description": "For on_hold and limited: until when, if known",
+                "type": ["string", "null"]
+              },
+              "anyway": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": ["person_on_hold", "person_limited"]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "For on_hold and limited: the code to name in anyway.rules to ask again, with a reason; null when the caller may not"
+              },
+              "people": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "reasons": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": ["id", "name", "reasons"],
+                  "additionalProperties": false
+                },
+                "description": "For person_exists and possible_duplicates: who is already on file"
+              },
+              "offer": {
+                "type": "object",
+                "properties": {
+                  "planId": {
+                    "type": "string"
+                  },
+                  "title": {
+                    "type": "string"
+                  }
+                },
+                "required": ["planId", "title"],
+                "additionalProperties": false,
+                "description": "For used_up: the plan on sale that covers the next most"
+              },
+              "ages": {
+                "type": "object",
+                "properties": {
+                  "personId": {
+                    "description": "Who; null for a visitor with no account",
+                    "type": ["string", "null"]
+                  },
+                  "name": {
+                    "type": ["string", "null"]
+                  },
+                  "self": {
+                    "type": "boolean",
+                    "description": "They are the one asking"
+                  },
+                  "title": {
+                    "type": "string",
+                    "description": "What it is: the class type, plan or pass"
+                  },
+                  "words": {
+                    "type": "string",
+                    "description": "Its ages: \"Ages 6 to 12\", \"16 and over\""
+                  },
+                  "signIn": {
+                    "type": "boolean",
+                    "description": "A visitor must sign in, to be asked their date of birth"
+                  }
+                },
+                "required": ["personId", "name", "self", "title", "words", "signIn"],
+                "additionalProperties": false,
+                "description": "For ages and birth_date_needed: who it is about, and the ages"
+              }
+            },
+            "required": ["result", "reason", "message", "detail", "opensAt", "closesAt"],
+            "additionalProperties": false
+          }
+        ]
+      },
+      "invalidates": [
+        "me.agreements.asked",
+        "me.agreements.due",
+        "me.agreements.get",
+        "me.agreements.list",
+        "me.agreements.pdf",
+        "me.attention",
+        "me.birthDate.get",
+        "me.birthday.get",
+        "me.calendar",
+        "me.calendarFeed.status",
+        "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
+        "me.family",
+        "me.get",
+        "me.may",
+        "me.portal",
+        "me.sessions.list",
+        "my.get",
+        "my.list",
+        "x.bookings.changeOptions",
+        "x.bookings.classGet",
+        "x.bookings.family",
+        "x.bookings.mine",
+        "x.bookings.myOneToOnes",
+        "x.bookings.oneToOneCheck",
+        "x.bookings.oneToOneTimes",
+        "x.bookings.oneToOnes",
+        "x.bookings.repeatFor",
+        "x.bookings.repeats",
+        "x.bookings.timetable"
+      ],
+      "pack": "bookings"
+    },
+    {
+      "name": "x.bookings.repeats",
+      "description": "The classes booked every week for the signed-in customer and the children they act for (or one of them, with personId): each with its day and time, whether it is on or waits for an answer because the class moved, and its next weeks, booked, waited for, skipped, or booking itself on the day booking opens for them. Read-only. (Extension tool from Bookings 0.1.0.)",
+      "risk": "read",
+      "audiences": ["customer"],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "personId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "One person only: themselves, or a child (see family)"
+          }
+        },
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "repeats": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "weekday": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991,
+                  "description": "1 Monday to 7 Sunday"
+                },
+                "minute": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991,
+                  "description": "Minutes after midnight, by the class's own clock"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "personId": {
+                  "type": ["string", "null"]
+                },
+                "state": {
+                  "type": "string",
+                  "enum": ["active", "asking"],
+                  "description": "asking: the class is no longer at this time, and nothing is booked until answered"
+                },
+                "classType": {
+                  "type": ["string", "null"]
+                },
+                "title": {
+                  "description": "The class type's name",
+                  "type": ["string", "null"]
+                },
+                "timeZone": {
+                  "type": ["string", "null"]
+                },
+                "until": {
+                  "type": ["string", "null"]
+                },
+                "waitlist": {
+                  "type": "boolean",
+                  "description": "Joins the waitlist of a full class"
+                },
+                "newTime": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "weekday": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991,
+                          "description": "1 Monday to 7 Sunday"
+                        },
+                        "minute": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991,
+                          "description": "Minutes after midnight, by the class's own clock"
+                        }
+                      },
+                      "required": ["weekday", "minute"],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "While asking: the time the class seems to have moved to; null when it is over"
+                },
+                "notBooked": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "classId": {
+                          "type": ["string", "null"]
+                        },
+                        "reason": {
+                          "type": "string"
+                        },
+                        "at": {
+                          "type": ["string", "null"]
+                        }
+                      },
+                      "required": ["classId", "reason", "at"],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Why the last one was not booked; null when it was"
+                },
+                "held": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991,
+                  "description": "How many still to come are booked or waited for already"
+                },
+                "weeks": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "date": {
+                        "type": "string",
+                        "description": "The class's local day"
+                      },
+                      "classId": {
+                        "type": "string"
+                      },
+                      "startsAt": {
+                        "type": "string"
+                      },
+                      "endsAt": {
+                        "type": ["string", "null"]
+                      },
+                      "staffMember": {
+                        "type": ["string", "null"]
+                      },
+                      "room": {
+                        "type": ["string", "null"]
+                      },
+                      "bookingId": {
+                        "type": ["string", "null"]
+                      },
+                      "state": {
+                        "type": "string",
+                        "enum": ["booked", "waiting", "skipped", "opens", "not_booked"],
+                        "description": "opens: it books itself when booking opens for them (opensAt). not_booked: it could not be booked, or they cancelled it."
+                      },
+                      "opensAt": {
+                        "type": ["string", "null"]
+                      }
+                    },
+                    "required": [
+                      "date",
+                      "classId",
+                      "startsAt",
+                      "endsAt",
+                      "staffMember",
+                      "room",
+                      "bookingId",
+                      "state",
+                      "opensAt"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "weekday",
+                "minute",
+                "id",
+                "personId",
+                "state",
+                "classType",
+                "title",
+                "timeZone",
+                "until",
+                "waitlist",
+                "newTime",
+                "notBooked",
+                "held",
+                "weeks"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": ["repeats"],
         "additionalProperties": false
       },
       "invalidates": [],

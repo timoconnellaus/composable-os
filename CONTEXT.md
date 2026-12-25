@@ -2642,6 +2642,14 @@ Waitlist places count. Staff read the rule and may **book anyway**, with a reaso
 both (stage 153, ADR 2131).
 _Avoid_: quota, cap; allowance (what a membership pays for)
 
+**Weekly booking** (Bookings)
+Someone's class at one day and time every week ("Every Tuesday at 5:30 pm"). The host books each
+week a little before booking opens for them, in the order the weekly bookings were set, by the rules
+their own booking would meet; a week it can't book is told to them with the reason. They skip a
+week, or stop it (stage 166, ADR 2260). A **change** is one booking swapped for another time of the
+same class in one step, while a cancel is still free (ADR 2262).
+_Avoid_: standing booking, subscription, recurring booking; series (the business's weekly class)
+
 **Waitlist** (Bookings)
 The bookings of a full class that are `waiting`: they hold no place and spend nothing. A member
 joins only while every place is held or taken and before the class type's **cut-off** ("waitlist

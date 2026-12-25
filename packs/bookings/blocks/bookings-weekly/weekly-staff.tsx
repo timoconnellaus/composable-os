@@ -108,8 +108,7 @@ function Weekly({
       {asked ? (
         <StopQuestion
           weekday={asked.weekday}
-          // On a class's page the host does not count them: the question is asked all the same.
-          held={asked.held ?? 1}
+          held={asked.held}
           busy={stop.isPending}
           onStop={(keep) => void stopIt(asked, keep)}
           onClose={() => setAsked(null)}

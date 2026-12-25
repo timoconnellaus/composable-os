@@ -2228,6 +2228,11 @@ An object's `limits` ([ADR 2131](adr/2131-limits-on-how-much-one-person-books.md
 `records/limits.ts`) refuse a customer's record past the most at once, the most in a day, two at the
 same time or two in a row, counted in the write's own batch (`core_limit_guard`); staff are not
 bound. `capacity.entry` answers both for a screen, `capacity.clashes` who a moved class puts in two.
+An object's `repeats` ([ADR 2260](adr/2260-a-class-every-week-is-a-record-the-host-books-from.md),
+`repeats/`, `operations/repeats.ts`) is a place taken at one weekday and local time every week: the
+minute cron (`runRepeatsDue`) makes each week's claimant as booking opens for its person, in the
+order the repeats were set, judged as their own write. A move may name a boolean setting that turns
+it off for customers (`customerIf`, [ADR 2262](adr/2262-a-customer-changes-a-booking-to-another-time.md)).
 `states.create.in` lists states a record may be created in, with who may (a booking created
 `waiting` by a member, `pending` only by the host), not judged as moves from `initial`.
 

@@ -463,6 +463,9 @@
         "x.bookings.move",
         "x.bookings.moveAppointment",
         "x.bookings.oneToOnePaid",
+        "x.bookings.repeatSetFor",
+        "x.bookings.repeatStopFor",
+        "x.bookings.repeatsFor",
         "x.bookings.returnUse",
         "x.bookings.staffMemberDay"
       ]

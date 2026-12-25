@@ -2974,7 +2974,7 @@ export default defineExtension({
       block: "bookings-weekly",
       export: "ClassWeekly",
       width: "narrow",
-      opens: ["repeatsFor", "repeatSetFor"],
+      opens: ["repeatsFor", "repeatSetFor", "repeatStopFor"],
       record: { object: "bookings.class", as: "classId", tab: "bookings" },
     },
     personWeekly: {
@@ -2982,7 +2982,7 @@ export default defineExtension({
       block: "bookings-weekly",
       export: "PersonWeekly",
       width: "narrow",
-      opens: ["repeatsFor"],
+      opens: ["repeatsFor", "repeatStopFor"],
       record: { object: "person", as: "personId", tab: "overview" },
     },
     // Today's classes on Today (stage 96 step 7): still to run and done, from the day view. Placed

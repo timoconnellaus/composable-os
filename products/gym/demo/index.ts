@@ -8,7 +8,7 @@ import {
   random,
 } from "@composable-os/demo-data";
 import { agedSteps } from "./ages.ts";
-import { attendanceSteps, waitlistSteps } from "./attendance.ts";
+import { attendanceSteps, waitlistSteps, weeklySteps } from "./attendance.ts";
 import {
   appointmentSteps,
   duplicateSteps,
@@ -36,6 +36,7 @@ function steps(o: DemoOptions): DemoStep[] {
     ...memberSteps(o, r, people),
     ...attendanceSteps(r, people, classes),
     ...waitlistSteps(people, classes),
+    ...weeklySteps(people, classes),
     ...holdSteps(o, people),
     ...agedSteps(o),
     ...trainingSteps(o, r, people),
@@ -74,6 +75,8 @@ export const gym: DemoDataset = {
       { field: "state", from: ["booked"], to: "cancel" },
       { field: "state", from: ["waiting"], to: "left" },
     ],
+    // Stopped first, so that nothing more is booked while the demo is cleared.
+    "bookings.repeat": [{ field: "state", from: ["active", "asking"], to: "ended" }],
     "bookings.appointment": [{ field: "state", from: ["booked"], to: "cancel" }],
     "memberships.pass": [
       {
