@@ -1614,6 +1614,26 @@ price, and `open` or `closed` (a person closes one; the last open one never). Ne
 public reads a public open location's name, short name, address and zone (ADR 0916).
 _Avoid_: site (a site is a client app), branch (except in trades), the location hint
 
+### Opening hours
+
+(stage 145, ADR 2050)
+
+When a location is open: the weekly times people may be there. **Staffed hours** are the weekly
+times someone is on. Both are kept for each location and answered by the host
+(`openingHours.now`), with when each next changes. Not set says nothing; an empty list is never.
+_Avoid_: open hours (when one member of staff takes appointments), usual hours (Rostering's word),
+business hours
+
+### Special day
+
+(stage 145, ADRs 2050 and 2053)
+
+A date on which a location's opening hours or staffed hours differ: other hours, closed, or the
+usual ones. The next 12 months' public holidays are listed as special days on the usual hours. One
+that stops the day's classes is the same thing as a **closure** on the timetable: making either
+shows in both.
+_Avoid_: exception (a person's day in Rostering), holiday (say public holiday)
+
 ### Area
 
 (stage 99, planned)

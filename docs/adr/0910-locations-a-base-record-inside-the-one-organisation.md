@@ -57,3 +57,9 @@ see). Every write is audited as a change of `location`.
 - A pack-role account (a coach, the door) does not reach `location.list` yet: what a limited account
   reads of locations is the staff-limit step's (step 5).
 - With one location nothing changes for a single-site business: no screen shows a location yet.
+
+## Note (2026-12-25, stage 145, ADR 2050): opening hours
+
+Each location now has opening hours, staffed hours and special days, in tables of their own keyed
+by the location (`core_location_hours`, `core_special_day`). `location.update` does not change them;
+`openingHours.*` does.

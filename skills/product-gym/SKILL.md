@@ -188,6 +188,14 @@ types), Online (courses), Events (ticket types), Shop (delivery), Team (duties, 
 a gym sets Rostering on Settings, under Team. Rostering's Hours screen (usual hours, ADR 1389) is left
 out too: a gym fills shifts on the Roster.
 
+**Opening hours** (stage 145, ADRs 2050 to 2053) is Settings → Opening hours, a core page: when
+members can be here, when someone is on, each room (same as the gym, only when staffed, its own
+hours) and special days, with the state's public holidays listed on the usual hours. It starts
+empty, and an empty one says and refuses nothing. A special day that cancels classes is the
+timetable's closure, so each shows in the other. The member app's Account opens the same hours
+(`memberTabs({ hours: createOpeningHoursHooks(react, api) })`), and a website reads
+`openingHours.now` without signing in. The demo gym is open 24 hours, staffed twice a weekday.
+
 ## Theme
 
 The members' app is light or dark as the gym picks, in Settings, General: "The member app is [dark]"

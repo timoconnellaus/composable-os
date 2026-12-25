@@ -29,6 +29,7 @@ const bookings = createBookingsHooks(
       return {
         date: input.date,
         closed,
+        special: null,
         classes: monday.classes.map((klass) => ({
           ...klass,
           id: days ? `${klass.id}_${days}` : klass.id,

@@ -5429,6 +5429,47 @@ export interface CoreLocationTable {
   updated_by: string | null;
 }
 
+/** How a special day's hours stand (migration 2250, ADR 2050). */
+export type DayAs = "usual" | "hours" | "closed";
+
+/**
+ * `core_location_hours` (migration 2250, ADR 2050): when a location is open and when someone is
+ * on, each a JSON list of `{days, from, to}` or null (not set).
+ */
+export interface CoreLocationHoursTable {
+  location_id: string;
+  open: string | null;
+  staffed: string | null;
+  region: string | null;
+  updated_at: Timestamp;
+  updated_by: string | null;
+}
+
+/** `core_special_day` (migration 2250, ADR 2050): one date that differs at a location. */
+export interface CoreSpecialDayTable {
+  id: string;
+  location_id: string;
+  day: string;
+  name: string;
+  open_as: DayAs;
+  open_hours: string | null;
+  staffed_as: DayAs;
+  staffed_hours: string | null;
+  things: Generated<string>;
+  closures: Generated<string>;
+  updated_at: Timestamp;
+  updated_by: string | null;
+}
+
+/** `core_own_hours` (migration 2250, ADR 2050): the weekly hours of a record that keeps its own. */
+export interface CoreOwnHoursTable {
+  object_type: string;
+  record_id: string;
+  hours: string;
+  updated_at: Timestamp;
+  updated_by: string | null;
+}
+
 /** `rec_location` (migration 1390): every location, with `listed` for the public (ADR 0916). */
 export type RecLocationView = CoreLocationTable & { listed: "yes" | "no" };
 
@@ -5946,6 +5987,9 @@ export interface CoreDatabase {
   core_content_generation: CoreContentGenerationTable;
   core_media: CoreMediaTable;
   core_location: CoreLocationTable;
+  core_location_hours: CoreLocationHoursTable;
+  core_own_hours: CoreOwnHoursTable;
+  core_special_day: CoreSpecialDayTable;
   core_published_media: CorePublishedMediaTable;
   core_media_caption: CoreMediaCaptionTable;
   core_import_key: CoreImportKeyTable;

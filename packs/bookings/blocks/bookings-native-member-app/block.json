@@ -10,7 +10,8 @@
     "bookings-native-timetable",
     "native-account",
     "native-app",
-    "native-base"
+    "native-base",
+    "native-opening-hours"
   ],
   "packages": {
     "@composable-os/pack-bookings": "*",

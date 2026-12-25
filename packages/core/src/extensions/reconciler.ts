@@ -228,6 +228,7 @@ export function planFromState(
       ...(object.billable ? { billable: object.billable } : {}),
       ...(object.quoted ? { quoted: object.quoted } : {}),
       ...(object.occupies ? { occupies: object.occupies } : {}),
+      ...(object.keepsHours ? { keepsHours: object.keepsHours } : {}),
       ...(object.located ? { located: object.located } : {}),
       ...(object.agree?.length ? { agree: object.agree } : {}),
       ...(object.calendarEntry ? { calendarEntry: object.calendarEntry } : {}),

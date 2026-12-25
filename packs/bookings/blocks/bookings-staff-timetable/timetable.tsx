@@ -46,7 +46,7 @@ import { SideDock } from "../ui-side-dock/side-dock.tsx";
 import { ToggleGroup, ToggleGroupItem } from "../ui-toggle-group/toggle-group.tsx";
 import { type CardHooks, ClassCard } from "./class-card.tsx";
 import { AddAtSlot, ClassesSetup, type SetupHooks, type Slot } from "./classes.tsx";
-import { type Closed, CloseGym, type CloseHooks } from "./close-gym.tsx";
+import { type Closed, CloseGym, type CloseHooks, stillOnLine } from "./close-gym.tsx";
 import { StaffTimetableView, type StaffTimetableViewProps } from "./timetable-view.tsx";
 import { type MoveHooks, WeekCalendar, WeekStrip, weekDays } from "./week-calendar.tsx";
 
@@ -736,6 +736,11 @@ export function StaffTimetable({
   reads.forEach((r, i) => {
     if (r.data?.closed) closedDays[addDays(monday, i)] = r.data.closed;
   });
+  // Days with hours of their own whose classes are still on (Settings, Opening hours): said over
+  // the week, since only a day the timetable is closed for covers its classes.
+  const specialDays = reads.flatMap((r, i) =>
+    r.data?.special ? [{ date: addDays(monday, i), ...r.data.special }] : [],
+  );
   const closes = Boolean(hours && bookings.useCloseGym && bookings.useOpenGym);
   const tools =
     hours && (rooms.length > 1 || closes) ? (
@@ -778,6 +783,16 @@ export function StaffTimetable({
           onPrevious={() => move(-7)}
           onNext={() => move(7)}
         />
+      ) : null}
+      {specialDays.length ? (
+        <ul
+          className="flex flex-col gap-0.5 text-sm text-muted-foreground"
+          data-slot="special-days"
+        >
+          {specialDays.map((d) => (
+            <li key={d.date}>{stillOnLine(d)}</li>
+          ))}
+        </ul>
       ) : null}
       <WeekCalendar
         bookings={bookings}

@@ -8,6 +8,9 @@ import {
   type AgreementsOperations,
   type AskedState,
   createAgreementsHooks,
+  createOpeningHoursHooks,
+  OPENING_HOURS_HOOKS_CALL,
+  type OpeningHoursOperations,
 } from "@composable-os/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, type ComponentProps } from "react";
@@ -22,6 +25,7 @@ import {
   signIn,
 } from "../../../apps/screens/previews/data/account.ts";
 import { justMe, myWeek, week } from "../../../apps/screens/previews/data/bookings.ts";
+import { hoursNow } from "../../../apps/screens/previews/data/opening-hours.ts";
 import { type Answers, fakeClient, NOW, react } from "../../../apps/screens/src/fake.ts";
 import { wearWords } from "../../../apps/screens/src/words.ts";
 import { AppShell } from "../../../blocks/native-app/app-shell.tsx";
@@ -118,6 +122,12 @@ async function open(
   );
   let signedIn = true;
   const tabs = memberTabs({
+    hours: createOpeningHoursHooks(
+      react,
+      fakeClient<OpeningHoursOperations>(OPENING_HOURS_HOOKS_CALL, {
+        "openingHours.now": hoursNow,
+      }),
+    ),
     training: <Text>Lower body</Text>,
     bookings: {
       ...bookings,
@@ -487,6 +497,17 @@ describe("the gym's phone app", () => {
     await press("Calendar");
     await press("Book a class");
     says("Evening Spin");
+  });
+
+  it("Account opens the gym's hours, and goes back to the list", async () => {
+    await open();
+    await press("Account");
+    await press("Opening hours");
+    says("Staffed until 12:00 pm");
+    says("Boxing area");
+    act(() => void phoneBack());
+    await settle();
+    says("Check-in code");
   });
 
   it("Account has the member's sections and their check-in code, and a refused PIN says why", async () => {

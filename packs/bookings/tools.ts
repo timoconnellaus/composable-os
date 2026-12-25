@@ -1465,6 +1465,14 @@ async function staffClasses(ctx: Ctx, classes: RecordShape[]) {
   });
 }
 
+/** What `openingHours.day.get` says of a date that differs (stage 145). */
+interface SpecialDay {
+  name: string;
+  usual: boolean;
+  open: { as: "usual" | "hours" | "closed" };
+  staffed: { as: "usual" | "hours" | "closed" };
+}
+
 export const day = defineTool({
   description:
     "Staff's day view: every class on one local date (scheduled, cancelled or done), in start " +
@@ -1494,6 +1502,17 @@ export const day = defineTool({
       })
       .nullable()
       .describe("The closure the date is in, when the business is closed that day"),
+    special: z
+      .object({
+        name: z.string(),
+        shut: z.boolean().describe("Nobody can come in that day"),
+        staffed: z.boolean().describe("Whether anyone is on that day"),
+      })
+      .nullable()
+      .describe(
+        "The special day set on Settings, Opening hours, when its hours differ and its classes " +
+          "are on",
+      ),
   }),
   risk: "read",
   // The coach role holds it (ADR 0436), today's only; the desk any day, so a coach granted the
@@ -1530,8 +1549,21 @@ export const day = defineTool({
       limit: 1,
     });
     const closure = closures.items[0];
+    // Its hours are the host's (stage 145): the day's name and whether anyone can come in.
+    const { day: hours } = await ctx.ops.call<{ day: SpecialDay | null }>("openingHours.day.get", {
+      date: input.date,
+      count: false,
+    });
     return {
       date: input.date,
+      special:
+        hours && !hours.usual && !closure
+          ? {
+              name: hours.name,
+              shut: hours.open.as === "closed",
+              staffed: hours.staffed.as !== "closed" && hours.open.as !== "closed",
+            }
+          : null,
       classes: await staffClasses(ctx, page.items),
       closed: closure
         ? {

@@ -568,6 +568,10 @@ Staff's day view: every class on one local date (scheduled, cancelled or done), 
 | `closed.reason` | string or null | yes |   |   |
 | `closed.from` | string | yes |   |   |
 | `closed.until` | string | yes |   |   |
+| `special` | object or null | yes |   | The special day set on Settings, Opening hours, when its hours differ and its classes are on |
+| `special.name` | string | yes |   |   |
+| `special.shut` | boolean | yes |   | Nobody can come in that day |
+| `special.staffed` | boolean | yes |   | Whether anyone is on that day |
 
 ### classList
 
@@ -1180,5 +1184,6 @@ The operations its code may call through `ctx.ops`, as its manifest asks for the
 - [`staffing.free`](/reference/operations/staffing/#staffingfree)
 - [`staffing.week`](/reference/operations/staffing/#staffingweek)
 - [`outside.classes`](/reference/operations/outside/#outsideclasses)
+- [`openingHours.day.get`](/reference/operations/openinghours/#openinghoursdayget)
 
 Host modules it asks for: `ops`, `routine-mail`, `email-send`, `storage`.

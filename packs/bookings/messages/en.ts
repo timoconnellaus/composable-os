@@ -52,6 +52,7 @@ export const WORDS: Record<string, string> = {
   "gym.app.home.notLoaded": "We could not load your bookings.",
   "gym.app.home.tryAgain": "Try again",
   "gym.app.newCodeIn": "New code in {seconds} seconds",
+  "gym.app.openingHours": "Opening hours",
   "gym.app.tab.account": "Account",
   "gym.app.tab.book": "Book",
   "gym.app.tab.calendar": "Calendar",

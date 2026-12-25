@@ -23,6 +23,7 @@ import {
   type IntakeManifest,
   isDocumentType,
   isRestrictedField,
+  type KeepsHoursManifest,
   type LocatedManifest,
   type OccupiesManifest,
   type QuotedManifest,
@@ -134,6 +135,8 @@ export interface ObjectDefinitionJson {
   quoted?: QuotedManifest;
   /** A claim on a thing (stage 49, ADR 0765), as declared. */
   occupies?: OccupiesManifest;
+  /** When each record is open (stage 145, ADR 2051), as declared. */
+  keepsHours?: KeepsHoursManifest;
   /** Which location each record is at (stage 64, ADR 0911), as declared. */
   located?: LocatedManifest;
   /** Paths that must name the same location (ADR 0911), as declared. */
@@ -1720,6 +1723,7 @@ export function buildRegistry(state: SchemaState): Map<string, ObjectDefinition>
       ...billableDefinition(object, own),
       ...quotedDefinition(object),
       ...occupiesDefinition(object, own),
+      ...(object.definition.keepsHours ? { keepsHours: object.definition.keepsHours } : {}),
       ...locatedDefinition(object, own),
       ...(object.definition.calendarEntry
         ? {
