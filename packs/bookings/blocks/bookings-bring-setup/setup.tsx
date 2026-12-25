@@ -29,7 +29,6 @@ type Hooks = Pick<
   | "useBringRemove"
   | "useCurrency"
 >;
-type Rule = Setup["rules"][number];
 type Place = Setup["places"][number];
 
 /** The rules most gyms have, to press rather than write. */

@@ -1,7 +1,7 @@
 import { formatClock, formatDay, formatDayTime } from "@composable-os/client";
 import { t } from "@composable-os/pack-bookings/messages";
 import { PlusIcon } from "lucide-react";
-import { type ComponentProps, Fragment } from "react";
+import { type ComponentProps, Fragment, type ReactNode } from "react";
 import {
   AlertDialog,
   AlertDialogContent,

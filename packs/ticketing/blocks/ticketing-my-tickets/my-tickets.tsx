@@ -35,6 +35,9 @@ export function MyTickets({
                 .filter(Boolean)
                 .join(" · ")}
             </span>
+            {ticket.state === "valid" && ticket.know.length ? (
+              <span className="text-sm">{`Good to know: ${ticket.know.join(". ")}.`}</span>
+            ) : null}
           </div>
           {onShow && ticket.state === "valid" ? (
             <Button

@@ -106,6 +106,7 @@ function AgreementPage() {
         <Skeleton className="h-64 w-full" />
       ) : (
         <>
+          <NumbersChanged changed={doc.data.numbersChanged} />
           {doc.data.state !== "retired" && (
             <WorkingCopy
               doc={doc.data}
@@ -137,6 +138,20 @@ function AgreementPage() {
   );
 }
 
+/** A setting it states has changed since it was published: the paper still says the old number. */
+function NumbersChanged({ changed }: { changed: Doc["numbersChanged"] }) {
+  if (!changed.length) return null;
+  return (
+    <Alert variant="warning" data-testid="numbers-changed">
+      <AlertDescription>
+        {`This needs a new version. A setting it states has changed: ${changed
+          .map((n) => `${n.name} is now ${n.words}`)
+          .join(", ")}. Anyone who agreed keeps the words they agreed to.`}
+      </AlertDescription>
+    </Alert>
+  );
+}
+
 function WorkingCopy({
   doc,
   onDirty,
@@ -161,6 +176,7 @@ function WorkingCopy({
     if (shownRev === null) onShownRev(doc.draft.rev);
   }, [shownRev, doc.draft.rev, onShownRev]);
   const health = doc.kind === "health";
+  const numbers = useOp("wording.numbers", {}).data?.numbers ?? [];
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) => {
     setDraft((d) => ({ ...d, [key]: value }));
     setDirty(true);
@@ -248,6 +264,13 @@ function WorkingCopy({
               onChange={(v) => set("body", v)}
             />
           </div>
+          {numbers.length ? (
+            <p className="text-muted-foreground text-xs">
+              {`To state a number from your settings, write its name in braces: ${numbers
+                .map((n) => `{${n.name}} is ${n.words}`)
+                .join(", ")}. Publishing puts the number in.`}
+            </p>
+          ) : null}
         </Field>
         <Field className="grid gap-1">
           <FieldLabel htmlFor="draft-tick">The words beside the box</FieldLabel>
@@ -468,8 +491,8 @@ function Publish({
         number: snapshot.number,
         ...(effectiveFrom ? { effectiveFrom } : {}),
       });
-      // The publish spends the reviewed rev: the editor now shows the next one, its own.
-      onPublished(snapshot.draftRev + 1);
+      // The publish spends the reviewed rev: the editor now shows the one it left.
+      onPublished(out.draftRev);
       toast.success(`Version ${out.version.number} published`);
       setWhen("");
     } catch (error) {

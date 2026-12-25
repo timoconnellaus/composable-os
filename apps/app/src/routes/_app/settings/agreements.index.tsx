@@ -80,6 +80,9 @@ function AgreementsPage() {
                   </Link>
                   <Badge variant="secondary">{KIND_LABELS[doc.kind] ?? doc.kind}</Badge>
                   <Badge variant={doc.state === "live" ? "default" : "outline"}>{doc.state}</Badge>
+                  {doc.numbersChanged.length ? (
+                    <Badge variant="warning">Needs a new version</Badge>
+                  ) : null}
                   <span className="text-muted-foreground text-sm">
                     {doc.current ? `Version ${doc.current.number}` : "Not published"}
                     {doc.scheduled

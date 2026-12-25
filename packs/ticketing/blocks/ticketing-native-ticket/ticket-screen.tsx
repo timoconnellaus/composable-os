@@ -4,6 +4,7 @@
 // `react-native-qrcode-svg` and `expo-brightness`), so this block needs neither package.
 import { type ComponentType, useEffect } from "react";
 import { StyleSheet, Text, View } from "react-native";
+import { GroupHeading } from "../native-base/group-heading.tsx";
 import { Screen } from "../native-base/screen.tsx";
 import { theme } from "../native-base/theme.ts";
 
@@ -20,12 +21,15 @@ export function TicketScreen({
   ticket,
   title,
   detail,
+  know = [],
   Qr,
   brightness,
 }: {
   ticket: { code: string | null; state: string | null };
   title: string;
   detail?: string | null;
+  /** What is good to know before the event, a line each (the ticket's own `know`). */
+  know?: readonly string[];
   Qr: QrCode;
   brightness?: Brightness;
 }) {
@@ -65,6 +69,16 @@ export function TicketScreen({
           {ticket.code}
         </Text>
       ) : null}
+      {scannable && know.length ? (
+        <View style={styles.know}>
+          <GroupHeading label="Good to know" hasCount={false} />
+          {know.map((line) => (
+            <Text key={line} style={styles.line}>
+              {line}
+            </Text>
+          ))}
+        </View>
+      ) : null}
     </Screen>
   );
 }
@@ -85,5 +99,7 @@ const styles = StyleSheet.create({
     fontFamily: theme.font.family,
     letterSpacing: 1,
   },
+  know: { gap: theme.space.sm },
+  line: { fontSize: theme.font.body, color: theme.color.text, fontFamily: theme.font.family },
   detail: { fontSize: theme.font.body, color: theme.color.muted, fontFamily: theme.font.family },
 });

@@ -103,6 +103,7 @@ export const hiitRoster: Out<"x.bookings.roster"> = {
       healthNote: false,
       online: false,
       onHold: false,
+      gear: [],
     },
     {
       id: "bk_2",
@@ -114,6 +115,7 @@ export const hiitRoster: Out<"x.bookings.roster"> = {
       healthNote: true,
       online: false,
       onHold: false,
+      gear: [],
     },
     {
       id: "bk_3",
@@ -125,6 +127,7 @@ export const hiitRoster: Out<"x.bookings.roster"> = {
       healthNote: false,
       online: false,
       onHold: true,
+      gear: [{ item: "gear_socks", name: "Grip socks", must: true, way: "borrow", price: 3 }],
     },
     {
       id: "bk_4",
@@ -136,6 +139,7 @@ export const hiitRoster: Out<"x.bookings.roster"> = {
       healthNote: false,
       online: false,
       onHold: false,
+      gear: [{ item: "gear_socks", name: "Grip socks", must: true, way: "buy", price: 15 }],
     },
     {
       id: "bk_5",
@@ -147,6 +151,7 @@ export const hiitRoster: Out<"x.bookings.roster"> = {
       healthNote: false,
       online: false,
       onHold: false,
+      gear: [],
     },
     {
       id: "bk_6",
@@ -158,8 +163,10 @@ export const hiitRoster: Out<"x.bookings.roster"> = {
       healthNote: false,
       online: false,
       onHold: false,
+      gear: [],
     },
   ],
+  gearLine: "1 to borrow, 1 to buy",
 };
 
 // --- The member's week (the timetable, the drop-in) ------------------------------------------------
