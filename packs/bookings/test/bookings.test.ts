@@ -308,6 +308,8 @@ describe("bookings pack (test host)", () => {
     const m = host().manifest;
     expect(m.permissions.operations).toEqual([
       "order.startHeld",
+      // A place held to be paid for in the app, given up (stage 171).
+      "order.letGo",
       "public.list",
       "public.get",
       "capacity.get",
@@ -754,6 +756,14 @@ describe("bookings pack (test host)", () => {
         order: "dropInOrder",
         guest: true,
         holdCap: { setting: "dropInHoldPercent" },
+        hold: { setting: "payHoldMinutes" },
+      },
+      // Paid for in the app only when the person comes in (stage 171, ADR 2310).
+      usedIn: {
+        online: [
+          { first: ["online"], in: [true] },
+          { first: ["class.online", "class.classType.online"], in: ["only"] },
+        ],
       },
       // A drop-in in the finance reports (ADR 0792): earned when its class starts.
       finance: {
