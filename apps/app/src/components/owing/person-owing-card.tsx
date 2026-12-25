@@ -47,6 +47,7 @@ export function PersonOwingCard({
   const { pauses: manages } = useHoldAccess();
   const owing = useOp("owing.get", { personId }, { enabled: manages, staleTime: 30_000 });
   const takeOff = useOpMutation("charge.remove", { invalidates: READS });
+  const putBack = useOpMutation("charge.add", { invalidates: READS });
   const [adding, setAdding] = useState(false);
   const [stopping, setStopping] = useState<Debt | null>(null);
   if (!manages) return null;
@@ -157,7 +158,17 @@ export function PersonOwingCard({
                           takeOff.mutate(
                             { id: charge.id },
                             {
-                              onSuccess: () => toast.success(`${charge.title} is taken off`),
+                              onSuccess: () =>
+                                toast.success(`${charge.title} is taken off`, {
+                                  action: {
+                                    label: "Undo",
+                                    onClick: () =>
+                                      putBack.mutate(
+                                        { personId, title: charge.title, amount: charge.amount },
+                                        { onError: (error) => toast.error(errorMessage(error)) },
+                                      ),
+                                  },
+                                }),
                               onError: (error) => toast.error(errorMessage(error)),
                             },
                           )

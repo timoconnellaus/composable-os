@@ -7,6 +7,7 @@ import { currencyDigits } from "@composable-os/sdk/display";
 import type { Kysely } from "kysely";
 import { z } from "zod";
 import { ConflictError } from "../errors.ts";
+import { rowUserId } from "../users.ts";
 
 export const ORDER_CURRENCY_SETTING = "order_currency";
 export const ORDER_EXPIRY_SETTING = "order_expiry_minutes";
@@ -64,7 +65,7 @@ export function saveSetting(
 ) {
   if (value === null) return ctx.db.deleteFrom("core_settings").where("key", "=", key);
   const json = JSON.stringify(value);
-  const by = { value: json, updated_at: ctx.now, updated_by: ctx.user.id };
+  const by = { value: json, updated_at: ctx.now, updated_by: rowUserId(ctx.user) };
   return ctx.db
     .insertInto("core_settings")
     .values({ key, ...by })

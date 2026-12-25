@@ -69,6 +69,7 @@ const MADE_BY_HAND: Record<string, string | { none: string }> = {
   "knowledge.procedure": "New procedure | title, section",
   "knowledge.section": "New section | name",
   "leads.lead": "New lead | name, person, organisation, source, owner, notes",
+  "memberships.fee": { none: "saved with its plan (savePlan)" },
   "memberships.membership": { none: "made by buying a plan" },
   "memberships.pass": { none: "made by buying a pass type, or Give a pass on a person's holdings" },
   "memberships.passtype": "New pass type | title, price, uses, validDays",

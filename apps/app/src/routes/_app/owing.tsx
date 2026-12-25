@@ -109,10 +109,10 @@ function OwingRow({ person, onMessage }: { person: Owing; onMessage: () => void 
           variant="outline"
           size="sm"
           className="max-sm:h-11"
-          aria-label={`Message ${person.name}`}
+          aria-label={`Email ${person.name}`}
           onClick={onMessage}
         >
-          Message
+          Email
         </Button>
       </ItemActions>
     </Item>

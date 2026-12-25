@@ -478,7 +478,13 @@ const REMAINING: Record<string, [reads: number, why: Why]> = {
   // live Person, and the staff report's names (subscriptions:manage); the customer's own offers
   // read only rows of their own account and Person.
   "subscriptions/offers.ts": [3, WHY.write],
-  "person-stops/computed.ts": [1, WHY.owing],
+  // What is owed (stage 160, ADR 2203): the orders owed by the People the host was given, or by
+  // everybody for the staff list, whose operation asks for `subscriptions:manage`.
+  "owing/owed.ts": [3, WHY.owing],
+  // The hourly notice to admins about money owed too long.
+  "owing/sweep.ts": [1, WHY.org],
+  // The joining fees of the plan being bought (stage 160, ADR 2200): the host prices the start.
+  "subscriptions/fees.ts": [2, WHY.host],
   "sync/ingest.ts": [8, WHY.org],
 };
 

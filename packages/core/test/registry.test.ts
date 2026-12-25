@@ -67,7 +67,11 @@ describe("core registry", () => {
         // The screens on the wall are listed with screens:control (stage 83 step 4, ADR 1032).
         // A person's holds, with why and the private note, and what one person can book, with
         // people:hold (stage 146, ADR 2060).
+        // Who owes money, and the message to write to them, with subscriptions:manage (stage 160,
+        // ADR 2203).
         const readsByName: Record<string, string> = {
+          "owing.list": "subscriptions:manage",
+          "owing.message": "subscriptions:manage",
           "savedReply.list": "inbox:work",
           "savedReply.fill": "inbox:work",
           "inbox.settings.get": "inbox:manage",

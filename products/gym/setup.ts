@@ -13,7 +13,7 @@ export const setup = [
     settings: { pack: "core", values: { memberApp: "dark" } },
   },
   // When a payment fails (stage 160, ADR 2202): bookings and getting in go on hold after 7 days
-  // owed, and staff are told after 14. No fee. The gym changes them in Settings, Payments. A gym
+  // owed, and staff are told after 14. No fee. The gym changes them in Settings, Orders. A gym
   // already running has none of them set, and nothing new happens there until it sets one.
   {
     key: "core:owing-hold",

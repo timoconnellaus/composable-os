@@ -41,11 +41,9 @@ export function OwingMessageDialog({
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent data-cos="dialog:owing.message">
         <DialogHeader>
-          <DialogTitle>{`Message ${name}`}</DialogTitle>
+          <DialogTitle>{`Email ${name}`}</DialogTitle>
           <DialogDescription>
-            {to
-              ? `Emailed to ${to}${link ? ", with a link to pay after your words" : ""}.`
-              : "Sent by email."}
+            {to ? `To ${to}${link ? ", with a link to pay after your words" : ""}` : null}
           </DialogDescription>
         </DialogHeader>
         {start.isPending ? (

@@ -281,7 +281,7 @@ export async function giveCharges(deps: ChargeDeps): Promise<{ given: number; st
         title: "An amount could not be added to a next payment",
         body:
           `"${row.title}" has waited more than a day for the payment provider to take it. It is ` +
-          "tried again every few minutes. Take it off, or check Settings, Payments.",
+          "tried again every few minutes. Take it off, or check Settings, Orders.",
         dedupeKey: `charge.stuck:${row.id}`,
       });
     }
