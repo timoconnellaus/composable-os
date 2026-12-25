@@ -31,7 +31,11 @@ function Account({
   session,
   openUrl,
 }: Pick<Parameters<typeof useAccount>[0], "session"> & { openUrl: (url: string) => void }) {
-  const account = useAccount({ session, websiteUrl: "https://www.example.com/account" });
+  const account = useAccount({
+    session,
+    hostUrl: "https://admin.example.com",
+    websiteUrl: "https://www.example.com/account",
+  });
   return (
     <AccountScreen {...account} onSignOut={async () => {}} onDeleted={() => {}} openUrl={openUrl} />
   );

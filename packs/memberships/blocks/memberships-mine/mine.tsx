@@ -12,7 +12,7 @@
 // worked out here. A membership ended that way stays shown, with where its refund is.
 // Every action is the host's operation, on their own subscription only. Web only: the app shows
 // the same and does nothing to it.
-import { priceWords, say } from "@composable-os/client";
+import { type AgeRefusal, ageRefusal, asksBirthDate, priceWords, say } from "@composable-os/client";
 import type {
   CoolingOffStatus,
   Holding,
@@ -49,6 +49,7 @@ import {
   SelectValue,
 } from "../ui-select/select.tsx";
 import { MySubscriptions } from "../web-account-subscriptions/subscriptions.tsx";
+import { BirthDateStep } from "../web-birth-date/birth-date-step.tsx";
 
 type Hooks = Pick<
   MembershipsHooks,
@@ -61,7 +62,7 @@ type Hooks = Pick<
   | "useCoolingOff"
   | "useCoolOff"
 > &
-  Partial<Pick<MembershipsHooks, "useFamily">>;
+  Partial<Pick<MembershipsHooks, "useFamily" | "useGiveBirthDate">>;
 
 export function MyMemberships({
   memberships,
@@ -83,6 +84,11 @@ export function MyMemberships({
   const [priceId, setPriceId] = useState("");
   const [said, setSaid] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
+  // Whose date of birth the host needs before a plan with ages (stage 144), and for which change.
+  const [needs, setNeeds] = useState<{
+    sub: MembershipSubscription;
+    asked: AgeRefusal & { personId: string };
+  } | null>(null);
   if (mine.isPending) return <p aria-busy="true">Loading your memberships…</p>;
   if (mine.error || !mine.data) return <FieldError>We could not load your memberships.</FieldError>;
   const statusOf = (id: string): CoolingOffStatus | undefined =>
@@ -149,8 +155,13 @@ export function MyMemberships({
             : `Your plan changes on ${day(asked.effectiveAt)}, when this period ends. Nothing is refunded; the new price is charged from then.`,
       );
     } catch (e) {
+      const age = ageRefusal(e);
+      if (asksBirthDate(age) && memberships.useGiveBirthDate) {
+        setNeeds({ sub, asked: age });
+        return;
+      }
       const details = (e as { details?: { rule?: unknown } }).details;
-      setProblem(changeRefusalWords(details));
+      setProblem(age ? age.message : changeRefusalWords(details));
     }
   }
 
@@ -245,6 +256,20 @@ export function MyMemberships({
       </>
     );
   };
+
+  if (needs && memberships.useGiveBirthDate) {
+    return (
+      <BirthDateStep
+        asked={needs.asked}
+        hooks={{ useGiveBirthDate: memberships.useGiveBirthDate }}
+        onCancel={() => setNeeds(null)}
+        onGiven={() => {
+          setNeeds(null);
+          void onChange(needs.sub);
+        }}
+      />
+    );
+  }
 
   return (
     <section className="grid gap-4" aria-label="My memberships">

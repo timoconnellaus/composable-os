@@ -29,6 +29,7 @@ import {
 } from "../places.ts";
 import { currentGlossary, currentProduct, inProductWords } from "../product.ts";
 import { activityList } from "./activity.ts";
+import { agesSettings, agesUpdateSettings } from "./ages.ts";
 import { agreementCreate, agreementList } from "./agreement.ts";
 import { approvalList } from "./approval.ts";
 import { checklistList, checklistSave } from "./checklist.ts";
@@ -38,6 +39,7 @@ import { extensionSettingsUpdate } from "./extension-ui.ts";
 import { inboxList } from "./inbox.ts";
 import { inboxSettingsGet, inboxSettingsUpdate } from "./inbox-settings.ts";
 import { noteKindsList, noteKindsSave } from "./note-kind.ts";
+import { openingHoursGet, openingHoursSet } from "./opening-hours.ts";
 import { orderList, orderSettingsGet, orderSettingsUpdate } from "./order.ts";
 import { organisationList } from "./organisation.ts";
 import { personList } from "./person.ts";
@@ -180,11 +182,16 @@ const CORE_PAGE_GATES: Readonly<Record<CorePageId, AnyOperation | "staff" | null
 const CORE_SETTINGS_GATES: Readonly<Record<string, { reads: AnyOperation; writes: AnyOperation }>> =
   {
     general: { reads: settingsGet as AnyOperation, writes: settingsUpdate as AnyOperation },
+    openingHours: {
+      reads: openingHoursGet as AnyOperation,
+      writes: openingHoursSet as AnyOperation,
+    },
     routineEmail: {
       reads: routineMailGet as AnyOperation,
       writes: routineMailSettingsUpdate as AnyOperation,
     },
     agreements: { reads: agreementList as AnyOperation, writes: agreementCreate as AnyOperation },
+    ages: { reads: agesSettings as AnyOperation, writes: agesUpdateSettings as AnyOperation },
     notes: { reads: noteKindsList as AnyOperation, writes: noteKindsSave as AnyOperation },
     duplicates: {
       reads: duplicateSettings as AnyOperation,
@@ -259,6 +266,7 @@ function offersOf(
       });
     }
   }
+  let anyAges = false;
   for (const row of rows) {
     let manifest: ExtensionManifest;
     try {
@@ -269,6 +277,7 @@ function offersOf(
     const mayList = (object: string) => personMayCall(recordList, user, rights, { object });
     for (const [name, object] of Object.entries(manifest.objects ?? {})) {
       const ref = `${row.id}.${name}`;
+      if (object.ages) anyAges = true;
       if (object.navigation === "settings") {
         if (!isPackRole && mayList(ref)) {
           settings.push({
@@ -343,7 +352,11 @@ function offersOf(
       });
     }
   }
-  return { offers, settings };
+  // Ages are for a business with something to set them on (ADR 2041): a trades business has none.
+  return {
+    offers,
+    settings: anyAges ? settings : settings.filter(({ entry }) => entry.ref !== "ages"),
+  };
 }
 
 export const placesMine = defineOperation({

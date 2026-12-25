@@ -135,7 +135,7 @@ async function askedPeople(ctx: HandlerContext, askId: string) {
 }
 
 async function askedState(ctx: HandlerContext, personId: string): Promise<Asked> {
-  const needsGuardian = isMinor(await personFacts(ctx.db, personId));
+  const needsGuardian = isMinor(await personFacts(ctx.db, personId, ctx.now));
   if (!needsGuardian) {
     return { needsGuardian, guardians: [], ask: null, businessAskedAt: null, agreed: null };
   }
@@ -219,7 +219,7 @@ export const meAgreementsAsk = defineOperation({
   risk: "write",
   async handler(input, ctx) {
     const me = customerOf(ctx).personId;
-    if (!isMinor(await personFacts(ctx.db, me))) {
+    if (!isMinor(await personFacts(ctx.db, me, ctx.now))) {
       throw new ValidationError("You agree for yourself.", { rule: "agreement_not_minor" });
     }
     const due = (await dueForChild(ctx.db, me, ctx.now)).map((d) => d.documentId);

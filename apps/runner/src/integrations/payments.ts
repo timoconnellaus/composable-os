@@ -3,9 +3,10 @@
 // first delivery did not, and tell staff of subscriptions with no event: stage 32a).
 import {
   applyPendingPaymentEvents,
+  confirmCreditOrders,
   invoke,
   jobsEventSink,
-  orderExpiryDue,
+  ordersWorkDue,
   type PaymentEventDeps,
   parseFloor,
   runCoolOffSweep,
@@ -13,6 +14,7 @@ import {
   runRefundsDue,
   runUnsettledGuests,
   SYSTEM_USER,
+  sendGiftCards,
   sweepSubscriptions,
 } from "@composable-os/core";
 import { jobScopeOf } from "@composable-os/db/job-scopes";
@@ -45,8 +47,9 @@ const PLAN_PRICE_SWEEP_MINUTE = 2;
 export async function runOrdersTick(env: Env, at: Date) {
   const deps = paymentEventDeps(env, () => at);
   const events = await applyPendingPaymentEvents(deps);
-  // Through the pipeline only when an order is due: a quiet minute writes no audit row.
-  const expired = (await orderExpiryDue(deps.crm.query, at.toISOString()))
+  // Through the pipeline only when there is work: a quiet minute is one read and no audit row.
+  const due = await ordersWorkDue(deps.crm.query, at.toISOString());
+  const expired = due.expire
     ? await invoke(
         "order.expireDue",
         {},
@@ -61,6 +64,31 @@ export async function runOrdersTick(env: Env, at: Date) {
         },
       )
     : { expired: [] };
+  // Credit and gift cards (stage 155): what ran out, gift cards to send, and the confirmation of
+  // an order credit paid in full, which no payment event sends.
+  if (due.sweep) {
+    await invoke(
+      "credit.sweep",
+      {},
+      {
+        actor: "automation",
+        user: SYSTEM_USER,
+        origin: { surface: "system", automationId: "system.credit" },
+        db: deps.crm,
+        clock: () => at,
+        ...(deps.events ? { events: deps.events } : {}),
+        ...(deps.floor ? { floor: deps.floor } : {}),
+      },
+    );
+  }
+  const giftCards = due.cards
+    ? await sendGiftCards({
+        db: deps.crm.query,
+        integrations: deps.integrations,
+        clock: () => at,
+      })
+    : null;
+  if (due.confirm) await confirmCreditOrders(deps);
   // Subscriptions with no event (stage 32a): past due too long every minute (an indexed read);
   // events not arriving, and offers whose plan has gone, once an hour: no index holds their
   // reads, so each reads the whole table (docs/cloudflare-costs.md). Each looks at a one-day
@@ -103,6 +131,7 @@ export async function runOrdersTick(env: Env, at: Date) {
   return {
     events,
     expired: expired.expired.length,
+    giftCards: giftCards?.sent ?? 0,
     subscriptions,
     refunds,
     coolingOff,

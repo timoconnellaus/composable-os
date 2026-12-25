@@ -110,6 +110,24 @@ export function paymentSteps(r: Random, list: Member[]): DemoStep[] {
       },
     );
   }
+  // Gym credit: a class called off, a prize, a voucher handed in. Together under the limit a member
+  // of staff may give in 30 days, so none of it waits for approval.
+  const given = [
+    { amount: 2000, why: "Saturday class called off at short notice" },
+    { amount: 1500, why: "Won the plank challenge" },
+    { amount: 1000, why: "Handed in a school fair voucher" },
+  ];
+  for (const [i, credit] of given.entries()) {
+    const m = buyers[i];
+    if (!m) continue;
+    steps.push({
+      key: `credit:${m.n}`,
+      op: "credit.give",
+      input: { personId: ref(m.key), ...credit },
+      paid: true,
+      tolerate: ["refused"],
+    });
+  }
   // Last, once their payments' events have had time to arrive: a few members' next charge fails.
   for (const m of list) {
     if (m.holding?.kind !== "membership" || m.holding.status !== "past_due") continue;

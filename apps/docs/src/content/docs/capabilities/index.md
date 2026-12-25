@@ -18,5 +18,7 @@ A capability is platform work any pack composes: core tables, operations and beh
 | [Client notes](/capabilities/notes/) | Notes staff keep about a person, each with a kind and a level that decides who reads it, written from the kind's template. |
 | [Booking system copy](/capabilities/outside/) | The host's read-only copy of a business's booking system, loaded as lists, matched to People by address and never merged. |
 | [Parties](/capabilities/parties/) | People and organisations on a record in a role its object declares, one core record read the same way on every object. |
+| [On hold](/capabilities/on-hold/) | One way to stop a person booking or coming in, with a reason they can read and an end; and what one person can book. |
 | [Screen versions](/capabilities/screen-versions/) | A client's built screens stored in the host as versions that never change once sealed, checked file by file, kept apart per client. |
+| [Credit and gift cards](/capabilities/credit/) | One balance a person has with the business. Refunds, gifts and gift cards go into it, it pays first at any checkout that is not a plan, and every change is a line that is never edited. |
 | [Today](/capabilities/today/) | The day at a glance for one person, in the business's own time zone. The host's numbers (takings, changes waiting, shifts with nobody on them, checklists missed, unread notices) and the numbers installed packs declare, each shown only to someone who could already read it, with the rows behind each. |

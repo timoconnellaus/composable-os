@@ -7,6 +7,8 @@
 // portal for the card; what it grants follows the holder, who is the payer in 32a.
 
 import { flag } from "@composable-os/db";
+import { AGE_RULES, type Anyway } from "@composable-os/sdk";
+import { enforceAgesPurchase } from "../ages/enforce.ts";
 import { enforcePurchase, type GuestAcceptance, pointsOfObjects } from "../agreements/enforce.ts";
 import { ConfigError, ConflictError, NotFoundError, ValidationError } from "../errors.ts";
 import { getObject } from "../fields/index.ts";
@@ -30,6 +32,7 @@ import {
 import { subscriptionSetup } from "../orders/subscription-setup.ts";
 import { taxCodeOf } from "../orders/tax.ts";
 import { holdsPermission, placedAs } from "../principals.ts";
+import { letPast } from "../records/anyway.ts";
 import { callerOf } from "../records/transitions.ts";
 import { loadGeneralSettings } from "../settings.ts";
 import { coolingOffDaysNow, coolOffOpen } from "./cooling-off.ts";
@@ -94,6 +97,8 @@ export async function startSubscription(
     holderPersonId?: string | undefined;
     /** A visitor's acceptances, carried in the buying call (stage 44 step 3). */
     agreements?: readonly GuestAcceptance[] | undefined;
+    /** A person on the staff starts it although of the holder's age (ADR 2041). */
+    anyway?: Anyway | undefined;
   },
 ): Promise<StartedSubscription> {
   // The same setup "a plan is on sale" reads (ADR 0459), so the two cannot drift.
@@ -169,6 +174,14 @@ export async function startSubscription(
       rule: "total",
     });
   }
+  // Nobody starts a plan that is not for their age (stage 144, ADR 2041): the holder's, on the day
+  // it starts, never the payer's. A visitor signs in first.
+  await enforceAgesPurchase(
+    ctx,
+    [{ object: plan.object, id: plan.recordId }],
+    caller.kind === "public" ? null : holderPersonId,
+    letPast(ctx, input.anyway, AGE_RULES),
+  );
   // Nobody starts a membership without the agreements they need (stage 44 step 3, ADR 0644): a
   // continuation offer is a start too (ADR 0491), so a moved member agrees before their first
   // charge here. Asked before the provider's page is opened or handed out again (an open page

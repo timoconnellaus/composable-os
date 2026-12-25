@@ -656,6 +656,81 @@ describe("a plan paid once, upfront (criterion 4)", () => {
     expect((await membershipsOf(ana.principal.personId))[0]?.values.status).toBe("ended");
   });
 
+  it("is only for the ages the plan is for, as a price paid by the week is", async () => {
+    const { plan, once } = await upfront();
+    const weekly = await newPrice(plan, 30);
+    await run(
+      "record.update",
+      { object: PLAN, id: plan, values: { agesFrom: 18 } },
+      context(admin),
+    );
+    const personId = ana.principal.personId;
+    const start = () =>
+      run(
+        "subscription.start",
+        { plan: { object: PLAN, id: plan }, priceId: weekly, returnUrl: RETURN },
+        as(ana),
+      );
+    for (const ask of [() => buy(ana, plan, once), start]) {
+      expect(await refusal(ask())).toMatchObject({ details: { rule: "birth_date_needed" } });
+    }
+    await run("person.birthDate.set", { personId, birthDate: "2012-01-05" }, staff());
+    for (const ask of [() => buy(ana, plan, once), start]) {
+      expect(await refusal(ask())).toMatchObject({
+        message: "You are 15. A year at once is for 18 and over.",
+        details: { rule: "ages" },
+      });
+    }
+    // Staff may let them past, for the rule they were shown and no other.
+    const byStaff = (rules: string[]) =>
+      run<{ total: number }>(
+        "order.start",
+        {
+          email: ana.email,
+          lines: [{ object: PLAN, id: plan, quantity: 1, priceId: once }],
+          anyway: { rules },
+        },
+        staff(),
+      );
+    expect(await refusal(byStaff(["birth_date_needed"]))).toMatchObject({
+      details: { rule: "ages" },
+    });
+    expect(await byStaff(["ages"])).toMatchObject({ total: 120_000 });
+  });
+
+  it("can be bought by someone on hold, as any plan can: a hold stops bookings, not paying", async () => {
+    const { plan, once } = await upfront();
+    const weekly = await newPrice(plan, 30);
+    await run(
+      "person.hold.start",
+      {
+        personId: ana.principal.personId,
+        until: "2027-03-01",
+        words: "See the desk first.",
+        covers: "both",
+      },
+      staff(),
+    );
+    expect(await buy(ana, plan, once)).toMatchObject({ total: 120_000 });
+    expect(await join(ana, plan, weekly)).toBeTruthy();
+  });
+
+  it("is never paid with credit", async () => {
+    const { plan, once } = await upfront();
+    await run(
+      "credit.give",
+      { personId: ana.principal.personId, amount: 5000, why: "Goodwill" },
+      staff(),
+    );
+    const order = await buy(ana, plan, once);
+    expect(await refusal(run("order.useCredit", { id: order.id }, staff()))).toMatchObject({
+      details: { rule: "credit_not_here", reason: "plan" },
+    });
+    expect(
+      await run("order.checkout", { id: order.id, returnUrl: RETURN, credit: true }, as(ana)),
+    ).toMatchObject({ amount: 120_000, credit: 0 });
+  });
+
   it("is not a subscription, nor a subscription's price an order", async () => {
     const { plan, once } = await upfront();
     const weekly = await newPrice(plan, 30);

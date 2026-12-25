@@ -30,8 +30,10 @@
 // `end_outcome`), written with an audit row: only a refusal closes a change; an unknown outcome
 // leaves it open for verified reads to decide, until it expires.
 import { type CoreDatabase, type CoreSubscriptionChangeTable, flag } from "@composable-os/db";
+import { AGE_RULES, type Anyway } from "@composable-os/sdk";
 import { formatDay } from "@composable-os/sdk/display";
 import type { Kysely, Selectable } from "kysely";
+import { enforceAgesPurchase } from "../ages/enforce.ts";
 import { ConflictError, ValidationError } from "../errors.ts";
 import { getObject } from "../fields/index.ts";
 import { newId } from "../ids.ts";
@@ -40,6 +42,7 @@ import type { ProviderInvoice, ProviderSubscription } from "../orders/gateway.ts
 import { callSubscriptionGatekeeper, paymentsTarget } from "../orders/gateway.ts";
 import { grantFieldValue, readGrantItem } from "../orders/grants.ts";
 import { formatMoney, priceLines } from "../orders/orders.ts";
+import { letPast } from "../records/anyway.ts";
 import { callerOf } from "../records/transitions.ts";
 import { loadGeneralSettings } from "../settings.ts";
 import { refuseWithoutBoth } from "./erase.ts";
@@ -345,7 +348,12 @@ export interface RequestedChange {
 export async function requestPlanChange(
   ctx: HandlerContext,
   row: SubscriptionRow,
-  input: { planId: string; priceId?: string | undefined; reason: string },
+  input: {
+    planId: string;
+    priceId?: string | undefined;
+    reason: string;
+    anyway?: Anyway | undefined;
+  },
 ): Promise<AfterCommit<RequestedChange>> {
   row = await requireActive(ctx, row, "changed");
   // The same plan at another of its prices is a change too (ADR 2110).
@@ -373,6 +381,13 @@ export async function requestPlanChange(
       rule: "total",
     });
   }
+  // A plan changed to is a plan started: for the holder's age, today (stage 144, ADR 2041).
+  await enforceAgesPurchase(
+    ctx,
+    [{ object: plan.object, id: plan.recordId }],
+    row.holder_person_id,
+    letPast(ctx, input.anyway, AGE_RULES),
+  );
   await claimChangeSlot(ctx, row);
   const from = termsOf(row);
   const to: PriceTerms = {

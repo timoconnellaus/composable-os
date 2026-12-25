@@ -240,7 +240,7 @@ describe("the manifest", () => {
     expect(host.manifest.tools?.givePass?.humanOnly).toBe(true);
     expect(host.manifest.tools?.voidPass?.humanOnly).toBe(true);
     expect(host.manifest.tools?.givePass?.permission).toBe("memberships:passes");
-    expect(host.manifest.grantable).toEqual(["memberships:passes"]);
+    expect(host.manifest.grantable).toEqual(["memberships:passes", "memberships:plans"]);
     // Voiding is the host's (a refund) or voidPass's, never another staff write (review 2).
     expect(pass.states.moves).toEqual([
       { from: "active", to: "void", by: ["host"], tools: ["voidPass"], final: true },
@@ -255,6 +255,7 @@ describe("the manifest", () => {
       "public.list",
       "order.settings.get",
       "allowance.list",
+      "person.agesFit",
       "order.start",
       "me.family",
     ]);

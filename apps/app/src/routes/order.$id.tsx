@@ -1,7 +1,8 @@
 // The guest's order page (stage 25; public, no sign-in): the order its link's token opens, and a
 // Pay button that sends the buyer to the payment provider's own page. Coming back from there
 // marks nothing paid: the page asks again every 2 seconds for up to a minute until the
-// provider's confirmation has changed the order.
+// provider's confirmation has changed the order. A gift card's code can be used here first (stage
+// 155): the total drops before anything is paid, and one that covers it all pays at once.
 
 import { Alert, AlertDescription } from "@composable-os/ui/components/alert";
 import { Badge } from "@composable-os/ui/components/badge";
@@ -25,11 +26,17 @@ import {
   TableHeader,
   TableRow,
 } from "@composable-os/ui/components/table";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { type FormEvent, type ReactNode, useEffect, useState } from "react";
 import { formatDueDay } from "../lib/format.ts";
-import { guestOrder, guestPay } from "../lib/guest-api.ts";
+import {
+  guestOrder,
+  guestPay,
+  guestRemoveGiftCard,
+  guestToPay,
+  guestUseGiftCard,
+} from "../lib/guest-api.ts";
 import {
   formatMoney,
   fromMajorInput,
@@ -274,6 +281,31 @@ function PayForm({
   // Until React hydrates, a click would submit the form natively; keep it disabled until then.
   const [hydrated, setHydrated] = useState(false);
   useEffect(() => setHydrated(true), []);
+  const client = useQueryClient();
+  const toPay = useQuery({
+    queryKey: ["guestToPay", order.id, token],
+    queryFn: () => guestToPay({ data: { id: order.id, token } }),
+    enabled: order.state === "pending",
+    retry: false,
+  });
+  // Without an answer the page works as before: the host still says what is charged.
+  const left = toPay.data?.ok ? toPay.data.data : null;
+  const money = (minor: number) => formatMoney(minor, order.currency);
+  const again = () => client.invalidateQueries({ queryKey: ["guestToPay", order.id] });
+
+  async function onTakeOff() {
+    setError(null);
+    setPending(true);
+    try {
+      const result = await guestRemoveGiftCard({ data: { id: order.id, token } });
+      if (!result.ok) setError(result.error.message);
+      await again();
+    } catch {
+      setError("Could not take the gift card off. Try again in a moment.");
+    } finally {
+      setPending(false);
+    }
+  }
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -297,6 +329,12 @@ function PayForm({
         setPending(false);
         return;
       }
+      // A gift card covered it all: it is paid, and there is no payment page to come back from.
+      if (result.data.amount === 0) {
+        await client.invalidateQueries({ queryKey: ["guestOrder", order.id] });
+        setPending(false);
+        return;
+      }
       onLeaving(order.state);
       window.location.href = result.data.url;
     } catch {
@@ -306,26 +344,129 @@ function PayForm({
   }
 
   return (
-    <Form onSubmit={onSubmit} className="grid gap-3">
-      {part && (
-        <Field need="required" missing="Add an amount to pay" className="grid gap-2">
-          <FieldLabel htmlFor="guest-amount">Amount to pay ({order.currency})</FieldLabel>
-          <Input
-            id="guest-amount"
-            data-testid="guest-amount"
-            inputMode="decimal"
-            value={amount}
-            onChange={(e) => setAmount(e.target.value)}
-          />
-        </Field>
+    <div className="grid gap-3">
+      {left && left.giftCard > 0 && (
+        <div className="grid gap-1 text-sm" data-cos="part:order.giftCard" aria-live="polite">
+          <dl className="grid gap-1">
+            <Amount label="Gift card">−{money(left.giftCard)}</Amount>
+            <Amount label="Left to pay">{money(left.card)}</Amount>
+          </dl>
+          <Button
+            type="button"
+            variant="link"
+            className="min-h-11 justify-self-start p-0"
+            disabled={pending}
+            onClick={() => void onTakeOff()}
+          >
+            Take the gift card off
+          </Button>
+        </div>
       )}
-      {error && <FieldError>{error}</FieldError>}
-      <Button type="submit" data-testid="guest-pay" disabled={!hydrated || pending}>
-        {pending ? "Opening the payment page…" : "Pay"}
+      {left?.takesGiftCard && left.card > 0 && (
+        <GiftCardCode order={order} token={token} another={left.giftCard > 0} onUsed={again} />
+      )}
+      <Form onSubmit={onSubmit} className="grid gap-3">
+        {part && (
+          <Field need="required" missing="Add an amount to pay" className="grid gap-2">
+            <FieldLabel htmlFor="guest-amount">Amount to pay ({order.currency})</FieldLabel>
+            <Input
+              id="guest-amount"
+              data-testid="guest-amount"
+              inputMode="decimal"
+              value={amount}
+              onChange={(e) => setAmount(e.target.value)}
+            />
+          </Field>
+        )}
+        {error && <FieldError>{error}</FieldError>}
+        <Button type="submit" data-testid="guest-pay" disabled={!hydrated || pending}>
+          {pending
+            ? left?.card === 0
+              ? "Paying…"
+              : "Opening the payment page…"
+            : left?.giftCard
+              ? left.card === 0
+                ? "Pay with the gift card"
+                : `Pay ${money(left.card)}`
+              : "Pay"}
+        </Button>
+        {left?.card !== 0 && (
+          <p className="text-xs text-muted-foreground">
+            You pay on the payment provider's own page, then come back here.
+          </p>
+        )}
+      </Form>
+    </div>
+  );
+}
+
+/** "+ Use a gift card", which opens the box for its code. */
+function GiftCardCode({
+  order,
+  token,
+  another,
+  onUsed,
+}: {
+  order: GuestOrder;
+  token: string;
+  /** There is one on the order already. */
+  another: boolean;
+  onUsed: () => Promise<void>;
+}) {
+  const [open, setOpen] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [pending, setPending] = useState(false);
+
+  async function onSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError(null);
+    const code = String(new FormData(event.currentTarget).get("code") ?? "").trim();
+    setPending(true);
+    try {
+      const result = await guestUseGiftCard({ data: { id: order.id, token, code } });
+      if (result.ok) {
+        setOpen(false);
+        await onUsed();
+      } else setError(result.error.message);
+    } catch {
+      setError("Could not check the code. Try again in a moment.");
+    } finally {
+      setPending(false);
+    }
+  }
+
+  if (!open) {
+    return (
+      <Button
+        type="button"
+        variant="link"
+        className="min-h-11 justify-self-start p-0"
+        onClick={() => setOpen(true)}
+      >
+        {another ? "+ Use another gift card" : "+ Use a gift card"}
       </Button>
-      <p className="text-xs text-muted-foreground">
-        You pay on the payment provider's own page, then come back here.
-      </p>
+    );
+  }
+  return (
+    <Form onSubmit={onSubmit} className="grid gap-2">
+      <Field need="required" missing="Add the code from the email" className="grid gap-2">
+        <FieldLabel htmlFor="guest-gift-code">Gift card code</FieldLabel>
+        <div className="flex flex-wrap gap-2">
+          <Input
+            id="guest-gift-code"
+            name="code"
+            className="min-w-0 flex-1"
+            autoComplete="off"
+            autoCapitalize="characters"
+            spellCheck={false}
+            maxLength={60}
+          />
+          <Button type="submit" variant="outline" disabled={pending}>
+            {pending ? "Checking…" : "Use it"}
+          </Button>
+        </div>
+      </Field>
+      {error && <FieldError>{error}</FieldError>}
     </Form>
   );
 }

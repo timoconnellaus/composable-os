@@ -105,6 +105,12 @@
       }
     },
     {
+      "name": "credit.mine",
+      "audiences": ["customer"],
+      "risk": "read",
+      "hostInternal": true
+    },
+    {
       "name": "desk.accept",
       "audiences": ["public"],
       "risk": "write",
@@ -189,6 +195,38 @@
         "perCaller": {},
         "group": "code",
         "guesses": "code"
+      }
+    },
+    {
+      "name": "giftCard.add",
+      "audiences": ["staff", "customer"],
+      "risk": "write",
+      "hostInternal": true,
+      "perAddress": {
+        "tier": "write",
+        "perCaller": {},
+        "group": "giftcode",
+        "guesses": "code"
+      }
+    },
+    {
+      "name": "giftCard.buy",
+      "audiences": ["staff", "customer", "public"],
+      "risk": "write",
+      "hostInternal": true,
+      "perAddress": {
+        "tier": "write",
+        "perCaller": {},
+        "group": "order.start"
+      }
+    },
+    {
+      "name": "giftCard.forSale",
+      "audiences": ["staff", "customer", "public"],
+      "risk": "read",
+      "hostInternal": true,
+      "perAddress": {
+        "tier": "read"
       }
     },
     {
@@ -333,6 +371,18 @@
       "hostInternal": true
     },
     {
+      "name": "me.birthDate.get",
+      "audiences": ["customer"],
+      "risk": "read",
+      "hostInternal": true
+    },
+    {
+      "name": "me.birthDate.set",
+      "audiences": ["customer"],
+      "risk": "write",
+      "hostInternal": true
+    },
+    {
       "name": "me.birthday.get",
       "audiences": ["customer"],
       "risk": "read",
@@ -342,6 +392,12 @@
       "name": "me.birthday.set",
       "audiences": ["customer"],
       "risk": "write",
+      "hostInternal": true
+    },
+    {
+      "name": "me.calendar",
+      "audiences": ["customer"],
+      "risk": "read",
       "hostInternal": true
     },
     {
@@ -419,6 +475,12 @@
       "name": "me.get",
       "audiences": ["customer"],
       "risk": "read"
+    },
+    {
+      "name": "me.may",
+      "audiences": ["customer"],
+      "risk": "read",
+      "hostInternal": true
     },
     {
       "name": "me.phone.check",
@@ -520,6 +582,15 @@
       "toolOnly": true
     },
     {
+      "name": "openingHours.now",
+      "audiences": ["staff", "customer", "public"],
+      "risk": "read",
+      "hostInternal": true,
+      "perAddress": {
+        "tier": "read"
+      }
+    },
+    {
       "name": "order.applyCode",
       "audiences": ["staff", "customer", "public"],
       "risk": "write",
@@ -530,6 +601,20 @@
           "by": "id"
         },
         "group": "code",
+        "guesses": "code"
+      }
+    },
+    {
+      "name": "order.applyGiftCard",
+      "audiences": ["staff", "customer", "public"],
+      "risk": "write",
+      "hostInternal": true,
+      "perAddress": {
+        "tier": "write",
+        "perCaller": {
+          "by": "id"
+        },
+        "group": "giftcode",
         "guesses": "code"
       }
     },
@@ -586,6 +671,15 @@
       }
     },
     {
+      "name": "order.removeGiftCard",
+      "audiences": ["staff", "customer", "public"],
+      "risk": "write",
+      "hostInternal": true,
+      "perAddress": {
+        "tier": "write"
+      }
+    },
+    {
       "name": "order.start",
       "audiences": ["staff", "customer", "public"],
       "risk": "write",
@@ -611,6 +705,15 @@
       }
     },
     {
+      "name": "order.toPay",
+      "audiences": ["staff", "customer", "public"],
+      "risk": "read",
+      "hostInternal": true,
+      "perAddress": {
+        "tier": "read"
+      }
+    },
+    {
       "name": "order.view",
       "audiences": ["staff", "customer", "public"],
       "risk": "read",
@@ -618,6 +721,12 @@
       "perAddress": {
         "tier": "read"
       }
+    },
+    {
+      "name": "person.agesFit",
+      "audiences": ["staff", "customer"],
+      "risk": "read",
+      "hostInternal": true
     },
     {
       "name": "practitioner.me",

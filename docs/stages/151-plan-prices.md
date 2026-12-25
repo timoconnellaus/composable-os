@@ -60,9 +60,9 @@ today is charged a cent differently.
 ## The screens
 
 - **The plan editor** (staff, an editor with a preview): name, what it includes, prices, the payment
-  day, and a phone beside it showing what members see. Save draft, or Put on sale. A place is left
-  for what later pieces add: ages (04), a joining fee (20), notice and leaving (21), pausing (22),
-  locations (28), who may have a price (30).
+  day, the ages it is for (04), and a phone beside it showing what members see. Save draft, or Put on
+  sale. A place is left for what later pieces add: a joining fee (20), notice and leaving (21),
+  pausing (22), locations (28), who may have a price (30).
 - **Plans** (website) and a plan's own page: its prices as choices, what is paid, how often, the
   contract, and what is paid today. The phone app shows the same and sends the member to the website
   to join.
@@ -121,4 +121,8 @@ What the build settled or left:
   closer to it than that pays for the days until the one after.
 - The phone app's plans screen (`memberships-native-plans`) is built and drawn, and no app route opens
   it yet: the member app's Account tab places it.
+- Saving a plan needs the permission `memberships:plans` (admins and members have it; an admin can
+  give it to a coach). An assistant's save waits, whole, for a person to approve.
+- The ages a plan is for (ADR 2041) are asked for an upfront price as for a repeating one. Being on
+  hold (ADR 2060) stops bookings and the door, not a purchase, and that holds for both too.
 - The runbook's part 9 has not been run. No business sells these prices until it has.

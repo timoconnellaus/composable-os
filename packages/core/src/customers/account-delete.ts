@@ -24,8 +24,10 @@ import { flag } from "@composable-os/db";
 import { sha256Hex } from "../content/cache.ts";
 import type { HandlerContext } from "../operation.ts";
 import { changeOrder, loadOrderRow } from "../orders/orders.ts";
+import { loadOrderCurrency } from "../orders/settings.ts";
 import { callerMover } from "../records/lifecycle.ts";
 import { dependantsLeftAlone } from "../records/person-links.ts";
+import { creditState } from "../stored-value/history.ts";
 import { coolOffOpen } from "../subscriptions/cooling-off.ts";
 import { loadSubscriptionRow } from "../subscriptions/events.ts";
 import { cancelAtPeriodEnd, RUNNING } from "../subscriptions/subscriptions.ts";
@@ -100,6 +102,8 @@ export interface DeletePreview {
   subscriptions: EndingSubscription[];
   orders: CancelledOrder[];
   leftForStaff: LeftForStaff;
+  /** What they have to spend with the business, gone once their data is erased; null for none. */
+  credit: { amount: number; currency: string } | null;
   /** What confirming must echo: changes whenever any of the above does. */
   expect: string;
 }
@@ -237,6 +241,10 @@ export async function deletePreview(ctx: HandlerContext, personId: string): Prom
     invoicesOwed,
     dependantsWithoutGuardian: (await dependantsLeftAlone(ctx, [personId])).length,
   };
+  const currency = await loadOrderCurrency(db);
+  const has = currency ? (await creditState(db, personId, currency, ctx.now)).balance : 0;
+  const credit = currency && has > 0 ? { amount: has, currency } : null;
+
   // Not a secret, a fingerprint: the ids acted on and what is left, so a confirm made on an older
   // preview is told. How a subscription ends is left out: the provider's event can say it is
   // already ending between the two calls, and it changes nothing the member agreed to.
@@ -245,9 +253,10 @@ export async function deletePreview(ctx: HandlerContext, personId: string): Prom
       subscriptions: subscriptions.map((s) => s.id),
       orders: orders.map((o) => o.id),
       leftForStaff,
+      ...(credit ? { credit } : {}),
     }),
   );
-  return { subscriptions, orders, leftForStaff, expect: expect.slice(0, 32) };
+  return { subscriptions, orders, leftForStaff, credit, expect: expect.slice(0, 32) };
 }
 
 /**

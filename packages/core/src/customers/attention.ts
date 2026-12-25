@@ -39,8 +39,9 @@ import {
   attachedDocuments,
   countingAcceptance,
   familyAcceptances,
-  type PersonFacts,
-  personFacts,
+  isMinor,
+  NO_PERSON,
+  peopleFacts,
 } from "../agreements/due.ts";
 import { boundOf } from "../allowance/periods.ts";
 import { holderOf } from "../allowance/records.ts";
@@ -111,17 +112,6 @@ const ORDERS_READ = 50;
 const LINKS_READ = 10;
 
 /**
- * A live dependant from the seam's family (ADR 0540): in no Trash, and a minor by the link, so a
- * guardian agrees for them. Nothing else of their facts changes what counts.
- */
-const DEPENDANT_FACTS: PersonFacts = {
-  exists: true,
-  inTrash: false,
-  marked: false,
-  dependant: true,
-};
-
-/**
  * Whether a holder object's passes may be listed to a customer, and the view column of its title
  * they may read: its customer is the holder's Person, and they may read its uses and its end (so
  * an item tells them nothing their own record hides). Null when not.
@@ -183,15 +173,17 @@ export async function attentionOf(
   const docs = await attachedDocuments(ctx.db, null);
   if (docs.length) {
     const accepted = await familyAcceptances(ctx.db, me);
-    const own = await personFacts(ctx.db, me);
+    const facts = await peopleFacts(ctx.db, [...people.keys()], ctx.now);
     const due: { person: typeof self; doc: (typeof docs)[number] }[] = [];
     for (const person of people.values()) {
-      const facts = person.self ? own : DEPENDANT_FACTS;
+      const theirs = facts.get(person.id) ?? NO_PERSON;
+      // A dependant old enough by their date of birth agrees for themselves (ADR 2040).
+      if (!person.self && !isMinor(theirs)) continue;
       for (const doc of docs) {
-        if (!appliesTo(doc, facts)) continue;
+        if (!appliesTo(doc, theirs)) continue;
         const { acceptance } = countingAcceptance(
           doc,
-          facts,
+          theirs,
           accepted.get(acceptanceKey(person.id, doc.id)) ?? [],
           now,
         );

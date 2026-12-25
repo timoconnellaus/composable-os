@@ -103,7 +103,7 @@ function Group({
           <ItemRow
             key={p.id}
             title={p.title ?? ""}
-            detail={p.summary ?? allowsWords(p)}
+            detail={[p.summary ?? allowsWords(p), p.ages].filter(Boolean).join(" · ")}
             status={leadPriceWords(leadPrice(p.prices, currency, p.showAs))}
             hasStatus={false}
             strongStatus
@@ -145,7 +145,7 @@ function PlanPage({
         back={t("gym.memberships.plans.backToPlans")}
         onBack={onBack}
         title={plan.title ?? ""}
-        line={plan.summary ?? allowsWords(plan)}
+        line={[plan.summary ?? allowsWords(plan), plan.ages].filter(Boolean).join(" · ")}
       />
       {plan.description ? <Text>{plan.description}</Text> : null}
       {price ? (

@@ -24,6 +24,7 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { ShoppingBagIcon } from "lucide-react";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
+import { useCreditAccess } from "#/components/credit/access";
 import { EmptyState, ErrorState } from "#/components/empty-state";
 import { PageLayout } from "#/components/layout/page-layout";
 import { OrderStateBadge } from "#/components/orders/order-state-badge";
@@ -62,11 +63,19 @@ function ordersInput(state: OrderStateName | null) {
 function OrdersPage() {
   const { view = "all" } = Route.useSearch();
   const navigate = useNavigate({ from: "/orders/" });
+  const { reports } = useCreditAccess();
   const [state, setState] = useState<OrderStateName | typeof ANY>(ANY);
 
   return (
     <PageLayout
       title="Orders"
+      actions={
+        reports ? (
+          <Button asChild variant="outline" size="sm">
+            <Link to="/orders/credit">Credit and gift cards</Link>
+          </Button>
+        ) : undefined
+      }
       description="What buyers have ordered and paid. Payments are taken on the payment provider's own page."
       tabs={
         <Tabs

@@ -5,6 +5,7 @@
 import { formatMajor, priceWords } from "@composable-os/client";
 import {
   afterFormWords,
+  agesOfForm,
   allowsWords,
   everyOf,
   hidesPrices,
@@ -56,7 +57,9 @@ export function PlanPreview({ form, currency }: { form: PlanForm; currency: stri
           >
             {form.title.trim() || t("gym.memberships.plans.name")}
           </span>
-          <span className="text-sm text-muted-foreground">{givesWords(form)}</span>
+          <span className="text-sm text-muted-foreground">
+            {[givesWords(form), agesOfForm(form)].filter(Boolean).join(" · ")}
+          </span>
         </div>
         {hidden ? (
           <span className="text-sm font-medium">{t("gym.memberships.plans.contactUs")}</span>

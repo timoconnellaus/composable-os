@@ -20,7 +20,7 @@ A membership: unlimited classes, or a number a week or a month, of the class typ
 | Title field | `title` |
 | Listed in | the menu, in its suggested place |
 | Suggested place | `people`, position 30 |
-| Behaviours | [`public`](/reference/behaviours/#public), [`sellable`](/reference/behaviours/#sellable), [`agreements`](/reference/behaviours/#agreements) |
+| Behaviours | [`ages`](/reference/behaviours/#ages), [`public`](/reference/behaviours/#public), [`sellable`](/reference/behaviours/#sellable), [`agreements`](/reference/behaviours/#agreements) |
 
 ### Fields
 
@@ -40,6 +40,9 @@ A membership: unlimited classes, or a number a week or a month, of the class typ
 | `weekdays` | `multiSelect` | Days |   | one of `1`, `2`, `3`, `4`, `5`, `6`, `7` | Empty: every day. |
 | `fromMinute` | `number` | Classes from |   | min 0; max 1440 | A class must start at or after this time of day (minutes after local midnight: 540 is 09:00). Empty: any. |
 | `untilMinute` | `number` | Classes before |   | min 1; max 1440 | A class must start before this time of day (minutes after local midnight: 960 is 16:00, 1440 the end of the day). Empty: any. |
+| `agesFrom` | `number` | Ages from |   | min 0; max 120; a person's to change | The youngest it is for. Empty: no youngest. |
+| `agesTo` | `number` | Ages to |   | min 0; max 120; a person's to change | The oldest it is for, included. Empty: no oldest. |
+| `agesIn` | `select` | Ages in |   | one of `years`, `months`; a person's to change | Years, or months for little ones. Empty: years. |
 | `trialDays` | `number` | Free trial (days) |   | min 0; max 90 | Empty or 0: charged from the start. A person gets one trial on any plan. |
 | `includesOnline` | `boolean` | Includes online courses |   |   | Members on this plan get every online course, online programs included, at no extra cost. |
 | `pauseMinDays` | `number` | Shortest pause (days) |   | min 1; max 366 | Staff pause a membership for at least this long. Empty: 1 day. |
@@ -63,6 +66,11 @@ A membership: unlimited classes, or a number a week or a month, of the class typ
 
 ```json
 {
+  "ages": {
+    "from": "agesFrom",
+    "to": "agesTo",
+    "in": "agesIn"
+  },
   "public": {
     "read": [
       "title",
@@ -78,6 +86,9 @@ A membership: unlimited classes, or a number a week or a month, of the class typ
       "weekdays",
       "fromMinute",
       "untilMinute",
+      "agesFrom",
+      "agesTo",
+      "agesIn",
       "trialDays"
     ],
     "when": {
@@ -490,7 +501,7 @@ A pass bought once: a class pack of N that expires, a drop-in (a pass of one), o
 | Title field | `title` |
 | Listed in | the menu, in its suggested place |
 | Suggested place | `people`, position 32 |
-| Behaviours | [`byHand`](/reference/behaviours/#byhand), [`public`](/reference/behaviours/#public), [`sellable`](/reference/behaviours/#sellable), [`agreements`](/reference/behaviours/#agreements) |
+| Behaviours | [`byHand`](/reference/behaviours/#byhand), [`ages`](/reference/behaviours/#ages), [`public`](/reference/behaviours/#public), [`sellable`](/reference/behaviours/#sellable), [`agreements`](/reference/behaviours/#agreements) |
 
 ### Fields
 
@@ -508,6 +519,9 @@ A pass bought once: a class pack of N that expires, a drop-in (a pass of one), o
 | `weekdays` | `multiSelect` | Days |   | one of `1`, `2`, `3`, `4`, `5`, `6`, `7` | Empty: every day. |
 | `fromMinute` | `number` | Classes from |   | min 0; max 1440 | A class must start at or after this time of day (minutes after local midnight: 540 is 09:00). Empty: any. |
 | `untilMinute` | `number` | Classes before |   | min 1; max 1440 | A class must start before this time of day (minutes after local midnight: 960 is 16:00, 1440 the end of the day). Empty: any. |
+| `agesFrom` | `number` | Ages from |   | min 0; max 120; a person's to change | The youngest it is for. Empty: no youngest. |
+| `agesTo` | `number` | Ages to |   | min 0; max 120; a person's to change | The oldest it is for, included. Empty: no oldest. |
+| `agesIn` | `select` | Ages in |   | one of `years`, `months`; a person's to change | Years, or months for little ones. Empty: years. |
 | `onePerPerson` | `boolean` | Intro offer: one per person |   |   | A person buys one of these once, across every pass type marked so, signed in. |
 | `status` | `select` | Status |   | one of `draft`, `on_sale`, `retired`; default `"draft"` |   |
 
@@ -532,6 +546,11 @@ A pass bought once: a class pack of N that expires, a drop-in (a pass of one), o
       "validDays"
     ]
   },
+  "ages": {
+    "from": "agesFrom",
+    "to": "agesTo",
+    "in": "agesIn"
+  },
   "public": {
     "read": [
       "title",
@@ -544,6 +563,9 @@ A pass bought once: a class pack of N that expires, a drop-in (a pass of one), o
       "weekdays",
       "fromMinute",
       "untilMinute",
+      "agesFrom",
+      "agesTo",
+      "agesIn",
       "onePerPerson"
     ],
     "when": {
@@ -615,7 +637,7 @@ A customer's pass: granted by a paid order (or given by staff), with its classes
 | Title field | `title` |
 | Listed in | the menu, in its suggested place |
 | Suggested place | `people`, position 33 |
-| Behaviours | [`states`](/reference/behaviours/#states), [`agreements`](/reference/behaviours/#agreements), [`customer`](/reference/behaviours/#customer), [`allowance`](/reference/behaviours/#allowance) |
+| Behaviours | [`states`](/reference/behaviours/#states), [`agesOf`](/reference/behaviours/#agesof), [`agreements`](/reference/behaviours/#agreements), [`customer`](/reference/behaviours/#customer), [`allowance`](/reference/behaviours/#allowance) |
 | Indexes | `person`; `passtype`; `order`; `status` |
 
 ### Fields
@@ -637,6 +659,8 @@ A customer's pass: granted by a paid order (or given by staff), with its classes
 | `until` | `datetime` | Expires |   | read-only |   |
 | `source` | `select` | Where it came from |   | one of `purchase`, `staff`; default `"purchase"`; read-only |   |
 | `reason` | `text` | Why it was given or voided |   | read-only |   |
+| `anywayRules` | `multiSelect` | Let past |   | one of `ages`, `birth_date_needed`, `person_on_hold`, `person_limited`; read-only | What staff let them past when they were booked. |
+| `anywayReason` | `text` | Why they were let past |   | read-only | The reason given, if any. |
 | `status` | `select` | Status |   | one of `active`, `void` |   |
 
 ### Relations
@@ -669,6 +693,14 @@ A customer's pass: granted by a paid order (or given by staff), with its classes
         "final": true
       }
     ]
+  },
+  "agesOf": {
+    "person": "person",
+    "of": "passtype",
+    "enter": [
+      "active"
+    ],
+    "anyway": "anywayRules"
   },
   "agreements": {
     "point": "membership",

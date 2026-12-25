@@ -3,6 +3,8 @@
 import { type CoreDatabase, catalogue, jsonColumn } from "@composable-os/db";
 import {
   type AcknowledgeNotices,
+  type AgesManifest,
+  type AgesOfManifest,
   type AgreeManifest,
   type AgreementsManifest,
   type AllowanceManifest,
@@ -23,8 +25,10 @@ import {
   type IntakeManifest,
   isDocumentType,
   isRestrictedField,
+  type KeepsHoursManifest,
   type LocatedManifest,
   type OccupiesManifest,
+  type PersonRulesManifest,
   type QuotedManifest,
   RECURRING_HORIZON_DAYS,
   type RecurringScheduleManifest,
@@ -116,8 +120,13 @@ export interface ObjectDefinitionJson {
   discount?: DiscountManifest;
   /** An agreement point (stage 44, ADR 0641), as declared. */
   agreements?: AgreementsManifest;
+  /** Who it is for by age, and what a record is checked against (stage 144, ADR 2041). */
+  ages?: AgesManifest;
+  agesOf?: AgesOfManifest;
   /** A health-note list (stage 44, ADR 0643), as declared. */
   healthNotes?: { list: string; person: string };
+  /** Records that book a Person (stage 146, ADR 2060), as declared. */
+  personRules?: PersonRulesManifest;
   states?: StatesManifest;
   /** The journey signals declared on it (stage 53, ADR 0802), resolved. */
   signals?: ObjectSignal[];
@@ -134,6 +143,8 @@ export interface ObjectDefinitionJson {
   quoted?: QuotedManifest;
   /** A claim on a thing (stage 49, ADR 0765), as declared. */
   occupies?: OccupiesManifest;
+  /** When each record is open (stage 145, ADR 2051), as declared. */
+  keepsHours?: KeepsHoursManifest;
   /** Which location each record is at (stage 64, ADR 0911), as declared. */
   located?: LocatedManifest;
   /** Paths that must name the same location (ADR 0911), as declared. */
@@ -1720,7 +1731,10 @@ export function buildRegistry(state: SchemaState): Map<string, ObjectDefinition>
       ...(allowance ? { allowance } : {}),
       ...(discount ? { discount } : {}),
       ...(object.definition.agreements ? { agreements: object.definition.agreements } : {}),
+      ...(object.definition.ages ? { ages: object.definition.ages } : {}),
+      ...(object.definition.agesOf ? { agesOf: object.definition.agesOf } : {}),
       ...(object.definition.healthNotes ? { healthNotes: object.definition.healthNotes } : {}),
+      ...(object.definition.personRules ? { personRules: object.definition.personRules } : {}),
       ...(restricted.length ? { restricted } : {}),
       ...(object.definition.states ? { states: object.definition.states } : {}),
       ...(object.definition.signals?.length ? { signals: object.definition.signals } : {}),
@@ -1732,6 +1746,7 @@ export function buildRegistry(state: SchemaState): Map<string, ObjectDefinition>
       ...billableDefinition(object, own),
       ...quotedDefinition(object),
       ...occupiesDefinition(object, own),
+      ...(object.definition.keepsHours ? { keepsHours: object.definition.keepsHours } : {}),
       ...locatedDefinition(object, own),
       ...(object.definition.calendarEntry
         ? {

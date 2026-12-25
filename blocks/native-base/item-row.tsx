@@ -14,6 +14,8 @@ interface ItemRowLookProps {
   hasStatus?: boolean;
   status?: string;
   strongStatus?: boolean;
+  /** Whose it is, under the detail, when it is not the member's own: a child's name. */
+  whose?: string;
 }
 
 function ItemRowLook({
@@ -27,6 +29,7 @@ function ItemRowLook({
   hasStatus = true,
   status,
   strongStatus = false,
+  whose,
 }: ItemRowLookProps) {
   return (
     <Pressable style={styles.root} {...rootPress}>
@@ -36,6 +39,7 @@ function ItemRowLook({
           <Text style={styles.title}>{title}</Text>
           {hasAttention && <Text style={styles.attention}>{attention}</Text>}
           {hasDetail && <Text style={styles.detail}>{detail}</Text>}
+          {whose ? <Text style={styles.whose}>{whose}</Text> : null}
           {hasStatus && <Text style={styles.status}>{status}</Text>}
           {strongStatus && <Text style={styles.statusStrong}>{status}</Text>}
         </View>
@@ -89,6 +93,14 @@ const styles = StyleSheet.create({
     lineHeight: 16,
     color: theme.color.muted,
   },
+  whose: {
+    alignSelf: "stretch",
+    fontFamily: theme.font.family,
+    fontSize: theme.font.small,
+    lineHeight: 16,
+    fontWeight: "600",
+    color: theme.color.child,
+  },
   statusStrong: {
     alignSelf: "stretch",
     fontFamily: theme.font.family,
@@ -102,7 +114,7 @@ const styles = StyleSheet.create({
 /**
  * A row that opens something: its title, up to three lines under it (what needs attention, a
  * detail, where it is up to) and a chevron. `strongStatus` draws the status in the brand's
- * colour, for the one that is under way. A line that opens nothing is a Row; a label and its
+ * colour, for the one that is under way. `whose` names a child it is for. A line that opens nothing is a Row; a label and its
  * value is a Fact.
  */
 export function ItemRow({

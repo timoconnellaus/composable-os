@@ -24,6 +24,8 @@ import { runListQuery } from "../list.ts";
 import { defineOperation, type HandlerContext } from "../operation.ts";
 import { looksAfterPerson } from "../pack-role-looks-after.ts";
 import { loadStaffRights } from "../pack-roles.ts";
+import { personMay } from "../person-stops/may.ts";
+import { loadTimezone } from "../settings.ts";
 import { visibleSource, visibleTable } from "../visibility/index.ts";
 import { fromRow } from "./record.ts";
 
@@ -105,12 +107,22 @@ const note = z.object({
   author: z.string().nullable(),
 });
 
+const onHoldOut = z
+  .object({
+    book: z.boolean().describe("They may still book: only the door is closed to them"),
+    until: z.string().nullable().describe("When it ends, when a date is known"),
+    timezone: z.string().describe("The business's zone, which until is a day in"),
+  })
+  .nullable()
+  .describe("Staff put them on hold, or the host did (money owed); null when they are not");
+
 const basicsOut = z.object({
   id: z.string(),
   name: z.string().nullable(),
   email: z.string().nullable(),
   /** Their primary phone (the owner, 2026-12-01): to call a member about a class. */
   phone: z.string().nullable(),
+  onHold: onHoldOut,
   holds: z.array(holding),
   bookings: z.array(booking),
   /** The caller looks after them (a pack role's team, ADR 0889); always true for other staff. */
@@ -253,8 +265,8 @@ export const personBasics = defineOperation({
   description:
     "One person's basics, as the staff who look after customers see them: their name, email and primary " +
     "phone, what they " +
-    "hold (each pass or membership with its state and the uses left, never a price), and their " +
-    "bookings coming up and in the last month. Notes about them come only for the people the " +
+    "hold (each pass or membership with its state and the uses left, never a price), whether they " +
+    "are on hold and until when (never why), and their bookings coming up and in the last month. Notes about them come only for the people the " +
     "caller looks after (null otherwise), never a sensitive one. Never their other phones, address, " +
     "payments, orders, agreements or history. Read-only.",
   input: z.object({ id: z.string().min(1).max(64) }),
@@ -278,7 +290,9 @@ export const personBasics = defineOperation({
       : limit
         ? await looksAfterPerson(ctx.db, { ...limit, userId: ctx.user.id }, input.id)
         : false;
-    const [holds, bookings, notes] = await Promise.all([
+    const [may, { timezone }, holds, bookings, notes] = await Promise.all([
+      personMay(ctx.db, input.id, ctx.now),
+      loadTimezone(ctx.db),
       holdingsOf(ctx, input.id),
       bookingsOf(ctx, input.id),
       looksAfter ? notesOf(ctx, input.id) : Promise.resolve(null),
@@ -288,6 +302,10 @@ export const personBasics = defineOperation({
       name: person.display_name ?? null,
       email: person.primary_email ?? null,
       phone: person.primary_phone ?? null,
+      onHold:
+        may.book && may.comeIn
+          ? null
+          : { book: may.book, until: may.book ? may.comeInFrom : may.bookFrom, timezone },
       holds,
       bookings,
       looksAfter,

@@ -93,6 +93,9 @@ stage 30".
 - **Step 5** — not built — needs: step 1 — Reply targets, opening hours, snooze, assignment rules
   for conversations
 
+  Changed 2026-12-25 (stage 145, ADR 2050): this step does not build hours of its own. The
+  business's opening hours, staffed hours and closed dates are core's; reply targets count in them.
+
 - **Step 6** — not built — needs: step 1 — AI: the `compose` role, drafts, summaries, suggestions,
   judge warnings
 

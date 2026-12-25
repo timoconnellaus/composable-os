@@ -3,7 +3,7 @@
 // it is opened or holds something. It holds what is typed (the pack's plan-form.ts), and saves it
 // with `x.memberships.savePlan`; what may be sold, and what a member is charged, is the host's.
 //
-// Later pieces add their own sentences here: ages, joining fees, cancelling and pausing each in a
+// Ages (stage 144) have a section here. Later pieces add their own sentences: joining fees, cancelling and pausing each in a
 // Section between the prices and the "+" links.
 //
 // Drawn from the mock-up .kim/mockups/gym/plan-prices/gym.html, "New plan".
@@ -19,6 +19,7 @@ import {
   problemsOf,
   type ShowAs,
   type StaffPlan,
+  withAges,
   withoutPrice,
   withPrice,
 } from "@composable-os/pack-memberships/client";
@@ -144,6 +145,17 @@ const DATES: Choice[] = Array.from({ length: 28 }, (_, at) => ({
 }));
 const TRIALS = [7, 14, 21, 30];
 const UNLIMITED = "unlimited";
+const ANY_AGE = "any";
+/** The ages a gym usually sets, and the one held. */
+const agesUpTo = (unit: PlanForm["agesIn"], held: string): string[] => {
+  const usual = Array.from(
+    { length: unit === "months" ? 36 : 21 },
+    (_, at) => at + (unit === "months" ? 0 : 1),
+  );
+  const all = new Set([...usual, ...(unit === "months" ? [] : [50, 55, 60, 65, 70])]);
+  if (held) all.add(Number(held));
+  return [...all].sort((a, b) => a - b).map(String);
+};
 
 const usesChoices = (form: PlanForm): Choice[] => {
   const usual = [
@@ -170,7 +182,7 @@ function useChoices(memberships: Hooks, of: "bookings.classtype" | "bookings.ser
   return (data?.items ?? []).map((r) => ({ value: r.id, label: String(r.values.name ?? "") }));
 }
 
-type Extra = "trial" | "payDay" | "description" | "group" | "hide" | "showAs";
+type Extra = "ages" | "trial" | "payDay" | "description" | "group" | "hide" | "showAs";
 
 export function PlanEditor({
   memberships,
@@ -209,6 +221,7 @@ export function PlanEditor({
   };
   const open = (extra: Extra) => setOpened((was) => new Set([...was, extra]));
   const shows: Record<Extra, boolean> = {
+    ages: opened.has("ages") || form.agesFrom !== "" || form.agesTo !== "",
     trial: opened.has("trial") || form.trialDays !== "",
     payDay: opened.has("payDay") || form.payDay !== null,
     description: opened.has("description") || form.summary !== "" || form.description !== "",
@@ -490,6 +503,54 @@ export function PlanEditor({
             ) : null}
           </Section>
 
+          {shows.ages ? (
+            <Section title={t("gym.memberships.plans.ages")}>
+              <Sentence
+                before={t("gym.memberships.plans.youngest")}
+                choices={[
+                  { value: ANY_AGE, label: t("gym.memberships.plans.anyAge") },
+                  ...agesUpTo(form.agesIn, form.agesFrom).map((n) => ({ value: n, label: n })),
+                ]}
+                value={form.agesFrom || ANY_AGE}
+                onPick={(value) => {
+                  open("ages");
+                  set(withAges(form, { agesFrom: value === ANY_AGE ? "" : value }));
+                }}
+              />
+              <Sentence
+                before={t("gym.memberships.plans.oldest")}
+                choices={[
+                  { value: ANY_AGE, label: t("gym.memberships.plans.anyAge") },
+                  ...agesUpTo(form.agesIn, form.agesTo)
+                    .filter((n) => !form.agesFrom || Number(n) >= Number(form.agesFrom))
+                    .map((n) => ({ value: n, label: n })),
+                ]}
+                value={form.agesTo || ANY_AGE}
+                onPick={(value) => {
+                  open("ages");
+                  set(withAges(form, { agesTo: value === ANY_AGE ? "" : value }));
+                }}
+              />
+              <Sentence
+                before={t("gym.memberships.plans.agesIn")}
+                choices={[
+                  { value: "years", label: t("gym.memberships.plans.agesYears") },
+                  { value: "months", label: t("gym.memberships.plans.agesMonths") },
+                ]}
+                value={form.agesIn}
+                onPick={(value) => {
+                  open("ages");
+                  // 6 years is not 6 months: they are picked again.
+                  set({
+                    agesIn: value === "months" ? "months" : "years",
+                    agesFrom: "",
+                    agesTo: "",
+                  });
+                }}
+              />
+            </Section>
+          ) : null}
+
           {shows.trial ? (
             <Section title={t("gym.memberships.plans.trial")}>
               <Sentence
@@ -615,6 +676,9 @@ export function PlanEditor({
 
           <Section>
             <div className="flex flex-wrap gap-x-4">
+              {shows.ages ? null : (
+                <AddLink onClick={() => open("ages")}>{t("gym.memberships.plans.ages")}</AddLink>
+              )}
               {shows.payDay ? null : (
                 <AddLink onClick={() => open("payDay")}>
                   {t("gym.memberships.plans.payDay")}

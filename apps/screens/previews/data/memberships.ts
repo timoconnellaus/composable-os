@@ -13,6 +13,7 @@ const anyDay = { classTypes: [], weekdays: [], fromMinute: null, untilMinute: nu
 
 export const plans: Out<"x.memberships.plans"> = {
   currency: "GBP",
+  for: { personId: "p_10", name: "Rachel Moore", self: true, age: null },
   plans: [
     {
       id: "plan_offpeak",
@@ -34,6 +35,8 @@ export const plans: Out<"x.memberships.plans"> = {
         },
       ],
       uses: 8,
+      ages: null,
+      fits: true,
       per: "month",
       trialDays: null,
       classTypes: [],
@@ -61,6 +64,8 @@ export const plans: Out<"x.memberships.plans"> = {
         },
       ],
       uses: 3,
+      ages: null,
+      fits: true,
       per: "week",
       trialDays: 7,
       ...anyDay,
@@ -103,6 +108,8 @@ export const plans: Out<"x.memberships.plans"> = {
         },
       ],
       uses: null,
+      ages: null,
+      fits: true,
       per: null,
       trialDays: 7,
       ...anyDay,
@@ -162,6 +169,9 @@ const staffPlan = (
   payDate: null,
   payFirst: null,
   showAs: "weeks",
+  agesFrom: null,
+  agesTo: null,
+  agesIn: "years",
   ...more,
 });
 const staffPrice = (
@@ -234,6 +244,7 @@ export function staffRecords(input: { object: string }): Out<"record.list"> {
 
 export const passTypes: Out<"x.memberships.passTypes"> = {
   currency: "GBP",
+  for: { personId: "p_10", name: "Rachel Moore", self: true, age: null },
   passTypes: [
     {
       id: "pt_intro",
@@ -242,6 +253,8 @@ export const passTypes: Out<"x.memberships.passTypes"> = {
       description: "New to the studio? Try every class for a week.",
       price: 25,
       uses: null,
+      ages: null,
+      fits: true,
       validDays: 7,
       onePerPerson: true,
       ...anyDay,
@@ -253,6 +266,8 @@ export const passTypes: Out<"x.memberships.passTypes"> = {
       description: null,
       price: 14,
       uses: 1,
+      ages: null,
+      fits: true,
       validDays: 30,
       onePerPerson: false,
       ...anyDay,
@@ -264,6 +279,8 @@ export const passTypes: Out<"x.memberships.passTypes"> = {
       description: "Ten classes to use within three months. Works out at £12 a class.",
       price: 120,
       uses: 10,
+      ages: null,
+      fits: true,
       validDays: 90,
       onePerPerson: false,
       ...anyDay,

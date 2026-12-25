@@ -6,6 +6,7 @@ import { createTestHost, type TestHost } from "@composable-os/sdk/testing";
 import { describe, expect, it } from "vitest";
 import type { PlanInput, StaffPlan } from "../client/index.ts";
 import {
+  agesOfForm,
   amountOf,
   blankPlan,
   formOf,
@@ -15,6 +16,7 @@ import {
   newPrice,
   type PlanForm,
   problemsOf,
+  withAges,
   withoutPrice,
   withPrice,
 } from "../client/plan-form.ts";
@@ -436,6 +438,20 @@ describe("what the editor holds", () => {
     expect(problemsOf(two(), true)).toBeNull();
   });
 
+  it("says who a plan is for by age, and never keeps an oldest under the youngest", () => {
+    const plan = blankPlan();
+    expect(agesOfForm(plan)).toBeNull();
+    const kids = withAges(withAges(plan, { agesFrom: "6" }), { agesTo: "12" });
+    expect(agesOfForm(kids)).toBe("Ages 6 to 12");
+    expect(inputOf({ ...kids, title: "Kids" }, "draft")).toMatchObject({
+      agesFrom: 6,
+      agesTo: 12,
+      agesIn: "years",
+    });
+    expect(agesOfForm(withAges(kids, { agesFrom: "16" }))).toBe("16 and over");
+    expect(agesOfForm(withAges(kids, { agesTo: "3" }))).toBe("3 and under");
+  });
+
   it("gives back a plan it read as it was", () => {
     const plan: StaffPlan = {
       id: "plan_full",
@@ -457,6 +473,9 @@ describe("what the editor holds", () => {
       payDate: 1,
       payFirst: "full",
       showAs: "never",
+      agesFrom: 6,
+      agesTo: 12,
+      agesIn: "years",
       prices: [
         { id: "a", nextId: "b", shown: false, saleFrom: null, saleTo: null, ...like(14.5) },
         { id: "b", nextId: null, shown: false, saleFrom: null, saleTo: null, ...like(0) },

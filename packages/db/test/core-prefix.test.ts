@@ -92,6 +92,9 @@ it("every read view is rec_<object>, and none keeps the old prefix (stage 20)", 
     "rec_state_history",
     // Stage 37 (migration 0930): the stock ledger.
     "rec_stock_movement",
+    // Stage 155 (migration 2350): credit and gift cards, for reports.
+    "rec_stored_value",
+    "rec_stored_value_entry",
     "rec_subscription",
     // Stage 32b (migration 0630): plan changes and pauses asked of the provider.
     "rec_subscription_change",

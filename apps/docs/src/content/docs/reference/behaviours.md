@@ -54,11 +54,29 @@ An agreement point (see AgreementsSpec, ADR 0641): where a business may need a p
 
 Declared as `agreements: AgreementsSpec` on an object. Declared by: [`bookings.booking`](/packs/bookings/data-model/), [`bookings.appointment`](/packs/bookings/data-model/), [`courses.course`](/packs/courses/data-model/), [`courses.bundle`](/packs/courses/data-model/), [`courses.plan`](/packs/courses/data-model/), [`courses.enrolment`](/packs/courses/data-model/), [`jobs.job`](/packs/jobs/data-model/), [`jobs.variation`](/packs/jobs/data-model/), [`memberships.plan`](/packs/memberships/data-model/), [`memberships.passtype`](/packs/memberships/data-model/), [`memberships.pass`](/packs/memberships/data-model/), [`shop.variant`](/packs/shop/data-model/), [`ticketing.tickettype`](/packs/ticketing/data-model/), [`ticketing.ticket`](/packs/ticketing/data-model/).
 
+## ages
+
+Who it is for by age (see AgesSpec, ADR 2041): the fields that hold its youngest and oldest age. Checked when someone buys it, and on the records that name it with `agesOf`.
+
+Declared as `ages: AgesSpec` on an object. Declared by: [`bookings.classtype`](/packs/bookings/data-model/), [`bookings.service`](/packs/bookings/data-model/), [`memberships.plan`](/packs/memberships/data-model/), [`memberships.passtype`](/packs/memberships/data-model/).
+
+## agesOf
+
+A record checked against the ages of what it is for (see AgesOfSpec, ADR 2041): a booking against its class's type, on the day of the class. The host refuses it for every caller.
+
+Declared as `agesOf: AgesOfSpec` on an object. Declared by: [`bookings.booking`](/packs/bookings/data-model/), [`bookings.appointment`](/packs/bookings/data-model/), [`memberships.pass`](/packs/memberships/data-model/).
+
 ## healthNotes
 
 A health-note list (see HealthNotesSpec, ADR 0643): this object's records make a list staff read (a class's bookings), on which the host may mark a yes on someone's health form.
 
 Declared as `healthNotes: HealthNotesSpec` on an object. Declared by: [`bookings.booking`](/packs/bookings/data-model/).
+
+## personRules
+
+Records that book a Person (see PersonRulesSpec, ADR 2060): the host asks whether they may book now (on hold, or limited) before one is made, whoever makes it. Shipped extensions only.
+
+Declared as `personRules: PersonRulesSpec` on an object. Declared by: [`bookings.booking`](/packs/bookings/data-model/), [`bookings.appointment`](/packs/bookings/data-model/).
 
 ## states
 
@@ -120,6 +138,12 @@ A claim on a thing (see OccupiesSpec, ADR 0765): while live, the record takes th
 
 Declared as `occupies: OccupiesSpec` on an object. Declared by: [`bookings.class`](/packs/bookings/data-model/), [`bookings.appointment`](/packs/bookings/data-model/).
 
+## keepsHours
+
+When a record is open (see KeepsHoursSpec, ADR 2051): a select field saying whether a room keeps the business's hours, only its staffed hours, or its own. The host answers whether it is open now (`openingHours.now`).
+
+Declared as `keepsHours: KeepsHoursSpec` on an object. Declared by: [`bookings.room`](/packs/bookings/data-model/).
+
 ## located
 
 Which location each record is at (see LocatedSpec, ADR 0911): a required relation to one location, or `relation.field` reaching one. The host fills it while there is one open location, gives an empty zone the location's, and refuses a new record at a closed one.
@@ -136,7 +160,7 @@ Declared as `agree: readonly AgreeSpec[]` on an object. Declared by: no shipped 
 
 Events in the customer's private calendar feed (see CalendarEntrySpec, ADR 0891): the record's start, end, public title and place as paths the customer may read, and the states in which it shows. The host reads them as the customer, through the visibility seam, and shows a live dependant's to their guardian. Only shipped extensions may declare it.
 
-Declared as `calendarEntry: CalendarEntrySpec` on an object. Declared by: [`bookings.booking`](/packs/bookings/data-model/), [`ticketing.ticket`](/packs/ticketing/data-model/).
+Declared as `calendarEntry: CalendarEntrySpec` on an object. Declared by: [`bookings.booking`](/packs/bookings/data-model/), [`bookings.appointment`](/packs/bookings/data-model/), [`ticketing.ticket`](/packs/ticketing/data-model/).
 
 ## intake
 
@@ -160,7 +184,7 @@ Declared as `parties: PartiesSpec` on an object. Declared by: [`deals.deal`](/pa
 
 The object's customer (ADR 0402): whose record it is, and what that customer may read and write, field by field. `field` is a relation to one person. A signed-in customer sees only records where it is their own Person, and of those only the fields in `read`; `read` may also name the record's own `createdAt` and `updatedAt`, which the host sets (ADR 0862). Fields in `write` (a subset of `read`) are the ones they may set. Left out, the object does not exist for customers. Only shipped extensions and an org's own may declare it; a runtime extension fails `check`.
 
-Declared as `customer: CustomerSpec` on an object. Declared by: [`bookings.booking`](/packs/bookings/data-model/), [`courses.enrolment`](/packs/courses/data-model/), [`courses.review`](/packs/courses/data-model/), [`courses.progress`](/packs/courses/data-model/), [`equipment.fault`](/packs/equipment/data-model/), [`memberships.membership`](/packs/memberships/data-model/), [`memberships.pass`](/packs/memberships/data-model/), [`programs.keydate`](/packs/programs/data-model/), [`programs.assignment`](/packs/programs/data-model/), [`programs.session`](/packs/programs/data-model/), [`programs.position`](/packs/programs/data-model/), [`programs.move`](/packs/programs/data-model/), [`programs.log`](/packs/programs/data-model/), [`reviews.review`](/packs/reviews/data-model/), [`shop.shipment`](/packs/shop/data-model/), [`ticketing.ticket`](/packs/ticketing/data-model/).
+Declared as `customer: CustomerSpec` on an object. Declared by: [`bookings.booking`](/packs/bookings/data-model/), [`bookings.appointment`](/packs/bookings/data-model/), [`courses.enrolment`](/packs/courses/data-model/), [`courses.review`](/packs/courses/data-model/), [`courses.progress`](/packs/courses/data-model/), [`equipment.fault`](/packs/equipment/data-model/), [`memberships.membership`](/packs/memberships/data-model/), [`memberships.pass`](/packs/memberships/data-model/), [`programs.keydate`](/packs/programs/data-model/), [`programs.assignment`](/packs/programs/data-model/), [`programs.session`](/packs/programs/data-model/), [`programs.position`](/packs/programs/data-model/), [`programs.move`](/packs/programs/data-model/), [`programs.log`](/packs/programs/data-model/), [`reviews.review`](/packs/reviews/data-model/), [`shop.shipment`](/packs/shop/data-model/), [`ticketing.ticket`](/packs/ticketing/data-model/).
 
 ## public
 
@@ -172,13 +196,13 @@ Declared as `public: PublicSpec` on an object. Declared by: [`bookings.classtype
 
 What every signed-in customer may read of this object (ADR 0447), whoever's record it is: the fields in `read`, of the records that meet `when` (the shape of `public.when`), or of every live record without it. Beside a `customer` declaration it shares those records with every signed-in customer while each still reads and writes their own as before (a class's sessions beside a client's own); on its own it opens the records to read only (an exercise bank). An empty `read` opens the records' identity alone, which the fields other extensions add join with `readWith` (Bookings' weekly class, ADR 0402 amended 2026-12-22). Never read by the public. Only shipped extensions and an org's own may declare it.
 
-Declared as `signedIn: SignedInSpec` on an object. Declared by: [`bookings.series`](/packs/bookings/data-model/), [`equipment.item`](/packs/equipment/data-model/), [`programs.exercise`](/packs/programs/data-model/), [`programs.assignment`](/packs/programs/data-model/), [`programs.session`](/packs/programs/data-model/), [`programs.progression`](/packs/programs/data-model/), [`programs.phase`](/packs/programs/data-model/), [`programs.warmup`](/packs/programs/data-model/).
+Declared as `signedIn: SignedInSpec` on an object. Declared by: [`bookings.series`](/packs/bookings/data-model/), [`bookings.service`](/packs/bookings/data-model/), [`equipment.item`](/packs/equipment/data-model/), [`programs.exercise`](/packs/programs/data-model/), [`programs.assignment`](/packs/programs/data-model/), [`programs.session`](/packs/programs/data-model/), [`programs.progression`](/packs/programs/data-model/), [`programs.phase`](/packs/programs/data-model/), [`programs.warmup`](/packs/programs/data-model/).
 
 ## customerVia
 
 What a customer may read of a record that one of their own records points to (ADR 0439): the fields in `read`, of the records that a record of `from` (an object of this extension that declares a `customer`) whose customer is the caller points to through its relation `field`. A ticket's holder reads its event's name, times and venue whatever the event's state. Deny by default: left out, a customer reads nothing of this object through their own records. An object that declares a `customer` cannot declare it; one that declares `public` or `signedIn` can, and a customer then reads both. Only shipped extensions and an org's own may declare it.
 
-Declared as `customerVia: CustomerViaSpec` on an object. Declared by: [`bookings.classtype`](/packs/bookings/data-model/), [`bookings.class`](/packs/bookings/data-model/), [`ticketing.event`](/packs/ticketing/data-model/), [`ticketing.tickettype`](/packs/ticketing/data-model/).
+Declared as `customerVia: CustomerViaSpec` on an object. Declared by: [`bookings.classtype`](/packs/bookings/data-model/), [`bookings.class`](/packs/bookings/data-model/), [`bookings.service`](/packs/bookings/data-model/), [`ticketing.event`](/packs/ticketing/data-model/), [`ticketing.tickettype`](/packs/ticketing/data-model/).
 
 ## access
 

@@ -288,6 +288,7 @@ export const MODULE_STATE = {
   ],
   "packages/core/src/operations/screens.ts#unreadable": ["independent", LOG],
   "packages/core/src/orders/moves.ts#movingNow": ["client", PER_CALL],
+  "packages/core/src/person-stops/may.ts#computed": ["independent", CODE],
   "packages/core/src/public-limits.ts#loggedAt": ["independent", LOG],
   "packages/core/src/rate-limit.ts#warned": ["independent", LOG],
   "packages/core/src/records/follows.ts#budgets": ["client", PER_CALL],

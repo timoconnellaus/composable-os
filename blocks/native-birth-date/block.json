@@ -1,0 +1,11 @@
+{
+  "name": "native-birth-date",
+  "pack": null,
+  "skin": "native",
+  "operations": ["me.birthDate.set"],
+  "files": ["birth-date-step.tsx", "LICENSE"],
+  "dependsOn": ["native-base"],
+  "packages": {
+    "@composable-os/client": "*"
+  }
+}

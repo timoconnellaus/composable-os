@@ -12,7 +12,7 @@ Each tool is called as `x.memberships.<tool>`. Its description is the one a mode
 
 ### plans
 
-The membership plans on sale, in the business's order: each plan's title, group, a line on what it gives, description, its prices (how much, in the major unit of `currency`, how often it is paid, how long its contract is and the price it moves to after), classes per week or month (null: unlimited), the class types, days and times it allows, and the days of its free trial. A plan with no price here has one only the business can give: say to contact them. What a price comes to for one person, today and after, is subscription.quote's; whether they get the trial is the host's, when they subscribe (subscription.start). Read-only.
+The membership plans on sale, in the business's order: each plan's title, group, a line on what it gives, description, its prices (how much, in the major unit of `currency`, how often it is paid, how long its contract is and the price it moves to after), classes per week or month (null: unlimited), the class types, days and times it allows, and the days of its free trial. Each says who it is for by age, and whether it is for the signed-in customer, or the child of theirs named by personId. A plan with no price here has one only the business can give: say to contact them. What a price comes to for one person, today and after, is subscription.quote's; whether they get the trial is the host's, when they subscribe (subscription.start). Read-only.
 
 |  |  |
 | --- | --- |
@@ -21,7 +21,9 @@ The membership plans on sale, in the business's order: each plan's title, group,
 
 #### Input
 
-No fields.
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `personId` | string |   | min length 1, max length 64 | Whose ages to go by: a child linked to them; left out, the signed-in customer's own |
 
 #### Output
 
@@ -55,11 +57,18 @@ No fields.
 | `plans[].prices[].next.count` | number | yes |   | Paid every this many of `unit`: 2 with week is every 2 weeks |
 | `plans[].prices[].next.lengthUnit` | `"none"`, `"weeks"`, `"months"`, `"payments"` | yes |   | What its length is counted in; `none`: no contract |
 | `plans[].prices[].next.length` | number or null | yes |   | How long it lasts, in `lengthUnit` |
+| `plans[].ages` | string or null | yes |   | Who it is for by age: "Ages 6 to 12", "18 and over"; null when for everyone |
+| `plans[].fits` | boolean or null | yes |   | Whether it is for the person asked about; null when that is not known |
+| `for` | object or null | yes |   | Who `fits` is about; null for a visitor |
+| `for.personId` | string | yes |   |   |
+| `for.name` | string | yes |   |   |
+| `for.self` | boolean | yes |   |   |
+| `for.age` | number or null | yes |   | Today, in whole years; null: no date of birth held |
 | `currency` | string or null | yes |   | The currency prices are in (ISO 4217), the deployment's one; null until it is set |
 
 ### passTypes
 
-The passes on sale, bought once: class packs, drop-ins and intro offers. Each one's title, a line on what it gives, description, price (in the major unit of `currency`), its classes, how many days it is valid for from the day it is bought (null: it does not expire), the class types, days and times it allows, and whether it is an intro offer (one per person, bought signed in; the host refuses a second). Read-only.
+The passes on sale, bought once: class packs, drop-ins and intro offers. Each one's title, a line on what it gives, description, price (in the major unit of `currency`), its classes, how many days it is valid for from the day it is bought (null: it does not expire), the class types, days and times it allows, and whether it is an intro offer (one per person, bought signed in; the host refuses a second). Each says who it is for by age, and whether it is for the signed-in customer, or the child of theirs named by personId. Read-only.
 
 |  |  |
 | --- | --- |
@@ -68,7 +77,9 @@ The passes on sale, bought once: class packs, drop-ins and intro offers. Each on
 
 #### Input
 
-No fields.
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `personId` | string |   | min length 1, max length 64 | Whose ages to go by: a child linked to them; left out, the signed-in customer's own |
 
 #### Output
 
@@ -87,6 +98,13 @@ No fields.
 | `passTypes[].uses` | number or null | yes |   |   |
 | `passTypes[].validDays` | number or null | yes |   |   |
 | `passTypes[].onePerPerson` | boolean | yes |   |   |
+| `passTypes[].ages` | string or null | yes |   | Who it is for by age: "Ages 6 to 12", "18 and over"; null when for everyone |
+| `passTypes[].fits` | boolean or null | yes |   | Whether it is for the person asked about; null when that is not known |
+| `for` | object or null | yes |   | Who `fits` is about; null for a visitor |
+| `for.personId` | string | yes |   |   |
+| `for.name` | string | yes |   |   |
+| `for.self` | boolean | yes |   |   |
+| `for.age` | number or null | yes |   | Today, in whole years; null: no date of birth held |
 | `currency` | string or null | yes |   | The currency prices are in (ISO 4217), the deployment's one; null until it is set |
 
 ### buy
@@ -226,7 +244,7 @@ For staff: one person's memberships and passes, with their state, what each allo
 
 ### givePass
 
-Give a person a pass by hand, free, with the reason: a pass type's classes, or fewer if given (never more), valid from now for the type's days, as the host works them out for a pass bought. An intro offer given this way is the person's one: refused if they have had it. Recorded as given by staff, with who gave it and why. A person on the staff only (never the assistant or an automation), with the memberships:passes permission. Returns the pass.
+Give a person a pass by hand, free, with the reason: a pass type's classes, or fewer if given (never more), valid from now for the type's days, as the host works them out for a pass bought. An intro offer given this way is the person's one: refused if they have had it. Recorded as given by staff, with who gave it and why. A person on the staff only (never the assistant or an automation), with the memberships:passes permission. Refused for someone outside the pass type's ages, unless `anyway` lets them past. Returns the pass.
 
 |  |  |
 | --- | --- |
@@ -243,6 +261,9 @@ Give a person a pass by hand, free, with the reason: a pass type's classes, or f
 | `passTypeId` | string | yes | min length 1, max length 64 |   |
 | `reason` | string | yes | min length 3, max length 500 |   |
 | `uses` | integer |   | ≥ 1, ≤ 1000 | Fewer classes than the pass type gives; default: the type's |
+| `anyway` | object |   |   | Go ahead although a rule says no (their age, no date of birth, on hold, or outside what they can book: the last two need a reason). Only a person on the staff, after being shown the refusal; kept with the reason. |
+| `anyway.rules` | array of `"ages"`, `"birth_date_needed"`, `"person_on_hold"`, `"person_limited"` | yes | at least 1, at most 4 | The rules you were shown: each refusal's code. Any other rule still refuses |
+| `anyway.reason` | string |   | max length 300 | Why, in your words |
 
 #### Output
 
@@ -316,6 +337,9 @@ No fields.
 | `plans[].payDate` | number or null | yes |   |   |
 | `plans[].payFirst` | `"days"`, `"full"` or null | yes |   |   |
 | `plans[].showAs` | `"weeks"`, `"always"`, `"never"` | yes |   |   |
+| `plans[].agesFrom` | number or null | yes |   |   |
+| `plans[].agesTo` | number or null | yes |   |   |
+| `plans[].agesIn` | `"years"`, `"months"` | yes |   |   |
 | `plans[].prices` | array of object | yes |   |   |
 | `plans[].prices[].amount` | number | yes |   | In the major unit of `currency` |
 | `plans[].prices[].unit` | `"week"`, `"month"`, `"year"`, `"once"` | yes |   | Paid by the week, month or year; `once`: paid upfront |
@@ -331,12 +355,14 @@ No fields.
 
 ### savePlan
 
-For staff: save a membership plan with all of its prices, a new one or one there is. Give the whole plan: a field left out is emptied, and a price left out is removed. Changing or removing a price changes nothing for people who joined at it: they keep what they agreed to. Each price says how much, how often (every 2 weeks: week and 2; once: paid upfront for its length), its contract (12 months; none), and, by its place in the list, the price it moves to by itself after. `status` on_sale puts the plan on sale, last, once every price is saved; draft keeps it to staff; retired stops selling it. A price that is not shown is sold by staff only, and a plan showing none says to contact the business. Returns the plan's id.
+For staff: save a membership plan with all of its prices, a new one or one there is. Give the whole plan: a field left out is emptied, and a price left out is removed. Changing or removing a price changes nothing for people who joined at it: they keep what they agreed to. Each price says how much, how often (every 2 weeks: week and 2; once: paid upfront for its length), its contract (12 months; none), and, by its place in the list, the price it moves to by itself after. `status` on_sale puts the plan on sale, last, once every price is saved; draft keeps it to staff; retired stops selling it. A price that is not shown is sold by staff only, and a plan showing none says to contact the business. For a person with the memberships:plans permission; anyone else's waits for a person to approve. Returns the plan's id.
 
 |  |  |
 | --- | --- |
 | Risk | `write` |
 | Audiences | `staff` |
+| Permission | `memberships:plans` |
+| Approval | a person approves anyone else's call (`personApproves`) |
 
 #### Input
 
@@ -359,6 +385,9 @@ For staff: save a membership plan with all of its prices, a new one or one there
 | `payDate` | integer or null |   | default `null` | With payDay shared: the date, for prices paid by the month or year |
 | `payFirst` | `"days"`, `"full"` or null |   | default `null` |   |
 | `showAs` | `"weeks"`, `"always"`, `"never"` |   | default `"weeks"` | When members see a price as a week's worth |
+| `agesFrom` | integer or null |   | default `null` | The youngest it is for; null: no youngest |
+| `agesTo` | integer or null |   | default `null` | The oldest it is for, included; null: no oldest |
+| `agesIn` | `"years"`, `"months"` |   | default `"years"` | What both ages are in; months for little ones |
 | `status` | `"draft"`, `"on_sale"`, `"retired"` |   | default `"draft"` |   |
 | `prices` | array of object | yes | at most 12 |   |
 | `prices[].id` | string |   | min length 1, max length 64 | One of the plan's prices to change; left out, a new price |
@@ -395,6 +424,7 @@ The operations its code may call through `ctx.ops`, as its manifest asks for the
 - [`public.list`](/reference/operations/public/#publiclist)
 - [`order.settings.get`](/reference/operations/order/#ordersettingsget)
 - [`allowance.list`](/reference/operations/allowance/#allowancelist)
+- [`person.agesFit`](/reference/operations/person/#personagesfit)
 - [`order.start`](/reference/operations/order/#orderstart)
 - [`me.family`](/reference/operations/me/#mefamily)
 

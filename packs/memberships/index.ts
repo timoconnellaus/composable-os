@@ -28,10 +28,19 @@
 //   - every term of a membership or a pass is read-only: only the host (and this pack's own staff
 //     tools, which a person calls) writes it, never a caller of the generic record operations.
 // The tools in tools.ts and plan-tools.ts compose the host's operations and hold no rule of their own.
-import { type AgreementsSpec, defineExtension } from "@composable-os/sdk";
+import {
+  AGES,
+  type AgreementsSpec,
+  ageFields,
+  anywayFields,
+  defineExtension,
+} from "@composable-os/sdk";
 import { membershipsDashboards } from "./dashboards.ts";
 import { buyPlan, plans, savePlan, staffPlans } from "./plan-tools.ts";
 import { buy, givePass, holdings, mine, passTypes, voidPass } from "./tools.ts";
+
+/** Who a plan or pass is for by age, which anyone deciding on one reads (ADR 2041). */
+const AGE_READS = [AGES.from, AGES.to, AGES.in];
 
 /** Weekdays as the host's local time numbers them (ISO: 1 is Monday), for an off-peak limit. */
 const WEEKDAYS = [
@@ -241,6 +250,8 @@ export default defineExtension({
       // The currency a plan's prices are in, for the plan editor (staff).
       "order.settings.get",
       "allowance.list",
+      // Which plans and passes are for someone's age: the member's, or their child's (ADR 2041).
+      "person.agesFit",
       "order.start",
       // The member's own id and the children staff linked to them (ADR 0540).
       "me.family",
@@ -259,6 +270,8 @@ export default defineExtension({
         "A membership: unlimited classes, or a number a week or a month, of the class types and " +
         "times it allows. What it costs is its prices. One free trial per person per plan.",
       place: { key: "people", order: 30 },
+      // Who may hold it, by age (stage 144, ADR 2041): the member's, never the payer's.
+      ages: AGES,
       fields: {
         title: { type: "text", label: "Title", required: true },
         summary: {
@@ -300,6 +313,7 @@ export default defineExtension({
           options: PER,
         },
         ...limits(false),
+        ...ageFields(),
         trialDays: {
           type: "number",
           label: "Free trial (days)",
@@ -375,6 +389,7 @@ export default defineExtension({
           "weekdays",
           "fromMinute",
           "untilMinute",
+          ...AGE_READS,
           "trialDays",
         ],
         when: { field: "status", in: ["on_sale"] },
@@ -635,6 +650,7 @@ export default defineExtension({
         "A pass bought once: a class pack of N that expires, a drop-in (a pass of one), or an " +
         "intro offer, one per person.",
       place: { key: "people", order: 32 },
+      ages: AGES,
       fields: {
         title: { type: "text", label: "Title", required: true },
         summary: { type: "text", label: "What it gives, in a line" },
@@ -657,6 +673,7 @@ export default defineExtension({
           description: "From the day it is bought. Empty: it does not expire.",
         },
         ...limits(false),
+        ...ageFields(),
         onePerPerson: {
           type: "boolean",
           label: "Intro offer: one per person",
@@ -677,6 +694,7 @@ export default defineExtension({
           "weekdays",
           "fromMinute",
           "untilMinute",
+          ...AGE_READS,
           "onePerPerson",
         ],
         when: { field: "status", in: ["on_sale"] },
@@ -743,6 +761,7 @@ export default defineExtension({
           ],
         },
         reason: { type: "text", label: "Why it was given or voided", readOnly: true },
+        ...anywayFields(),
         status: {
           type: "select",
           label: "Status",
@@ -762,6 +781,9 @@ export default defineExtension({
           { from: "active", to: "void", by: ["host"], tools: ["voidPass"], final: true },
         ],
       },
+      // The pass type's ages (stage 144, ADR 2041), today, for a pass staff give by hand; a bought
+      // one was asked when its order started.
+      agesOf: { person: "person", of: "passtype", enter: ["active"], anyway: "anywayRules" },
       // A pass given by staff by hand (givePass) starts a pass as buying one does: the same point,
       // asked by the engine when a caller makes one (stage 44, ADR 0644). A pass a paid order
       // grants is the host's, asked when the order started.
@@ -899,7 +921,8 @@ export default defineExtension({
   },
   // Giving or voiding a pass by hand: a person on the staff, with this permission, which admins
   // and members hold and a human admin may grant to anyone else (ADR 0449).
-  grantable: ["memberships:passes"],
+  // Saving a plan and its prices is the same: they are what people are charged (stage 151).
+  grantable: ["memberships:passes", "memberships:plans"],
   // What a journey can start or stop on (stage 53, ADR 0802): the host records the last time each
   // member had each, in the write's batch. A trial that turns into a paid membership is not a
   // trial ended: that is the member joining. A payment caught up, or a pause ended, is neither.

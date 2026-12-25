@@ -1,7 +1,7 @@
 // What the plan editor holds while a plan is typed (stage 151): the sentences' choices, a plan read
 // into them and written back for `savePlan`, and what is missing before it is saved. No markup and
 // no rule of its own: the tool and the host refuse what they will not take.
-import { formatRate, weeksWorth } from "@composable-os/client";
+import { ageWords, formatRate, weeksWorth } from "@composable-os/client";
 import { t } from "../messages/en.ts";
 import type { PlanInput, StaffPlan } from "./index.ts";
 import {
@@ -48,6 +48,10 @@ export interface PlanForm {
   payDate: number | null;
   payFirst: StaffPlan["payFirst"];
   showAs: ShowAs;
+  /** Empty: no youngest, no oldest. */
+  agesFrom: string;
+  agesTo: string;
+  agesIn: StaffPlan["agesIn"];
   prices: PriceForm[];
 }
 
@@ -117,6 +121,9 @@ export const blankPlan = (): PlanForm => ({
   payDate: null,
   payFirst: null,
   showAs: "weeks",
+  agesFrom: "",
+  agesTo: "",
+  agesIn: "years",
   prices: [newPrice([])],
 });
 
@@ -140,6 +147,9 @@ export const formOf = (plan: StaffPlan): PlanForm => ({
   payDate: plan.payDate,
   payFirst: plan.payFirst,
   showAs: plan.showAs,
+  agesFrom: plan.agesFrom === null ? "" : String(plan.agesFrom),
+  agesTo: plan.agesTo === null ? "" : String(plan.agesTo),
+  agesIn: plan.agesIn,
   prices: plan.prices.map((p) => ({
     key: p.id,
     id: p.id,
@@ -152,6 +162,24 @@ export const formOf = (plan: StaffPlan): PlanForm => ({
     shown: p.shown,
   })),
 });
+
+/** Who it is for by age, as members read it: "Ages 6 to 12". Null when it is for everyone. */
+export const agesOfForm = (form: PlanForm): string | null => {
+  const from = wholeOf(form.agesFrom);
+  const to = wholeOf(form.agesTo);
+  return from === null && to === null ? null : ageWords({ from, to, in: form.agesIn });
+};
+
+/** The form with one end of its ages changed; the other end gives way when they would cross. */
+export function withAges(
+  form: PlanForm,
+  change: Partial<Pick<PlanForm, "agesFrom" | "agesTo" | "agesIn">>,
+): PlanForm {
+  const next = { ...form, ...change };
+  const [from, to] = [wholeOf(next.agesFrom), wholeOf(next.agesTo)];
+  if (from === null || to === null || from <= to) return next;
+  return change.agesTo === undefined ? { ...next, agesTo: "" } : { ...next, agesFrom: "" };
+}
 
 /** An amount as typed ("64", "$64.50", "1,200"); null when it is not one. */
 export function amountOf(typed: string): number | null {
@@ -282,6 +310,9 @@ export function inputOf(form: PlanForm, status: PlanForm["status"]): PlanInput {
     payDate: form.payDate,
     payFirst: form.payFirst,
     showAs: form.showAs,
+    agesFrom: wholeOf(form.agesFrom),
+    agesTo: wholeOf(form.agesTo),
+    agesIn: form.agesIn,
     prices: prices.map((p) => ({
       ...(p.id ? { id: p.id } : {}),
       amount: amountOf(p.amount) ?? 0,

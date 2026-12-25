@@ -40,14 +40,31 @@ export async function guestPay({
   data,
 }: {
   data: { id: string; token: string; amount?: number };
-}): Promise<GuestResult<{ url: string }>> {
+}): Promise<GuestResult<{ url: string; amount: number }>> {
   const back = new URL(`/order/${encodeURIComponent(data.id)}`, window.location.origin);
   back.searchParams.set("token", data.token);
   const result = await op<CoreOutput<"order.checkout">>("order.checkout", {
     ...data,
     returnUrl: back.toString(),
   });
-  return result.ok ? { ok: true, data: { url: result.data.url } } : result;
+  return result.ok
+    ? { ok: true, data: { url: result.data.url, amount: result.data.amount } }
+    : result;
+}
+
+/** What is left to pay on the guest's order, with any gift card on it taken off (order.toPay). */
+export function guestToPay({ data }: { data: { id: string; token: string } }) {
+  return op<CoreOutput<"order.toPay">>("order.toPay", data);
+}
+
+/** Uses a gift card's code on the guest's order (order.applyGiftCard). */
+export function guestUseGiftCard({ data }: { data: { id: string; token: string; code: string } }) {
+  return op<CoreOutput<"order.applyGiftCard">>("order.applyGiftCard", data);
+}
+
+/** Takes the gift cards off the guest's order again (order.removeGiftCard). */
+export function guestRemoveGiftCard({ data }: { data: { id: string; token: string } }) {
+  return op<CoreOutput<"order.removeGiftCard">>("order.removeGiftCard", data);
 }
 
 /** Starts an order for one record as a guest, and answers its id and token. */

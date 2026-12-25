@@ -1,6 +1,7 @@
 // The fixture extension of the plan prices tests (stage 151): a plan with prices of their own
 // records, one payment day for everybody, and the membership a plan grants.
 import type { ExtensionManifest } from "@composable-os/sdk";
+import { AGES, ageFields } from "@composable-os/sdk";
 import { manifest } from "./extension-helpers.ts";
 import { CURRENCY } from "./order-fixtures.ts";
 
@@ -32,8 +33,10 @@ export function planPricesFixture(id: string, { prices = true } = {}): Extension
           price: { type: "currency", label: "Price", currency: CURRENCY },
           uses: { type: "number", label: "Uses" },
           status: select("Status", ["draft", "on_sale", "retired"]),
+          ...ageFields(),
           ...(prices ? PAY_DAY : {}),
         },
+        ages: AGES,
         public: { read: ["title", "uses"], when: { field: "status", in: ["on_sale"] } },
         sellable: {
           price: "price",

@@ -11,18 +11,22 @@
     "me.agreements.accept",
     "agreement.guestVersions",
     "x.courses.reviews",
-    "x.courses.reviewWrite"
+    "x.courses.reviewWrite",
+    "order.toPay",
+    "order.applyGiftCard",
+    "order.removeGiftCard"
   ],
   "files": ["course-page.tsx", "LICENSE"],
   "dependsOn": [
     "ui-button",
-    "ui-input",
-    "web-agree",
-    "ui-hooks",
     "ui-field",
+    "ui-hooks",
+    "ui-input",
     "ui-sale-page",
     "ui-textarea",
-    "ui-toggle-group"
+    "ui-toggle-group",
+    "web-agree",
+    "web-pay"
   ],
   "packages": {
     "@composable-os/client": "*",

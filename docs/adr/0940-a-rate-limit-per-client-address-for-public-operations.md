@@ -170,3 +170,8 @@ of 16 characters from `crypto.getRandomValues` in an alphabet with no 0, 1, I or
 
 Where this ADR says D1, read the client's Postgres schema, which the host reaches through
 Hyperdrive; the decision stands.
+
+## Amended 2026-12-25 (stage 155, [ADR 2152](2152-gift-cards-are-credit-with-a-code.md))
+An operation for customers only may declare `publicLimit` when it also declares `guesses`: a code
+that adds money can be guessed by someone signed in too. `giftCard.add` and `order.applyGiftCard`
+count wrong codes this way.

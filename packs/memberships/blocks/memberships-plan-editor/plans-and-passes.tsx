@@ -2,7 +2,7 @@
 // passes under them. A plan opens in the plan editor at the screen's own address (`?record=`, `new`
 // for a new one); a pass opens its own record. The list says a price as members see it.
 // Drawn from the mock-up .kim/mockups/gym/plan-prices/gym.html, "Plans and passes".
-import type { ScreenLinks } from "@composable-os/client";
+import { ageRange, ageWords, type ScreenLinks } from "@composable-os/client";
 import {
   allowsWords,
   formatPrice,
@@ -172,10 +172,13 @@ export function PlansAndPasses({
                   className="self-stretch"
                   divider={at > 0}
                   title={p.title}
-                  line={
+                  line={[
                     p.summary ??
-                    allowsWords({ ...p, weekdays: [], fromMinute: null, untilMinute: null })
-                  }
+                      allowsWords({ ...p, weekdays: [], fromMinute: null, untilMinute: null }),
+                    ageWords(ageRange(p.agesFrom, p.agesTo, p.agesIn)),
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
                   fact1={priceWordsOf(p, currency)}
                   fact2={statusWords(p.status)}
                   fact3={membersWords(p.members)}

@@ -109,6 +109,9 @@ export type Role = (typeof ROLES)[number];
  * - `people:link` link a guardian to a dependant and end the link (stage 31a, ADR 0540): who may
  *   act for whom. Admins only by default, grantable as `orders:refund` is, and a person only
  *   whatever is granted (the operations are `actors: ["human"]`).
+ * - `people:hold` put a person on hold, end it, and limit what one person can book (stage 146,
+ *   ADR 2060): it also opens why someone is on hold and the private note. Admins only by default,
+ *   grantable as `orders:refund` is, and a person only whatever is granted.
  * - `agreements:manage` write agreement documents, and publish, attach, detach and retire them
  *   (stage 44, ADR 0640). Admins only by default, grantable as `orders:refund` is. Publishing,
  *   attaching, detaching and retiring are a person's whatever is granted (`actors: ["human"]`);
@@ -212,6 +215,7 @@ export const PERMISSIONS = [
   "records:publish",
   "subscriptions:manage",
   "people:link",
+  "people:hold",
   "agreements:manage",
   "agreements:paper",
   "agreements:health",
@@ -285,6 +289,7 @@ export const GRANTABLE_PERMISSIONS = [
   "orders:refund",
   "subscriptions:manage",
   "people:link",
+  "people:hold",
   "agreements:manage",
   "agreements:paper",
   "agreements:health",

@@ -40,5 +40,9 @@ each of these splits one thing over several records: its classes, its members an
   check beside `enforcePurchase`.
 - A plan is made in the plan editor, not on the general form, since a plan without a price cannot be
   sold.
+- Saving a plan (`savePlan`) needs `memberships:plans`, which admins and members of the staff have and
+  an admin can give to a role such as a coach. A plan's prices and ages are a person's act (ADR
+  0552): an assistant's or an automation's save waits for a person as one approval, so a plan is
+  never left with half its prices.
 - Migration 2310 is marked breaking. It only adds, but a release from before it reads a price paid
   every 2 weeks as paid every week, so a rollback must not cross it.

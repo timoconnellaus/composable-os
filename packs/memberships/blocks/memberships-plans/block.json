@@ -10,7 +10,9 @@
     "order.checkout",
     "me.agreements.due",
     "me.agreements.accept",
-    "agreement.guestVersions"
+    "agreement.guestVersions",
+    "me.family",
+    "me.birthDate.set"
   ],
   "files": ["plans.tsx", "LICENSE"],
   "dependsOn": [
@@ -22,7 +24,10 @@
     "ui-page-layout",
     "ui-pressable",
     "ui-radio-group",
-    "web-agree"
+    "web-agree",
+    "web-birth-date",
+    "ui-select",
+    "ui-alert"
   ],
   "packages": {
     "@composable-os/client": "*",

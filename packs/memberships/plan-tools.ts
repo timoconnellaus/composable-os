@@ -12,7 +12,11 @@ import {
   z,
 } from "@composable-os/sdk";
 import {
+  agesFor,
+  agesOut,
   currency,
+  forPersonInput,
+  forWhom,
   id,
   type ListShape,
   limitsOf,
@@ -129,10 +133,11 @@ export const plans = defineTool({
     "what it gives, description, its prices (how much, in the major unit of `currency`, how often " +
     "it is paid, how long its contract is and the price it moves to after), classes per week or " +
     "month (null: unlimited), the class types, days and times it allows, and the days of its free " +
-    "trial. A plan with no price here has one only the business can give: say to contact them. " +
+    "trial. Each says who it is for by age, and whether it is for the signed-in customer, or the " +
+    "child of theirs named by personId. A plan with no price here has one only the business can give: say to contact them. " +
     "What a price comes to for one person, today and after, is subscription.quote's; whether they " +
     "get the trial is the host's, when they subscribe (subscription.start). Read-only.",
-  input: z.object({}),
+  input: forPersonInput,
   output: z.object({
     plans: z.array(
       limitsOut.extend({
@@ -147,17 +152,20 @@ export const plans = defineTool({
         trialDays: z.number().nullable(),
         showAs: showAs.describe("When to show a price as a week's worth"),
         prices: z.array(priceOut).describe("Empty: contact the business for the price"),
+        ...agesOut,
       }),
     ),
+    for: forWhom,
     currency,
   }),
   risk: "read",
   audiences: ["customer", "public"],
-  async handler(_input, ctx) {
+  async handler(input, ctx) {
     const [page, prices] = await Promise.all([
       ctx.ops.call<ListShape>("public.list", { object: PLAN, limit: PLANS_MAX }),
       pricesByPlan(ctx, "public.list"),
     ]);
+    const ages = await agesFor(ctx, PLAN, page.items, input.personId);
     const now = Date.now();
     // Outside its dates a price is not shown; the host refuses it too.
     const onNow = (p: RecordShape) => {
@@ -184,8 +192,10 @@ export const plans = defineTool({
               const next = byId.get(moves(p) ?? "");
               return { id: p.id, ...termsOf(p), next: next ? termsOf(next) : null };
             }),
+          ...ages.of(plan),
         };
       }),
+      for: ages.person,
       currency: page.currency ?? null,
     };
   },
@@ -249,6 +259,9 @@ const status = z.enum(["draft", "on_sale", "retired"]);
 const payDay = z.enum(["joined", "shared"]);
 const payFirst = z.enum(["days", "full"]);
 
+const age = z.number().int().min(0).max(120);
+const agesIn = z.enum(["years", "months"]);
+
 /** What a plan is, beside its prices: as the editor reads it and saves it. */
 const planFields = {
   title: z.string().trim().min(1).max(200),
@@ -289,6 +302,9 @@ const planFields = {
     .describe("With payDay shared: the date, for prices paid by the month or year"),
   payFirst: payFirst.nullable().default(null),
   showAs: showAs.default("weeks").describe("When members see a price as a week's worth"),
+  agesFrom: age.nullable().default(null).describe("The youngest it is for; null: no youngest"),
+  agesTo: age.nullable().default(null).describe("The oldest it is for, included; null: no oldest"),
+  agesIn: agesIn.default("years").describe("What both ages are in; months for little ones"),
 };
 
 const staffPrice = priceTerms.extend({
@@ -327,6 +343,9 @@ export const staffPlans = defineTool({
         payDate: z.number().nullable(),
         payFirst: payFirst.nullable(),
         showAs,
+        agesFrom: z.number().nullable(),
+        agesTo: z.number().nullable(),
+        agesIn,
         prices: z.array(staffPrice),
       }),
     ),
@@ -368,6 +387,9 @@ export const staffPlans = defineTool({
           payDate: num(v.payDate),
           payFirst: payFirst.nullable().catch(null).parse(text(v.payFirst)),
           showAs: oneOf(v.showAs, showAs.options, "weeks"),
+          agesFrom: num(v.agesFrom),
+          agesTo: num(v.agesTo),
+          agesIn: oneOf(v.agesIn, agesIn.options, "years"),
           prices: (prices.get(plan.id) ?? []).map((p) => ({
             id: p.id,
             ...termsOf(p),
@@ -396,7 +418,8 @@ export const savePlan = defineTool({
     "length), its contract (12 months; none), and, by its place in the list, the price it moves " +
     "to by itself after. `status` on_sale puts the plan on sale, last, once every price is saved; " +
     "draft keeps it to staff; retired stops selling it. A price that is not shown is sold by staff " +
-    "only, and a plan showing none says to contact the business. Returns the plan's id.",
+    "only, and a plan showing none says to contact the business. For a person with the " +
+    "memberships:plans permission; anyone else's waits for a person to approve. Returns the plan's id.",
   input: z.object({
     planId: id.optional().describe("The plan to change; left out, a new plan"),
     ...planFields,
@@ -424,6 +447,10 @@ export const savePlan = defineTool({
   }),
   output: z.object({ planId: z.string(), status, priceIds: z.array(z.string()) }),
   risk: "write",
+  // A plan, who it is for and its prices are a person's act (ADR 0552): an assistant or an automation
+  // may ask, and the whole save waits for a person instead of stopping part way through its prices.
+  personApproves: true,
+  permission: "memberships:plans",
   async handler(input, ctx) {
     const { planId, status: wanted, prices, ...fields } = input;
     // What the editor shows beside the price; the host holds the same when someone joins.
@@ -459,6 +486,9 @@ export const savePlan = defineTool({
         });
       }
     });
+    if (fields.agesFrom !== null && fields.agesTo !== null && fields.agesFrom > fields.agesTo) {
+      refuse("The oldest age can't be under the youngest", { rule: "ages", field: "agesTo" });
+    }
     if (wanted === "on_sale" && prices.length === 0) {
       refuse("Add a price first", { rule: "no_price" });
     }
