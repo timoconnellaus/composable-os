@@ -246,7 +246,11 @@ beforeAll(async () => {
 }, 60_000);
 
 it("an audit row keeps a private sentence's public half, through a pack's tool as well", () => {
-  const refusal = { rule: "person_on_hold", logged: "Bookings are on hold." };
+  const refusal = {
+    rule: "person_on_hold",
+    steps: ["pay"],
+    logged: { message: "Bookings are on hold.", details: { rule: "person_on_hold" } },
+  };
   const own = new ValidationError(`Bookings are on hold. ${WHY}`, refusal);
   const byTool = new OperationError("extension_error", own.message, {
     tool: "book",
@@ -562,6 +566,8 @@ describe("who may read why", () => {
       "SELECT * FROM core_audit WHERE error::text LIKE '%person_on_hold%'",
     );
     expect(JSON.stringify(refused)).toContain("Bookings are on hold until");
+    // Nor by what to do about it: "pay" would say it is about money owed.
+    expect(JSON.stringify(refused)).not.toMatch(/"steps":\s*\[\s*"|logged/);
     const logs = [
       ...(await rawSql.all("SELECT * FROM core_audit")),
       ...(await rawSql.all("SELECT * FROM core_activity")),

@@ -14,6 +14,7 @@ import { z } from "zod";
 import { ForbiddenError, ValidationError } from "../errors.ts";
 import type { ObjectDefinition } from "../fields/types.ts";
 import type { HandlerContext } from "../operation.ts";
+import type { LoggedRefusal } from "../pipeline/audit.ts";
 import { holdsPermission } from "../principals.ts";
 import { type PathReader, pathReader, pathTarget, UNREADABLE } from "../records/windows.ts";
 import { isTimezone, loadTimezone } from "../settings.ts";
@@ -177,8 +178,13 @@ export async function enforceHold(
     const why = seesWhy(ctx);
     const message = await heldWordsNow(ctx.db, may, ctx.now, why);
     // The audit is read by more people than may know why, and by an AI: its row says they are on
-    // hold and until when, as anyone else is told.
-    const logged = why ? { logged: await heldWordsNow(ctx.db, may, ctx.now, false) } : {};
+    // hold and until when, as anyone else is told, and not the steps, which say what kind it is.
+    const logged: LoggedRefusal | null = why
+      ? {
+          message: await heldWordsNow(ctx.db, may, ctx.now, false),
+          details: { rule: HELD_RULE, until: may.bookFrom },
+        }
+      : null;
     passOrRefuse(
       ctx,
       object,
@@ -194,7 +200,7 @@ export async function enforceHold(
             ? [...new Set(may.reasons.filter((r) => r.covers !== "door").map((r) => r.step))]
             : [],
           anyway: mayAskAnyway(ctx, object, before),
-          ...logged,
+          ...(logged ? { logged } : {}),
         }),
     );
   }

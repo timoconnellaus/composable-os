@@ -154,24 +154,35 @@ interface AuditRow {
 }
 
 /**
- * A refusal as its audit row keeps it. Some sentences are for the caller alone (why someone is on
- * hold): such an error says in `details.logged` what the row holds in place of its message. It is in
- * the details, not the class, so it holds when the refusal passes through a pack's tool.
+ * A refusal as its audit row keeps it. Some refusals are for the caller alone (why someone is on
+ * hold): such an error says in `details.logged` the message and the details its row holds, in place
+ * of both. The row holds what is named there and nothing else, so what an error gains later stays
+ * out until it is named. It is in the details, not the class, so it holds when the refusal passes
+ * through a pack's tool.
  */
 export function errorForAudit(error: OperationError): SerializedOperationError {
   const kept = error.toJSON();
   const details = asDetails(kept.details);
+  const own = loggedOf(details);
+  if (own) return { code: kept.code, ...own };
   // A tool's error holds the refusal it met in its own details.
-  const inner = asDetails(details?.details);
-  if (typeof details?.logged === "string") {
-    const { logged, ...rest } = details;
-    return { code: kept.code, message: logged as string, details: rest };
-  }
-  if (typeof inner?.logged === "string") {
-    const { logged, ...rest } = inner;
-    return { code: kept.code, message: logged as string, details: { ...details, details: rest } };
-  }
-  return kept;
+  const met = loggedOf(asDetails(details?.details));
+  return met
+    ? { code: kept.code, message: met.message, details: { ...details, details: met.details } }
+    : kept;
+}
+
+/** What an error with these details has its audit row hold (`errorForAudit`). */
+export interface LoggedRefusal {
+  message: string;
+  details: Record<string, unknown>;
+}
+
+function loggedOf(details: Record<string, unknown> | undefined): LoggedRefusal | null {
+  const logged = asDetails(details?.logged);
+  return typeof logged?.message === "string"
+    ? { message: logged.message, details: asDetails(logged.details) ?? {} }
+    : null;
 }
 
 const asDetails = (value: unknown) =>
