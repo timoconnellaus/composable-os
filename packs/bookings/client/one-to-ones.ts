@@ -15,6 +15,7 @@ import {
   withAgreements,
 } from "@composable-os/client";
 import { t } from "../messages/en.ts";
+import { useBring } from "./bring.ts";
 import type { BookingsHooks, BookingsOperations } from "./index.ts";
 import { cancelByLabel, classTime, dayHeading, nearDay } from "./index.ts";
 
@@ -182,7 +183,12 @@ export type UseState = <T>(initial: T | (() => T)) => [T, (next: T | ((was: T) =
 
 type BookHooks = Pick<
   BookingsHooks,
-  "useFamily" | "useOneToOneTimes" | "useOneToOneCheck" | "useBookOneToOne"
+  | "useFamily"
+  | "useOneToOneTimes"
+  | "useOneToOneCheck"
+  | "useBookOneToOne"
+  | "useWhatToBring"
+  | "useChangeGear"
 >;
 
 export type OneToOneStep = "pick" | "time" | "check";
@@ -247,6 +253,14 @@ export function useOneToOneBooking(
     : [];
   const pay = payWith && ways.includes(payWith) ? payWith : (ways[0] ?? null);
   const book = bookings.useBookOneToOne();
+  // Read once the length and the time are picked, so the page that asks has it ready.
+  const bring = useBring(
+    { useState },
+    bookings,
+    step === "pick"
+      ? null
+      : { serviceId: service.id, ...(child ? { forPersonId: child.personId } : {}) },
+  );
 
   /** Back to the times as they are now, with what happened said over them. */
   async function takenBack(words: string) {
@@ -268,6 +282,7 @@ export function useOneToOneBooking(
           startsAt,
           // Who they were told, not whoever is free first by now.
           ...(told.staffMember ? { staffMemberId: told.staffMember.id } : {}),
+          ...bring.gear,
           ...(there ? { payThere: true, amount: there.amount } : { holderId: pay }),
         }),
       );
@@ -326,6 +341,8 @@ export function useOneToOneBooking(
     /** Whose date of birth it needs first (stage 144): asked in place, then `confirm` again. */
     birth,
     booking: book.isPending,
+    /** What they need to bring, and how they have it (stage 179). */
+    bring,
     /** Why the time picked cannot be booked: the host's words, with the times left that day. */
     refused: check.data?.result === "refused" ? check.data : null,
     who(id: string | null) {

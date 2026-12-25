@@ -15,6 +15,12 @@
     "rootDirs": [".", "../../../blocks"]
   },
   "include": [
+    "bookings-bring-setup/*.tsx",
+    "bookings-house-rules/*.tsx",
+    "bookings-one-to-one-parts/*.tsx",
+    "bookings-one-to-ones/*.tsx",
+    "bookings-settings/*.tsx",
+    "bookings-staff-timetable/*.tsx",
     "bookings-timetable/*.tsx",
     "bookings-desk/*.tsx",
     "bookings-class-list/*.tsx",

@@ -173,6 +173,8 @@ export interface StaffTimetableViewProps {
   workRows: StaffTimetableViewWorkRow[];
   count7: number;
   count8: number;
+  /** Under the lists in the class's sheet: who needs what. */
+  sheetMore?: ReactNode;
   queueGroups: StaffTimetableViewQueueGroup[];
   workRows3: StaffTimetableViewWorkRow2[];
   name3: string;
@@ -233,6 +235,7 @@ export function StaffTimetableView({
   workRows,
   count7,
   count8,
+  sheetMore,
   queueGroups,
   workRows3,
   name3,
@@ -617,6 +620,7 @@ export function StaffTimetableView({
                   ))}
                   count={count8}
                 />
+                {sheetMore}
               </div>
             }
           </ItemSheet>

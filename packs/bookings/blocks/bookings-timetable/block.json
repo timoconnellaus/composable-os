@@ -7,6 +7,8 @@
     "x.bookings.mine",
     "me.family",
     "x.bookings.book",
+    "x.bookings.whatToBring",
+    "x.bookings.changeGear",
     "x.bookings.joinLink",
     "x.bookings.cancel",
     "x.bookings.buy",
@@ -27,6 +29,7 @@
     "LICENSE"
   ],
   "dependsOn": [
+    "bookings-one-to-one-parts",
     "ui-alert",
     "ui-button",
     "web-agree",

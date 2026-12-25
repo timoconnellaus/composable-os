@@ -7,7 +7,9 @@ import type { z } from "@composable-os/sdk";
 import {
   type GearWay,
   gearWaysWords,
+  inSentence,
   type KnowLine,
+  knowLineWords,
   listWords,
 } from "@composable-os/sdk/bring-words";
 import type { bringSetup, whatToBring } from "../bring.ts";
@@ -19,6 +21,7 @@ export type BringSetup = z.output<typeof bringSetup.output>;
 type Gear = WhatToBring["gear"][number];
 
 export type { GearWay, KnowLine };
+export { knowLineWords };
 
 /** What is asked about: something to book, or a booking there is. */
 export type BringOf = z.input<typeof whatToBring.input>;
@@ -49,12 +52,10 @@ export interface BringAsk {
 }
 
 const many = (name: string) => /s$/i.test(name.trim()) && !/ss$/i.test(name.trim());
-const small = (name: string) =>
-  /^[A-Z][a-z]/.test(name) ? name.charAt(0).toLowerCase() + name.slice(1) : name;
 
 /** "Got grip socks?", "Got your towel?" */
 export const gotIt = (name: string) =>
-  t(many(name) ? "gym.bring.got" : "gym.bring.gotYour", { name: small(name) });
+  t(many(name) ? "gym.bring.got" : "gym.bring.gotYour", { name: inSentence(name) });
 
 const money = (amount: number, currency: string | null) =>
   formatMajor(amount, currency) || String(amount);
@@ -89,7 +90,7 @@ function askOf(gear: Gear, picks: Picks, currency: string | null, booked: boolea
 }
 
 /** The parts of React it runs on. */
-interface ReactState {
+export interface ReactState {
   useState<T>(initial: T): [T, (next: T) => void];
 }
 
@@ -111,6 +112,8 @@ export interface Bring {
   withPrice: (label: string) => string;
   /** "$3.00 to pay at the desk." */
   line: string | null;
+  /** The same where the booking is paid for now: "$3.00 is added to your payment." */
+  added: string | null;
   /** What could not be changed, in the host's words. */
   problem: string | null;
   /** What must still be answered, in words: "Say how you have this first: grip socks." */
@@ -143,7 +146,7 @@ export function useBring(
     0,
   );
   const price = money(due, data?.currency ?? null);
-  const open = gear.filter((one) => one.must && !wayOf(one)).map((one) => small(one.name));
+  const open = gear.filter((one) => one.must && !wayOf(one)).map((one) => inSentence(one.name));
 
   async function save(id: string, way: GearWay) {
     if (!of || change.isPending) return;
@@ -190,11 +193,27 @@ export function useBring(
         : data?.paid
           ? t("gym.bring.paid", { price })
           : t("gym.bring.atDesk", { price }),
+    added: due > 0 ? t("gym.bring.added", { price }) : null,
     problem: problem?.key === key ? problem.words : null,
     missing: open.length
       ? t(open.length > 1 ? "gym.bring.sayThese" : "gym.bring.sayThis", { names: listWords(open) })
       : null,
   };
+}
+
+type ListedGear = { name: string; way: GearWay | null };
+
+/** One person's gear as a class list says it: "Grip socks to borrow". Their own is not said. */
+export function gearToHandOver(gear: readonly ListedGear[]): string[] {
+  return gear.flatMap(({ name, way }) =>
+    way === "borrow"
+      ? [t("gym.bring.toBorrow", { name })]
+      : way === "buy"
+        ? [t("gym.bring.toBuy", { name })]
+        : way === null
+          ? [t("gym.bring.notSaid", { name })]
+          : [],
+  );
 }
 
 /** What the set-up says of a thing: "Must have · bring your own, borrow for $3.00 or buy for $15.00". */

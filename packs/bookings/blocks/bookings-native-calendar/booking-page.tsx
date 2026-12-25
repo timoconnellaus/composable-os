@@ -16,10 +16,12 @@ import {
   type MyBooking,
   refusalMessage,
   startsLabel,
+  useBring,
   waitlistPlace,
 } from "@composable-os/pack-bookings/client";
 import { t } from "@composable-os/pack-bookings/messages";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
+import { WhatToBring } from "../bookings-native-parts/what-to-bring.tsx";
 import { useBookingCancel } from "../bookings-native-timetable/cancel-booking.ts";
 import { useClassLink, useClock, withLink } from "../bookings-native-timetable/class-link.tsx";
 import { type OpenedEntry, useAddToPhone } from "../native-calendar/calendar-screen.tsx";
@@ -27,7 +29,13 @@ import { type EntryFact, EntryPage } from "../native-calendar/entry-page.tsx";
 
 export type BookingPageHooks = Pick<
   BookingsHooks,
-  "useMyBookings" | "useBook" | "useCancel" | "useLeaveWaitlist" | "useJoinLink"
+  | "useMyBookings"
+  | "useBook"
+  | "useCancel"
+  | "useLeaveWaitlist"
+  | "useJoinLink"
+  | "useWhatToBring"
+  | "useChangeGear"
 >;
 
 /** What the page says of a booking: whose it is, who coaches it and where, and what is left to do. */
@@ -80,6 +88,12 @@ export function BookingPage({
   const now = useClock();
   const link = useClassLink(bookings, booking && hasPlace(booking) ? booking : null, now);
   const cancelledClass = booking?.classState === "cancelled";
+  const bring = useBring(
+    { useState },
+    bookings,
+    booking && !cancelledClass ? { bookingId: booking.id } : null,
+    { locked: Date.parse(booking?.startsAt ?? "") <= now },
+  );
   const cancelling = useBookingCancel({
     bookings,
     onRefused: () => void mine.refetch?.(),
@@ -108,6 +122,8 @@ export function BookingPage({
         ...(child ? { forPersonId: child } : {}),
         ...(was.holderId ? { holderId: was.holderId } : {}),
         ...(was.online?.joining ? { online: true } : {}),
+        // How they had what it needs, as it stood.
+        ...bring.gear,
         waitlist: false,
       });
       say({
@@ -144,7 +160,14 @@ export function BookingPage({
       problem={
         booking ? (cancelledClass ? cancelledWords(booking) : cancelling.problemOf(booking)) : null
       }
-      {...(booking && !cancelledClass ? withLink(cancelling.footOf(booking), link) : {})}
-    />
+      {...(booking && !cancelledClass
+        ? withLink(
+            { ...(bring.line ? { line: bring.line } : {}), ...cancelling.footOf(booking) },
+            link,
+          )
+        : {})}
+    >
+      <WhatToBring bring={bring} />
+    </EntryPage>
   );
 }

@@ -31,6 +31,7 @@ import { GetInButton } from "../native-get-in/get-in-button.tsx";
 import { OpeningHoursScreen } from "../native-opening-hours/opening-hours-screen.tsx";
 import { type BookPart, BookTab } from "./book-tab.tsx";
 import { HomeScreen } from "./home-screen.tsx";
+import { type HouseRulesHooks, HouseRulesScreen } from "./house-rules-screen.tsx";
 
 export type { BookPart } from "./book-tab.tsx";
 
@@ -81,7 +82,8 @@ export function memberTabs({
   trainingParts?: readonly TabPart[];
   bookings: ComponentProps<typeof TimetableScreen>["bookings"] &
     ComponentProps<typeof BookingsScreen>["bookings"] &
-    CheckInHooks;
+    CheckInHooks &
+    HouseRulesHooks;
   /** Draws a QR code. With it, Account has the member's check-in code. */
   Qr?: QrCode;
   /** Keeps what they filter classes by on this phone. Without it the filter lasts while the app is open. */
@@ -190,8 +192,9 @@ export function memberTabs({
       icon: UserRound,
       ownScreen: true,
       render: ({ signOut }) => (
-        <AccountScreen
+        <Account
           {...account}
+          bookings={bookings}
           title={t("gym.app.titleAccount")}
           sections={sections.filter((s) => !ARE_TABS.has(s.key))}
           rows={[...checkIn, ...opening, ...rows]}
@@ -231,6 +234,24 @@ export function memberTabs({
   });
   const [first, ...rest] = tabs;
   return [withGetIn(first), ...rest.map(withGetIn)];
+}
+
+/** Account, with the gym's house rules after its opening hours once it has written some. */
+function Account({
+  bookings,
+  rows = [],
+  ...account
+}: AccountProps & { bookings: HouseRulesHooks }) {
+  const rules: AccountRow[] = bookings.useHouseRules().data?.groups.length
+    ? [
+        {
+          key: "house-rules",
+          label: t("gym.bring.houseRules"),
+          render: ({ onBack }) => <HouseRulesScreen bookings={bookings} onBack={onBack} />,
+        },
+      ]
+    : [];
+  return <AccountScreen {...account} rows={[...rows, ...rules]} />;
 }
 
 /** The member's code to check in, and their PIN, opened from it. */

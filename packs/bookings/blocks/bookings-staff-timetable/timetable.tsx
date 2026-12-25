@@ -37,6 +37,7 @@ import {
 } from "@composable-os/pack-bookings/client";
 import { t } from "@composable-os/pack-bookings/messages";
 import { type ReactNode, useEffect, useState } from "react";
+import { DeskGear } from "../bookings-one-to-one-parts/class-gear.tsx";
 import { Button } from "../ui-button/button.tsx";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "../ui-dialog/dialog.tsx";
 import {
@@ -488,6 +489,8 @@ type SheetHooks = Pick<
   | "useFindPeople"
   | "useCancelClass"
   | "useAddBirthDate"
+  | "useGearPaid"
+  | "useCurrency"
 >;
 
 /**
@@ -693,6 +696,9 @@ function WeekWithSheet({
         change: setMoveTo,
       },
     }),
+    sheetMore: (
+      <DeskGear bookings={bookings} list={list.data} onChanged={() => void list.refetch?.()} />
+    ),
   } as StaffTimetableViewProps;
   return (
     <>

@@ -3,7 +3,7 @@
   "pack": "bookings",
   "skin": "web",
   "operations": [],
-  "files": ["parts.tsx", "LICENSE"],
+  "files": ["parts.tsx", "what-to-bring.tsx", "class-gear.tsx", "LICENSE"],
   "dependsOn": ["ui-button", "ui-field", "ui-radio-group", "ui-toggle-group"],
   "packages": {
     "@composable-os/client": "*",

@@ -11,8 +11,15 @@
 // hold, or booked into what they are limited from, the same way, with a reason (stage 146).
 import { birthDateErrorWords } from "@composable-os/client";
 import type { BookForResult, BookingsHooks } from "@composable-os/pack-bookings/client";
-import { agedLabel, classTime, todayIn, viewerTimeZone } from "@composable-os/pack-bookings/client";
+import {
+  agedLabel,
+  classTime,
+  todayIn,
+  useBring,
+  viewerTimeZone,
+} from "@composable-os/pack-bookings/client";
 import { useState } from "react";
+import { WhatToBring } from "../bookings-one-to-one-parts/what-to-bring.tsx";
 import { Button } from "../ui-button/button.tsx";
 import { Checkbox } from "../ui-checkbox/checkbox.tsx";
 import { Field, FieldError, FieldLabel, Form } from "../ui-field/field.tsx";
@@ -35,7 +42,13 @@ import {
 
 type Hooks = Pick<
   BookingsHooks,
-  "useDay" | "useBookFor" | "useFindPeople" | "useAges" | "useAddBirthDate"
+  | "useDay"
+  | "useBookFor"
+  | "useFindPeople"
+  | "useAges"
+  | "useAddBirthDate"
+  | "useWhatToBring"
+  | "useChangeGear"
 >;
 
 type Refused = Extract<BookForResult, { result: "refused" }>;
@@ -107,6 +120,12 @@ export function Desk({
   const ages = bookings.useAges(
     basicsOnly ? [] : (found.data?.people ?? []).map((person) => person.id),
   );
+  // What the class needs, for whoever is chosen. Staff may book without asking.
+  const bring = useBring(
+    { useState },
+    bookings,
+    classId ? { classId, ...(personId ? { forPersonId: personId } : {}) } : null,
+  );
   if (day.isPending) return <p aria-busy="true">Loading the day…</p>;
   if (day.error || !day.data) return <FieldError>We could not load the day.</FieldError>;
   // Only a scheduled class can be booked; the host refuses the others anyway.
@@ -127,6 +146,7 @@ export function Desk({
           ? { personId: chosen }
           : { newPerson: { givenName, ...(familyName ? { familyName } : {}) }, confirmNew }),
         paidAtDesk,
+        ...bring.gear,
         ...(anyway ? { anyway } : {}),
       });
       if (done.result === "confirm") {
@@ -303,6 +323,8 @@ export function Desk({
             Paid at the desk (spends no membership or pass)
           </FieldLabel>
         </Field>
+        <WhatToBring bring={{ ...bring, know: [], rules: [], empty: !bring.asks.length }} />
+        {bring.line ? <p className="text-sm">{bring.line}</p> : null}
         {/* 44 high on a phone (U10): the desk books people in standing up. */}
         {aged ? null : (
           <Button type="submit" className="max-md:h-11" disabled={bookFor.isPending}>

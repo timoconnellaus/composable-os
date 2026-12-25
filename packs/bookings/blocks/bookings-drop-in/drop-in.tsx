@@ -34,8 +34,10 @@ import {
   opensLabel,
   placesLabel,
   refusalMessage,
+  useBring,
 } from "@composable-os/pack-bookings/client";
 import { type FormEvent, useState } from "react";
+import { WhatToBring } from "../bookings-one-to-one-parts/what-to-bring.tsx";
 import { Button } from "../ui-button/button.tsx";
 import { EmptyState } from "../ui-empty-state/empty-state.tsx";
 import { Field, FieldError, FieldLabel, Form } from "../ui-field/field.tsx";
@@ -49,7 +51,7 @@ import { type PayHooks, PayOrder } from "../web-pay/pay.tsx";
 export type DropInAgreements = Pick<AgreementsHooks, "useDue" | "useAccept" | "useGuestVersions">;
 
 /** `useGiveBirthDate` is a signed-in member's: a visitor signs in for a class with ages. */
-type Hooks = Pick<BookingsHooks, "useTimetable" | "useBuy"> &
+type Hooks = Pick<BookingsHooks, "useTimetable" | "useBuy" | "useWhatToBring" | "useChangeGear"> &
   Partial<Pick<BookingsHooks, "useGiveBirthDate">>;
 
 /** What the buyer is shown before they leave for the provider's page. */
@@ -173,6 +175,8 @@ function PayForm({
   onBack: () => void;
 }) {
   const buy = bookings.useBuy();
+  // What it needs, priced by the host with the class in one payment.
+  const bring = useBring({ useState }, bookings, { classId: klass.id });
   const [email, setEmail] = useState("");
   const [message, setMessage] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
@@ -202,6 +206,7 @@ function PayForm({
       const outcome = await withAgreements((previous) =>
         forgetAfter(buy.start, {
           classId: klass.id,
+          ...bring.gear,
           ...(signedIn ? {} : { email }),
           // A version replaced meanwhile: ask again with none, and the host names what is due now.
           ...(!signedIn && given && previous?.kind !== "read_again" ? { agreements: given } : {}),
@@ -328,6 +333,7 @@ function PayForm({
         <strong>{name}</strong>
         <span>{classTime(klass)}</span>
       </div>
+      <WhatToBring bring={bring} />
       {signedIn ? null : (
         <Field need="required" missing="Add your email" className="gap-1">
           <FieldLabel htmlFor="drop-in-email">Your email</FieldLabel>
@@ -348,8 +354,11 @@ function PayForm({
       ) : null}
       {message ? <p role="status">{message}</p> : null}
       {problem ? <FieldError>{problem}</FieldError> : null}
+      {(bring.missing ?? bring.added) ? (
+        <p className="text-muted-foreground text-sm">{bring.missing ?? bring.added}</p>
+      ) : null}
       <div className="flex flex-wrap gap-2">
-        <Button type="submit" disabled={busy}>
+        <Button type="submit" disabled={busy || Boolean(bring.missing)}>
           {busy ? "Opening the payment page…" : "Pay"}
         </Button>
         <Button

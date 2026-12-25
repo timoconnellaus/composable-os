@@ -3135,6 +3135,15 @@ export default defineExtension({
       place: { key: "bookings", order: 60 },
       opens: ["oneToOneSetup", "oneToOneSave"],
     },
+    // House rules, what people need and what is good to know (stage 179, ADR 2390).
+    bringSetup: {
+      label: "House rules and gear",
+      block: "bookings-bring-setup",
+      export: "BringSetup",
+      width: "standard",
+      place: { key: "bookings", order: 65 },
+      opens: ["bringSetup", "houseRulesSave", "bringSave"],
+    },
     // Class settings (stage 153, ADR 2132): every setting of this pack as sentences, in Settings in
     // place of the host's list of them, for whoever sets the classes up and may change settings.
     settings: {

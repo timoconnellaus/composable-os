@@ -33,7 +33,11 @@ import {
 import { Field, FieldDescription, FieldError, FieldLabel, Form } from "../ui-field/field.tsx";
 import { Input } from "../ui-input/input.tsx";
 import { SelectItem } from "../ui-select/select.tsx";
-import { SettingChoice, SettingLine } from "../ui-setting-sentence/setting-sentence.tsx";
+import {
+  SettingChoice,
+  SettingLine,
+  SettingSentence,
+} from "../ui-setting-sentence/setting-sentence.tsx";
 import { RulePick } from "./rule-choice.tsx";
 import {
   BeforePick,
@@ -377,6 +381,17 @@ function OnTheDay({ values, save }: SectionProps) {
         rule={{
           value: numberOf(values.reminderMinutes) ?? 0,
           onPick: (value) => save({ reminderMinutes: value }),
+        }}
+      />
+      <SettingSentence
+        control="switch"
+        before={t("gym.bring.remind")}
+        hasAfter={false}
+        hasSays
+        says={t("gym.bring.remindSays")}
+        switchProps={{
+          checked: values.remindWhatToBring !== false,
+          onCheckedChange: (on: boolean) => save({ remindWhatToBring: on }),
         }}
       />
     </Section>

@@ -28,6 +28,7 @@ import {
 import { t } from "@composable-os/pack-bookings/messages";
 import { useState } from "react";
 import { Image, StyleSheet, View } from "react-native";
+import { WhatToBring } from "../bookings-native-parts/what-to-bring.tsx";
 import { AgreementStep } from "../native-agree/agreement-step.tsx";
 import type { AskHooks } from "../native-agree/ask-guardian.tsx";
 import { Button } from "../native-base/button.tsx";
@@ -47,7 +48,13 @@ const STRIP_DAYS = 28;
 
 export type BookOneToOneHooks = Pick<
   BookingsHooks,
-  "useFamily" | "useOneToOneTimes" | "useOneToOneCheck" | "useBookOneToOne" | "useGiveBirthDate"
+  | "useFamily"
+  | "useOneToOneTimes"
+  | "useOneToOneCheck"
+  | "useBookOneToOne"
+  | "useGiveBirthDate"
+  | "useWhatToBring"
+  | "useChangeGear"
 >;
 export type OneToOneAgreements = Pick<AgreementsHooks, "useDue" | "useAccept"> & Partial<AskHooks>;
 
@@ -376,8 +383,9 @@ function CheckAndBook({ run, service }: { run: OneToOneBooking; service: OneToOn
         pay ? (
           <Button
             size="large"
-            label={t("gym.oneToOne.book")}
+            label={run.bring.withPrice(t("gym.oneToOne.book"))}
             busy={run.booking}
+            disabled={Boolean(run.bring.missing)}
             onPress={() => void run.confirm()}
           />
         ) : null
@@ -432,6 +440,10 @@ function CheckAndBook({ run, service }: { run: OneToOneBooking; service: OneToOn
           <Text tone="muted">
             {cancelTerms(told, holder ? { uses: told.uses } : { there: true })}
           </Text>
+          <WhatToBring bring={run.bring} />
+          {(run.bring.missing ?? run.bring.line) ? (
+            <Text tone="muted">{run.bring.missing ?? run.bring.line}</Text>
+          ) : null}
         </>
       ) : (
         <NoticeCard title={t("gym.oneToOne.notCovered")} line={t("gym.oneToOne.notCoveredLine")} />

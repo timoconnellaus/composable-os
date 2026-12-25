@@ -6,7 +6,8 @@
 // and who marked it first when two coaches tick at once are the host's answers, shown as they
 // come. Nothing here shows what anyone paid with.
 import type { BookingsHooks, MarkResult } from "@composable-os/pack-bookings/client";
-import { classTime } from "@composable-os/pack-bookings/client";
+import { classTime, gearToHandOver } from "@composable-os/pack-bookings/client";
+import { t } from "@composable-os/pack-bookings/messages";
 import { useState } from "react";
 import { View } from "react-native";
 import { Button } from "../native-base/button.tsx";
@@ -115,6 +116,9 @@ function ClassRoster({
           <Text>
             {classTime(list.data.class)} · {list.data.class.booked} booked of{" "}
             {list.data.class.places ?? "unlimited"}
+            {list.data.gearLine
+              ? ` · ${t("gym.bring.classNeeds", { line: list.data.gearLine })}`
+              : ""}
           </Text>
           <List empty="Nobody is booked yet.">
             {list.data.bookings
@@ -126,7 +130,11 @@ function ClassRoster({
                   <View key={booking.id}>
                     <Row
                       title={name}
-                      detail={`${STATE_LABEL[booking.state ?? ""]}${booking.markedBy ? ` (${booking.markedBy})` : ""}${booking.onHold ? " · On hold" : ""}${booking.healthNote ? " · Health note" : ""}`}
+                      detail={`${STATE_LABEL[booking.state ?? ""]}${booking.markedBy ? ` (${booking.markedBy})` : ""}${booking.onHold ? " · On hold" : ""}${booking.healthNote ? " · Health note" : ""}${gearToHandOver(
+                        booking.gear,
+                      )
+                        .map((line) => ` · ${line}`)
+                        .join("")}`}
                     />
                     {booking.state === "booked" || booking.state === "no_show" ? (
                       <Button
