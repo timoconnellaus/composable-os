@@ -7413,6 +7413,12 @@
             "maxLength": 320,
             "description": "A guest's email address"
           },
+          "forPersonId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The child it is for, linked to the signed-in parent buying it: the parent pays"
+          },
           "agreements": {
             "maxItems": 20,
             "type": "array",
@@ -7479,6 +7485,12 @@
             "type": "string",
             "maxLength": 320,
             "description": "A guest's email address"
+          },
+          "forPersonId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The child it is for, linked to the signed-in parent buying it: the parent pays"
           },
           "agreements": {
             "maxItems": 20,

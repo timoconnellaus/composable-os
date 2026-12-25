@@ -15,7 +15,10 @@
     "order.toPay",
     "order.applyGiftCard",
     "order.removeGiftCard",
-    "me.birthDate.set"
+    "me.birthDate.set",
+    "me.family.statement",
+    "me.family.sign",
+    "me.family.askToSign"
   ],
   "files": [
     "timetable.tsx",
@@ -35,7 +38,8 @@
     "ui-dialog",
     "ui-page-layout",
     "ui-queue",
-    "web-pay"
+    "web-pay",
+    "web-family"
   ],
   "packages": {
     "@composable-os/client": "*",

@@ -476,6 +476,9 @@ describe("what the editor holds", () => {
       agesFrom: 6,
       agesTo: 12,
       agesIn: "years",
+      tooOld: "move",
+      tooOldPlan: "plan_teens",
+      tooOldPrice: "price_teens",
       prices: [
         { id: "a", nextId: "b", shown: false, saleFrom: null, saleTo: null, ...like(14.5) },
         { id: "b", nextId: null, shown: false, saleFrom: null, saleTo: null, ...like(0) },

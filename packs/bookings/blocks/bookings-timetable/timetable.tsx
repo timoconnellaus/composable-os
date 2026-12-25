@@ -14,7 +14,7 @@
 // A class's row opens its dialog (26969: Book), or for a full class the waitlist's (26648: Join
 // the waitlist, the host's book with its waitlist).
 // What the designs do not draw yet keeps the old screen's way (stage 96 step 8, "not designed
-// yet" in its Status): the Booking-for choice, the host's answer after a press, the agreements step,
+// yet" in its Status): the host's answer after a press, the agreements step,
 // and the cancel's question are shown around the view until the design editor draws them.
 import {
   type AgeRefusal,
@@ -26,6 +26,10 @@ import {
   type PayingOrder,
   purchaseErrorWords,
   type RefusedDocument,
+  type SigningHooks,
+  type SigningRefusal,
+  signingHooksOf,
+  signingRefusal,
   withAgreements,
 } from "@composable-os/client";
 import type {
@@ -49,18 +53,13 @@ import {
   waitlistCloses,
   waitlistPlace,
 } from "@composable-os/pack-bookings/client";
-import { useId, useState } from "react";
+import { useState } from "react";
 import { EmptyState } from "../ui-empty-state/empty-state.tsx";
-import { Field, FieldError, FieldLabel } from "../ui-field/field.tsx";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "../ui-select/select.tsx";
+import { FieldError } from "../ui-field/field.tsx";
 import { MemberAgreementStep } from "../web-agree/agreement-step.tsx";
 import { BirthDateStep } from "../web-birth-date/birth-date-step.tsx";
+import { SignStep } from "../web-family/sign-step.tsx";
+import { WhoFor } from "../web-family/who-for.tsx";
 import { type PayHooks, PayOrder } from "../web-pay/pay.tsx";
 import {
   TimetableView,
@@ -81,7 +80,8 @@ type Hooks = Pick<
   | "useFamily"
   | "useBuy"
   | "useGiveBirthDate"
->;
+> &
+  Partial<SigningHooks>;
 
 /** A cancel the host has answered "in time" or "late" for, waiting for the member to confirm. */
 type Preview = { classId: string; state: "cancelled" | "late_cancelled"; message: string };
@@ -263,7 +263,6 @@ export function Timetable({
   const people = family.data?.people ?? [];
   // Whose bookings are shown and made: the member's own unless they pick a child.
   const [personId, setPersonId] = useState<string | null>(null);
-  const forId = useId();
   const chosen = people.find((p) => p.personId === personId && !p.self);
   const self = people.find((p) => p.self);
   const mine = bookings.useMyBookings(chosen ? { personId: chosen.personId } : {});
@@ -289,6 +288,13 @@ export function Timetable({
     asked: AgeRefusal & { personId: string };
     then: "book" | "pay";
   } | null>(null);
+  // Who a parent or guardian has to sign for first (ADR 2232), for which class.
+  const [signs, setSigns] = useState<{
+    klass: TimetableClass;
+    asked: SigningRefusal;
+    then: "book" | "pay";
+  } | null>(null);
+  const signing = signingHooksOf(bookings);
   if (paying && credit && payReturnUrl) {
     return (
       <PayOrder
@@ -342,6 +348,17 @@ export function Timetable({
     return true;
   }
 
+  /** A refusal until a parent or guardian signs: signed here, or a link sent. */
+  function signingAsked(klass: TimetableClass, error: unknown, then: "book" | "pay"): boolean {
+    const asked = signingRefusal(error);
+    if (!asked) return false;
+    if (signing) {
+      setMessage(null);
+      setSigns({ klass, asked, then });
+    } else done(asked.message);
+    return true;
+  }
+
   /** Books; `said` is what agreeing just now told them (where the copy went), said first. */
   async function bookIt(klass: TimetableClass, said: string | null = null) {
     const name = klass.title ?? "Class";
@@ -350,6 +367,7 @@ export function Timetable({
     try {
       outcome = await withAgreements(() => book.mutateAsync({ classId: klass.id, ...forWhom }));
     } catch (error) {
+      if (signingAsked(klass, error, "book")) return;
       done(
         `${first}${purchaseErrorWords(error) ?? "We could not book that just now. Try again soon."}`,
       );
@@ -384,6 +402,7 @@ export function Timetable({
         forgetAfter(buy.start, { classId: klass.id, ...forWhom }),
       );
     } catch (error) {
+      if (signingAsked(klass, error, "pay")) return;
       done(
         `${first}${purchaseErrorWords(error) ?? "We could not start the payment. Try again soon."}`,
       );
@@ -456,36 +475,18 @@ export function Timetable({
 
   return (
     <section className="grid gap-4" aria-label="Timetable">
-      {/* Not designed yet: booking for a child (ADR 0540). */}
-      {people.length > 1 ? (
-        <Field className="gap-1 text-sm">
-          <FieldLabel htmlFor={forId}>Booking for</FieldLabel>
-          <Select
-            value={chosen?.personId ?? ""}
-            onValueChange={(value) => {
-              setPersonId(value || null);
-              setMessage(null);
-              setNeeds(null);
-              // A cancel asked for one person is never confirmed for another.
-              setPreview(null);
-            }}
-            none="Me"
-          >
-            <SelectTrigger id={forId}>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {people
-                .filter((person) => !person.self)
-                .map((person) => (
-                  <SelectItem key={person.personId} value={person.personId}>
-                    {person.name}
-                  </SelectItem>
-                ))}
-            </SelectContent>
-          </Select>
-        </Field>
-      ) : null}
+      <WhoFor
+        people={people.filter((p) => !p.self)}
+        value={chosen?.personId ?? null}
+        onChange={(id) => {
+          setPersonId(id);
+          setMessage(null);
+          setNeeds(null);
+          setSigns(null);
+          // A cancel asked for one person is never confirmed for another.
+          setPreview(null);
+        }}
+      />
       {/* Not designed yet: the host's answer after a press (and the cancel's question). */}
       {message ? <p role="status">{message}</p> : null}
       {/* Not designed yet: what must be agreed to before booking or paying. */}
@@ -511,6 +512,19 @@ export function Timetable({
           onGiven={() => {
             const { klass, then } = needs;
             setNeeds(null);
+            void (then === "pay" ? pay(klass) : bookIt(klass));
+          }}
+        />
+      ) : null}
+      {signs && signing ? (
+        <SignStep
+          key={`${signs.klass.id}:${signs.asked.personId}`}
+          asked={signs.asked}
+          hooks={signing}
+          onCancel={() => setSigns(null)}
+          onSigned={() => {
+            const { klass, then } = signs;
+            setSigns(null);
             void (then === "pay" ? pay(klass) : bookIt(klass));
           }}
         />

@@ -5328,7 +5328,7 @@
     },
     {
       "name": "me.family.tooOldAnswer",
-      "description": "Choose what happens to a plan on a birthday that makes its holder too old for it, as whoever pays: move to another plan at its price, or end. Nothing is charged now; it happens on happensAt. You can change it until then.",
+      "description": "Choose what happens to a plan on a birthday that makes its holder too old for it, as whoever pays: move to another plan at its price, or end. Nothing is charged now; it happens on happensOn. You can change it until then.",
       "risk": "write",
       "audiences": ["customer"],
       "kind": "mutation",
@@ -5461,7 +5461,7 @@
     },
     {
       "name": "me.family.view",
-      "description": "Your family, as a signed-in customer: each child linked to you with their age, whether you still have to sign for them and whether they may have a sign-in of their own; children you added that staff are checking; birthdays near that make someone too old for a plan, with what happens and at what price; and, for yourself, whether a parent has to sign for you and who keeps their access when you turn 18. Read-only.",
+      "description": "Your family, as a signed-in customer: each child linked to you with their age, what they hold, their next booking, whether you still have to sign for them and whether they may have a sign-in of their own; children you added that staff are checking; birthdays near that make someone too old for a plan, with what happens and at what price; and, for yourself, whether a parent has to sign for you and who keeps their access when you turn 18. Read-only.",
       "risk": "read",
       "audiences": ["customer"],
       "kind": "query",
@@ -5503,6 +5503,98 @@
                     }
                   ],
                   "description": "Today, in whole years; null with no date of birth"
+                },
+                "plans": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "title": {
+                        "type": "string"
+                      },
+                      "subscriptionId": {
+                        "description": "Null: paid once, upfront",
+                        "type": ["string", "null"]
+                      },
+                      "state": {
+                        "type": "string",
+                        "enum": ["on", "trial", "paused", "owing"]
+                      },
+                      "endsAt": {
+                        "description": "When it ends by itself or by being cancelled",
+                        "type": ["string", "null"]
+                      },
+                      "yours": {
+                        "type": "boolean",
+                        "description": "You pay for it"
+                      },
+                      "price": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "amount": {
+                                "type": "number"
+                              },
+                              "currency": {
+                                "type": "string"
+                              },
+                              "interval": {
+                                "type": "string",
+                                "enum": ["week", "month", "year"]
+                              },
+                              "intervalCount": {
+                                "type": "number"
+                              },
+                              "nextAt": {
+                                "description": "The next payment",
+                                "type": ["string", "null"]
+                              }
+                            },
+                            "required": [
+                              "amount",
+                              "currency",
+                              "interval",
+                              "intervalCount",
+                              "nextAt"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "Only for whoever pays"
+                      }
+                    },
+                    "required": ["title", "subscriptionId", "state", "endsAt", "yours", "price"],
+                    "additionalProperties": false
+                  },
+                  "description": "What they hold now"
+                },
+                "next": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "title": {
+                          "type": "string"
+                        },
+                        "startsAt": {
+                          "type": "string"
+                        },
+                        "timeZone": {
+                          "type": "string"
+                        }
+                      },
+                      "required": ["title", "startsAt", "timeZone"],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Their next booking, in the 30 days ahead"
                 },
                 "signing": {
                   "type": "object",
@@ -5565,6 +5657,8 @@
                 "firstName",
                 "name",
                 "age",
+                "plans",
+                "next",
                 "signing",
                 "turns18On",
                 "kept",
@@ -5624,9 +5718,9 @@
                   "enum": ["move", "end", "ask"],
                   "description": "What happens then; ask: whoever pays chooses"
                 },
-                "happensAt": {
+                "happensOn": {
                   "type": "string",
-                  "description": "The birthday, or when what is paid by then runs out"
+                  "description": "YYYY-MM-DD: the birthday, or when what is paid by then runs out"
                 },
                 "toPlanTitle": {
                   "type": ["string", "null"]
@@ -5665,6 +5759,10 @@
                 },
                 "answered": {
                   "type": "boolean"
+                },
+                "says": {
+                  "type": "string",
+                  "description": "It in words: \"Leo turns 13 on 4 May. Junior ends then.\""
                 }
               },
               "required": [
@@ -5676,11 +5774,12 @@
                 "age",
                 "birthday",
                 "what",
-                "happensAt",
+                "happensOn",
                 "toPlanTitle",
                 "price",
                 "yours",
-                "answered"
+                "answered",
+                "says"
               ],
               "additionalProperties": false
             },
@@ -16306,6 +16405,12 @@
             "maxLength": 320,
             "description": "A guest's email address"
           },
+          "forPersonId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The child it is for, linked to the signed-in parent buying it: the parent pays"
+          },
           "agreements": {
             "maxItems": 20,
             "type": "array",
@@ -16399,6 +16504,12 @@
             "type": "string",
             "maxLength": 320,
             "description": "A guest's email address"
+          },
+          "forPersonId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The child it is for, linked to the signed-in parent buying it: the parent pays"
           },
           "agreements": {
             "maxItems": 20,

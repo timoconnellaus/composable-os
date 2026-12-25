@@ -199,6 +199,9 @@ export const buy = defineTool({
   input: z.object({
     passTypeId: id,
     email: z.string().trim().max(320).optional().describe("A guest's email address"),
+    forPersonId: id
+      .optional()
+      .describe("The child it is for, linked to the signed-in parent buying it: the parent pays"),
     agreements: z
       .array(z.record(z.string(), z.unknown()))
       .max(20)
@@ -229,6 +232,7 @@ export const buy = defineTool({
       lines: [{ object: PASSTYPE, id: input.passTypeId, quantity: 1 }],
       pay: "full",
       ...(input.email === undefined ? {} : { email: input.email }),
+      ...(input.forPersonId === undefined ? {} : { forPersonId: input.forPersonId }),
       ...(input.agreements === undefined ? {} : { agreements: input.agreements }),
     });
     return {

@@ -23,6 +23,10 @@ import {
   type PayingOrder,
   purchaseErrorWords,
   type RefusedDocument,
+  type SigningHooks,
+  type SigningRefusal,
+  signingHooksOf,
+  signingRefusal,
   withAgreements,
 } from "@composable-os/client";
 import type { MembershipsHooks } from "@composable-os/pack-memberships/client";
@@ -36,6 +40,8 @@ import { useForgetOnLeave } from "../ui-hooks/use-forget-on-leave.ts";
 import { Input } from "../ui-input/input.tsx";
 import { GuestAgreementStep, MemberAgreementStep } from "../web-agree/agreement-step.tsx";
 import { BirthDateStep } from "../web-birth-date/birth-date-step.tsx";
+import { SignStep } from "../web-family/sign-step.tsx";
+import { WhoFor } from "../web-family/who-for.tsx";
 import { type PayHooks, PayOrder } from "../web-pay/pay.tsx";
 
 /** The agreements hooks the inline step uses: a member's (due, accept) and a visitor's (words). */
@@ -51,7 +57,7 @@ export function Passes({
 }: {
   /** `useGiveBirthDate` is a signed-in customer's: a visitor's client does not have it. */
   memberships: Pick<MembershipsHooks, "usePassTypes" | "useBuyPass"> &
-    Partial<Pick<MembershipsHooks, "useGiveBirthDate">>;
+    Partial<Pick<MembershipsHooks, "useFamily" | "useGiveBirthDate"> & SigningHooks>;
   /** For what must be agreed to first, shown inline. Without it, the refusal is only named. */
   agreements?: PassesAgreements;
   /**
@@ -66,7 +72,9 @@ export function Passes({
   /** Where a guest signs in for an intro offer. */
   signInUrl?: string;
 }) {
-  const { data, isPending, error } = memberships.usePassTypes();
+  // Who will hold it: the member, or a child linked to them, whose parent pays (ADR 2231).
+  const [childId, setChildId] = useState<string | null>(null);
+  const { data, isPending, error } = memberships.usePassTypes(childId ? { personId: childId } : {});
   const { start, checkout } = memberships.useBuyPass();
   const [email, setEmail] = useState("");
   const [problem, setProblem] = useState<{ id: string; words: string } | null>(null);
@@ -77,6 +85,9 @@ export function Passes({
     id: string;
     asked: AgeRefusal & { personId: string };
   } | null>(null);
+  // A parent or guardian signs first (ADR 2232), for which pass.
+  const [signs, setSigns] = useState<{ id: string; asked: SigningRefusal } | null>(null);
+  const signing = signingHooksOf(memberships);
   // A visitor's agreements for one pass: this component's state only, kept if the purchase does
   // not start (nothing typed twice), forgotten once it starts and when they leave the page.
   const [agreed, setAgreed] = useState<{ id: string; given: AgreeInput[] } | null>(null);
@@ -110,6 +121,7 @@ export function Passes({
       const outcome = await withAgreements((previous) =>
         forgetAfter(start, {
           passTypeId,
+          ...(childId ? { forPersonId: childId } : {}),
           ...(signedIn ? {} : { email }),
           ...(!signedIn && given && previous?.kind !== "read_again" ? { agreements: given } : {}),
         }),
@@ -152,6 +164,11 @@ export function Passes({
         setProblem({ id: passTypeId, words: age.message });
         return;
       }
+      const sign = signingRefusal(e);
+      if (sign && signing) {
+        setSigns({ id: passTypeId, asked: sign });
+        return;
+      }
       const refusal = agreementRefusal(e);
       if (refusal) setAgreed(null);
       const details = (e as { details?: { rule?: unknown; reason?: unknown } }).details;
@@ -174,6 +191,21 @@ export function Passes({
         onCancel={() => setNeeds(null)}
         onGiven={() => {
           setNeeds(null);
+          void onBuy(id);
+        }}
+      />
+    );
+  }
+
+  if (signs && signing) {
+    const { id, asked } = signs;
+    return (
+      <SignStep
+        asked={asked}
+        hooks={signing}
+        onCancel={() => setSigns(null)}
+        onSigned={() => {
+          setSigns(null);
           void onBuy(id);
         }}
       />
@@ -212,6 +244,16 @@ export function Passes({
 
   return (
     <section className="grid gap-4" aria-label="Passes">
+      {memberships.useFamily ? (
+        <WhoForFamily
+          useFamily={memberships.useFamily}
+          value={childId}
+          onChange={(id) => {
+            setChildId(id);
+            setProblem(null);
+          }}
+        />
+      ) : null}
       {data.passTypes.map((type) => (
         <Card key={type.id} data-intro={type.onePerPerson ? "true" : undefined}>
           <CardHeader>
@@ -278,4 +320,17 @@ export function Passes({
       ))}
     </section>
   );
+}
+
+/** The member, or a child linked to them. */
+function WhoForFamily({
+  useFamily,
+  value,
+  onChange,
+}: Pick<MembershipsHooks, "useFamily"> & {
+  value: string | null;
+  onChange: (childId: string | null) => void;
+}) {
+  const family = useFamily();
+  return <WhoFor people={family.data?.dependants ?? []} value={value} onChange={onChange} />;
 }

@@ -160,20 +160,21 @@ it("no date of birth: it is asked for in place, once, with nothing started", asy
   says("Full Gym, every week");
 });
 
-it("a parent is asked who it is for only where a plan has ages", async () => {
+it("a parent is asked who it is for on every plan, and someone with no children never", async () => {
   const family = [{ personId: "per_leo", name: "Leo" }];
-  await mount(page(gym({ family }).hooks));
+  await mount(page(gym({ family, withAges: false }).hooks));
   says("Who is it for?");
+  says("Full Gym, every week");
   act(() => root?.unmount());
   document.body.innerHTML = "";
-  await mount(page(gym({ family, withAges: false }).hooks));
+  await mount(page(gym({}).hooks));
   saysNo("Who is it for?");
-  says("Full Gym, every week");
 });
 
-it("a parent reads a child's plan, and staff start it", async () => {
+it("a parent joins a child: the child holds the plan, and the parent is the one who pays", async () => {
   const family = [{ personId: "per_leo", name: "Leo" }];
-  const { hooks } = gym({ family });
+  const subscribe = vi.fn((_input: unknown) => Promise.reject(new Error("No page in a test")));
+  const { hooks } = gym({ family, subscribe: subscribe as never });
   const childs = {
     ...hooks,
     usePlans: () => hooks.usePlans({ personId: "per_leo" }),
@@ -182,6 +183,61 @@ it("a parent reads a child's plan, and staff start it", async () => {
   says("Plans for Leo");
   saysNo("Full Gym, every week");
   await openPlan("Junior");
-  says("to start this one for Leo.");
-  await expect(press("Join")).rejects.toThrow("no button");
+  await press("Join Leo");
+  expect(subscribe).toHaveBeenCalledWith(
+    expect.objectContaining({ holderPersonId: "per_leo", priceId: "p_kids_price" }),
+  );
+});
+
+it("a child nobody has signed for stops at the signature, then the same plan goes through", async () => {
+  const family = [{ personId: "per_leo", name: "Leo" }];
+  let signed = false;
+  const subscribe = vi.fn(() =>
+    Promise.reject(
+      signed
+        ? new Error("No page in a test")
+        : Object.assign(new Error("A parent or guardian signs for Leo first."), {
+            code: "invalid_input",
+            details: {
+              rule: "guardian_signs",
+              personId: "per_leo",
+              name: "Leo",
+              self: false,
+              state: "needed",
+              by: null,
+            },
+          }),
+    ),
+  );
+  const sign = vi.fn(async (_input: unknown) => {
+    signed = true;
+    return { state: "signed", by: "Sam" };
+  });
+  const { hooks } = gym({ family, subscribe });
+  await mount(
+    page({
+      ...hooks,
+      usePlans: () => hooks.usePlans({ personId: "per_leo" }),
+      useSignStatement: () => answered({ statement: "I agree for Leo to join." }),
+      useSignForChild: () => ({ mutateAsync: sign, reset: () => {}, isPending: false }),
+      useAskToSign: () => ({ mutateAsync: async () => ({}), reset: () => {}, isPending: false }),
+    } as unknown as MembershipsHooks),
+  );
+  await openPlan("Junior");
+  await press("Join Leo");
+  says("I agree for Leo to join.");
+  const name = document.body.querySelector<HTMLInputElement>("form input:not([type=radio])");
+  if (!name) throw new Error("no field for the name");
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(
+      name,
+      "Sam Fox",
+    );
+    name.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await act(async () => name.form?.requestSubmit());
+  expect(sign).toHaveBeenCalledWith(
+    expect.objectContaining({ personId: "per_leo", typedName: "Sam Fox" }),
+  );
+  expect(subscribe).toHaveBeenCalledTimes(2);
 });

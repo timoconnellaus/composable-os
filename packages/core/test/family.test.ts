@@ -54,6 +54,7 @@ const turning = (age: number, inDays: number) => {
 };
 
 interface Child {
+  plans: { yours: boolean; price: { amount: number } | null }[];
   personId: string;
   firstName: string;
   age: number | null;
@@ -72,7 +73,7 @@ interface View {
     personId: string;
     what: string;
     birthday: string;
-    happensAt: string;
+    happensOn: string;
     toPlanTitle: string | null;
     price: { amount: number } | null;
     yours: boolean;
@@ -340,6 +341,13 @@ describe("buying for a child", () => {
       holder_person_id: leo,
     });
     expect(await memberships(leo)).toMatchObject([{ values: { status: "active" } }]);
+    expect((await view(parent)).children).toMatchObject([
+      {
+        personId: leo,
+        plans: [{ state: "on", yours: true, price: { amount: 4000 }, subscriptionId: id }],
+        next: null,
+      },
+    ]);
     expect(await memberships(parent.principal.personId)).toEqual([]);
     const [order] = await rawSql.all<Record<string, unknown>>(
       "SELECT person_id, for_person_id, total, paid FROM core_order WHERE subscription_id = ?",
@@ -392,6 +400,7 @@ describe("buying for a child", () => {
       { personId: sam, toPlanTitle: "Teens", price: null, yours: false },
     ]);
     expect((await view(parent)).tooOld).toMatchObject([{ price: { amount: 5500 }, yours: true }]);
+    expect((await view(second)).children[0]?.plans).toMatchObject([{ yours: false, price: null }]);
     const id = (await view(second)).tooOld[0]?.id;
     expect(
       (await refusal(run("me.family.tooOldAnswer", { id, what: "end" }, as(second)))).code,

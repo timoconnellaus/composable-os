@@ -13,6 +13,7 @@ import {
   hidesPrices,
   inputOf,
   type MembershipsHooks,
+  moveChoices,
   newPrice,
   type PlanForm,
   type PlanProblems,
@@ -146,6 +147,8 @@ const DATES: Choice[] = Array.from({ length: 28 }, (_, at) => ({
 const TRIALS = [7, 14, 21, 30];
 const UNLIMITED = "unlimited";
 const ANY_AGE = "any";
+const AS_SETTINGS = "settings";
+const PICK = "pick";
 /** The ages a gym usually sets, and the one held. */
 const agesUpTo = (unit: PlanForm["agesIn"], held: string): string[] => {
   const usual = Array.from(
@@ -182,11 +185,72 @@ function useChoices(memberships: Hooks, of: "bookings.classtype" | "bookings.ser
   return (data?.items ?? []).map((r) => ({ value: r.id, label: String(r.values.name ?? "") }));
 }
 
+/** What happens on the birthday that makes someone too old for the plan (ADR 2233). */
+function TooOldChoice({
+  form,
+  plans,
+  currency,
+  problem,
+  onChange,
+}: {
+  form: PlanForm;
+  plans: readonly StaffPlan[];
+  currency: string | null;
+  problem: string | undefined;
+  onChange: (change: Partial<PlanForm>) => void;
+}) {
+  const moves = moveChoices(form, plans, currency);
+  const held = moves.find(
+    (m) => m.planId === form.tooOldPlan && (!form.tooOldPrice || m.priceId === form.tooOldPrice),
+  );
+  return (
+    <>
+      <Sentence
+        before={t("gym.memberships.plans.tooOldBefore")}
+        choices={[
+          { value: AS_SETTINGS, label: t("gym.memberships.plans.tooOldSettings") },
+          { value: "ask", label: t("gym.memberships.plans.tooOldAsk") },
+          { value: "end", label: t("gym.memberships.plans.tooOldEnd") },
+          ...(moves.length || form.tooOld === "move"
+            ? [{ value: "move", label: t("gym.memberships.plans.tooOldMove") }]
+            : []),
+        ]}
+        value={form.tooOld ?? AS_SETTINGS}
+        onPick={(value) => {
+          const first = moves.length === 1 ? moves[0] : undefined;
+          onChange({
+            tooOld: value === AS_SETTINGS ? null : (value as NonNullable<PlanForm["tooOld"]>),
+            ...(value === "move" && !form.tooOldPlan && first
+              ? { tooOldPlan: first.planId, tooOldPrice: first.priceId }
+              : {}),
+          });
+        }}
+      />
+      {form.tooOld === "move" ? (
+        <Sentence
+          before={t("gym.memberships.plans.tooOldTo")}
+          choices={[
+            ...(held ? [] : [{ value: PICK, label: t("gym.memberships.plans.tooOldPick") }]),
+            ...moves.map((m) => ({ value: m.priceId, label: m.label })),
+          ]}
+          value={held?.priceId ?? PICK}
+          onPick={(value) => {
+            const picked = moves.find((m) => m.priceId === value);
+            if (picked) onChange({ tooOldPlan: picked.planId, tooOldPrice: picked.priceId });
+          }}
+        />
+      ) : null}
+      {problem ? <FieldError>{problem}</FieldError> : null}
+    </>
+  );
+}
+
 type Extra = "ages" | "trial" | "payDay" | "description" | "group" | "hide" | "showAs";
 
 export function PlanEditor({
   memberships,
   plan,
+  plans = [],
   currency,
   backHref,
   recordHref,
@@ -196,6 +260,8 @@ export function PlanEditor({
   memberships: Hooks;
   /** The plan open; left out, a new one. */
   plan?: StaffPlan | undefined;
+  /** The business's plans: what someone too old for this one can move to. */
+  plans?: readonly StaffPlan[];
   currency: string | null;
   backHref?: string | undefined;
   /** The plan's own record: its days, times and pauses. */
@@ -548,6 +614,15 @@ export function PlanEditor({
                   });
                 }}
               />
+              {form.agesTo ? (
+                <TooOldChoice
+                  form={form}
+                  plans={plans}
+                  currency={currency}
+                  problem={problems?.tooOld}
+                  onChange={set}
+                />
+              ) : null}
             </Section>
           ) : null}
 

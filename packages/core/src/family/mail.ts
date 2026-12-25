@@ -112,9 +112,13 @@ export function tooOldWords(
       ? `${turns} ${step.plan_title} ends on ${happens}, when what is paid runs out.`
       : `${turns} ${step.plan_title} ends then.`;
   }
-  if (step.what === "move" && step.to_plan_title && step.to_amount !== null) {
-    const price = `${formatMoney(step.to_amount, who.currency)} every ${everyWords(step.to_interval, Number(step.to_interval_count ?? 1))}`;
-    return `${turns} ${who.self ? "You move" : "They move"} to ${step.to_plan_title}, ${price}, ${later ? `on ${happens}, when what is paid runs out` : "then"}.`;
+  if (step.what === "move" && step.to_plan_title) {
+    // What it costs is for whoever pays: to anyone else it comes without an amount.
+    const price =
+      step.to_amount === null
+        ? ""
+        : `, ${formatMoney(step.to_amount, who.currency)} every ${everyWords(step.to_interval, Number(step.to_interval_count ?? 1))},`;
+    return `${turns} ${who.self ? "You move" : "They move"} to ${step.to_plan_title}${price} ${later ? `on ${happens}, when what is paid runs out` : "then"}.`;
   }
   return `${turns} That is too old for ${step.plan_title}.`;
 }

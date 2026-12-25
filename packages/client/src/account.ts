@@ -24,6 +24,7 @@ import {
   monthName,
   type PaidEvery,
 } from "./display.ts";
+import { FAMILY_HOOKS_CALL, type FamilyOperations, familyHooks } from "./family.ts";
 import type { ClientHolding, PackClient, UseMutation, UseQuery } from "./hooks.ts";
 import { packHooks } from "./hooks.ts";
 import { joinName, splitName } from "./names.ts";
@@ -303,7 +304,7 @@ export interface DeleteDone {
 }
 
 /** The operations this entry calls, as the generated client types them. */
-export type AccountOperations = {
+export type AccountOperations = FamilyOperations & {
   "me.portal": { kind: "query"; input: Record<string, never>; output: AccountPortal };
   "me.attention": { kind: "query"; input: Record<string, never>; output: AccountAttention };
   "me.email.change": {
@@ -1435,6 +1436,7 @@ export const ACCOUNT_HOOKS_CALL = {
   useSessions: ["me.sessions.list"],
   useRevokeSession: ["me.sessions.revoke"],
   useFamily: ["me.family"],
+  ...FAMILY_HOOKS_CALL,
   useOrders: ["my.list"],
   useSubscriptions: ["subscription.list"],
   useCancelSubscription: ["subscription.cancel"],
@@ -1533,6 +1535,7 @@ function allAccountHooks(react: AccountReact, api: AccountClient) {
     useFamily() {
       return useQuery(api.query("me.family", {}));
     },
+    ...familyHooks(react, api),
     /** One page of their orders with lines, newest first: pass a page's `nextCursor` for the next. */
     useOrders(cursor?: string) {
       // Keyed under my.list, so a mutation that makes my.list stale refreshes it too.

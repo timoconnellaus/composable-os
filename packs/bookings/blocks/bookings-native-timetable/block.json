@@ -15,7 +15,10 @@
     "me.agreements.accept",
     "me.agreements.asked",
     "me.agreements.ask",
-    "me.agreements.askBusiness"
+    "me.agreements.askBusiness",
+    "me.family.statement",
+    "me.family.sign",
+    "me.family.askToSign"
   ],
   "files": [
     "timetable-screen.tsx",
@@ -25,7 +28,7 @@
     "class-view.tsx",
     "LICENSE"
   ],
-  "dependsOn": ["native-agree", "native-base", "native-birth-date"],
+  "dependsOn": ["native-agree", "native-base", "native-birth-date", "native-family"],
   "packages": {
     "@composable-os/client": "*",
     "@composable-os/pack-bookings": "*"

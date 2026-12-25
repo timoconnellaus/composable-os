@@ -107,6 +107,7 @@ export function PlansAndPasses({
         key={open}
         memberships={memberships}
         plan={plan}
+        plans={plans.data.plans}
         currency={currency}
         backHref={links?.screen("plans")}
         recordHref={plan && links ? links.record(PLAN, plan.id) : undefined}

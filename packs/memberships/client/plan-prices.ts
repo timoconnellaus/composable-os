@@ -9,6 +9,7 @@ import {
   formatMinor,
   formatRate,
   type PaidEvery,
+  rateWords,
   weeksWorth,
 } from "@composable-os/client";
 import { t } from "../messages/en.ts";
@@ -37,13 +38,7 @@ type Currency = string | null | undefined;
 export const everyOf = (price: Pick<PriceLike, "unit" | "count">): PaidEvery | null =>
   price.unit === "once" ? null : { interval: price.unit, count: price.count };
 
-const major = (minor: number, currency: Currency) => minor / 10 ** currencyDigits(currency);
-
-/** "$64 every 2 weeks", from an amount in the minor unit. */
-export const rateWords = (minor: number, currency: Currency, every: PaidEvery | null) =>
-  every
-    ? `${formatRate(major(minor, currency), currency)} ${everyWords(every)}`
-    : formatMinor(minor, currency);
+export { rateWords };
 
 /** Whether members see this price as a week's worth, as the plan says. */
 export function showsWeekly(price: PriceLike, as: ShowAs): boolean {

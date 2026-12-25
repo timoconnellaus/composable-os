@@ -48286,9 +48286,9 @@
                   ],
                   "description": "What happens then; ask: whoever pays chooses"
                 },
-                "happensAt": {
+                "happensOn": {
                   "type": "string",
-                  "description": "The birthday, or when what is paid by then runs out"
+                  "description": "YYYY-MM-DD: the birthday, or when what is paid by then runs out"
                 },
                 "toPlanTitle": {
                   "type": [
@@ -48339,6 +48339,10 @@
                 },
                 "answered": {
                   "type": "boolean"
+                },
+                "says": {
+                  "type": "string",
+                  "description": "It in words: \"Leo turns 13 on 4 May. Junior ends then.\""
                 }
               },
               "required": [
@@ -48350,11 +48354,12 @@
                 "age",
                 "birthday",
                 "what",
-                "happensAt",
+                "happensOn",
                 "toPlanTitle",
                 "price",
                 "yours",
-                "answered"
+                "answered",
+                "says"
               ],
               "additionalProperties": false
             }
@@ -155937,6 +155942,51 @@
               "months"
             ]
           },
+          "tooOld": {
+            "default": null,
+            "description": "On the birthday that makes someone too old for it: move them to tooOldPlan at tooOldPrice, end it, or ask the family; null: as Settings, Ages and families, says",
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "move",
+                  "end",
+                  "ask"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "tooOldPlan": {
+            "default": null,
+            "description": "With move: the plan they move to",
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "tooOldPrice": {
+            "default": null,
+            "description": "With move: that plan's price",
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "status": {
             "default": "draft",
             "type": "string",
@@ -156233,6 +156283,33 @@
                     "months"
                   ]
                 },
+                "tooOld": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "move",
+                        "end",
+                        "ask"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "tooOldPlan": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "tooOldPrice": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
                 "prices": {
                   "type": "array",
                   "items": {
@@ -156339,6 +156416,9 @@
                 "agesFrom",
                 "agesTo",
                 "agesIn",
+                "tooOld",
+                "tooOldPlan",
+                "tooOldPrice",
                 "prices"
               ],
               "additionalProperties": false

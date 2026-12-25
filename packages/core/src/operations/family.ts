@@ -21,6 +21,7 @@
 // Every one that changes something is a person's: never the assistant, an MCP client, an automation
 // or code. A date of birth, an address and a parent's note stay out of the audit log.
 import { flag } from "@composable-os/db";
+import { dateIn } from "@composable-os/sdk/display";
 import { z } from "zod";
 import { ageOn, birthDateSchema } from "../ages/dates.ts";
 import { loadAgeSettings } from "../ages/settings.ts";
@@ -30,8 +31,10 @@ import { dueForChild } from "../agreements/ask.ts";
 import { answersSchema, signatureSchema, typedNameSchema } from "../agreements/capture.ts";
 import { businessName, firstNameOf, sendCopiesNow } from "../agreements/copy.ts";
 import { isMinor, personFacts } from "../agreements/due.ts";
+import { addDaysToDate as addDays } from "../automations/cron.ts";
+import { customerCalendar } from "../customers/calendar.ts";
 import { ForbiddenError, NotFoundError, OperationError, ValidationError } from "../errors.ts";
-import { birthdayAt, sendFamilyMailNow, TURNED_18 } from "../family/mail.ts";
+import { birthdayAt, sendFamilyMailNow, TURNED_18, tooOldWords } from "../family/mail.ts";
 import {
   addChild,
   answerRequest,
@@ -59,6 +62,7 @@ import {
 import { ADULT, isGrown, keepParent, nearlyGrown, sweepTurning } from "../family/turning.ts";
 import { defineOperation, type HandlerContext } from "../operation.ts";
 import { type CustomerPrincipal, holdsPermission } from "../principals.ts";
+import { loadGeneralSettings } from "../settings.ts";
 import type { SubscriptionRow } from "../subscriptions/events.ts";
 import { resumeSubscription } from "../subscriptions/subscriptions.ts";
 import { GUARDIAN_LINK, isLiveDependant } from "../visibility/guardians.ts";
@@ -130,7 +134,7 @@ const tooOldCard = z.object({
   age: z.number().describe("The age they turn that day"),
   birthday: z.string().describe("YYYY-MM-DD"),
   what: z.enum(["move", "end", "ask"]).describe("What happens then; ask: whoever pays chooses"),
-  happensAt: z.string().describe("The birthday, or when what is paid by then runs out"),
+  happensOn: z.string().describe("YYYY-MM-DD: the birthday, or when what is paid by then runs out"),
   toPlanTitle: z.string().nullable(),
   price: z
     .object({
@@ -143,6 +147,7 @@ const tooOldCard = z.object({
     .describe("What it costs then; only for whoever pays, and staff"),
   yours: z.boolean().describe("You pay, so you choose"),
   answered: z.boolean(),
+  says: z.string().describe('It in words: "Leo turns 13 on 4 May. Junior ends then."'),
 });
 
 /** Birthdays told of and still to come, of these People or of plans `payer` pays for. */
@@ -166,21 +171,25 @@ async function tooOldCards(
     .orderBy("a.happens_at")
     .execute();
   const out: z.infer<typeof tooOldCard>[] = [];
+  const zone = (await loadGeneralSettings(ctx.db)).timezone;
+  const reader = ctx.principal.kind === "customer" ? ctx.principal.personId : null;
   for (const row of rows) {
     const yours = payer !== null && row.payer_person_id === payer;
+    const priced = yours || payer === null;
+    const name = await firstNameOf(ctx.db, row.person_id);
     out.push({
       id: row.id,
       subscriptionId: row.subscription_id,
       personId: row.person_id,
-      firstName: await firstNameOf(ctx.db, row.person_id),
+      firstName: name,
       planTitle: row.plan_title,
       age: Number(row.age),
       birthday: row.birthday,
       what: row.what,
-      happensAt: row.happens_at,
+      happensOn: dateIn(row.happens_at, zone),
       toPlanTitle: row.to_plan_title,
       price:
-        (yours || payer === null) && row.to_amount !== null && row.to_interval
+        priced && row.to_amount !== null && row.to_interval
           ? {
               amount: Number(row.to_amount),
               currency: row.currency,
@@ -190,16 +199,107 @@ async function tooOldCards(
           : null,
       yours,
       answered: row.answered_at !== null,
+      says: tooOldWords(
+        { ...row, to_amount: priced ? row.to_amount : null },
+        { name, self: row.person_id === reader, currency: row.currency, zone },
+      ),
     });
   }
   return out;
 }
+
+const childPlanSchema = z.object({
+  title: z.string(),
+  subscriptionId: z.string().nullable().describe("Null: paid once, upfront"),
+  state: z.enum(["on", "trial", "paused", "owing"]),
+  endsAt: z.string().nullable().describe("When it ends by itself or by being cancelled"),
+  yours: z.boolean().describe("You pay for it"),
+  price: z
+    .object({
+      amount: z.number(),
+      currency: z.string(),
+      interval: z.enum(["week", "month", "year"]),
+      intervalCount: z.number(),
+      nextAt: z.string().nullable().describe("The next payment"),
+    })
+    .nullable()
+    .describe("Only for whoever pays"),
+});
+
+/**
+ * What each child holds now: plans paid again and again, and ones paid once that have not run out.
+ * What one costs is for whoever pays it.
+ */
+async function plansOfChildren(ctx: HandlerContext, ids: readonly string[], me: string) {
+  const out = new Map<string, z.infer<typeof childPlanSchema>[]>();
+  if (!ids.length) return out;
+  const add = (id: string, plan: z.infer<typeof childPlanSchema>) =>
+    out.set(id, [...(out.get(id) ?? []), plan]);
+  const subscriptions = await ctx.db
+    .selectFrom("core_subscription")
+    .selectAll()
+    .where("holder_person_id", "in", ids)
+    .where("state", "in", ["trialing", "active", "past_due", "unpaid", "paused"])
+    .orderBy("created_at")
+    .execute();
+  for (const row of subscriptions) {
+    const yours = row.payer_person_id === me;
+    const ending = flag(row.cancel_at_period_end) ? row.current_period_end : row.cancel_at;
+    add(row.holder_person_id as string, {
+      title: row.plan_title,
+      subscriptionId: row.id,
+      state: CHILD_PLAN_STATE[row.state] ?? "on",
+      endsAt: ending ?? null,
+      yours,
+      price: yours
+        ? {
+            amount: Number(row.amount),
+            currency: row.currency,
+            interval: row.interval,
+            intervalCount: Number(row.interval_count),
+            nextAt: ending ? null : (row.current_period_end ?? null),
+          }
+        : null,
+    });
+  }
+  const upfront = await ctx.db
+    .selectFrom("core_order_grant as g")
+    .innerJoin("core_order_line as l", "l.id", "g.line_id")
+    .innerJoin("core_order as o", "o.id", "l.order_id")
+    .select(["l.title", "g.ends_at", "o.person_id", "o.for_person_id"])
+    .where("o.for_person_id", "in", ids)
+    .where("g.ends_at", ">", ctx.now)
+    .execute();
+  for (const row of upfront) {
+    add(row.for_person_id as string, {
+      title: row.title,
+      subscriptionId: null,
+      state: "on",
+      endsAt: row.ends_at,
+      yours: row.person_id === me,
+      price: null,
+    });
+  }
+  return out;
+}
+
+const CHILD_PLAN_STATE: Partial<
+  Record<SubscriptionRow["state"], z.infer<typeof childPlanSchema>["state"]>
+> = { trialing: "trial", past_due: "owing", unpaid: "owing", paused: "paused" };
+
+/** How far ahead a child's next booking is looked for. */
+const NEXT_DAYS = 30;
 
 const childSchema = z.object({
   personId: z.string(),
   firstName: z.string(),
   name: z.string(),
   age: z.number().int().nullable().describe("Today, in whole years; null with no date of birth"),
+  plans: z.array(childPlanSchema).describe("What they hold now"),
+  next: z
+    .object({ title: z.string(), startsAt: z.string(), timeZone: z.string() })
+    .nullable()
+    .describe(`Their next booking, in the ${NEXT_DAYS} days ahead`),
   signing: signingSchema,
   turns18On: z
     .string()
@@ -291,6 +391,12 @@ async function viewFamily(ctx: HandlerContext): Promise<z.infer<typeof familyVie
         ).map((a) => a.person_id)
       : [],
   );
+  const [plans, calendar] = await Promise.all([
+    plansOfChildren(ctx, ids, me),
+    ids.length
+      ? customerCalendar(ctx, { from: today, until: addDays(today, NEXT_DAYS) })
+      : { entries: [] },
+  ]);
   const children: z.infer<typeof childSchema>[] = [];
   for (const child of family.dependants) {
     const held = await birthDateOf(ctx.db, child.personId);
@@ -302,6 +408,12 @@ async function viewFamily(ctx: HandlerContext): Promise<z.infer<typeof familyVie
       firstName: await firstNameOf(ctx.db, child.personId),
       name: child.name,
       age,
+      plans: plans.get(child.personId) ?? [],
+      next:
+        calendar.entries
+          .filter((e) => e.person.id === child.personId)
+          .filter((e) => e.state === "booked" && e.startsAt > ctx.now)
+          .map(({ title, startsAt, timeZone }) => ({ title, startsAt, timeZone }))[0] ?? null,
       signing: signings.get(child.personId) ?? NOT_ASKED,
       turns18On: await turns18(ctx, child.personId),
       kept: links.some((l) => l.dependant_id === child.personId && l.kept_at !== null),
@@ -352,8 +464,8 @@ export const meFamilyView = defineOperation({
   ...mine,
   name: "me.family.view",
   description:
-    "Your family, as a signed-in customer: each child linked to you with their age, whether you " +
-    "still have to sign for them and whether they may have a sign-in of their own; children you " +
+    "Your family, as a signed-in customer: each child linked to you with their age, what they hold, " +
+    "their next booking, whether you still have to sign for them and whether they may have a sign-in of their own; children you " +
     "added that staff are checking; birthdays near that make someone too old for a plan, with " +
     "what happens and at what price; and, for yourself, whether a parent has to sign for you and " +
     "who keeps their access when you turn 18. Read-only.",
@@ -616,7 +728,7 @@ export const meFamilyTooOldAnswer = defineOperation({
   description:
     "Choose what happens to a plan on a birthday that makes its holder too old for it, as whoever " +
     "pays: move to another plan at its price, or end. Nothing is charged now; it happens on " +
-    "happensAt. You can change it until then.",
+    "happensOn. You can change it until then.",
   input: z.object({ ...choiceInput, what: z.enum(["move", "end"]) }).strict(),
   output: chosen,
   permission: "records:write",

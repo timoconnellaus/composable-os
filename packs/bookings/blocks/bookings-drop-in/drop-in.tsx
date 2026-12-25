@@ -22,6 +22,10 @@ import {
   type PayingOrder,
   purchaseErrorWords,
   type RefusedDocument,
+  type SigningHooks,
+  type SigningRefusal,
+  signingHooksOf,
+  signingRefusal,
   withAgreements,
 } from "@composable-os/client";
 import type { BookingsHooks, TimetableClass } from "@composable-os/pack-bookings/client";
@@ -39,6 +43,7 @@ import { useForgetOnLeave } from "../ui-hooks/use-forget-on-leave.ts";
 import { Input } from "../ui-input/input.tsx";
 import { GuestAgreementStep, MemberAgreementStep } from "../web-agree/agreement-step.tsx";
 import { BirthDateStep } from "../web-birth-date/birth-date-step.tsx";
+import { SignStep } from "../web-family/sign-step.tsx";
 import { type PayHooks, PayOrder } from "../web-pay/pay.tsx";
 
 /** The agreements hooks the inline step uses: a member's (due, accept) and a visitor's (words). */
@@ -46,7 +51,7 @@ export type DropInAgreements = Pick<AgreementsHooks, "useDue" | "useAccept" | "u
 
 /** `useGiveBirthDate` is a signed-in member's: a visitor signs in for a class with ages. */
 type Hooks = Pick<BookingsHooks, "useTimetable" | "useBuy"> &
-  Partial<Pick<BookingsHooks, "useGiveBirthDate">>;
+  Partial<Pick<BookingsHooks, "useGiveBirthDate"> & SigningHooks>;
 
 /** What the buyer is shown before they leave for the provider's page. */
 export interface StartedDropIn {
@@ -165,6 +170,9 @@ function PayForm({
   const [minor, setMinor] = useState<string | null>(null);
   // A class for some ages, and no date of birth held: asked for here, once (stage 144).
   const [needs, setNeeds] = useState<(AgeRefusal & { personId: string }) | null>(null);
+  // A parent or guardian signs first (ADR 2232).
+  const [signs, setSigns] = useState<SigningRefusal | null>(null);
+  const signing = signingHooksOf(bookings);
   // A visitor's agreements for this attempt: in this component's state only (never the app's
   // cache), kept if the payment cannot start so nothing is typed twice, forgotten once it starts,
   // when they go back, and when they leave the page.
@@ -229,6 +237,11 @@ function PayForm({
       });
       window.location.assign(page.url);
     } catch (error) {
+      const sign = signingRefusal(error);
+      if (sign && signing) {
+        setSigns(sign);
+        return;
+      }
       const refusal = agreementRefusal(error);
       if (refusal?.kind === "read_again" || refusal?.kind === "changed") setAgreed(null);
       setProblem(purchaseErrorWords(error) ?? "We could not start the payment. Try again soon.");
@@ -271,6 +284,19 @@ function PayForm({
         onCancel={() => setNeeds(null)}
         onGiven={() => {
           setNeeds(null);
+          void pay();
+        }}
+      />
+    );
+  }
+  if (signs && signing) {
+    return (
+      <SignStep
+        asked={signs}
+        hooks={signing}
+        onCancel={() => setSigns(null)}
+        onSigned={() => {
+          setSigns(null);
           void pay();
         }}
       />
