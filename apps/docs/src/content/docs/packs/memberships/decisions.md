@@ -31,5 +31,7 @@ The decisions this pack rests on, as recorded in the repository's ADRs.
 | [ADR 2111](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2111-what-a-member-agreed-is-kept-on-their-subscription.md) | What a member agreed is kept on their subscription, and the host makes the move |
 | [ADR 2112](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2112-one-payment-day.md) | One payment day for everybody, by holding the first charge |
 | [ADR 2113](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2113-a-plan-paid-once-upfront-is-an-order.md) | A plan paid once, upfront, is an order |
+| [ADR 2231](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2231-a-parent-buys-and-the-child-holds.md) | A parent buys, and the child holds it |
+| [ADR 2233](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2233-a-child-too-old-for-their-plan.md) | A child too old for their plan |
 
 The specification is stage 32's, [32-memberships.md](https://github.com/timoconnellaus/composable-os/blob/main/docs/stages/32-memberships.md).

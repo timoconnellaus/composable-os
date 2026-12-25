@@ -81,8 +81,8 @@ function Box({ children }: { children: ReactNode }) {
 
 /** What each kind of request asks, in a sentence. */
 function askedWords(r: Request): string {
-  const child = r.age === null ? r.child.name : `${r.child.name}, ${r.age}`;
-  if (r.kind === "add") return `asks to add ${child}, to their account.`;
+  const child = r.age === null ? r.child.name : `${r.child.name} (${r.age})`;
+  if (r.kind === "add") return `asks to add ${child} to their account.`;
   if (r.kind === "remove") return `asks to take ${r.child.name} off their account.`;
   return `asks for ${r.child.name} to sign in with ${r.email ?? "another address"}.`;
 }

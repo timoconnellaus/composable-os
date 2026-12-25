@@ -889,6 +889,331 @@ No fields.
 | `guardians[].personId` | string | yes |   |   |
 | `guardians[].name` | string | yes |   |   |
 
+## me.family.add
+
+Add your child to your account, as a signed-in customer: their first and last name, their date of birth and anything the business should know, which only staff read. You can then join them to a plan, book for them and pay. When someone with that name and birthday is here already, staff check first and link them (state: checking). Only where the business lets parents add children, and only for a child under 18.
+
+|  |  |
+| --- | --- |
+| Permission | `records:write` |
+| Risk | `write` |
+| Audiences | `customer` |
+| Actors | `human` |
+| Also | host-internal (`hostInternal`); not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `givenName` | string | yes | min length 1, max length 80 | Their first name |
+| `familyName` | string | yes | min length 1, max length 80 | Their last name |
+| `birthDate` | string | yes |   | A date of birth, YYYY-MM-DD |
+| `note` | string |   | max length 1000 | Anything we should know. Staff only |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `state` | `"added"`, `"checking"` | yes |   |   |
+| `personId` | string or null | yes |   |   |
+| `says` | string | yes |   | What to tell the parent |
+
+## me.family.askToSign
+
+When a parent or guardian has to sign before you join: give their name and email, and they are sent a link to read and sign. It works for two weeks, and a new one replaces it. You are emailed once they have signed. At most three a day.
+
+|  |  |
+| --- | --- |
+| Permission | `records:write` |
+| Risk | `write` |
+| Audiences | `customer` |
+| Actors | `human` |
+| Also | host-internal (`hostInternal`); not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `name` | string | yes | min length 1, max length 120 | The parent's or guardian's name |
+| `email` | string | yes | min length 3, max length 320 | Their own address: the link to sign goes to it |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `state` | `"none"`, `"needed"`, `"waiting"`, `"signed"` | yes |   | none: nobody has to; needed: a parent has to; waiting: their link is not used yet |
+| `by` | string or null | yes |   | Who is waited for, or who signed |
+
+## me.family.keepParent
+
+When you turn 18, or in the weeks before: say whether a parent or guardian may go on seeing and booking for you. Without a yes their access ends on your birthday. You can change it at any time. It changes nothing about who pays.
+
+|  |  |
+| --- | --- |
+| Permission | `records:write` |
+| Risk | `write` |
+| Audiences | `customer` |
+| Actors | `human` |
+| Also | host-internal (`hostInternal`); not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `guardianId` | string | yes | min length 1, max length 64 | The parent or guardian (per_…) |
+| `keep` | boolean | yes |   |   |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `kept` | boolean | yes |   |   |
+
+## me.family.remove
+
+Take a child off your account, as a signed-in customer. You stop seeing and booking for them at once, unless they have a plan: then staff are asked, and nothing changes until they answer (state: asked). Bookings already made stay.
+
+|  |  |
+| --- | --- |
+| Permission | `records:write` |
+| Risk | `write` |
+| Audiences | `customer` |
+| Actors | `human` |
+| Also | host-internal (`hostInternal`); not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `personId` | string | yes | min length 1, max length 64 | The child (per_…), linked to you |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `state` | `"removed"`, `"asked"` | yes |   |   |
+
+## me.family.sign
+
+Sign, as a parent or guardian signed in to your own account, that your child may join: type your name and say what you are to them. Kept with the sentence you were shown. The business's own documents are agreed to apart, with me.agreements.accept.
+
+|  |  |
+| --- | --- |
+| Permission | `records:write` |
+| Risk | `write` |
+| Audiences | `customer` |
+| Actors | `human` |
+| Also | host-internal (`hostInternal`); not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `personId` | string | yes | min length 1, max length 64 | The child (per_…), linked to you |
+| `typedName` | string | yes | min length 1, max length 200 | The name the person typed beside the box: personal data, never shown to an AI |
+| `relationship` | string | yes | min length 1, max length 60 | What they are to the child, in their own words: mother, father, legal guardian |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `state` | `"none"`, `"needed"`, `"waiting"`, `"signed"` | yes |   | none: nobody has to; needed: a parent has to; waiting: their link is not used yet |
+| `by` | string or null | yes |   | Who is waited for, or who signed |
+
+## me.family.signIn
+
+Give your child an email address to sign in with, as a signed-in customer, from the age the business sets. They see their own bookings and plans only, never yours or a brother's or sister's. When the address is on another record, staff check first (state: asked).
+
+|  |  |
+| --- | --- |
+| Permission | `records:write` |
+| Risk | `write` |
+| Audiences | `customer` |
+| Actors | `human` |
+| Also | host-internal (`hostInternal`); not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `personId` | string | yes | min length 1, max length 64 | The child (per_…), linked to you |
+| `email` | string | yes | min length 3, max length 320 |   |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `state` | `"added"`, `"asked"` | yes |   |   |
+
+## me.family.statement
+
+The sentence you sign for your child with me.family.sign. Read-only.
+
+|  |  |
+| --- | --- |
+| Permission | `records:read` |
+| Risk | `read` |
+| Audiences | `customer` |
+| Actors | `human` |
+| Also | host-internal (`hostInternal`); not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `personId` | string | yes | min length 1, max length 64 | The child (per_…), linked to you |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `statement` | string | yes |   |   |
+
+## me.family.tooOldAnswer
+
+Choose what happens to a plan on a birthday that makes its holder too old for it, as whoever pays: move to another plan at its price, or end. Nothing is charged now; it happens on happensOn. You can change it until then.
+
+|  |  |
+| --- | --- |
+| Permission | `records:write` |
+| Risk | `write` |
+| Audiences | `customer` |
+| Actors | `human` |
+| Also | host-internal (`hostInternal`); not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string | yes | min length 1, max length 64 | The birthday's id (ags_…) |
+| `what` | `"move"`, `"end"` | yes |   |   |
+| `planId` | string |   | min length 1, max length 64 | For move: one of the plans offered |
+| `priceId` | string |   | min length 1, max length 64 | For move: its price, when it has several |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `what` | `"move"`, `"end"`, `"keep"` | yes |   |   |
+
+## me.family.tooOldOptions
+
+The plans and prices someone may move to on a birthday that makes them too old for theirs: those on sale to you that fit the age they turn. Only for whoever pays. Read-only.
+
+|  |  |
+| --- | --- |
+| Permission | `records:read` |
+| Risk | `read` |
+| Audiences | `customer` |
+| Actors | `human` |
+| Also | host-internal (`hostInternal`); not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string | yes | min length 1, max length 64 | The birthday's id (ags_…) |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `options` | array of object | yes |   |   |
+| `options[].planId` | string | yes |   |   |
+| `options[].planTitle` | string | yes |   |   |
+| `options[].priceId` | string or null | yes |   |   |
+| `options[].amount` | number | yes |   | In minor units |
+| `options[].interval` | `"week"`, `"month"`, `"year"` | yes |   |   |
+| `options[].intervalCount` | number | yes |   |   |
+| `currency` | string | yes |   |   |
+
+## me.family.view
+
+Your family, as a signed-in customer: each child linked to you with their age, what they hold, their next booking, whether you still have to sign for them and whether they may have a sign-in of their own; children you added that staff are checking; birthdays near that make someone too old for a plan, with what happens and at what price; and, for yourself, whether a parent has to sign for you and who keeps their access when you turn 18. Read-only.
+
+|  |  |
+| --- | --- |
+| Permission | `records:read` |
+| Risk | `read` |
+| Audiences | `customer` |
+| Actors | `human` |
+| Also | host-internal (`hostInternal`); not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+No fields.
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `mayAdd` | boolean | yes |   | You may add a child here; false: ask the business |
+| `children` | array of object | yes |   |   |
+| `children[].personId` | string | yes |   |   |
+| `children[].firstName` | string | yes |   |   |
+| `children[].name` | string | yes |   |   |
+| `children[].age` | integer or null | yes |   | Today, in whole years; null with no date of birth |
+| `children[].plans` | array of object | yes |   | What they hold now |
+| `children[].plans[].title` | string | yes |   |   |
+| `children[].plans[].subscriptionId` | string or null | yes |   | Null: paid once, upfront |
+| `children[].plans[].state` | `"on"`, `"trial"`, `"paused"`, `"owing"` | yes |   |   |
+| `children[].plans[].endsAt` | string or null | yes |   | When it ends by itself or by being cancelled |
+| `children[].plans[].yours` | boolean | yes |   | You pay for it |
+| `children[].plans[].price` | object or null | yes |   | Only for whoever pays |
+| `children[].plans[].price.amount` | number | yes |   |   |
+| `children[].plans[].price.currency` | string | yes |   |   |
+| `children[].plans[].price.interval` | `"week"`, `"month"`, `"year"` | yes |   |   |
+| `children[].plans[].price.intervalCount` | number | yes |   |   |
+| `children[].plans[].price.nextAt` | string or null | yes |   | The next payment |
+| `children[].next` | object or null | yes |   | Their next booking, in the 30 days ahead |
+| `children[].next.title` | string | yes |   |   |
+| `children[].next.startsAt` | string | yes |   |   |
+| `children[].next.timeZone` | string | yes |   |   |
+| `children[].signing` | object | yes |   | Whether a parent or guardian has to sign before they join or book |
+| `children[].signing.state` | `"none"`, `"needed"`, `"waiting"`, `"signed"` | yes |   | none: nobody has to; needed: a parent has to; waiting: their link is not used yet |
+| `children[].signing.by` | string or null | yes |   | Who is waited for, or who signed |
+| `children[].turns18On` | string or null | yes |   | Set in the weeks before their 18th birthday, when your access ends: YYYY-MM-DD |
+| `children[].kept` | boolean | yes |   | They are grown and said you may keep your access |
+| `children[].signIn` | object | yes |   |   |
+| `children[].signIn.may` | boolean | yes |   | Old enough for a sign-in of their own, and they have none |
+| `children[].signIn.has` | boolean | yes |   |   |
+| `children[].signIn.email` | string or null | yes |   | The address you gave them, until they sign in with it |
+| `children[].signIn.from` | number | yes |   | The age it starts at |
+| `children[].waiting` | array of `"remove"`, `"sign_in"` | yes |   | What you asked and staff are checking |
+| `checking` | array of object | yes |   | Children you added that staff are checking against the people on file |
+| `checking[].id` | string | yes |   |   |
+| `checking[].firstName` | string | yes |   |   |
+| `tooOld` | array of object | yes |   | A birthday near, too old for a plan |
+| `tooOld[].id` | string | yes |   |   |
+| `tooOld[].subscriptionId` | string | yes |   |   |
+| `tooOld[].personId` | string | yes |   |   |
+| `tooOld[].firstName` | string | yes |   |   |
+| `tooOld[].planTitle` | string | yes |   |   |
+| `tooOld[].age` | number | yes |   | The age they turn that day |
+| `tooOld[].birthday` | string | yes |   | YYYY-MM-DD |
+| `tooOld[].what` | `"move"`, `"end"`, `"ask"` | yes |   | What happens then; ask: whoever pays chooses |
+| `tooOld[].happensOn` | string | yes |   | YYYY-MM-DD: the birthday, or when what is paid by then runs out |
+| `tooOld[].toPlanTitle` | string or null | yes |   |   |
+| `tooOld[].price` | object or null | yes |   | What it costs then; only for whoever pays, and staff |
+| `tooOld[].price.amount` | number | yes |   |   |
+| `tooOld[].price.currency` | string | yes |   |   |
+| `tooOld[].price.interval` | `"week"`, `"month"`, `"year"` | yes |   |   |
+| `tooOld[].price.intervalCount` | number | yes |   |   |
+| `tooOld[].yours` | boolean | yes |   | You pay, so you choose |
+| `tooOld[].answered` | boolean | yes |   |   |
+| `tooOld[].says` | string | yes |   | It in words: "Leo turns 13 on 4 May. Junior ends then." |
+| `self` | object | yes |   |   |
+| `self.signing` | object | yes |   | Whether a parent or guardian has to sign before they join or book |
+| `self.signing.state` | `"none"`, `"needed"`, `"waiting"`, `"signed"` | yes |   | none: nobody has to; needed: a parent has to; waiting: their link is not used yet |
+| `self.signing.by` | string or null | yes |   | Who is waited for, or who signed |
+| `self.turns18On` | string or null | yes |   |   |
+| `self.parents` | array of object | yes |   | Your parents or guardians here, and whether they see and book for you |
+| `self.parents[].personId` | string | yes |   |   |
+| `self.parents[].name` | string | yes |   |   |
+| `self.parents[].access` | `"now"`, `"ended"` | yes |   | ended: it ended when you turned 18 |
+| `self.parents[].kept` | boolean | yes |   |   |
+| `self.mayChoose` | boolean | yes |   | You are 18 or nearly: you say who keeps their access |
+
 ## me.get
 
 Your own Person, as a signed-in customer: your name, primary email and primary phone, and your account's sign-in address (signInEmail, the one the emailed code verified, with signInEmailVerified). Link records kept elsewhere to a customer by signInEmail only: primaryEmail is a contact address staff can change. Read-only.

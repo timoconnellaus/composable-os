@@ -116,7 +116,7 @@ function AgesPage() {
               />
               <SettingSentence
                 control="switch"
-                before="Nobody under that age joins or books until it's signed"
+                before="A parent or guardian signs before a child joins or books"
                 hasAfter={false}
                 hasSays
                 says="Ask a lawyer before you turn this on. What a parent can sign for a child is different in each state."

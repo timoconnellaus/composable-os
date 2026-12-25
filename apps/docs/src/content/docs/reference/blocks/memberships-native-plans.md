@@ -16,7 +16,7 @@ Drawn with dummy data.
 | Pack | [memberships](/packs/memberships/screens/) |
 | Add it | `cos add memberships-native-plans` |
 | Files | `plans-screen.tsx`, `LICENSE` |
-| Depends on | [native-base](/reference/blocks/native-base/) |
+| Depends on | [native-base](/reference/blocks/native-base/), [native-family](/reference/blocks/native-family/) |
 | Packages | `@composable-os/client`, `@composable-os/pack-memberships` |
 
 ## Operations it calls
@@ -25,5 +25,6 @@ Through its hooks; the host decides what each caller may do.
 
 - [`x.memberships.plans`](/packs/memberships/tools/#plans)
 - [`subscription.quote`](/reference/operations/subscription/#subscriptionquote)
+- [`me.family`](/reference/operations/me/#mefamily)
 
 Source: [packs/memberships/blocks/memberships-native-plans](https://github.com/timoconnellaus/composable-os/tree/main/packs/memberships/blocks/memberships-native-plans).

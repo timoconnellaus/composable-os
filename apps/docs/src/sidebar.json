@@ -1176,6 +1176,9 @@
             "slug": "reference/operations/extensionsettings"
           },
           {
+            "slug": "reference/operations/family"
+          },
+          {
             "slug": "reference/operations/fieldoptions"
           },
           {
@@ -1333,6 +1336,9 @@
           },
           {
             "slug": "reference/operations/setup"
+          },
+          {
+            "slug": "reference/operations/signing"
           },
           {
             "slug": "reference/operations/staffing"
