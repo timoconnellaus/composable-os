@@ -312,7 +312,7 @@ describe("a class list", () => {
 });
 
 describe("what one person can book", () => {
-  it("only the class types staff chose; anything else is one to talk to the desk about", async () => {
+  it("only the class types staff chose, out of class types, rooms and services; anything else is one to talk to the desk about", async () => {
     const who = await member("limited");
     await givePass(who.personId);
     const { choices } = await run<{ choices: { object: string; items: { id: string }[] }[] }>(
@@ -320,7 +320,11 @@ describe("what one person can book", () => {
       { personId: who.personId },
       staff(),
     );
-    expect(choices.map((c) => c.object).sort()).toEqual(["bookings.classtype", "bookings.service"]);
+    expect(choices.map((c) => c.object).sort()).toEqual([
+      "bookings.classtype",
+      "bookings.room",
+      "bookings.service",
+    ]);
     await run(
       "person.limit.set",
       { personId: who.personId, only: [{ object: "bookings.classtype", id: yoga }] },

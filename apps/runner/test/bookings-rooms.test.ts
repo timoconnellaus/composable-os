@@ -683,7 +683,13 @@ describe("setting one up", () => {
     const read = async () =>
       (await call<Setup>("roomSetup", {}, staff())).rooms.find((r) => r.id === roomId);
     const before = await read();
-    const { id: _id, exclusive: _exclusive, soon: _soon, photo: _photo, ...as_is } = before ?? {};
+    const {
+      id: _id,
+      exclusive: _exclusive,
+      soon: _soon,
+      photo: _photo,
+      ...as_is
+    } = before as Record<string, unknown>;
     await call("roomSave", { ...as_is, roomId }, staff());
     expect(await read()).toEqual(before);
     const who = await member("three");

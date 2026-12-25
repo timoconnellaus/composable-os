@@ -637,7 +637,7 @@ describe("what a customer may book", () => {
         { moving: r.id, length: undefined },
       ],
       [{ client: who.personId }, { client: r.id }],
-    ]) {
+    ] as const) {
       const [real, none] = [await ask(mineToTry), await ask(made)];
       expect(real).toMatchObject({ ok: false, error: { code: "not_found" } });
       expect(real.error?.details?.rule).toBe(none.error?.details?.rule);
