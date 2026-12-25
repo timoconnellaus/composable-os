@@ -144,6 +144,9 @@ describe("bookings pack (test host)", () => {
       "repeat",
       // Stage 49 step 5 (ADR 0764): one-to-one sessions (test/appointments.test.ts).
       "service",
+      // Stage 152 (ADR 2120): a service's other lengths, and what one of the staff costs on top.
+      "servicelength",
+      "serviceextra",
       "appointment",
     ]);
     // The class type's own rules; empty means the organisation's setting.
@@ -323,6 +326,11 @@ describe("bookings pack (test host)", () => {
       "person.may",
       "staffing.free",
       "staffing.week",
+      // One to ones (stage 152): what would pay, and who gives one, on its set-up screen.
+      "allowance.options",
+      "staffing.qualify",
+      "staffing.qualifications",
+      "staffing.hours.list",
       // A wall screen's classes, from the booking system's timetable file (stage 83 step 5).
       "outside.classes",
       // A special day (stage 145).
@@ -361,6 +369,14 @@ describe("bookings pack (test host)", () => {
       ["leaveWaitlist", ["customer"], "write"],
       ["mine", ["customer"], "read"],
       ["family", ["customer"], "read"],
+      // One to ones a member books (stage 152).
+      ["oneToOnes", ["customer", "public"], "read"],
+      ["oneToOneTimes", ["customer", "public"], "read"],
+      ["oneToOneCheck", ["customer"], "read"],
+      ["bookOneToOne", ["customer"], "write"],
+      ["myOneToOnes", ["customer"], "read"],
+      ["cancelOneToOne", ["customer"], "write"],
+      ["moveOneToOne", ["customer"], "write"],
       // A paired screen reads today's classes from the timetable file: times, names, coaches.
       ["screenClasses", ["device"], "read"],
       // Stage 166: a class every week, dates in one go, and changing to another time.
@@ -1525,6 +1541,12 @@ describe("bookings pack (test host)", () => {
         at: "class.startsAt",
         until: "class.endsAt",
         zone: "class.timezone",
+        only: "changes",
+      },
+      "bookings.appointment": {
+        at: "startsAt",
+        until: "endsAt",
+        zone: "timezone",
         only: "changes",
       },
     });

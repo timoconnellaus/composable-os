@@ -113,7 +113,9 @@ export interface AllowanceHolderSpec {
  * - `movedFrom`: a relation to another record of this object, and the state it is moved into.
  *   A record created into a spend state with it set takes the use of the record it names: in the
  *   same batch the host moves that record to `state` (a return state) and spends from the same
- *   holder, so a move never fails for want of a use the member already had.
+ *   holder, so a move never fails for want of a use the member already had. Staff make such a move;
+ *   a customer too, for a record of their own, when the object declares a move into `state` by
+ *   `customer` (stage 152, ADR 2121), inside that move's window.
  *   - `fixed` (ADR 0764): fields of its own that change only by such a move, never by an update,
  *     for every caller but the host (an appointment's times and service): a session a late cancel
  *     used never comes back by moving its time first.
@@ -127,6 +129,17 @@ export interface AllowanceHolderSpec {
  *   enters its spend states without spending (a walk-in who paid at the desk, a drop-in paid by
  *   its order). Only the host and this extension's own code set it, never a customer, and it
  *   cannot change while the record is in a spend state.
+ *
+ * - `units` (stage 152, ADR 2120): `{ field, from }`: a read-only number field of its own the host
+ *   sets when the record is made, how many uses it spends, read from the first path of `from` whose
+ *   relation names a record (`["lengthOption.uses", "service.uses"]`). Empty there, one. Kept on
+ *   the record, so a later change of what a length uses changes nothing already booked. A give-back
+ *   gives back as many as were spent.
+ * - `owed` (stage 152, ADR 2120): `{ field, when }`: a read-only boolean field of its own, true on a
+ *   record that is to be paid for when they come. It then spends nothing, as `waived` does. Unlike
+ *   `waived` a customer's tool may set it, when it makes the record: the host refuses it unless the
+ *   boolean `when` (one relation away: `service.payThere`) is on, so whether a business lets people
+ *   owe is the business's choice at every door.
  *
  * - `released` (stage 44 step 7, ADR 0647): a state of `returnIn` the host moves a record into
  *   when the holder it spent from is ended early by its payer's cooling off and the record's time
@@ -153,6 +166,8 @@ export interface AllowanceSpenderSpec {
   };
   paidBy?: readonly string[];
   waived?: string;
+  units?: { field: string; from: readonly string[] };
+  owed?: { field: string; when: string };
   released?: string;
 }
 
@@ -229,6 +244,11 @@ export const allowanceManifestSchema = z.union([
             .optional(),
           paidBy: z.array(path).min(1).max(20).optional(),
           waived: fieldName.optional(),
+          units: z
+            .object({ field: fieldName, from: z.array(path).min(1).max(5) })
+            .strict()
+            .optional(),
+          owed: z.object({ field: fieldName, when: path }).strict().optional(),
           released: stateValue.optional(),
         })
         .strict(),
@@ -519,7 +539,13 @@ export function checkObjectAllowance(
       if (field?.type !== "datetime" || field.many) {
         contract(`${sp}.at`, `"${s.at}" must be a datetime field of ${name}`);
       }
-      notCustomerWritten(s.at, `${sp}.at`, "the time a use is counted at");
+      // A client who picks their own time (stage 152, ADR 2121): the host lets them have only a
+      // free one (`staffed.open.customer`), and they choose it once, when they make the record.
+      const picked =
+        object.staffed?.open?.customer === true &&
+        object.staffed.starts === s.at &&
+        object.customer?.createOnly?.includes(s.at) === true;
+      if (!picked) notCustomerWritten(s.at, `${sp}.at`, "the time a use is counted at");
     }
   }
   const filled = (local: string, p: string, type?: string) => {
@@ -566,6 +592,35 @@ export function checkObjectAllowance(
       contract(`${sp}.waived`, `"${s.waived}" must be a read-only boolean field of ${name}`);
     }
     notCustomerWritten(s.waived, `${sp}.waived`, "whether it spends a use");
+  }
+  if (s.units) {
+    filled(s.units.field, `${sp}.units.field`, "number");
+    notCustomerWritten(s.units.field, `${sp}.units.field`, "how many uses it spends");
+    for (const [i, source] of s.units.from.entries()) {
+      const up = `${sp}.units.from.${i}`;
+      const field = source.includes(".") ? hop(source, up) : undefined;
+      if (!source.includes(".")) {
+        contract(up, `"${source}" must be one relation away (relation.field)`);
+      } else if (field && field.type !== "number") {
+        contract(up, `"${source}" must be a number field`);
+      }
+    }
+  }
+  if (s.owed) {
+    // Paid for when they come: the host holds who may say so (`when`), so a tool may set it.
+    filled(s.owed.field, `${sp}.owed.field`, "boolean");
+    const field = s.owed.when.includes(".") ? hop(s.owed.when, `${sp}.owed.when`) : undefined;
+    if (!s.owed.when.includes(".")) {
+      contract(
+        `${sp}.owed.when`,
+        `"${s.owed.when}" must be one relation away (relation.field): a record does not say itself whether it may be owed`,
+      );
+    } else if (field && field.type !== "boolean" && field.type !== "formula") {
+      contract(
+        `${sp}.owed.when`,
+        `"${s.owed.when}" must be a boolean field, or a yes or no formula`,
+      );
+    }
   }
   if (s.released !== undefined) {
     if (!s.returnIn.includes(s.released)) {

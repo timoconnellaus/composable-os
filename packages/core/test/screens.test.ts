@@ -81,8 +81,18 @@ async function mine(
 
 // Today's classes (stage 96 step 7) is for whoever reads the day.
 /** What Bookings gives whoever works its classes; and with them, whoever sets the classes up. */
-const CLASSES = ["bookings/classList", "bookings/desk", "bookings/timetable", "bookings/today"];
+const CLASSES = [
+  "bookings/classList",
+  "bookings/desk",
+  // A coach's own one to ones (stage 152).
+  "bookings/oneToOnes",
+  "bookings/timetable",
+  "bookings/today",
+];
 const BOOKINGS = [...CLASSES, "bookings/classTypeRules", "bookings/settings"].sort();
+// What one to ones there are, their lengths and prices (stage 152): whoever may change records,
+// never a coach.
+const ONE_TO_ONE_SETUP = "bookings/oneToOneSetup";
 const TEAM = [
   "rostering/myCalendar",
   "rostering/myShifts",
@@ -103,6 +113,7 @@ const ROSTERERS = [
 // does not see it).
 const TEAM_SETTINGS = "rostering/settings";
 const MEMBER_ELSE = [
+  ONE_TO_ONE_SETUP,
   "courses/builder",
   "memberships/holdings",
   // The plan editor (stage 151): whoever may write a plan's record, as before it.
@@ -334,7 +345,9 @@ describe("screens.mine (ADR 0660)", () => {
     await install("bookings", "active", "runtime");
     expect((await mine(admin)).filter((s) => s.startsWith("bookings/"))).toEqual([]);
     await install("bookings");
-    expect((await mine(admin)).filter((s) => s.startsWith("bookings/"))).toEqual(BOOKINGS);
+    expect((await mine(admin)).filter((s) => s.startsWith("bookings/"))).toEqual(
+      [...BOOKINGS, ONE_TO_ONE_SETUP].sort(),
+    );
   });
 
   it("reads two statements, whatever is installed (criterion 13)", async () => {

@@ -642,6 +642,10 @@ export type AllowanceDefinition =
       readonly paidBy: readonly string[];
       /** A boolean field: while true, entering a spend state spends nothing (ADR 0506). */
       readonly waived?: string | undefined;
+      /** How many uses it spends, kept on it when it is made (ADR 2120). Left out: one. */
+      readonly units?: { readonly field: string; readonly from: readonly string[] } | undefined;
+      /** Paid for when they come, where `when` allows it: spends nothing (ADR 2120). */
+      readonly owed?: { readonly field: string; readonly when: string } | undefined;
       /** The return state the host moves it into when its holder is cooled off (ADR 0647). */
       readonly released?: string | undefined;
     };
@@ -1038,7 +1042,11 @@ export interface StaffedDefinition {
 
 /** The SDK's StaffedOpenSpec with the closures' registry name (ADRs 0762 and 0763). */
 export interface StaffedOpenDefinition {
-  length: { field: string };
+  length: {
+    field: string;
+    /** A length of the kind a shift may name instead of the kind's own (ADR 2120). */
+    choice?: { by: string; field: string; of: string } | undefined;
+  };
   step?: { field: string } | undefined;
   rooms?: { field: string } | undefined;
   client?: string | undefined;

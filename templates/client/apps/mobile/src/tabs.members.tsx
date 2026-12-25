@@ -16,6 +16,8 @@ import { Linking } from "react-native";
 import { type AppParts, useAccount } from "./account.tsx";
 import { calendarTab } from "./blocks/bookings-native-calendar/calendar-tab.tsx";
 import { type MemberTab, memberTabs } from "./blocks/bookings-native-member-app/member-app.tsx";
+import { oneToOneOpener } from "./blocks/bookings-native-one-to-ones/calendar-opener.tsx";
+import { useOneToOnesPart } from "./blocks/bookings-native-one-to-ones/one-to-ones-part.tsx";
 import { newsPart } from "./blocks/content-native-news/news-part.tsx";
 import type { AppTab } from "./blocks/native-app/app-shell.tsx";
 import { TrainingTab } from "./blocks/programs-native-training/training-tab.tsx";
@@ -41,6 +43,12 @@ export function useTabs(app: AppParts): readonly [AppTab<TabKey>, ...AppTab<TabK
     }),
     [session],
   );
+  // What a member books with one coach: beside the classes under Book, once the business offers one.
+  const oneToOnes = useOneToOnesPart({
+    bookings: hooks.bookings,
+    agreements: account.agreements,
+    mediaUrl,
+  });
   return useMemo(
     () =>
       memberTabs({
@@ -52,9 +60,11 @@ export function useTabs(app: AppParts): readonly [AppTab<TabKey>, ...AppTab<TabK
             openUrl: (url) => void Linking.openURL(url),
           }),
         ],
+        book: oneToOnes ? [oneToOnes] : [],
         calendar: calendarTab({
           calendar: account.calendarLink.calendar,
           bookings: hooks.bookings,
+          openers: oneToOneOpener(hooks.bookings),
           addToPhone,
         }),
         training: <TrainingTab programs={hooks.programs} />,
@@ -63,6 +73,6 @@ export function useTabs(app: AppParts): readonly [AppTab<TabKey>, ...AppTab<TabK
         // The shell signs this phone out once the account is deleted.
         onDeleted: () => {},
       }),
-    [account, hooks, mediaUrl],
+    [account, hooks, mediaUrl, oneToOnes],
   );
 }

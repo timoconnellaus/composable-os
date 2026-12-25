@@ -34,23 +34,25 @@ export interface VisibleRecord {
   id: string;
   values: Record<string, unknown>;
   /**
-   * On a record of a sellable object (ADR 0435): the deployment's currency, which every price
-   * of it is in (stage 25: one per deployment), or null until an admin sets one. Absent on any
-   * other object.
+   * On a record of a sellable object (ADR 0435), or one with a price the caller reads (stage
+   * 152): the deployment's currency, which every price of it is in (stage 25: one per
+   * deployment), or null until an admin sets one. Absent on any other object.
    */
   currency?: string | null;
 }
 
 /**
- * The currency a sellable object's prices are in, for a read that returns them: so no client
- * states a currency of its own beside the host's prices. Undefined for an object that is not
- * sellable. One read of the setting.
+ * The currency an object's prices are in, for a read that returns them: so no client states a
+ * currency of its own beside the host's prices. Undefined for an object that is not sellable and
+ * shows the caller no price (a one to one's is only quoted, stage 152). One read of the setting.
  */
 async function currencyOf(
   ctx: Reader,
   object: ObjectDefinition,
 ): Promise<{ currency?: string | null }> {
-  if (!getObject(object.name)?.sellable) return {};
+  const priced =
+    getObject(object.name)?.sellable || object.fields.some((f) => f.fieldType === "currency");
+  if (!priced) return {};
   return { currency: await loadOrderCurrency(ctx.db) };
 }
 

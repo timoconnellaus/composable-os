@@ -82,7 +82,7 @@ One of your own records (or one that a record of yours points to, such as your t
 | `object` | string | yes |   |   |
 | `id` | string | yes |   |   |
 | `values` | map of any | yes |   |   |
-| `currency` | string or null |   |   | For an object that is for sale: the currency every price of it is in (the deployment's one currency), or null until one is set. Absent for any other object. |
+| `currency` | string or null |   |   | For an object that is for sale or shows a price: the currency every price of it is in (the deployment's one currency), or null until one is set. Absent for any other object. |
 
 ## my.list
 
@@ -116,7 +116,7 @@ A page of your own records of an object, as a signed-in customer (and the record
 | `items[].id` | string | yes |   |   |
 | `items[].values` | map of any | yes |   |   |
 | `nextCursor` | string or null | yes |   |   |
-| `currency` | string or null |   |   | For an object that is for sale: the currency every price of it is in (the deployment's one currency), or null until one is set. Absent for any other object. |
+| `currency` | string or null |   |   | For an object that is for sale or shows a price: the currency every price of it is in (the deployment's one currency), or null until one is set. Absent for any other object. |
 
 ## my.update
 
