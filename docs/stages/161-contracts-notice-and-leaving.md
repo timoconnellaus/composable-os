@@ -96,7 +96,7 @@ Nothing here has run against a real Stripe account. No business turns it on unti
 
 ## Status
 
-- **Step 1** — built — PR #NNNN — Contracts, notice and leaving
+- **Step 1** — built — PR #1346 — Contracts, notice and leaving
   (issue #211). Migration 2410, ADRs 2210 to 2215.
 
 What the build settled or left:
