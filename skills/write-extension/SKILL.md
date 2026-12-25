@@ -307,6 +307,15 @@ extension declares it; it never implements it. Each behaviour the platform has i
   `public`, `signedIn`, `customer` or `customerVia` read, and never put it in a message or a tool's
   answer to anyone else. See Bookings: `objects.booking.gives`, and `GivesSpec` in
   `packages/sdk/src/gives.ts`.
+- **`ages`** on what is for some ages, and **`agesOf`** on the record someone is on it by (a class
+  type and its booking; ADR 2041): spread `ageFields()` into the first object's `fields` and declare
+  `ages: AGES`; on the second, declare `agesOf: { person, of, on?, zone?, enter }`, with `of` the path
+  to the first and `on` the moment whose day the age is counted on. The host refuses someone outside
+  them, or with no date of birth held, for every caller. Never read or keep a date of birth in an
+  extension: none is given to one. To let a person on the staff past, spread `anywayFields()`, name
+  `anyway: "anywayRules"`, and take `anyway: anywaySchema` in your staff tool
+  (it names the rules staff were shown; any other rule still refuses). See
+  `packages/sdk/src/ages.ts` and `packages/sdk/src/anyway.ts`.
 - **`stock`** on a sellable object: its records are things counted on a shelf (a variant of an
   item), and the host keeps how many there are from a ledger nobody edits. Declare
   `stock: { reorderAt?: "<number field>", reorderQty?: "<number field>", show?, lowAt? }`; not
@@ -432,6 +441,12 @@ extension declares it; it never implements it. Each behaviour the platform has i
   series change to the rest, and cancels what a closure covers. Never create the dated records
   in a tool or an automation. See `RecurringScheduleSpec` in `packages/sdk/src/recurring.ts` and
   ADR 0500.
+- **`keepsHours`** on an object that is open or shut (a room, a sauna): `keepsHours: { field:
+  "<select>" }`, a `select` with exactly the answers `business` (the same as the location), `staffed`
+  (only while someone is on) and `own` (its own hours, kept by the host). You write the labels
+  (`Same as the {term:business}`). The host lists its records in Settings → Opening hours and
+  answers whether each is open in `openingHours.now`; never compare a clock with hours in a tool
+  (ADR 2051). See Bookings' `room`.
 - **`staffed`** on an object whose records are shifts someone works (a class its coach teaches, a
   duty shift): `staffed: { who: { field: "<user field>" } | { field: "<relation to another of
   your objects>", account: "<its user field>" }, starts, ends, zone?, kind: "<relation: what
@@ -558,6 +573,13 @@ extension declares it; it never implements it. Each behaviour the platform has i
   out the order's channel from it, refuses a goods line not sold there, needs an address for
   post and prices the postage (ADRs 0682, 0685). Never filter "where sold" only in a block, and
   never total a basket in one: `order.quote` gives the host's numbers.
+- **`limits`** on an object: the most of them one person holds (a member's bookings). Name the
+  relation to `person`, the `states` that count, `starts` and `ends` (of the record or of what it
+  points to), and the settings that hold each number: `atOnce`, `inDay`, `inRow` (minutes between),
+  `overlap` (a boolean, off means two may not be at the same time). An empty setting is no limit.
+  Customers are bound, in the database, however many write at once; staff read `capacity.entry` and
+  go on. Word a refusal (`limit_at_once` and so on) in your tool. See `LimitsSpec` in
+  `packages/sdk/src/limits.ts` and ADR 2131.
 - **`allowance`** on an object: its records hold uses that something else spends (a pass, a
   membership), or spend them (a booking, a visit). A holder declares `allowance: { holds: { person,
   uses, per, spendsOn, from?, until?, live?, zone? } }`: a relation to person, a number field
@@ -581,6 +603,8 @@ extension declares it; it never implements it. Each behaviour the platform has i
   names `waived: "<read-only boolean>"`, set by your own code when it is made: it then spends
   nothing, and the mark cannot change while it is in a spend state (ADR 0506).
   Never count uses or pick a holder in a tool: the host spends in the write that moves the record.
+  A holder may give a booking window its own number (`holds.windows: { opensDays: "plan.opensDays" }`)
+  for a window that names it with `held`; the longest of what someone holds wins (ADR 2130).
   See `AllowanceSpec` in `packages/sdk/src/allowance.ts` and ADRs 0493 and 0494.
 
 - **`healthNotes`** on an object: its records make a list staff read (a class's bookings), on
@@ -831,6 +855,12 @@ the pack's objects, `person` or `organisation`) and is a section of that tab of 
 leading it after the host's own details (`order`, 1 when left out, places it among the sections; below 0 stands above the details), or, for an object of the pack's own, `{ object, as, at: "header" }`: the next thing to do, a button beside the record's name (ADR 1880), given the record's id as that prop; with `place` too it is also in the menu, opened without a record. The block gets
 the pack's hooks as the prop named for the pack and nothing else, so a screen whose block needs
 other props gets a small wrapper export that works them out (Bookings' `FrontDesk` around `Desk`).
+A pack whose settings read better as sentences brings its own settings page (ADR 2132): one screen
+with `onSettings: true` and no `place`, shown in Settings in place of the host's form. Draw it with
+`ui-setting-sentence`, and test that it has every setting the pack declares, since the form is gone.
+A record screen that shows and changes some of the object's fields itself names them in
+`record.covers`, and the page's Details leaves them out. See Bookings' `settings` and
+`classTypeRules`.
 A runtime extension declaring `screens` is refused. See Bookings and Rostering: `screens`.
 
 ### Live screens (shipped packs only)

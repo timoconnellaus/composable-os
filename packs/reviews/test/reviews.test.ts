@@ -20,10 +20,10 @@ type Row = { id: string } & Record<string, unknown>;
 type Rows = Record<string, Row[]>;
 type Operations = NonNullable<Parameters<typeof createTestHost>[1]>["operations"];
 
-const PEOPLE: Record<string, { emails: { email: string }[]; minor?: "marked" | "dependant" }> = {
+const PEOPLE: Record<string, { emails: { email: string }[]; minor?: "marked" | "child" }> = {
   per_adult: { emails: [{ email: "adult@example.com" }] },
   per_other: { emails: [{ email: "other@example.com" }] },
-  per_child: { emails: [{ email: "child@example.com" }], minor: "dependant" },
+  per_child: { emails: [{ email: "child@example.com" }], minor: "child" },
   per_marked: { emails: [{ email: "marked@example.com" }], minor: "marked" },
   per_noemail: { emails: [] },
 };
@@ -56,7 +56,7 @@ function hostWith(
         const minor = person(input.personId).minor;
         return {
           personId: input.personId,
-          minor: { marked: minor === "marked", dependant: minor === "dependant" },
+          minor: { marked: minor === "marked", child: minor === "child" },
         };
       }),
       "extensionSettings.list": () => ({ items: [{ extension: "reviews", values: settings }] }),

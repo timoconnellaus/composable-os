@@ -130,6 +130,7 @@ export function classListProps(
           title: name(b),
           fact1: stateWords(b),
           divider: i > 0,
+          onHold: b.onHold === true,
         })),
       },
       ...(waiting.length
@@ -143,6 +144,7 @@ export function classListProps(
                 title: name(b),
                 fact1: ordinal(i + 1),
                 divider: i > 0,
+                onHold: b.onHold === true,
               })),
             },
           ]
@@ -154,6 +156,7 @@ export function classListProps(
       // When they were ticked, in the class's zone.
       line: b.state === "attended" && b.markedAt ? formatClock(b.markedAt, zone) : stateWords(b),
       checked: b.state === "attended",
+      onHold: b.onHold === true,
       checkboxCheckbox: {
         checked: b.state === "attended",
         disabled: on.busy || !on.tick,

@@ -10,6 +10,7 @@
 // host's answer (`book`'s and `cancel`'s), never works one out.
 import {
   addDays,
+  ageWords,
   type ClientHolding,
   dateIn,
   formatClock,
@@ -55,6 +56,9 @@ import type {
   timetable,
   undoAttended,
 } from "../tools.ts";
+import type { ExtensionSettings, SettingChanges } from "./settings.ts";
+
+export * from "./settings.ts";
 
 type Io<T extends { input: z.ZodType; output: z.ZodType }> = {
   input: z.input<T["input"]>;
@@ -116,6 +120,24 @@ export type BookingsOperations = {
   // Streams and the classes in them (stage 102, ADR 1350): a stream is made, changed and removed
   // as a record; a class is added by the pack's tool, with its weekly times.
   "x.bookings.streams": { kind: "query" } & Io<typeof streams>;
+  // Class settings (stage 153, ADR 2132): Bookings' settings, a class type's own rules, and the
+  // windows of the plans and passes where Memberships is installed.
+  "extensionSettings.list": {
+    kind: "query";
+    input: { extension?: string };
+    output: { items: ExtensionSettings[] };
+  };
+  "extensionSettings.update": {
+    kind: "mutation";
+    input: { extension: string; values: SettingChanges };
+    output: ExtensionSettings;
+  };
+  "record.get": {
+    kind: "query";
+    input: { object: string; id: string };
+    output: { id: string; values: Record<string, unknown> };
+  };
+  "settings.get": { kind: "query"; input: Record<string, never>; output: { baseCurrency: string } };
   "x.bookings.classAdd": { kind: "mutation" } & Io<typeof classAdd>;
   "x.bookings.classOnce": { kind: "mutation" } & Io<typeof classOnce>;
   "x.bookings.classTimes": { kind: "mutation" } & Io<typeof classTimes>;
@@ -144,6 +166,23 @@ export type BookingsOperations = {
       algorithm: { kind: "totp"; hash: "SHA-1"; periodSeconds: number; digits: number };
     };
   };
+  // A date of birth, asked for where the host needs one (stage 144): the member's own or that of a
+  // child linked to them, given once; and staff's, with a list's ages for today.
+  "me.birthDate.set": {
+    kind: "mutation";
+    input: { birthDate: string; personId?: string | undefined };
+    output: { birthDate: string | null; age: number | null };
+  };
+  "person.birthDate.set": {
+    kind: "mutation";
+    input: { personId: string; birthDate: string | null };
+    output: { personId: string; birthDate: string | null; age: number | null };
+  };
+  "person.ages": {
+    kind: "query";
+    input: { personIds: string[] };
+    output: { ages: { personId: string; age: number | null }[] };
+  };
   "me.pin.set": { kind: "mutation"; input: { pin: string }; output: { set: true } };
 };
 
@@ -165,6 +204,10 @@ export type ClassListView = Out<"x.bookings.classList">;
 export type RosterView = Out<"x.bookings.roster">;
 export type MarkResult = Out<"x.bookings.markAttended">;
 export type BookForResult = Out<"x.bookings.bookFor">;
+/** A rule a booking passes, in words, that staff may go past. */
+export type RulePassed = Extract<BookForResult, { result: "confirm" }>["rules"][number];
+/** Someone in two classes at once. */
+export type Clash = Extract<Out<"x.bookings.classMove">, { result: "changed" }>["clashes"][number];
 export type BuyResult = Out<"x.bookings.buy">;
 export type FoundPeople = Out<"x.bookings.findPeople">;
 export type MyCode = Out<"me.code">;
@@ -183,6 +226,13 @@ export function codeDigits(payload: string): string {
 export function secondsUntil(at: string, now: number): number {
   return Math.max(0, Math.ceil((Date.parse(at) - now) / 1000));
 }
+
+const onSale = (object: string) => ({
+  object,
+  filter: { field: "status", op: "eq", value: "on_sale" },
+  sort: { field: "title", direction: "asc" },
+  limit: 100,
+});
 
 /** The client of every operation this entry calls (ADR 0453). */
 export type BookingsClient = PackClient<BookingsOperations>;
@@ -309,17 +359,56 @@ export function waitlistCloses(
   return `${formatDay(at, { zone, weekday: "short", year: false, locale })}, ${formatClock(at, zone)}`;
 }
 
-/** The message to show for a refusal the host gave (with when booking opens, if it said). */
-export function refusalMessage(
-  result: { message: string; opensAt: string | null; reason: string },
-  zone: string | null,
+/** The message to show for a refusal the host gave: it says when booking opens itself. */
+export function refusalMessage(result: { message: string }): string {
+  return result.message;
+}
+
+/**
+ * "Booking opens Thu 8:00 am": on a class nobody can book yet, before anyone presses it; with its
+ * date when that is not within the week. Empty once it is open, and when the host did not say.
+ */
+export function opensLabel(
+  klass: Pick<TimetableClass, "opensAt" | "timeZone">,
+  now: Date = new Date(),
   locale?: string,
 ): string {
-  if (result.reason === "not_open" && result.opensAt) {
-    const day = formatDay(result.opensAt, { zone, weekday: "short", year: false, locale });
-    return `Booking opens ${day}, ${formatClock(result.opensAt, zone)}.`;
-  }
-  return result.message;
+  const at = klass.opensAt;
+  if (!at || Date.parse(at) <= now.getTime()) return "";
+  const zone = klass.timeZone;
+  const near = Date.parse(at) - now.getTime() < 6 * 86_400_000;
+  const day =
+    dateIn(at, zone) === dateIn(now.toISOString(), zone)
+      ? "today"
+      : near
+        ? formatDay(at, { zone, weekday: "short", month: false, year: false, locale }).split(" ")[0]
+        : `${formatDay(at, { zone, weekday: "short", year: false, locale })},`;
+  return `Booking opens ${day} ${formatClock(at, zone)}`;
+}
+
+/**
+ * How long until the next of these classes opens (ms), for a screen left open on the minute: null
+ * when none opens within a day.
+ */
+export function nextOpening(
+  classes: readonly Pick<TimetableClass, "opensAt">[] | undefined,
+  now: number = Date.now(),
+): number | null {
+  const waits = (classes ?? [])
+    .map((klass) => (klass.opensAt ? Date.parse(klass.opensAt) - now : 0))
+    .filter((ms) => ms > 0 && ms < 86_400_000);
+  return waits.length ? Math.min(...waits) : null;
+}
+
+/** A class's ages in words, as staff set them: "Ages 6 to 12"; empty when it is for everyone. */
+export function agesLine(ages: StreamsView["unstreamed"][number]["ages"]): string {
+  return ageWords(ages) ?? "";
+}
+
+/** How old someone on a staff list is: "15 years old", or that there is no date of birth. */
+export function agedLabel(age: number | null | undefined): string {
+  if (age === undefined) return "";
+  return age === null ? "No date of birth" : `${age} ${age === 1 ? "year" : "years"} old`;
 }
 
 /** An amount the host gave in the minor unit, as a buyer reads it: `$25.00`. Display only. */
@@ -528,6 +617,17 @@ export const BOOKINGS_HOOKS_CALL = {
   useOpenGym: ["x.bookings.openGym"],
   useAddStream: ["record.create"],
   useRemoveStream: ["record.delete"],
+  useSettings: ["extensionSettings.list"],
+  useSaveSettings: ["extensionSettings.update"],
+  usePlans: ["record.list"],
+  usePassTypes: ["record.list"],
+  useFirstClassType: ["record.list"],
+  useClassType: ["record.get"],
+  useSaveRecord: ["record.update"],
+  useCurrency: ["settings.get"],
+  useGiveBirthDate: ["me.birthDate.set"],
+  useAddBirthDate: ["person.birthDate.set"],
+  useAges: ["person.ages"],
   useMyCode: ["me.code"],
   useSetPin: ["me.pin.set"],
 } as const;
@@ -689,6 +789,44 @@ function allBookingsHooks(
     useChangeClass() {
       return useMutation(api.mutation("record.update"));
     },
+    /** Staff: Bookings' settings, as Class settings shows them. */
+    useSettings() {
+      return useQuery(api.query("extensionSettings.list", { extension: "bookings" }));
+    },
+    /** Staff who may: change settings, `{ extension: "bookings", values }`. */
+    useSaveSettings() {
+      return useMutation(api.mutation("extensionSettings.update"));
+    },
+    /** Staff: the plans on sale, with their own booking windows; an error without Memberships. */
+    usePlans() {
+      return useQuery(api.query("record.list", onSale("memberships.plan")));
+    },
+    /** Staff: the pass types on sale, with their own booking windows. */
+    usePassTypes() {
+      return useQuery(api.query("record.list", onSale("memberships.passtype")));
+    },
+    /** Staff: one class type, to show the rules on a class of the business's own. */
+    useFirstClassType() {
+      return useQuery(
+        api.query("record.list", {
+          object: "bookings.classtype",
+          sort: { field: "name", direction: "asc" },
+          limit: 1,
+        }),
+      );
+    },
+    /** Staff: one class type, for the rules it has of its own. */
+    useClassType(id: string) {
+      return useQuery(api.query("record.get", { object: "bookings.classtype", id }));
+    },
+    /** Staff who may: change a class type's, a plan's or a pass type's rules. */
+    useSaveRecord() {
+      return useMutation(api.mutation("record.update"));
+    },
+    /** The currency prices are in. */
+    useCurrency() {
+      return useQuery(api.query("settings.get", {}));
+    },
     /** Staff: every stream with the classes in it and their weekly times (stage 102). */
     useStreams() {
       return useQuery(api.query("x.bookings.streams", {}));
@@ -734,6 +872,21 @@ function allBookingsHooks(
     /** Staff: remove a stream, `{ object: "bookings.stream", id }`; its classes stay on. */
     useRemoveStream() {
       return useMutation(api.mutation("record.delete"));
+    },
+    /** The member's date of birth, or a child's (`personId`), where the host asked for it. */
+    useGiveBirthDate() {
+      return useMutation({ ...api.mutation("me.birthDate.set"), gcTime: 0 });
+    },
+    /** Staff: someone's date of birth, added where they had none. */
+    useAddBirthDate() {
+      return useMutation({ ...api.mutation("person.birthDate.set"), gcTime: 0 });
+    },
+    /** Staff: how old each of these people is today; null for one with no date of birth. */
+    useAges(personIds: string[]) {
+      return useQuery({
+        ...api.query("person.ages", { personIds }),
+        enabled: personIds.length > 0,
+      });
     },
     /**
      * The signed-in member's check-in code (and a code for each child linked to them), read again

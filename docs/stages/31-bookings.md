@@ -1234,6 +1234,12 @@ All were answered on 2026-11-22; each keeps its text and the decision.
     **Decided 2026-11-22: (b)**, as recommended; coach-swap emails are #238. The reminder's default
     is 3 hours before, so it arrives before promotion stops (a setting). **Recommended: (b).**
 
+## Note (2026-12-25, stage 145)
+
+A closure (`bookings.closure`) and a special day in Settings → Opening hours are one thing to the
+person: making either shows in both (ADR 2053). A room says when it is open: the same as the
+business, only when staffed, or its own hours (ADR 2051).
+
 ## Sources
 Read 2026-11-22, all in this repository: ADRs 0404, 0425, 0430 to 0437, 0449, 0460, 0477 and
 0487; stages 26, 27, 32 (32b and the interview's answers), 41 and 42; `packages/core/src/capacity/`

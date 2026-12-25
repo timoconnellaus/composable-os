@@ -70,6 +70,7 @@ Give a discount on a pending order whose payment page has not opened: a percenta
 | `adjustments[].givenBy` | string or null | yes |   | The staff account that gave it |
 | `adjustments[].approval` | string or null | yes |   | The approval it waited in, when it did |
 | `adjustments[].createdAt` | string | yes |   |   |
+| `giftCard` | number |   |   | order.view and the gift card operations: what gift cards on it pay, not yet taken |
 | `personId` | string or null |   |   |   |
 | `email` | string or null |   |   |   |
 | `placedAs` | `"customer"`, `"public"`, `"staff"` |   |   |   |
@@ -135,6 +136,7 @@ Put a promo code on a pending order whose payment page has not opened. The host 
 | `adjustments[].givenBy` | string or null | yes |   | The staff account that gave it |
 | `adjustments[].approval` | string or null | yes |   | The approval it waited in, when it did |
 | `adjustments[].createdAt` | string | yes |   |   |
+| `giftCard` | number |   |   | order.view and the gift card operations: what gift cards on it pay, not yet taken |
 | `personId` | string or null |   |   |   |
 | `email` | string or null |   |   |   |
 | `placedAs` | `"customer"`, `"public"`, `"staff"` |   |   |   |
@@ -143,6 +145,73 @@ Put a promo code on a pending order whose payment page has not opened. The host 
 | `deal.title` | string | yes |   | The discount's name |
 | `deal.amount` | number | yes |   | What it takes off the order, in the currency's minor unit |
 | `codeApplied` | boolean or null | yes |   | Whether the code given is the deal: false when a better one applied instead (a membership's price); null when no code was given |
+
+## order.applyGiftCard
+
+Use a gift card's code on an order nothing has been paid on: what is on the card is kept for the order, up to what it costs, and order.checkout then asks for the rest. The money leaves the card when the order is paid, and goes back if it is not. A code that doesn't work has one answer, rule gift_code_not_valid, whatever the reason. Never for a plan or another gift card. A guest passes the order's token. Returns the order, with `giftCard`.
+
+|  |  |
+| --- | --- |
+| Permission | `records:write` |
+| Risk | `write` |
+| Audiences | `staff`, `customer`, `public` |
+| Actors | `human` |
+| Also | host-internal (`hostInternal`); not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string | yes | min length 1, max length 64 | Order id (ord_…) |
+| `token` | string |   | min length 1, max length 128 | A guest's token for the order |
+| `code` | string | yes | min length 1, max length 60 | The code from the gift card's email |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string | yes |   |   |
+| `state` | `"pending"`, `"part_paid"`, `"paid"`, `"cancelled"`, `"expired"`, `"refunded"` | yes |   |   |
+| `currency` | string | yes |   |   |
+| `total` | number | yes |   |   |
+| `paid` | number | yes |   |   |
+| `balance` | number | yes |   |   |
+| `refunded` | number | yes |   | What has gone back to the buyer, confirmed by the provider |
+| `pay` | `"full"`, `"deposit"` | yes |   |   |
+| `deposit` | number or null | yes |   |   |
+| `balanceDueAt` | string or null | yes |   |   |
+| `expiresAt` | string or null | yes |   |   |
+| `paidAt` | string or null | yes |   |   |
+| `createdAt` | string | yes |   |   |
+| `taxAmount` | number | yes |   | The tax inside what has been paid, as the payment provider calculated it. Prices include it, so it does not add to the total. Zero when tax is off or none was charged. |
+| `taxRefunded` | number | yes |   | The tax the provider said went back with refunds |
+| `taxCountry` | string or null | yes |   | The country the latest taxed payment was for |
+| `discount` | number | yes |   | Money taken off the order (its discounts), already out of the total |
+| `lines` | array of object | yes |   |   |
+| `lines[].id` | string | yes |   |   |
+| `lines[].position` | number | yes |   |   |
+| `lines[].object` | string | yes |   |   |
+| `lines[].recordId` | string | yes |   |   |
+| `lines[].title` | string | yes |   |   |
+| `lines[].quantity` | number | yes |   |   |
+| `lines[].unitPrice` | number | yes |   |   |
+| `lines[].total` | number | yes |   |   |
+| `lines[].taxAmount` | number | yes |   | The tax inside this line's payments, as the payment provider calculated it |
+| `lines[].discount` | number | yes |   | The line's share of the order's discounts: it costs total less this |
+| `adjustments` | array of object |   |   | Staff only: the discounts on the order, in the order they were given |
+| `adjustments[].id` | string | yes |   |   |
+| `adjustments[].lineId` | string or null | yes |   | The line it is on; null: spread over the order |
+| `adjustments[].kind` | `"code"`, `"automatic"`, `"staff"`, `"referral"` | yes |   |   |
+| `adjustments[].amount` | number | yes |   | What it took off, in the currency's minor unit |
+| `adjustments[].percent` | number or null | yes |   | The percentage asked for, when it was one |
+| `adjustments[].reason` | string or null | yes |   |   |
+| `adjustments[].givenBy` | string or null | yes |   | The staff account that gave it |
+| `adjustments[].approval` | string or null | yes |   | The approval it waited in, when it did |
+| `adjustments[].createdAt` | string | yes |   |   |
+| `giftCard` | number |   |   | order.view and the gift card operations: what gift cards on it pay, not yet taken |
+| `personId` | string or null |   |   |   |
+| `email` | string or null |   |   |   |
+| `placedAs` | `"customer"`, `"public"`, `"staff"` |   |   |   |
 
 ## order.applyPaymentEvent
 
@@ -233,13 +302,14 @@ Cancel an order. A signed-in customer can cancel their own order while nothing h
 | `adjustments[].givenBy` | string or null | yes |   | The staff account that gave it |
 | `adjustments[].approval` | string or null | yes |   | The approval it waited in, when it did |
 | `adjustments[].createdAt` | string | yes |   |   |
+| `giftCard` | number |   |   | order.view and the gift card operations: what gift cards on it pay, not yet taken |
 | `personId` | string or null |   |   |   |
 | `email` | string or null |   |   |   |
 | `placedAs` | `"customer"`, `"public"`, `"staff"` |   |   |   |
 
 ## order.checkout
 
-Open the payment provider's own page to pay for an order, and get its address to send the buyer to. The host says what is charged: the whole price or the deposit for an order with nothing paid (no amount may be given), or, for a part-paid order, the balance or a part of it of at least the set minimum (`amount`, in the currency's minor unit). The buyer comes back to `returnUrl`, which must be on one of the deployment's listed sites; coming back does not mark anything paid. Only the provider's confirmation does. A guest passes the order's token; a signed-in customer pays their own orders.
+Open the payment provider's own page to pay for an order, and get its address to send the buyer to. The host says what is charged: the whole price or the deposit for an order with nothing paid (no amount may be given), or, for a part-paid order, the balance or a part of it of at least the set minimum (`amount`, in the currency's minor unit). The buyer comes back to `returnUrl`, which must be on one of the deployment's listed sites; coming back does not mark anything paid. Only the provider's confirmation does. The buyer's credit, and any gift card on the order, is used first and the page asks for the rest; when they cover everything the order is paid at once and no page opens. Never for a plan. A guest passes the order's token; a signed-in customer pays their own orders.
 
 |  |  |
 | --- | --- |
@@ -256,6 +326,7 @@ Open the payment provider's own page to pay for an order, and get its address to
 | `token` | string |   | min length 1, max length 128 | A guest's token for the order |
 | `returnUrl` | string | yes | min length 1, max length 2000 | Where the buyer comes back to |
 | `amount` | integer |   | &gt; 0, ≤ 9007199254740991 | Part-paid orders only: how much to pay towards the balance, in minor units |
+| `credit` | boolean |   |   | Whether the buyer's credit is used first. A signed-in customer's is unless false ("Don't use my credit"); staff's call uses the person's only when true, and needs the permission to record payments |
 
 ### Output
 
@@ -266,6 +337,7 @@ Open the payment provider's own page to pay for an order, and get its address to
 | `currency` | string | yes |   |   |
 | `kind` | `"full"`, `"deposit"`, `"balance"`, `"part"` | yes |   |   |
 | `expiresAt` | string or null | yes |   |   |
+| `credit` | number | yes |   | What credit or a gift card pays of it. When `amount` is 0 it paid for everything: the order is paid, and `url` is `returnUrl` |
 
 ## order.delivery.get
 
@@ -390,6 +462,7 @@ Give a part-paid order (a deposit was paid) more time: set the date its balance 
 | `adjustments[].givenBy` | string or null | yes |   | The staff account that gave it |
 | `adjustments[].approval` | string or null | yes |   | The approval it waited in, when it did |
 | `adjustments[].createdAt` | string | yes |   |   |
+| `giftCard` | number |   |   | order.view and the gift card operations: what gift cards on it pay, not yet taken |
 | `personId` | string or null |   |   |   |
 | `email` | string or null |   |   |   |
 | `placedAs` | `"customer"`, `"public"`, `"staff"` |   |   |   |
@@ -452,6 +525,7 @@ Get one order with its lines: its state, amounts (in the currency's minor unit),
 | `adjustments[].givenBy` | string or null | yes |   | The staff account that gave it |
 | `adjustments[].approval` | string or null | yes |   | The approval it waited in, when it did |
 | `adjustments[].createdAt` | string | yes |   |   |
+| `giftCard` | number |   |   | order.view and the gift card operations: what gift cards on it pay, not yet taken |
 | `personId` | string or null |   |   |   |
 | `email` | string or null |   |   |   |
 | `placedAs` | `"customer"`, `"public"`, `"staff"` |   |   |   |
@@ -516,6 +590,7 @@ Keep a payment that arrived after the order expired: the order becomes paid (par
 | `adjustments[].givenBy` | string or null | yes |   | The staff account that gave it |
 | `adjustments[].approval` | string or null | yes |   | The approval it waited in, when it did |
 | `adjustments[].createdAt` | string | yes |   |   |
+| `giftCard` | number |   |   | order.view and the gift card operations: what gift cards on it pay, not yet taken |
 | `personId` | string or null |   |   |   |
 | `email` | string or null |   |   |   |
 | `placedAs` | `"customer"`, `"public"`, `"staff"` |   |   |   |
@@ -573,6 +648,7 @@ A page of orders, newest first unless sorted otherwise, without their lines (ord
 | `items[].adjustments[].givenBy` | string or null | yes |   | The staff account that gave it |
 | `items[].adjustments[].approval` | string or null | yes |   | The approval it waited in, when it did |
 | `items[].adjustments[].createdAt` | string | yes |   |   |
+| `items[].giftCard` | number |   |   | order.view and the gift card operations: what gift cards on it pay, not yet taken |
 | `items[].personId` | string or null |   |   |   |
 | `items[].email` | string or null |   |   |   |
 | `items[].placedAs` | `"customer"`, `"public"`, `"staff"` |   |   |   |
@@ -626,6 +702,7 @@ List part-paid orders whose balance is past its due date, and invoices' orders p
 | `items[].adjustments[].givenBy` | string or null | yes |   | The staff account that gave it |
 | `items[].adjustments[].approval` | string or null | yes |   | The approval it waited in, when it did |
 | `items[].adjustments[].createdAt` | string | yes |   |   |
+| `items[].giftCard` | number |   |   | order.view and the gift card operations: what gift cards on it pay, not yet taken |
 | `items[].personId` | string or null |   |   |   |
 | `items[].email` | string or null |   |   |   |
 | `items[].placedAs` | `"customer"`, `"public"`, `"staff"` |   |   |   |
@@ -698,7 +775,7 @@ An order's money in detail, for staff: each checkout opened, each payment (the p
 | `payments[].receivedAt` | string | yes |   |   |
 | `payments[].taxAmount` | number or null | yes |   | The provider's tax on it; null: not taxed |
 | `payments[].taxCountry` | string or null | yes |   |   |
-| `payments[].method` | string | yes |   | provider (the payment page), or recorded (taken another way by a person) |
+| `payments[].method` | string | yes |   | provider (the payment page), recorded (taken another way by a person) or stored_value (credit or a gift card) |
 | `payments[].recordedKind` | string or null | yes |   | A recorded one: transfer, cash, … |
 | `payments[].recordedBy` | string or null | yes |   | A recorded one: who received it |
 | `payments[].receivedOn` | string or null | yes |   |   |
@@ -715,7 +792,7 @@ An order's money in detail, for staff: each checkout opened, each payment (the p
 | `refunds[].createdAt` | string | yes |   |   |
 | `refunds[].confirmedAt` | string or null | yes |   |   |
 | `refunds[].taxAmount` | number or null | yes |   | The tax it gave back, when the provider said; null: not said |
-| `refunds[].method` | string | yes |   | provider, or recorded (paid back by a person) |
+| `refunds[].method` | string | yes |   | provider, recorded (paid back by a person) or stored_value (put on credit) |
 | `refunds[].recordedKind` | string or null | yes |   |   |
 | `refundable` | array of object | yes |   |   |
 | `refundable[].paymentRef` | string | yes |   |   |
@@ -742,6 +819,7 @@ Price a basket without starting an order: the host's price of each line, the del
 | `lines[].object` | string | yes | min length 1, max length 80 | The object of the record to buy |
 | `lines[].id` | string | yes | min length 1, max length 64 | The record to buy |
 | `lines[].quantity` | integer |   | ≥ 1, ≤ 1000, default `1` |   |
+| `lines[].priceId` | string |   | min length 1, max length 64 | A plan's price that is paid once, upfront: the plan's record is the line, one of it. What a subscription to the plan gives is given from the payment until the price's length is over. Any other plan is subscribed to (subscription.start) |
 | `delivery` | object |   |   | The delivery option chosen, and to post, the address (its country decides whether the option posts there). Left out, the quote says one is needed when there are goods. |
 | `delivery.object` | string | yes | min length 1, max length 80 | The delivery option's object |
 | `delivery.id` | string | yes | min length 1, max length 64 | The delivery option chosen |
@@ -820,6 +898,7 @@ Record a payment taken another way than the payment page (a bank transfer, cash,
 | `kind` | `"transfer"`, `"cash"`, `"cheque"`, `"card_machine"`, `"other"` | yes |   | How it was paid: transfer, cash, cheque, card_machine or other |
 | `receivedOn` | string | yes | pattern `^\d{4}-\d{2}-\d{2}$` | The day it was received (YYYY-MM-DD) |
 | `reference` | string |   | min length 1, max length 200 | The payer's reference: a bank reference, a cheque number |
+| `credit` | boolean |   |   | Use the person's credit first: `amount` is then what they paid for the rest |
 
 ### Output
 
@@ -865,6 +944,7 @@ Record a payment taken another way than the payment page (a bank transfer, cash,
 | `order.adjustments[].givenBy` | string or null | yes |   | The staff account that gave it |
 | `order.adjustments[].approval` | string or null | yes |   | The approval it waited in, when it did |
 | `order.adjustments[].createdAt` | string | yes |   |   |
+| `order.giftCard` | number |   |   | order.view and the gift card operations: what gift cards on it pay, not yet taken |
 | `order.personId` | string or null |   |   |   |
 | `order.email` | string or null |   |   |   |
 | `order.placedAs` | `"customer"`, `"public"`, `"staff"` |   |   |   |
@@ -937,13 +1017,14 @@ Record money paid back by hand on a payment that was recorded (taken by transfer
 | `order.adjustments[].givenBy` | string or null | yes |   | The staff account that gave it |
 | `order.adjustments[].approval` | string or null | yes |   | The approval it waited in, when it did |
 | `order.adjustments[].createdAt` | string | yes |   |   |
+| `order.giftCard` | number |   |   | order.view and the gift card operations: what gift cards on it pay, not yet taken |
 | `order.personId` | string or null |   |   |   |
 | `order.email` | string or null |   |   |   |
 | `order.placedAs` | `"customer"`, `"public"`, `"staff"` |   |   |   |
 
 ## order.refund
 
-Ask for a refund of an order's payments: all that can be refunded, or `amount` (in the currency's minor unit). Nothing is sent yet: each refund goes to the Approvals inbox, with what will be sent back and to which payment, and a person with the refund permission approves it (an AI assistant can ask, never approve). The order is marked refunded only when the payment provider confirms everything paid has gone back; a part refund is recorded as an amount. A part-paid order is cancelled first. Returns the refunds asked for and the pending approvals.
+Ask for a refund of an order's payments: all that can be refunded, or `amount` (in the currency's minor unit). Nothing is sent yet: each refund goes to the Approvals inbox, with what will be sent back and to which payment, and a person with the refund permission approves it (an AI assistant can ask, never approve). The order is marked refunded only when the payment provider confirms everything paid has gone back; a part refund is recorded as an amount. A part-paid order is cancelled first. What credit or a gift card paid goes back onto it at once, after the card's part, when a person asks. A gift card's own order is refunded in full, and only while none of the card is used. Returns the refunds asked for and the pending approvals.
 
 |  |  |
 | --- | --- |
@@ -970,6 +1051,77 @@ Ask for a refund of an order's payments: all that can be refunded, or `amount` (
 | `refunds[].amount` | number | yes |   |   |
 | `refunds[].pendingActionId` | string or null | yes |   |   |
 | `pending` | array of map of any | yes |   |   |
+| `credited` | number | yes |   | What went back onto the credit or gift card that paid it, at once |
+
+## order.refundAsCredit
+
+Give what a card, cash or a transfer paid on an order back as credit instead of sending the money back. Only when the buyer agreed to it: say so with `agreed`. All that can be refunded, or `amount` (in the currency's minor unit). They can spend it at once; it counts as a refund of the order. What credit itself paid goes back with order.refund. A person only. Returns the order.
+
+|  |  |
+| --- | --- |
+| Permission | `orders:refund` |
+| Risk | `write` |
+| Audiences | `staff` |
+| Actors | `human` |
+| Also | not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string | yes | min length 1, max length 64 | Order id (ord_…) |
+| `amount` | integer |   | &gt; 0, ≤ 9007199254740991 | Minor units; default all |
+| `agreed` | `true` | yes |   | The buyer agreed to credit instead of their money back |
+| `reason` | string | yes | min length 1, max length 500 | Why, in staff's words |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `amount` | number | yes |   |   |
+| `order` | object | yes |   |   |
+| `order.id` | string | yes |   |   |
+| `order.state` | `"pending"`, `"part_paid"`, `"paid"`, `"cancelled"`, `"expired"`, `"refunded"` | yes |   |   |
+| `order.currency` | string | yes |   |   |
+| `order.total` | number | yes |   |   |
+| `order.paid` | number | yes |   |   |
+| `order.balance` | number | yes |   |   |
+| `order.refunded` | number | yes |   | What has gone back to the buyer, confirmed by the provider |
+| `order.pay` | `"full"`, `"deposit"` | yes |   |   |
+| `order.deposit` | number or null | yes |   |   |
+| `order.balanceDueAt` | string or null | yes |   |   |
+| `order.expiresAt` | string or null | yes |   |   |
+| `order.paidAt` | string or null | yes |   |   |
+| `order.createdAt` | string | yes |   |   |
+| `order.taxAmount` | number | yes |   | The tax inside what has been paid, as the payment provider calculated it. Prices include it, so it does not add to the total. Zero when tax is off or none was charged. |
+| `order.taxRefunded` | number | yes |   | The tax the provider said went back with refunds |
+| `order.taxCountry` | string or null | yes |   | The country the latest taxed payment was for |
+| `order.discount` | number | yes |   | Money taken off the order (its discounts), already out of the total |
+| `order.lines` | array of object | yes |   |   |
+| `order.lines[].id` | string | yes |   |   |
+| `order.lines[].position` | number | yes |   |   |
+| `order.lines[].object` | string | yes |   |   |
+| `order.lines[].recordId` | string | yes |   |   |
+| `order.lines[].title` | string | yes |   |   |
+| `order.lines[].quantity` | number | yes |   |   |
+| `order.lines[].unitPrice` | number | yes |   |   |
+| `order.lines[].total` | number | yes |   |   |
+| `order.lines[].taxAmount` | number | yes |   | The tax inside this line's payments, as the payment provider calculated it |
+| `order.lines[].discount` | number | yes |   | The line's share of the order's discounts: it costs total less this |
+| `order.adjustments` | array of object |   |   | Staff only: the discounts on the order, in the order they were given |
+| `order.adjustments[].id` | string | yes |   |   |
+| `order.adjustments[].lineId` | string or null | yes |   | The line it is on; null: spread over the order |
+| `order.adjustments[].kind` | `"code"`, `"automatic"`, `"staff"`, `"referral"` | yes |   |   |
+| `order.adjustments[].amount` | number | yes |   | What it took off, in the currency's minor unit |
+| `order.adjustments[].percent` | number or null | yes |   | The percentage asked for, when it was one |
+| `order.adjustments[].reason` | string or null | yes |   |   |
+| `order.adjustments[].givenBy` | string or null | yes |   | The staff account that gave it |
+| `order.adjustments[].approval` | string or null | yes |   | The approval it waited in, when it did |
+| `order.adjustments[].createdAt` | string | yes |   |   |
+| `order.giftCard` | number |   |   | order.view and the gift card operations: what gift cards on it pay, not yet taken |
+| `order.personId` | string or null |   |   |   |
+| `order.email` | string or null |   |   |   |
+| `order.placedAs` | `"customer"`, `"public"`, `"staff"` |   |   |   |
 
 ## order.refundDue
 
@@ -1086,6 +1238,7 @@ Take the promo code off a pending order whose payment page has not opened: the o
 | `adjustments[].givenBy` | string or null | yes |   | The staff account that gave it |
 | `adjustments[].approval` | string or null | yes |   | The approval it waited in, when it did |
 | `adjustments[].createdAt` | string | yes |   |   |
+| `giftCard` | number |   |   | order.view and the gift card operations: what gift cards on it pay, not yet taken |
 | `personId` | string or null |   |   |   |
 | `email` | string or null |   |   |   |
 | `placedAs` | `"customer"`, `"public"`, `"staff"` |   |   |   |
@@ -1094,6 +1247,71 @@ Take the promo code off a pending order whose payment page has not opened: the o
 | `deal.title` | string | yes |   | The discount's name |
 | `deal.amount` | number | yes |   | What it takes off the order, in the currency's minor unit |
 | `codeApplied` | boolean or null | yes |   | Whether the code given is the deal: false when a better one applied instead (a membership's price); null when no code was given |
+
+## order.removeGiftCard
+
+Take the gift cards off an order nothing has been paid on, before its payment page opens: what was kept goes back on them. A guest passes the order's token. Returns the order.
+
+|  |  |
+| --- | --- |
+| Permission | `records:write` |
+| Risk | `write` |
+| Audiences | `staff`, `customer`, `public` |
+| Also | host-internal (`hostInternal`); not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string | yes | min length 1, max length 64 | Order id (ord_…) |
+| `token` | string |   | min length 1, max length 128 | A guest's token for the order |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string | yes |   |   |
+| `state` | `"pending"`, `"part_paid"`, `"paid"`, `"cancelled"`, `"expired"`, `"refunded"` | yes |   |   |
+| `currency` | string | yes |   |   |
+| `total` | number | yes |   |   |
+| `paid` | number | yes |   |   |
+| `balance` | number | yes |   |   |
+| `refunded` | number | yes |   | What has gone back to the buyer, confirmed by the provider |
+| `pay` | `"full"`, `"deposit"` | yes |   |   |
+| `deposit` | number or null | yes |   |   |
+| `balanceDueAt` | string or null | yes |   |   |
+| `expiresAt` | string or null | yes |   |   |
+| `paidAt` | string or null | yes |   |   |
+| `createdAt` | string | yes |   |   |
+| `taxAmount` | number | yes |   | The tax inside what has been paid, as the payment provider calculated it. Prices include it, so it does not add to the total. Zero when tax is off or none was charged. |
+| `taxRefunded` | number | yes |   | The tax the provider said went back with refunds |
+| `taxCountry` | string or null | yes |   | The country the latest taxed payment was for |
+| `discount` | number | yes |   | Money taken off the order (its discounts), already out of the total |
+| `lines` | array of object | yes |   |   |
+| `lines[].id` | string | yes |   |   |
+| `lines[].position` | number | yes |   |   |
+| `lines[].object` | string | yes |   |   |
+| `lines[].recordId` | string | yes |   |   |
+| `lines[].title` | string | yes |   |   |
+| `lines[].quantity` | number | yes |   |   |
+| `lines[].unitPrice` | number | yes |   |   |
+| `lines[].total` | number | yes |   |   |
+| `lines[].taxAmount` | number | yes |   | The tax inside this line's payments, as the payment provider calculated it |
+| `lines[].discount` | number | yes |   | The line's share of the order's discounts: it costs total less this |
+| `adjustments` | array of object |   |   | Staff only: the discounts on the order, in the order they were given |
+| `adjustments[].id` | string | yes |   |   |
+| `adjustments[].lineId` | string or null | yes |   | The line it is on; null: spread over the order |
+| `adjustments[].kind` | `"code"`, `"automatic"`, `"staff"`, `"referral"` | yes |   |   |
+| `adjustments[].amount` | number | yes |   | What it took off, in the currency's minor unit |
+| `adjustments[].percent` | number or null | yes |   | The percentage asked for, when it was one |
+| `adjustments[].reason` | string or null | yes |   |   |
+| `adjustments[].givenBy` | string or null | yes |   | The staff account that gave it |
+| `adjustments[].approval` | string or null | yes |   | The approval it waited in, when it did |
+| `adjustments[].createdAt` | string | yes |   |   |
+| `giftCard` | number |   |   | order.view and the gift card operations: what gift cards on it pay, not yet taken |
+| `personId` | string or null |   |   |   |
+| `email` | string or null |   |   |   |
+| `placedAs` | `"customer"`, `"public"`, `"staff"` |   |   |   |
 
 ## order.reversePayment
 
@@ -1158,6 +1376,7 @@ Reverse a payment recorded in error (order.recordPayment): a second entry takes 
 | `order.adjustments[].givenBy` | string or null | yes |   | The staff account that gave it |
 | `order.adjustments[].approval` | string or null | yes |   | The approval it waited in, when it did |
 | `order.adjustments[].createdAt` | string | yes |   |   |
+| `order.giftCard` | number |   |   | order.view and the gift card operations: what gift cards on it pay, not yet taken |
 | `order.personId` | string or null |   |   |   |
 | `order.email` | string or null |   |   |   |
 | `order.placedAs` | `"customer"`, `"public"`, `"staff"` |   |   |   |
@@ -1221,6 +1440,7 @@ Say whose order it is, for an order that belongs to no one yet because the addre
 | `adjustments[].givenBy` | string or null | yes |   | The staff account that gave it |
 | `adjustments[].approval` | string or null | yes |   | The approval it waited in, when it did |
 | `adjustments[].createdAt` | string | yes |   |   |
+| `giftCard` | number |   |   | order.view and the gift card operations: what gift cards on it pay, not yet taken |
 | `personId` | string or null |   |   |   |
 | `email` | string or null |   |   |   |
 | `placedAs` | `"customer"`, `"public"`, `"staff"` |   |   |   |
@@ -1254,6 +1474,10 @@ No fields.
 | `discountLimit.amount` | integer | yes | ≥ 0, ≤ 100000000 | And at most this much, in the currency's minor unit |
 | `minCharge` | number | yes |   | The smallest amount an order can be charged, in minor units (0.50 by default): a discount that would leave an order with something to pay but less than this does not apply. It stands in for the payment provider's own minimum. |
 | `recordedPaymentNotice` | number | yes |   | Admins are told of a payment recorded by hand (order.recordPayment) for more than this, in minor units. 0 until a human admin sets it: every one is told. |
+| `creditMonths` | number or null | yes |   | Months until credit put on a person runs out. Null: it never does. |
+| `giftCardAmounts` | array of number | yes |   | The amounts a gift card is sold for, in minor units. None: gift cards are off. |
+| `giftCardYears` | number | yes |   | Years a gift card lasts from the day it is paid for. |
+| `creditLimit` | number | yes |   | How much credit one member of staff may give in 30 days without an admin's approval, in minor units. |
 | `taxObjects` | array of object | yes |   |   |
 | `taxObjects[].object` | string | yes |   |   |
 | `taxObjects[].label` | string | yes |   |   |
@@ -1263,7 +1487,7 @@ No fields.
 
 ## order.settings.update
 
-Change the order settings: the currency every order is in, the minutes an unpaid order lasts, the least part payment, the sites a buyer may come back to after paying, whether the payment provider calculates tax at checkout, the product tax code of an object for sale, how much staff may take off an order on their own, or above what a payment recorded by hand tells admins, or the smallest amount an order can be charged after a discount. Only what you pass changes. Orders already started keep the currency they were started in; turning tax on or off changes only payments made from then on. Admins only, and only a human can call it: AI assistants, MCP clients, automations and extensions are refused.
+Change the order settings: the currency every order is in, the minutes an unpaid order lasts, the least part payment, the sites a buyer may come back to after paying, whether the payment provider calculates tax at checkout, the product tax code of an object for sale, how much staff may take off an order on their own, or above what a payment recorded by hand tells admins, the smallest amount an order can be charged after a discount, when credit and gift cards run out, the amounts gift cards are sold for, or how much credit staff may give without approval. Only what you pass changes. Orders already started keep the currency they were started in; turning tax on or off changes only payments made from then on. Admins only, and only a human can call it: AI assistants, MCP clients, automations and extensions are refused.
 
 |  |  |
 | --- | --- |
@@ -1288,6 +1512,10 @@ Change the order settings: the currency every order is in, the minutes an unpaid
 | `discountLimit.amount` | integer | yes | ≥ 0, ≤ 100000000 | And at most this much, in the currency's minor unit |
 | `minCharge` | integer |   | ≥ 0, ≤ 100000000 | The smallest amount an order can be charged (minor units): a discount leaving less does not apply |
 | `recordedPaymentNotice` | integer |   | ≥ 0, ≤ 100000000 | Tell admins of a payment recorded by hand for more than this (minor units) |
+| `creditMonths` | integer or null |   |   | Months until credit given from now on runs out; null for never |
+| `giftCardAmounts` | array of integer |   | at most 8 | Replaces the amounts a gift card is sold for (minor units); none turns them off |
+| `giftCardYears` | integer |   | ≥ 3, ≤ 20 | Years a gift card sold from now on lasts, at least 3 (Australian law) |
+| `creditLimit` | integer |   | ≥ 0, ≤ 100000000 | Credit one member of staff may give in 30 days without approval (minor units) |
 
 ### Output
 
@@ -1304,6 +1532,10 @@ Change the order settings: the currency every order is in, the minutes an unpaid
 | `discountLimit.amount` | integer | yes | ≥ 0, ≤ 100000000 | And at most this much, in the currency's minor unit |
 | `minCharge` | number | yes |   | The smallest amount an order can be charged, in minor units (0.50 by default): a discount that would leave an order with something to pay but less than this does not apply. It stands in for the payment provider's own minimum. |
 | `recordedPaymentNotice` | number | yes |   | Admins are told of a payment recorded by hand (order.recordPayment) for more than this, in minor units. 0 until a human admin sets it: every one is told. |
+| `creditMonths` | number or null | yes |   | Months until credit put on a person runs out. Null: it never does. |
+| `giftCardAmounts` | array of number | yes |   | The amounts a gift card is sold for, in minor units. None: gift cards are off. |
+| `giftCardYears` | number | yes |   | Years a gift card lasts from the day it is paid for. |
+| `creditLimit` | number | yes |   | How much credit one member of staff may give in 30 days without an admin's approval, in minor units. |
 | `previous` | object | yes |   |   |
 | `previous.currency` | string or null | yes |   | The one currency every order is in (ISO 4217). Null: not set, nothing can be sold. |
 | `previous.expiryMinutes` | number | yes |   | Minutes an order nothing has been paid on lasts. |
@@ -1316,6 +1548,10 @@ Change the order settings: the currency every order is in, the minutes an unpaid
 | `previous.discountLimit.amount` | integer | yes | ≥ 0, ≤ 100000000 | And at most this much, in the currency's minor unit |
 | `previous.minCharge` | number | yes |   | The smallest amount an order can be charged, in minor units (0.50 by default): a discount that would leave an order with something to pay but less than this does not apply. It stands in for the payment provider's own minimum. |
 | `previous.recordedPaymentNotice` | number | yes |   | Admins are told of a payment recorded by hand (order.recordPayment) for more than this, in minor units. 0 until a human admin sets it: every one is told. |
+| `previous.creditMonths` | number or null | yes |   | Months until credit put on a person runs out. Null: it never does. |
+| `previous.giftCardAmounts` | array of number | yes |   | The amounts a gift card is sold for, in minor units. None: gift cards are off. |
+| `previous.giftCardYears` | number | yes |   | Years a gift card lasts from the day it is paid for. |
+| `previous.creditLimit` | number | yes |   | How much credit one member of staff may give in 30 days without an admin's approval, in minor units. |
 
 ## order.start
 
@@ -1327,6 +1563,7 @@ Start an order for one or more records that are for sale, as a signed-in custome
 | Risk | `write` |
 | Audiences | `staff`, `customer`, `public` |
 | Also | host-internal (`hostInternal`); not offered to MCP clients (`mcp.expose: false`) |
+| Staff-only input | `anyway` |
 
 ### Input
 
@@ -1336,6 +1573,7 @@ Start an order for one or more records that are for sale, as a signed-in custome
 | `lines[].object` | string | yes | min length 1, max length 80 | The object of the record to buy |
 | `lines[].id` | string | yes | min length 1, max length 64 | The record to buy |
 | `lines[].quantity` | integer |   | ≥ 1, ≤ 1000, default `1` |   |
+| `lines[].priceId` | string |   | min length 1, max length 64 | A plan's price that is paid once, upfront: the plan's record is the line, one of it. What a subscription to the plan gives is given from the payment until the price's length is over. Any other plan is subscribed to (subscription.start) |
 | `pay` | `"full"`, `"deposit"` |   | default `"full"` | full: pay the whole price now. deposit: pay the deposit now and the balance by its due date, when every line offers a deposit. |
 | `email` | string |   | max length 320 | The buyer's email address. Required when the caller is not a signed-in customer; a signed-in customer's order uses their account's address and must not pass one. |
 | `agreements` | array of object |   | at most 20 | A visitor without an account only: what they agreed to on the way to paying, one entry per document the host says is due (each document's current version, the name they typed, a signature for a document agreed to by drawing, every answer for a health form). A signed-in customer agrees first (me.agreements.accept); staff never agree for anyone. |
@@ -1349,6 +1587,9 @@ Start an order for one or more records that are for sale, as a signed-in custome
 | `agreements[].answers[].key` | string | yes | min length 1, max length 40 |   |
 | `agreements[].answers[].yes` | boolean | yes |   |   |
 | `agreements[].answers[].note` | string |   | max length 1000 |   |
+| `anyway` | object |   |   | Go ahead although a rule says no (their age, no date of birth, on hold, outside what they can book, before booking opens or after it closes, or past a limit on how much one person books: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason. |
+| `anyway.rules` | array of `"ages"`, `"birth_date_needed"`, `"person_on_hold"`, `"person_limited"`, `"not_open"`, `"closed"`, `"overlap"`, `"in_row"`, `"most_in_day"`, `"most_at_once"` | yes | at least 1, at most 10 | The rules you were shown: each refusal's code. Any other rule still refuses |
+| `anyway.reason` | string |   | max length 300 | Why, in your words |
 | `code` | string |   | min length 1, max length 64 | A promo code the buyer typed. The host decides what it takes off, from the discount it names: the better for the buyer of it and any membership's price applies. One answer for a code that does not apply, whatever the reason. |
 | `delivery` | object |   |   | How the goods get to the buyer, when the order has goods (records sold as goods): one delivery option (posted, collected, or taken now in person) and, to post, the address. Required with goods, refused without. The host prices it (free over an amount when the option says so) and works out from it whether the order is online or in person; each goods line must be sold there. |
 | `delivery.object` | string | yes | min length 1, max length 80 | The delivery option's object |
@@ -1404,6 +1645,7 @@ Start an order for one or more records that are for sale, as a signed-in custome
 | `adjustments[].givenBy` | string or null | yes |   | The staff account that gave it |
 | `adjustments[].approval` | string or null | yes |   | The approval it waited in, when it did |
 | `adjustments[].createdAt` | string | yes |   |   |
+| `giftCard` | number |   |   | order.view and the gift card operations: what gift cards on it pay, not yet taken |
 | `personId` | string or null |   |   |   |
 | `email` | string or null |   |   |   |
 | `placedAs` | `"customer"`, `"public"`, `"staff"` |   |   |   |
@@ -1488,6 +1730,7 @@ From a pack's tool: make a record that is bought when it is made (a drop-in book
 | `adjustments[].givenBy` | string or null | yes |   | The staff account that gave it |
 | `adjustments[].approval` | string or null | yes |   | The approval it waited in, when it did |
 | `adjustments[].createdAt` | string | yes |   |   |
+| `giftCard` | number |   |   | order.view and the gift card operations: what gift cards on it pay, not yet taken |
 | `personId` | string or null |   |   |   |
 | `email` | string or null |   |   |   |
 | `placedAs` | `"customer"`, `"public"`, `"staff"` |   |   |   |
@@ -1498,6 +1741,38 @@ From a pack's tool: make a record that is bought when it is made (a drop-in book
 | `deal.title` | string | yes |   | The discount's name |
 | `deal.amount` | number | yes |   | What it takes off the order, in the currency's minor unit |
 | `codeApplied` | boolean or null | yes |   | Whether the code given is the deal: false when a better one applied instead (a membership's price); null when no code was given |
+
+## order.toPay
+
+What paying for an order now would take, before its payment page opens: what is due, what a gift card on it pays, what the buyer's credit pays, and what is left for the card. `amount` and `credit` as in order.checkout, which charges the same. Holds nothing. A guest passes the order's token and has no credit; a signed-in customer's own orders only. Read-only.
+
+|  |  |
+| --- | --- |
+| Permission | `records:read` |
+| Risk | `read` |
+| Audiences | `staff`, `customer`, `public` |
+| Also | host-internal (`hostInternal`); not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string | yes | min length 1, max length 64 | Order id (ord_…) |
+| `token` | string |   | min length 1, max length 128 | A guest's token for the order |
+| `amount` | integer |   | &gt; 0, ≤ 9007199254740991 | Part-paid orders only |
+| `credit` | boolean |   |   | False: without the buyer's credit |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `currency` | string | yes |   |   |
+| `due` | number | yes |   |   |
+| `giftCard` | number | yes |   | What gift cards on the order pay of it |
+| `credit` | number | yes |   | What the buyer's credit pays of it |
+| `card` | number | yes |   | What is left for the payment page |
+| `creditToUse` | number | yes |   | What their credit would pay, were it used |
+| `takesGiftCard` | boolean | yes |   | Whether a gift card's code can be used on it |
 
 ## order.unadjust
 
@@ -1560,9 +1835,99 @@ Take a discount off a pending order whose payment page has not opened: the order
 | `adjustments[].givenBy` | string or null | yes |   | The staff account that gave it |
 | `adjustments[].approval` | string or null | yes |   | The approval it waited in, when it did |
 | `adjustments[].createdAt` | string | yes |   |   |
+| `giftCard` | number |   |   | order.view and the gift card operations: what gift cards on it pay, not yet taken |
 | `personId` | string or null |   |   |   |
 | `email` | string or null |   |   |   |
 | `placedAs` | `"customer"`, `"public"`, `"staff"` |   |   |   |
+
+## order.upfrontSweep
+
+Platform use only: end what plans paid once, upfront, gave when their time is over (the minute cron). Nothing is charged or refunded. Returns how many ended.
+
+|  |  |
+| --- | --- |
+| Permission | `records:write` |
+| Risk | `write` |
+| Audiences | `staff` |
+| Actors | `automation` |
+| Also | a host step: never queued for review when the host itself calls it (`hostStep`); not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+No fields.
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `ended` | number | yes |   |   |
+
+## order.useCredit
+
+At the desk: pay an order still owed money with the credit of the person it is for (for a child's drop-in, the child's first). It pays all it can, up to what is owed; a drop-in that books a place is paid in full or not at all, so record the rest at the same time instead (order.recordPayment with credit). Never for a plan, an invoice or a gift card. A person only, with the permission to record payments. Returns what was used and the order.
+
+|  |  |
+| --- | --- |
+| Permission | `orders:payments` |
+| Risk | `write` |
+| Audiences | `staff` |
+| Actors | `human` |
+| Also | not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string | yes | min length 1, max length 64 | Order id (ord_…) |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `used` | number | yes |   |   |
+| `order` | object | yes |   |   |
+| `order.id` | string | yes |   |   |
+| `order.state` | `"pending"`, `"part_paid"`, `"paid"`, `"cancelled"`, `"expired"`, `"refunded"` | yes |   |   |
+| `order.currency` | string | yes |   |   |
+| `order.total` | number | yes |   |   |
+| `order.paid` | number | yes |   |   |
+| `order.balance` | number | yes |   |   |
+| `order.refunded` | number | yes |   | What has gone back to the buyer, confirmed by the provider |
+| `order.pay` | `"full"`, `"deposit"` | yes |   |   |
+| `order.deposit` | number or null | yes |   |   |
+| `order.balanceDueAt` | string or null | yes |   |   |
+| `order.expiresAt` | string or null | yes |   |   |
+| `order.paidAt` | string or null | yes |   |   |
+| `order.createdAt` | string | yes |   |   |
+| `order.taxAmount` | number | yes |   | The tax inside what has been paid, as the payment provider calculated it. Prices include it, so it does not add to the total. Zero when tax is off or none was charged. |
+| `order.taxRefunded` | number | yes |   | The tax the provider said went back with refunds |
+| `order.taxCountry` | string or null | yes |   | The country the latest taxed payment was for |
+| `order.discount` | number | yes |   | Money taken off the order (its discounts), already out of the total |
+| `order.lines` | array of object | yes |   |   |
+| `order.lines[].id` | string | yes |   |   |
+| `order.lines[].position` | number | yes |   |   |
+| `order.lines[].object` | string | yes |   |   |
+| `order.lines[].recordId` | string | yes |   |   |
+| `order.lines[].title` | string | yes |   |   |
+| `order.lines[].quantity` | number | yes |   |   |
+| `order.lines[].unitPrice` | number | yes |   |   |
+| `order.lines[].total` | number | yes |   |   |
+| `order.lines[].taxAmount` | number | yes |   | The tax inside this line's payments, as the payment provider calculated it |
+| `order.lines[].discount` | number | yes |   | The line's share of the order's discounts: it costs total less this |
+| `order.adjustments` | array of object |   |   | Staff only: the discounts on the order, in the order they were given |
+| `order.adjustments[].id` | string | yes |   |   |
+| `order.adjustments[].lineId` | string or null | yes |   | The line it is on; null: spread over the order |
+| `order.adjustments[].kind` | `"code"`, `"automatic"`, `"staff"`, `"referral"` | yes |   |   |
+| `order.adjustments[].amount` | number | yes |   | What it took off, in the currency's minor unit |
+| `order.adjustments[].percent` | number or null | yes |   | The percentage asked for, when it was one |
+| `order.adjustments[].reason` | string or null | yes |   |   |
+| `order.adjustments[].givenBy` | string or null | yes |   | The staff account that gave it |
+| `order.adjustments[].approval` | string or null | yes |   | The approval it waited in, when it did |
+| `order.adjustments[].createdAt` | string | yes |   |   |
+| `order.giftCard` | number |   |   | order.view and the gift card operations: what gift cards on it pay, not yet taken |
+| `order.personId` | string or null |   |   |   |
+| `order.email` | string or null |   |   |   |
+| `order.placedAs` | `"customer"`, `"public"`, `"staff"` |   |   |   |
 
 ## order.view
 
@@ -1624,6 +1989,7 @@ See one order with the token it was started with (a guest's link from order.star
 | `adjustments[].givenBy` | string or null | yes |   | The staff account that gave it |
 | `adjustments[].approval` | string or null | yes |   | The approval it waited in, when it did |
 | `adjustments[].createdAt` | string | yes |   |   |
+| `giftCard` | number |   |   | order.view and the gift card operations: what gift cards on it pay, not yet taken |
 | `personId` | string or null |   |   |   |
 | `email` | string or null |   |   |   |
 | `placedAs` | `"customer"`, `"public"`, `"staff"` |   |   |   |

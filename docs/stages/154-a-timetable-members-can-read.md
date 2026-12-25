@@ -111,7 +111,7 @@ the same class every week (piece 26).
 - **Step 2** — built — PR #1315 — Bookings: labels, the filter, online classes, notes, stand-ins, cancelled classes, one-off classes, the five
   settings and the coach-changed message (ADRs 2143 to 2145)
 
-- **Step 3** — built — PR #1315 — The screens in the app, on the website and for staff. Left: the settings as
-  sentences on the Class settings page, which stage 153 builds
+- **Step 3** — built — PR #1315 — The screens in the app, on the website and for staff. The
+  settings are the section "The timetable" of the Class settings page (stage 153)
 
 - **Step 4** — built — PR #1315 — The demo gym, the docs, and Bookings' journey in a trades business

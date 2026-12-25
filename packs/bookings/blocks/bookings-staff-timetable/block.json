@@ -20,7 +20,8 @@
     "x.bookings.openGym",
     "record.create",
     "record.delete",
-    "x.bookings.classOnce"
+    "x.bookings.classOnce",
+    "person.birthDate.set"
   ],
   "files": [
     "class-card.tsx",
@@ -35,8 +36,10 @@
     "LICENSE"
   ],
   "dependsOn": [
+    "bookings-parts",
     "ui-alert-dialog",
     "ui-at-width",
+    "ui-badge",
     "ui-button",
     "ui-dialog",
     "ui-dropdown-menu",
@@ -61,7 +64,9 @@
     "ui-toggle-group",
     "ui-utils",
     "ui-week",
-    "ui-weekly-times"
+    "ui-weekly-times",
+    "ui-ages-pick",
+    "ui-let-past"
   ],
   "packages": {
     "@composable-os/client": "*",

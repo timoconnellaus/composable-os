@@ -105,6 +105,8 @@ function host(
     records: { "bookings.class": classes, "bookings.classtype": TYPES },
     operations: {
       "public.list": list,
+      // Open to everybody already (booking-rules.test.ts has when a class opens).
+      "capacity.entry": () => ({ entries: [] }),
       "capacity.get": (input) => {
         const row = classes.find((c) => c.id === input.id);
         const online = row?.online ?? TYPES.find((t) => t.id === row?.classType)?.online;

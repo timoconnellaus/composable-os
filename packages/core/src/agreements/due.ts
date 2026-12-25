@@ -145,12 +145,35 @@ export interface PersonFacts {
   marked: boolean;
   /** A live dependant of a family link (ADR 0540). */
   dependant: boolean;
+  /**
+   * A child at the moment asked about (ADR 2040): by their date of birth, under the age the
+   * business says a parent signs until; with no date held, a live dependant. The database's
+   * `core_person_child`, which its triggers read too.
+   */
+  child: boolean;
 }
 
-export const isMinor = (facts: PersonFacts) => facts.marked || facts.dependant;
+/** Whether a parent or guardian agrees for them: staff marked them, or they are a child. */
+export const isMinor = (facts: PersonFacts) => facts.marked || facts.child;
 
-export async function personFacts(db: Db, personId: string): Promise<PersonFacts> {
-  return (await peopleFacts(db, [personId])).get(personId) ?? NO_PERSON;
+/** `now` is the caller's own moment (`ctx.now`) wherever it writes or refuses. */
+export async function personFacts(
+  db: Db,
+  personId: string,
+  now: string = new Date().toISOString(),
+): Promise<PersonFacts> {
+  return (await peopleFacts(db, [personId], now)).get(personId) ?? NO_PERSON;
+}
+
+/**
+ * Whether a date of birth says they were a child on a day (`YYYY-MM-DD`): a paper form signed then
+ * was a parent's, whatever their age now. False when no date is held.
+ */
+export async function wasChildOn(db: Db, personId: string, day: string): Promise<boolean> {
+  const { rows } = await sql<{ child: boolean | null }>`SELECT
+    core_age_on(b.birth_date, CAST(${day} AS date)) < core_signing_age() AS child
+    FROM core_person_birth_date b WHERE b.person_id = ${personId}`.execute(db);
+  return Boolean(rows[0]?.child);
 }
 
 export const NO_PERSON: PersonFacts = {
@@ -158,12 +181,14 @@ export const NO_PERSON: PersonFacts = {
   inTrash: false,
   marked: false,
   dependant: false,
+  child: false,
 };
 
 /** `personFacts` for many People in one statement, their ids bound as one parameter. */
 export async function peopleFacts(
   db: Db,
   personIds: readonly string[],
+  now: string = new Date().toISOString(),
 ): Promise<Map<string, PersonFacts>> {
   if (!personIds.length) return new Map();
   const { rows } = await sql<{
@@ -171,12 +196,14 @@ export async function peopleFacts(
     deleted_at: string | null;
     marked: number;
     dependant: number;
+    child: number;
   }>`SELECT p.id, p.deleted_at,
       EXISTS (SELECT 1 FROM core_agreement_minor m WHERE m.person_id = p.id) AS marked,
       EXISTS (SELECT 1 FROM core_person_link l
         JOIN core_person g ON g.id = l.guardian_id AND g.deleted_at IS NULL
         WHERE l.dependant_id = p.id AND l.kind = ${GUARDIAN_LINK} AND l.ended_at IS NULL
-          AND p.deleted_at IS NULL) AS dependant
+          AND p.deleted_at IS NULL) AS dependant,
+      core_person_child(p.id, CAST(${now} AS timestamptz)) AS child
     FROM core_person p WHERE p.id IN ${jsonList(personIds)}`.execute(db);
   const out = new Map<string, PersonFacts>();
   for (const row of rows) {
@@ -185,6 +212,7 @@ export async function peopleFacts(
       inTrash: row.deleted_at !== null,
       marked: Boolean(row.marked),
       dependant: Boolean(row.dependant),
+      child: Boolean(row.child),
     });
   }
   return out;
@@ -388,7 +416,7 @@ export async function agreementsDue(
   if (!docs.length) return { rev, due: [] };
   const people = [...new Set([query.participant, query.payer].filter((p): p is string => !!p))];
   const facts = new Map<string, PersonFacts>();
-  for (const id of people) facts.set(id, await personFacts(db, id));
+  for (const id of people) facts.set(id, await personFacts(db, id, query.now));
   const accepted = await acceptancesOf(
     db,
     people,
@@ -550,9 +578,10 @@ export async function minorPayerDocuments(
   db: Db,
   points: readonly string[],
   payer: string | null,
+  now?: string,
 ): Promise<{ documentId: string; title: string; version: DueVersion }[]> {
   if (!payer || !points.length) return [];
-  if (!isMinor(await personFacts(db, payer))) return [];
+  if (!isMinor(await personFacts(db, payer, now))) return [];
   const seen = new Set<string>();
   const out: { documentId: string; title: string; version: DueVersion }[] = [];
   for (const point of new Set(points)) {

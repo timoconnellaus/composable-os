@@ -41,6 +41,14 @@ export interface PaidPeriod {
   confirmation: { orderId: string; token: string } | null;
 }
 
+/** A paid invoice that is not one whole period, and that the host agreed or asked for. */
+export interface ExpectedPart {
+  title: string;
+  planId: string;
+  /** When the days it pays for are over, when that is not the invoice's period's end. */
+  until?: string;
+}
+
 /** Why a paid invoice is not as agreed, or null when it is. */
 export function periodFlag(
   terms: Pick<PeriodTerms, "amount" | "currency">,
@@ -70,10 +78,10 @@ export async function recordPaidPeriod(
   invoice: ProviderInvoice,
   termsChanged = false,
   /**
-   * Part of a period the host asked for (stage 32b): an upgrade's prorated charge or the first
-   * period after a pause. Recorded for what was paid, with this title and plan, not flagged.
+   * Part of a period the host asked for (stage 32b): an upgrade's prorated charge, the first
+   * period after a pause, the days before a shared payment day or before the price moves. Recorded for what was paid, with this title and plan, not flagged.
    */
-  part: { title: string; planId: string } | null = null,
+  part: ExpectedPart | null = null,
 ): Promise<PaidPeriod> {
   const none = (outcome: PaidPeriod["outcome"], orderId: string | null = null): PaidPeriod => ({
     outcome,
@@ -121,7 +129,8 @@ export async function recordPaidPeriod(
     tax_country: null,
     subscription_id: sub.id,
     period_start: invoice.periodStart,
-    period_end: invoice.periodEnd,
+    // Days charged by the day end when they do, not when a whole period would.
+    period_end: part?.until ?? invoice.periodEnd,
     invoice_ref: invoice.ref,
     period_flag: flag,
     paid_at: null,

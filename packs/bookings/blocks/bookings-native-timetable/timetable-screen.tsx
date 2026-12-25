@@ -17,6 +17,9 @@
 // a parent or guardian instead (ADR 1900): the class's page says who it waits for, and after a
 // while offers to ask again; no place is held, and they book it themselves once it is agreed to.
 //
+// A class for some ages needs a date of birth (stage 144): with none held, it is asked for on its
+// own screen, once, and the booking goes on.
+//
 // What is filtered is the host's to answer, over every class in the days shown. The filter is kept
 // on the phone. An online class's link is asked for only by whoever is booked, once it is open.
 //
@@ -24,10 +27,13 @@
 // Not built: a class the membership does not cover (the host says so only when a booking is
 // refused) and classes kept while there is no signal.
 import {
+  type AgeRefusal,
   type AgreementsHooks,
   type AgreementsOutcome,
   type AskedState,
+  ageRefusal,
   askedTime,
+  asksBirthDate,
   dateIn,
   formatClock,
   namesInWords,
@@ -52,6 +58,7 @@ import {
   classTime,
   linkOpen,
   nextOne,
+  opensLabel,
   refusalMessage,
   startsLabel,
   streamHex,
@@ -69,6 +76,7 @@ import type { AskHooks, AskWords } from "../native-agree/ask-guardian.tsx";
 import { Button } from "../native-base/button.tsx";
 import { Text } from "../native-base/text.tsx";
 import { useWholeScreen } from "../native-base/whole-screen.ts";
+import { BirthDateStep } from "../native-birth-date/birth-date-step.tsx";
 import { useClassLink, useClock, withLink } from "./class-link.tsx";
 import { ClassView, type ClassViewAction } from "./class-view.tsx";
 import { FilterSheet } from "./filter-sheet.tsx";
@@ -87,6 +95,7 @@ type Hooks = Pick<
   | "useLeaveWaitlist"
   | "useFamily"
   | "useJoinLink"
+  | "useGiveBirthDate"
 >;
 
 /** The agreements hooks the inline step uses; with the ask ones, a child can ask a parent. */
@@ -180,7 +189,7 @@ export function classRow(
   if (klass.state === "cancelled") row.status = t("gym.classes.cancelled");
   else if (booking) Object.assign(row, { status: t("gym.bookings.booked"), mine: true });
   else if (waiting) Object.assign(row, { status: waitlistPlace(waiting.position), mine: true });
-  else if (bookings && !klass.running) {
+  else if (bookings && !klass.running && !opensLabel(klass)) {
     const full = klass.places.status === "sold_out";
     // A full class can still be joined online where it is that too: its own page has both.
     const also = klass.online && !klass.online.only;
@@ -232,12 +241,12 @@ export function TimetableScreen({
   storage?: DeviceStorage | undefined;
 }) {
   const now = useClock();
-  const find = useClassFinder({ useState, useEffect, useRef }, bookings, storage);
-  const { timetable } = find;
   const family = bookings.useFamily();
   const people = family.data?.people ?? [];
   const [personId, setPersonId] = useState<string | null>(null);
   const chosen = people.find((p) => p.personId === personId && !p.self);
+  const find = useClassFinder({ useState, useEffect, useRef }, bookings, storage, chosen?.personId);
+  const { timetable } = find;
   const mine = bookings.useMyBookings(chosen ? { personId: chosen.personId } : {});
   const book = bookings.useBook();
   const cancel = bookings.useCancel();
@@ -263,6 +272,13 @@ export function TimetableScreen({
   const [due, setDue] = useState<{
     klass: TimetableClass;
     documents: RefusedDocument[];
+    press: Press;
+    who: Who;
+  } | null>(null);
+  // Whose date of birth the host needs first, for which class.
+  const [needs, setNeeds] = useState<{
+    klass: TimetableClass;
+    asked: AgeRefusal & { personId: string };
     press: Press;
     who: Who;
   } | null>(null);
@@ -348,12 +364,15 @@ export function TimetableScreen({
         }),
       );
     } catch (error) {
+      setNeeds(null);
       await refused(
         purchaseErrorWords(error) ?? "We could not book that just now. Try again soon.",
         false,
       );
       return;
     }
+    // Whatever the answer, a date of birth given a moment ago is behind them.
+    setNeeds(null);
     if (outcome.kind === "due") {
       // Only while the class is still open, for the same person: a late answer never takes over
       // what the member has moved on to.
@@ -375,10 +394,17 @@ export function TimetableScreen({
     }
     const result = outcome.value;
     if (result.result === "refused") {
+      const age = ageRefusal(result);
+      const here = shown.current.openId === from && shown.current.personId === (who?.id ?? null);
+      if (asksBirthDate(age) && here) {
+        // Asked from its row: the way back is the class.
+        setOpenId(klass.id);
+        setDue(null);
+        setNeeds({ klass, asked: age, press, who });
+        return;
+      }
       await refused(
-        agreed && result.reason === "full"
-          ? t("gym.app.agree.nowFull")
-          : refusalMessage(result, klass.timeZone),
+        agreed && result.reason === "full" ? t("gym.app.agree.nowFull") : refusalMessage(result),
       );
       return;
     }
@@ -404,7 +430,7 @@ export function TimetableScreen({
     setProblem(null);
     try {
       const answer = await cancel.mutateAsync({ bookingId });
-      if (answer.result === "refused") refuse(klass.id, refusalMessage(answer, klass.timeZone));
+      if (answer.result === "refused") refuse(klass.id, refusalMessage(answer));
       else {
         setAsked({
           kind: "cancel",
@@ -441,7 +467,7 @@ export function TimetableScreen({
         });
         if (result.result === "refused") {
           setAsked(null);
-          refuse(klass.id, refusalMessage(result, klass.timeZone));
+          refuse(klass.id, refusalMessage(result));
           return;
         }
         said = `${name}: ${result.message}`;
@@ -491,7 +517,11 @@ export function TimetableScreen({
       return { title: problem.text, line: t("gym.app.agree.saved") };
     }
     const theirs = bookingFor(klass.id, mine.data?.bookings);
-    if (forPerson || !mine.data || theirs || waitingFor(klass.id, mine.data.bookings)) return null;
+    if (!mine.data || theirs || waitingFor(klass.id, mine.data.bookings)) return null;
+    // Not open for them yet: when it opens, before anything they may be asked to agree to.
+    const opens = klass.running ? "" : opensLabel(klass);
+    if (opens) return { title: `${opens}.` };
+    if (forPerson) return null;
     const waiting = waitingOn(klass, guardian.data);
     if (waiting) {
       const { ask, names } = waiting;
@@ -563,7 +593,7 @@ export function TimetableScreen({
   useEffect(() => {
     if (passed && now) void fresh.current().catch(() => undefined);
   }, [passed, now]);
-  useWholeScreen(Boolean(opened || due));
+  useWholeScreen(Boolean(opened || due || needs));
 
   /** "Cancel booking", which asks the host what it costs first. */
   const cancelIt = (klass: TimetableClass, bookingId: string): ClassViewAction => ({
@@ -651,6 +681,8 @@ export function TimetableScreen({
           : [],
       };
     }
+    // Nothing to press before it opens: the page says when that is.
+    if (!waiting && opensLabel(klass)) return { actions: [] };
     const full = klass.places.status === "sold_out";
     // Here or online: which one is theirs to say.
     const also = Boolean(klass.online && !klass.online.only);
@@ -728,6 +760,18 @@ export function TimetableScreen({
         ))}
       </View>
     ) : null;
+
+  if (needs)
+    return (
+      <BirthDateStep
+        key={`${needs.klass.id}:${needs.asked.personId}`}
+        asked={needs.asked}
+        hooks={bookings}
+        back={needs.klass.title ?? "Class"}
+        onBack={() => setNeeds(null)}
+        onGiven={() => bookIt(needs.klass, needs.press, needs.who)}
+      />
+    );
 
   if (due && agreements)
     return (

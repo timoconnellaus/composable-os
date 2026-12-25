@@ -62,6 +62,7 @@ const sub = (extra: Partial<AccountSubscription> = {}): AccountSubscription => (
   amount: 2900,
   currency: "AUD",
   interval: "month",
+  intervalCount: 1,
   trialEnd: null,
   currentPeriodEnd: "2026-12-01T00:00:00.000Z",
   cancelAtPeriodEnd: false,
@@ -84,6 +85,7 @@ describe("sections", () => {
       "bookings",
       "memberships",
       "orders",
+      "credit",
       "agreements",
       "family",
       "payment",
@@ -109,8 +111,8 @@ describe("sections", () => {
       "payment",
     );
     expect(showsPayment([sub({ state: "past_due" })])).toBe(true);
-    // The calendar's two wait for the host to list them, whoever pays (stage 142).
-    expect(hiddenSections([sub()])).toEqual(["calendar", "calendarLink"]);
+    // Credit (stage 155) and the calendar's two (stage 142) wait for the host to list them, whoever pays.
+    expect(hiddenSections([sub()])).toEqual(["credit", "calendar", "calendarLink"]);
   });
 });
 

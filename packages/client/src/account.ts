@@ -13,8 +13,17 @@
 // the sign-in address (`emailChangeProblem`) and deleting the account (`deleteConfirmInput`,
 // `deletePreviewWords`), and `sensitive`, which makes the host's `sign_in_again` its own outcome
 // so a block signs the customer in again in place and carries on (ADR 0715).
+import { say } from "@composable-os/sdk/messages";
 import type { QueryName } from "./client.ts";
-import { formatDay, formatDayTime, formatMinor, monthName } from "./display.ts";
+import {
+  eachWords,
+  everyWords,
+  formatDay,
+  formatDayTime,
+  formatMinor,
+  monthName,
+  type PaidEvery,
+} from "./display.ts";
 import type { ClientHolding, PackClient, UseMutation, UseQuery } from "./hooks.ts";
 import { packHooks } from "./hooks.ts";
 import { joinName, splitName } from "./names.ts";
@@ -46,6 +55,14 @@ export interface AccountDetailsInput {
 export interface AccountBirthday {
   day: number;
   month: number;
+}
+
+/** A date of birth, the caller's or a dependant's (`me.birthDate.get`, stage 144). */
+export interface AccountBirthDate {
+  /** YYYY-MM-DD; null when none is held. */
+  birthDate: string | null;
+  /** Age today, in whole years. */
+  age: number | null;
 }
 
 /** One place the customer is signed in (`me.sessions.list`). */
@@ -135,6 +152,8 @@ export interface AccountSubscription {
   amount: number;
   currency: string;
   interval: "week" | "month" | "year";
+  /** Paid every this many of `interval`: 2 with week is every 2 weeks. */
+  intervalCount: number;
   trialEnd: string | null;
   currentPeriodEnd: string | null;
   cancelAtPeriodEnd: boolean;
@@ -239,7 +258,8 @@ export interface DeleteEnding {
   title: string;
   amount: number;
   currency: string;
-  interval: string;
+  interval: "week" | "month" | "year";
+  intervalCount: number;
   endsAt: string | null;
   /** Asked to end at the period's end now, already set to end, or ending with a cooling off. */
   ending: "period_end" | "already" | "cooling_off";
@@ -264,6 +284,8 @@ export interface DeletePreview {
     }[];
     dependantsWithoutGuardian: number;
   };
+  /** What they have to spend with the business, gone once their data is erased. */
+  credit?: { amount: number; currency: string } | null;
   /** By when the business erases their data, or says why some must be kept. */
   eraseDueAt: string;
   /** The preview's fingerprint, sent back to confirm exactly this. */
@@ -314,6 +336,16 @@ export type AccountOperations = {
     kind: "mutation";
     input: { birthday: AccountBirthday | null };
     output: { birthday: AccountBirthday | null };
+  };
+  "me.birthDate.get": {
+    kind: "query";
+    input: { personId?: string | undefined };
+    output: AccountBirthDate;
+  };
+  "me.birthDate.set": {
+    kind: "mutation";
+    input: { birthDate: string; personId?: string | undefined };
+    output: AccountBirthDate;
   };
   "me.sessions.list": {
     kind: "query";
@@ -517,6 +549,8 @@ export interface AccountSectionEntry<Component = unknown> {
 export const BASE_SECTIONS = [
   { key: "calendar", label: "Calendar", order: 0 },
   { key: "orders", label: "Orders", order: 60 },
+  // In the product's words from the host ("Gym credit"); shown only once the host lists it.
+  { key: "credit", label: "Credit", order: 65 },
   { key: "agreements", label: "Agreements", order: 70 },
   { key: "family", label: "Family", order: 80 },
   { key: "payment", label: "Payment method", order: 85 },
@@ -529,9 +563,10 @@ export const BASE_SECTIONS = [
 
 /**
  * The base sections not every customer has: nothing shows one before the host lists it
- * (`me.portal`). The calendar's two are for a business whose packs have things to book.
+ * (`me.portal`). Credit is for someone who has some, or where there are gift cards; the calendar's
+ * two are for a business whose packs have things to book.
  */
-const WHEN_LISTED = ["payment", "calendar", "calendarLink"];
+const WHEN_LISTED = ["payment", "credit", "calendar", "calendarLink"];
 
 export type BaseSectionKey = (typeof BASE_SECTIONS)[number]["key"];
 
@@ -578,7 +613,7 @@ export function portalSections(
 export function hiddenSections(
   subscriptions: readonly AccountSubscription[] | undefined,
 ): string[] {
-  // A shell that asks this way has no `me.portal` answer, so it is told of no calendar either.
+  // A shell that asks this way has no `me.portal` answer, so it is told of no credit or calendar either.
   return WHEN_LISTED.filter((key) => key !== "payment" || !showsPayment(subscriptions));
 }
 
@@ -731,6 +766,12 @@ export function canResume(sub: AccountSubscription): boolean {
   return isLive(sub) && sub.cancelAtPeriodEnd;
 }
 
+/** How often it is paid, as the shared words take it. */
+const paidEvery = (sub: { interval: PaidEvery["interval"]; intervalCount: number }): PaidEvery => ({
+  interval: sub.interval,
+  count: sub.intervalCount,
+});
+
 /**
  * What a subscription's state means to its payer, in words, from what the host reports. Display
  * only: whether it gives access is the host's (the seam), never worked out from this.
@@ -742,7 +783,7 @@ export function subscriptionStatus(sub: AccountSubscription, locale?: string): s
     case "trialing":
       return ends
         ? `Free, ending on ${day(ends)}: nothing will be charged`
-        : `Free until ${day(sub.trialEnd ?? sub.currentPeriodEnd)}, then charged each ${sub.interval}`;
+        : `Free until ${day(sub.trialEnd ?? sub.currentPeriodEnd)}, then charged ${eachWords(paidEvery(sub))}`;
     case "active":
       return ends
         ? `Active until ${day(ends)}, then it ends`
@@ -768,7 +809,7 @@ export function subscriptionStatus(sub: AccountSubscription, locale?: string): s
 
 /** One period's price in words (`$29.00 a month`), as the host gave it. */
 export function subscriptionPrice(sub: AccountSubscription, locale?: string): string {
-  return `${formatMinor(sub.amount, sub.currency, { locale })} a ${sub.interval}`;
+  return `${formatMinor(sub.amount, sub.currency, { locale })} ${everyWords(paidEvery(sub))}`;
 }
 
 /** What a native shell says where money is managed on the website (ADR 0714). */
@@ -1168,7 +1209,7 @@ export function deletePreviewWords(
 ): { ends: string[]; cancelled: string[]; left: string[]; erase: string } {
   const money = (minor: number, currency: string) => formatMinor(minor, currency, { locale });
   const ends = preview.subscriptions.map((sub) => {
-    const what = `${sub.title} (${money(sub.amount, sub.currency)} a ${sub.interval})`;
+    const what = `${sub.title} (${money(sub.amount, sub.currency)} ${everyWords(paidEvery(sub))})`;
     const when = sub.endsAt ? ` on ${accountDay(sub.endsAt, locale)}` : "";
     switch (sub.ending) {
       case "period_end":
@@ -1179,6 +1220,16 @@ export function deletePreviewWords(
         return `${what} ends with the cooling off you asked for, and its refund.`;
     }
   });
+  if (preview.credit) {
+    ends.push(
+      say(
+        "The {amount} you have to spend with the {term:business} goes when your data is erased.",
+        {
+          amount: money(preview.credit.amount, preview.credit.currency),
+        },
+      ),
+    );
+  }
   const cancelled = preview.orders.map(
     (order) =>
       `Your unpaid order of ${accountDay(order.createdAt, locale)} (${order.lines.join(", ") || "an order"}, ${money(order.total, order.currency)}) is cancelled. You were not charged for it.`,

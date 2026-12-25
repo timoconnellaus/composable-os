@@ -4,7 +4,7 @@
 import { todayIn } from "@composable-os/client";
 import { t } from "../messages/en.ts";
 import type { BookingsHooks, MyBooking } from "./index.ts";
-import { viewerTimeZone } from "./index.ts";
+import { nextOpening, viewerTimeZone } from "./index.ts";
 import {
   ANY_CLASS,
   type ClassFilter,
@@ -69,6 +69,8 @@ export function useClassFinder(
   bookings: Pick<BookingsHooks, "useTimetable">,
   /** Without it the filter lasts until the app or the page is closed. */
   storage?: DeviceStorage,
+  /** The child booked for: their own plan says when a class opens to them. */
+  forPersonId?: string,
 ) {
   const { useState, useEffect } = react;
   // The business's own zone, learned from its classes; the device's until then.
@@ -82,7 +84,18 @@ export function useClassFinder(
   const inputs = timetableInputs(today, day, filter);
   const about = bookings.useTimetable(inputs.about);
   const counted = bookings.useTimetable(timetableInputs(today, today, draft ?? filter).about);
-  const timetable = bookings.useTimetable(inputs.list);
+  const timetable = bookings.useTimetable({
+    ...inputs.list,
+    ...(forPersonId ? { forPersonId } : {}),
+  });
+  // Drawn again as the next class opens: its Book button is there on the minute.
+  const [, redraw] = useState(0);
+  const opensIn = nextOpening(timetable.data?.classes);
+  useEffect(() => {
+    if (opensIn === null) return undefined;
+    const timer = setTimeout(() => redraw(Date.now()), opensIn + 250);
+    return () => clearTimeout(timer);
+  }, [opensIn]);
   // What there is to filter by does not change with the filter: the last answer stands meanwhile.
   const [choices, setChoices] = useState(about.data?.choices);
   const learned = about.data ?? timetable.data;

@@ -8,6 +8,7 @@ import { MyMembershipsScreen } from "../../../packs/memberships/blocks/membershi
 import { react } from "../src/fake.ts";
 import { accountHooks, agreementsHooks, membershipsClient, signIn } from "./data/account.ts";
 import { calendarHooks } from "./data/calendar.ts";
+import { creditHooks } from "./data/credit.ts";
 
 const account = accountHooks("device");
 const agreements = agreementsHooks();
@@ -31,6 +32,7 @@ export default function Preview() {
     <AccountScreen
       account={account}
       agreements={agreements}
+      credit={creditHooks}
       calendarLink={{ calendar, hostUrl: "https://admin.example.com" }}
       sections={sections}
       websiteUrl="https://www.example.com/account"

@@ -7,6 +7,7 @@ import {
   type DemoStep,
   random,
 } from "@composable-os/demo-data";
+import { agedSteps } from "./ages.ts";
 import { attendanceSteps, waitlistSteps } from "./attendance.ts";
 import {
   appointmentSteps,
@@ -21,7 +22,7 @@ import {
   websiteSteps,
 } from "./business.ts";
 import { familySteps } from "./family.ts";
-import { memberSteps, members } from "./members.ts";
+import { holdSteps, memberSteps, members } from "./members.ts";
 import { paymentSteps } from "./payments.ts";
 import { calledOff, plannedClasses, thisWeekSteps, timetableSteps } from "./timetable.ts";
 import { courseSteps, trainingSteps } from "./training.ts";
@@ -39,6 +40,8 @@ function steps(o: DemoOptions): DemoStep[] {
     ...thisWeekSteps(planned),
     ...attendanceSteps(r, people, classes),
     ...waitlistSteps(people, classes),
+    ...holdSteps(o, people),
+    ...agedSteps(o),
     ...trainingSteps(o, r, people),
     ...courseSteps(o, people),
     ...eventSteps(o),

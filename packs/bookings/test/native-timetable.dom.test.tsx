@@ -8,6 +8,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   busyDay,
+  family,
   justMe,
   myWeek,
   timetableOf,
@@ -21,6 +22,7 @@ import {
   createBookingsHooks,
   type DeviceStorage,
 } from "../client/index.ts";
+import { t } from "../messages/en.ts";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 wearWords(true);
@@ -146,6 +148,62 @@ describe("finding a class on a phone", () => {
     await press("See Tue 3 Mar");
     says("5:30 pm");
     saysNo("Kids Gymnastics");
+  });
+
+  it("a class not open to book yet says when, on its row and its page, with no Book", async () => {
+    const day = busyDay.map((one) =>
+      one.title === "Kids Gymnastics" ? { ...one, opensAt: "2026-03-02T21:00:00.000Z" } : one,
+    );
+    const asked: unknown[] = [];
+    await open({
+      "me.family": family,
+      "x.bookings.timetable": (input) => {
+        asked.push(input);
+        return timetableOf(day)(input);
+      },
+    });
+    const books = () =>
+      pressables().filter((node) => (node.ariaLabel ?? "").startsWith("Book: Kids Gymnastics"));
+    says("Booking opens");
+    expect(books()).toHaveLength(0);
+    await press("Kids Gymnastics");
+    says("Booking opens");
+    expect(pressables().map((node) => node.textContent)).not.toContain("Book class");
+    // A child's own plan says when it opens to them.
+    await press(t("gym.app.titleClasses"));
+    await press("Leo Moore");
+    expect(asked).toContainEqual(expect.objectContaining({ forPersonId: "p_11" }));
+  });
+
+  it("a class for some ages asks for a date of birth that is not held, then books", async () => {
+    const booked: unknown[] = [];
+    let given = false;
+    await open({
+      "me.birthDate.set": () => {
+        given = true;
+        return {} as never;
+      },
+      "x.bookings.book": (input) => {
+        booked.push(input);
+        return given
+          ? { result: "booked", bookingId: "b_new", classId: "c", holderId: null }
+          : ({
+              result: "refused",
+              reason: "birth_date_needed",
+              message: "We need your date of birth first.",
+              ages: {
+                personId: "p_10",
+                self: true,
+                title: "Kids Gymnastics",
+                words: "Ages 6 to 12",
+              },
+            } as never);
+      },
+    });
+    await press("Kids Gymnastics");
+    await press("Book class");
+    says("Kids Gymnastics is for ages 6 to 12.");
+    expect(booked).toHaveLength(1);
   });
 
   it("a class here or online asks which on its page, and joins online as asked", async () => {

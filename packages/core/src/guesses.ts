@@ -174,8 +174,8 @@ export function guessCounter(
       if (row.rows[0]?.wrong === HOST_WRONG_CODES_PER_HOUR) {
         await tellAdmins(
           db,
-          "Many wrong promo codes",
-          `${HOST_WRONG_CODES_PER_HOUR} wrong promo codes were tried within an hour, from many ` +
+          "Many wrong codes",
+          `${HOST_WRONG_CODES_PER_HOUR} wrong promo or gift card codes were tried within an hour, from many ` +
             "addresses: someone may be guessing codes. Until the hour ends, code checks are slowed " +
             "for everyone (right codes still work). Consider ending a short shared code word.",
           `public_limit.code_ceiling:${hour}`,

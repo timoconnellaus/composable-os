@@ -85,3 +85,16 @@ Besides windows and staff-only rules, the engine judges a customer's create or m
 booked at free times (`staffed.open.customer`): it must be on a free time, after the window, which
 keeps its own answer (`not_free_time`, [ADR 0763](0763-the-customers-check-on-a-free-time.md)).
 `assertCreateRules` judges the same for a record the host makes for a customer.
+
+## Amended 2026-12-25 (stage 153, ADR 2130)
+
+A window's end may name a time of day (`atMinute`) and count half days. The local-time opening this
+ADR left to a pack's own field is now the engine's. See
+[ADR 2130](2130-a-window-reads-a-clock-time-and-the-plan-someone-holds.md).
+
+## Amended 2026-12-25: a rule about the person comes before the windows (stage 146)
+
+An object with `personRules` is asked about its Person first
+([ADR 2060](2060-one-place-that-says-whether-a-person-may-book.md)). Staff are not bound by the
+windows, as before, but are refused for someone on hold until they give a reason
+(`anyway: { reason }`), kept on the record.

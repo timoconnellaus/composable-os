@@ -192,7 +192,12 @@ describe("places.mine with the fixture's menu and packs", () => {
     ]);
     expect(tabsOf(answer, "sales")).toEqual(["Leads", "Deals"]);
     // The memberships that need someone (stage 96 step 9) come first, by their pack's place.
-    expect(tabsOf(answer, "members")).toEqual(["To sort", "Memberships", "Passes"]);
+    expect(tabsOf(answer, "members")).toEqual([
+      "To sort",
+      "Plans and passes",
+      "Memberships",
+      "Passes",
+    ]);
     // Routes are today's: links and bookmarks keep working.
     const jobs = answer.places.find((p) => p.key === "jobs");
     // The work orders (stage 96 step 2) first, by the Jobs pack's place.
@@ -241,14 +246,17 @@ describe("places.mine with the fixture's menu and packs", () => {
     );
     expect(answer.settings.find((s) => s.place === "members")?.entries.map((e) => e.ref)).toEqual([
       "memberships",
-      "memberships.plan",
       "memberships.passtype",
     ]);
     // Core's own set-up pages are the business's rules, under the place each is about: the
     // business as a whole first (General), orders under Payments, the inbox's categories under
     // Inbox (ADR 1000 decision 7). None is machinery.
     expect(answer.settings[0]).toMatchObject({ place: "settings", label: "General" });
-    expect(answer.settings[0]?.entries.map((e) => e.ref)).toEqual(["general", "routineEmail"]);
+    expect(answer.settings[0]?.entries.map((e) => e.ref)).toEqual([
+      "general",
+      "openingHours",
+      "routineEmail",
+    ]);
     const core = (place: string) =>
       answer.settings
         .find((s) => s.place === place)
@@ -256,6 +264,21 @@ describe("places.mine with the fixture's menu and packs", () => {
         .map((e) => e.ref);
     expect(core("payments")).toEqual(["orders"]);
     expect(core("inbox")).toEqual(["inbox"]);
+    expect(core("people")).toContain("ages");
+  });
+
+  it("shows Ages and families only where something installed can have ages (ADR 2041)", async () => {
+    const pages = async () =>
+      (await placesOf(await account("admin"))).settings.flatMap((s) => s.entries.map((e) => e.ref));
+    expect(await pages()).toContain("ages");
+    // A trades business: jobs, crews and quotes, with no classes and no plans.
+    await rawSql.run("DELETE FROM core_extensions WHERE id IN ('bookings', 'memberships')");
+    try {
+      expect(await pages()).not.toContain("ages");
+    } finally {
+      await install(manifestOf("bookings"));
+      await install(manifestOf("memberships"));
+    }
   });
 
   it("gives a member the product's places cut down to what a member may open", async () => {

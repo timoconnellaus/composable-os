@@ -153,3 +153,8 @@ host built from the invoice (`priced`): still priced by the host, now from a doc
 takes no deal, and is moved only through the invoice: a payment taken another way on it is
 `invoice.recordPayment` (`invoices:payments`, human only) on the same shared step. See ADRs 0731
 and 0733.
+
+## Amended 2026-12-25 (stage 155, ADRs [2150](2150-credit-is-a-ledger-that-only-grows.md) to [2153](2153-a-refund-goes-back-where-it-came-from.md))
+A payment page asks for the order's price less the credit or gift card held on it, and the page
+keeps how much that was; the database refuses any other amount. An order credit pays in full is
+paid at once with no page. Nothing a browser sends says how much credit is worth.

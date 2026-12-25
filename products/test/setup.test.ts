@@ -495,7 +495,7 @@ describe("the packs a setup entry needs (setupPacks)", () => {
       setupPacks({ key: "g", call: { op: "fieldOptions.add", input: { object: "person" } } }),
     ).toEqual([]);
     expect(new Set(gym.setup?.flatMap(setupPacks))).toEqual(
-      new Set(["knowledge", "equipment", "content", "pipelines"]),
+      new Set(["knowledge", "equipment", "bookings", "content", "pipelines"]),
     );
   });
 });

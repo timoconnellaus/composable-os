@@ -165,7 +165,7 @@ export function MyBookings({ bookings }: { bookings: Hooks }) {
       // In time or late is the host's answer, asked before the member confirms.
       cancel.mutateAsync({ bookingId: booking.id }).then(
         (answer) => {
-          if (answer.result === "refused") setMessage(refusalMessage(answer, booking.timeZone));
+          if (answer.result === "refused") setMessage(refusalMessage(answer));
           else if (answer.result === "preview") {
             setAsked({ kind: "cancel", booking, state: answer.state, message: answer.message });
           }
@@ -186,11 +186,7 @@ export function MyBookings({ bookings }: { bookings: Hooks }) {
                 confirm: true,
                 expect: question.state,
               })
-              .then((r) =>
-                r.result === "refused"
-                  ? refusalMessage(r, question.booking.timeZone)
-                  : `${name}: ${r.message}`,
-              );
+              .then((r) => (r.result === "refused" ? refusalMessage(r) : `${name}: ${r.message}`));
       done.then(setMessage, () => setMessage(FAILED)).finally(() => setAsked(null));
     },
     close() {

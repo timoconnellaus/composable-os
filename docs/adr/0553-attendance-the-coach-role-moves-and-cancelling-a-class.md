@@ -184,3 +184,8 @@ Cancelling a class takes two reasons: `reason`, for staff alone, and `membersRea
 on the timetable and in the email. Either is enough. The email no longer reads the staff reason. A
 cancelled class stays on the timetable until it would have ended. See
 [ADR 2143](2143-a-cancelled-class-stays-on-the-timetable.md).
+
+## Amended 2026-12-25: one person's bookings cancelled by the business (stage 146)
+
+`cancelled_by_us` is also where a booking goes when its Person is put on hold and staff choose to
+cancel what they had ([ADR 2061](2061-a-hold-cancels-only-what-was-shown.md)). The class runs.

@@ -203,3 +203,14 @@ lock").
 ## Amendment, 2026-12-25 (stage 154, ADR 2142)
 A record that holds no place (`claims.unless`) cannot join the waitlist, and cancelling one frees no
 place to move anybody into. See [ADR 2142](2142-a-booking-that-holds-no-place.md).
+
+## Amended 2026-12-25 (stage 153, ADR 2131)
+
+A place on a waitlist counts towards the limits on how much one person books. Moving from it into a
+place is not judged again: it was counted when they joined.
+
+## Amended 2026-12-25: a waiter on hold is passed over (stage 146)
+
+A waiter who is on hold, or limited to other things, when their turn comes is passed over with the
+reason `on_hold` or `limited`, stays on the waiting list, and the next is tried
+([ADR 2060](2060-one-place-that-says-whether-a-person-may-book.md)).

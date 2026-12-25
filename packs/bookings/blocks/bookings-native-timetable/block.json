@@ -11,6 +11,7 @@
     "x.bookings.cancel",
     "x.bookings.leaveWaitlist",
     "x.bookings.joinLink",
+    "me.birthDate.set",
     "me.agreements.due",
     "me.agreements.accept",
     "me.agreements.asked",
@@ -28,7 +29,7 @@
     "class-view.tsx",
     "LICENSE"
   ],
-  "dependsOn": ["native-agree", "native-base"],
+  "dependsOn": ["native-agree", "native-base", "native-birth-date"],
   "packages": {
     "@composable-os/client": "*",
     "@composable-os/pack-bookings": "*",

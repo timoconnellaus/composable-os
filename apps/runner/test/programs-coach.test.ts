@@ -905,7 +905,7 @@ describe("Members for a coach: anyone by name, with the basics (stage 79 step 12
       staff(kim),
     );
     expect(Object.keys(benBasics).sort()).toEqual(
-      ["bookings", "email", "holds", "id", "looksAfter", "name", "notes", "phone"].sort(),
+      ["bookings", "email", "holds", "id", "looksAfter", "name", "notes", "onHold", "phone"].sort(),
     );
     expect(benBasics).toMatchObject({ id: ben.personId, looksAfter: false, notes: null });
     expect(benBasics.bookings).toEqual([

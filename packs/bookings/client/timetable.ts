@@ -18,6 +18,7 @@ import {
   cancelByOf,
   hasPlace,
   type MyBooking,
+  opensLabel,
   placesOf,
   placesOfLabel,
   type TimetableClass,
@@ -312,13 +313,15 @@ export const onlineWords = (mode: "in_person" | "also" | "only"): string =>
 
 /**
  * The line under a class's name: "Jonah Reyes · 4 places left", "Sam for Mia · full", "Sam Okafor ·
- * 9 places left · here or online". Of a cancelled one, what the business wrote, else who takes it.
+ * 9 places left · here or online". One not open to book yet says when it is in place of its places.
+ * Of a cancelled one, what the business wrote, else who takes it.
  */
 export function classLine(klass: TimetableClass): string {
   if (klass.state === "cancelled") return klass.cancelled?.reason ?? coachOf(klass);
   return [
     coachOf(klass),
-    klass.running ? t("gym.classes.onNow") : placesPart(klass),
+    klass.ages,
+    klass.running ? t("gym.classes.onNow") : opensLabel(klass) || placesPart(klass),
     onlinePart(klass),
   ]
     .filter(Boolean)
@@ -419,6 +422,7 @@ export function classFacts(
     return facts;
   }
   if (!klass.online?.only) add(t("gym.bookings.where"), klass.room?.name);
+  add(t("gym.bookings.ages"), klass.ages);
   const about = () => {
     add(t("gym.classes.labels"), klass.labels.map((label) => label.name).join(", "));
     add(t("gym.classes.goodToKnow"), klass.notes);

@@ -12,7 +12,11 @@
     "x.bookings.buy",
     "order.checkout",
     "me.agreements.due",
-    "me.agreements.accept"
+    "me.agreements.accept",
+    "order.toPay",
+    "order.applyGiftCard",
+    "order.removeGiftCard",
+    "me.birthDate.set"
   ],
   "files": [
     "timetable.tsx",
@@ -26,6 +30,7 @@
     "ui-alert",
     "ui-button",
     "web-agree",
+    "web-birth-date",
     "ui-select",
     "ui-field",
     "ui-empty-state",
@@ -35,7 +40,8 @@
     "ui-pressable",
     "ui-queue",
     "ui-toggle-group",
-    "ui-utils"
+    "ui-utils",
+    "web-pay"
   ],
   "packages": {
     "@composable-os/client": "*",

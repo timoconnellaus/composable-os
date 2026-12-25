@@ -103,3 +103,8 @@ Migration 1961 adds two things. An entry of kind `day` is hours on one local dat
 place of the weekly hours starting on that date (a late start, an early finish, a Saturday): one
 a person a date, open for every kind of work, and free times read it as they read the rest. An
 entry carries `break_minutes`, the unpaid break inside its hours; free times do not read it.
+
+## Note (2026-12-25, stage 145, ADR 2050): not the business's opening hours
+
+Open hours here are when one member of staff takes appointments. When the business is open, and when
+anyone is on, are a location's opening hours and staffed hours (ADR 2050). Neither reads the other.

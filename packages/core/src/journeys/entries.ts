@@ -6,7 +6,6 @@ import { type CoreDatabase, flag, jsonRows, typed } from "@composable-os/db";
 import { type CompiledQuery, type Kysely, sql } from "kysely";
 import { jsonList } from "../records/common.ts";
 import { erasedAddressHash } from "../records/erase-subject.ts";
-import { GUARDIAN_LINK } from "../visibility/guardians.ts";
 import type { JourneyKind } from "./definition.ts";
 import { LIVE_ENTRY_STATES } from "./definition.ts";
 
@@ -61,10 +60,7 @@ export async function entryCandidates(
     SELECT ids.value AS id,
       (p.id IS NOT NULL AND p.deleted_at IS NULL AND p.merged_into_id IS NULL) AS found,
       EXISTS (SELECT 1 FROM core_agreement_minor m WHERE m.person_id = ids.value) AS marked,
-      EXISTS (SELECT 1 FROM core_person_link l
-        JOIN core_person g ON g.id = l.guardian_id AND g.deleted_at IS NULL
-        WHERE l.dependant_id = ids.value AND l.kind = ${GUARDIAN_LINK} AND l.ended_at IS NULL)
-        AS dependant,
+      core_person_child(ids.value, CAST(${input.now} AS timestamptz)) AS dependant,
       EXISTS (SELECT 1 FROM core_journey_entry e WHERE e.journey_id = ${input.journeyId}
         AND e.person_id = ids.value AND e.state IN (${liveStates})) AS live,
       (SELECT MAX(e.entered_at) FROM core_journey_entry e WHERE e.journey_id = ${input.journeyId}

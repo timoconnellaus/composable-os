@@ -11,6 +11,7 @@ import type {
   DocumentRuleSpec,
   FirstChoice,
   GivesManifest,
+  PersonRulesManifest,
 } from "@composable-os/sdk";
 
 export type FieldType =
@@ -256,12 +257,25 @@ export interface ObjectDefinition {
   allowance?: AllowanceDefinition;
   /** Extension objects: records that are discounts, priced by the host (stage 34, ADR 0693). */
   discount?: DiscountDefinition;
+  /** Extension objects: who it is for by age (stage 144, ADR 2041), local field names. */
+  ages?: { from: string; to: string; in: string };
+  /** Extension objects: what a record is checked against by age (ADR 2041), as declared. */
+  agesOf?: {
+    person: string;
+    of: string;
+    on?: string;
+    zone?: string;
+    enter: readonly string[];
+    anyway?: string;
+  };
   /**
    * Extension objects: an agreement point (stage 44, ADR 0641), as declared (it names no field the
    * registry renames; `person` and `enter` are local names, read only from step 3 on).
    */
   /** Extension objects: a health-note list (stage 44, ADR 0643), local field names. */
   healthNotes?: { list: string; person: string };
+  /** Extension objects of a shipped pack: records that book a Person (stage 146, ADR 2060). */
+  personRules?: PersonRulesManifest;
   /**
    * Extension objects: restricted fields (stage 54 step 2, ADR 0811). Never in `fields`: their
    * values are kept in core_restricted_value, in no view, list, filter, search or export. The
@@ -303,6 +317,8 @@ export interface ObjectDefinition {
   claims?: ClaimsDefinition;
   /** Extension objects: uniqueness among live records in some states (ADR 0502). */
   unique?: readonly UniqueDefinition[];
+  /** Limits on how many one Person holds (ADR 2131). */
+  limits?: LimitsDefinition;
   /** Extension objects: a weekly schedule generating records of another object (ADR 0500). */
   recurring?: RecurringDefinition;
   /** Extension objects: a shift, who works it, when and on what (stage 45, ADR 0621). */
@@ -318,6 +334,8 @@ export interface ObjectDefinition {
   quoted?: import("@composable-os/sdk").QuotedSpec;
   /** Extension objects: a claim on a thing (a room) for the record's time (stage 49, ADR 0765). */
   occupies?: OccupiesDefinition;
+  /** Extension objects: the select field saying when a record is open (stage 145, ADR 2051). */
+  keepsHours?: { field: string };
   /**
    * Extension objects: which location each record is at (stage 64, ADR 0911): a relation field of
    * the record to one location, or (`via`) that field of the record a relation names.
@@ -600,6 +618,8 @@ export type AllowanceDefinition =
       readonly zone?: string | undefined;
       /** An empty `uses` is unlimited (declared); otherwise it is none. */
       readonly emptyIsUnlimited: boolean;
+      /** Numbers it gives a window of what it pays for: a name and a path (ADR 2130). */
+      readonly windows?: Readonly<Record<string, string>> | undefined;
     }
   | {
       readonly kind: "spender";
@@ -709,6 +729,12 @@ export interface SellableDefinition {
         pause?: { minDays?: string | undefined; maxDays?: string | undefined } | undefined;
         /** The extension's number setting holding the cooling-off days (ADR 0647). */
         coolingOff?: { setting: string } | undefined;
+        /** The object holding the plan's prices (ADR 2110), by registry name, and its fields. */
+        prices?: PlanPricesDefinition | undefined;
+        /** One payment day for everybody (ADR 2112): the settings and the plan's own fields. */
+        payDay?:
+          | { settings: PayDayFieldsDefinition; plan?: PayDayFieldsDefinition | undefined }
+          | undefined;
       }
     | undefined;
   /** A boolean field: while true, a Person buys the record once across the object (ADR 0512). */
@@ -735,6 +761,28 @@ export interface SellableDefinition {
         active?: string | undefined;
       }
     | undefined;
+}
+
+/** Where a plan's prices are (ADR 2110): the SDK's PlanPricesSpec, `object` a registry name. */
+export interface PlanPricesDefinition {
+  object: string;
+  plan: string;
+  amount: string;
+  unit: string;
+  count: string;
+  lengthUnit: string;
+  length: string;
+  next?: string | undefined;
+  shown?: string | undefined;
+  order?: string | undefined;
+  saleWindow?: { from?: string | undefined; until?: string | undefined } | undefined;
+}
+
+export interface PayDayFieldsDefinition {
+  day: string;
+  weekday: string;
+  date: string;
+  first: string;
 }
 
 /** What an order does to the record it was started for (ADR 0560), with registry names. */
@@ -879,7 +927,14 @@ export interface StatesDefinition {
 export type WindowNumberDefinition =
   | number
   | string
-  | { field?: string | undefined; setting?: string | undefined };
+  | {
+      field?: string | undefined;
+      setting?: string | undefined;
+      /** A number the Person's holders give (`allowance.holds.windows`, ADR 2130). */
+      held?: string | undefined;
+      /** The setting for someone holding nothing that covers it. */
+      unheld?: string | undefined;
+    };
 
 /** One end of a window (the SDK's WindowBound): field paths, numbers in days and minutes. */
 export type WindowBoundDefinition =
@@ -887,6 +942,8 @@ export type WindowBoundDefinition =
   | {
       at: string;
       daysBefore?: WindowNumberDefinition | undefined;
+      /** The local time of that day, minutes from midnight; empty, the same time (ADR 2130). */
+      atMinute?: WindowNumberDefinition | undefined;
       minutesBefore?: WindowNumberDefinition | undefined;
       zone?: string | undefined;
     };
@@ -919,6 +976,19 @@ export interface WaitlistDefinition {
   promotedAt?: string | undefined;
   passedOverAt?: string | undefined;
   passedOverReason?: string | undefined;
+}
+
+/** The limits behaviour as the host enforces it (the SDK's LimitsSpec, validated, ADR 2131). */
+export interface LimitsDefinition {
+  person: string;
+  states: readonly string[];
+  starts: string;
+  ends: string;
+  zone?: string | undefined;
+  atOnce?: string | undefined;
+  inDay?: string | undefined;
+  inRow?: string | undefined;
+  overlap?: string | undefined;
 }
 
 /** The SDK's UniqueSpec: fields and states by name. */

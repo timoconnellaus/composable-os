@@ -29,6 +29,17 @@ export function closedLine(from: string, until: string): string {
   return from === until ? day(from) : `${day(from)} to ${day(until)}`;
 }
 
+/** A special day whose classes still run: "Fri 26 Mar, Good Friday: nobody on. Classes are still on." */
+export function stillOnLine(day: {
+  date: string;
+  name: string;
+  shut: boolean;
+  staffed: boolean;
+}): string {
+  const how = day.shut ? "closed" : day.staffed ? "special hours" : "nobody on";
+  return `${formatDay(day.date, { weekday: "short", year: false })}, ${day.name}: ${how}. Classes are still on.`;
+}
+
 /** "2 bookings in 1 class are cancelled. Everyone booked is emailed." */
 export function cancelledLine(cancelled: { classes: number; bookings: number }): string {
   const n = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;

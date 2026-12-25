@@ -1382,6 +1382,7 @@ describe("purchases still open at the erase are closed (finding 5)", () => {
       amount: 4000,
       currency: CURRENCY,
       interval: "month",
+      intervalCount: 1,
       cancelAtPeriodEnd: false,
       cancelAt: null,
       trialEnd: null,
