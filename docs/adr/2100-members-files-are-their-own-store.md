@@ -47,7 +47,10 @@ of the promises ADR 0834 makes.
    `rec_*` view and nothing in `query.sql`. No pack role reaches them.
 9. **Deleting reaches it.** A new value in the field, the record's purge, a dropped field, a merge
    and an erase all delete rows, and a trigger queues both stored sizes. A record in the Trash stops
-   opening at once; its files are deleted a day later.
+   opening at once; its files are deleted a day later. A member deletes what their own account sent.
+   A merge deletes one of two accounts, so what that account sent may be deleted by the person it
+   now belongs to, or their guardian; what an account that still exists sent about someone else, as
+   a parent does, stays its sender's to delete.
 
 ## Considered
 

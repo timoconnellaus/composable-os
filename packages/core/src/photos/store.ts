@@ -13,7 +13,7 @@
 //             a person can say what others see of them
 import type { CoreDatabase } from "@composable-os/db";
 import { type CompiledQuery, type Kysely, sql } from "kysely";
-import { ForbiddenError, ValidationError } from "../errors.ts";
+import { ForbiddenError, RateLimitedError, ValidationError } from "../errors.ts";
 import { objectTableOf } from "../extensions/schema.ts";
 import { getObject, listObjects } from "../fields/index.ts";
 import type { FieldDefinition, ObjectDefinition } from "../fields/types.ts";
@@ -31,6 +31,10 @@ export type MemberFileUse = (typeof MEMBER_FILE_USES)[number];
 export const MEMBER_FILES_PREFIX = "photos/";
 /** The most files a member's account sends in one of the business's days. */
 export const MEMBER_FILES_PER_DAY = 30;
+/** The most pictures an account may have made in a day, the refused ones counted. */
+export const MEMBER_PICTURE_TRIES_PER_DAY = 60;
+/** A turn never given back (the host stopped) lapses after this: longer than a full queue takes. */
+const TURN_LAPSES_MS = 5 * 60_000;
 /** The most a member's files take, both sizes of each counted. */
 export const MEMBER_FILES_MAX_BYTES = 500 * 1024 * 1024;
 
@@ -151,6 +155,61 @@ export async function assertMayShare(db: Kysely<CoreDatabase>, personId: string)
   }
 }
 
+// --- Turns ---------------------------------------------------------------------------------------
+
+/**
+ * Runs `make` in this account's turn: one picture at a time for each account, and so many a day,
+ * whatever came of them. All the host's clients share the thread that makes them, so no one account
+ * may fill its queue. The turn is taken and given back outside the operation's own batch: a refused
+ * upload keeps nothing, and its try must still count.
+ */
+export async function inPictureTurn<T>(
+  ctx: HandlerContext,
+  day: string,
+  make: () => Promise<T>,
+): Promise<T> {
+  const customer = ctx.principal.kind === "customer" ? ctx.principal.customerId : null;
+  const account = customer ?? ctx.user.id;
+  // Staff are held to one at a time only, as they are to no daily number of photos.
+  const most = customer ? MEMBER_PICTURE_TRIES_PER_DAY : Number.MAX_SAFE_INTEGER;
+  const lapsed = new Date(Date.parse(ctx.now) - TURN_LAPSES_MS).toISOString();
+  const { rows } = await sql<{ account: string }>`
+    INSERT INTO core_member_file_turn AS t (account, day, tries, tried_at, making_at)
+    VALUES (${account}, ${day}, 1, ${ctx.now}, ${ctx.now})
+    ON CONFLICT (account) DO UPDATE SET day = excluded.day, tried_at = excluded.tried_at,
+      making_at = excluded.making_at,
+      tries = CASE WHEN t.day = excluded.day THEN t.tries + 1 ELSE 1 END
+    WHERE (t.making_at IS NULL OR t.making_at < ${lapsed})
+      AND (t.day <> excluded.day OR t.tries < ${most})
+    RETURNING account`.execute(ctx.db);
+  if (!rows.length) {
+    const turn = await ctx.db
+      .selectFrom("core_member_file_turn")
+      .select(["day", "tries"])
+      .where("account", "=", account)
+      .executeTakeFirst();
+    if (turn?.day === day && Number(turn.tries) >= most) {
+      throw new ValidationError("You've tried a lot of photos today. You can add more tomorrow.", {
+        reason: "day_full",
+        max: most,
+      });
+    }
+    throw new RateLimitedError("Your last photo is still being added. Try again in a moment.", {
+      reason: "busy",
+    });
+  }
+  try {
+    return await make();
+  } finally {
+    await ctx.db
+      .updateTable("core_member_file_turn")
+      .set({ making_at: null })
+      .where("account", "=", account)
+      .where("making_at", "=", ctx.now)
+      .execute();
+  }
+}
+
 // --- Attaching -----------------------------------------------------------------------------------
 
 const waitingSince = (now: string) =>
@@ -226,6 +285,24 @@ export function eraseMemberFiles(ctx: HandlerContext, personIds: readonly string
   );
 }
 
+/**
+ * Whether a customer may delete this file: one their account sent, or one whose account is gone (a
+ * merge deletes one of two) that is now theirs or their child's. One that somebody else's account
+ * sent about them, as a parent does, stays its sender's to delete.
+ */
+export async function mayDelete(ctx: HandlerContext, row: MemberFileRow): Promise<boolean> {
+  const caller = ctx.principal;
+  if (caller.kind !== "customer" || !row.customer_id) return false;
+  if (row.customer_id === caller.customerId) return true;
+  if (!row.person_id || !(await actsFor(ctx, row.person_id))) return false;
+  const sender = await ctx.db
+    .selectFrom("core_customer")
+    .select("id")
+    .where("id", "=", row.customer_id)
+    .executeTakeFirst();
+  return sender === undefined;
+}
+
 /** A merge: the duplicate's files are the survivor's, but for a second profile picture. */
 export function mergeMemberFiles(ctx: HandlerContext, survivorId: string, mergedId: string): void {
   ctx.write(
@@ -257,6 +334,7 @@ export async function purgeMemberFiles(
     due.push(sql`f.object_type = ${object.name} AND NOT EXISTS (SELECT 1 FROM ${sql.table(table)} r
       WHERE r.id = f.record_id AND (r.deleted_at IS NULL OR r.deleted_at >= ${before}))`);
   }
+  await db.deleteFrom("core_member_file_turn").where("tried_at", "<", before).execute();
   let deleted = 0;
   for (const where of due) {
     for (let round = 0; round < FILE_PURGE_ROUNDS; round++) {

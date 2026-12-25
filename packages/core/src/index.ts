@@ -394,7 +394,12 @@ export {
   type PictureMaker,
   setPictureMaker,
 } from "./photos/maker.ts";
-export { MEMBER_FILES_MAX_BYTES, MEMBER_FILES_PER_DAY, purgeMemberFiles } from "./photos/store.ts";
+export {
+  MEMBER_FILES_MAX_BYTES,
+  MEMBER_FILES_PER_DAY,
+  MEMBER_PICTURE_TRIES_PER_DAY,
+  purgeMemberFiles,
+} from "./photos/store.ts";
 export {
   type AnyInvocationContext,
   type BatchOutcome,

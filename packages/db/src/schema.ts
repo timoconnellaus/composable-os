@@ -1589,6 +1589,14 @@ export interface CoreMemberFileGuardTable {
   ok: boolean;
 }
 
+export interface CoreMemberFileTurnTable {
+  account: string;
+  day: string;
+  tries: number;
+  tried_at: string;
+  making_at: string | null;
+}
+
 /**
  * Migration 1830 (stage 89 step 5, ADR 1141): a person or an organisation on a record, in a role
  * the record's object declares (`parties: { roles }`).
@@ -5761,6 +5769,7 @@ export interface CoreDatabase {
   core_member_file: CoreMemberFileTable;
   core_member_file_day: CoreMemberFileDayTable;
   core_member_file_guard: CoreMemberFileGuardTable;
+  core_member_file_turn: CoreMemberFileTurnTable;
   core_record_file: CoreRecordFileTable;
   core_record_file_guard: { rule: string; ok: number };
   core_party: CorePartyTable;

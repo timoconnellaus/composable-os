@@ -27,7 +27,10 @@ phone.
 3. **ImageMagick built to WebAssembly, in a thread of its own** (`packages/pictures`). It reads
    HEIC, needs nothing compiled for each platform, and a fault in a decoder stays inside the
    WebAssembly. The thread has no network, no files and nothing of any business's. One picture at a
-   time, eight waiting, thirty seconds each; past that the person is asked to try again. The thread
+   time, eight waiting, thirty seconds each; past that the person is asked to try again. Every
+   client of the host shares that queue, so an account has one picture made at a time and at most
+   60 tries a day, refused ones counted (`core_member_file_turn`, written outside the upload's own
+   batch so that a refusal cannot undo the count); staff are held to one at a time. The thread
    ends when it has nothing to do, and its memory with it.
 4. **The library stays a file of its own.** `magick.wasm` is shipped beside the thread's module with
    its licence and notices, never bundled in, because the HEIC parts in it are under the LGPL: a

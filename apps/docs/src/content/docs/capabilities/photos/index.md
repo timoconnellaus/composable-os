@@ -64,6 +64,7 @@ the phone parts.
 ## Limits
 
 - A photo is a JPEG, PNG, HEIC or WebP of at most 15 MB. A PDF is at most 10 MB and only private.
+- An account has one picture made at a time. A member may try 60 a day, refused ones counted.
 - A member sends 30 a day and keeps 500 MB. The business's total is under its storage limit
   (Settings → Your business → Notes), with the files on notes.
 - Children's accounts may not share photos until an admin turns it on (`photo.settings.set`). It is

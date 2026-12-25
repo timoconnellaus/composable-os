@@ -19,6 +19,7 @@ import {
   invoke,
   MEMBER_FILES_MAX_BYTES,
   MEMBER_FILES_PER_DAY,
+  MEMBER_PICTURE_TRIES_PER_DAY,
   type MediaStore,
   photoLinks,
   purgeMemberFiles,
@@ -601,7 +602,8 @@ describe("limits", () => {
     );
     const both = await Promise.all(
       [1, 2, 3].map(() =>
-        run("photo.upload", { use: "shared" }, busy, { upload: { bytes: small } }),
+        // PDFs, which wait for no picture to be made: all three reach the count together.
+        run("photo.upload", { use: "private" }, busy, { upload: { bytes: PDF } }),
       ),
     );
     expect(both.filter((answer) => answer.ok).length).toBe(1);
@@ -617,6 +619,82 @@ describe("limits", () => {
         })
       ).ok,
     ).toBe(true);
+  });
+
+  it("makes one picture at a time for an account, and nobody else waits for it", async () => {
+    const [greedy, other] = [await member("greedy"), await member("other")];
+    let release = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let started = 0;
+    setPictureMaker({
+      make: async (...args) => {
+        started += 1;
+        if (started === 1) await held;
+        return maker.make(...args);
+      },
+    });
+    try {
+      const first = run("photo.upload", { use: "shared" }, greedy, { upload: { bytes: small } });
+      await expect.poll(() => started).toBe(1);
+      for (let i = 0; i < 10; i++) {
+        const again = await errorOf("photo.upload", { use: "shared" }, greedy, {
+          upload: { bytes: small },
+        });
+        expect(again).toMatchObject({ code: "rate_limited", details: { reason: "busy" } });
+      }
+      expect(started).toBe(1);
+      await add(other);
+      release();
+      expect((await first).ok).toBe(true);
+      // The turn was given back.
+      await add(greedy);
+    } finally {
+      release();
+      setPictureMaker(maker);
+    }
+  });
+
+  it("counts a refused picture as a try, and stops an account that keeps sending them", async () => {
+    const bad = await member("bad");
+    let made = 0;
+    setPictureMaker({
+      make: async () => {
+        made += 1;
+        return { ok: false, reason: "damaged" };
+      },
+    });
+    const send = (extra = {}) =>
+      errorOf("photo.upload", { use: "shared" }, bad, { upload: { bytes: small }, ...extra });
+    try {
+      expect((await send()).details.reason).toBe("type");
+      await rawSql.run(
+        "UPDATE core_member_file_turn SET tries = ? WHERE account = ?",
+        MEMBER_PICTURE_TRIES_PER_DAY - 1,
+        bad.customerId,
+      );
+      expect((await send()).details.reason).toBe("type");
+      expect(await send()).toMatchObject({
+        message: "You've tried a lot of photos today. You can add more tomorrow.",
+        details: { reason: "day_full" },
+      });
+      expect(made).toBe(2);
+      // The next day starts again.
+      const clock = () => new Date(NOW + 86_400_000);
+      expect((await send({ clock })).details.reason).toBe("type");
+      // A turn the host never gave back, because it stopped, lapses.
+      await rawSql.run(
+        "UPDATE core_member_file_turn SET making_at = ? WHERE account = ?",
+        new Date(NOW + 86_400_000).toISOString(),
+        bad.customerId,
+      );
+      expect((await send({ clock })).details.reason).toBe("busy");
+      const later = () => new Date(NOW + 86_400_000 + 6 * 60_000);
+      expect((await send({ clock: later })).details.reason).toBe("type");
+    } finally {
+      setPictureMaker(maker);
+    }
   });
 
   it("holds a member to their own space, and gives it back when they delete one", async () => {
@@ -791,6 +869,27 @@ describe("what goes with what", () => {
     expect(await rows("person_id = ?", keep.personId)).toEqual([]);
     await drain();
     expect(keys.some((key) => kept.has(key))).toBe(false);
+  });
+
+  it("after a merge, a member deletes what the deleted account sent, and nothing a parent sent", async () => {
+    const [keep, twice] = [await member("kept"), await member("double")];
+    const [mine, letter] = [await add(twice), await add(twice, "private", PDF)];
+    expect((await errorOf("photo.delete", { id: letter }, keep)).code).toBe("not_found");
+    await rawSql.run("UPDATE core_customer SET status = 'disabled' WHERE id = ?", twice.customerId);
+    await invoke(
+      "person.merge",
+      { survivorId: keep.personId, mergedId: twice.personId },
+      context(admin),
+    );
+    expect((await errorOf("photo.delete", { id: letter }, stranger)).code).toBe("not_found");
+    await ok("photo.delete", { id: mine }, keep);
+    await ok("photo.delete", { id: letter }, keep);
+    expect(await rows("id IN (?, ?)", mine, letter)).toEqual([]);
+
+    // About the child, but the parent's account sent it and is still here: the parent's to delete.
+    const about = await add(parent, "private", PDF, child.personId);
+    expect((await errorOf("photo.delete", { id: about }, child)).code).toBe("not_found");
+    await ok("photo.delete", { id: about }, parent);
   });
 
   it("no AI, no MCP client and no practitioner reaches any of it", async () => {

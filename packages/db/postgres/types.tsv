@@ -3242,3 +3242,8 @@ core_member_file_day	day	-	text	judgment	migration 2300 (ADR 2100): no SQLite co
 core_member_file_day	files	-	bigint	judgment	migration 2300 (ADR 2100): no SQLite column
 core_member_file_guard	rule	-	text	judgment	migration 2300 (ADR 2100): no SQLite column
 core_member_file_guard	ok	-	boolean	judgment	migration 2300 (ADR 2100): no SQLite column
+core_member_file_turn	account	-	text	judgment	migration 2300 (ADR 2100): no SQLite column
+core_member_file_turn	day	-	text	judgment	migration 2300 (ADR 2100): no SQLite column
+core_member_file_turn	tries	-	bigint	judgment	migration 2300 (ADR 2100): no SQLite column
+core_member_file_turn	tried_at	-	timestamptz	judgment	migration 2300 (ADR 2100): no SQLite column
+core_member_file_turn	making_at	-	timestamptz	judgment	migration 2300 (ADR 2100): no SQLite column

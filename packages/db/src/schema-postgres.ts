@@ -2630,6 +2630,14 @@ export interface CoreMemberFileGuardTable {
   ok: boolean;
 }
 
+export interface CoreMemberFileTurnTable {
+  account: string;
+  day: string;
+  tries: number;
+  tried_at: string;
+  making_at: ColumnType<string | null, string | null | undefined, string | null>;
+}
+
 export interface CoreMemoryTable {
   id: string;
   user_id: ColumnType<string | null, string | null | undefined, string | null>;
@@ -5198,6 +5206,7 @@ export interface PostgresCoreDatabase {
   core_member_file: CoreMemberFileTable;
   core_member_file_day: CoreMemberFileDayTable;
   core_member_file_guard: CoreMemberFileGuardTable;
+  core_member_file_turn: CoreMemberFileTurnTable;
   core_record_file: CoreRecordFileTable;
   core_record_file_guard: CoreRecordFileGuardTable;
   core_record_handover: CoreRecordHandoverTable;

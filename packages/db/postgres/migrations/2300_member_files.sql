@@ -68,6 +68,18 @@ CREATE TABLE core_member_file_day (
   files bigint NOT NULL CHECK (files >= 0)
 );
 
+-- An account's turn at having a picture made, a customer's or a member of staff's: one at a time
+-- (`making_at` set), and how many it asked for on its latest day, refused ones too. The account's id
+-- and numbers only; the daily purge drops a row a day after its last try.
+CREATE TABLE core_member_file_turn (
+  account text COLLATE "C" NOT NULL PRIMARY KEY,
+  day text COLLATE "C" NOT NULL,
+  tries bigint NOT NULL CHECK (tries >= 0),
+  tried_at timestamptz NOT NULL,
+  making_at timestamptz
+);
+CREATE INDEX core_member_file_turn_tried_idx ON core_member_file_turn (tried_at);
+
 -- A batch's guards, as core_record_file_guard: a row whose `ok` holds is dropped, one that does not
 -- fails the batch and names its rule. It stores nothing.
 CREATE TABLE core_member_file_guard (

@@ -42,6 +42,7 @@ import {
   actsFor,
   assertMayShare,
   childrenMayShare,
+  inPictureTurn,
   MEMBER_FILE_USES,
   MEMBER_FILES_MAX_BYTES,
   MEMBER_FILES_PER_DAY,
@@ -49,6 +50,7 @@ import {
   MEMBER_PHOTOS_SETTING,
   type MemberFileRow,
   type MemberFileUse,
+  mayDelete,
   mayOpen,
   memberFile,
   memberFileGuard,
@@ -273,7 +275,12 @@ const damaged = () =>
   new ValidationError("That picture can't be read. Pick another one.", { reason: "type" });
 
 /** Reads the bytes for what they are and makes them safe to keep, or refuses them. */
-async function prepare(bytes: Uint8Array, as: MemberFileUse): Promise<Prepared> {
+async function prepare(
+  ctx: HandlerContext,
+  bytes: Uint8Array,
+  as: MemberFileUse,
+  day: string,
+): Promise<Prepared> {
   const type = sniffMemberFile(bytes);
   if (type === "application/pdf") {
     if (as !== "private") throw damaged();
@@ -291,15 +298,14 @@ async function prepare(bytes: Uint8Array, as: MemberFileUse): Promise<Prepared> 
   if (!whole) throw damaged();
   const maker = pictureMaker();
   if (!maker) throw new OperationError("config", "Photos are not configured here");
-  let made: Awaited<ReturnType<typeof maker.make>>;
-  try {
-    made = await maker.make(whole, type, { square: as === "profile" });
-  } catch {
-    throw new OperationError("timeout", "Your photo wasn't added. Try again in a moment.", {
-      reason: "busy",
-      httpStatus: 503,
-    });
-  }
+  const made = await inPictureTurn(ctx, day, () =>
+    maker.make(whole, type, { square: as === "profile" }).catch(() => {
+      throw new OperationError("timeout", "Your photo wasn't added. Try again in a moment.", {
+        reason: "busy",
+        httpStatus: 503,
+      });
+    }),
+  );
   if (!made.ok) {
     if (made.reason === "damaged") throw damaged();
     throw new ValidationError("That picture is too large. Pick a smaller one.", {
@@ -349,8 +355,8 @@ export const photoUpload = defineOperation({
     }
     if (bytes.byteLength > MEMBER_PICTURE_MAX_BYTES) throw tooBig(MEMBER_PICTURE_MAX_BYTES, false);
     // Before the work of making it: a refused account costs the host no decoding.
-    await assertMaySend(ctx, input, 0);
-    const prepared = await prepare(bytes, input.use);
+    const { day } = await assertMaySend(ctx, input, 0);
+    const prepared = await prepare(ctx, bytes, input.use, day);
     const picture = prepared.type === "image/jpeg" ? prepared : null;
     const main = prepared.type === "image/jpeg" ? prepared.large.bytes : prepared.bytes;
     const size = main.byteLength + (picture?.small.bytes.byteLength ?? 0);
@@ -517,11 +523,8 @@ export const photoDelete = defineOperation({
   hostInternal: true,
   mcp: { expose: false },
   async handler(input, ctx) {
-    const caller = ctx.principal;
     const row = await memberFile(ctx.db, input.id);
-    if (!row || caller.kind !== "customer" || row.customer_id !== caller.customerId) {
-      throw photoNotFound();
-    }
+    if (!row || !(await mayDelete(ctx, row))) throw photoNotFound();
     ctx.write(ctx.db.deleteFrom("core_member_file").where("id", "=", row.id));
     record(ctx, { object: "memberFile", id: row.id, action: "delete", diff: {} });
     return { id: row.id };
