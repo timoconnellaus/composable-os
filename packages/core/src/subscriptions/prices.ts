@@ -43,6 +43,12 @@ export interface PlanPrice {
   /** Members see it. */
   shown: boolean;
   position: number;
+  /** It moves to another when its length is over, and the length is a contract (ADR 2211). */
+  contract?: boolean;
+  /** The subscription ends by itself when the length is over. */
+  stops?: boolean;
+  /** This price's own amount for leaving inside the contract, minor units. */
+  leaveAmount?: number | null;
 }
 
 export type PriceRule =
@@ -103,6 +109,15 @@ function readPrice(
   }
   const position = whole(read(declared.order)) || 0;
   const shown = declared.shown ? read(declared.shown) === "shown" : true;
+  const yes = (name: string | undefined) => {
+    const value = read(name);
+    return value === true || value === 1;
+  };
+  const leaving = {
+    contract: yes(declared.contract),
+    stops: yes(declared.stops),
+    leaveAmount: declared.leaveAmount ? toMinorUnits(read(declared.leaveAmount), currency) : null,
+  };
   if (unit === "once") {
     if (amount === 0) return { problem: "a price paid once needs an amount" };
     if (!length || length.unit === "payments") {
@@ -125,7 +140,17 @@ function readPrice(
   ) {
     return { problem: "it lasts less than one payment covers" };
   }
-  return { id, amount, every: { interval: unit, count }, length, next: null, shown, position };
+  if (leaving.stops && !length) return { problem: "it stops, and does not say after how long" };
+  return {
+    id,
+    amount,
+    every: { interval: unit, count },
+    length,
+    next: null,
+    shown,
+    position,
+    ...leaving,
+  };
 }
 
 /** The price object of a plan object, and its declaration; null for a plan with its own price. */
@@ -219,6 +244,7 @@ function withNext(price: PlanPrice, next: PlanPrice | null): PlanPrice | { probl
   if (!next) return { problem: "the price it moves to cannot be sold" };
   if (!price.every || !next.every) return { problem: "a price paid once does not move" };
   if (!price.length) return { problem: "it does not say when it moves to the next price" };
+  if (price.stops) return { problem: "it stops and moves to another price" };
   if (next.id === price.id) return { problem: "it moves to itself" };
   return { ...price, next: { ...next, next: null } };
 }

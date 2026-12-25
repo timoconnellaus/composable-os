@@ -1,0 +1,133 @@
+// What `subscription.leaving` and `subscription.leavingRequests` answer (stage 161, ADR 2212).
+import type { CoreDatabase } from "@composable-os/db";
+import { flag } from "@composable-os/db";
+import type { Kysely } from "kysely";
+import type { HandlerContext } from "../operation.ts";
+import { titleOf } from "../operations/record-defaults.ts";
+import type { SubscriptionLeaving } from "../operations/subscription.ts";
+import { loadGeneralSettings } from "../settings.ts";
+import { localParts } from "../time/local.ts";
+import { loadSubscriptionRow, type SubscriptionRow } from "./events.ts";
+import { bookingsAfter, leavingPicture, openLeaving, pictureFor, stayingCosts } from "./leaving.ts";
+import type { ComingPayment, LeaveTerms } from "./leaving-terms.ts";
+
+const OVER = new Set(["ended", "expired", "incomplete"]);
+
+const said = (p: ComingPayment) => ({ at: p.at, amount: p.amount, part: p.part });
+
+/** The terms as they are told: never the days somebody is told before, which is the business's. */
+export const termsTold = (terms: LeaveTerms | null) =>
+  terms && (terms.notice || terms.early)
+    ? {
+        notice: terms.notice,
+        early: terms.early ? { ...terms.early } : null,
+        reasons: terms.reasons,
+      }
+    : null;
+
+export async function leavingAnswer(
+  ctx: HandlerContext,
+  row: SubscriptionRow,
+  /** The bookings each way out would cancel: read for one subscription only. */
+  withBookings: boolean,
+): Promise<SubscriptionLeaving> {
+  const db = ctx.db as Kysely<CoreDatabase>;
+  const zone = (await loadGeneralSettings(db)).timezone || "UTC";
+  const picture = await leavingPicture(ctx, row);
+  const open = await openLeaving(db, row.id);
+  const ending = open?.state === "leaving" || flag(row.cancel_at_period_end) || !!row.cancel_at;
+  const options =
+    OVER.has(row.state) || ending || open
+      ? []
+      : await Promise.all(
+          picture.options.map(async (option) => ({
+            ...option,
+            payments: option.payments.map(said),
+            ...(withBookings
+              ? {
+                  bookings: await Promise.all(
+                    (await bookingsAfter(ctx, row, option.endsAt)).map(async (b) => ({
+                      title: (await titleOf(ctx, b.type, b.id)) ?? "",
+                      startsAt: b.time,
+                    })),
+                  ),
+                }
+              : {}),
+          })),
+        );
+  const no = open
+    ? undefined
+    : await db
+        .selectFrom("core_subscription_leaving")
+        .select(["state", "decided_at", "answer"])
+        .where("subscription_id", "=", row.id)
+        .orderBy("created_at", "desc")
+        .orderBy("id", "desc")
+        .limit(1)
+        .executeTakeFirst();
+  return {
+    id: row.id,
+    terms: termsTold(picture.terms),
+    committedUntil: picture.committedUntil,
+    stopsAt: row.stops_at,
+    startsAt: row.starts_at && row.starts_at > ctx.now ? row.starts_at : null,
+    left: picture.left,
+    options,
+    charges: picture.charges,
+    endsPause: picture.endsPause,
+    leaving: open
+      ? {
+          id: open.id,
+          state: open.state as "asked" | "leaving",
+          how: open.how,
+          askedAt: open.asked_at,
+          lastDay: open.ends_at ? localParts(open.ends_at, zone).date : null,
+          fee: Number(open.fee),
+          freeReason: open.free_reason,
+          payments: (picture.toCome ?? []).map(said),
+          stayingCosts: stayingCosts(row),
+          why: open.why,
+          proof: open.proof_file,
+        }
+      : null,
+    answered:
+      no?.state === "declined" && no.decided_at ? { at: no.decided_at, answer: no.answer } : null,
+  };
+}
+
+/** Everybody waiting for staff's answer, the longest first. */
+export async function leavingRequests(ctx: HandlerContext) {
+  const db = ctx.db as Kysely<CoreDatabase>;
+  const asked = await db
+    .selectFrom("core_subscription_leaving as l")
+    .leftJoin("core_person as p", "p.id", "l.person_id")
+    .selectAll("l")
+    .select("p.display_name as person_name")
+    .where("l.state", "=", "asked")
+    .orderBy("l.asked_at")
+    .orderBy("l.id")
+    .limit(100)
+    .execute();
+  const out = [];
+  for (const l of asked) {
+    const row = await loadSubscriptionRow(db, l.subscription_id);
+    const [option] = OVER.has(row.state)
+      ? []
+      : (await pictureFor(db, row, ctx.now, l.asked_at)).options;
+    out.push({
+      id: l.id,
+      subscriptionId: row.id,
+      personId: l.person_id,
+      personName: l.person_name,
+      planTitle: row.plan_title,
+      currency: row.currency,
+      askedAt: l.asked_at,
+      freeReason: l.free_reason,
+      why: l.why,
+      proof: l.proof_file,
+      lastDay: option?.lastDay ?? null,
+      fee: option?.fee ?? 0,
+    });
+  }
+  return out;
+}

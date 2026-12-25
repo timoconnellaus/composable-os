@@ -47,6 +47,10 @@ export interface NewCharge {
   rule?: string | undefined;
   /** What it is for, once: a second charge for the same occasion is the first one. */
   occasion?: string | undefined;
+  /** The subscription whose payment takes it, when it is about that one (a leaving fee). */
+  subscriptionId?: string | undefined;
+  /** An amount somebody agreed to when they joined may be more than a slip of the finger. */
+  agreed?: true | undefined;
 }
 
 /** The subscription whose next payment `personId` makes soonest, in the currency sold in. */
@@ -55,6 +59,7 @@ async function comingPayment(
   personId: string,
   currency: string,
   leaveOut: string | null = null,
+  only: string | null = null,
 ) {
   return db
     .selectFrom("core_subscription")
@@ -64,6 +69,7 @@ async function comingPayment(
     .where("state", "in", [...COMING])
     .where("customer_ref", "is not", null)
     .$if(leaveOut !== null, (q) => q.where("id", "!=", leaveOut))
+    .$if(only !== null, (q) => q.where("id", "=", only))
     .orderBy("cancel_at_period_end")
     .orderBy("current_period_end")
     .orderBy("id")
@@ -102,12 +108,22 @@ export async function addPendingCharge(
       .executeTakeFirst();
     if (known) return known;
   }
-  if (!Number.isInteger(input.amount) || input.amount < 1 || input.amount > MAX_CHARGE) {
+  if (
+    !Number.isInteger(input.amount) ||
+    input.amount < 1 ||
+    (input.amount > MAX_CHARGE && !input.agreed)
+  ) {
     throw new ValidationError("Give an amount up to 1,000", { field: "amount" });
   }
   const currency = await loadOrderCurrency(db);
   if (!currency) throw noOrderCurrency();
-  const next = await comingPayment(db, input.personId, currency);
+  const next = await comingPayment(
+    db,
+    input.personId,
+    currency,
+    null,
+    input.subscriptionId ?? null,
+  );
   const row: PendingCharge = {
     id: newId("pendingCharge"),
     person_id: input.personId,

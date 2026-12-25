@@ -84,6 +84,9 @@ export const ID_PREFIXES = {
   subscriptionOffer: "sof",
   /** A plan change or a pause the host asked a subscription's provider for (ADRs 0530, 0531). */
   subscriptionChange: "sbc",
+  /** Somebody leaving a subscription, and an email about its terms (stage 161, ADR 2212). */
+  subscriptionLeaving: "sbl",
+  subscriptionMail: "sbm",
   /** A native app's signed-in session on the HTTP surface (stage 23, ADR 0419). */
   deviceSession: "dvs",
   /** A change of a customer account's sign-in address, waiting for its code (stage 48, ADR 0712). */

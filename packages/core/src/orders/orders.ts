@@ -47,6 +47,7 @@ import { callerOf, type Mover } from "../records/transitions.ts";
 import { extensionSettingValues } from "../records/windows.ts";
 import { loadGeneralSettings } from "../settings.ts";
 import { FEE_LINE, feesFor, type Joiner } from "../subscriptions/fees.ts";
+import { type LeaveTerms, leaveTermsOf } from "../subscriptions/leaving-terms.ts";
 import {
   choosePrice,
   type PlanPrice,
@@ -180,6 +181,9 @@ export interface PricedLine {
   /** The plan's price chosen (ADR 2110), and the day everybody pays, when there is one. */
   price?: PlanPrice;
   payDay?: PayDay | null;
+  /** What leaving takes for whoever joins now (ADR 2210), and how many days ahead one may start. */
+  leaveTerms?: LeaveTerms | null;
+  startWithin?: number;
   /** A plan paid once, upfront (ADR 2113): how long the line gives it for. */
   upfront?: { priceId: string; lasts: PriceLength };
   /** Sold once per Person (ADR 0512): the record's `onePerPerson` field is on. */
@@ -426,6 +430,12 @@ export async function priceLines(
       sellable.goods || sellable.delivery
         ? await goodsFactsOf(db, object, sellable, row, currency)
         : {};
+    const { payDay, leaving } = sellable.recurring ?? {};
+    const settings =
+      (payDay || leaving) && object.extension
+        ? await extensionSettingValues(db, object.extension)
+        : {};
+    const startWithin = Number(settings[leaving?.settings.startWithin ?? ""] ?? 0);
     priced.push({
       ...facts,
       ...(onceFlag === 1 || onceFlag === true ? { once: true } : {}),
@@ -437,13 +447,16 @@ export async function priceLines(
               trialDays:
                 typeof trial === "number" && Number.isInteger(trial) && trial > 0 ? trial : null,
             },
-            payDay: sellable.recurring.payDay
-              ? payDayOf(
-                  object,
-                  read,
-                  object.extension ? await extensionSettingValues(db, object.extension) : {},
-                )
-              : null,
+            payDay: payDay ? payDayOf(object, read, settings) : null,
+            leaveTerms: leaveTermsOf(
+              leaving,
+              read,
+              settings,
+              { leaveAmount: price?.leaveAmount ?? null },
+              currency,
+              null,
+            ),
+            startWithin: Number.isInteger(startWithin) ? Math.max(0, startWithin) : 0,
           }
         : {}),
       ...(price ? { price } : {}),

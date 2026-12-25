@@ -2,7 +2,14 @@
 import type { HandlerContext } from "../operation.ts";
 import { jsonList } from "../records/common.ts";
 
-const TABLES = ["core_owing_mail", "core_pending_charge", "core_owed_payment"] as const;
+const TABLES = [
+  "core_owing_mail",
+  "core_pending_charge",
+  "core_owed_payment",
+  // Leaving, and the emails about it (stage 161).
+  "core_subscription_leaving",
+  "core_subscription_mail",
+] as const;
 
 /** Everything owed by the merged Person is owed by the survivor. */
 export function queueMergeOwing(ctx: HandlerContext, survivorId: string, mergedId: string): void {

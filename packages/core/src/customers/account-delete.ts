@@ -30,6 +30,7 @@ import { dependantsLeftAlone } from "../records/person-links.ts";
 import { creditState } from "../stored-value/history.ts";
 import { coolOffOpen } from "../subscriptions/cooling-off.ts";
 import { loadSubscriptionRow } from "../subscriptions/events.ts";
+import { storedLeaveTerms } from "../subscriptions/leaving-terms.ts";
 import { cancelAtPeriodEnd, RUNNING } from "../subscriptions/subscriptions.ts";
 import { countOwnOpenRecords } from "../visibility/own-records.ts";
 
@@ -67,9 +68,10 @@ export interface StaffSubscription {
   /**
    * `end_date_later`: an end date set at the provider after the period paid for, which only staff
    * change there. `state`: waiting for a first payment, unpaid or paused. `more`: beyond the
-   * ACCOUNT_DELETE_MOST one deletion ends.
+   * ACCOUNT_DELETE_MOST one deletion ends. `terms`: it has notice or a contract, so they cancel it
+   * first (`subscription.cancel`), or staff do.
    */
-  why: "end_date_later" | "state" | "more";
+  why: "end_date_later" | "state" | "more" | "terms";
 }
 
 export interface CancelledOrder {
@@ -126,6 +128,8 @@ export async function deletePreview(ctx: HandlerContext, personId: string): Prom
       "current_period_end",
       "cancel_at_period_end",
       "cancel_at",
+      "leave_terms",
+      "committed_until",
     ])
     .where("payer_person_id", "=", personId)
     .where("state", "not in", ["ended", "expired"])
@@ -142,16 +146,49 @@ export async function deletePreview(ctx: HandlerContext, personId: string): Prom
   for (const row of paid) if (!RUNNING.has(row.state)) toStaff(row, "state");
   // An end date at the provider after the paid time keeps charging until then: only staff move
   // it there (cancelAtPeriodEnd refuses it, as subscription.resume does).
+  // One they are leaving already ends on the day they were told, and is asked for (ADR 2212).
+  const leaving = new Set(
+    running.length
+      ? (
+          await db
+            .selectFrom("core_subscription_leaving")
+            .select("subscription_id")
+            .where(
+              "subscription_id",
+              "in",
+              running.map((row) => row.id),
+            )
+            .where("state", "=", "leaving")
+            .execute()
+        ).map((row) => row.subscription_id)
+      : [],
+  );
+  // Notice or a contract they agreed to: deleting the account is not a way round either, so they
+  // cancel it first (subscription.cancel), or staff end it.
+  const hasTerms = (row: (typeof paid)[number]) => {
+    if (leaving.has(row.id) || flag(row.cancel_at_period_end) || row.cancel_at !== null)
+      return false;
+    const terms = storedLeaveTerms(row.leave_terms);
+    return Boolean(
+      terms?.notice ||
+        (terms?.early &&
+          terms.early.how !== "free" &&
+          row.committed_until !== null &&
+          row.committed_until > ctx.now),
+    );
+  };
   const endsLater = (row: (typeof paid)[number]) => {
     const until = paidUntil(row);
     return (
+      !leaving.has(row.id) &&
       !flag(row.cancel_at_period_end) &&
       row.cancel_at !== null &&
       (until === null || row.cancel_at > until)
     );
   };
   for (const row of running) if (endsLater(row)) toStaff(row, "end_date_later");
-  const endable = running.filter((row) => !endsLater(row));
+  for (const row of running) if (hasTerms(row)) toStaff(row, "terms");
+  const endable = running.filter((row) => !endsLater(row) && !hasTerms(row));
   const acted = endable.slice(0, ACCOUNT_DELETE_MOST);
   for (const row of endable.slice(ACCOUNT_DELETE_MOST)) toStaff(row, "more");
   // A cooling off under way ends its subscription itself (ADR 0647): one read for all of them,
@@ -175,7 +212,7 @@ export async function deletePreview(ctx: HandlerContext, personId: string): Prom
   const subscriptions: EndingSubscription[] = acted.map((row) => {
     const ending: EndingSubscription["ending"] = coolingOff.has(row.id)
       ? "cooling_off"
-      : flag(row.cancel_at_period_end) || row.cancel_at !== null
+      : leaving.has(row.id) || flag(row.cancel_at_period_end) || row.cancel_at !== null
         ? "already"
         : "period_end";
     return {
@@ -189,7 +226,9 @@ export async function deletePreview(ctx: HandlerContext, personId: string): Prom
         ending === "cooling_off"
           ? null
           : row.cancel_at !== null &&
-              (paidUntil(row) === null || row.cancel_at < (paidUntil(row) ?? ""))
+              (leaving.has(row.id) ||
+                paidUntil(row) === null ||
+                row.cancel_at < (paidUntil(row) ?? ""))
             ? row.cancel_at
             : paidUntil(row),
       ending,
@@ -303,7 +342,8 @@ export function leftForStaffSentences(preview: DeletePreview): string[] {
     out.push(
       `${billing === 1 ? "1 subscription they pay was" : `${billing} subscriptions they pay were`} ` +
         "not ended and may still charge: end it at the payment provider (an end date set there " +
-        "after the period paid for, or waiting for payment, unpaid or paused).",
+        "after the period paid for, or waiting for payment, unpaid or paused), or on its own page " +
+        "when it has notice or a contract.",
     );
   }
   const ending = preview.subscriptions.filter((sub) => sub.ending !== "cooling_off").length;

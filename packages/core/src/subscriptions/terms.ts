@@ -152,6 +152,10 @@ export interface JoiningTerms {
   startsAt: string;
   /** The contract's last moment; null with no contract. */
   committedUntil: string | null;
+  /** It starts after the day they join: nothing is given before, and nothing but fees taken. */
+  startsLater: string | null;
+  /** The subscription ends by itself then (ADR 2211). */
+  stopsAt: string | null;
   /** When the price moves, and what is paid between the last full payment and then. */
   move: { at: string; part: { amount: number; from: string } | null } | null;
 }
@@ -196,6 +200,8 @@ export function joiningTerms(input: {
   timeZone: string;
   /** What is charged once, with the first payment (ADR 2200): now, also when the plan is free. */
   fees?: number;
+  /** The day it starts, when that is not today (ADR 2213): the first payment is then. */
+  startsAt?: string | null;
 }): JoiningTerms {
   const { price, now, payDay, timeZone, fees = 0 } = input;
   const { every } = price;
@@ -206,12 +212,16 @@ export function joiningTerms(input: {
       freeUntil: null,
       startsAt: now,
       committedUntil: null,
+      startsLater: null,
+      stopsAt: null,
       move: null,
     };
   }
+  // A start later than today: nothing is taken for the plan until then. A trial runs from it.
+  const later = input.startsAt ?? null;
   let free = input.trialDays
-    ? new Date(Date.parse(now) + input.trialDays * DAY).toISOString()
-    : input.freeUntil;
+    ? new Date(Date.parse(later ?? now) + input.trialDays * DAY).toISOString()
+    : (later ?? input.freeUntil);
   let first: JoiningTerms["first"] = null;
   if (free) {
     // Free time runs on to the first shared day (one the provider can still be given).
@@ -242,25 +252,27 @@ export function joiningTerms(input: {
     const at = addLength(startsAt, length, every);
     move = { at, part: lastPart({ amount: price.amount, every }, startsAt, at) };
   }
-  // A price that moves is a way in: the contract is the later price's, from the day it starts.
+  const own = length
+    ? addLocalLength(length.unit === "payments" ? startsAt : (free ?? now), length, every, timeZone)
+    : null;
+  // A price that moves is a way in, unless it says it is a contract (ADR 2211): then what they are
+  // held to is the later price's own, from the day it starts.
   const committedUntil = next
     ? next.length && move
       ? addLocalLength(move.at, next.length, next.every, timeZone)
-      : null
-    : length
-      ? addLocalLength(
-          length.unit === "payments" ? startsAt : (free ?? now),
-          length,
-          every,
-          timeZone,
-        )
-      : null;
+      : price.contract
+        ? own
+        : null
+    : own;
+  const stopsAt = price.stops && !next ? own : next?.stops && next.length ? committedUntil : null;
   return {
     today: (free ? 0 : (first?.amount ?? price.amount)) + fees,
     first,
-    freeUntil: free,
+    freeUntil: later && !input.trialDays ? null : free,
     startsAt,
     committedUntil,
+    startsLater: later && free ? (input.trialDays ? later : free) : null,
+    stopsAt,
     move,
   };
 }
