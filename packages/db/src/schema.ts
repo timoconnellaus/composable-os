@@ -5563,14 +5563,6 @@ export interface CorePersonLocationTable {
   set_by: string | null;
 }
 
-/** `core_user_location` (migration 2480, ADR 2285): the locations a staff account sees. */
-export interface CoreUserLocationTable {
-  user_id: string;
-  location_id: string;
-  set_at: Timestamp;
-  set_by: string | null;
-}
-
 /** How a special day's hours stand (migration 2250, ADR 2050). */
 export type DayAs = "usual" | "hours" | "closed";
 
@@ -5614,6 +5606,12 @@ export interface CoreOwnHoursTable {
 
 /** `rec_location` (migration 1390): every location, with `listed` for the public (ADR 0916). */
 export type RecLocationView = CoreLocationTable & { listed: "yes" | "no" };
+
+/** `rec_person_location` (migration 2480): every Person's home location, for reports. */
+export interface RecPersonLocationView {
+  person_id: string;
+  location: string;
+}
 
 /** `core_import_key` (migration 0501): what an import made, and the values it last wrote. */
 export interface CoreImportKeyTable {
@@ -6135,7 +6133,6 @@ export interface CoreDatabase {
   core_location: CoreLocationTable;
   core_location_value: CoreLocationValueTable;
   core_person_location: CorePersonLocationTable;
-  core_user_location: CoreUserLocationTable;
   core_location_hours: CoreLocationHoursTable;
   core_own_hours: CoreOwnHoursTable;
   core_special_day: CoreSpecialDayTable;
@@ -6171,6 +6168,7 @@ export interface CoreDatabase {
   core_outside_unlinked: CoreOutsideUnlinkedTable;
   rec_media: RecMediaView;
   rec_location: RecLocationView;
+  rec_person_location: RecPersonLocationView;
   rec_publish_version: RecPublishVersionView;
   rec_stage_history: CrmStageHistoryView;
   rec_state_history: RecStateHistoryView;

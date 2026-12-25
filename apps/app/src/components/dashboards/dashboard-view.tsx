@@ -61,6 +61,7 @@ import { errorMessage } from "#/lib/query";
 import { useObjectInfo } from "#/lib/schema";
 import { useUsers } from "#/lib/users-adapter";
 import { useOptionalAssistant } from "../assistant/assistant-provider.tsx";
+import { LocationPick } from "../locations/location-pick.tsx";
 import { openFilteredList } from "./list-href.ts";
 import { rowsToCsv, WidgetBody } from "./widget-renderers.tsx";
 
@@ -94,6 +95,7 @@ export function filterValue(filter: DashboardFilter, values: FilterValues): Filt
   if (Object.hasOwn(values, filter.id)) return values[filter.id] ?? null;
   if (filter.type === "dateRange") return filter.default;
   if (filter.type === "user") return filter.default === "me" ? "me" : null;
+  if (filter.type === "location") return null;
   return filter.default ?? null;
 }
 
@@ -171,6 +173,16 @@ export function DashboardFilters({
               </div>
             );
           }
+          case "location":
+            // Nothing with one location.
+            return (
+              <LocationPick
+                key={filter.id}
+                all
+                value={typeof value === "string" ? value : null}
+                onChange={(location) => set(filter.id, location)}
+              />
+            );
           case "user":
             return (
               <Select

@@ -247,8 +247,15 @@ describe("the waiting list", () => {
       booking({ id: "bkg_w2", state: "waiting", person: "per_sam" }),
       booking({ id: "bkg_gone", state: "cancelled", person: "per_ann" }),
     ];
-    const free = { "capacity.get": () => ({ status: "available", available: 1 }) };
-    const h = host({ "bookings.class": [soon], "bookings.booking": waiting }, free);
+    // The waiting list stops 2 hours before, as the host says.
+    const stops = (startsIn: number, available = 1) => ({
+      "capacity.get": () => ({
+        status: available ? "available" : "sold_out",
+        available,
+        waitlist: { waiting: 2, closesAt: inHours(startsIn - 2) },
+      }),
+    });
+    const h = host({ "bookings.class": [soon], "bookings.booking": waiting }, stops(1));
     const run = await h.runAutomation("placeFree", {
       record: { object: "bookings.booking", id: "bkg_gone" },
       change: { action: "updated", diff: { state: { before: "booked", after: "cancelled" } } },
@@ -262,7 +269,7 @@ describe("the waiting list", () => {
     // Three hours before (before the 2-hour cut-off) the place went to the waiting list.
     const early = host(
       { "bookings.class": [{ ...CLASS, startsAt: inHours(3) }], "bookings.booking": waiting },
-      free,
+      stops(3),
     );
     await early.runAutomation("placeFree", {
       record: { object: "bookings.booking", id: "bkg_gone" },
@@ -270,10 +277,7 @@ describe("the waiting list", () => {
     });
     expect(early.routineSends).toEqual([]);
     // After the cut-off with no free place (someone took it): nothing.
-    const full = host(
-      { "bookings.class": [soon], "bookings.booking": waiting },
-      { "capacity.get": () => ({ status: "sold_out", available: 0 }) },
-    );
+    const full = host({ "bookings.class": [soon], "bookings.booking": waiting }, stops(1, 0));
     await full.runAutomation("placeFree", {
       record: { object: "bookings.booking", id: "bkg_gone" },
       change: { action: "updated", diff: { state: { before: "booked", after: "cancelled" } } },
@@ -633,43 +637,6 @@ describe("the declared words, as the host renders them", () => {
     expect(moved).toContain("Your booking stays as it is.");
     expect(moved).toContain("The attached file updates it in your calendar.");
     expect(moved).not.toContain("ends at");
-  });
-});
-
-describe("the organisation's saved settings (found building stage 29 step 5)", () => {
-  it("placeFree reads the waitlist cut-off the organisation saved, not only the default", async () => {
-    const waiting = [
-      booking({ id: "bkg_w1", state: "waiting", person: "per_bob" }),
-      booking({ id: "bkg_gone", state: "cancelled", person: "per_ann" }),
-    ];
-    const ops = {
-      "capacity.get": () => ({ status: "available", available: 1 }),
-      "extensionSettings.list": () => ({
-        items: [{ extension: "bookings", values: { promotionMinutes: 60 } }],
-      }),
-    };
-    const freed = (startsIn: number) => {
-      const h = host(
-        {
-          "bookings.class": [
-            { ...CLASS, startsAt: inHours(startsIn), endsAt: inHours(startsIn + 1) },
-          ],
-          "bookings.booking": waiting,
-        },
-        ops,
-      );
-      return h
-        .runAutomation("placeFree", {
-          record: { object: "bookings.booking", id: "bkg_gone" },
-          change: { action: "updated", diff: { state: { before: "booked", after: "cancelled" } } },
-        })
-        .then(() => h.routineSends.length);
-    };
-    // 90 minutes ahead: before a 60-minute cut-off (the waiting list's own), so nobody is told;
-    // with the default 120 they would be.
-    expect(await freed(1.5)).toBe(0);
-    // 30 minutes ahead: after it, so the waiters are told.
-    expect(await freed(0.5)).toBe(1);
   });
 });
 

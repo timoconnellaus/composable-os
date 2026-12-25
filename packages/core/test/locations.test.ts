@@ -286,6 +286,23 @@ describe("what the public reads of a location (ADR 0916)", () => {
     ).not.toHaveProperty("dropInPrice");
   });
 
+  it("staff choose between every open one; a visitor only those shown to the public", async () => {
+    const hidden = await create({ name: unique("Members' entrance "), public: false });
+    const gone = await create({ name: unique("Gone ") });
+    await invoke("location.close", { id: gone.id }, context(admin));
+    const shown = async (as: "staff" | "public") => {
+      const answer =
+        as === "staff"
+          ? await invoke("location.shown", {}, context(member))
+          : await invoke("location.shown", {}, outside(PUBLIC));
+      return (answer as { items: { id: string }[] }).items.map((l) => l.id);
+    };
+    expect(await shown("staff")).toContain(hidden.id);
+    expect(await shown("staff")).not.toContain(gone.id);
+    expect(await shown("public")).not.toContain(hidden.id);
+    expect(await shown("public")).toContain(MAIN_LOCATION_ID);
+  });
+
   it("the location operations themselves are staff only", async () => {
     for (const name of ["location.list", "location.get", "location.create"]) {
       const op = coreRegistry.get(name);

@@ -9,6 +9,7 @@ import {
   type ActingUser,
   type CustomerPrincipal,
   type ExtensionHost,
+  extensionDashboardId,
   type InvocationContext,
   type OutsideInvocationContext,
   refreshSchemaRegistry,
@@ -389,6 +390,71 @@ describe("home location", () => {
     } finally {
       await run("location.settings.set", { membersCanMove: true, weeksBetween: 0 }, staff());
     }
+  });
+});
+
+const BOOKINGS_REPORT = extensionDashboardId("bookings", "bookings");
+const MEMBERS_REPORT = extensionDashboardId("memberships", "memberships");
+
+describe("reports for one location", () => {
+  const count = async (dashboardId: string, widgetId: string, location: string | null) => {
+    const { rows } = await run<{ rows: { value: number }[] }>(
+      "widget.run",
+      { dashboardId, widgetId, filters: { location, dates: "all_time" }, refresh: true },
+      staff(),
+    );
+    return Number(rows[0]?.value);
+  };
+
+  it("a class counts where it was, a member at their home, and all is both", async () => {
+    const quiet = (await open("Quiet ", true)).id;
+    const type = await create("bookings.classtype", { name: unique("Barre ") });
+    const who = await member("counted");
+    await give(who.personId, await passType({}));
+    await run<Answer>("x.bookings.book", { classId: await klass(type, quiet, 10 * HOUR) }, as(who));
+    const title = (await read("bookings.classtype", type)).values.name;
+    const booked = async (location: string | null) => {
+      const { rows } = await run<{ rows: { type: string; booked: number }[] }>(
+        "widget.run",
+        {
+          dashboardId: BOOKINGS_REPORT,
+          widgetId: "by-type",
+          filters: { location, dates: "all_time" },
+          refresh: true,
+        },
+        staff(),
+      );
+      return rows.filter((r) => r.type === title).map((r) => Number(r.booked));
+    };
+    expect([await booked(quiet), await booked(harbour)]).toEqual([[1], []]);
+    expect(await booked(null)).toEqual([1]);
+    // The class it took is counted at the member's home, wherever the class was.
+    expect(await count(MEMBERS_REPORT, "uses", quiet)).toBe(0);
+    await run("me.location.set", { location: quiet }, as(who));
+    expect(await count(MEMBERS_REPORT, "uses", quiet)).toBe(1);
+  });
+
+  it("every widget of both dashboards reads one location", async () => {
+    for (const id of [BOOKINGS_REPORT, MEMBERS_REPORT]) {
+      const { widgets } = await run<{ widgets: { id: string }[] }>(
+        "dashboard.get",
+        { id },
+        staff(),
+      );
+      expect(widgets.length).toBeGreaterThan(5);
+      for (const widget of widgets) {
+        await run(
+          "widget.run",
+          { dashboardId: id, widgetId: widget.id, filters: { location: harbour }, refresh: true },
+          staff(),
+        );
+      }
+    }
+  });
+
+  it("a location that is not there is not found, never everything", async () => {
+    const gone = await refusal(count(BOOKINGS_REPORT, "attended", "loc_none"));
+    expect(gone.code).toBe("not_found");
   });
 });
 

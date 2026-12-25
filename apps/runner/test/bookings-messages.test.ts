@@ -28,6 +28,7 @@ import {
 import { flag } from "@composable-os/db";
 import { jobScopeOf } from "@composable-os/db/job-scopes";
 import { env } from "@composable-os/db/testing/env";
+import { formatClock } from "@composable-os/sdk/display";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { dispatchAutomationMessages, runDeferredDue } from "../src/automations/dispatch.ts";
 import { runMomentDateRelative } from "../src/automations/schedule.ts";
@@ -731,4 +732,45 @@ describe("a closure of more classes than the runs-per-minute rail (ADR 0573)", (
     );
     expect(row?.paused_reason).toBeNull();
   }, 600_000);
+});
+
+// Last: from here the business has two locations, and a class must say which it is at.
+describe("a class at a location in another time zone (stage 168)", () => {
+  it("the reminder goes at its own moment, in that location's time", async () => {
+    const { items } = await run<{ items: { object: string; id: string }[] }>(
+      "location.plans",
+      {},
+      staff(),
+    );
+    const { id: location } = await run<{ id: string }>(
+      "location.create",
+      {
+        name: unique("Harbour Road "),
+        timezone: "Australia/Perth",
+        plans: items.map(({ object, id }) => ({ object, id, works: true })),
+      },
+      staff(),
+    );
+    const startsAt = new Date(Math.ceil((Date.now() + 2 * DAY) / 3_600_000) * 3_600_000);
+    const k = await create(CLASS, {
+      classType: type,
+      startsAt: startsAt.toISOString(),
+      endsAt: new Date(startsAt.getTime() + 60 * MINUTE).toISOString(),
+      places: 10,
+      location,
+    });
+    expect((await get(CLASS, k)).timezone).toBe("Australia/Perth");
+    const who = await member("perth");
+    await givePass(who.personId);
+    await book(who, k);
+    await mailsOnce(who.email, 1);
+    await runMomentDateRelative(env, new Date(startsAt.getTime() - 181 * MINUTE));
+    expect(await runsFor("classReminder", k)).toEqual([]);
+    await runMomentDateRelative(env, new Date(startsAt.getTime() - 180 * MINUTE));
+    await finished("classReminder", k);
+    const there = formatClock(startsAt.toISOString(), "Australia/Perth");
+    const mails = await mailsOnce(who.email, 2);
+    for (const mail of mails) expect(mail.text).toContain(there);
+    expect(mails[1]?.subject).toMatch(/^Reminder: /);
+  });
 });

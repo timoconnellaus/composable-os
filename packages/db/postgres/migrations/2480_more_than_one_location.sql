@@ -5,7 +5,7 @@
 -- 2. `core_location_value`: a setting's or a record field's value at one location, where it is not
 --    the usual one. No row: the usual value.
 -- 3. `core_person_location`: the location a Person calls home. No row: the main one.
--- 4. `core_user_location`: the locations a staff account sees. No row: every location.
+-- 4. `rec_person_location`: every Person's home, for reports.
 -- 5. `core_order.location`: where an order belongs. Null, an order made before: the main one.
 -- 6. `core_staff_hours.location`: where someone can be booked then. Null: anywhere they work.
 ALTER TABLE core_location
@@ -39,18 +39,15 @@ CREATE TABLE core_person_location (
 );
 CREATE INDEX core_person_location_location ON core_person_location (location_id);
 
-CREATE TABLE core_user_location (
-  user_id text COLLATE "C" NOT NULL REFERENCES core_user (id) ON DELETE CASCADE,
-  location_id text COLLATE "C" NOT NULL REFERENCES core_location (id) ON DELETE CASCADE,
-  set_at timestamptz NOT NULL,
-  set_by text COLLATE "C",
-  PRIMARY KEY (user_id, location_id)
-);
-
 ALTER TABLE core_order ADD COLUMN location text COLLATE "C";
 CREATE INDEX core_order_location_idx ON core_order (location, created_at) WHERE location IS NOT NULL;
 
 ALTER TABLE core_staff_hours ADD COLUMN location text COLLATE "C";
+
+CREATE VIEW rec_person_location AS
+SELECT p.id AS person_id,
+    coalesce(h.location_id, (SELECT id FROM core_location WHERE main)) AS location
+  FROM core_person p LEFT JOIN core_person_location h ON h.person_id = p.id;
 
 CREATE OR REPLACE VIEW rec_location AS
 SELECT id, name, short_name, address, timezone, public, drop_in_price, state, notes, main,

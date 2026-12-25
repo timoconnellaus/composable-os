@@ -2576,14 +2576,6 @@ export interface CorePersonLocationTable {
   set_by: ColumnType<string | null, string | null | undefined, string | null>;
 }
 
-/** `core_user_location` (migration 2480, ADR 2285): the locations a staff account sees. */
-export interface CoreUserLocationTable {
-  user_id: string;
-  location_id: string;
-  set_at: ColumnType<Instant, Instant | Date, Instant | Date>;
-  set_by: ColumnType<string | null, string | null | undefined, string | null>;
-}
-
 export interface CoreLocationHoursTable {
   location_id: string;
   open: ColumnType<JsonValue | null, JsonInput | null | undefined, JsonInput | null>;
@@ -5351,7 +5343,6 @@ export interface PostgresCoreDatabase {
   core_location_hours: CoreLocationHoursTable;
   core_location_value: CoreLocationValueTable;
   core_person_location: CorePersonLocationTable;
-  core_user_location: CoreUserLocationTable;
   core_own_hours: CoreOwnHoursTable;
   core_special_day: CoreSpecialDayTable;
   core_media: CoreMediaTable;

@@ -12,9 +12,10 @@
 // open the member.
 import type { DashboardDeclaration } from "@composable-os/sdk";
 
-/** Classes starting in the period, not cancelled by the gym. */
+/** Classes starting in the period at the location picked, not cancelled by the gym. */
 const IN_PERIOD =
-  "c.starts_at >= :dates_from AND c.starts_at < :dates_to AND c.state != 'cancelled'";
+  "c.starts_at >= :dates_from AND c.starts_at < :dates_to AND c.state != 'cancelled' " +
+  "AND (:location IS NULL OR c.location = :location)";
 /** A class's bookings, with the class, in the period. */
 const BOOKINGS = `FROM rec_x_bookings_booking b JOIN rec_x_bookings_class c ON c.id = b.class
 WHERE ${IN_PERIOD}`;
@@ -30,7 +31,10 @@ export const bookingsOverview: DashboardDeclaration = {
     "Attendance by class type, hour and {term:staffmember}; how full classes are; late cancels and no-shows " +
     "by month and {term:customer}; waiting-list joins and how many got in; first visits and whether " +
     "they came back.",
-  filters: [{ type: "dateRange", id: "dates", label: "Classes from", default: "this_month" }],
+  filters: [
+    { type: "dateRange", id: "dates", label: "Classes from", default: "this_month" },
+    { type: "location", id: "location", label: "Location" },
+  ],
   widgets: [
     {
       id: "attended",
@@ -123,7 +127,7 @@ GROUP BY co.id, co.name ORDER BY came DESC, coach LIMIT 20`,
   sum(CASE WHEN b.state = 'late_cancelled' THEN 1 ELSE 0 END) AS late_cancels,
   sum(CASE WHEN b.state = 'no_show' THEN 1 ELSE 0 END) AS no_shows
 FROM rec_x_bookings_booking b JOIN rec_x_bookings_class c ON c.id = b.class
-WHERE c.starts_at >= :dates_from AND c.starts_at < :dates_to AND c.state != 'cancelled'
+WHERE ${IN_PERIOD}
 GROUP BY month ORDER BY month`,
       mapping: { x: "month", y: ["late_cancels", "no_shows"] },
       layout: { w: 6, h: 2 },
@@ -152,6 +156,7 @@ GROUP BY t.id, t.name ORDER BY joined DESC, type LIMIT 20`,
   SELECT b.person AS person, c.starts_at AS at
   FROM rec_x_bookings_booking b JOIN rec_x_bookings_class c ON c.id = b.class
   WHERE b.state = 'attended' AND b.person IS NOT NULL
+    AND (:location IS NULL OR c.location = :location)
 ), firsts AS (SELECT person, min(at) AS first FROM came GROUP BY person)
 SELECT p.id AS id, p.display_name AS member, f.first AS first_class,
   (SELECT count(*) FROM came l WHERE l.person = f.person AND l.at > f.first) AS came_back

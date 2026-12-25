@@ -480,8 +480,8 @@ export const locationPlans = defineOperation({
 export const locationShown = defineOperation({
   name: "location.shown",
   description:
-    "The locations a customer or a visitor may choose between: those open and shown to the " +
-    "public, the main one first, each with its name, address and time zone, and which is the " +
+    "The locations to choose between: those open and shown to the " +
+    "public (staff: every open one), the main one first, each with its name, address and time zone, and which is the " +
     "signed-in customer's home. With one there is nothing to choose, and nothing says so. " +
     "Read-only.",
   input: z.object({}),
@@ -504,10 +504,15 @@ export const locationShown = defineOperation({
   mcp: { idempotent: true },
   async handler(_input, ctx) {
     const { principal } = ctx;
-    // Asked as the public whoever asks, so a location kept off the app is in nobody's choices.
+    // A customer is asked for as the public, so one kept off the app is in none of their choices,
+    // their own home included. Staff work at it all the same.
+    const staff = principal.kind === "staff";
+    const viewer = staff ? principal : { kind: "public" as const };
     const rows = (await ctx.db
-      .selectFrom(visibleSource({ principal: { kind: "public" } }, locationObject))
+      .selectFrom(visibleSource({ principal: viewer }, locationObject))
       .select(["id", "name", "short_name", "address", "timezone"])
+      // What the public may read is open already, and does not say so.
+      .$if(staff, (q) => q.where("state", "=", "open"))
       .orderBy(sql`(id = ${MAIN_LOCATION_ID})`, "desc")
       .orderBy(sql`lower(name)`)
       .limit(LOCATION_MAX)

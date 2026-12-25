@@ -2,9 +2,9 @@
   "name": "bookings-today",
   "pack": "bookings",
   "skin": "web",
-  "operations": ["x.bookings.day"],
+  "operations": ["x.bookings.day", "location.shown"],
   "files": ["today-classes.tsx", "today-groups.ts", "LICENSE"],
-  "dependsOn": ["ui-field", "ui-queue"],
+  "dependsOn": ["ui-field", "ui-queue", "ui-select"],
   "packages": {
     "@composable-os/client": "*",
     "@composable-os/pack-bookings": "*"
