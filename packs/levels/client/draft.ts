@@ -51,7 +51,8 @@ export interface Problem {
   message: string;
 }
 
-const newKey = () => `new-${crypto.randomUUID()}`;
+/** Tells two new rows apart on the screen, and is never saved. */
+const newKey = () => `new-${Math.random().toString(36).slice(2)}`;
 
 export const newSkill = (name = ""): SkillForm => ({
   key: newKey(),

@@ -16,7 +16,7 @@ Drawn with dummy data.
 | Pack | [levels](/packs/levels/screens/) |
 | Add it | `cos add levels-setup` |
 | Files | `editor.tsx`, `level-panel.tsx`, `setup.tsx`, `skill-row.tsx`, `type-chips.tsx`, `LICENSE` |
-| Depends on | [levels-parts](/reference/blocks/levels-parts/), [ui-button](/reference/blocks/ui-button/), [ui-empty-state](/reference/blocks/ui-empty-state/), [ui-field](/reference/blocks/ui-field/), [ui-input](/reference/blocks/ui-input/), [ui-item](/reference/blocks/ui-item/), [ui-label](/reference/blocks/ui-label/), [ui-page-layout](/reference/blocks/ui-page-layout/), [ui-select](/reference/blocks/ui-select/), [ui-setting-sentence](/reference/blocks/ui-setting-sentence/), [ui-toggle-group](/reference/blocks/ui-toggle-group/) |
+| Depends on | [levels-parts](/reference/blocks/levels-parts/), [ui-button](/reference/blocks/ui-button/), [ui-empty-state](/reference/blocks/ui-empty-state/), [ui-field](/reference/blocks/ui-field/), [ui-input](/reference/blocks/ui-input/), [ui-item](/reference/blocks/ui-item/), [ui-page-layout](/reference/blocks/ui-page-layout/), [ui-select](/reference/blocks/ui-select/), [ui-setting-sentence](/reference/blocks/ui-setting-sentence/), [ui-toggle-group](/reference/blocks/ui-toggle-group/) |
 | Packages | `@composable-os/client`, `@composable-os/pack-levels`, `lucide-react` |
 
 ## Operations it calls
