@@ -83,6 +83,24 @@
     "height": 426,
     "fingerprint": "e676a731fa8e34af"
   },
+  "community-check": {
+    "skin": "web",
+    "width": 1024,
+    "height": 408,
+    "fingerprint": "54282414bd875af0"
+  },
+  "community-native-feed": {
+    "skin": "native",
+    "width": 390,
+    "height": 844,
+    "fingerprint": "15ee9ec198062789"
+  },
+  "community-settings": {
+    "skin": "web",
+    "width": 768,
+    "height": 859,
+    "fingerprint": "ddc71b1bca15226d"
+  },
   "content-native-post": {
     "skin": "native",
     "width": 390,

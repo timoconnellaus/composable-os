@@ -102,7 +102,11 @@ async function why(call: Promise<unknown>) {
 
 async function person(first: string, last: string, plan = true): Promise<CustomerPrincipal> {
   const { principal } = await newCustomer(staff(admin), first, { givenName: first });
-  await run("person.update", { id: principal.personId, familyName: last, displayName: `${first} ${last}` }, staff(admin));
+  await run(
+    "person.update",
+    { id: principal.personId, familyName: last, displayName: `${first} ${last}` },
+    staff(admin),
+  );
   if (plan) await givePlan(principal);
   return principal;
 }

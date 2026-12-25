@@ -2036,8 +2036,19 @@ ADR 0435), which exist; `publishable` (a working copy and published versions, AD
 half without a public exists; `recurring` (a series that makes dated records, weekly or every N weeks, months or years, ADRs 0500 and 0860), capacity **claimants**
 (ADR 0501, with waitlists, ADR 0520) and declared uniqueness (ADR 0502), which exist since stage
 31; `allowance` (ADR 0493), which exists since stage 32b; `staffed` (a shift and its time claim,
-ADR 0621), which exists since stage 45.
+ADR 0621), which exists since stage 45; `circle` (records people make for each other, ADR 2090),
+which exists since stage 149.
 _Avoid_: hook, trigger (a trigger starts an automation), plugin
+
+### Circle
+
+(stage 149, ADR 2090)
+
+One extension's records that customers make for each other to read: posts, the comments and likes
+on them, and the groups, reports, blocks and pauses that decide who reads what. A person **takes
+part** in one when they hold a live plan or pass (where the business asks for it) and are not a
+child. Community is a circle.
+_Avoid_: feed (the screen that lists one), forum, audience (who may call an operation)
 
 ### Pack
 

@@ -60,6 +60,36 @@
         ]
       },
       {
+        "label": "Community",
+        "collapsed": true,
+        "items": [
+          {
+            "slug": "packs/community"
+          },
+          {
+            "slug": "packs/community/data-model"
+          },
+          {
+            "slug": "packs/community/tools"
+          },
+          {
+            "slug": "packs/community/permissions"
+          },
+          {
+            "slug": "packs/community/screens"
+          },
+          {
+            "slug": "packs/community/messages"
+          },
+          {
+            "slug": "packs/community/settings"
+          },
+          {
+            "slug": "packs/community/decisions"
+          }
+        ]
+      },
+      {
         "label": "Content",
         "collapsed": true,
         "items": [
@@ -1057,6 +1087,9 @@
           },
           {
             "slug": "reference/operations/checklist"
+          },
+          {
+            "slug": "reference/operations/circle"
           },
           {
             "slug": "reference/operations/code"

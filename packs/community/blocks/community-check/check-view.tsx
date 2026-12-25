@@ -84,7 +84,7 @@ export function CheckListView({
           <p role="status" className="flex flex-wrap items-center gap-x-3 text-sm">
             {said.message}
             {said.onPutBack ? (
-              <Button variant="link" size="inline" onClick={said.onPutBack}>
+              <Button variant="link" size="inline" className="min-h-11" onClick={said.onPutBack}>
                 {t("community.check.putBack")}
               </Button>
             ) : null}
@@ -186,7 +186,7 @@ export function CheckItemView(props: CheckItemViewProps) {
                     <Button
                       variant="link"
                       size="inline"
-                      className="justify-self-start"
+                      className="min-h-11 justify-self-start"
                       onClick={props.onPerson}
                     >
                       {t("community.check.openPerson", { name: author.first })}

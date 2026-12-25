@@ -28,6 +28,14 @@
 - [Bookings: screens](https://docs.composableos.dev/packs/bookings/screens/)
 - [Bookings: settings](https://docs.composableos.dev/packs/bookings/settings/)
 - [Bookings: operations and tools](https://docs.composableos.dev/packs/bookings/tools/)
+- [Community: data model](https://docs.composableos.dev/packs/community/data-model/)
+- [Community: decisions](https://docs.composableos.dev/packs/community/decisions/)
+- [Community](https://docs.composableos.dev/packs/community/): People and the business post, like and comment, to everyone or to one group. Anything reported is hidden until someone on the team looks. It is switched off until the business turns it on.
+- [Community: messages](https://docs.composableos.dev/packs/community/messages/)
+- [Community: permissions and roles](https://docs.composableos.dev/packs/community/permissions/)
+- [Community: screens](https://docs.composableos.dev/packs/community/screens/)
+- [Community: settings](https://docs.composableos.dev/packs/community/settings/)
+- [Community: operations and tools](https://docs.composableos.dev/packs/community/tools/)
 - [Content: data model](https://docs.composableos.dev/packs/content/data-model/)
 - [Content: decisions](https://docs.composableos.dev/packs/content/decisions/)
 - [Content](https://docs.composableos.dev/packs/content/): Blog posts and their categories: staff write and schedule them, a person publishes them, and the public reads what was published, on the web and in the app.
@@ -293,6 +301,9 @@
 - [bookings-staff-timetable](https://docs.composableos.dev/reference/blocks/bookings-staff-timetable/): The small card beside a class pressed on the desk's week (the owner, 2026-12-17): what is changed most, who coaches that date, without leaving the week.
 - [bookings-timetable](https://docs.composableos.dev/reference/blocks/bookings-timetable/): The timetable for a gym's site (stage 31a; drawn by TimetableView, stage 96 step 8): the week's classes, and for a signed-in member a Book or Cancel button on each.
 - [bookings-today](https://docs.composableos.dev/reference/blocks/bookings-today/): Today's classes on the Today page, still to run and done, for the front desk or the owner.
+- [community-check](https://docs.composableos.dev/reference/blocks/community-check/): To check (stage 149): what was reported in Community, for those who hold `community:check`.
+- [community-native-feed](https://docs.composableos.dev/reference/blocks/community-native-feed/): The community in the app (stage 149): reads the feed and makes what a person asks for.
+- [community-settings](https://docs.composableos.dev/reference/blocks/community-settings/): Community's settings (stage 149), over core's extensionSettings: a switch or a choice is saved as it is picked, words in a box with Save.
 - [content-native-post](https://docs.composableos.dev/reference/blocks/content-native-post/): One post, for the mobile app (stage 28): its title, date, cover and body as the public reads it (`usePost`: the published version only).
 - [content-native-rich-text](https://docs.composableos.dev/reference/blocks/content-native-rich-text/): Rich text for the mobile app (stage 28, ADR 0440): a post's body drawn block by block with React Native's own components, from the same structured data the web block draws.
 - [content-post-list](https://docs.composableos.dev/reference/blocks/content-post-list/): The published posts, newest first, for a site's /blog page (stage 28): each with its cover, title, date and excerpt, and a link to it.
@@ -548,6 +559,7 @@
 - [carer.* operations](https://docs.composableos.dev/reference/operations/carer/): The core operations named carer.*
 - [changeset.* operations](https://docs.composableos.dev/reference/operations/changeset/): The core operations named changeset.*
 - [checklist.* operations](https://docs.composableos.dev/reference/operations/checklist/): The core operations named checklist.*
+- [circle.* operations](https://docs.composableos.dev/reference/operations/circle/): The core operations named circle.*
 - [code.* operations](https://docs.composableos.dev/reference/operations/code/): The core operations named code.*
 - [connectedApp.* operations](https://docs.composableos.dev/reference/operations/connectedapp/): The core operations named connectedApp.*
 - [connection.* operations](https://docs.composableos.dev/reference/operations/connection/): The core operations named connection.*

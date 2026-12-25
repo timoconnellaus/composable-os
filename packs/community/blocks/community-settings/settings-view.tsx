@@ -369,7 +369,12 @@ export function EditBox({
         <FieldDescription>{t("community.settings.addWordsHelp")}</FieldDescription>
       </Field>
       {starter === null ? (
-        <Button variant="link" size="inline" className="justify-self-start" onClick={onStarter}>
+        <Button
+          variant="link"
+          size="inline"
+          className="min-h-11 justify-self-start"
+          onClick={onStarter}
+        >
           {t("community.settings.showStarter")}
         </Button>
       ) : (
