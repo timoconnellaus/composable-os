@@ -2,7 +2,7 @@
 // line, and which price it goes with once the plan has more than one. Taken once, with the first
 // payment; who is charged is the host's.
 //
-// Drawn from the mock-up .kim/mockups/gym/fees/gym.html, "New plan", "Joining". The choice of a
+// Drawn from the mock-up .kim/mockups/gym/plan-prices/gym.html, "New plan", "Joining". The choice of a
 // price is not in it: a gym with a contract and no joining fee beside a joining fee and no contract
 // needs it, so it shows only where there are two prices to tell apart.
 import { priceWords } from "@composable-os/client";

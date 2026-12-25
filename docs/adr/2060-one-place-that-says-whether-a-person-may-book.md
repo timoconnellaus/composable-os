@@ -62,3 +62,8 @@ own: it doesn't stop the parent.
   its answers can reach an AI. Staff read why on the person's page.
 - The door does not ask yet: piece 29 of the gym app plan calls `peopleMay` with what it covers.
 - Migration 2260 only adds tables. The code before it runs beside them.
+
+## Amended 2026-12-25 (stage 160, ADR 2202)
+Money owed is now read from the failed payments and owed orders the host keeps, so the refusal says the
+amount. A child is held for a plan of their own that was not paid for only when the business holds
+children too.

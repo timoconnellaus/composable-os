@@ -4,6 +4,7 @@
 // test mode).
 import { describe, expect, it } from "vitest";
 import { StripeProvider, stripeInvoiceRead } from "../src/stripe.js";
+import { invoiceOf } from "../src/subscription-shape.js";
 import {
   MAX_CHECKOUT_FEES,
   parseAddChargeInput,
@@ -182,5 +183,37 @@ describe("one amount for the next payment", () => {
       periodStart: "2027-02-04T00:00:00.000Z",
       periodEnd: "2027-02-18T00:00:00.000Z",
     });
+  });
+});
+
+describe("an invoice as it is delivered", () => {
+  const invoice = {
+    ref: "in_1",
+    status: "paid",
+    amountPaid: 7200,
+    amountDue: 7200,
+    currency: "AUD",
+    paymentRef: "pi_1",
+    periodStart: "2027-02-04T00:00:00.000Z",
+    periodEnd: "2027-02-18T00:00:00.000Z",
+    billingReason: "subscription_cycle",
+    attemptCount: 1,
+    nextAttemptAt: null,
+    hostedUrl: null,
+  };
+  const added = { chargeId: "pch_1", ref: "ii_1", amount: 1000 };
+
+  it("keeps the amounts added to it, and only what is known of each", () => {
+    expect(invoiceOf({ ...invoice, charges: [{ ...added, note: "x" }] })).toEqual({
+      ...invoice,
+      charges: [added],
+    });
+    expect(invoiceOf(invoice)).toEqual(invoice);
+  });
+
+  it("is refused whole when one of them can't be read", () => {
+    expect(invoiceOf({ ...invoice, charges: [{ ...added, amount: -1 }] })).toBeNull();
+    expect(invoiceOf({ ...invoice, charges: [{ ...added, chargeId: null }] })).toBeNull();
+    expect(invoiceOf({ ...invoice, charges: "pch_1" })).toBeNull();
   });
 });

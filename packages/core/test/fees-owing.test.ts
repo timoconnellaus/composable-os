@@ -277,6 +277,8 @@ interface Owing {
   next: { plan: number; total: number; charges: { title: string; amount: number }[] }[];
 }
 const owing = (buyer: Buyer) => run<Owing>("owing.get", {}, as(buyer));
+const attention = async (buyer: Buyer) =>
+  (await run<{ items: Record<string, unknown>[] }>("me.attention", {}, as(buyer))).items;
 const may = (buyer: Buyer) => personMay(db.query, buyer.principal.personId, now);
 const mails = (buyer: Buyer) =>
   gw.emails.filter((m) => m.to.includes(buyer.email) && /payment/i.test(m.subject));
@@ -497,6 +499,9 @@ describe("an amount for the next payment", () => {
       total: [{ amount: 2500 }],
       next: [],
     });
+    expect(await attention(priya)).toMatchObject([
+      { kind: "to_pay", record: { object: "order", id: orderId }, amount: 2500 },
+    ]);
   });
 
   it("left waiting when the plan ends, it becomes an order to pay", async () => {
@@ -573,7 +578,16 @@ describe("a payment that fails", () => {
     );
     // What they owe, and paying it, stays open.
     expect((await owing(priya)).owed[0]?.payUrl).toMatch(/^https:/);
+    expect(await attention(priya)).toMatchObject([
+      {
+        kind: "card_failing",
+        amount: 6400,
+        payUrl: expect.stringMatching(/^https:/),
+        stopsBookings: true,
+      },
+    ]);
     await schedule.payOpen();
+    expect(await attention(priya)).toEqual([]);
     expect(await may(priya)).toMatchObject({ book: true, comeIn: true });
     expect((await owing(priya)).owed).toEqual([]);
     // Paid before the email went: it says nothing.

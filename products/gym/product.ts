@@ -255,7 +255,11 @@ export const gym = defineProduct({
         key: "payments",
         label: "Payments",
         icon: "credit-card",
-        holds: [{ core: "orders" }, { core: "subscriptions", label: "Recurring payments" }],
+        holds: [
+          { core: "orders" },
+          { core: "subscriptions", label: "Recurring payments" },
+          { core: "owing" },
+        ],
       },
       { key: "reports", label: "Reports", icon: "chart-column", holds: [{ core: "dashboards" }] },
       { key: "settings", label: "Settings", icon: "settings", holds: [{ core: "settings" }] },

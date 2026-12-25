@@ -8,6 +8,7 @@ import {
   CheckSquareIcon,
   ClockIcon,
   CopyIcon,
+  HandCoinsIcon,
   HomeIcon,
   InboxIcon,
   LayoutDashboardIcon,
@@ -42,6 +43,7 @@ export interface NavItem {
     | "/organisations"
     | "/orders"
     | "/subscriptions"
+    | "/owing"
     | "/tasks"
     | "/automations"
     | "/notifications"
@@ -110,6 +112,13 @@ export const MAIN_NAV: NavItem[] = [
     label: "Subscriptions",
     icon: RepeatIcon,
     keywords: ["members", "trials", "past due", "failing", "recurring", "plans", "cancel"],
+  },
+  {
+    to: "/owing",
+    label: "Owes money",
+    icon: HandCoinsIcon,
+    keywords: ["debt", "failed payment", "overdue", "unpaid", "arrears", "late"],
+    permission: "subscriptions:manage",
   },
   { to: "/tasks", label: "Tasks", icon: CheckSquareIcon, keywords: ["todo"] },
   {
