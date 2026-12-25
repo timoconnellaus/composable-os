@@ -454,7 +454,9 @@ describe("who reads a class type (stage 102, the owner 2026-12-22)", () => {
   });
 });
 
-describe("one person, the coach's work and the desk's (issue #258)", () => {
+// Two of these do a whole shift's work, 40 or so calls: 10 to 17 seconds each on CI's machines, and
+// past the usual 20 on a slow one.
+describe("one person, the coach's work and the desk's (issue #258)", { timeout: 60_000 }, () => {
   it("an ordinary member of staff does both in one sign-in, today and any day", async () => {
     const both = asUser(await account("Coach and desk", "member"));
     await coachWork(both, "ordinary");
