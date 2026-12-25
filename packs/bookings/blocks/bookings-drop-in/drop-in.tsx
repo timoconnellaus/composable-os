@@ -22,8 +22,11 @@ import {
 } from "@composable-os/client";
 import type { BookingsHooks, TimetableClass } from "@composable-os/pack-bookings/client";
 import {
+  cancelledLine,
   classTime,
+  coachOf,
   formatAmount,
+  onlinePart,
   placesLabel,
   refusalMessage,
 } from "@composable-os/pack-bookings/client";
@@ -90,29 +93,37 @@ export function DropIn({
       />
     );
   }
+  // One on now is still on the timetable, but there is no paying for it any more.
+  const classes = timetable.data.classes.filter((klass) => !klass.running);
   return (
     <section className="grid gap-4" aria-label="Pay for a class">
-      {timetable.data.classes.length === 0 ? (
+      {classes.length === 0 ? (
         <EmptyState title="No classes in these days." />
       ) : null}
       <ul className="grid gap-2">
-        {timetable.data.classes.map((klass) => (
+        {classes.map((klass) => (
           <li
             key={klass.id}
             className="flex flex-wrap items-center justify-between gap-3 rounded-md border p-3"
           >
             <div className="grid gap-1">
-              <strong>{klass.title ?? "Class"}</strong>
+              <strong className={klass.state === "cancelled" ? "line-through" : undefined}>
+                {klass.title ?? "Class"}
+              </strong>
               <span>{classTime(klass)}</span>
               <span className="text-muted-foreground text-sm">
-                {[klass.staffMember?.name, klass.room?.name, placesLabel(klass.places)]
-                  .filter(Boolean)
-                  .join(" · ")}
+                {klass.state === "cancelled"
+                  ? cancelledLine(klass)
+                  : [coachOf(klass), klass.room?.name, onlinePart(klass), placesLabel(klass.places)]
+                      .filter(Boolean)
+                      .join(" · ")}
               </span>
             </div>
-            <Button variant="outline" onClick={() => setChosen(klass)}>
-              Pay for {klass.title ?? "this class"}
-            </Button>
+            {klass.state === "cancelled" ? null : (
+              <Button variant="outline" onClick={() => setChosen(klass)}>
+                Pay for {klass.title ?? "this class"}
+              </Button>
+            )}
           </li>
         ))}
       </ul>

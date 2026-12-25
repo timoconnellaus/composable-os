@@ -98,6 +98,7 @@ export const hiitRoster: Out<"x.bookings.roster"> = {
       markedBy: "Sam Rivera",
       promotedAt: null,
       healthNote: false,
+      online: false,
     },
     {
       id: "bk_2",
@@ -107,6 +108,7 @@ export const hiitRoster: Out<"x.bookings.roster"> = {
       markedBy: "Sam Rivera",
       promotedAt: null,
       healthNote: true,
+      online: false,
     },
     {
       id: "bk_3",
@@ -116,6 +118,7 @@ export const hiitRoster: Out<"x.bookings.roster"> = {
       markedBy: null,
       promotedAt: null,
       healthNote: false,
+      online: false,
     },
     {
       id: "bk_4",
@@ -125,6 +128,7 @@ export const hiitRoster: Out<"x.bookings.roster"> = {
       markedBy: null,
       promotedAt: null,
       healthNote: false,
+      online: false,
     },
     {
       id: "bk_5",
@@ -134,6 +138,7 @@ export const hiitRoster: Out<"x.bookings.roster"> = {
       markedBy: "Sam Rivera",
       promotedAt: null,
       healthNote: false,
+      online: false,
     },
     {
       id: "bk_6",
@@ -143,6 +148,7 @@ export const hiitRoster: Out<"x.bookings.roster"> = {
       markedBy: null,
       promotedAt: null,
       healthNote: false,
+      online: false,
     },
   ],
 };

@@ -20,12 +20,19 @@ export const ROOMS = [
   { key: "rig", name: "Rig room", places: 10 },
 ] as const;
 
+/** The gym's own words on its classes, which members filter the timetable by. */
+export const LABELS = [
+  { key: "beginner", name: "Beginner" },
+  { key: "low-impact", name: "Low impact" },
+  { key: "silent", name: "Silent" },
+] as const;
+
 export const CLASS_TYPES = [
-  { key: "strength", name: "Bodyweight Strength", colour: "#2563eb" },
-  { key: "mobility", name: "Mobility", colour: "#16a34a" },
-  { key: "handstands", name: "Handstands", colour: "#9333ea" },
-  { key: "kettlebells", name: "Kettlebell Conditioning", colour: "#ea580c" },
-  { key: "open", name: "Open Gym", colour: "#64748b" },
+  { key: "strength", name: "Bodyweight Strength", colour: "#2563eb", labels: ["beginner"] },
+  { key: "mobility", name: "Mobility", colour: "#16a34a", labels: ["beginner", "low-impact"] },
+  { key: "handstands", name: "Handstands", colour: "#9333ea", labels: [] },
+  { key: "kettlebells", name: "Kettlebell Conditioning", colour: "#ea580c", labels: [] },
+  { key: "open", name: "Open Gym", colour: "#64748b", labels: ["silent"] },
 ] as const;
 export type ClassTypeKey = (typeof CLASS_TYPES)[number]["key"];
 
@@ -200,10 +207,26 @@ export function timetableSteps(o: DemoOptions): DemoStep[] {
       { at: startedAt },
     ),
     ...imports(
+      "bookings.label",
+      LABELS.map((l) => ({ key: `label:${l.key}`, values: { name: l.name } })),
+      { at: startedAt },
+    ),
+    ...imports(
       "bookings.classtype",
       CLASS_TYPES.map((t, i) => ({
         key: `classtype:${t.key}`,
-        values: { name: t.name, order: i + 1, colour: t.colour, opensDays: 14, closesMinutes: 30 },
+        values: {
+          name: t.name,
+          order: i + 1,
+          colour: t.colour,
+          opensDays: 14,
+          closesMinutes: 30,
+          labels: t.labels.map((l) => ref(`label:${l}`)),
+          // Mobility is joined from home too.
+          ...(t.key === "mobility"
+            ? { online: "also", onlineLink: "https://video.example.com/mobility" }
+            : {}),
+        },
       })),
       { at: startedAt },
     ),
@@ -265,9 +288,66 @@ export function timetableSteps(o: DemoOptions): DemoStep[] {
           name: "Studio repaint (closed)",
           fromDate: addDays(o.anchor, 24),
           untilDate: addDays(o.anchor, 24),
+          membersReason: "Closed for the day while the studio is painted.",
         },
       },
     ]),
   );
   return steps;
+}
+
+/** The class called off with a reason for members: the first evening Mobility from tomorrow. */
+export const calledOff = (classes: readonly PlannedClass[]): PlannedClass | undefined =>
+  classes.find((c) => c.offset >= 1 && c.series.key === "pm-mobility");
+
+/**
+ * What is different about this week, before anybody is booked: a class called off, with its reason
+ * for members beside the one for staff; a coach standing in; and a class held outside.
+ */
+export function thisWeekSteps(classes: readonly PlannedClass[]): DemoStep[] {
+  const next = (key: string) => classes.find((c) => c.offset >= 1 && c.series.key === key);
+  const off = calledOff(classes);
+  const standIn = next("am-strength");
+  const outside = next("sat-open");
+  return [
+    ...(off
+      ? [
+          {
+            key: `cancel:${off.key}`,
+            op: "x.bookings.cancelClass",
+            input: {
+              classId: classRef(off),
+              reason: "Suki called in sick at lunch, nobody free to cover",
+              membersReason: "Suki is away today.",
+            },
+          },
+        ]
+      : []),
+    ...(standIn
+      ? [
+          {
+            key: `stand-in:${standIn.key}`,
+            op: "record.update",
+            input: {
+              object: "bookings.class",
+              id: classRef(standIn),
+              values: { staffMember: ref("coach:marcus") },
+            },
+          },
+        ]
+      : []),
+    ...(outside
+      ? [
+          {
+            key: `outside:${outside.key}`,
+            op: "record.update",
+            input: {
+              object: "bookings.class",
+              id: classRef(outside),
+              values: { notes: "Bring a jumper, we're outside.", wetPlace: "The main floor" },
+            },
+          },
+        ]
+      : []),
+  ];
 }

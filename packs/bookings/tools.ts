@@ -3393,6 +3393,7 @@ export const roster = defineTool({
         markedBy: z.string().nullable().describe("The name of who marked it"),
         promotedAt: z.string().nullable().describe("When they were moved in from the waitlist"),
         healthNote,
+        online: z.boolean().describe("They join online, and take no place in the room"),
       }),
     ),
   }),
@@ -3416,6 +3417,7 @@ export const roster = defineTool({
           markedBy: text(booking.values.markedByName),
           promotedAt: text(booking.values.promotedAt),
           healthNote: notes && personId ? notes.has(personId) : null,
+          online: flag(booking.values.online),
         };
       }),
     };
