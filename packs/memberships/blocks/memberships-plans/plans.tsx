@@ -125,6 +125,8 @@ export interface PlansProps {
   signIn?: PlansSignIn;
   /** The plan open first: a link to one plan's page. */
   planId?: string;
+  /** The child it is for first: a link from the app, where a parent chose them. */
+  forPersonId?: string;
   /** Where "Contact us" goes, for a plan whose price is not shown. Left out, only the words. */
   contactUrl?: string;
 }
@@ -140,9 +142,9 @@ function grouped(plans: readonly Plan[]): { group: string | null; plans: Plan[] 
   return out;
 }
 
-export function Plans({ planId, ...props }: PlansProps) {
+export function Plans({ planId, forPersonId, ...props }: PlansProps) {
   // Whose ages the plans go by: the member's own unless they pick a child.
-  const [childId, setChildId] = useState<string | null>(null);
+  const [childId, setChildId] = useState<string | null>(forPersonId ?? null);
   // The host's refusal of a plan that is not for their age.
   const [age, setAge] = useState<AgeRefusal | null>(null);
   const { data, isPending, error, refetch } = props.memberships.usePlans(

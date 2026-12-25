@@ -1,8 +1,10 @@
-// Settings → Ages and families (stage 144, ADR 2041; agreed mock-up:
-// .kim/mockups/gym/ages/gym.html, "Ages and families"): the youngest who may join, and the age
-// under which a parent or guardian signs first. What one class or plan is for is set on it, so
+// Settings → Ages and families (stages 144 and 163, ADRs 2041 and 2230 to 2234; agreed mock-up:
+// .kim/mockups/gym/parents/gym.html, "Ages and families"): the youngest who may join, the age
+// under which a parent or guardian signs first and whether joining waits for it, and what a parent
+// may do for their children. What one class or plan is for is set on it, so
 // each is a link from here. A choice is saved as it is made; admins make it.
 
+import type { CoreInput } from "@composable-os/core";
 import { RecordSection } from "@composable-os/ui/components/record";
 import { SelectItem } from "@composable-os/ui/components/select";
 import { SettingSentence } from "@composable-os/ui/components/setting-sentence";
@@ -24,13 +26,20 @@ export const Route = createFileRoute("/_app/settings/ages")({
 const ANY = "any";
 const JOIN_FROM = [5, 12, 13, 14, 16, 18];
 const SIGNING = [16, 18] as const;
+const TOO_OLD = { ask: "ask the family", move: "move them", end: "end it" } as const;
+const TELL_WEEKS = [1, 2, 4, 6, 8, 12];
+const SIGN_IN_FROM = [8, 10, 12, 13, 14, 15, 16, 18];
+const weeks = (n: number) => (n === 1 ? "1 week" : `${n} weeks`);
+/** The choices offered, with the one held now where it is another. */
+const withHeld = (offered: readonly number[], held: number) =>
+  offered.includes(held) ? offered : [...offered, held].sort((a, b) => a - b);
 
 function AgesPage() {
   const { isAdmin } = Route.useRouteContext();
   const settings = useOp("ages.settings", {});
   const update = useOpMutation("ages.updateSettings", { invalidates: ["ages.", "agreement."] });
   const places = useMyPlaces();
-  const save = async (change: { joinFrom?: number | null; signingAge?: 16 | 18 }) => {
+  const save = async (change: CoreInput<"ages.updateSettings">) => {
     try {
       await update.mutateAsync(change);
       toast.success("Saved");
@@ -55,10 +64,8 @@ function AgesPage() {
     );
   }
   const { joinFrom, signingAge, things } = settings.data;
-  const ages =
-    joinFrom === null || JOIN_FROM.includes(joinFrom)
-      ? JOIN_FROM
-      : [...JOIN_FROM, joinFrom].sort((a, b) => a - b);
+  const { parentsAdd, parentSigns, tooOld, tellWeeks, signInFrom } = settings.data;
+  const ages = joinFrom === null ? JOIN_FROM : withHeld(JOIN_FROM, joinFrom);
   // The lists of what can have ages, where this person's Settings has them.
   const lists = (places.data?.settings ?? [])
     .flatMap((group) => group.entries)
@@ -104,6 +111,84 @@ function AgesPage() {
                 selectTriggerChildren={SIGNING.map((age) => (
                   <SelectItem key={age} value={String(age)}>
                     {age}
+                  </SelectItem>
+                ))}
+              />
+              <SettingSentence
+                control="switch"
+                before="Nobody under that age joins or books until it's signed"
+                hasAfter={false}
+                hasSays
+                says="Ask a lawyer before you turn this on. What a parent can sign for a child is different in each state."
+                checked={parentSigns}
+                switchProps={{
+                  checked: parentSigns,
+                  disabled: locked,
+                  onCheckedChange: (on) => void save({ parentSigns: on }),
+                }}
+              />
+            </>
+          }
+        />
+        <RecordSection
+          label="Families"
+          content={
+            <>
+              <SettingSentence
+                control="switch"
+                before="Parents can add and join their own children"
+                hasAfter={false}
+                checked={parentsAdd}
+                switchProps={{
+                  checked: parentsAdd,
+                  disabled: locked,
+                  onCheckedChange: (on) => void save({ parentsAdd: on }),
+                }}
+              />
+              <SettingSentence
+                before="When a child gets too old for their plan,"
+                hasAfter={false}
+                hasSays={tooOld === "move"}
+                says="Choose the plan they move to on each plan, under Ages. A plan with none chosen asks the family."
+                value={TOO_OLD[tooOld]}
+                selectTriggerProps={{
+                  value: tooOld,
+                  disabled: locked,
+                  onValueChange: (value) => void save({ tooOld: value as typeof tooOld }),
+                }}
+                selectTriggerChildren={(["ask", "move", "end"] as const).map((what) => (
+                  <SelectItem key={what} value={what}>
+                    {TOO_OLD[what]}
+                  </SelectItem>
+                ))}
+              />
+              <SettingSentence
+                before="Tell the family"
+                after="before."
+                value={weeks(tellWeeks)}
+                selectTriggerProps={{
+                  value: String(tellWeeks),
+                  disabled: locked,
+                  onValueChange: (value) => void save({ tellWeeks: Number(value) }),
+                }}
+                selectTriggerChildren={withHeld(TELL_WEEKS, tellWeeks).map((n) => (
+                  <SelectItem key={n} value={String(n)}>
+                    {weeks(n)}
+                  </SelectItem>
+                ))}
+              />
+              <SettingSentence
+                before="A child can have their own sign-in from age"
+                hasAfter={false}
+                value={String(signInFrom)}
+                selectTriggerProps={{
+                  value: String(signInFrom),
+                  disabled: locked,
+                  onValueChange: (value) => void save({ signInFrom: Number(value) }),
+                }}
+                selectTriggerChildren={withHeld(SIGN_IN_FROM, signInFrom).map((n) => (
+                  <SelectItem key={n} value={String(n)}>
+                    {n}
                   </SelectItem>
                 ))}
               />

@@ -93,7 +93,6 @@ export function FamilyRows({
             hasAttention={toDo(family, child) !== null}
             attention={toDo(family, child) ?? ""}
             status={childPlansWords(child)}
-            strongStatus={child.plans.length > 0}
             onPress={() => onOpen({ child: child.personId })}
           />
         ))}
@@ -779,9 +778,9 @@ function YourParents({
                     : "Can't see or book for you once you're 18"
                 : "Can see and book for you"
             }
-            hasStatus={Boolean(self.mayChoose && keep)}
+            hasStatus={false}
             status={p.kept ? "Stop this" : "Say yes"}
-            strongStatus
+            strongStatus={Boolean(self.mayChoose && keep)}
             {...(self.mayChoose && keep && !busy
               ? {
                   onPress: () =>

@@ -381,7 +381,7 @@
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "bc0b48594e9ea387"
+    "fingerprint": "3a8170e56f3df75c"
   },
   "native-account-attention": {
     "skin": "native",
@@ -429,7 +429,7 @@
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "f2e1df61453260cf"
+    "fingerprint": "9dd8257e539df4d4"
   },
   "native-account-orders": {
     "skin": "native",
@@ -484,6 +484,12 @@
     "width": 390,
     "height": 844,
     "fingerprint": "ccd51984878721b9"
+  },
+  "native-family": {
+    "skin": "native",
+    "width": 390,
+    "height": 844,
+    "fingerprint": "9040e1725107558a"
   },
   "native-my-agreements": {
     "skin": "native",
@@ -1346,8 +1352,8 @@
   "web-account": {
     "skin": "web",
     "width": 1024,
-    "height": 7925,
-    "fingerprint": "65f82f44a9d1429a"
+    "height": 8431,
+    "fingerprint": "b5f85182cdec6e64"
   },
   "web-account-attention": {
     "skin": "web",
@@ -1394,8 +1400,8 @@
   "web-account-family": {
     "skin": "web",
     "width": 720,
-    "height": 160,
-    "fingerprint": "3d5eccc649070d05"
+    "height": 666,
+    "fingerprint": "4994f07a68adbffd"
   },
   "web-account-orders": {
     "skin": "web",
@@ -1444,6 +1450,12 @@
     "width": 560,
     "height": 688,
     "fingerprint": "9f72d3e95bbe5ee5"
+  },
+  "web-family": {
+    "skin": "web",
+    "width": 720,
+    "height": 439,
+    "fingerprint": "ddac0b6c4dde0241"
   },
   "web-gift-card": {
     "skin": "web",

@@ -2,7 +2,6 @@
 // membership, and to staff in the plan editor's preview, which must say what members see. Words
 // only: what a price comes to for a person, today and after, is the host's (`subscription.quote`).
 import {
-  currencyDigits,
   eachWords,
   everyWords,
   formatDay,

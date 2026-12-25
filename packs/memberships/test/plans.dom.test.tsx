@@ -226,6 +226,8 @@ it("a child nobody has signed for stops at the signature, then the same plan goe
   await openPlan("Junior");
   await press("Join Leo");
   says("I agree for Leo to join.");
+  const father = [...document.body.querySelectorAll<HTMLElement>('[role="radio"]')][1];
+  await act(async () => father?.click());
   const name = document.body.querySelector<HTMLInputElement>("form input:not([type=radio])");
   if (!name) throw new Error("no field for the name");
   await act(async () => {
@@ -237,7 +239,7 @@ it("a child nobody has signed for stops at the signature, then the same plan goe
   });
   await act(async () => name.form?.requestSubmit());
   expect(sign).toHaveBeenCalledWith(
-    expect.objectContaining({ personId: "per_leo", typedName: "Sam Fox" }),
+    expect.objectContaining({ personId: "per_leo", typedName: "Sam Fox", relationship: "Father" }),
   );
   expect(subscribe).toHaveBeenCalledTimes(2);
 });

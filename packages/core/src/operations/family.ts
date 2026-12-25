@@ -819,6 +819,7 @@ export const signingSign = defineOperation({
           z
             .object({
               versionId: id("The version read (agv_…)"),
+              typedName: typedNameSchema.optional().describe("The name typed under it"),
               signature: signatureSchema.optional(),
               answers: answersSchema.optional(),
             })
@@ -857,7 +858,7 @@ export const signingSign = defineOperation({
           accountId: null,
           email: row.signer_email,
           channel: "link",
-          typedName: input.typedName,
+          typedName: agreed.typedName ?? input.typedName,
           signature: agreed.signature,
           answers: agreed.answers,
         },
@@ -969,6 +970,9 @@ export const familyGet = defineOperation({
       at: z.string().nullable().describe("When it was signed or sent"),
     }),
     tooOld: z.array(tooOldCard),
+    may: z
+      .object({ link: z.boolean(), plans: z.boolean() })
+      .describe("What the reader may do here: family links and signing, and changing plans"),
   }),
   permission: "records:read",
   risk: "read",
@@ -989,6 +993,7 @@ export const familyGet = defineOperation({
           at: null,
         },
         tooOld: [],
+        may: { link: false, plans: false },
       };
     }
     const rows = await ctx.db
@@ -1023,6 +1028,10 @@ export const familyGet = defineOperation({
         at: shown ? (shown.signed_at ?? shown.created_at) : null,
       },
       tooOld: await tooOldCards(ctx, [input.personId], null),
+      may: {
+        link: true,
+        plans: holdsPermission(ctx.user, ctx.permissionGrants, "subscriptions:manage"),
+      },
     };
   },
 });

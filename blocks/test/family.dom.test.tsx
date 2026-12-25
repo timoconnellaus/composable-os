@@ -168,6 +168,8 @@ it("on the website, a parent signs for one child and chooses for the other", asy
   await press("Back");
   await press("Sign for Maya");
   expect(said()).toContain("I agree for Maya to join.");
+  // Nothing is chosen for them: what they are to the child is theirs to say.
+  expect(el.querySelector('[role="radio"][aria-checked="true"]')).toBeNull();
   expect(calls.sign).not.toHaveBeenCalled();
 });
 

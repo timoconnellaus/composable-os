@@ -12,6 +12,12 @@ export const setup = [
     key: "core:member-app",
     settings: { pack: "core", values: { memberApp: "dark" } },
   },
+  // A new gym's parents add their own children (stage 163, ADR 2230). The gym changes it in Settings,
+  // Ages and families. A gym already running keeps adding them at the desk until it turns this on.
+  {
+    key: "core:parents-add",
+    call: { op: "ages.updateSettings", input: { parentsAdd: true } },
+  },
   // Knowledge: the sections staff procedures are filed under.
   {
     key: "knowledge:section:safety",

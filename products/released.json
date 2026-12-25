@@ -28,6 +28,7 @@
         "kind": "settings",
         "hash": "mpqrksda2bmkh4t9"
       },
+      "core:parents-add": { "kind": "call", "hash": "kvf2a89thgg202bq" },
       "knowledge:section:safety": {
         "kind": "record",
         "hash": "neq9pjjyba1dw0nh"

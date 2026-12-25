@@ -69,6 +69,7 @@ import {
 import { AffiliationsCard } from "#/components/record/affiliations-card";
 import { CarersCard } from "#/components/record/carers-card";
 import { FamilyCard } from "#/components/record/family-card";
+import { familyCount } from "#/components/record/family-checks";
 import { HistoryList } from "#/components/record/history";
 import { RecordLayout, RecordLayoutSkeleton } from "#/components/record/record-layout";
 import {
@@ -180,6 +181,7 @@ function PersonRecord({
   const runs = useRecordRuns("person", person.id);
   // The side column's panels, read here so it shows them together, once all have loaded (COS-16).
   const familyLinks = useOp("person.link.list", { personId: person.id });
+  const familyChecks = useOp("family.get", { personId: person.id });
   const carers = useOp("carer.list", { personId: person.id });
   const account = useOp(
     "customer.list",
@@ -189,9 +191,9 @@ function PersonRecord({
   const [adding, setAdding] = useState({ family: false, carers: false });
   const side = personSidePanels({
     family: {
-      isPending: familyLinks.isPending,
+      isPending: familyLinks.isPending || familyChecks.isPending,
       error: familyLinks.error,
-      count: familyLinks.data?.items.length ?? 0,
+      count: (familyLinks.data?.items.length ?? 0) + familyCount(familyChecks.data),
     },
     carers: {
       isPending: carers.isPending,

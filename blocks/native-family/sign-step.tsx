@@ -45,7 +45,7 @@ export function SignStep(props: StepProps) {
 function ParentSigns({ asked, hooks, back, onBack, onSigned }: StepProps) {
   const statement = hooks.useSignStatement(asked.personId);
   const sign = hooks.useSignForChild();
-  const [relationship, setRelationship] = useState<string>(RELATIONSHIPS[0]);
+  const [relationship, setRelationship] = useState<string | null>(null);
   const [typedName, setTypedName] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -53,6 +53,10 @@ function ParentSigns({ asked, hooks, back, onBack, onSigned }: StepProps) {
 
   async function save() {
     if (busy) return;
+    if (!relationship) {
+      setProblem(`Choose what you are to ${asked.name}`);
+      return;
+    }
     setProblem(null);
     setBusy(true);
     try {
