@@ -105,10 +105,13 @@ the same class every week (piece 26).
 
 ## Status
 
-- **Step 1** — in progress — branch `claude/project-thread-iq4m0w` — The host's rules
+- **Step 1** — built — PR #1315 — The host: conditions on a public read, a value given to people booked, a booking that holds no
+  place, and a closure's words copied to its classes (ADRs 2140 to 2143; no migration)
 
-- **Step 2** — in progress — branch `claude/project-thread-iq4m0w` — Bookings
+- **Step 2** — built — PR #1315 — Bookings: labels, the filter, online classes, notes, stand-ins, cancelled classes, one-off classes, the five
+  settings and the coach-changed message (ADRs 2143 to 2145)
 
-- **Step 3** — in progress — branch `claude/project-thread-iq4m0w` — The screens
+- **Step 3** — built — PR #1315 — The screens in the app, on the website and for staff. Left: the settings as
+  sentences on the Class settings page, which stage 153 builds
 
-- **Step 4** — in progress — branch `claude/project-thread-iq4m0w` — Demo, docs and a second business
+- **Step 4** — built — PR #1315 — The demo gym, the docs, and Bookings' journey in a trades business
