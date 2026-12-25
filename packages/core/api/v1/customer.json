@@ -3615,7 +3615,8 @@
                       "type": "string"
                     },
                     "interval": {
-                      "type": "string"
+                      "type": "string",
+                      "enum": ["week", "month", "year"]
                     },
                     "intervalCount": {
                       "type": "number",

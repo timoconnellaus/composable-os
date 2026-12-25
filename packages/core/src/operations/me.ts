@@ -438,7 +438,7 @@ const deletePreviewSchema = z.object({
         id: z.string(),
         title: z.string(),
         ...money,
-        interval: z.string(),
+        interval: z.enum(["week", "month", "year"]),
         intervalCount: z.number().describe("Paid every this many of `interval`"),
         endsAt: z
           .string()

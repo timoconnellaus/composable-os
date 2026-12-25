@@ -41,7 +41,7 @@ export interface EndingSubscription {
   title: string;
   amount: number;
   currency: string;
-  interval: string;
+  interval: "week" | "month" | "year";
   /** Paid every this many of `interval`. */
   intervalCount: number;
   /**
