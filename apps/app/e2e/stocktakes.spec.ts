@@ -75,7 +75,7 @@ test("the office records stock in a van, counts it, finishes the stocktake and u
   await page.getByRole("textbox", { name: "Find a part" }).fill(hose);
   await page.getByRole("button", { name: `Open ${hose}` }).click();
   await sheet.getByRole("button", { name: `Change ${van}` }).click();
-  await sheet.getByRole("textbox").fill("7");
+  await sheet.getByRole("textbox", { name: `How many are in ${van}` }).fill("7");
   await sheet.getByRole("button", { name: `Save 7 in ${van}` }).click();
   await expect(screen.getByText(`${van}: 7`).filter({ visible: true })).toBeVisible();
   expect(await held(hoseId)).toBe(7);

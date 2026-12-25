@@ -25,6 +25,10 @@
     ],
     "features": {},
     "setup": {
+      "core:member-app": {
+        "kind": "settings",
+        "hash": "mpqrksda2bmkh4t9"
+      },
       "knowledge:section:safety": {
         "kind": "record",
         "hash": "neq9pjjyba1dw0nh"

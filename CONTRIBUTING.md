@@ -7,6 +7,8 @@ Thanks for helping. This page is for people; coding agents also follow [`AGENTS.
 - Read [`docs/architecture.md`](docs/architecture.md) and use the words in
   [`CONTEXT.md`](CONTEXT.md). Significant decisions are recorded in [`docs/adr/`](docs/adr/).
 - For anything bigger than a small fix, open an issue first so we can agree on the approach.
+- Every piece of work has an issue ([ADR 1950](docs/adr/1950-every-piece-of-work-has-an-issue.md)).
+  Label it `building` when you start.
 
 ## Licence and the CLA
 
@@ -320,4 +322,7 @@ are generated from the code, with overviews and guides written beside it.
 - Branch from `main`, keep commits focused, and open a pull request against `main`.
 - CI (lint, typecheck and the unit tests your change reaches) and the CLA check must be green.
   The end-to-end suite runs nightly and before every release, not on the pull request (ADR 1170).
+- Name the issue in the description, on a line of its own: "Closes #12", or "Part of #12" when more
+  pull requests are to come. The check "Names its issue" reads it. If the work truly needs no issue,
+  say why and ask a maintainer for the label `no-issue`.
 - Describe what changed and why, and anything you deliberately left out.

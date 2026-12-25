@@ -109,3 +109,9 @@ them, but nothing in the app set a brand or loaded the tokens.
 new product's theme is a block in the tokens and no platform code (a name the industry-words check
 refuses is also allowed for that one file). Which themes there are, and what refuses a
 client's brand, is as before.
+
+## Amended 2026-12-25: the phone can be dark
+
+The note of 2026-12-11 said the phone is light, "as the phone has no dark choice yet". It has one now
+([ADR 2011](2011-light-or-dark-is-the-gyms-choice.md)): `mobile.app.mode` says the look an app with a
+product's `theme` is built with, and an admin's choice in Settings, General takes over from it.
