@@ -11,6 +11,7 @@ import {
   leadPrice,
   leadPriceWords,
   lengthWords,
+  needsLineOf,
   paymentRows,
   shownPrice,
   thenWords,
@@ -103,7 +104,9 @@ function Group({
           <ItemRow
             key={p.id}
             title={p.title ?? ""}
-            detail={[p.summary ?? allowsWords(p), p.ages].filter(Boolean).join(" · ")}
+            detail={[p.summary ?? allowsWords(p), p.ages, needsLineOf(p)]
+              .filter(Boolean)
+              .join(" · ")}
             status={leadPriceWords(leadPrice(p.prices, currency, p.showAs))}
             hasStatus={false}
             strongStatus
@@ -145,7 +148,9 @@ function PlanPage({
         back={t("gym.memberships.plans.backToPlans")}
         onBack={onBack}
         title={plan.title ?? ""}
-        line={[plan.summary ?? allowsWords(plan), plan.ages].filter(Boolean).join(" · ")}
+        line={[plan.summary ?? allowsWords(plan), plan.ages, needsLineOf(plan)]
+          .filter(Boolean)
+          .join(" · ")}
       />
       {plan.description ? <Text>{plan.description}</Text> : null}
       {price ? (
@@ -209,7 +214,9 @@ function PlanPage({
                 .join(", ")}
             </Text>
           ) : null}
-          {onJoin ? (
+          {plan.needs?.met === false ? (
+            <Text>{plan.needs.message ?? plan.needs.words}</Text>
+          ) : onJoin ? (
             <Button
               size="large"
               label={t("gym.memberships.plans.joinOnWebsite")}

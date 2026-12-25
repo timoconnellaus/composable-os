@@ -53,6 +53,7 @@ import {
   leadPrice,
   leadPriceWords,
   lengthWords,
+  needsLineOf,
   PLAN,
   paymentRows,
   shownPrice,
@@ -127,6 +128,8 @@ export interface PlansProps {
   planId?: string;
   /** Where "Contact us" goes, for a plan whose price is not shown. Left out, only the words. */
   contactUrl?: string;
+  /** Where a class or a one to one that gives what a plan needs is booked. Left out, no button. */
+  placeHref?: (place: { object: string; id: string }) => string | undefined;
 }
 
 /** Plans under their headings, in the business's order; those with none first. */
@@ -177,8 +180,8 @@ export function Plans({ planId, ...props }: PlansProps) {
   }
   return (
     <section className="grid gap-6" aria-label="Memberships">
-      {/* Whose they are matters once one of them is for some ages only. */}
-      {props.memberships.useFamily && data.plans.some((p) => p.ages !== null) ? (
+      {/* Whose they are matters once one of them is for some ages only, or needs something first. */}
+      {props.memberships.useFamily && data.plans.some((p) => p.ages ?? p.needs) ? (
         <WhoFor
           useFamily={props.memberships.useFamily}
           value={childId}
@@ -239,9 +242,9 @@ export function Plans({ planId, ...props }: PlansProps) {
   );
 }
 
-/** What a plan gives, in a line, with who it is for by age. */
+/** What a plan gives, in a line, with who it is for by age and what they need first. */
 const linesOf = (plan: Plan) =>
-  [plan.summary ?? allowsWords(plan), plan.ages].filter(Boolean).join(" · ");
+  [plan.summary ?? allowsWords(plan), plan.ages, needsLineOf(plan)].filter(Boolean).join(" · ");
 
 /** Whose plans are shown: the member's, or a child's linked to them. Nothing with no children. */
 function WhoFor({
@@ -272,6 +275,29 @@ function WhoFor({
         </SelectContent>
       </Select>
     </Field>
+  );
+}
+
+/** What somebody needs before they can have a plan, in place of Join, and where they get it. */
+function NeedsFirst({
+  missing,
+  placeHref,
+}: {
+  missing: NonNullable<Plan["needs"]>;
+  placeHref: PlansProps["placeHref"];
+}) {
+  return (
+    <div className="grid justify-items-start gap-3">
+      <p>{missing.message ?? missing.words}</p>
+      {missing.from.map((place) => {
+        const href = placeHref?.(place);
+        return href ? (
+          <Button key={place.id} asChild size="touch">
+            <a href={href}>{t("gym.memberships.needs.book", { name: place.title })}</a>
+          </Button>
+        ) : null;
+      })}
+    </div>
   );
 }
 
@@ -326,6 +352,7 @@ function PlanPage({
   signedIn,
   signIn,
   contactUrl,
+  placeHref,
   plan,
   currency,
   forChild,
@@ -552,6 +579,8 @@ function PlanPage({
     );
   }
 
+  // Known already to be without what it needs first; the host refuses them when they press Join.
+  const missing = plan.needs?.met === false ? plan.needs : null;
   // What the host says of the price chosen; while it answers, the price itself.
   const comes = quote.data && quote.data.priceId === price?.id ? quote.data : null;
   const rows = comes ? paymentRows(comes) : [];
@@ -675,7 +704,9 @@ function PlanPage({
                 </>
               ) : null}
             </div>
-            {forChild ? (
+            {missing ? (
+              <NeedsFirst missing={missing} placeHref={placeHref} />
+            ) : forChild ? (
               <p>{say(`Ask the {term:business} to start this one for ${forChild}.`)}</p>
             ) : (
               <Button type="submit" size="touch" disabled={pending || Boolean(quote.error)}>

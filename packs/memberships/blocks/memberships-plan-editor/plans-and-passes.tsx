@@ -28,7 +28,7 @@ import { PlanEditor } from "./plan-editor.tsx";
 
 type Hooks = Pick<
   MembershipsHooks,
-  "useStaffPlans" | "useSavePlan" | "usePlanChoices" | "useStaffPassTypes"
+  "useStaffPlans" | "useSavePlan" | "usePlanChoices" | "useNeedsChoices" | "useStaffPassTypes"
 >;
 
 const NEW = "new";

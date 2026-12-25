@@ -2,19 +2,29 @@
   "name": "memberships-plan-editor",
   "pack": "memberships",
   "skin": "web",
-  "operations": ["x.memberships.staffPlans", "x.memberships.savePlan", "record.list"],
+  "operations": [
+    "x.memberships.staffPlans",
+    "x.memberships.savePlan",
+    "record.list",
+    "needs.choices",
+    "record.get",
+    "record.update"
+  ],
   "files": [
     "plans-and-passes.tsx",
     "plan-editor.tsx",
     "price-row.tsx",
     "plan-preview.tsx",
+    "pass-type-needs.tsx",
     "LICENSE"
   ],
   "dependsOn": [
     "ui-button",
+    "ui-card",
     "ui-empty-state",
     "ui-field",
     "ui-input",
+    "ui-needs-pick",
     "ui-page-layout",
     "ui-pressable",
     "ui-queue",

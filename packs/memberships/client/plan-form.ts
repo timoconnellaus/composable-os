@@ -4,6 +4,7 @@
 import { ageWords, formatRate, weeksWorth } from "@composable-os/client";
 import { t } from "../messages/en.ts";
 import type { PlanInput, StaffPlan } from "./index.ts";
+import { type Needs, needsIn } from "./needs.ts";
 import {
   afterWords,
   everyOf,
@@ -52,6 +53,8 @@ export interface PlanForm {
   agesFrom: string;
   agesTo: string;
   agesIn: StaffPlan["agesIn"];
+  /** A level or a skill somebody has first; null: nothing. */
+  needs: Needs | null;
   prices: PriceForm[];
 }
 
@@ -124,6 +127,7 @@ export const blankPlan = (): PlanForm => ({
   agesFrom: "",
   agesTo: "",
   agesIn: "years",
+  needs: null,
   prices: [newPrice([])],
 });
 
@@ -150,6 +154,7 @@ export const formOf = (plan: StaffPlan): PlanForm => ({
   agesFrom: plan.agesFrom === null ? "" : String(plan.agesFrom),
   agesTo: plan.agesTo === null ? "" : String(plan.agesTo),
   agesIn: plan.agesIn,
+  needs: needsIn(plan.needs),
   prices: plan.prices.map((p) => ({
     key: p.id,
     id: p.id,
@@ -313,6 +318,7 @@ export function inputOf(form: PlanForm, status: PlanForm["status"]): PlanInput {
     agesFrom: wholeOf(form.agesFrom),
     agesTo: wholeOf(form.agesTo),
     agesIn: form.agesIn,
+    needs: form.needs,
     prices: prices.map((p) => ({
       ...(p.id ? { id: p.id } : {}),
       amount: amountOf(p.amount) ?? 0,

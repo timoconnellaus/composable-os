@@ -256,6 +256,8 @@ describe("the manifest", () => {
       "order.settings.get",
       "allowance.list",
       "person.agesFit",
+      "needs.check",
+      "needs.choices",
       "order.start",
       "me.family",
     ]);

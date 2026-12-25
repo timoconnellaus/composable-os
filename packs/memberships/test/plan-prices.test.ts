@@ -476,6 +476,11 @@ describe("what the editor holds", () => {
       agesFrom: 6,
       agesTo: 12,
       agesIn: "years",
+      needs: {
+        match: "all",
+        under: 17,
+        items: [{ of: "levels.skill", id: "skl_1" }],
+      },
       prices: [
         { id: "a", nextId: "b", shown: false, saleFrom: null, saleTo: null, ...like(14.5) },
         { id: "b", nextId: null, shown: false, saleFrom: null, saleTo: null, ...like(0) },

@@ -26,7 +26,13 @@ import {
   withAgreements,
 } from "@composable-os/client";
 import type { MembershipsHooks } from "@composable-os/pack-memberships/client";
-import { allowsWords, formatPrice, refusalWords } from "@composable-os/pack-memberships/client";
+import {
+  allowsWords,
+  formatPrice,
+  needsLineOf,
+  needsRefusalWords,
+  refusalWords,
+} from "@composable-os/pack-memberships/client";
 import { useState } from "react";
 import { Button } from "../ui-button/button.tsx";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../ui-card/card.tsx";
@@ -152,6 +158,11 @@ export function Passes({
         setProblem({ id: passTypeId, words: age.message });
         return;
       }
+      const without = needsRefusalWords(e);
+      if (without) {
+        setProblem({ id: passTypeId, words: without });
+        return;
+      }
       const refusal = agreementRefusal(e);
       if (refusal) setAgreed(null);
       const details = (e as { details?: { rule?: unknown; reason?: unknown } }).details;
@@ -222,6 +233,7 @@ export function Passes({
                 type.summary ?? allowsWords({ ...type, per: "total" }),
                 type.validDays ? `valid ${type.validDays} days` : null,
                 type.ages,
+                needsLineOf(type),
               ]
                 .filter(Boolean)
                 .join(" · ")}

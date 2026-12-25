@@ -6,6 +6,9 @@
 import {
   defineTool,
   type ExtensionContext,
+  needsIn,
+  needsSchema,
+  needsStored,
   OpsCallError,
   type PaidEvery,
   priceWords,
@@ -261,6 +264,11 @@ const payFirst = z.enum(["days", "full"]);
 
 const age = z.number().int().min(0).max(120);
 const agesIn = z.enum(["years", "months"]);
+const needsOut = z.object({
+  match: z.enum(["all", "any"]),
+  under: z.number().nullable(),
+  items: z.array(z.object({ of: z.string(), id: z.string(), upTo: z.string().optional() })),
+});
 
 /** What a plan is, beside its prices: as the editor reads it and saves it. */
 const planFields = {
@@ -305,6 +313,10 @@ const planFields = {
   agesFrom: age.nullable().default(null).describe("The youngest it is for; null: no youngest"),
   agesTo: age.nullable().default(null).describe("The oldest it is for, included; null: no oldest"),
   agesIn: agesIn.default("years").describe("What both ages are in; months for little ones"),
+  needs: needsSchema
+    .nullable()
+    .optional()
+    .describe("A level or a skill somebody has first; null: nothing. Left out, it stays"),
 };
 
 const staffPrice = priceTerms.extend({
@@ -346,6 +358,7 @@ export const staffPlans = defineTool({
         agesFrom: z.number().nullable(),
         agesTo: z.number().nullable(),
         agesIn,
+        needs: needsOut.nullable().describe("A level or a skill somebody has first; null: nothing"),
         prices: z.array(staffPrice),
       }),
     ),
@@ -390,6 +403,7 @@ export const staffPlans = defineTool({
           agesFrom: num(v.agesFrom),
           agesTo: num(v.agesTo),
           agesIn: oneOf(v.agesIn, agesIn.options, "years"),
+          needs: needsIn(v.needs),
           prices: (prices.get(plan.id) ?? []).map((p) => ({
             id: p.id,
             ...termsOf(p),
@@ -512,8 +526,10 @@ export const savePlan = defineTool({
       }
     });
     // Off sale first, on sale last: nobody can join a plan whose prices are half saved.
+    const { needs, ...terms } = fields;
     const values = {
-      ...fields,
+      ...terms,
+      ...(needs === undefined ? {} : { needs: needsStored(needs) }),
       ...(fields.payDay === "shared" ? {} : { payWeekday: null, payDate: null, payFirst: null }),
     };
     const nowOnSale = before?.values.status === "on_sale";

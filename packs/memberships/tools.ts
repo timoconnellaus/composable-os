@@ -9,6 +9,8 @@ import {
   anywaySchema,
   defineTool,
   type ExtensionContext,
+  needsFrom,
+  needsIn,
   OpsCallError,
   throughAnyway,
   z,
@@ -81,7 +83,16 @@ export const agesOut = {
   fits: z
     .boolean()
     .nullable()
-    .describe("Whether it is for the person asked about; null when that is not known"),
+    .describe("Whether it is for the person asked about by age; null when that is not known"),
+  needs: z
+    .object({
+      words: z.string().describe('What it needs first: "Needs Induction"'),
+      met: z.boolean().nullable().describe("Whether they have it; null when that is not known"),
+      message: z.string().nullable().describe("When they do not: why, in words"),
+      from: z.array(needsFrom).describe("Where they get it. Empty: they ask the business"),
+    })
+    .nullable()
+    .describe("A level or a skill somebody has before they can have it; null when nothing"),
 };
 
 export const forWhom = z
@@ -102,9 +113,43 @@ export const forPersonInput = z.object({
     ),
 });
 
+/** What each of them needs first (stage 157), asked only about those that need something. */
+async function needsFor(
+  ctx: ExtensionContext,
+  object: string,
+  items: RecordShape[],
+  personId: string | null,
+) {
+  const out = new Map<string, NonNullable<z.infer<typeof agesOut.needs>>>();
+  const ids = items.filter((p) => needsIn(p.values.needs) !== null).map((p) => p.id);
+  if (!ids.length) return out;
+  const { items: found } = await ctx.ops.call<{
+    items: {
+      id: string;
+      words: string | null;
+      people: {
+        met: boolean | null;
+        message: string | null;
+        from: z.infer<typeof needsFrom>[];
+      }[];
+    }[];
+  }>("needs.check", { object, ids, personIds: personId ? [personId] : [] });
+  for (const { id: of, words, people } of found) {
+    const theirs = people[0];
+    if (!words) continue;
+    out.set(of, {
+      words,
+      met: theirs?.met ?? null,
+      message: theirs?.message ?? null,
+      from: theirs?.from ?? [],
+    });
+  }
+  return out;
+}
+
 /**
- * Each thing's ages, and whether it is for the person asked about, as the host says. A visitor is
- * told the ages only: there is nobody yet for them to fit.
+ * Each thing's ages and needs, and whether it is for the person asked about, as the host says. A visitor is
+ * told what they are only: there is nobody yet for them to fit.
  */
 export async function agesFor(
   ctx: ExtensionContext,
@@ -115,9 +160,14 @@ export async function agesFor(
   const own = (p: RecordShape) =>
     ageWords(ageRange(p.values.agesFrom, p.values.agesTo, p.values.agesIn));
   if (!items.length || ctx.caller?.kind !== "customer") {
+    const needs = await needsFor(ctx, object, items, null);
     return {
       person: null,
-      of: (p: RecordShape) => ({ ages: own(p), fits: own(p) === null ? true : null }),
+      of: (p: RecordShape) => ({
+        ages: own(p),
+        fits: own(p) === null ? true : null,
+        needs: needs.get(p.id) ?? null,
+      }),
     };
   }
   const { person, items: found } = await ctx.ops.call<{
@@ -129,11 +179,13 @@ export async function agesFor(
     ...(who ? { personId: who } : {}),
   });
   const by = new Map(found.map((item) => [item.id, item]));
+  const needs = await needsFor(ctx, object, items, person.id);
   return {
     person: { personId: person.id, name: person.name, self: person.self, age: person.age },
     of: (p: RecordShape) => ({
       ages: by.get(p.id)?.words ?? own(p),
       fits: by.get(p.id)?.fits ?? null,
+      needs: needs.get(p.id) ?? null,
     }),
   };
 }
@@ -383,7 +435,7 @@ export const givePass = defineTool({
     "pass bought. An intro offer given this way is the person's one: refused if they have had " +
     "it. Recorded as given by staff, with who gave it and why. A person on the staff only (never " +
     "the assistant or an automation), with the memberships:passes permission. Refused for someone " +
-    "outside the pass type's ages, unless `anyway` lets them past. Returns the pass.",
+    "outside the pass type's ages or without what it needs first, unless `anyway` lets them past. Returns the pass.",
   input: z.object({
     personId: id,
     passTypeId: id,

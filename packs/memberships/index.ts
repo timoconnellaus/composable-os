@@ -34,13 +34,15 @@ import {
   ageFields,
   anywayFields,
   defineExtension,
+  NEEDS,
+  needsField,
 } from "@composable-os/sdk";
 import { membershipsDashboards } from "./dashboards.ts";
 import { buyPlan, plans, savePlan, staffPlans } from "./plan-tools.ts";
 import { buy, givePass, holdings, mine, passTypes, voidPass } from "./tools.ts";
 
-/** Who a plan or pass is for by age, which anyone deciding on one reads (ADR 2041). */
-const AGE_READS = [AGES.from, AGES.to, AGES.in];
+/** Who a plan or a pass type is for, which anyone deciding on one reads: its ages (ADR 2041), and what somebody has first (ADR 2170). */
+const WHO_READS = [AGES.from, AGES.to, AGES.in, NEEDS.field];
 
 /** Weekdays as the host's local time numbers them (ISO: 1 is Monday), for an off-peak limit. */
 const WEEKDAYS = [
@@ -281,6 +283,9 @@ export default defineExtension({
       "allowance.list",
       // Which plans and passes are for someone's age: the member's, or their child's (ADR 2041).
       "person.agesFit",
+      // What a plan or a pass needs first, and what staff may ask for (stage 157).
+      "needs.check",
+      "needs.choices",
       "order.start",
       // The member's own id and the children staff linked to them (ADR 0540).
       "me.family",
@@ -301,6 +306,8 @@ export default defineExtension({
       place: { key: "people", order: 30 },
       // Who may hold it, by age (stage 144, ADR 2041): the member's, never the payer's.
       ages: AGES,
+      // A level or a skill they have first (stage 157, ADR 2170): the member, never the payer.
+      needs: NEEDS,
       fields: {
         title: { type: "text", label: "Title", required: true },
         summary: {
@@ -344,6 +351,7 @@ export default defineExtension({
         ...limits(false),
         ...WINDOW,
         ...ageFields(),
+        ...needsField(),
         trialDays: {
           type: "number",
           label: "Free trial (days)",
@@ -419,7 +427,7 @@ export default defineExtension({
           "weekdays",
           "fromMinute",
           "untilMinute",
-          ...AGE_READS,
+          ...WHO_READS,
           "trialDays",
           "opensDays",
           "closesMinutes",
@@ -685,6 +693,8 @@ export default defineExtension({
         "intro offer, one per person.",
       place: { key: "people", order: 32 },
       ages: AGES,
+      // A level or a skill they have first (stage 157, ADR 2170): the member, never the payer.
+      needs: NEEDS,
       fields: {
         title: { type: "text", label: "Title", required: true },
         summary: { type: "text", label: "What it gives, in a line" },
@@ -709,6 +719,7 @@ export default defineExtension({
         ...limits(false),
         ...WINDOW,
         ...ageFields(),
+        ...needsField(),
         onePerPerson: {
           type: "boolean",
           label: "Intro offer: one per person",
@@ -730,7 +741,7 @@ export default defineExtension({
           "weekdays",
           "fromMinute",
           "untilMinute",
-          ...AGE_READS,
+          ...WHO_READS,
           "onePerPerson",
           "opensDays",
           "closesMinutes",
@@ -1149,6 +1160,20 @@ export default defineExtension({
       width: "wide",
       place: { key: "people", order: 30 },
       opens: ["staffPlans", "savePlan"],
+    },
+    // What a pass type needs first, on its own page (stage 157); a plan's is in the plan editor.
+    passTypeNeeds: {
+      label: "Who can have it",
+      block: "memberships-plan-editor",
+      export: "PassTypeNeeds",
+      width: "narrow",
+      writes: ["memberships.passtype"],
+      record: {
+        object: "memberships.passtype",
+        as: "passTypeId",
+        tab: "overview",
+        covers: [NEEDS.field],
+      },
     },
   },
   // Its section of My account (stage 48, ADR 0710): a member's memberships and passes, and a linked
