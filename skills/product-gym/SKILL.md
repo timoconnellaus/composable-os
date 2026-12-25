@@ -229,6 +229,20 @@ timetable's closure, so each shows in the other. The member app's Account opens 
 (`memberTabs({ hours: createOpeningHoursHooks(react, api) })`), and a website reads
 `openingHours.now` without signing in. The demo gym is open 24 hours, staffed twice a weekday.
 
+**Getting in** (stage 169, ADRs 2290 to 2293). Every tab of the members' app has **Get in** at the top
+once a gym has one door code or a check-in tablet. Pressed, it shows the door code with "Don't pass it
+on", or the member's own code for the tablet, or "The door won't open yet" with why and what to do.
+Settings → Getting in holds the code, the reminder to change it (8 weeks), who gets in when nobody is
+on (18 and over to start), the after-hours number, where the defibrillator is, and when each plan gets
+in (any time, staffed hours, off-peak hours, only for bookings). A pass starts at "only for their
+bookings". A waiver for the door, or an extra one for training alone, is attached in Agreements.
+**Who's in now**, under Today, checks someone in, with a reason when the door would stop them, and
+lists the last three hours. A coach's account does not have it. A check-in tablet is a device enrolled
+for Check-in in Settings → Devices; it says "Welcome" and a first name, or "Please see the desk".
+Whatever counts how often a member comes reads visits, never class ticks. Members are never told how
+busy it is. The demo gym has a code, an off-peak plan and members checked in (`demo/door.ts`). No real
+door opens: a linked door, fobs and guests are later pieces.
+
 ## Theme
 
 The members' app is light or dark as the gym picks, in Settings, General: "The member app is [dark]"

@@ -16,6 +16,7 @@ import {
   parseFloor,
   purgeAgentJobs,
   purgeCacheReview,
+  purgeDoorEvents,
   purgeIdempotencyKeys,
   purgeIntegrationEvents,
   purgeNotificationDeliveries,
@@ -24,6 +25,7 @@ import {
   purgeRoutineMail,
   purgeRunHistory,
   purgeWrongGuesses,
+  remindDoorCodes,
   runAgreementRetention,
   runAuditPurge,
   runOrderNotices,
@@ -134,6 +136,9 @@ export async function runScheduledMaintenance(env: PurgeEnv, clock?: () => Date)
   );
   if (files?.deleted) console.log(`files: ${files.deleted} unattached upload(s) purged`);
   // Wrong guesses per client address are counted per hour, and kept no longer (ADR 0940).
+  // What happened at the door, and telling admins a door code is due a change (ADR 2292).
+  await step("door log", () => purgeDoorEvents(db.query, now));
+  await step("door code reminders", () => remindDoorCodes(db.query, now));
   await step("wrong guesses", () => purgeWrongGuesses(db, clock?.() ?? new Date()));
   // A refresh's sealed answer a device never came back for, past its window (ADR 0419, amended
   // 2026-11-27): useless by then, and kept no longer.

@@ -734,3 +734,10 @@ One bullet per build step, written by that step (CONTRIBUTING.md, Working in par
 
 - **Step 6** — not built — needs: step 4, step 5, stage 47 — The tablet's screen on the desk
   origin, At the door, e2e, the site and `SITE.md`
+
+## Note (2026-12-25, stage 169)
+
+Steps 4 and 6 are replaced by stage [169](169-getting-in.md): the check-in tablet is the host's own
+([ADR 2293](../adr/2293-the-check-in-tablet-is-the-hosts.md)), so Bookings declares no device role and
+no `doorNow` or `checkInHere`. The tablet's screen, and staff's At the door (called Who's in now), are
+built there. Step 5 was built with the member's app.

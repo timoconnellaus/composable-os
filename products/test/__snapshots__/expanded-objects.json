@@ -1472,6 +1472,11 @@
     "personRules": {
       "anyway": "anywayRules",
       "at": "class.startsAt",
+      "came": {
+        "at": "markedAt",
+        "ends": "class.endsAt",
+        "state": "attended"
+      },
       "cancel": "cancelled_by_us",
       "enter": [
         "pending",
@@ -1701,7 +1706,8 @@
         {
           "bindsStaff": true,
           "by": [
-            "staff"
+            "staff",
+            "host"
           ],
           "from": "booked",
           "to": "attended",
@@ -3042,6 +3048,11 @@
     "personRules": {
       "anyway": "anywayRules",
       "at": "startsAt",
+      "came": {
+        "at": "markedAt",
+        "ends": "endsAt",
+        "state": "attended"
+      },
       "cancel": "cancelled_by_us",
       "enter": [
         "pending",

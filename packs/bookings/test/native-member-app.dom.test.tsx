@@ -8,7 +8,10 @@ import {
   type AgreementsOperations,
   type AskedState,
   createAgreementsHooks,
+  createDoorHooks,
   createOpeningHoursHooks,
+  DOOR_HOOKS_CALL,
+  type DoorOperations,
   OPENING_HOURS_HOOKS_CALL,
   type OpeningHoursOperations,
 } from "@composable-os/client";
@@ -25,6 +28,7 @@ import {
   signIn,
 } from "../../../apps/screens/previews/data/account.ts";
 import { justMe, myWeek, week } from "../../../apps/screens/previews/data/bookings.ts";
+import { doorCode, getInNow } from "../../../apps/screens/previews/data/getting-in.ts";
 import { hoursNow } from "../../../apps/screens/previews/data/opening-hours.ts";
 import { type Answers, fakeClient, NOW, react } from "../../../apps/screens/src/fake.ts";
 import { wearWords } from "../../../apps/screens/src/words.ts";
@@ -109,7 +113,9 @@ async function open(
   answers: Answers<BookingsOperations> = {},
   signOut = async () => {},
   agreements = agreementsHooks(),
-  parts: Partial<Pick<TabProps, "home" | "book" | "calendar" | "training" | "trainingParts">> = {},
+  parts: Partial<
+    Pick<TabProps, "home" | "book" | "calendar" | "training" | "trainingParts" | "door">
+  > = {},
   shell: Partial<Pick<ShellProps, "link" | "headerRight">> = {},
 ) {
   const bookings = createBookingsHooks(
@@ -440,6 +446,25 @@ describe("the gym's phone app", () => {
       saysNo("Green belt");
       await press("Training");
       says("Green belt");
+    });
+
+    it("Get in is on every tab while the host says so, and opens the door code", async () => {
+      const door = createDoorHooks(
+        react,
+        fakeClient<DoorOperations>(DOOR_HOOKS_CALL, {
+          "me.getIn": getInNow,
+          "me.getIn.code": doorCode,
+        }),
+      );
+      await open({}, undefined, undefined, { door });
+      for (const tab of ["Book", "Calendar", "Account", "Home"]) {
+        await press(tab);
+        says("Get in");
+      }
+      await press("Get in");
+      says("4417#");
+      expect(await back()).toBe(true);
+      saysNo("4417#");
     });
 
     it("Get in is across from a tab's title, and on no screen opened from it", async () => {
