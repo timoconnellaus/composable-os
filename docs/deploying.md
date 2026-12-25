@@ -527,6 +527,7 @@ derived: payments' `BASE_URL` is `https://<the environment's host>/gatekeeper/pa
 | `email-send` | none since stage 73 step 6: a module of the connections process, not a Worker the release carries; `ALLOWED_SENDER_DOMAINS` and `INTERNAL_DOMAINS` are the process's settings | none: SES is called with the box's role |
 | `payments` | none since stage 73 step 4: a module of the connections process, not a Worker the release carries | none: the business's Stripe keys are set on its Payments connection (`setStripeKeys`) and sealed there; see "Stripe (payments), in a client repo" |
 | `text` | none since stage 73 step 5: a module of the connections process; `TEXT_PROVIDER` (`fake` only where `live: false`) and `TEXT_SENDER_NUMBER` are the process's settings | the provider's keys, and the fake's `TEXT_FAKE_WEBHOOK_SECRET`, on the process |
+| `push` | `PUSH_PROVIDER`: `direct`, or `fake` only where `live: false`. A setting of the connections process | `PUSH_APPLE_KEY`, `PUSH_APPLE_KEY_ID`, `PUSH_APPLE_TEAM_ID`, `PUSH_APPLE_APP_ID` for iPhones; `PUSH_GOOGLE_KEY` for Android; the fake's `PUSH_FAKE_SECRET`; on the process |
 
 Secrets never go in `product.ts`: `cos deploy` refuses one there. After a deploy it names each
 missing secret and the command to set it, for example

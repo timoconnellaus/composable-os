@@ -68,8 +68,21 @@ Untested until a client has keys: a real phone.
 
 ## Status
 
-- **Step 1** — in progress — branch `claude/project-thread-bh5y8q` — The sender, the phones and the rules
+- **Step 1** — in progress — branch `claude/project-thread-bh5y8q` — The sender, the phones and the
+  rules: `packages/gatekeeper-push` and its module in the connections process, `core_push_device`
+  (migration 2280), `me.phone.*` and `phone.*`, the push claim, a text that waits for its push, staff
+  notices. ADRs 2080 to 2083; 0172, 0670 and 0676 amended. Not used: migrations 2281 to 2289, ADRs 2084
+  to 2089. Different from stage 30's plan: tokens are not encrypted a second time (ADR 2080), and staff
+  use the business's quiet hours (ADR 2083). An alert goes for the kinds that have push words on main:
+  Bookings' five and Ticketing's event reminder. A failed payment, a payment coming up and a pass about
+  to end have no kind yet; the piece that adds one declares its words. Today's counts do not reach a
+  phone.
 
-- **Step 2** — in progress — branch `claude/project-thread-bh5y8q` — The screens
+- **Step 2** — in progress — branch `claude/project-thread-bh5y8q` — The screens: Settings, Messages
+  (App, Email and Text for each kind, quiet hours) and Settings, Notifications (Phone); in the member's
+  app, asking after a booking, Contact preferences when alerts are off, opening the booking. A child's
+  booking opens the parent's Calendar at the list until the family's calendar is built (stage 142).
 
-- **Step 3** — not built — needs: step 1, step 2, a business's own push keys and a phone — A real phone
+- **Step 3** — not built — needs: step 1, step 2, a business's own push keys and a phone — A real phone:
+  an iPhone and an Android phone each get an alert with the app open, in the background and closed, and
+  pressing it opens the booking.
