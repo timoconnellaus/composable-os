@@ -11,6 +11,7 @@ import {
   createCoursesHooks,
   hostMediaUrl,
   isLive,
+  lessonKindsOf,
   mediaPath,
   newKey,
   noTrialWords,
@@ -21,7 +22,7 @@ import {
   refreshInMs,
   subscriptionStatus,
 } from "../client/index.ts";
-import { lessonsOf, type Outline } from "../outline.ts";
+import { lessonsOf, OUTLINE_SCHEMA, type Outline } from "../outline.ts";
 import { OUTLINE_BESIDE_PROGRAMS } from "./outline-schema.ts";
 import { outline } from "./seam.ts";
 
@@ -42,6 +43,18 @@ const sub = (over: Partial<CourseSubscription>): CourseSubscription => ({
   actionUrl: null,
   createdAt: "2026-12-15T00:00:00Z",
   ...over,
+});
+
+describe("the kinds of lesson the builder offers", () => {
+  const has = (schema: unknown) => ({
+    objects: [{ fields: [{ name: "outline", options: { document: { schema } } }] }],
+  });
+
+  it("are the host's own schema's: a training session only while Programs is on", () => {
+    expect(lessonKindsOf(has(OUTLINE_BESIDE_PROGRAMS))).toContain("session");
+    expect(lessonKindsOf(has(OUTLINE_SCHEMA))).toEqual(["video", "text", "download"]);
+    expect(lessonKindsOf({ objects: [] })).toBeNull();
+  });
 });
 
 describe("what a member is told about their subscription", () => {

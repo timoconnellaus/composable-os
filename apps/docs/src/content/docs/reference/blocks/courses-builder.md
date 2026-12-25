@@ -28,5 +28,6 @@ Through its hooks; the host decides what each caller may do.
 - [`record.publish`](/reference/operations/record/#recordpublish)
 - [`media.list`](/reference/operations/media/#medialist)
 - [`record.list`](/reference/operations/record/#recordlist)
+- [`schema.objects`](/reference/operations/schema/#schemaobjects)
 
 Source: [packs/courses/blocks/courses-builder](https://github.com/timoconnellaus/composable-os/tree/main/packs/courses/blocks/courses-builder).

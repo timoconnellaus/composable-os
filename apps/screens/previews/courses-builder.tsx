@@ -5,7 +5,7 @@ import {
 } from "@composable-os/pack-courses/client";
 import { CourseBuilder } from "../../../packs/courses/blocks/courses-builder/course-builder.tsx";
 import { fakeClient, react } from "../src/fake.ts";
-import { libraryVideos, publishedPrograms, workingCopy } from "./data/courses.ts";
+import { courseSchema, libraryVideos, publishedPrograms, workingCopy } from "./data/courses.ts";
 
 const courses = createCoursesHooks(
   react,
@@ -13,6 +13,7 @@ const courses = createCoursesHooks(
     "record.get": workingCopy,
     "media.list": libraryVideos,
     "record.list": publishedPrograms,
+    "schema.objects": courseSchema,
   }),
 );
 

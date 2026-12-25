@@ -274,14 +274,21 @@ describe("the courses folder", () => {
     );
     expect(plan.problems).toEqual([]);
     const called: string[] = [];
-    const host = (details: unknown) => ({
+    // The outline's schema as the host has it: `kinds` are the lessons it takes.
+    const host = (kinds: string[]) => ({
       call: async (name: string) => {
         called.push(name);
-        throw Object.assign(new Error("refused"), { code: "invalid_input", details });
+        if (name !== "schema.objects") throw new Error("refused");
+        const variants = Object.fromEntries(kinds.map((kind) => [kind, {}]));
+        const lessons = { of: { variants } };
+        const root = { fields: { sections: { of: { fields: { lessons } } } } };
+        return {
+          objects: [{ fields: [{ name: "outline", options: { document: { schema: { root } } } }] }],
+        };
       },
       upload: async () => ({}) as never,
     });
-    const report = await runCoursesImport(plan, host({ object: "programs.program" }) as never);
+    const report = await runCoursesImport(plan, host(["video", "text"]) as never);
     expect(report.wroteNothing).toBe(true);
     expect(report.problems).toEqual([
       {
@@ -290,9 +297,11 @@ describe("the courses folder", () => {
           "It has training sessions as lessons: they need the Programs pack, which this host does not have on",
       },
     ]);
-    expect(called).toEqual(["record.list"]);
-    // Any other refusal still stops the run.
-    await expect(runCoursesImport(plan, host({}) as never)).rejects.toThrow("refused");
+    expect(called).toEqual(["schema.objects"]);
+    // With it on, the programs are read next, and a refusal stops the run.
+    await expect(runCoursesImport(plan, host(["video", "session"]) as never)).rejects.toThrow(
+      "refused",
+    );
   });
 
   it("stops on a bad folder before signing in, and asks for --host", async () => {

@@ -229,6 +229,16 @@ Courses no longer has a `requires`. A product that lists it gets Courses alone.
   them, and progress is counted over the lessons left. They come back with Programs. Until then
   staff cannot save that course's outline without taking its session lessons out: the host refuses
   a lesson of a kind it does not have.
+- **Progress meanwhile is of the lessons left.** A student who has done all of them is complete,
+  and is not once the session lessons return; the third of a course a review needs is reached
+  sooner; a course of session lessons alone shows 0 of 0. No student's own ticks are lost.
+- **What a course shows is read again when the part turns on.** A version published meanwhile lists
+  none of its session lessons' videos (`core_published_media`), since the host finds them by the
+  outline's schema. When a part that adds a kind to a document turns on, the host lists the media
+  of that object's current versions again, so those videos play.
+- **The course builder offers the kinds the host takes**: it reads them from `schema.objects`
+  (`lessonKindsOf`), the schema a save is checked against, so a Programs that is installed but
+  switched off offers no training session. `cos courses import` asks the same.
 - **Content is not required for its rich text.** The amendment of 2026-11-24 made Courses require
   it so that a client could copy the renderer. `cos add` has since brought a block that calls no
   operation with any block that depends on it (ADR 0708), as it does for Knowledge, so a Courses

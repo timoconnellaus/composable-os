@@ -5,7 +5,7 @@
 // the outline on save (its schema, a video that is ready, a program that exists) and a person
 // publishes (an assistant's request to publish waits for one, ADR 0480).
 import type { CoursesHooks, LessonKind, Outline } from "@composable-os/pack-courses/client";
-import { asOutline, COURSE, outlineEdits } from "@composable-os/pack-courses/client";
+import { asOutline, COURSE, lessonKindsOf, outlineEdits } from "@composable-os/pack-courses/client";
 import { useEffect, useState } from "react";
 import { Button } from "../ui-button/button.tsx";
 import { Checkbox } from "../ui-checkbox/checkbox.tsx";
@@ -37,25 +37,29 @@ export function CourseBuilder({
     | "usePublishCourse"
     | "useLibraryVideos"
     | "usePublishedPrograms"
+    | "useCourseSchema"
   >;
   courseId: string;
 }) {
   const working = courses.useWorkingCopy(courseId);
   const videos = courses.useLibraryVideos();
   const programs = courses.usePublishedPrograms();
+  const schema = courses.useCourseSchema();
   const save = courses.useSaveOutline();
   const publish = courses.usePublishCourse();
   const [outline, setOutline] = useState<Outline | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [newSection, setNewSection] = useState("");
-  // A training session is a lesson only where Programs is (the pack's `sessionLesson` part).
-  const kinds = KINDS.filter((kind) => kind.value !== "session" || programs.data);
+  // Only what the host takes now: a training session is a lesson only while Programs is on.
+  const taken = schema.data ? lessonKindsOf(schema.data) : null;
+  const kinds = KINDS.filter((kind) => !taken || taken.includes(kind.value));
 
   useEffect(() => {
     if (working.data && !outline) setOutline(asOutline(working.data.values.outline));
   }, [working.data, outline]);
 
-  if (working.isPending || !outline) return <p aria-busy="true">Loading the course…</p>;
+  if (working.isPending || schema.isPending || !outline)
+    return <p aria-busy="true">Loading the course…</p>;
   if (working.error) return <FieldError>This course is not here.</FieldError>;
 
   /** Runs the step and says how it went: `done`, or the host's reason (`failed` without one). */

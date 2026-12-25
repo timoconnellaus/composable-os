@@ -12,9 +12,9 @@
 // (`publishDiff`), and applies only while the working copy is exactly what was asked for (the
 // fingerprint under DRAFT_KEY, which the pipeline compares on approval).
 
-import { jsonColumn } from "@composable-os/db";
+import { type CoreDatabase, jsonColumn } from "@composable-os/db";
 import { documentBytes } from "@composable-os/sdk";
-import { CompiledQuery, sql } from "kysely";
+import { CompiledQuery, type Kysely, sql } from "kysely";
 import { clearPublishedTextWrite, publishedTextWrites } from "../content/published-text.ts";
 import { type FieldDiff, valuesEqual } from "../diff.ts";
 import { sha256Hex } from "../digest.ts";
@@ -392,6 +392,36 @@ function publishedMediaWrites(object: string, id: string, uses: MediaUse[]): Com
       ),
     ),
   ];
+}
+
+/**
+ * The current versions of `objects` read again for the media they show. What a version shows is
+ * found with the object's document schema, so a version published while one of its lesson or block
+ * kinds was off (a declared part, ADR 1130) lists none of that kind's media: when the part turns
+ * on, its objects are read again as they are now.
+ */
+export async function republishedMediaWrites(
+  db: Kysely<CoreDatabase>,
+  objects: readonly ObjectDefinition[],
+): Promise<CompiledQuery[]> {
+  const writes: CompiledQuery[] = [];
+  for (const object of objects) {
+    if (!object.publishable) continue;
+    const versions = await db
+      .selectFrom("core_publish_version")
+      .select(["record_id", "content"])
+      .where("object_type", "=", object.name)
+      .where(sql<boolean>`current`)
+      .orderBy("record_id")
+      .execute();
+    for (const version of versions) {
+      const content = jsonColumn(version.content) as Record<string, unknown>;
+      writes.push(
+        ...publishedMediaWrites(object.name, version.record_id, mediaUsesOf(object, content)),
+      );
+    }
+  }
+  return writes;
 }
 
 /** A publish of `content` at `at`, replacing any scheduled before. */

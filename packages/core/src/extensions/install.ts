@@ -31,6 +31,7 @@ import { type RolePack, rolePartProblems } from "../pack-roles.ts";
 import { CORE_PERMISSION_NAMESPACES } from "../principals.ts";
 import { inProductWords } from "../product.ts";
 import { followsHostIssues } from "../records/follows.ts";
+import { republishedMediaWrites } from "../records/publish.ts";
 import { routineMailAvailableNotice } from "../routine-mail/index.ts";
 import { todayItemSqlIssues } from "../today/declaration.ts";
 import { hasAccessSourceKind } from "../visibility/access.ts";
@@ -45,7 +46,7 @@ import {
   type ReconcilePlan,
   type SchemaChange,
 } from "./reconciler.ts";
-import { coreFormulaFields, loadSchemaState, type SchemaState } from "./schema.ts";
+import { buildRegistry, coreFormulaFields, loadSchemaState, type SchemaState } from "./schema.ts";
 
 /** One problem `extension.check` found, in a shape a model can act on. */
 export interface CheckIssue {
@@ -181,8 +182,8 @@ export async function checkManifest(
   // its own customer reads only what customer.read lists, which a field another extension adds
   // never is: each would make every customer read of the object fail, so it is refused here.
   if (manifest) all.push(...readWithIssues(manifest));
-  // The extensions it requires must be installed and on (stage 42, ADR 0478): Courses needs
-  // Programs. A missing one is named, never assumed, and named first: without it, what the
+  // The extensions it requires must be installed and on (stage 42, ADR 0478): Programs
+  // needs Bookings. A missing one is named, never assumed, and named first: without it, what the
   // extension names of it is unknown too.
   const raw = (rawManifest as { requires?: unknown } | null)?.requires;
   const required = Array.isArray(raw)
@@ -1240,6 +1241,10 @@ export async function installExtension(
       now: ctx.now,
     }),
   );
+  if (existing && declared) {
+    const turned = turnedOn(on, existing.parts_on);
+    ctx.write(...(await partMediaWrites(ctx.db, input.id, declared, turned, plan.next)));
+  }
   // A pack that was not installed and on: the parts of others that wait for it turn on now.
   if (existing?.status !== "active") {
     await reconcileWaiting(ctx, {
@@ -1307,8 +1312,8 @@ export async function reconcileWaiting(
       ...(current ? { current } : { current: await loadSchemaState(ctx.db) }),
     });
     if (JSON.stringify(on) === JSON.stringify(jsonList(row.parts_on))) continue;
+    const turned = turnedOn(on, row.parts_on);
     if (issues.length || !manifest || !plan) {
-      const turned = on.filter((p) => !jsonList(row.parts_on).includes(p));
       throw new ValidationError(
         `${row.id}'s ${turned.length === 1 ? "part" : "parts"} ${turned.join(", ") || "(none)"} ${turned.length === 1 ? "turns" : "turn"} on with ${input.pack} and ${turned.length === 1 ? "does" : "do"} not pass the check${firstIssue(issues)}`,
         { issues, extension: row.id },
@@ -1331,8 +1336,39 @@ export async function reconcileWaiting(
         now: ctx.now,
       }),
     );
+    ctx.write(...(await partMediaWrites(ctx.db, row.id, declared, turned, plan.next)));
     current = plan.next;
   }
+}
+
+/** The parts on now that were not: `before` is the row's `parts_on`. */
+const turnedOn = (on: readonly string[], before: Parameters<typeof jsonList>[0]) => {
+  const were = new Set(jsonList(before));
+  return on.filter((part) => !were.has(part));
+};
+
+/**
+ * The media of what is published already, for the objects whose documents the `turned` parts add
+ * a kind to (`documentVariants`): `id`'s, as `next` has them.
+ */
+async function partMediaWrites(
+  db: Kysely<CoreDatabase>,
+  id: string,
+  declared: ExtensionManifest,
+  turned: readonly string[],
+  next: SchemaState,
+) {
+  const extended = new Set(
+    turned
+      .flatMap((part) => Object.keys(declared.parts?.[part]?.documentVariants ?? {}))
+      .map((ref) => `${id}.${ref.split(".")[0]}`),
+  );
+  if (!extended.size) return [];
+  const registry = buildRegistry(next);
+  return republishedMediaWrites(
+    db,
+    [...extended].flatMap((name) => registry.get(name) ?? []),
+  );
 }
 
 export { CORE_TARGETS };

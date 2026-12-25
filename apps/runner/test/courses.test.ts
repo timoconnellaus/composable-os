@@ -31,6 +31,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   COURSES_HOOKS_CALL,
   createCoursesHooks,
+  lessonKindsOf,
   refreshInMs,
 } from "../../../packs/courses/client/index.ts";
 import type { Outline } from "../../../packs/courses/outline.ts";
@@ -1230,6 +1231,9 @@ describe("Programs switched off (stage 78 step 6, ADR 1130)", () => {
     return course.sections.flatMap((s) => s.lessons.map((l) => l.key));
   };
 
+  const kinds = async () =>
+    lessonKindsOf(await run("schema.objects", { object: COURSE }, staff(admin)));
+
   it("a student keeps the course without its session lessons, which come back with Programs", async () => {
     const student = await createCustomer("programs-off");
     await run(
@@ -1244,6 +1248,8 @@ describe("Programs switched off (stage 78 step 6, ADR 1130)", () => {
     await run("extension.disable", { id: "programs" }, staff(admin));
     await refreshSchemaRegistry(db.query);
     expect(await lessonKeys(me)).toEqual(before.filter((key) => key !== "day-1"));
+    // The course builder and `cos courses import` read what a course may hold from the schema.
+    expect((await kinds())?.sort()).toEqual(["download", "text", "video"]);
     const read = await run<{ lesson: { kind: string } }>(
       "x.courses.lesson",
       { courseId, lessonKey: "wrists" },
@@ -1257,5 +1263,50 @@ describe("Programs switched off (stage 78 step 6, ADR 1130)", () => {
     await run("extension.enable", { id: "programs" }, staff(admin));
     await refreshSchemaRegistry(db.query);
     expect(await lessonKeys(me)).toEqual(before);
+    expect(await kinds()).toContain("session");
+  });
+
+  it("a course published meanwhile plays its session lessons' videos once Programs is back", async () => {
+    const student = await createCustomer("published-meanwhile");
+    const me = as(student.principal);
+    const followAlong = await readyVideo("follow-along.mp4");
+    const sections = outline(lessonVideo).sections.map((section) => ({
+      ...section,
+      lessons: section.lessons.map((l) =>
+        l.kind === "session" ? { ...l, video: { media: followAlong } } : l,
+      ),
+    }));
+    const id = await create(COURSE, {
+      title: "Published meanwhile",
+      price: 20,
+      outline: { sections },
+    });
+    await publish(COURSE, id);
+    await run(
+      "x.courses.enrol",
+      { personId: student.principal.personId, courseId: id, reason: "Published meanwhile" },
+      staff(admin),
+    );
+    const watch = () =>
+      run<{ hls: string }>(
+        "media.play",
+        { id: followAlong, record: { object: COURSE, id }, field: "outline" },
+        me,
+      );
+    expect((await watch()).hls).toBeTruthy();
+
+    await run("extension.disable", { id: "programs" }, staff(admin));
+    await refreshSchemaRegistry(db.query);
+    await run(
+      "record.update",
+      { object: COURSE, id, values: { title: "Published while it was off" } },
+      staff(admin),
+    );
+    await publish(COURSE, id);
+    expect((await refusal(watch())).code).toBe("not_found");
+
+    await run("extension.enable", { id: "programs" }, staff(admin));
+    await refreshSchemaRegistry(db.query);
+    expect((await watch()).hls).toBeTruthy();
   });
 });

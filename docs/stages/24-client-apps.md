@@ -289,7 +289,7 @@ Status: built, in review. ADRs [0420](../adr/0420-packs-as-packages-as-built.md)
   `native-base/text.tsx`), held by the block lint; `native-sign-in` says why a sign-in failed
   (not switched on, too many tries, offline) and lets the person try again, as do the other
   native blocks' calls that failed silently; the Courses players bring Content's rich text block,
-  and Courses requires Content (ADR 0478 amended).
+  and Courses requires Content (ADR 0478 amended; no longer, stage 78 step 6).
 
 ## Status
 

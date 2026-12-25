@@ -455,6 +455,20 @@ export const workingCopy: Out<"record.get"> = {
   values: { title: "Mobility Foundations", outline: workingOutline },
 };
 
+/** The course's schema as a host with Programs has it: the kinds of lesson its outline takes. */
+const lessonKinds = {
+  type: "array",
+  of: { type: "union", variants: { video: {}, text: {}, session: {}, download: {} } },
+};
+const outlineSections = {
+  type: "array",
+  of: { type: "object", fields: { lessons: lessonKinds } },
+};
+const outlineSchema = { root: { type: "object", fields: { sections: outlineSections } } };
+export const courseSchema: Out<"schema.objects"> = {
+  objects: [{ fields: [{ name: "outline", options: { document: { schema: outlineSchema } } }] }],
+};
+
 export const libraryVideos: Out<"media.list"> = {
   items: [
     { id: "vid_welcome", values: { name: "Welcome to Mobility Foundations.mp4" } },

@@ -697,7 +697,8 @@ open (the ADRs have the rest):
   webhook** yet: staff ask (`media.videoRefresh`). **The poster frame** is Stream's, with the token.
 - **A bundle's courses are read from its published version**: a course added to a bundle reaches
   earlier buyers once a person publishes the bundle.
-- **Courses requires Programs** as a declared `requires` the install checks. **Progress needs
+- **Courses requires Programs** as a declared `requires` the install checks (since stage 78 step 6
+  it requires nothing: the session lesson is a part that needs Programs). **Progress needs
   access** (`customer.requireAccess`): the host refuses a student's progress without it, so no
   session program is assigned to someone without access.
 - **The app gets no price and no buy button**: every native block is `noPurchase`, held by the
