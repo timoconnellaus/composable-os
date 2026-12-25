@@ -112,7 +112,7 @@ const debtOut = z.object({
     .describe("The provider's page to pay it on, with any card; null for an order"),
 });
 
-function debtFrom({ personId: _person, holderId: _holder, ...debt }: Debt) {
+function debtFrom({ personId: _p, holderId: _h, subscriptionId: _s, ...debt }: Debt) {
   return debt;
 }
 

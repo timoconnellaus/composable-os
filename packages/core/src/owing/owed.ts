@@ -31,6 +31,8 @@ export interface Debt {
   personId: string;
   /** Who the plan that was not paid for is for, when it is someone else. */
   holderId: string | null;
+  /** The subscription whose payment it is. */
+  subscriptionId: string | null;
   title: string;
   /** Minor units. */
   amount: number;
@@ -103,6 +105,7 @@ export async function debts(
       id: p.id,
       personId: String(p.person_id),
       holderId: forSomeoneElse(p.person_id, p.holder_person_id),
+      subscriptionId: p.subscription_id,
       title: p.title,
       amount: Number(p.amount),
       currency: p.currency,
@@ -116,6 +119,7 @@ export async function debts(
       id: o.id,
       personId: String(o.person_id),
       holderId: null,
+      subscriptionId: null,
       title: o.title ?? "",
       amount: Number(o.total) - Number(o.paid) - Number(o.credited),
       currency: o.currency,
@@ -129,6 +133,7 @@ export async function debts(
       id: s.id,
       personId: String(s.payer_person_id),
       holderId: forSomeoneElse(s.payer_person_id, s.holder_person_id),
+      subscriptionId: s.id,
       title: s.plan_title,
       amount: Number(s.amount),
       currency: s.currency,

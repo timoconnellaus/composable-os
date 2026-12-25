@@ -3,8 +3,8 @@
 // it is opened or holds something. It holds what is typed (the pack's plan-form.ts), and saves it
 // with `x.memberships.savePlan`; what may be sold, and what a member is charged, is the host's.
 //
-// Ages (stage 144) have a section here. Later pieces add their own sentences: joining fees, cancelling and pausing each in a
-// Section between the prices and the "+" links.
+// Ages (stage 144) and joining fees (stage 160) have a section here. Later pieces add their own
+// sentences: cancelling and pausing each in a Section between the prices and the "+" links.
 //
 // Drawn from the mock-up .kim/mockups/gym/plan-prices/gym.html, "New plan".
 import {
@@ -40,6 +40,7 @@ import { SettingSentence } from "../ui-setting-sentence/setting-sentence.tsx";
 import { Textarea } from "../ui-textarea/textarea.tsx";
 import { ToggleGroup, ToggleGroupItem } from "../ui-toggle-group/toggle-group.tsx";
 import { cn } from "../ui-utils/utils.ts";
+import { JoiningFees } from "./joining-fees.tsx";
 import { PlanPreview } from "./plan-preview.tsx";
 import { PriceRow } from "./price-row.tsx";
 
@@ -501,6 +502,15 @@ export function PlanEditor({
                   : t("gym.memberships.plans.heldBy", { count: plan.members })}
               </p>
             ) : null}
+          </Section>
+
+          <Section title={t("gym.memberships.plans.joining")}>
+            <JoiningFees
+              form={form}
+              currency={currency}
+              problems={problems?.fees}
+              onChange={(fees) => set({ fees })}
+            />
           </Section>
 
           {shows.ages ? (

@@ -21,6 +21,7 @@ import {
   formatDay,
   formatDayTime,
   formatMinor,
+  inSentence,
   monthName,
   type PaidEvery,
 } from "./display.ts";
@@ -216,6 +217,7 @@ export interface AccountPortal {
 export const ATTENTION_KINDS = [
   "agree",
   "card_failing",
+  "to_pay",
   "confirm_payment",
   "balance_due",
   "finish_paying",
@@ -244,6 +246,22 @@ export interface AttentionItem {
   usesLeft: number | null;
   /** The personal link to answer a form by (form_to_fill): its id, never a token. */
   link: string | null;
+  /** The provider's page to pay a failed payment on, when it gave one (stage 160). */
+  payUrl?: string | null;
+  /** What is owed keeps them from booking until it is paid (stage 160). */
+  stopsBookings?: boolean;
+}
+
+/** One of someone's next payments, with every amount on it (`owing.get`, stage 160). */
+export interface NextPayment {
+  subscriptionId: string;
+  title: string;
+  at: string;
+  currency: string;
+  /** The plan's part, in the minor unit; 0 when it ends then. */
+  plan: number;
+  charges: { id: string; title: string; amount: number }[];
+  total: number;
 }
 
 /** What needs the customer's attention, soonest first, and how far ahead it looks. */
@@ -306,6 +324,11 @@ export interface DeleteDone {
 export type AccountOperations = {
   "me.portal": { kind: "query"; input: Record<string, never>; output: AccountPortal };
   "me.attention": { kind: "query"; input: Record<string, never>; output: AccountAttention };
+  "owing.get": {
+    kind: "query";
+    input: Record<string, never>;
+    output: { next: NextPayment[] };
+  };
   "me.email.change": {
     kind: "mutation";
     input: { email: string };
@@ -1304,10 +1327,23 @@ export function attentionWords(
         "Read and agree",
       );
     case "card_failing":
+      if (money) {
+        return words(
+          "Your payment didn't go through",
+          `${money} is owed for ${title}.${item.stopsBookings ? " Pay it to book again." : ""}`,
+          "Change card",
+        );
+      }
       return words(
         `A payment for ${title} failed`,
         "Update your card so it keeps going.",
         "Update your card",
+      );
+    case "to_pay":
+      return words(
+        `${money || "Something"} is owed`,
+        `For ${title}.${item.stopsBookings ? " Pay it to book again." : ""}`,
+        "Pay now",
       );
     case "confirm_payment":
       return words(
@@ -1357,6 +1393,27 @@ export function attentionWords(
 }
 
 /**
+ * The page a failed payment is paid on, with any card, beside changing the card (web only): the
+ * provider's, only at an address that may be followed. Null when there is none.
+ */
+export const attentionPayUrl = (item: AttentionItem): string | null =>
+  item.payUrl && followableUrl(item.payUrl) ? item.payUrl : null;
+
+/**
+ * A next payment and every amount on it (stage 160): "Next payment, Thu 11 Feb: $64.00 + $10.00
+ * late cancel (Spin, Tue 2 Feb)". With more than one plan, `named` says which. Display only.
+ */
+export function nextPaymentWords(next: NextPayment, named = false, locale?: string): string {
+  const money = (amount: number) => formatMinor(amount, next.currency, { locale });
+  const parts = [
+    ...(next.plan > 0 ? [money(next.plan)] : []),
+    ...next.charges.map((charge) => `${money(charge.amount)} ${inSentence(charge.title)}`),
+  ];
+  const day = formatDay(next.at, { weekday: "short", year: false, locale });
+  return `Next payment${named ? ` for ${next.title}` : ""}, ${day}: ${parts.join(" + ")}`;
+}
+
+/**
  * Where an attention item is dealt with: a section of My account (for money owed on an order, the
  * order in Orders, `order`: the web pays it there, the app opens the website), a page, or a form
  * to open.
@@ -1402,6 +1459,7 @@ export function attentionTarget(
         : section("payment");
     case "balance_due":
     case "finish_paying":
+    case "to_pay":
       return has("orders") ? { kind: "section", key: "orders", order: item.record.id } : null;
     case "pass_expiring":
     case "pass_used_up":
@@ -1440,6 +1498,7 @@ export const ACCOUNT_HOOKS_CALL = {
   useCancelSubscription: ["subscription.cancel"],
   useResumeSubscription: ["subscription.resume"],
   useBillingPortal: ["subscription.portal"],
+  useOwing: ["owing.get"],
   useCheckoutOrder: ["order.checkout"],
   useContactChoices: ["me.contact.choices"],
   useSetContactChoices: ["me.contact.setChoices"],
@@ -1556,6 +1615,10 @@ function allAccountHooks(react: AccountReact, api: AccountClient) {
     /** The provider's page for their card and past invoices (web only, never in a frame). */
     useBillingPortal() {
       return useMutation(api.mutation("subscription.portal"));
+    },
+    /** Their next payments, with every amount on each: read before it is taken. */
+    useOwing() {
+      return useQuery(api.query("owing.get", {}));
     },
     /**
      * Pay one of their own orders on the provider's page (web only, ADR 0714): the host says what
