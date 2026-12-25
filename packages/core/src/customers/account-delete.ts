@@ -42,6 +42,8 @@ export interface EndingSubscription {
   amount: number;
   currency: string;
   interval: string;
+  /** Paid every this many of `interval`. */
+  intervalCount: number;
   /**
    * When it stops: the end of the period paid for (or the trial), or the earlier end already set;
    * null when not yet known, and for a cooling off (it ends once the provider confirms).
@@ -114,6 +116,7 @@ export async function deletePreview(ctx: HandlerContext, personId: string): Prom
       "amount",
       "currency",
       "interval",
+      "interval_count",
       "state",
       "trial_end",
       "current_period_end",
@@ -177,6 +180,7 @@ export async function deletePreview(ctx: HandlerContext, personId: string): Prom
       amount: row.amount,
       currency: row.currency,
       interval: row.interval,
+      intervalCount: row.interval_count,
       endsAt:
         ending === "cooling_off"
           ? null

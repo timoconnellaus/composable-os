@@ -439,6 +439,7 @@ const deletePreviewSchema = z.object({
         title: z.string(),
         ...money,
         interval: z.string(),
+        intervalCount: z.number().describe("Paid every this many of `interval`"),
         endsAt: z
           .string()
           .nullable()

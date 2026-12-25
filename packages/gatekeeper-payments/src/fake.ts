@@ -97,6 +97,8 @@ export type FakeCheckout = {
   description: string;
   returnUrl: string;
   status: "open" | "paid";
+  /** Closed before it was paid (`expireSubscriptionCheckout`): it can never be. */
+  closed?: true;
   paymentRef: string | null;
   idempotencyKey: string;
   /** ISO 8601. */
@@ -509,6 +511,13 @@ export class FakePaymentsLedger {
     return this.#kv.get<FakeCheckout>(CHECKOUT + ref) ?? null;
   }
 
+  /** Closes an open checkout, as the provider's own expiry does: it can never be paid. */
+  async closeCheckout(ref: string): Promise<void> {
+    const checkout = this.#kv.get<FakeCheckout>(CHECKOUT + ref);
+    if (checkout?.status !== "open") return;
+    this.#kv.put(CHECKOUT + ref, { ...checkout, closed: true });
+  }
+
   /**
    * Marks a checkout paid, once. A second pay changes nothing. A taxed checkout needs the buyer's
    * billing country (Stripe requires the billing address when it calculates tax), and the tax is
@@ -521,7 +530,7 @@ export class FakePaymentsLedger {
   ): Promise<FakePayResult> {
     const kv = this.#kv;
     const checkout = kv.get<FakeCheckout>(CHECKOUT + ref);
-    if (!checkout) return { found: false };
+    if (!checkout || checkout.closed) return { found: false };
     if (checkout.status === "paid") return { found: true, checkout, newlyPaid: false };
     if ((checkout.tax || checkout.subscription?.taxCode) && billingCountry === null) {
       return { found: true, needsAddress: true };
@@ -1727,7 +1736,13 @@ export class FakeProvider implements PaymentProvider {
       throw new Error("The fake provider has no subscription checkout with that reference.");
     }
     if (checkout.status === "paid") return "complete";
+    if (checkout.closed) return "expired";
     return Date.parse(checkout.expiresAt) < Date.now() ? "expired" : "open";
+  }
+
+  async expireSubscriptionCheckout(ref: string): Promise<"open" | "complete" | "expired"> {
+    await this.#options.ledger.closeCheckout(ref);
+    return this.getSubscriptionCheckout(ref);
   }
 
   async cancelSubscription(input: PaymentsCancelSubscriptionInput): Promise<void> {

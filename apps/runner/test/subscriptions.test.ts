@@ -194,6 +194,7 @@ describe("a subscription through the fake provider", () => {
       amount: 2900,
       currency: "AUD",
       interval: "month",
+      intervalCount: 1,
       cancelAtPeriodEnd: false,
       trialEnd: sub.trial_end,
       currentPeriodStart: periodStart,

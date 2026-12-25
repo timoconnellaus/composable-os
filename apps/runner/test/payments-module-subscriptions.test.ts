@@ -149,6 +149,7 @@ describe("the fake provider's subscriptions", () => {
       amount: 2900,
       currency: "AUD",
       interval: "month",
+      intervalCount: 1,
       cancelAtPeriodEnd: false,
       subscriptionId: id,
     });
@@ -587,6 +588,7 @@ describe("the Stripe provider's subscriptions", () => {
       amount: 2900,
       currency: "AUD",
       interval: "month",
+      intervalCount: 1,
       cancelAtPeriodEnd: false,
       cancelAt: null,
       trialEnd: new Date(1_900_000_000_000).toISOString(),

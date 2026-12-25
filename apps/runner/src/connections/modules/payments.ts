@@ -529,6 +529,20 @@ function paymentsSession(context: SessionContext): Session {
       return { ref: checked, status: await use((p) => p.getSubscriptionCheckout(checked)) };
     },
 
+    async expireSubscriptionCheckout(ref: unknown) {
+      const checked = assertProviderRef(ref);
+      // Only the host, for the page it opened itself: anyone else could close a member's page.
+      if (!(await isHostOrdersQueue(queue))) {
+        throw new Error("A subscription checkout is closed only by the host, which opened it.");
+      }
+      await ready();
+      await observe(queue, {
+        title: "Close a subscription checkout",
+        description: `Closed the open page of subscription checkout \`${checked}\` on ${title}: another price was chosen. No money moved.`,
+      });
+      return { ref: checked, status: await use((p) => p.expireSubscriptionCheckout(checked)) };
+    },
+
     async getSubscription(ref: unknown) {
       const checked = assertProviderRef(ref);
       await ready();

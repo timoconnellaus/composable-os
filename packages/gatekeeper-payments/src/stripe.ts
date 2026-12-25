@@ -423,6 +423,23 @@ export class StripeProvider implements PaymentProvider {
     throw new Error("Stripe answered the checkout session without a status this can read.");
   }
 
+  async expireSubscriptionCheckout(ref: string): Promise<"open" | "complete" | "expired"> {
+    // Only an open session can be expired (docs.stripe.com/api/checkout/sessions/expire): one
+    // completed or expired meanwhile is refused, and the read says which.
+    try {
+      await this.#call(
+        "POST",
+        `/v1/checkout/sessions/${encodeURIComponent(ref)}/expire`,
+        new URLSearchParams(),
+        undefined,
+        STRIPE_BILLING_VERSION,
+      );
+    } catch (error) {
+      if (!(error instanceof StripeCallError) || error.outcome !== "refused") throw error;
+    }
+    return this.getSubscriptionCheckout(ref);
+  }
+
   async cancelSubscription(input: PaymentsCancelSubscriptionInput): Promise<void> {
     const path = `/v1/subscriptions/${encodeURIComponent(input.subscriptionRef)}`;
     // One key per subscription and `when` (staff's "end it now"), or per ask when the caller

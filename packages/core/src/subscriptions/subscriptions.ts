@@ -31,10 +31,12 @@ import { subscriptionSetup } from "../orders/subscription-setup.ts";
 import { taxCodeOf } from "../orders/tax.ts";
 import { holdsPermission, placedAs } from "../principals.ts";
 import { callerOf } from "../records/transitions.ts";
+import { loadGeneralSettings } from "../settings.ts";
 import { coolingOffDaysNow, coolOffOpen } from "./cooling-off.ts";
 import { refuseWithoutBoth } from "./erase.ts";
 import { loadSubscriptionRow, type SubscriptionRow } from "./events.ts";
 import { holdOfferStatements, prepareOfferTake } from "./offers.ts";
+import { joiningTerms } from "./terms.ts";
 import {
   decideTrial,
   holdTrialStatement,
@@ -61,6 +63,11 @@ export interface StartedSubscription {
   amount: number;
   currency: string;
   interval: "week" | "month" | "year";
+  intervalCount: number;
+  /** Paid on the provider's page now: the price, a shared payment day's first part, or 0. */
+  today: number;
+  /** The contract's last moment; null with no contract. */
+  committedUntil: string | null;
   trialDays: number | null;
   /** Free until this moment (a continuation offer taken), then charged; null otherwise. */
   freeUntil: string | null;
@@ -79,6 +86,8 @@ export async function startSubscription(
   ctx: HandlerContext,
   input: {
     plan: { object: string; id: string };
+    /** The plan's price chosen (ADR 2110); left out, its only one. */
+    priceId?: string | undefined;
     returnUrl: string;
     email?: string | undefined;
     offerId?: string | undefined;
@@ -144,14 +153,18 @@ export async function startSubscription(
   }
   const [plan] = await priceLines(
     ctx.db,
-    [{ object: input.plan.object, id: input.plan.id, quantity: 1 }],
+    [{ object: input.plan.object, id: input.plan.id, quantity: 1, priceId: input.priceId }],
     currency,
     ctx.now,
     callerOf(ctx),
     { plans: true },
   );
   if (!plan?.recurring) throw new ValidationError("This is not a plan", { rule: "not_for_sale" });
-  if (plan.unitPrice <= 0) {
+  const { price = null } = plan;
+  const { interval, count } = plan.recurring;
+  // A price of nothing is one a business set on purpose (ADR 2110); a plan's own field left at 0
+  // is not.
+  if (plan.unitPrice <= 0 && !price) {
     throw new ValidationError("A plan with nothing to pay cannot be subscribed to", {
       rule: "total",
     });
@@ -209,6 +222,7 @@ export async function startSubscription(
         personId,
         email,
         plan: { object: plan.object, id: plan.recordId },
+        priceId: price?.id ?? null,
         target,
       })
     : null;
@@ -218,7 +232,10 @@ export async function startSubscription(
       url: offer.open.url,
       amount: offer.open.amount,
       currency,
-      interval: plan.recurring.interval,
+      interval: offer.open.interval,
+      intervalCount: offer.open.intervalCount,
+      today: offer.open.freeUntil ? 0 : offer.open.amount,
+      committedUntil: offer.open.committedUntil,
       trialDays: null,
       freeUntil: offer.open.freeUntil,
       noTrial: null,
@@ -233,6 +250,7 @@ export async function startSubscription(
           holderPersonId,
           planObject: plan.object,
           planId: plan.recordId,
+          priceId: price?.id ?? null,
           caller: openedBy,
           allowed,
           target,
@@ -247,7 +265,10 @@ export async function startSubscription(
       url: decision.open.url,
       amount: decision.open.amount,
       currency,
-      interval: plan.recurring.interval,
+      interval: decision.open.interval,
+      intervalCount: decision.open.intervalCount,
+      today: 0,
+      committedUntil: decision.open.committedUntil,
       trialDays: decision.open.trialDays,
       freeUntil: null,
       noTrial: null,
@@ -258,18 +279,49 @@ export async function startSubscription(
   // The cooling-off days in force now (stage 44 step 7, ADR 0647), kept with the checkout: a
   // setting shortened later never shortens this member's window. Null: the plan has none.
   const coolingOffDays = await coolingOffDaysNow(ctx, plan.object);
-  const trialEnd = offer && "offerId" in offer ? offer.trialEnd : null;
+  const offered = offer && "offerId" in offer ? offer.trialEnd : null;
+  // Everything agreed now, worked out once and kept with the checkout (ADRs 2111 and 2112).
+  const terms = joiningTerms({
+    price: price ?? {
+      id: null,
+      amount: plan.unitPrice,
+      every: { interval, count },
+      length: null,
+      next: null,
+      shown: true,
+      position: 0,
+    },
+    now: ctx.now,
+    trialDays,
+    freeUntil: offered,
+    payDay: plan.payDay ?? null,
+    timeZone: (await loadGeneralSettings(ctx.db)).timezone || "UTC",
+  });
+  // A trial that runs on to the shared payment day is given its date; any other, its days.
+  const trialEnd = plan.payDay ? terms.freeUntil : offered;
+  const { next, length } = price ?? { next: null, length: null };
   const request: SubscriptionCheckoutRequest = {
     subscriptionId: id,
     amount: plan.unitPrice,
     currency,
-    interval: plan.recurring.interval,
+    interval,
+    intervalCount: count,
+    ...(terms.first
+      ? {
+          firstPart: {
+            ...terms.first,
+            description: `${plan.title.slice(0, 160) || id}: to ${terms.first.until.slice(0, 10)}`,
+          },
+        }
+      : {}),
+    // Nothing to pay yet, and a price that comes: the card is taken all the same.
+    ...(plan.unitPrice === 0 && next && next.amount > 0 ? { laterPaid: true } : {}),
     description: plan.title.slice(0, 200) || id,
     returnUrl: input.returnUrl,
     // The address too: the gatekeeper starts a new customer from it if the earlier one is gone.
     ...(earlier ? { customerRef: earlier } : {}),
     customerEmail: email,
-    ...(trialDays ? { trialDays } : {}),
+    ...(trialDays && !trialEnd ? { trialDays } : {}),
     ...(trialEnd ? { trialEnd } : {}),
     idempotencyKey: id,
     ...(taxCode ? { tax: { behavior: "inclusive" as const, taxCode } } : {}),
@@ -305,7 +357,23 @@ export async function startSubscription(
       plan_title: plan.title,
       amount: plan.unitPrice,
       currency,
-      interval: plan.recurring.interval,
+      interval,
+      interval_count: count,
+      price_id: price?.id ?? null,
+      committed_until: terms.committedUntil,
+      // When it moves is counted from the start the provider confirms (events.ts), not from now.
+      ...(next?.every && length
+        ? {
+            moves_after_unit: length.unit,
+            moves_after: length.count,
+            then_price_id: next.id,
+            then_amount: next.amount,
+            then_interval: next.every.interval,
+            then_interval_count: next.every.count,
+          }
+        : {}),
+      first_amount: terms.first?.amount ?? null,
+      first_until: terms.first?.until ?? null,
       trial_days: trialDays,
       trial_end: trialEnd,
       tax_code: taxCode,
@@ -358,7 +426,10 @@ export async function startSubscription(
     url: opened.url,
     amount: plan.unitPrice,
     currency,
-    interval: plan.recurring.interval,
+    interval,
+    intervalCount: count,
+    today: terms.today,
+    committedUntil: terms.committedUntil,
     trialDays,
     freeUntil: trialEnd,
     noTrial: decision.give ? null : decision.reason,

@@ -293,6 +293,7 @@ describe("plan changes through the fake provider (decision 12)", () => {
           amount: 1500,
           currency: "AUD",
           interval: "month",
+          intervalCount: 1,
           cancelAtPeriodEnd: false,
           cancelAt: null,
           trialEnd: null,

@@ -707,6 +707,12 @@ export interface PaymentsSession {
    */
   getSubscriptionCheckout(ref: string): Promise<PaymentsSubscriptionCheckoutStatus>;
   /**
+   * Closes a subscription checkout's page that is still open, so that it can never be completed: the
+   * member chose another price (stage 151). Moves no money. Answers what the page is after:
+   * `expired`, or `complete` when it was submitted first. Only for the host's own call.
+   */
+  expireSubscriptionCheckout(ref: string): Promise<PaymentsSubscriptionCheckoutStatus>;
+  /**
    * Submits a cancellation as the outbound action `payments.subscription.cancel`. Nothing is sent
    * until it is applied; the subscription's state follows from the provider's verified event.
    */

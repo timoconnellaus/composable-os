@@ -9,6 +9,10 @@
 //                   the new price from the next invoice. The member keeps the plan paid for until
 //                   the period the provider showed it in ends, and holds the new one from the read
 //                   of the next period.
+//                   A price paid at another time than the one it leaves (every 2 weeks to every
+//                   month) always waits so, dearer or not, and starts its own schedule then.
+//   a move          the price agreed at joining to follow a short one (stage 151, ADR 2111): the
+//                   host asks for it by itself (moves.ts), followed here as a downgrade is.
 //   a pause         staff only, for a set time within the plan's bounds: the provider's own pause
 //                   (status `paused`: no invoices; the host gives and spends nothing), resumed by
 //                   the provider on its date with a new period, charged less the unused time of the
@@ -36,8 +40,12 @@ import { callSubscriptionGatekeeper, paymentsTarget } from "../orders/gateway.ts
 import { grantFieldValue, readGrantItem } from "../orders/grants.ts";
 import { formatMoney, priceLines } from "../orders/orders.ts";
 import { callerOf } from "../records/transitions.ts";
+import { loadGeneralSettings } from "../settings.ts";
 import { refuseWithoutBoth } from "./erase.ts";
 import type { SubscriptionRow } from "./events.ts";
+import type { ExpectedPart } from "./periods.ts";
+import type { PriceInterval } from "./prices.ts";
+import { addLocalLength } from "./terms.ts";
 
 export type ChangeRow = Selectable<CoreSubscriptionChangeTable>;
 export type CallOutcome = "sent" | "pending" | "unknown" | "refused";
@@ -57,6 +65,56 @@ const PRORATION_MATCH_MS = 2 * DAY;
 export const LATE_READ_MS = 3 * DAY;
 /** The longest pause the host asks for (the gatekeeper's limit too). */
 export const MAX_PAUSE_DAYS = 366;
+
+/** What a price is to the provider: how much, and every how many of which interval. */
+export interface PriceTerms {
+  amount: number;
+  interval: PriceInterval;
+  count: number;
+}
+
+export const termsOf = (
+  row: Pick<SubscriptionRow, "amount" | "interval" | "interval_count">,
+): PriceTerms => ({ amount: row.amount, interval: row.interval, count: row.interval_count });
+
+/** Whether a verified read shows exactly this price. */
+export function showsTerms(read: ProviderSubscription, terms: PriceTerms): boolean {
+  return (
+    read.amount === terms.amount &&
+    // A read with no interval says nothing of it (ADR 0485).
+    (read.interval === null ||
+      (read.interval === terms.interval && read.intervalCount === terms.count))
+  );
+}
+
+const paidAlike = (a: PriceTerms, b: PriceTerms) =>
+  a.interval === b.interval && a.count === b.count;
+
+/** "2 weeks", "month": how often a price is paid, for words to staff. */
+export const everyWords = (interval: string | null, count: number): string =>
+  !interval ? "period" : count === 1 ? interval : `${count} ${interval}s`;
+
+/** The new price a plan change or a move asks for; null for a pause. */
+function toTerms(row: SubscriptionRow, change: ChangeRow): PriceTerms | null {
+  if (change.to_amount === null) return null;
+  return {
+    amount: change.to_amount,
+    interval: change.to_interval ?? row.interval,
+    count: change.to_interval_count ?? row.interval_count,
+  };
+}
+
+/** Nothing agreed for later: a subscription whose price does not move, or has. */
+export const NO_MOVE = {
+  moves_at: null,
+  then_price_id: null,
+  then_amount: null,
+  then_interval: null,
+  then_interval_count: null,
+} as const;
+
+const later = (a: string | null, b: string | null): string | null =>
+  !a ? b : !b ? a : Date.parse(a) > Date.parse(b) ? a : b;
 
 const plus = (iso: string, ms: number) => new Date(Date.parse(iso) + ms).toISOString();
 
@@ -132,8 +190,8 @@ export async function lateChange(
   if (!["requested", "waiting", "lapsed"].includes(change.state)) return null;
   if (change.call_outcome === "refused") return null;
   if (Date.parse(change.expires_at) + LATE_READ_MS < Date.parse(ctx.now)) return null;
-  const sameTerms =
-    read.currency === row.currency && (read.interval === null || read.interval === row.interval);
+  const to = toTerms(row, change);
+  const shown = read.currency === row.currency && to !== null && showsTerms(read, to);
   const shows =
     change.kind === "pause"
       ? // The read carries no resume date: a pause is matched only while its own window is open,
@@ -142,10 +200,9 @@ export async function lateChange(
         change.pause_until !== null &&
         Date.parse(ctx.now) < Date.parse(change.pause_until) &&
         Date.parse(read.observedAt) >= Date.parse(change.pause_from ?? change.requested_at)
-      : change.kind === "downgrade"
-        ? sameTerms && read.amount === change.to_amount
-        : sameTerms &&
-          read.amount === change.to_amount &&
+      : change.kind !== "upgrade"
+        ? shown
+        : shown &&
           paid &&
           invoice?.billingReason === "subscription_update" &&
           change.to_amount !== null &&
@@ -154,7 +211,7 @@ export async function lateChange(
   if (!shows) return null;
   const revived: ChangeRow = {
     ...change,
-    state: change.kind === "downgrade" && change.state === "waiting" ? "waiting" : "requested",
+    state: change.kind !== "upgrade" && change.state === "waiting" ? "waiting" : "requested",
     expires_at: plus(ctx.now, ASKED_LIFE_MS),
   };
   ctx.write(
@@ -215,17 +272,12 @@ async function requireActive(
       { subscription: row.id, rule: "ending" },
     );
   }
-  if (row.amount <= 0) {
-    throw new ValidationError(`A subscription with nothing to pay cannot be ${what}`, {
-      rule: "total",
-    });
-  }
   if (row.current_period_end && row.current_period_end > ctx.now) return row;
   const fresh = await readFromProvider(ctx, row);
   if (
     fresh &&
     fresh.status === "active" &&
-    fresh.amount === row.amount &&
+    showsTerms(fresh, termsOf(row)) &&
     fresh.currency === row.currency &&
     !fresh.cancelAtPeriodEnd &&
     fresh.cancelAt === null &&
@@ -276,6 +328,8 @@ export interface RequestedChange {
    */
   effectiveAt: string | null;
   amount: number;
+  interval: PriceInterval;
+  intervalCount: number;
   currency: string;
   /** What came of asking the provider: sent, pending approval, or unknown (verified reads decide). */
   asked: "sent" | "pending" | "unknown" | "not_needed";
@@ -290,10 +344,14 @@ export interface RequestedChange {
 export async function requestPlanChange(
   ctx: HandlerContext,
   row: SubscriptionRow,
-  input: { planId: string; reason: string },
+  input: { planId: string; priceId?: string | undefined; reason: string },
 ): Promise<AfterCommit<RequestedChange>> {
   row = await requireActive(ctx, row, "changed");
-  if (input.planId === row.plan_id) {
+  // The same plan at another of its prices is a change too (ADR 2110).
+  if (
+    input.planId === row.plan_id &&
+    (input.priceId === undefined || input.priceId === row.price_id)
+  ) {
     throw new ValidationError("This is the plan the subscription is on", {
       field: "planId",
       rule: "same_plan",
@@ -301,27 +359,50 @@ export async function requestPlanChange(
   }
   const [plan] = await priceLines(
     ctx.db,
-    [{ object: row.plan_object, id: input.planId, quantity: 1 }],
+    [{ object: row.plan_object, id: input.planId, quantity: 1, priceId: input.priceId }],
     row.currency,
     ctx.now,
     callerOf(ctx),
-    { plans: true },
+    { plans: "change" },
   );
   if (!plan?.recurring) throw new ValidationError("This is not a plan", { rule: "not_for_sale" });
-  if (plan.recurring.interval !== row.interval || plan.unitPrice <= 0) {
-    throw new ValidationError(
-      `A subscription changes only to a plan paid every ${row.interval}, with a price`,
-      { field: "planId", rule: "interval" },
-    );
+  if (plan.unitPrice <= 0 && !plan.price) {
+    throw new ValidationError("A subscription changes only to a plan with a price", {
+      field: "planId",
+      rule: "total",
+    });
   }
   await claimChangeSlot(ctx, row);
-  const kind = plan.unitPrice > row.amount ? "upgrade" : "downgrade";
+  const from = termsOf(row);
+  const to: PriceTerms = {
+    amount: plan.unitPrice,
+    interval: plan.recurring.interval,
+    count: plan.recurring.count,
+  };
+  // Charged now, prorated, only between two prices paid alike (ADR 0530, amended by ADR 2111): a
+  // price paid at another time starts its own schedule when what is already paid runs out. So does
+  // any change while the days before a shared payment day are paid, or from a price of nothing:
+  // there is no whole period to charge the rest of.
+  const alike = paidAlike(from, to);
+  const held = await heldUntil(ctx, row);
+  const kind =
+    alike && to.amount > from.amount && from.amount > 0 && !held ? "upgrade" : "downgrade";
   const id = newId("subscriptionChange");
   // A downgrade to the same price moves no money: the provider has nothing to change, and the
   // member holds the new plan from the next period.
-  const samePrice = plan.unitPrice === row.amount;
+  const samePrice = alike && to.amount === from.amount;
   const periodEnd = row.current_period_end as string;
   const effectiveAt = kind === "downgrade" ? periodEnd : null;
+  const startsAt = kind === "downgrade" && (!alike || from.amount === 0) ? periodEnd : null;
+  const { length = null } = plan.price ?? {};
+  const committed = length
+    ? addLocalLength(
+        effectiveAt ?? ctx.now,
+        length,
+        to,
+        (await loadGeneralSettings(ctx.db)).timezone || "UTC",
+      )
+    : null;
   ctx.write(
     ctx.db.insertInto("core_subscription_change").values({
       id,
@@ -330,10 +411,17 @@ export async function requestPlanChange(
       state: samePrice ? "waiting" : "requested",
       from_plan_id: row.plan_id,
       from_plan_title: row.plan_title,
-      from_amount: row.amount,
+      from_amount: from.amount,
+      from_interval: from.interval,
+      from_interval_count: from.count,
       to_plan_id: plan.recordId,
       to_plan_title: plan.title,
-      to_amount: plan.unitPrice,
+      to_amount: to.amount,
+      to_price_id: plan.price?.id ?? null,
+      to_interval: to.interval,
+      to_interval_count: to.count,
+      // A contract's last day never gets earlier by changing plan.
+      to_committed_until: later(row.committed_until, committed),
       pause_from: null,
       pause_until: null,
       effective_at: effectiveAt,
@@ -356,7 +444,9 @@ export async function requestPlanChange(
     changeId: id,
     kind,
     effectiveAt,
-    amount: plan.unitPrice,
+    amount: to.amount,
+    interval: to.interval,
+    intervalCount: to.count,
     currency: row.currency,
     asked,
     requested: true,
@@ -367,9 +457,11 @@ export async function requestPlanChange(
       subscriptionId: row.id,
       subscriptionRef: row.provider_ref,
       changeId: id,
-      amount: plan.unitPrice,
+      amount: to.amount,
       currency: row.currency,
-      interval: row.interval,
+      interval: to.interval,
+      intervalCount: to.count,
+      ...(startsAt ? { startsAt } : {}),
       description: plan.title.slice(0, 200) || plan.recordId,
       when: kind === "upgrade" ? "now" : "next_period",
       taxed: row.tax_code !== null,
@@ -413,10 +505,23 @@ export async function withdrawPlanChange(
       rule: "pause",
     });
   }
+  if (change.kind === "move") {
+    throw new ConflictError(
+      "This is the price agreed when they joined, starting on its date: it cannot be withdrawn. " +
+        "Change them to another price once it has started",
+      { subscription: row.id, change: change.id, rule: "agreed_move" },
+    );
+  }
   const asked = change.call_outcome !== "refused";
+  const from: PriceTerms = {
+    amount: change.from_amount,
+    interval: change.from_interval ?? row.interval,
+    count: change.from_interval_count ?? row.interval_count,
+  };
+  const to = toTerms(row, change) ?? from;
   const putBack =
     change.kind === "downgrade" &&
-    change.to_amount !== change.from_amount &&
+    !(to.amount === from.amount && paidAlike(to, from)) &&
     (change.state === "waiting" || asked);
   const voidIt =
     change.kind === "upgrade" && change.state === "requested" && asked && open !== null;
@@ -442,9 +547,14 @@ export async function withdrawPlanChange(
           // A fresh id each attempt (round three): a retry follows a fresh read at the gatekeeper,
           // never the cached answer of a failed one.
           changeId: `${change.id}_b${Date.now().toString(36)}`,
-          amount: change.from_amount,
+          amount: from.amount,
           currency: row.currency,
-          interval: row.interval,
+          interval: from.interval,
+          intervalCount: from.count,
+          // Paid at another time than the change it undoes: from the end of what is paid, as before.
+          ...((!paidAlike(to, from) || to.amount === 0) && row.current_period_end
+            ? { startsAt: row.current_period_end }
+            : {}),
           description: change.from_plan_title.slice(0, 200) || change.from_plan_id,
           when: "next_period",
           taxed: row.tax_code !== null,
@@ -464,6 +574,20 @@ export async function withdrawPlanChange(
     }
     return { id: row.id, changeId: change.id, asked: outcome };
   });
+}
+
+/**
+ * Until when only the days before a shared payment day are paid (ADR 2112), or null: the
+ * subscription's own schedule has not started yet.
+ */
+async function heldUntil(ctx: HandlerContext, row: SubscriptionRow): Promise<string | null> {
+  const checkout = await ctx.db
+    .selectFrom("core_subscription_checkout")
+    .select("first_until")
+    .where("id", "=", row.id)
+    .executeTakeFirst();
+  const until = checkout?.first_until ?? null;
+  return until && Date.parse(until) > Date.parse(ctx.now) ? until : null;
 }
 
 /** The pause bounds the plan allows, in days (ADR 0531), or null when it is never paused. */
@@ -670,6 +794,9 @@ function outcomeOf(result: {
   };
 }
 
+/** What asking the provider and keeping its answer need: a handler's context, or the cron's. */
+export type AskContext = Pick<HandlerContext, "db" | "integrations" | "operation">;
+
 /**
  * Writes what came of a call on the change, with an audit row of the host's (review of 32b).
  * Conditional on the change's state, so a verified read applied meanwhile is not undone; the audit
@@ -677,7 +804,7 @@ function outcomeOf(result: {
  * Two statements, not a batch: a member's call has no pipeline after the commit.
  */
 async function recordOutcome(
-  ctx: HandlerContext,
+  ctx: AskContext,
   changeId: string,
   what: "call" | "end" | "withdraw",
   values: Partial<ChangeRow>,
@@ -722,8 +849,8 @@ async function recordOutcome(
  * an unknown outcome leaves it open for verified reads to decide until it expires. Throws a
  * refusal to the caller.
  */
-async function askProvider(
-  ctx: HandlerContext,
+export async function askProvider(
+  ctx: AskContext,
   row: SubscriptionRow,
   changeId: string,
   which: "call" | "end",
@@ -788,12 +915,17 @@ export interface FollowedChange {
 }
 
 /**
- * The price the provider may show for `row` besides the agreed one: an open plan change's new
- * price (an upgrade waiting on its charge, a downgrade waiting for its period). Only an open
- * change (`openChange`'s `open`): a lapsed or withdrawn one's price is a change at the provider.
+ * The prices the provider may show for `row` besides the agreed one: an open plan change's new
+ * price (an upgrade waiting on its charge, a downgrade waiting for its period), or a move's next
+ * price and the reduced last payment before it (ADR 2111). Only an open change (`openChange`'s
+ * `open`): a lapsed or withdrawn one's price is a change at the provider.
  */
-export function alsoAgreed(open: ChangeRow | null): number | null {
-  return open && open.kind !== "pause" ? open.to_amount : null;
+export function alsoAgreed(row: SubscriptionRow, open: ChangeRow | null): PriceTerms[] {
+  const to = open ? toTerms(row, open) : null;
+  if (!open || !to) return [];
+  return open.kind === "move" && open.part_amount !== null
+    ? [to, { ...termsOf(row), amount: open.part_amount }]
+    : [to];
 }
 
 /**
@@ -822,24 +954,44 @@ export function followChange(
     }
     return { row, planChanged: false };
   }
-  const sameTerms =
-    read.currency === row.currency && (read.interval === null || read.interval === row.interval);
-  const shown = sameTerms && read.amount === change.to_amount;
+  const to = toTerms(row, change) ?? termsOf(row);
+  const sameCurrency = read.currency === row.currency;
+  const shown = sameCurrency && showsTerms(read, to);
+  // Everything agreed with the new price is the subscription's from here; what it would have moved
+  // to went with the price it left (ADR 2111).
   const toPlan = (): SubscriptionRow => ({
     ...row,
     plan_id: change.to_plan_id ?? row.plan_id,
     plan_title: change.to_plan_title ?? row.plan_title,
-    amount: change.to_amount ?? row.amount,
+    amount: to.amount,
+    interval: to.interval,
+    interval_count: to.count,
+    price_id: change.to_price_id,
+    committed_until: later(row.committed_until, change.to_committed_until),
+    ...NO_MOVE,
   });
+  if (change.kind === "move") {
+    if (!shown) return { row, planChanged: false };
+    // The first period at the new price starts on the agreed day, or when what was paid ran out.
+    const starts = Date.parse(change.effective_at ?? change.requested_at) - DAY / 2;
+    if (read.currentPeriodStart === null || Date.parse(read.currentPeriodStart) < starts) {
+      if (change.state === "requested") set({ state: "waiting" });
+      return { row, planChanged: false };
+    }
+    set({ state: "applied", applied_at: ctx.now });
+    postChange(ctx, row, change);
+    // The same plan: what it grants does not change.
+    return { row: toPlan(), planChanged: false };
+  }
   if (change.kind === "upgrade") {
     if (change.state !== "requested" || !shown) return { row, planChanged: false };
     set({ state: "applied", applied_at: ctx.now, effective_at: ctx.now, action_url: null });
     postChange(ctx, row, change);
     return { row: toPlan(), planChanged: true };
   }
-  const samePrice = change.to_amount === row.amount;
+  const samePrice = to.amount === row.amount && paidAlike(to, termsOf(row));
   // A waiting downgrade the provider no longer shows (its price put back at the provider): closed.
-  if (change.state === "waiting" && !samePrice && sameTerms && read.amount === row.amount) {
+  if (change.state === "waiting" && !samePrice && sameCurrency && showsTerms(read, termsOf(row))) {
     set({ state: "withdrawn" });
     return { row, planChanged: false };
   }
@@ -913,8 +1065,13 @@ export function upgradeNeedsAction(
 
 function postChange(ctx: HandlerContext, row: SubscriptionRow, change: ChangeRow): void {
   if (!row.payer_person_id) return;
+  const to = toTerms(row, change);
+  const money = (amount: number) => formatMoney(amount, row.currency);
   ctx.postActivity({
-    subject: `Plan changed: ${change.from_plan_title} to ${change.to_plan_title}`,
+    subject:
+      change.kind === "move" && to
+        ? `Price changed as agreed: ${row.plan_title}, ${money(row.amount)} to ${money(to.amount)} every ${everyWords(to.interval, to.count)}`
+        : `Plan changed: ${change.from_plan_title} to ${change.to_plan_title}`,
     payload: {
       kind: "subscription.plan_changed",
       subscriptionId: row.id,
@@ -943,18 +1100,48 @@ export async function expectedPart(
   now: string,
   /** A change this event revived or applied (written in its batch, not yet in the database). */
   known: ChangeRow | null = null,
-): Promise<{ title: string; planId: string } | null> {
+): Promise<ExpectedPart | null> {
   if (invoice.currency !== row.currency || invoice.amountPaid <= 0) return null;
+  // The days before a shared payment day, paid on the page they joined on (ADR 2112).
+  if (invoice.billingReason === "subscription_create") {
+    const first = await db
+      .selectFrom("core_subscription_checkout")
+      .select(["first_amount", "first_until"])
+      .where("id", "=", row.id)
+      .executeTakeFirst();
+    if (first?.first_until && first.first_amount === invoice.amountPaid) {
+      return {
+        title: `${row.plan_title}: the days before the first payment day`,
+        planId: row.plan_id,
+        until: first.first_until,
+      };
+    }
+  }
   const stored = await db
     .selectFrom("core_subscription_change")
     .selectAll()
     .where("subscription_id", "=", row.id)
-    .where("state", "in", ["requested", "applied", "lapsed"])
+    .where("state", "in", ["requested", "waiting", "applied", "lapsed"])
     .orderBy("requested_at", "desc")
     .limit(5)
     .execute();
   const changes = stored.map((c) => (known && c.id === known.id ? known : c));
   for (const change of changes) {
+    // The last payment before the price moves: only the days left, by the day (ADR 2111).
+    if (
+      change.kind === "move" &&
+      change.part_amount !== null &&
+      change.part_amount === invoice.amountPaid &&
+      change.state !== "applied" &&
+      isOpen(change, now) &&
+      change.effective_at
+    ) {
+      return {
+        title: `${row.plan_title}: the last days at this price`,
+        planId: row.plan_id,
+        until: change.effective_at,
+      };
+    }
     if (
       change.kind === "upgrade" &&
       change.to_amount !== null &&

@@ -38,6 +38,7 @@ interface StoredLine {
   quantity: number;
   total: number;
   delivery: boolean;
+  plan: boolean;
 }
 
 export interface CodeChanged {
@@ -67,6 +68,16 @@ async function storedLines(ctx: HandlerContext, orderId: string, deliveryLine: s
     quantity: number;
     line_total: number;
   }[];
+  const plans = new Set(
+    (
+      await ctx.db
+        .selectFrom("core_order_line")
+        .select("id")
+        .where("order_id", "=", orderId)
+        .where("price_id", "is not", null)
+        .execute()
+    ).map((row) => row.id),
+  );
   return rows.map(
     (row): StoredLine => ({
       id: row.id,
@@ -77,6 +88,7 @@ async function storedLines(ctx: HandlerContext, orderId: string, deliveryLine: s
       quantity: row.quantity,
       total: row.line_total,
       delivery: row.id === deliveryLine,
+      plan: plans.has(row.id),
     }),
   );
 }

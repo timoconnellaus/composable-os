@@ -358,6 +358,7 @@ export async function callSubscriptionGatekeeper(
   method:
     | "createSubscriptionCheckout"
     | "getSubscriptionCheckout"
+    | "expireSubscriptionCheckout"
     | "cancelSubscription"
     | "resumeSubscription"
     | "changeSubscription"
