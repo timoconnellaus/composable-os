@@ -244,7 +244,7 @@ No fields.
 
 ## user.packRoles
 
-List the fixed staff roles the installed packs declare that an admin can give to a staff account (for example Ticketing's door role: check tickets in and read events, ticket types and tickets, nothing else), with what each holds. A role several packs declare (such as Bookings' class list and Programs' clients) is listed once, with every pack giving it. Read-only.
+List the fixed staff roles the installed packs declare that an admin can give to a staff account (for example Ticketing's door role: check tickets in and read events, ticket types and tickets, nothing else), with what each holds. A role several packs declare (such as one Bookings gives the class list and Programs gives its clients) is listed once, with every pack giving it. Read-only.
 
 |  |  |
 | --- | --- |

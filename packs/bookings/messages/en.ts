@@ -100,6 +100,8 @@ export const WORDS: Record<string, string> = {
   "gym.door.bookIntoAndCheckIn": "Book into {className} and check in",
   "gym.door.bookings": "Bookings",
   "gym.door.checkIn": "Check in",
+  // Open gym is a kind of session, so this line only reads well at a gym. Its screen is drawn and
+  // not built: a product that is not a gym gives its own line here when it is (ADR 1400).
   "gym.door.checkInForOpenGym": "Check in for open {term:business}",
   "gym.door.checkInIsNotWorking": "Check-in is not working",
   "gym.door.checkInNamed": "Check in {name}",
