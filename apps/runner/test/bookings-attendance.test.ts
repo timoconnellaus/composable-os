@@ -802,6 +802,9 @@ describe("moving people (criterion 11)", () => {
     const far = await klass(type, 12 * DAY);
     expect(
       await run<Out>("x.bookings.move", { bookingId: soon, toClassId: far }, staff()),
+    ).toMatchObject({ result: "confirm", rules: [{ code: "not_open" }] });
+    expect(
+      await run<Out>("x.bookings.move", { bookingId: soon, toClassId: far, anyway: {} }, staff()),
     ).toMatchObject({ result: "refused", reason: "no_use", detail: "ended" });
     expect(await stateOf(soon)).toBe("booked");
     expect(await left(briefPass)).toBe(4);

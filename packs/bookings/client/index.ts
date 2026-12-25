@@ -301,17 +301,31 @@ export function waitlistCloses(
   return `${formatDay(at, { zone, weekday: "short", year: false, locale })}, ${formatClock(at, zone)}`;
 }
 
-/** The message to show for a refusal the host gave (with when booking opens, if it said). */
-export function refusalMessage(
-  result: { message: string; opensAt: string | null; reason: string },
-  zone: string | null,
+/** The message to show for a refusal the host gave: it says when booking opens itself. */
+export function refusalMessage(result: { message: string }): string {
+  return result.message;
+}
+
+/**
+ * "Booking opens Thu 8:00 am": on a class nobody can book yet, before anyone presses it; with its
+ * date when that is not within the week. Empty once it is open, and when the host did not say.
+ */
+export function opensLabel(
+  klass: Pick<TimetableClass, "opensAt" | "timeZone">,
+  now: Date = new Date(),
   locale?: string,
 ): string {
-  if (result.reason === "not_open" && result.opensAt) {
-    const day = formatDay(result.opensAt, { zone, weekday: "short", year: false, locale });
-    return `Booking opens ${day}, ${formatClock(result.opensAt, zone)}.`;
-  }
-  return result.message;
+  const at = klass.opensAt;
+  if (!at || Date.parse(at) <= now.getTime()) return "";
+  const zone = klass.timeZone;
+  const near = Date.parse(at) - now.getTime() < 6 * 86_400_000;
+  const day =
+    dateIn(at, zone) === dateIn(now.toISOString(), zone)
+      ? "today"
+      : near
+        ? formatDay(at, { zone, weekday: "short", month: false, year: false, locale }).split(" ")[0]
+        : `${formatDay(at, { zone, weekday: "short", year: false, locale })},`;
+  return `Booking opens ${day} ${formatClock(at, zone)}`;
 }
 
 /** An amount the host gave in the minor unit, as a buyer reads it: `$25.00`. Display only. */

@@ -289,7 +289,9 @@ const entry = async (klassId: string, who?: string, now = NOW) => {
     "capacity.entry",
     { object: KLASS, ids: [klassId], ...(who ? { person: who } : {}) },
     at(now),
-  )) as { entries: { opensAt: string; closesAt: string; limits: { rule: string }[] }[] };
+  )) as {
+    entries: { opensAt: string; closesAt: string; opens: unknown; limits: { rule: string }[] }[];
+  };
   return out.entries[0] as (typeof out.entries)[number];
 };
 const activeOf = async (who: string) =>
@@ -445,12 +447,15 @@ describe("different for a plan", () => {
     expect(casualOne).toMatchObject({
       opensAt: "2026-03-09T19:00:00.000Z",
       closesAt: "2026-03-11T17:00:00.000Z",
+      // And what a plan would give them, for the refusal to say.
+      opens: { holds: false, days: 2, holderDays: 7 },
     });
     const member = await person();
     await plan(member, { closesMinutes: 5 });
     expect(await entry(k, member)).toMatchObject({
       opensAt: "2026-03-04T19:00:00.000Z",
       closesAt: "2026-03-11T18:55:00.000Z",
+      opens: { holds: true, days: 7, holderDays: 7 },
     });
   });
 
@@ -670,9 +675,9 @@ describe("a class moved over another", () => {
     await casual(b, who);
     await casual(b, await person());
     const ask = (startsAt: string, endsAt: string) =>
-      invoke("capacity.clashes", { object: KLASS, id: b, startsAt, endsAt }, at(NOW));
+      invoke("capacity.clashes", { object: KLASS, ids: [b], startsAt, endsAt }, at(NOW));
     expect(await ask("2026-03-04T22:30:00.000Z", "2026-03-04T23:30:00.000Z")).toMatchObject({
-      clashes: [{ person: { id: who }, other: { title: "Spin" } }],
+      clashes: [{ on: b, person: { id: who }, other: { title: "Spin" } }],
     });
     expect(await ask("2026-03-04T23:00:00.000Z", "2026-03-05T00:00:00.000Z")).toEqual({
       clashes: [],
@@ -687,6 +692,9 @@ describe("a class moved over another", () => {
       at(NOW),
     );
     expect(await activeOf(who)).toBe(2);
+    // As they are now, each names the other.
+    const now = await invoke("capacity.clashes", { object: KLASS, ids: [a, b] }, at(NOW));
+    expect(now.clashes.map((c) => c.on)).toEqual([a, b]);
   });
 });
 

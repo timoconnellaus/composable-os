@@ -318,7 +318,7 @@ export function Timetable({
           ? `Booked${forPerson ? ` for ${forPerson.name}` : ""}: ${name}, ${classTime(klass)}.`
           : result.result === "waiting"
             ? `${name}: ${result.message}`
-            : refusalMessage(result, klass.timeZone)),
+            : refusalMessage(result)),
     );
   }
 
@@ -339,7 +339,7 @@ export function Timetable({
     if (agreementsRefused(klass, outcome, "pay") || outcome.kind !== "done") return;
     const held = outcome.value;
     if (held.result === "refused") {
-      done(refusalMessage(held, klass.timeZone));
+      done(refusalMessage(held));
       return;
     }
     const page = await buy.checkout.mutateAsync({ id: held.orderId, returnUrl: payReturnUrl });
@@ -370,7 +370,7 @@ export function Timetable({
       pay: (klass) => void pay(klass),
       async cancel(klass, booking) {
         const asked = await cancel.mutateAsync({ bookingId: booking.id });
-        if (asked.result === "refused") done(refusalMessage(asked, klass.timeZone));
+        if (asked.result === "refused") done(refusalMessage(asked));
         else {
           setPreview({ classId: klass.id, state: asked.state, message: asked.message });
           setMessage(asked.message);
@@ -385,7 +385,7 @@ export function Timetable({
         setPreview(null);
         done(
           result.result === "refused"
-            ? refusalMessage(result, klass.timeZone)
+            ? refusalMessage(result)
             : `${klass.title ?? "Class"}: ${result.message}`,
         );
       },

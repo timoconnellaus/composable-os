@@ -192,6 +192,70 @@ export async function boundMoment(
 }
 
 /**
+ * One of a bound's numbers, or null when it cannot be worked out. `longest` picks the one that gives
+ * the longer window, of two (ADR 2130).
+ */
+async function windowNumber(
+  reader: PathReader,
+  value: WindowNumberDefinition | undefined,
+  longest: (a: number, b: number) => number,
+): Promise<number | null> {
+  if (value === undefined) return 0;
+  if (typeof value === "number") return value;
+  if (typeof value === "string") return asNumber(await reader.read(value));
+  // A field's value, else the extension's setting (ADR 0505).
+  const raw = value.field === undefined ? null : await reader.read(value.field);
+  if (raw === UNREADABLE) return null;
+  const own = asNumber(raw);
+  const usual = async () =>
+    value.setting === undefined ? null : asNumber(await reader.setting(value.setting));
+  if (value.held === undefined) return own ?? (await usual());
+  const held = await reader.held(value.held);
+  if (!held.length) {
+    const unheld =
+      own === null && value.unheld !== undefined
+        ? asNumber(await reader.setting(value.unheld))
+        : null;
+    return own ?? unheld ?? (await usual());
+  }
+  const numbers = own === null ? [] : [own];
+  for (const n of held) {
+    const theirs = n ?? own ?? (await usual());
+    if (theirs === null) return null;
+    numbers.push(theirs);
+  }
+  return numbers.reduce((a, b) => longest(a, b));
+}
+
+/** The days a window opens at, for whoever takes the place and for someone holding a plan. */
+export interface OpensDays {
+  /** Whether they hold something that covers it. */
+  holds: boolean;
+  /** Theirs. */
+  days: number | null;
+  /** What a holder gets that has no number of its own. */
+  holderDays: number | null;
+}
+
+/** How many days ahead a bound opens for the reader's Person, and for someone with a plan. */
+export async function opensDays(
+  reader: PathReader,
+  bound: WindowBoundDefinition | undefined,
+): Promise<OpensDays> {
+  const value = typeof bound === "object" ? bound.daysBefore : undefined;
+  const days = await windowNumber(reader, value, Math.max);
+  if (typeof value !== "object" || value.held === undefined) {
+    return { holds: false, days, holderDays: days };
+  }
+  const { held, unheld: _unheld, ...usual } = value;
+  return {
+    holds: (await reader.held(held)).length > 0,
+    days,
+    holderDays: await windowNumber(reader, usual, Math.max),
+  };
+}
+
+/**
  * A bound's days, minutes and zone, read once: the moment it gives for a record whose `at` is
  * `instant` (ms), or null when one of the values it is worked out from is empty. Free times judge
  * every start time against one window with it, reading nothing per time (ADR 0763). `end` is which
@@ -204,40 +268,10 @@ export async function boundFrom(
   end: "from" | "until" = "until",
 ): Promise<((instant: number) => number) | null> {
   const b = typeof bound === "string" ? { at: bound } : bound;
-  /** `longest` picks the number that gives the longer window, of two (ADR 2130). */
-  const part = async (
-    value: WindowNumberDefinition | undefined,
-    longest: (a: number, b: number) => number,
-  ): Promise<number | null> => {
-    if (value === undefined) return 0;
-    if (typeof value === "number") return value;
-    if (typeof value === "string") return asNumber(await reader.read(value));
-    // A field's value, else the extension's setting (ADR 0505).
-    const raw = value.field === undefined ? null : await reader.read(value.field);
-    if (raw === UNREADABLE) return null;
-    const own = asNumber(raw);
-    const usual = async () =>
-      value.setting === undefined ? null : asNumber(await reader.setting(value.setting));
-    if (value.held === undefined) return own ?? (await usual());
-    const held = await reader.held(value.held);
-    if (!held.length) {
-      const unheld =
-        own === null && value.unheld !== undefined
-          ? asNumber(await reader.setting(value.unheld))
-          : null;
-      return own ?? unheld ?? (await usual());
-    }
-    const numbers = own === null ? [] : [own];
-    for (const n of held) {
-      const theirs = n ?? own ?? (await usual());
-      if (theirs === null) return null;
-      numbers.push(theirs);
-    }
-    return numbers.reduce((a, b) => longest(a, b));
-  };
   // The end a window opens at is longer the further back it is; the end it closes at, the nearer.
-  const days = await part(b.daysBefore, end === "from" ? Math.max : Math.min);
-  const minutes = await part(b.minutesBefore, end === "from" ? Math.max : Math.min);
+  const longest = end === "from" ? Math.max : Math.min;
+  const days = await windowNumber(reader, b.daysBefore, longest);
+  const minutes = await windowNumber(reader, b.minutesBefore, longest);
   if (days === null || minutes === null) return null;
   const minuteOfDay = b.atMinute === undefined ? null : await dayTime(reader, b.atMinute);
   if (minuteOfDay === UNREADABLE) return null;

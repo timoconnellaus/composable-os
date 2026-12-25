@@ -2,10 +2,11 @@
 // what it pays for a number of its own (`allowance.holds.windows`): a plan that books 14 days
 // ahead where others book 7. A window that names one with `held` reads it here, from the live
 // holders that cover the record at its time, whether or not they have a use left: a member who
-// used this week's three visits still holds the plan.
+// used this week's three visits still holds the plan. A pass with nothing left on it is over.
 import type { ObjectDefinition } from "../fields/types.ts";
 import { pathReader, UNREADABLE } from "../records/windows.ts";
 import type { Reader } from "../visibility/index.ts";
+import { TOTAL_PERIOD } from "./periods.ts";
 import {
   type Candidate,
   cannotPay,
@@ -43,9 +44,26 @@ function asNumber(value: unknown): number | null {
 
 async function load(ctx: Reader, object: ObjectDefinition, person: string): Promise<Holding[]> {
   const out: Holding[] = [];
-  for (const candidate of await holdersOf(ctx, object, person)) {
-    // Only one that could be live now or later: an ended or trashed one gives nothing.
-    if (!candidate.terms.live || candidate.terms.trashed) continue;
+  // Only one that could be live now or later: an ended or trashed one gives nothing.
+  const live = (await holdersOf(ctx, object, person)).filter(
+    (c) => c.terms.live && !c.terms.trashed,
+  );
+  if (!live.length) return out;
+  // Nor does a pass with none of its uses left: it never pays for anything again.
+  const finished = await ctx.db
+    .selectFrom("core_allowance_period")
+    .select(["object_type", "record_id"])
+    .where("period", "=", TOTAL_PERIOD.key)
+    .where(
+      "record_id",
+      "in",
+      live.map((c) => c.id),
+    )
+    .whereRef("used", ">=", "uses")
+    .execute();
+  const spent = new Set(finished.map((r) => `${r.object_type}:${r.record_id}`));
+  for (const candidate of live) {
+    if (spent.has(`${candidate.object.name}:${candidate.id}`)) continue;
     const windows: Record<string, number | null> = {};
     const reader = pathReader(ctx, candidate.object, candidate.values);
     for (const [term, path] of Object.entries(candidate.def.windows ?? {})) {

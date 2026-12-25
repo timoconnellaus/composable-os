@@ -141,7 +141,7 @@ export function BookingsScreen({
     try {
       const answer = await cancel.mutateAsync({ bookingId: booking.id });
       if (answer.result === "refused") {
-        refuse(booking.id, refusalMessage(answer, booking.timeZone));
+        refuse(booking.id, refusalMessage(answer));
       } else {
         setAsked({
           kind: "cancel",
@@ -177,7 +177,7 @@ export function BookingsScreen({
         });
         if (result.result === "refused") {
           setAsked(null);
-          refuse(booking.id, refusalMessage(result, booking.timeZone));
+          refuse(booking.id, refusalMessage(result));
           return;
         }
         said = `${name}: ${result.message}`;

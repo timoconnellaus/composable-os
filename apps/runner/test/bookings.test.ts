@@ -1106,6 +1106,7 @@ describe("streams", () => {
       classes: 1,
       moved: { classes: 1, bookings: 1 },
       cancelled: { classes: 0, bookings: 0 },
+      clashes: [],
     });
     expect(await move({ ...input, confirm: 1 })).toMatchObject({ result: "changed" });
     const after = await get(CLASS, once);

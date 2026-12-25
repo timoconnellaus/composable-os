@@ -185,7 +185,7 @@ function PayForm({
       }
       const held = outcome.value;
       if (held.result === "refused") {
-        setMessage(refusalMessage(held, klass.timeZone));
+        setMessage(refusalMessage(held));
         return;
       }
       // Recorded with the order: nothing of it is kept here any more.

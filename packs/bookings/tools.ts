@@ -4,6 +4,19 @@
 // booking per person per class and the use a booking spends are all the host's (index.ts). A tool
 // asks, and reports what the host answered, in words a member can be shown.
 import { defineTool, type ExtensionContext, OpsCallError, z } from "@composable-os/sdk";
+import {
+  anywayInput,
+  anywayValues,
+  clashes,
+  clashesOf,
+  entriesOf,
+  limitRefusal,
+  notOpen,
+  passesRules,
+  planOffer,
+  rulesPassed,
+  usedUp,
+} from "./rules.ts";
 
 const CLASS = "bookings.class";
 const BOOKING = "bookings.booking";
@@ -74,6 +87,16 @@ const waitlist = z
   .nullable()
   .describe("The class's waitlist, as the host tells anyone; null when the host gave none");
 
+const forPerson = z
+  .string()
+  .min(1)
+  .max(64)
+  .optional()
+  .describe(
+    "A child of theirs to book for instead (a dependant the business linked to them; see family). " +
+      "The child's own membership or pass pays, never the parent's.",
+  );
+
 const classOutput = z.object({
   id: z.string(),
   title: z.string().nullable().describe("The class's name (its class type's, unless renamed)"),
@@ -93,6 +116,13 @@ const classOutput = z.object({
     .describe(
       "Until when a place booked now may be cancelled in time, giving the class back (ISO 8601, " +
         "as the host works it out); null when not known. Later a cancel is late.",
+    ),
+  opensAt: z
+    .string()
+    .nullable()
+    .describe(
+      "When booking opens for the person asking, by the class's rules and the plan or pass they " +
+        "hold (ISO 8601); in the past once it is open, null when not known.",
     ),
 });
 type ClassOut = z.infer<typeof classOutput>;
@@ -173,7 +203,11 @@ async function placesOf(
   };
 }
 
-async function describeClasses(ctx: Ctx, classes: RecordShape[]): Promise<ClassOut[]> {
+async function describeClasses(
+  ctx: Ctx,
+  classes: RecordShape[],
+  person?: string,
+): Promise<ClassOut[]> {
   // Coaches and rooms are public (their names); a class's other people are never read here.
   const staffMembers = await byIds(
     ctx,
@@ -196,6 +230,11 @@ async function describeClasses(ctx: Ctx, classes: RecordShape[]): Promise<ClassO
     classes.map((c) => text(c.values.classType)),
   );
   const streams = await streamsOf(ctx, "public.list", types);
+  const entries = await entriesOf(
+    ctx,
+    classes.map((c) => c.id),
+    { person },
+  );
   const out: ClassOut[] = [];
   for (const klass of classes) {
     const v = klass.values;
@@ -217,6 +256,7 @@ async function describeClasses(ctx: Ctx, classes: RecordShape[]): Promise<ClassO
         : null,
       notes: text(v.notes),
       ...(await placesOf(ctx, klass.id)),
+      opensAt: entries.get(klass.id)?.opensAt ?? null,
     });
   }
   return out;
@@ -242,9 +282,18 @@ const refusalReason = z
     "no_drop_in",
     "ask_desk",
     "try_later",
+    "used_up",
+    "overlap",
+    "in_row",
+    "most_in_day",
+    "most_at_once",
   ])
   .describe(
-    "no_drop_in: the class cannot be paid for online (no drop-in price). ask_desk: the address " +
+    "used_up: their plan's or pass's classes for that week, month or in all are used (see offer). " +
+      "overlap: they are in another class at the same time. in_row: straight before or after " +
+      "another, and two in a row is not allowed. most_in_day, most_at_once: they have as many " +
+      "classes booked as one person may, on that day or in all. " +
+      "no_drop_in: the class cannot be paid for online (no drop-in price). ask_desk: the address " +
       "given cannot be used. try_later: too many places are held for payment just now. " +
       "waitlist_closed: the class is full and it is too close to the start to wait for a place " +
       "(nobody is moved in from the waitlist then). " +
@@ -272,6 +321,7 @@ const refused = z.object({
     .array(z.object({ id: z.string(), name: z.string(), reasons: z.array(z.string()) }))
     .optional()
     .describe("For person_exists and possible_duplicates: who is already on file"),
+  offer: planOffer.optional(),
 });
 type Refused = z.infer<typeof refused>;
 
@@ -293,6 +343,36 @@ const refuse = <R extends string>(reason: R, message: string) => ({
   opensAt: null,
   closesAt: null,
 });
+
+/**
+ * A refused booking in words (stage 153): when booking opens for them, the limit it would pass or
+ * the plan they have used up, else what refusalOf says of any refusal. `forPersonId` is who the
+ * booking is for when it is not the caller's own; staff are always told of somebody else.
+ */
+async function bookingRefusal(
+  ctx: Ctx,
+  error: unknown,
+  classId: string,
+  forPersonId?: string,
+): Promise<Refused> {
+  const details = detailsOf(error);
+  const told = forPersonId || ctx.caller?.kind === "staff" ? "them" : "you";
+  const opensAt = text(details.opensAt);
+  const worded =
+    details.rule === "state_window_not_open" && opensAt
+      ? await notOpen(ctx, classId, opensAt, forPersonId)
+      : details.rule === "allowance" && details.reason === "no_uses_left"
+        ? await usedUp(ctx, classId, details, told)
+        : limitRefusal(details, told);
+  if (!worded) return refusalOf(error, "book");
+  return {
+    ...refuse(worded.reason, worded.message),
+    detail: details.rule === "allowance" ? text(details.reason) : null,
+    opensAt,
+    closesAt: text(details.closesAt),
+    ...(worded.offer ? { offer: worded.offer } : {}),
+  };
+}
 
 /** A host refusal as a member can be told it, or the error itself when it is not one. */
 function refusalOf(
@@ -413,14 +493,16 @@ export const timetable = defineTool({
     "room, notes for customers, how many places are left of how many, how many wait and until " +
     "when its waitlist moves people in, and until when a place booked now is cancelled in " +
     "time. Filter by class type or staff member. Only " +
-    "what the public may read: never who is booked. Booking rules (when booking opens, whether " +
-    "the business books it) are the host's: book answers with them. Read-only.",
+    "what the public may read: never who is booked. Each class says when booking opens for the " +
+    "person asking, or for the child they book for (forPersonId). The other booking rules are the " +
+    "host's: book answers with them. Read-only.",
   input: z.object({
     from: z.string().datetime().optional().describe("From this time (ISO 8601). Default: now"),
     to: z.string().datetime().optional().describe("Until this time. Default: 7 days after from"),
     classType: z.string().min(1).max(64).optional(),
     staffMember: z.string().min(1).max(64).optional(),
     limit: z.number().int().min(1).max(100).default(50),
+    forPersonId: forPerson,
   }),
   output: z.object({ classes: z.array(classOutput) }),
   risk: "read",
@@ -441,7 +523,7 @@ export const timetable = defineTool({
       sort: { field: "startsAt", direction: "asc" },
       limit: input.limit,
     });
-    return { classes: await describeClasses(ctx, page.items) };
+    return { classes: await describeClasses(ctx, page.items, input.forPersonId) };
   },
 });
 
@@ -475,16 +557,6 @@ interface FamilyShape {
 
 /** The member and the children staff linked to them, as the host says (ADR 0540). */
 const familyOf = (ctx: Ctx) => ctx.ops.call<FamilyShape>("me.family", {});
-
-const forPerson = z
-  .string()
-  .min(1)
-  .max(64)
-  .optional()
-  .describe(
-    "A child of theirs to book for instead (a dependant the business linked to them; see family). " +
-      "The child's own membership or pass pays, never the parent's.",
-  );
 
 export const family = defineTool({
   description:
@@ -723,10 +795,10 @@ export const book = defineTool({
           const taken = await takeFreePlace(ctx, input.classId, whose);
           if (taken) return taken;
         } catch (inner) {
-          return refusalOf(inner, "book");
+          return bookingRefusal(ctx, inner, input.classId, input.forPersonId);
         }
       }
-      return refusalOf(error, "book");
+      return bookingRefusal(ctx, error, input.classId, input.forPersonId);
     }
   },
 });
@@ -824,7 +896,7 @@ export const buy = defineTool({
         }
         if (details.field === "email") return refuse("ask_desk", error.message);
       }
-      return refusalOf(error, "book");
+      return bookingRefusal(ctx, error, input.classId, input.forPersonId);
     }
   },
 });
@@ -1195,7 +1267,10 @@ export const bookFor = defineTool({
     "are made in one batch, so a refused booking leaves nobody behind; the platform's duplicate " +
     "check runs first, and a match is answered (person_exists or possible_duplicates, with who) " +
     "rather than made twice: book them, or pass confirmNew when you checked it is someone else. " +
-    "Staff are not bound by the booking windows or by 'booked by staff only'; a class that was " +
+    "Staff are not bound by the booking windows, the limits on how much one person books or " +
+    "'booked by staff only': when someone on file would pass a window or a limit the answer is " +
+    "confirm with each rule in words and nothing is booked; call again with anyway (and a reason " +
+    "when they gave one) to book them. A class that was " +
     "cancelled or is over, the places, one booking per person per class and the use it spends " +
     "still hold. With `paidAtDesk` it spends no use (they paid at the desk). With `waitlist`, " +
     "a person on file is put on a full class's waitlist instead of being refused (it spends " +
@@ -1222,11 +1297,13 @@ export const bookFor = defineTool({
       .default(false)
       .describe("A person on file, a full class: put them on its waitlist instead"),
     note: z.string().max(2000).optional(),
+    anyway: anywayInput,
   }),
   output: z.union([
     booked.extend({ personId: z.string() }),
     waiting.extend({ personId: z.string() }),
     refused,
+    passesRules,
   ]),
   risk: "write",
   // The front desk (ADR 0600): any staff member holds it as any tool; a coach is granted it.
@@ -1256,10 +1333,12 @@ export const bookFor = defineTool({
     };
     try {
       if (input.personId) {
+        const rules = await rulesPassed(ctx, input.classId, input.personId);
+        if (rules.length && !input.anyway) return { result: "confirm" as const, rules };
         const made = await bookOrWait(
           ctx,
           "record.create",
-          { ...values, person: input.personId },
+          { ...values, person: input.personId, ...anywayValues(rules, input.anyway) },
           input.waitlist,
         );
         return { ...(await answerOf(ctx, input.classId, made)), personId: input.personId };
@@ -1289,7 +1368,7 @@ export const bookFor = defineTool({
         holderId: text(booking.values.holder),
       };
     } catch (error) {
-      return refusalOf(error, "book");
+      return bookingRefusal(ctx, error, input.classId, input.personId);
     }
   },
 });
@@ -1867,6 +1946,29 @@ async function changeWeekly(
   return { result: "changed" as const, moved, cancelled, added };
 }
 
+/** Who a changed weekly class puts in two classes at once, from a date: its next 200 classes. */
+async function clashesAfter(ctx: Ctx, series: readonly string[], from: string) {
+  if (!series.length) return [];
+  // A day either side of the date covers any zone; a class that was not moved clashes no more now.
+  const since = new Date(Math.max(Date.now(), Date.parse(`${from}T00:00:00Z`) - DAY)).toISOString();
+  const { items } = await ctx.ops.call<ListShape>("record.list", {
+    object: CLASS,
+    filter: {
+      and: [
+        { field: "series", op: "in", value: [...series] },
+        { field: "state", op: "eq", value: "scheduled" },
+        { field: "startsAt", op: "gte", value: since },
+      ],
+    },
+    sort: { field: "startsAt", direction: "asc" },
+    limit: 200,
+  });
+  return clashesOf(
+    ctx,
+    items.map((item) => item.id),
+  );
+}
+
 const touched = z.object({
   classes: z.number().describe("Classes with someone booked or waiting"),
   bookings: z.number().describe("Their bookings, waiting ones too"),
@@ -1928,6 +2030,7 @@ export const classTimes = defineTool({
       classes: z.number().describe("The number to confirm with"),
       moved: touched,
       cancelled: touched,
+      clashes: clashes.optional(),
     }),
     z.object({
       result: z.literal("changed"),
@@ -1936,6 +2039,7 @@ export const classTimes = defineTool({
       added: z.array(z.string()).describe("The weekly classes made"),
       moved: touched,
       cancelled: touched,
+      clashes,
     }),
   ]),
   // Its confirm moves and cancels booked classes: a destructive write, and a person's act
@@ -2099,6 +2203,11 @@ export const classTimes = defineTool({
       added,
       moved,
       cancelled,
+      clashes: await clashesAfter(
+        ctx,
+        [...steps.filter((step) => !step.ends).map((step) => step.id), ...done.added],
+        input.from,
+      ),
     };
   },
 });
@@ -2313,12 +2422,14 @@ export const classMove = defineTool({
       classes: z.number().describe("The number to confirm with"),
       moved: touched,
       cancelled: touched,
+      clashes: clashes.optional(),
     }),
     z.object({
       result: z.literal("changed"),
       added: z.array(z.string()).describe("A weekly class made for this weekday alone"),
       moved: touched,
       cancelled: touched,
+      clashes,
     }),
   ]),
   risk: "destructive",
@@ -2364,18 +2475,24 @@ export const classMove = defineTool({
         })
       ).items.length;
       const moved = told ? { classes: 1, bookings: told } : none;
+      const times = {
+        startsAt: new Date(starts).toISOString(),
+        endsAt: new Date(starts + input.length * MINUTE).toISOString(),
+      };
+      // Who the new time puts in two classes at once: both bookings stay, and staff are told
+      // before and after (stage 153).
+      const twice = told ? await clashesOf(ctx, [input.classId], times) : [];
       if (told && input.confirm !== 1) {
-        return { result: "confirm" as const, classes: 1, moved, cancelled: none };
+        return {
+          result: "confirm" as const,
+          classes: 1,
+          moved,
+          cancelled: none,
+          clashes: twice,
+        };
       }
-      await ctx.ops.call("record.update", {
-        object: CLASS,
-        id: input.classId,
-        values: {
-          startsAt: new Date(starts).toISOString(),
-          endsAt: new Date(starts + input.length * MINUTE).toISOString(),
-        },
-      });
-      return { result: "changed" as const, added: [], moved, cancelled: none };
+      await ctx.ops.call("record.update", { object: CLASS, id: input.classId, values: times });
+      return { result: "changed" as const, added: [], moved, cancelled: none, clashes: twice };
     }
     const seriesId = text(v.series);
     if (!seriesId) return fail("invalid_input", "not_weekly", "This class is not a weekly class.");
@@ -2437,6 +2554,7 @@ export const classMove = defineTool({
       added: done.added,
       moved: done.moved,
       cancelled: done.cancelled,
+      clashes: await clashesAfter(ctx, [seriesId, ...done.added], from),
     };
   },
 });
@@ -2860,11 +2978,13 @@ export const move = defineTool({
     "(places held for its waitlist included: raise its places first), was cancelled or is over, " +
     "they are already booked on it, or the use cannot be spent in that class's week or period. " +
     "Only a booked booking, before its class starts. A booking paid at the desk moves paid at " +
-    "the desk. Audited.",
+    "the desk. When it passes a booking window or a limit on how much one person books, the " +
+    "answer is confirm with each rule in words and nothing moves: call again with anyway. Audited.",
   input: z.object({
     bookingId: z.string().min(1).max(64),
     toClassId: z.string().min(1).max(64),
     note: z.string().max(2000).optional(),
+    anyway: anywayInput,
   }),
   output: z.union([
     z.object({
@@ -2876,6 +2996,7 @@ export const move = defineTool({
     }),
     refused,
     refused.extend({ reason: moveRefusal }),
+    passesRules,
   ]),
   risk: "write",
   // The front desk (ADR 0600): any staff member holds it as any tool; a coach is granted it.
@@ -2899,15 +3020,19 @@ export const move = defineTool({
       return no("same_class", "It is already booked on that class.");
     }
     const staff = ctx.caller?.kind === "staff" ? ctx.caller : null;
+    const person = text(old.values.person);
     try {
+      const rules = person ? await rulesPassed(ctx, input.toClassId, person, old.id) : [];
+      if (rules.length && !input.anyway) return { result: "confirm" as const, rules };
       // The host moves the old booking in this create's batch (the allowance's `movedFrom`): its
       // place given back, the use spent again here from the same holder; or nothing at all.
       const made = await ctx.ops.call<RecordShape>("record.create", {
         object: BOOKING,
         values: {
           class: input.toClassId,
-          person: text(old.values.person),
+          person,
           movedFrom: old.id,
+          ...anywayValues(rules, input.anyway),
           ...(staff?.userId ? { bookedBy: staff.userId } : {}),
           ...(input.note ? { note: input.note } : {}),
         },
@@ -2932,7 +3057,7 @@ export const move = defineTool({
           "Its class has started: it can no longer be moved. A person can give its use back (returnUse).",
         );
       }
-      return refusalOf(error, "book");
+      return bookingRefusal(ctx, error, input.toClassId, person ?? undefined);
     }
   },
 });

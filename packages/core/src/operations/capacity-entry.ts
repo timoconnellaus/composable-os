@@ -50,6 +50,16 @@ export const capacityEntry = defineOperation({
         id: z.string(),
         opensAt: z.string().nullable(),
         closesAt: z.string().nullable(),
+        opens: z.object({
+          holds: z.boolean().describe("Whether a plan or pass they hold covers it"),
+          days: z.number().nullable().describe("Days ahead it opens for them"),
+          holderDays: z
+            .number()
+            .nullable()
+            .describe(
+              "Days ahead it opens for someone whose plan or pass has no number of its own",
+            ),
+        }),
         limits: z.array(limitPassedSchema),
       }),
     ),
@@ -72,25 +82,39 @@ export const capacityEntry = defineOperation({
 export const capacityClashes = defineOperation({
   name: "capacity.clashes",
   description:
-    "Who holds a place on a record (a class) and has another at a time: for telling staff who a " +
-    "change of its time puts in two places at once. Changes nothing, at most 100 people.",
-  input: z.object({
-    object: z.string().min(1).max(80),
-    id: z.string().min(1).max(64),
-    startsAt: z.string().datetime({ offset: true }),
-    endsAt: z.string().datetime({ offset: true }),
-  }),
+    "Who holds a place on some records (classes) and has another at the same time: for telling " +
+    "staff who a change of time puts in two places at once. Give startsAt and endsAt to ask about " +
+    "one record's new time before it is changed; without them, as each is now. Changes nothing, " +
+    "at most 100 people.",
+  input: z
+    .object({
+      object: z.string().min(1).max(80),
+      ids: z.array(z.string().min(1).max(64)).min(1).max(200),
+      startsAt: z.string().datetime({ offset: true }).optional(),
+      endsAt: z.string().datetime({ offset: true }).optional(),
+    })
+    .refine((v) => (v.startsAt === undefined) === (v.endsAt === undefined), {
+      message: "Give startsAt and endsAt together",
+    })
+    .refine((v) => v.startsAt === undefined || v.ids.length === 1, {
+      message: "Give one id with a new time",
+    }),
   output: z.object({
     clashes: z.array(
-      z.object({ person: z.object({ id: z.string(), name: z.string() }), other: heldRecord }),
+      z.object({
+        on: z.string().describe("The record they hold a place on"),
+        person: z.object({ id: z.string(), name: z.string() }),
+        other: heldRecord,
+      }),
     ),
   }),
   permission: "records:read",
   risk: "read",
   mcp: { idempotent: true },
   async handler(input, ctx) {
-    const { object, id, startsAt, endsAt } = input;
-    return { clashes: await readClashes(ctx, object, id, startsAt, endsAt) };
+    const { object, ids, startsAt, endsAt } = input;
+    const times = startsAt && endsAt ? { startsAt, endsAt } : undefined;
+    return { clashes: await readClashes(ctx, object, ids, times) };
   },
 });
 

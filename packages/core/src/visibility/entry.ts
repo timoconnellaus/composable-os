@@ -17,7 +17,13 @@ import {
   limitTarget,
   type TimeClash,
 } from "../records/limits.ts";
-import { boundMoment, pathReader, readCache } from "../records/windows.ts";
+import {
+  boundMoment,
+  type OpensDays,
+  opensDays,
+  pathReader,
+  readCache,
+} from "../records/windows.ts";
 import { loadGeneralSettings } from "../settings.ts";
 import { instantSeconds } from "../time/local.ts";
 import { unknownObject } from "./customer.ts";
@@ -30,6 +36,8 @@ export interface EntryView {
   opensAt: string | null;
   /** When they no longer may. */
   closesAt: string | null;
+  /** The days ahead it opens for them, and for someone holding a plan (ADR 2130). */
+  opens: OpensDays;
   limits: LimitPassed[];
 }
 
@@ -137,7 +145,8 @@ export async function readEntries(
         at = limitTarget(starts, ends, typeof own === "string" && own ? own : zone);
       }
     }
-    judged.push({ id, opens, closes, at, reader });
+    const days = await opensDays(reader, window?.from);
+    judged.push({ id, opens, closes, days, at, reader });
   }
   const first = judged[0];
   const limits = first
@@ -149,24 +158,29 @@ export async function readEntries(
         judged.flatMap((j) => (j.at ? [j.at] : [])),
       )
     : null;
-  return judged.map(({ id, opens, closes, at }) => ({
+  return judged.map(({ id, opens, closes, days, at }) => ({
     id,
     opensAt: iso(opens),
     closesAt: iso(closes),
+    opens: days,
     limits: at && limits ? limits.passed(at, id, options.leaving) : [],
   }));
 }
 
-/** Who on a record has another at the time it is moved to (staff only, by the operation). */
+/**
+ * Who on the records has another at the same time (staff only, by the operation): where one is
+ * being moved to when `times` says so, else where each is now.
+ */
 export async function readClashes(
   ctx: Reader,
   object: string,
-  id: string,
-  startsAt: string,
-  endsAt: string,
+  ids: readonly string[],
+  times?: { startsAt: string; endsAt: string },
 ): Promise<TimeClash[]> {
-  const starts = instantSeconds(startsAt);
-  const ends = instantSeconds(endsAt);
+  const claimant = claimantOf(object);
+  if (!times) return clashesOn(ctx, claimant, ids);
+  const starts = instantSeconds(times.startsAt);
+  const ends = instantSeconds(times.endsAt);
   if (starts === null || ends === null) return [];
-  return clashesOn(ctx, claimantOf(object), id, starts, ends);
+  return clashesOn(ctx, claimant, ids, { starts, ends });
 }

@@ -432,6 +432,8 @@ export async function limitsReader(
 
 /** Someone on a record who has another at the time it is, or is being moved to. */
 export interface TimeClash {
+  /** The record they are on (the class moved). */
+  on: string;
   person: { id: string; name: string };
   other: HeldRecord;
 }
@@ -440,22 +442,25 @@ export interface TimeClash {
 const CLASHES_MAX = 100;
 
 /**
- * Who holds a place on the record `on` (a class) and has another at `starts`..`ends`: for telling
- * staff who a move puts in two places at once. Both are kept: this only reads.
+ * Who holds a place on one of the records `on` (classes) and has another at the same time: at
+ * `times` when a move is only being asked about, else at the time each is now. For telling staff
+ * who a move puts in two places at once; both are kept, this only reads.
  */
 export async function clashesOn(
   ctx: Pick<HandlerContext, "db">,
   object: ObjectDefinition,
-  on: string,
-  starts: number,
-  ends: number,
+  on: readonly string[],
+  times?: { starts: number; ends: number },
 ): Promise<TimeClash[]> {
   const def = object.limits;
   const t = def ? tablesOf(object, def) : null;
-  if (!def || !t || t.on === "NULL") return [];
+  if (!def || !t || t.on === "NULL" || !on.length) return [];
+  // The same tables again as `m` and `n`: the Person's place on the record asked about.
+  const mine = (sql: string) => sql.replace(/\bb\./g, "m.").replace(/\bt\./g, "n.");
+  const from = mine(t.from.replace(" b JOIN ", " m JOIN ").replace(" t ON ", " n ON "));
   const inStates = `IN (${def.states.map(() => "?").join(", ")})`;
-  const mine = t.person.replace(/^b\./, "m.");
   const { rows } = await ctx.db.executeQuery<{
+    on_id: string;
     person_id: string;
     name: string;
     id: string;
@@ -464,17 +469,19 @@ export async function clashesOn(
     ends: number | string;
   }>(
     CompiledQuery.raw(
-      `SELECT p.id AS person_id, p.display_name AS name, b.id AS id, ${t.title} AS title, ${t.starts} AS starts, ${t.ends} AS ends ` +
-        `FROM ${t.from} JOIN core_person p ON p.id = ${t.person} AND p.deleted_at IS NULL ` +
-        `WHERE b.deleted_at IS NULL AND ${t.state} ${inStates} AND ${t.on} <> ? ` +
-        `AND ${t.starts} < ? AND ${t.ends} > ? ` +
-        `AND ${t.person} IN (SELECT ${mine} FROM ${objectTableOf(object.name)} m WHERE ${t.on.replace(/^b\./, "m.")} = ? ` +
-        `AND m.deleted_at IS NULL AND ${t.state.replace(/^b\./, "m.")} ${inStates}) ` +
-        `ORDER BY p.display_name, p.id, ${t.starts} LIMIT ${CLASHES_MAX}`,
-      [...def.states, on, ends, starts, on, ...def.states],
+      `SELECT ${mine(t.on)} AS on_id, p.id AS person_id, p.display_name AS name, b.id AS id, ${t.title} AS title, ` +
+        `${t.starts} AS starts, ${t.ends} AS ends FROM ${from} ` +
+        `JOIN core_person p ON p.id = ${mine(t.person)} AND p.deleted_at IS NULL ` +
+        `JOIN (${t.from}) ON ${t.person} = p.id AND ${t.on} <> ${mine(t.on)} ` +
+        `AND ${t.starts} < ${times ? "?" : mine(t.ends)} AND ${t.ends} > ${times ? "?" : mine(t.starts)} ` +
+        `WHERE ${mine(t.on)} IN (${on.map(() => "?").join(", ")}) AND m.deleted_at IS NULL ` +
+        `AND ${mine(t.state)} ${inStates} AND b.deleted_at IS NULL AND ${t.state} ${inStates} ` +
+        `ORDER BY ${mine(t.starts)}, p.display_name, p.id, ${t.starts} LIMIT ${CLASHES_MAX}`,
+      [...(times ? [times.ends, times.starts] : []), ...on, ...def.states, ...def.states],
     ),
   );
   return rows.map((r) => ({
+    on: r.on_id,
     person: { id: r.person_id, name: r.name },
     other: {
       id: r.id,

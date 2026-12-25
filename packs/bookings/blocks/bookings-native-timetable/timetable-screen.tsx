@@ -347,9 +347,7 @@ export function TimetableScreen({
     const result = outcome.value;
     if (result.result === "refused") {
       await refused(
-        agreed && result.reason === "full"
-          ? t("gym.app.agree.nowFull")
-          : refusalMessage(result, klass.timeZone),
+        agreed && result.reason === "full" ? t("gym.app.agree.nowFull") : refusalMessage(result),
       );
       return;
     }
@@ -374,7 +372,7 @@ export function TimetableScreen({
     setProblem(null);
     try {
       const answer = await cancel.mutateAsync({ bookingId });
-      if (answer.result === "refused") refuse(klass.id, refusalMessage(answer, klass.timeZone));
+      if (answer.result === "refused") refuse(klass.id, refusalMessage(answer));
       else {
         setAsked({
           kind: "cancel",
@@ -411,7 +409,7 @@ export function TimetableScreen({
         });
         if (result.result === "refused") {
           setAsked(null);
-          refuse(klass.id, refusalMessage(result, klass.timeZone));
+          refuse(klass.id, refusalMessage(result));
           return;
         }
         said = `${name}: ${result.message}`;
