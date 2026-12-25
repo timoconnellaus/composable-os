@@ -89,6 +89,7 @@ import { noteOperations } from "./note.ts";
 import { noteKindOperations } from "./note-kind.ts";
 import { notificationOperations } from "./notification.ts";
 import { notificationDeliveryOperations } from "./notification-delivery.ts";
+import { openingHoursOperations } from "./opening-hours.ts";
 import { orderOperations } from "./order.ts";
 import { organisationOperations } from "./organisation.ts";
 import { outsideOperations } from "./outside.ts";
@@ -190,6 +191,7 @@ export const coreOperations = [
   ...contentOperations,
   ...ackOperations,
   ...locationOperations,
+  ...openingHoursOperations,
   ...mediaOperations,
   ...mediaVideoOperations,
   ...recordImportOperations,

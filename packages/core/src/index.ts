@@ -279,6 +279,7 @@ export * from "./notifications/purge.ts";
 export * from "./notifications/routes.ts";
 export * from "./notifications/send.ts";
 export * from "./notifications/types.ts";
+export { HOLIDAY_REGIONS, holidaysOf } from "./opening/holidays.ts";
 export * from "./operation.ts";
 export * from "./operations/a2ui.ts";
 export { runAckDue } from "./operations/ack.ts";

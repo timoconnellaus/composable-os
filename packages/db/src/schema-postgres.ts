@@ -29,6 +29,7 @@ import type {
   CustomerEmailChangeEnd,
   CustomerLinkState,
   CustomerStatus,
+  DayAs,
   EraseRequestStatus,
   ExtensionSchemaStatus,
   ExtensionSource,
@@ -2543,6 +2544,38 @@ export interface CoreLocationTable {
   main: ColumnType<boolean, boolean | undefined, boolean>;
   created_at: ColumnType<Instant, Instant | Date, Instant | Date>;
   created_by: ColumnType<string | null, string | null | undefined, string | null>;
+  updated_at: ColumnType<Instant, Instant | Date, Instant | Date>;
+  updated_by: ColumnType<string | null, string | null | undefined, string | null>;
+}
+
+export interface CoreLocationHoursTable {
+  location_id: string;
+  open: ColumnType<JsonValue | null, JsonInput | null | undefined, JsonInput | null>;
+  staffed: ColumnType<JsonValue | null, JsonInput | null | undefined, JsonInput | null>;
+  region: ColumnType<string | null, string | null | undefined, string | null>;
+  updated_at: ColumnType<Instant, Instant | Date, Instant | Date>;
+  updated_by: ColumnType<string | null, string | null | undefined, string | null>;
+}
+
+export interface CoreSpecialDayTable {
+  id: string;
+  location_id: string;
+  day: CalendarDate;
+  name: string;
+  open_as: DayAs;
+  open_hours: ColumnType<JsonValue | null, JsonInput | null | undefined, JsonInput | null>;
+  staffed_as: DayAs;
+  staffed_hours: ColumnType<JsonValue | null, JsonInput | null | undefined, JsonInput | null>;
+  things: ColumnType<JsonValue, JsonInput | undefined, JsonInput>;
+  closures: ColumnType<JsonValue, JsonInput | undefined, JsonInput>;
+  updated_at: ColumnType<Instant, Instant | Date, Instant | Date>;
+  updated_by: ColumnType<string | null, string | null | undefined, string | null>;
+}
+
+export interface CoreOwnHoursTable {
+  object_type: string;
+  record_id: string;
+  hours: ColumnType<JsonValue, JsonInput, JsonInput>;
   updated_at: ColumnType<Instant, Instant | Date, Instant | Date>;
   updated_by: ColumnType<string | null, string | null | undefined, string | null>;
 }
@@ -5082,6 +5115,9 @@ export interface PostgresCoreDatabase {
   core_leave_type: CoreLeaveTypeTable;
   core_load_guard: CoreLoadGuardTable;
   core_location: CoreLocationTable;
+  core_location_hours: CoreLocationHoursTable;
+  core_own_hours: CoreOwnHoursTable;
+  core_special_day: CoreSpecialDayTable;
   core_media: CoreMediaTable;
   core_media_caption: CoreMediaCaptionTable;
   core_memory: CoreMemoryTable;
