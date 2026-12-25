@@ -12,7 +12,7 @@ Each tool is called as `x.ticketing.<tool>`. Its description is the one a model 
 
 ### eventsOnSale
 
-The events on sale now, soonest first, each with its ticket types (name, price and its currency, sale window, most per order, deposit) and whether places are left. Prices and deposits are in the major unit of `currency` (45.5 is 45.50). For an event page or a list of events. Only what the public may read: an event that is not on sale is not here. Read-only.
+The events on sale now, soonest first, each with its ticket types (name, price and its currency, sale window, most per order, deposit) and whether places are left. Prices and deposits are in the major unit of `currency` (45.5 is 45.50). For an event page or a list of events. Each ticket type says who it is for (`who`) and the offer on it, whose amounts are in the minor unit. Only what the public may read: an event that is not on sale is not here. Read-only.
 
 |  |  |
 | --- | --- |
@@ -56,6 +56,19 @@ The events on sale now, soonest first, each with its ticket types (name, price a
 | `events[].ticketTypes[].availability` | object | yes |   |   |
 | `events[].ticketTypes[].availability.status` | `"available"`, `"low"`, `"sold_out"` | yes |   |   |
 | `events[].ticketTypes[].availability.available` | number or null |   |   | Places left, when the type says so |
+| `events[].ticketTypes[].who` | object | yes |   |   |
+| `events[].ticketTypes[].who.words` | string or null | yes |   | Who it is for: "new people", "people with proof (Senior)"; null: anyone |
+| `events[].ticketTypes[].who.fits` | boolean | yes |   | Whether it is for the person asked about; a visitor signs in first |
+| `events[].ticketTypes[].who.needs` | `"sign_in"`, `"proof"`, `"proof_waiting"`, `"postcode"` or null | yes |   | When it does not fit, what would open it: sign_in, proof (send it), proof_waiting (being checked), postcode; null: it is for other people |
+| `events[].ticketTypes[].who.proofs` | array of object | yes |   | The kinds of proof it takes |
+| `events[].ticketTypes[].who.proofs[].id` | string | yes |   |   |
+| `events[].ticketTypes[].who.proofs[].name` | string | yes |   |   |
+| `events[].ticketTypes[].offer` | object or null | yes |   | The offer that applies by itself, if there is one. What is charged is the quote's |
+| `events[].ticketTypes[].offer.title` | string | yes |   |   |
+| `events[].ticketTypes[].offer.usual` | number | yes |   | Without it, in the minor unit |
+| `events[].ticketTypes[].offer.amount` | number | yes |   | With it, in the minor unit |
+| `events[].ticketTypes[].offer.payments` | number or null | yes |   | Of a plan's first payments, then `usual`; null: every one, while it is theirs |
+| `events[].ticketTypes[].offer.gift` | string or null | yes |   | What is given free with it |
 
 ### orderStart
 
@@ -76,6 +89,7 @@ Start an order for tickets: one or more ticket types and how many of each, paid 
 | `pay` | `"full"`, `"deposit"` |   | default `"full"` |   |
 | `email` | string |   | max length 320 | A guest's email address. A signed-in customer passes none. |
 | `agreements` | array of map of any |   | at most 20 | A guest only: their acceptances of what is due, passed on to the host as they are (each { versionId, typedName, signature?, answers? }); the host checks and records them. A signed-in customer agrees first. |
+| `code` | string |   | min length 1, max length 64 | A promo code, as the buyer typed it |
 
 #### Output
 
@@ -309,6 +323,8 @@ The operations its code may call through `ctx.ops`, as its manifest asks for the
 - [`query.sql`](/reference/operations/query/#querysql)
 - [`public.list`](/reference/operations/public/#publiclist)
 - [`capacity.get`](/reference/operations/capacity/#capacityget)
+- [`person.whoFits`](/reference/operations/person/#personwhofits)
+- [`discount.onSale`](/reference/operations/discount/#discountonsale)
 - [`extensionSettings.list`](/reference/operations/extensionsettings/#extensionsettingslist)
 - [`order.settings.get`](/reference/operations/order/#ordersettingsget)
 

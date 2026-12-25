@@ -42,19 +42,19 @@ Native. The membership plans in the gym's app (stage 151): the plans on sale und
 
 Web. Buying a pass on a gym's site (stage 32b): the pass types on sale (class packs, drop-ins, an intro offer) with the host's price, what each gives and how long it is valid, and a button that starts the order and opens the payment provider's page. [The block](/reference/blocks/memberships-passes/).
 
-<img class="cos-screen" src="/screens/memberships-passes.png" alt="memberships-passes, drawn with dummy data" width="720" height="610" loading="lazy" decoding="async" />
+<img class="cos-screen" src="/screens/memberships-passes.png" alt="memberships-passes, drawn with dummy data" width="720" height="742" loading="lazy" decoding="async" />
 
 ### memberships-plan-editor
 
 Web. Plans and passes (stage 151): every membership plan with its price and how many hold it, and the passes under them. [The block](/reference/blocks/memberships-plan-editor/).
 
-<img class="cos-screen" src="/screens/memberships-plan-editor.png" alt="memberships-plan-editor, drawn with dummy data" width="1280" height="1154" loading="lazy" decoding="async" />
+<img class="cos-screen" src="/screens/memberships-plan-editor.png" alt="memberships-plan-editor, drawn with dummy data" width="1280" height="1242" loading="lazy" decoding="async" />
 
 ### memberships-plans
 
 Web. Joining a gym on its site (stage 32b, plan prices stage 151): the membership plans on sale, each with its lowest price as the business shows it, and a plan's own page: what it gives, its prices as choices with their contract, what is paid today and after, and Join. [The block](/reference/blocks/memberships-plans/).
 
-<img class="cos-screen" src="/screens/memberships-plans.png" alt="memberships-plans, drawn with dummy data" width="720" height="708" loading="lazy" decoding="async" />
+<img class="cos-screen" src="/screens/memberships-plans.png" alt="memberships-plans, drawn with dummy data" width="720" height="853" loading="lazy" decoding="async" />
 
 ### memberships-queue
 

@@ -10,7 +10,9 @@ Routine mail is email about this pack's records that the host sends without a pe
 
 ## Routine message kinds
 
-This pack sends no routine mail.
+| Kind | Label | About | When and to whom | Values it fills |
+| --- | --- | --- | --- | --- |
+| `passEnding` | What comes after an intro | `pass` | Three days before a pass ends, when its pass type says which plan to suggest. Once, and never to someone who has a membership or another pass that goes on longer. | `pass`, `plan`, `day`, `link` |
 
 ## Journey signals
 

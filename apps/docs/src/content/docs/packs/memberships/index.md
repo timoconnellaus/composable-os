@@ -47,6 +47,11 @@ Bookings'. It needs no Programs.
 
 - **Ages**: a plan or a pass type may be for some ages (6 to 12, 18 and over). It goes by the age of
   the person who will hold it, never of who pays.
+- **[Who can have it](/capabilities/who-can-have-it/)**: a plan, one of its prices or a pass type may be for some
+  people only: new people, coming back, locals, people with proof, families, people on a plan. A price
+  for students also says what they pay once it stops being theirs.
+- **Plan to suggest**: a pass type may name a plan. Three days before the pass ends its holder is emailed
+  that plan, once, unless they have a membership or a longer pass, or it is not for them.
 
 ## How the pieces fit
 
@@ -79,13 +84,15 @@ too. Where they sit is the client's preset's (the gym's Members), each place a f
 ## Main flows
 
 1. **Make a plan.** The plan editor (Plans and passes) holds the name, what it includes, the prices,
-   the payment day and the ages it is for, with a phone beside them showing what members will see. Save
+   the payment day, the ages it is for and who can have it, with a phone beside them showing what members will see. Save
    it as a draft or put it on sale. It needs `memberships:plans`; an assistant's save waits for a
    person to approve it.
 2. **Sell a plan or a pass.** The plan page shows each price, how often it is paid, the contract, what
    is paid today and what follows. A member buys on the web (`plans`, `passTypes`, `buy`); a verified
    payment grants the membership or the pass. Where one has ages, a parent sees the plans that fit
-   each child, and someone told a plan is not for them sees the ones that are.
+   each child, and someone told a plan is not for them sees the ones that are. An [offer](/packs/offers/) shows the usual price crossed out, the
+   lower one and what follows it; a code is typed beside the total. A price that needs a card or a
+   postcode asks for it there.
 3. **Spend it.** Booking a class, or staff booking a one-to-one session for a client, spends a
    use from the holder whose use would lapse first; a cancel in time gives it back.
 4. **See what is left.** A member reads their own and a linked child's (`mine`); staff read a
@@ -116,7 +123,8 @@ whether they pay for classes, one-to-one sessions or both, and which services, a
 appointments spend them. Stage 151 adds plan prices, the plan editor and
 the phone app's plans screen, which sends the member to the website to join. Not in the code: showing members
 what a pass pays for in sessions (stage 49's step 6), the memberships import, joining fees, notice to
-leave, and prices for some people or locations. The prices have run on the pretend payment provider
+leave, and prices for some locations. Stage 170 adds who can have a plan, a price or a pass, offers on
+them, and the email before an intro ends. The prices have run on the pretend payment provider
 only, never on a real Stripe account.
 
 

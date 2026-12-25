@@ -1073,6 +1073,111 @@ No fields.
 | `sections[].native.export` | string | yes |   |   |
 | `paysSubscription` | boolean | yes |   | Whether you pay a subscription that has not ended |
 
+## me.postcode.get
+
+The postcode the business has for you, or for someone you act for, as a signed-in customer. Null when none is held. Read-only.
+
+|  |  |
+| --- | --- |
+| Permission | `records:read` |
+| Risk | `read` |
+| Audiences | `customer` |
+| Actors | `human` |
+| Also | host-internal (`hostInternal`); not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `personId` | string |   | min length 1, max length 64 | Someone you act for (per_…); leave out for yourself |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `postcode` | string or null | yes |   |   |
+
+## me.postcode.set
+
+Give the postcode you live in, or that of someone you act for, as a signed-in customer, for prices that are for locals. Given once: the business changes it after that.
+
+|  |  |
+| --- | --- |
+| Permission | `records:write` |
+| Risk | `write` |
+| Audiences | `customer` |
+| Actors | `human` |
+| Also | host-internal (`hostInternal`); not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `postcode` | string | yes | min length 2, max length 12, pattern `^[A-Za-z0-9][A-Za-z0-9 -]*$` |   |
+| `personId` | string |   | min length 1, max length 64 | Someone you act for (per_…); leave out for yourself |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `postcode` | string or null | yes |   |   |
+
+## me.proof.list
+
+The kinds of proof this business takes for its prices, and where yours is with each, or that of someone you act for, as a signed-in customer. Read-only.
+
+|  |  |
+| --- | --- |
+| Permission | `records:read` |
+| Risk | `read` |
+| Audiences | `customer` |
+| Actors | `human` |
+| Also | host-internal (`hostInternal`); not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `personId` | string |   | min length 1, max length 64 | Someone you act for (per_…); leave out for yourself |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `items` | array of object | yes |   | Each kind of proof the business takes, with yours |
+| `items[].kindId` | string | yes |   |   |
+| `items[].name` | string | yes |   |   |
+| `items[].ask` | string or null | yes |   | What to show |
+| `items[].state` | `"none"`, `"waiting"`, `"approved"`, `"refused"`, `"ended"` | yes |   | Where theirs is: none sent yet, being checked, good, not accepted, or over |
+| `items[].goodUntil` | string or null | yes |   |   |
+| `items[].words` | string or null | yes |   | Why it was not accepted |
+| `items[].checking` | boolean | yes |   | A newer one is being checked while this one still counts |
+
+## me.proof.send
+
+Ask for a price that needs proof, for yourself or someone you act for, as a signed-in customer: the business is told to check your card, which you show at the desk. The price is yours once they say yes. One at a time for each kind.
+
+|  |  |
+| --- | --- |
+| Permission | `records:write` |
+| Risk | `write` |
+| Audiences | `customer` |
+| Actors | `human` |
+| Also | host-internal (`hostInternal`); not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `kindId` | string | yes | min length 1, max length 64 |   |
+| `personId` | string |   | min length 1, max length 64 | Someone you act for (per_…); leave out for yourself |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string | yes |   |   |
+
 ## me.sessions.list
 
 The places you are signed in, as a signed-in customer: each session's id, whether it is a browser or an app on a device (with the device's name), when it began, when it was last used and when it expires, and which one is this one. Read-only.

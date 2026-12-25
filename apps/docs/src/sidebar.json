@@ -1014,6 +1014,30 @@
             "slug": "capabilities/today/decisions"
           }
         ]
+      },
+      {
+        "label": "Who can have it",
+        "collapsed": true,
+        "items": [
+          {
+            "slug": "capabilities/who-can-have-it"
+          },
+          {
+            "slug": "capabilities/who-can-have-it/operations"
+          },
+          {
+            "slug": "capabilities/who-can-have-it/permissions"
+          },
+          {
+            "slug": "capabilities/who-can-have-it/behaviours"
+          },
+          {
+            "slug": "capabilities/who-can-have-it/screens"
+          },
+          {
+            "slug": "capabilities/who-can-have-it/decisions"
+          }
+        ]
       }
     ]
   },
@@ -1282,6 +1306,9 @@
           },
           {
             "slug": "reference/operations/practitioner"
+          },
+          {
+            "slug": "reference/operations/proof"
           },
           {
             "slug": "reference/operations/public"
