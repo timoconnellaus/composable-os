@@ -216,6 +216,8 @@ export default defineExtension({
       },
       sellable: {
         price: "price",
+        // Used in person, so it may be paid for in the app (stage 171, ADR 2310).
+        usedIn: "in_person",
         saleWindow: { from: "onSaleFrom", until: "onSaleUntil" },
         maxPerOrder: "maxPerOrder",
         deposit: { amount: "depositAmount", balanceDue: "balanceDue" },

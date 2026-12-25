@@ -17,6 +17,7 @@ import {
   throughAnyway,
   z,
 } from "@composable-os/sdk";
+import { heldFields, holdToPay, payNowInput } from "./pay-now.ts";
 import { refuseOverBooked, sayWhoHas } from "./room-claims.ts";
 import {
   clashes,
@@ -432,6 +433,8 @@ const refusalReason = z
     "possible_duplicates",
     "waitlist_closed",
     "no_drop_in",
+    "not_in_app",
+    "being_paid",
     "ask_desk",
     "try_later",
     "not_online",
@@ -454,7 +457,9 @@ const refusalReason = z
       "gives it once, staff add it to the person, then try again. " +
       "on_hold: the person's bookings are on hold (until when, in message). limited: it is outside " +
       "what this one person can book. Staff may book them anyway when anyway names a code. " +
-      "no_drop_in: the class cannot be paid for online (no drop-in price). ask_desk: the address " +
+      "no_drop_in: the class cannot be paid for online (no drop-in price). not_in_app: it is " +
+      "not paid for in the app (used online, or the business has that turned off). being_paid: " +
+      "their payment for it is going through. ask_desk: the address " +
       "given cannot be used. try_later: too many places are held for payment just now. " +
       "waitlist_closed: the class is full and it is too close to the start to wait for a place " +
       "(nobody is moved in from the waitlist then). " +
@@ -987,6 +992,13 @@ const booked = z.object({
     .describe("The membership or pass a use was spent from; null when paid at the desk"),
 });
 
+const pending = z.object({
+  result: z.literal("pending"),
+  bookingId: z.string(),
+  classId: z.string(),
+  ...heldFields,
+});
+
 const waiting = z.object({
   result: z.literal("waiting"),
   bookingId: z.string(),
@@ -1182,7 +1194,8 @@ export const book = defineTool({
     "not open yet (with when it opens), closed, booked by the business only, nothing to pay with, " +
     "already booked or waiting, full, or too close to the start to wait. A parent books a " +
     "child the business linked to them with forPersonId (see family): the same rules, and the " +
-    "child's own membership or pass pays.",
+    "child's own membership or pass pays. With payNow, in the phone app, it is paid for by card " +
+    "on its own instead: pending, with the order to pay.",
   input: z.object({
     classId: z.string().min(1).max(64),
     forPersonId: forPerson,
@@ -1197,11 +1210,13 @@ export const book = defineTool({
       .default(true)
       .describe("When the class is full, join its waitlist (default) rather than be refused"),
     online: joinsOnline,
+    payNow: payNowInput,
   }),
-  output: z.union([booked, waiting, refused]),
+  output: z.union([booked, waiting, pending, refused]),
   risk: "write",
   audiences: ["customer"],
   async handler(input, ctx) {
+    if (input.payNow) return payForOne(ctx, input.classId, input.forPersonId, input.online);
     try {
       // The host sets whose it is (the caller), checks the class is one they may see, and holds
       // the windows, the staff-only rule, the place, the one-per-class rule, the spend and when
@@ -1236,6 +1251,56 @@ export const book = defineTool({
     }
   },
 });
+
+/** One class held and its order started, for `book` with payNow (stage 171). */
+async function payForOne(
+  ctx: Ctx,
+  classId: string,
+  forPersonId: string | undefined,
+  online: boolean,
+): Promise<z.infer<typeof pending> | Refused> {
+  try {
+    const whose = forPersonId ?? (await familyOf(ctx)).self.personId;
+    const held = await holdToPay(ctx, {
+      object: BOOKING,
+      values: { class: classId, ...(online ? { online: true } : {}) },
+      forPersonId,
+      instead: [
+        { field: "person", op: "eq", value: whose },
+        { field: "class", op: "eq", value: classId },
+      ],
+    });
+    return { ...held.said, bookingId: held.recordId, classId };
+  } catch (error) {
+    return dropInRefusal(error) ?? bookingRefusal(ctx, error, classId, forPersonId);
+  }
+}
+
+/** Why one class could not be paid for on its own, or null when the reason is another. */
+function dropInRefusal(error: unknown): Refused | null {
+  if (!(error instanceof OpsCallError)) return null;
+  const details = detailsOf(error);
+  if (details.rule === "no_price" || details.rule === "not_for_sale") {
+    return refuse("no_drop_in", "This class cannot be paid for online. Ask at the desk.");
+  }
+  if (details.rule === "online_only" || details.rule === "in_app_off") {
+    return refuse("not_in_app", error.message);
+  }
+  if (details.reason === "payments_not_connected") {
+    return refuse("not_in_app", "Card payments are not set up here yet. Ask at the desk.");
+  }
+  if (details.rule === "being_paid") return refuse("being_paid", error.message);
+  if (details.rule === "try_later" || error.code === "rate_limited") {
+    return refuse(
+      "try_later",
+      "Too many places are being held for payment just now: try again shortly.",
+    );
+  }
+  if (details.rule === "buyer_unclear") {
+    return refuse("ask_desk", "We could not tell who you are from that address. Ask at the desk.");
+  }
+  return details.field === "email" ? refuse("ask_desk", error.message) : null;
+}
 
 // --- A drop-in: one class paid for on the website (decision 8, ADR 0560) --------------------------
 
@@ -1314,26 +1379,9 @@ export const buy = defineTool({
         token: order.token ?? null,
       };
     } catch (error) {
-      if (error instanceof OpsCallError) {
-        const details = detailsOf(error);
-        if (details.rule === "no_price" || details.rule === "not_for_sale") {
-          return refuse("no_drop_in", "This class cannot be paid for online. Ask at the desk.");
-        }
-        if (details.rule === "try_later" || error.code === "rate_limited") {
-          return refuse(
-            "try_later",
-            "Too many places are being held for payment just now: try again shortly.",
-          );
-        }
-        if (details.rule === "buyer_unclear") {
-          return refuse(
-            "ask_desk",
-            "We could not tell who you are from that address. Ask at the desk.",
-          );
-        }
-        if (details.field === "email") return refuse("ask_desk", error.message);
-      }
-      return bookingRefusal(ctx, error, input.classId, input.forPersonId);
+      return (
+        dropInRefusal(error) ?? bookingRefusal(ctx, error, input.classId, input.forPersonId)
+      );
     }
   },
 });
@@ -1606,7 +1654,10 @@ export const mine = defineTool({
         dropInOrderId: z
           .string()
           .nullable()
-          .describe("A drop-in's order (pending: pay it with order.checkout); null otherwise"),
+          .describe(
+            "A drop-in's order (pending: pay it with order.checkout, or order.payInApp in the " +
+              "app); null otherwise",
+          ),
         classId: z.string().nullable(),
         title: z.string().nullable(),
         startsAt: z.string().nullable(),

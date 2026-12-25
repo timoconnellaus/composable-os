@@ -140,7 +140,7 @@ export async function refuseOverBooked(
       limit: 200,
     });
   const [booked, blocked] = await Promise.all([
-    later(ROOM_BOOKING, ["booked", "attended"]),
+    later(ROOM_BOOKING, ["pending", "booked", "attended"]),
     later(ROOM_BLOCK, ["on"]),
   ]);
   const gap = (num(room.values.keepFree) ?? 0) * MINUTE;

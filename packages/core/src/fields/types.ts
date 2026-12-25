@@ -752,6 +752,8 @@ export interface SellableDefinition {
   onePerPerson?: string | undefined;
   /** A paid line moves the record it was started for (ADR 0560): the SDK's MovesSpec. */
   moves?: MovesDefinition | undefined;
+  /** Used in person or online; left out of a manifest, online (stage 171, ADR 2310). */
+  usedIn: UsedInDefinition;
   /**
    * What kind of sale it is in the finance reports and when its money is earned (ADR 0792), with
    * the defaults filled (category `other`, `at_sale`). `at` is a path as declared.
@@ -812,7 +814,19 @@ export interface MovesDefinition {
   guest?: boolean | undefined;
   /** The extension's number setting: the percent of the claimed record's places guests may hold. */
   holdCap?: { setting: string } | undefined;
+  /** The extension's number setting: the minutes it is held while it is paid for (stage 171). */
+  hold?: { setting: string } | undefined;
+  /** A read-only datetime field: when it was paid. */
+  paidAt?: string | undefined;
+  /** What the extension's own tool may send besides what a customer writes (stage 171). */
+  tool?: { price: boolean; sets: readonly string[] } | undefined;
 }
+
+/** What is used in person, so paid for by card in the phone app (ADR 2310): the SDK's UsedInSpec. */
+export type UsedInDefinition =
+  | "in_person"
+  | "online"
+  | { online: readonly { first: readonly string[]; in: readonly (string | boolean)[] }[] };
 
 /** The SDK's RecurringGrantSpec with the granted object's registry name (ADR 0510). */
 export interface RecurringGrantDefinition {

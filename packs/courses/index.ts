@@ -203,6 +203,8 @@ export default defineExtension({
       agreements: BUYING,
       sellable: {
         price: "price",
+        // Used online: sold on the website, never in the app (stage 171, ADR 2310).
+        usedIn: "online",
         saleWindow: { from: "onSaleFrom", until: "onSaleUntil" },
         // On-demand online courses, no place (ADR 0479): taxed only once an admin turns tax on.
         tax: { code: "txcd_20060158" },
@@ -279,6 +281,8 @@ export default defineExtension({
       agreements: BUYING,
       sellable: {
         price: "price",
+        // Used online: sold on the website, never in the app (stage 171, ADR 2310).
+        usedIn: "online",
         tax: { code: "txcd_20060158" },
         // In the finance reports (ADR 0792): earned when it is bought.
         finance: { category: { key: "courses", label: "Courses" }, earned: "at_sale" },
@@ -324,6 +328,8 @@ export default defineExtension({
       agreements: BUYING,
       sellable: {
         price: "price",
+        // Used online: sold on the website, never in the app (stage 171, ADR 2310).
+        usedIn: "online",
         // As its courses (ADR 0479): taxed only once a human admin turns tax on.
         tax: { code: "txcd_20060158" },
         // In the finance reports (ADR 0792): courses, but a paid month is earned over the month.

@@ -384,6 +384,8 @@ export default defineExtension({
     // view on a screen (stage 83 step 5, decision 17): times, names and coaches' first names only.
     operations: [
       "order.startHeld",
+      // Giving up a place held to be paid for in the app, when they pick another (stage 171).
+      "order.letGo",
       "public.list",
       "public.get",
       "capacity.get",
@@ -1432,6 +1434,14 @@ export default defineExtension({
       // (decision 15). A late cancel and a no-show keep it (no fee, no refund).
       sellable: {
         price: "dropInPrice",
+        // A place joined online, or in a class that is only online, is not used here: it is paid
+        // for on the website and never in the app (stage 171, ADR 2310).
+        usedIn: {
+          online: [
+            { first: ["online"], in: [true] },
+            { first: ONLINE_MODE, in: ["only"] },
+          ],
+        },
         // Stripe's "Fee for Personal Training/Fitness Classes" (in-person group classes); a human
         // admin may override it in Settings -> Orders.
         tax: { code: "txcd_50021003" },
@@ -1448,6 +1458,8 @@ export default defineExtension({
           guest: true,
           // How much of a class unpaid guest holds may take at once.
           holdCap: { setting: "dropInHoldPercent" },
+          // Paid for in the app, held for as long as a room or a one to one is.
+          hold: { setting: "payHoldMinutes" },
         },
         // In the finance reports (ADR 0792): earned when the class starts.
         finance: {
@@ -1937,7 +1949,14 @@ export default defineExtension({
           type: "datetime",
           label: "Paid on",
           readOnly: true,
-          description: "When the desk took the money for it.",
+          description: "When it was paid, at the desk or by card in the app.",
+        },
+        paidOrder: {
+          type: "text",
+          label: "Order",
+          format: "order",
+          readOnly: true,
+          description: "The order that pays for it, when it is paid by card in the app.",
         },
         bookedBy: {
           type: "user",
@@ -2166,6 +2185,29 @@ export default defineExtension({
           released: "cancelled_by_us",
         },
       },
+      // Paid for by card in the app (stage 171, ADR 2310), as a room is (room-objects.ts). A late
+      // cancel and a no-show keep the money, as they keep a session.
+      sellable: {
+        price: "amount",
+        usedIn: { online: [{ first: ["service.video"], in: [true] }] },
+        tax: { code: "txcd_50021003" },
+        moves: {
+          held: "pending",
+          paid: "booked",
+          expired: "expired",
+          refund: ["cancelled", "excused", "cancelled_by_us"],
+          tool: { price: true, sets: ["lengthOption"] },
+          title: "service.title",
+          order: "paidOrder",
+          paidAt: "paidAt",
+          hold: { setting: "payHoldMinutes" },
+        },
+        finance: {
+          category: { key: "one_to_ones", label: "One to ones" },
+          earned: "at_date",
+          at: "startsAt",
+        },
+      },
       // The same question before a one-to-one session (stage 146, ADR 2060).
       personRules: {
         person: "person",
@@ -2184,7 +2226,7 @@ export default defineExtension({
         of: "service",
         on: "startsAt",
         zone: "timezone",
-        enter: ["booked"],
+        enter: ["pending", "booked"],
         anyway: "anywayRules",
       },
       // Booked by its client (stage 49 step 6, stage 152): their own, and a parent or guardian
@@ -2208,6 +2250,7 @@ export default defineExtension({
           "owes",
           "amount",
           "paidAt",
+          "paidOrder",
         ],
         write: ["service", "staffMember", "startsAt", "endsAt", "state", "holder"],
         createOnly: ["service", "staffMember", "startsAt", "endsAt", "holder"],
@@ -2272,6 +2315,7 @@ export default defineExtension({
         "owes",
         "amount",
         "paidAt",
+        "paidOrder",
         "bookedBy",
         "madeBy",
         "movedFrom",
@@ -2682,6 +2726,17 @@ export default defineExtension({
         "currency, unless its class type sets its own. Empty: no drop-ins.",
       min: 0,
       max: 100_000,
+      personApproves: true,
+    },
+    payHoldMinutes: {
+      type: "number",
+      label: "Kept while they pay in the app (minutes)",
+      description:
+        "How long a place, a room or a one to one is kept for someone paying for it by card in " +
+        "the app. Not paid by then, it is open to everyone again.",
+      default: 10,
+      min: 5,
+      max: 60,
       personApproves: true,
     },
     dropInHoldPercent: {

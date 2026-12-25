@@ -608,6 +608,8 @@ export interface NewOrder {
   invoice?: InvoiceOrder | undefined;
   /** Platform code only: no discount or member's price applies (a gift card, ADR 2152). */
   noDeal?: boolean | undefined;
+  /** Platform code only: how long what it holds is held, when not the orders' own time to pay. */
+  holdMinutes?: number | undefined;
 }
 
 /** An adjustment an invoice brings to its order (ADR 0731): the document's own money off. */
@@ -786,7 +788,7 @@ export async function createOrder(ctx: HandlerContext, input: NewOrder): Promise
   // A visitor's order always has its address; only an invoice's (staff's) may have none.
   const guestRows = await agreed.guestRows({ orderId: id, email: input.email ?? "" });
 
-  const minutes = await loadOrderExpiryMinutes(ctx.db);
+  const minutes = input.holdMinutes ?? (await loadOrderExpiryMinutes(ctx.db));
   const row: OrderRow = {
     id,
     person_id: input.personId,

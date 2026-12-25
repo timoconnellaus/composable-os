@@ -23,6 +23,9 @@ import type {
   PaymentsRegisterReaderInput,
   PaymentsRemoveReaderInput,
   PaymentsResumeSubscriptionInput,
+  PaymentsSavedCard,
+  PaymentsSavedCardInput,
+  PaymentsSavedCardOwner,
   PaymentsSubscription,
   PaymentsSubscriptionCheckoutInput,
   PaymentsSubscriptionTrigger,
@@ -57,6 +60,16 @@ export interface PaymentProvider {
     input: CheckoutInput,
   ): Promise<{ ref: string; url: string; expiresAt: string | null }>;
   getPayment(ref: string): Promise<PaymentsPayment>;
+  /** What became of one payment: a checkout page's, or a saved card's (stage 171). */
+  readCheckout(ref: string): Promise<"open" | "complete" | "expired">;
+  /** Closes an open payment, so it can never be paid, and says what it is now (stage 171). */
+  expireCheckout(ref: string): Promise<"open" | "complete" | "expired">;
+  /** The card a payer already has here, or null (stage 171). */
+  savedCard(owner: PaymentsSavedCardOwner): Promise<PaymentsSavedCard | null>;
+  /** One unpaid payment on the payer's saved card. The same idempotency key makes no second one. */
+  prepareSavedCard(input: PaymentsSavedCardInput): Promise<{ ref: string }>;
+  /** Charges it, at most once however often it is asked. */
+  chargeSavedCard(ref: string): Promise<"paid" | "declined" | "pending">;
   /**
    * Sends a refund. Throws `ActionApplyError` when the provider refused it before refunding
    * anything, and `ActionOutcomeUnknownError` when it may have gone through.

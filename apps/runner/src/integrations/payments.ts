@@ -59,6 +59,8 @@ export async function runOrdersTick(env: Env, at: Date) {
           origin: { surface: "system", automationId: "system.orders" },
           db: deps.crm,
           clock: () => at,
+          // Open payment pages of held places are closed first (stage 171, ADR 2311).
+          ...(deps.integrations ? { integrations: deps.integrations } : {}),
           ...(deps.events ? { events: deps.events } : {}),
           ...(deps.floor ? { floor: deps.floor } : {}),
         },

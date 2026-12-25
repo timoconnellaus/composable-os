@@ -115,6 +115,18 @@ export async function loadMinCharge(db: Kysely<CoreDatabase>): Promise<number> {
   return (await load(db, ORDER_MIN_CHARGE_SETTING, minChargeSchema)) ?? DEFAULT_MIN_CHARGE;
 }
 
+// --- Paying in the phone app (stage 171, ADR 2310) ------------------------------------------------
+
+/**
+ * Whether people pay by card in the phone app, for what is used in person. On until a human admin
+ * turns it off; it does nothing until a payment account is connected and a currency is set.
+ */
+export const ORDER_IN_APP_SETTING = "order_in_app";
+
+export async function loadPaysInApp(db: Kysely<CoreDatabase>): Promise<boolean> {
+  return (await load(db, ORDER_IN_APP_SETTING, z.boolean())) ?? true;
+}
+
 // --- Tax at checkout (ADR 0479) -----------------------------------------------------------------
 
 /**

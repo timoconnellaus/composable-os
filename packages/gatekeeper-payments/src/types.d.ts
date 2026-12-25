@@ -16,7 +16,8 @@ export interface PaymentsCheckoutInput {
   description: string;
   /**
    * Where the provider's page sends the customer back, paid or not: an absolute https URL, or
-   * http://localhost or http://127.0.0.1 on any port. At most 2000 characters.
+   * http://localhost or http://127.0.0.1 on any port. At most 2000 characters. Or `"app"`: the
+   * gatekeeper's own page, which tells someone who paid from a phone app to go back to it.
    */
   returnUrl: string;
   /** Prefills the customer's email on the provider's page. */
@@ -155,7 +156,7 @@ export interface PaymentsSubscriptionCheckoutInput {
   firstPart?: { amount: number; until: string; description: string };
   /** The plan's title, 1 to 200 characters, shown on the provider's page and invoices. */
   description: string;
-  /** As for a checkout: https, or http on localhost. */
+  /** As for a checkout: https, http on localhost, or `"app"`. */
   returnUrl: string;
   /** Prefills the payer's email when no provider customer is named. */
   customerEmail?: string;
@@ -680,12 +681,79 @@ export interface PaymentsSubscriptionCheckoutStatus {
   status: "open" | "complete" | "expired";
 }
 
+/**
+ * What became of one payment the host asked for, a page's or a saved card's (stage 171): `open`
+ * (not paid, and still can be), `complete` (paid, or being taken by the bank) or `expired` (can
+ * never be paid).
+ */
+export interface PaymentsCheckoutStatus {
+  ref: string;
+  status: "open" | "complete" | "expired";
+}
+
+/** Whose saved card (stage 171): the provider's customer, and the subscription it pays for. */
+export interface PaymentsSavedCardOwner {
+  /** The payer's provider customer (`cus_…`). */
+  customerRef: string;
+  /** Their subscription, whose own card is used first (`sub_…`). */
+  subscriptionRef?: string;
+}
+
+/** A saved card as a person knows it. Never its number, its expiry or the provider's reference. */
+export interface PaymentsSavedCard {
+  /** The provider's name for the card's brand, lower case: `visa`, `mastercard`. */
+  brand: string;
+  last4: string;
+}
+
+/** What `prepareSavedCard()` takes: one payment for an order, on a card the payer has already. */
+export interface PaymentsSavedCardInput extends PaymentsSavedCardOwner {
+  orderId: string;
+  /** A positive safe integer, in the currency's minor unit. */
+  amount: number;
+  currency: string;
+  /** 1 to 200 characters. */
+  description: string;
+  /** 1 to 200 characters. The same key prepares no second payment. */
+  idempotencyKey: string;
+}
+
+/**
+ * How a charge of a saved card went: `paid`, `declined` (nothing was taken: declined, or the bank
+ * wants the buyer to confirm it, which only the payment page can ask), or `pending` (the bank has
+ * not answered yet).
+ */
+export interface PaymentsSavedCardCharge {
+  ref: string;
+  status: "paid" | "declined" | "pending";
+}
+
 export interface PaymentsSession {
   provider(): Promise<PaymentsProviderName>;
   /** Opens the provider's hosted payment page. Records an observation first. No approval: it moves no money. */
   createCheckout(input: PaymentsCheckoutInput): Promise<PaymentsCheckout>;
   /** Reads one checkout. Records an observation first. */
   getPayment(ref: string): Promise<PaymentsPayment>;
+  /** What became of one payment, a page's or a saved card's. Only for the host's own call. */
+  readCheckout(ref: string): Promise<PaymentsCheckoutStatus>;
+  /**
+   * Closes a payment that is still open, so that it can never be paid: the place it was for has
+   * gone (stage 171). Moves no money. Answers what it is after: `expired`, or `complete` when it
+   * was paid first. Only for the host's own call.
+   */
+  expireCheckout(ref: string): Promise<PaymentsCheckoutStatus>;
+  /** The card a payer already has here, or null. Only for the host's own call. */
+  savedCard(owner: PaymentsSavedCardOwner): Promise<PaymentsSavedCard | null>;
+  /**
+   * Prepares one payment on the payer's saved card. Moves no money: `chargeSavedCard` does, once
+   * the host has kept the reference. Only for the host's own call, for the payer who asked.
+   */
+  prepareSavedCard(input: PaymentsSavedCardInput): Promise<{ ref: string }>;
+  /**
+   * Charges a payment `prepareSavedCard` made. One payment is taken at most once, however often
+   * this is asked. Only for the host's own call, for the payer who pressed Pay.
+   */
+  chargeSavedCard(ref: string): Promise<PaymentsSavedCardCharge>;
   /** The host's only, on the fake provider only: pays a checkout as the fake page's Pay does (pretend payments, the demo's). */
   payPretendCheckout(ref: string): Promise<{ paid: boolean }>;
   /** The host's only, on the fake provider only: moves a subscription on by a step ("renew", "fail", "retry_fail", "recover", "give_up"). */

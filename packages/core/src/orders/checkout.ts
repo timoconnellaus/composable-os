@@ -10,7 +10,13 @@ import { sha256Hex } from "../digest.ts";
 import { ConflictError, ValidationError } from "../errors.ts";
 import type { HandlerContext } from "../operation.ts";
 import { holdCredit, planCredit } from "../stored-value/pay.ts";
-import { openProviderCheckout, paymentsTarget } from "./gateway.ts";
+import {
+  openProviderCheckout,
+  type ProviderCheckout,
+  paymentsTarget,
+  prepareProviderSavedCard,
+  type SavedCardOwner,
+} from "./gateway.ts";
 import { type Charge, chargeFor, chargeOptions, type OrderRow } from "./orders.ts";
 import { payWithCredit } from "./payments.ts";
 import { isAllowedReturnUrl, loadMinPartPayment, loadReturnOrigins } from "./settings.ts";
@@ -29,15 +35,17 @@ export interface OpenedCheckout {
   credit: number;
 }
 
+/** What the payments gatekeeper is told instead of an address when somebody pays in the app. */
+export const RETURN_TO_APP = "app";
+
 /** How long the provider's page stays open after it is made (its sessions last a day). */
 export const CHECKOUT_OPEN_HOURS = 24;
 
 /**
  * Refuses a change to what an invoice's order is owed (a credit note, a recorded payment) while a
  * payment page opened for it in the last day has had no payment since (stage 35): the page asks
- * for the old amount, and a payment made there would no longer match. The host cannot close the
- * provider's page (the gatekeeper has no such action), so it waits for the page to be paid or to
- * lapse.
+ * for the old amount, and a payment made there would no longer match. The buyer may be on that page
+ * now, so the host does not close it under them: it waits for the page to be paid or to lapse.
  */
 export async function refusePageOpen(ctx: HandlerContext, row: OrderRow, what: string) {
   const since = new Date(Date.parse(ctx.now) - CHECKOUT_OPEN_HOURS * 3_600_000).toISOString();
@@ -91,7 +99,15 @@ export async function openCheckout(
   ctx: HandlerContext,
   row: OrderRow,
   input: {
-    returnUrl: string;
+    /** Where the buyer comes back to. Left out only for a payment made in the app (`way`). */
+    returnUrl?: string | undefined;
+    /**
+     * Paid in the phone app (stage 171, ADR 2310): the provider's page, followed by the
+     * gatekeeper's own "go back to the app", or with `card` one payment prepared on the card the
+     * payer has already. `attempt` is how many were opened for the order before: each is closed
+     * before the next, so each is a new one.
+     */
+    way?: { attempt: number; card: SavedCardOwner | null } | undefined;
     amount?: number | undefined;
     /**
      * Whether the payer's own credit is used first (ADR 2151); left out, only what the order
@@ -100,8 +116,9 @@ export async function openCheckout(
     credit?: "own" | "held" | "cards" | undefined;
   },
 ): Promise<OpenedCheckout> {
-  const origins = await loadReturnOrigins(ctx.db);
-  if (!isAllowedReturnUrl(input.returnUrl, origins)) {
+  const { way } = input;
+  const returnUrl = way ? RETURN_TO_APP : (input.returnUrl ?? "");
+  if (!way && !isAllowedReturnUrl(returnUrl, await loadReturnOrigins(ctx.db))) {
     throw new ValidationError("The return address is not on this deployment's list of sites", {
       field: "returnUrl",
       rule: "return_origin",
@@ -130,7 +147,7 @@ export async function openCheckout(
     // Nothing is left for a card: paid now, and the buyer goes straight back.
     await payWithCredit(ctx, row, { amount: credit.credit, extra: credit.extra, by: null });
     return {
-      url: input.returnUrl,
+      url: returnUrl,
       provider: "host",
       ref: row.id,
       amount: 0,
@@ -152,7 +169,9 @@ export async function openCheckout(
   const items = lines.map((l) => (l.quantity > 1 ? `${l.quantity} x ${l.title}` : l.title));
   const description = `${KIND_WORDS[charge.kind]}${items.join(", ")}`.slice(0, 200) || row.id;
   const bucket = Math.floor(Date.parse(ctx.now) / IDEMPOTENCY_WINDOW_MS);
-  const idempotencyKey = `${row.id}:${row.version}:${asked}:${bucket}:${await shortHash(input.returnUrl)}`;
+  const idempotencyKey = way
+    ? `${row.id}:${row.version}:${asked}:${way.card ? "card" : "app"}:${way.attempt}`
+    : `${row.id}:${row.version}:${asked}:${bucket}:${await shortHash(returnUrl)}`;
   // Tax at checkout (ADR 0479): null unless an admin turned it on and the lines declare a code,
   // and then the request is exactly as before. An invoice's order asks the provider for none,
   // tax at checkout on or off: its tax was worked out on the document (ADRs 0731 and 0732).
@@ -160,16 +179,25 @@ export async function openCheckout(
     ? null
     : await checkoutTax(ctx.db, row.id, asked, KIND_WORDS[charge.kind]);
   const tax = taxed?.tax ?? null;
-  const opened = await openProviderCheckout(ctx.integrations, target, {
-    orderId: row.id,
-    amount: asked,
-    currency: charge.currency,
-    description,
-    returnUrl: input.returnUrl,
-    ...(row.email ? { customerEmail: row.email } : {}),
-    idempotencyKey: tax ? `${idempotencyKey}:tax` : idempotencyKey,
-    ...(tax ? { tax } : {}),
-  });
+  const payment = { orderId: row.id, amount: asked, currency: charge.currency, description };
+  const opened: ProviderCheckout = way?.card
+    ? {
+        provider: target.provider,
+        ref: await prepareProviderSavedCard(ctx.integrations, target, {
+          ...way.card,
+          ...payment,
+          idempotencyKey,
+        }),
+        url: "",
+        expiresAt: null,
+      }
+    : await openProviderCheckout(ctx.integrations, target, {
+        ...payment,
+        returnUrl,
+        ...(row.email ? { customerEmail: row.email } : {}),
+        idempotencyKey: tax ? `${idempotencyKey}:tax` : idempotencyKey,
+        ...(tax ? { tax } : {}),
+      });
   ctx.write(
     ctx.db
       .insertInto("core_order_checkout")

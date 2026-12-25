@@ -92,6 +92,8 @@ export async function startSubscription(
     /** The plan's price chosen (ADR 2110); left out, its only one. */
     priceId?: string | undefined;
     returnUrl: string;
+    /** Started in the phone app (stage 171): it comes back by the gatekeeper's own page. */
+    inApp?: boolean | undefined;
     email?: string | undefined;
     offerId?: string | undefined;
     holderPersonId?: string | undefined;
@@ -105,7 +107,7 @@ export async function startSubscription(
   const setup = await subscriptionSetup(ctx.db);
   // A business with no payment account takes no money online: that, before anything else.
   if (!setup.target) await paymentsTarget(ctx.db);
-  requireReturnUrl(input.returnUrl, setup.returnOrigins);
+  if (!input.inApp) requireReturnUrl(input.returnUrl, setup.returnOrigins);
   const caller = ctx.principal;
   // A continuation offer is taken by its own person only, signed in as its address (ADR 0491):
   // never a guest who typed it, never staff for someone.

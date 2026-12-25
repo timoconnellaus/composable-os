@@ -1437,6 +1437,8 @@ function sellableDefinition(object: ObjectState, own: FieldState[]): ObjectDefin
         }
       : {}),
     ...(declared.onePerPerson ? { onePerPerson: nameOf(declared.onePerPerson) } : {}),
+    // Its paths stay as declared, as moves' do.
+    usedIn: declared.usedIn ?? "online",
     // Paths (`event.startsAt`) stay as declared, as moves' do; a field of the object is named.
     finance: finance.at?.includes(".") === false ? { ...finance, at: nameOf(finance.at) } : finance,
     // Paths (`class.classType.dropInPrice`) stay as declared: the host's path reader names each
@@ -1453,6 +1455,16 @@ function sellableDefinition(object: ObjectState, own: FieldState[]): ObjectDefin
             ...(declared.moves.order ? { order: nameOf(declared.moves.order) } : {}),
             ...(declared.moves.guest ? { guest: true } : {}),
             ...(declared.moves.holdCap ? { holdCap: { ...declared.moves.holdCap } } : {}),
+            ...(declared.moves.hold ? { hold: { ...declared.moves.hold } } : {}),
+            ...(declared.moves.paidAt ? { paidAt: nameOf(declared.moves.paidAt) } : {}),
+            ...(declared.moves.tool
+              ? {
+                  tool: {
+                    price: declared.moves.tool.price === true,
+                    sets: (declared.moves.tool.sets ?? []).map(nameOf),
+                  },
+                }
+              : {}),
           },
         }
       : {}),

@@ -35,6 +35,13 @@ import { SUBSCRIPTION_STATES } from "../fields/subscription.ts";
 import { filterSchema } from "../filter.ts";
 import { LIST_MAX_LIMIT, sortSchema } from "../list.ts";
 import { afterCommit, defineOperation, type HandlerContext } from "../operation.ts";
+import { RETURN_TO_APP } from "../orders/checkout.ts";
+import {
+  assertPaysInApp,
+  assertUsedInPerson,
+  IN_APP_STATES,
+  startedInApp,
+} from "../orders/in-app.ts";
 import {
   requestPause,
   requestPlanChange,
@@ -325,6 +332,62 @@ export const subscriptionStart = defineOperation({
   }),
   async handler(input, ctx) {
     return startSubscription(ctx, input);
+  },
+});
+
+export const subscriptionStartInApp = defineOperation({
+  name: "subscription.startInApp",
+  description:
+    "Start a plan from the phone app, as the signed-in customer: as subscription.start, whose terms " +
+    "and price it answers, with the payment provider's page opened in the app's browser sheet. " +
+    "Only a plan used in person; one used online is refused (rule online_only) and bought on the " +
+    "website, and every one is while the business has paying in the app turned off. Coming back to " +
+    "the app changes nothing: ask subscription.inAppState.",
+  input: subscriptionStart.input.omit({
+    returnUrl: true,
+    email: true,
+    holderPersonId: true,
+    agreements: true,
+    anyway: true,
+  }),
+  output: subscriptionStart.output,
+  permission: "records:write",
+  risk: "write",
+  audiences: ["customer"],
+  actors: ["human"],
+  publicLimit: { tier: "write", perCaller: {}, group: "subscription.start" },
+  hostInternal: true,
+  mcp: { expose: false },
+  auditSummary: (output, input) => ({
+    subscriptionId: output.subscriptionId,
+    plan: input.plan,
+    ...(input.priceId ? { priceId: input.priceId } : {}),
+    amount: output.amount,
+  }),
+  async handler(input, ctx) {
+    await assertPaysInApp(ctx);
+    await assertUsedInPerson(ctx, [input.plan]);
+    return startSubscription(ctx, { ...input, returnUrl: RETURN_TO_APP, inApp: true });
+  },
+});
+
+export const subscriptionInAppState = defineOperation({
+  name: "subscription.inAppState",
+  description:
+    "How a plan the signed-in customer started in the phone app stands: `to_pay` (its page is still " +
+    "open), `paying` (the payment provider has it and the host is waiting to hear), `paid` (the " +
+    "plan is theirs) or `gone` (the page was closed for good). Read-only.",
+  input: z.object({ id: z.string().min(1).max(64).describe("subscriptionId, as the start gave") }),
+  output: z.object({ state: z.enum(IN_APP_STATES) }),
+  permission: "records:read",
+  risk: "read",
+  audiences: ["customer"],
+  actors: ["human"],
+  publicLimit: { tier: "read" },
+  hostInternal: true,
+  mcp: { expose: false },
+  async handler(input, ctx) {
+    return { state: await startedInApp(ctx, input.id) };
   },
 });
 
@@ -995,6 +1058,8 @@ export const subscriptionCoolOffRelease = defineOperation({
 
 export const subscriptionOperations = [
   subscriptionStart,
+  subscriptionStartInApp,
+  subscriptionInAppState,
   subscriptionQuote,
   subscriptionMoveSweep,
   subscriptionGet,

@@ -5,8 +5,10 @@
 // when a cancel or a move is free (the states' windows).
 import { AGES, ageFields, anywayFields, type FieldSpec, type ObjectSpec } from "@composable-os/sdk";
 
-/** What a booked room's bookings hold it in: booked, and once they have come. */
+/** A booking that stands: booked, and once they have come. */
 const LIVE = ["booked", "attended"];
+/** What holds the room: those, and one held while it is paid for in the app (stage 171). */
+const HOLDS = ["pending", ...LIVE];
 
 const count = (label: string, description: string, min = 1, max = 1_000) =>
   ({ type: "number", label, description, min, max, step: 1, personApproves: true }) as const;
@@ -265,11 +267,13 @@ export const roomObjects = {
         label: "State",
         track: "timeline",
         options: [
+          { value: "pending", label: "Held while paying" },
           { value: "booked", label: "Booked" },
           { value: "attended", label: "Came" },
           { value: "cancelled", label: "Cancelled" },
           { value: "cancelled_by_us", label: "Cancelled by the {term:business}" },
           { value: "moved", label: "Moved" },
+          { value: "expired", label: "Not paid in time" },
         ],
       },
       holder: {
@@ -302,7 +306,21 @@ export const roomObjects = {
         type: "datetime",
         label: "Paid on",
         readOnly: true,
-        description: "When the desk took the money for it.",
+        description: "When it was paid, at the desk or by card in the app.",
+      },
+      paidOtherwise: {
+        type: "boolean",
+        label: "Paid on its own",
+        readOnly: true,
+        internal: true,
+        description: "Paid by card in the app, all of it: it uses nothing of a plan.",
+      },
+      paidOrder: {
+        type: "text",
+        label: "Order",
+        format: "order",
+        readOnly: true,
+        description: "The order that pays for it, when it is paid by card in the app.",
       },
       bookedBy: {
         type: "user",
@@ -338,8 +356,11 @@ export const roomObjects = {
     states: {
       field: "state",
       initial: "booked",
-      create: { requires: ["person"] },
+      // Held while it is paid for in the app: the host's alone to make (ADR 0560).
+      create: { in: { pending: ["host"] }, requires: ["person"] },
       moves: [
+        { from: "pending", to: "booked", by: ["host"] },
+        { from: "pending", to: "expired", by: ["host"], final: true },
         // Free for its customer until the room says; then only the business changes it.
         {
           from: "booked",
@@ -362,6 +383,7 @@ export const roomObjects = {
             until: { at: "startsAt", minutesBefore: { field: "room.changeMinutes" } },
           },
         },
+        { from: "pending", to: "cancelled_by_us", by: ["host"], final: true },
         { from: "booked", to: "cancelled_by_us", by: ["staff", "host"], final: true },
         // They came: the host as they check in, or staff, from when the door opens for it.
         {
@@ -380,7 +402,7 @@ export const roomObjects = {
       thing: "room",
       starts: "startsAt",
       ends: "endsAt",
-      live: LIVE,
+      live: HOLDS,
       after: { field: "room.keepFree" },
       people: { field: "people", most: "most", shared: "byPlace" },
       open: {
@@ -400,8 +422,9 @@ export const roomObjects = {
       spends: {
         person: "person",
         holder: "holder",
-        spendIn: ["booked"],
-        returnIn: ["cancelled", "cancelled_by_us", "moved"],
+        // One held while the people they bring are paid for has its use taken already.
+        spendIn: ["pending", "booked"],
+        returnIn: ["cancelled", "cancelled_by_us", "moved", "expired"],
         at: "startsAt",
         copy: { roomId: "room.id" },
         local: { zone: "timezone" },
@@ -411,8 +434,33 @@ export const roomObjects = {
           fixed: ["startsAt", "endsAt", "room", "length"],
         },
         paidBy: ["memberships.membership"],
+        waived: "paidOtherwise",
         owed: { field: "owes", when: "room.owable" },
         released: "cancelled_by_us",
+      },
+    },
+    // Paid for by card in the app (stage 171, ADR 2310): the tool works out the price, the host
+    // holds the room while it is paid for and books it once the provider says so. Cancelled in
+    // time, or by the business, its money is owed back, which a person approves (ADR 0429).
+    sellable: {
+      price: "amount",
+      usedIn: "in_person",
+      tax: { code: "txcd_20030000" },
+      moves: {
+        held: "pending",
+        paid: "booked",
+        expired: "expired",
+        refund: ["cancelled", "cancelled_by_us"],
+        tool: { price: true },
+        title: "room.name",
+        order: "paidOrder",
+        paidAt: "paidAt",
+        hold: { setting: "payHoldMinutes" },
+      },
+      finance: {
+        category: { key: "rooms", label: "Rooms" },
+        earned: "at_date",
+        at: "startsAt",
       },
     },
     // The room's ages (stage 144, ADR 2041), on the day: a parent books it for a child of theirs
@@ -422,13 +470,13 @@ export const roomObjects = {
       of: "room",
       on: "startsAt",
       zone: "timezone",
-      enter: ["booked"],
+      enter: ["pending", "booked"],
       anyway: "anywayRules",
     },
     // On hold, or limited in what they can book, rooms included (stage 146, ADR 2060).
     personRules: {
       person: "person",
-      enter: ["booked"],
+      enter: ["pending", "booked"],
       at: "startsAt",
       zone: "timezone",
       what: ["room"],
@@ -453,6 +501,8 @@ export const roomObjects = {
         "owes",
         "amount",
         "paidAt",
+        "paidOtherwise",
+        "paidOrder",
       ],
       write: ["room", "length", "startsAt", "endsAt", "people", "state", "holder"],
       createOnly: ["room", "length", "startsAt", "endsAt", "people", "holder"],
@@ -464,7 +514,7 @@ export const roomObjects = {
       title: "room.name",
       live: LIVE,
       zone: "timezone",
-      says: { attended: "came", cancelled: "cancelled", cancelled_by_us: "called_off" },
+      says: { pending: "to_pay", attended: "came", cancelled: "cancelled", cancelled_by_us: "called_off" },
     },
     timelineLinks: ["person"],
     indexes: [

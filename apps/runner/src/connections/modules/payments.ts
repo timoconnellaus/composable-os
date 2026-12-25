@@ -42,6 +42,7 @@ import {
   unavailableReason,
 } from "../../../../../packages/gatekeeper-payments/src/provider.ts";
 import {
+  backToAppUrl,
   deliverFakeEvent,
   handleRequest,
   type Merchant,
@@ -75,10 +76,13 @@ import {
   parseRegisterReaderInput,
   parseRemoveReaderInput,
   parseResumeSubscriptionInput,
+  parseSavedCardInput,
+  parseSavedCardOwner,
   parseSubscriptionCheckoutInput,
   parseUnpauseSubscriptionInput,
   parseVoidUpdateInput,
   providerFromUrl,
+  RETURN_TO_APP,
   validInstant,
 } from "../../../../../packages/gatekeeper-payments/src/validate.ts";
 import type {
@@ -349,6 +353,18 @@ async function requireHostQueue(queue: ApprovalQueue): Promise<void> {
   }
 }
 
+/**
+ * Closing a payment, and the card a payer has saved, are the host's own only (stage 171, ADR 2311):
+ * the host has established whose card it is and that its owner pressed Pay on the price shown.
+ */
+async function requireHostPaymentQueue(queue: ApprovalQueue): Promise<void> {
+  if (!(await isHostOrdersQueue(queue))) {
+    throw new Error(
+      "Saved cards, and what became of a payment, are asked only by the host, through its own operations.",
+    );
+  }
+}
+
 /** Card readers are the host's own call only (stage 50, ADR 0774). */
 async function requireHostReaderQueue(queue: ApprovalQueue): Promise<void> {
   if (!(await isHostOrdersQueue(queue))) {
@@ -409,6 +425,11 @@ function paymentsSession(context: SessionContext): Session {
     const id = await submit(context, kind, { kind, provider: providerName, input } as StoredAction);
     return { status: (await wasApplied(context, id)) ? "sent" : "pending", id };
   };
+  /** The input with the gatekeeper's own page as the way back, when it is paid from an app. */
+  const returning = async <T extends { returnUrl: string }>(input: T): Promise<T> =>
+    input.returnUrl === RETURN_TO_APP
+      ? { ...input, returnUrl: backToAppUrl(await settingsNow()) }
+      : input;
   /** The fake provider's own Pay and schedule, for the host's pretend payments (the demo's). */
   const pretend = async () => {
     const settings = await settingsNow();
@@ -445,7 +466,8 @@ function paymentsSession(context: SessionContext): Session {
             : []),
         ],
       });
-      const checkout = await use((p) => p.createCheckout(parsed));
+      const going = await returning(parsed);
+      const checkout = await use((p) => p.createCheckout(going));
       return {
         provider: providerName,
         ref: checkout.ref,
@@ -462,6 +484,68 @@ function paymentsSession(context: SessionContext): Session {
         description: `Read checkout \`${checked}\` from ${title}.`,
       });
       return use((p) => p.getPayment(checked));
+    },
+
+    // --- One payment's end, and saved cards (stage 171, ADR 2311): the host's own call only. ---
+
+    async readCheckout(ref: unknown) {
+      const checked = assertProviderRef(ref);
+      await requireHostPaymentQueue(queue);
+      await ready();
+      await observe(queue, {
+        title: "Read whether a payment was made",
+        description: `Read whether payment \`${checked}\` on ${title} is open, made or closed.`,
+      });
+      return { ref: checked, status: await use((p) => p.readCheckout(checked)) };
+    },
+
+    async expireCheckout(ref: unknown) {
+      const checked = assertProviderRef(ref);
+      await requireHostPaymentQueue(queue);
+      await ready();
+      await observe(queue, {
+        title: "Close a payment page",
+        description: `Closed payment \`${checked}\` on ${title}: the time to pay ran out. No money moved.`,
+      });
+      return { ref: checked, status: await use((p) => p.expireCheckout(checked)) };
+    },
+
+    async savedCard(input: unknown) {
+      const parsed = parseSavedCardOwner(input);
+      await requireHostPaymentQueue(queue);
+      await ready();
+      await observe(queue, {
+        title: "Read a saved card",
+        description: `Read the brand and last four digits of the card customer \`${parsed.customerRef}\` has saved with ${title}.`,
+      });
+      return use((p) => p.savedCard(parsed));
+    },
+
+    async prepareSavedCard(input: unknown) {
+      const parsed = parseSavedCardInput(input);
+      await requireHostPaymentQueue(queue);
+      await ready();
+      const amount = formatMinor(parsed.amount, parsed.currency);
+      await observe(queue, {
+        title: sanitizeTitle(`Prepare ${amount} on a saved card for order ${parsed.orderId}`),
+        description: `Prepared a payment of ${amount} on the payer's saved card with ${title}. No money has moved.`,
+        fields: [
+          { label: "Order", kind: "inline", value: parsed.orderId },
+          { label: "Amount", kind: "inline", value: `${amount} (${parsed.amount} minor units)` },
+        ],
+      });
+      return use((p) => p.prepareSavedCard(parsed));
+    },
+
+    async chargeSavedCard(ref: unknown) {
+      const checked = assertProviderRef(ref);
+      await requireHostPaymentQueue(queue);
+      await ready();
+      await observe(queue, {
+        title: "Charge a saved card",
+        description: `Charged payment \`${checked}\` on ${title} to the payer's saved card, as they asked.`,
+      });
+      return { ref: checked, status: await use((p) => p.chargeSavedCard(checked)) };
     },
 
     async refund(input: unknown) {
@@ -509,7 +593,8 @@ function paymentsSession(context: SessionContext): Session {
             : []),
         ],
       });
-      const checkout = await use((p) => p.createSubscriptionCheckout(parsed));
+      const going = await returning(parsed);
+      const checkout = await use((p) => p.createSubscriptionCheckout(going));
       return {
         provider: providerName,
         ref: checkout.ref,

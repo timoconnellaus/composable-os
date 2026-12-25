@@ -302,6 +302,115 @@ export async function payPretendCheckout(
   return (result.value as { paid?: unknown } | null)?.paid === true;
 }
 
+/** What became of one payment the host asked for (stage 171): the gatekeeper's status. */
+export type CheckoutStatus = "open" | "complete" | "expired";
+
+async function checkoutStatus(
+  integrations: IntegrationRuntime | undefined,
+  target: PaymentsTarget,
+  method: "readCheckout" | "expireCheckout",
+  ref: string,
+): Promise<CheckoutStatus> {
+  const result = await requireHostCalls(integrations)({
+    connectionId: target.connectionId,
+    resource: target.resource,
+    method,
+    args: [ref],
+    purpose: "orders",
+  });
+  const status = (result.value as { status?: unknown } | null)?.status;
+  if (status !== "open" && status !== "complete" && status !== "expired") {
+    throw new ConfigError("The payments gatekeeper did not say what became of a payment");
+  }
+  return status;
+}
+
+/** What became of a payment, as the provider says it now. */
+export const readProviderCheckout = (
+  integrations: IntegrationRuntime | undefined,
+  target: PaymentsTarget,
+  ref: string,
+) => checkoutStatus(integrations, target, "readCheckout", ref);
+
+/** Closes a payment still open, so it can never be paid, and says what it is after. */
+export const expireProviderCheckout = (
+  integrations: IntegrationRuntime | undefined,
+  target: PaymentsTarget,
+  ref: string,
+) => checkoutStatus(integrations, target, "expireCheckout", ref);
+
+/** Whose saved card: the payer's provider customer, and the subscription it pays for. */
+export interface SavedCardOwner {
+  customerRef: string;
+  subscriptionRef?: string;
+}
+export interface SavedCard {
+  brand: string;
+  last4: string;
+}
+
+/** The card a payer already has with the business, or null. */
+export async function providerSavedCard(
+  integrations: IntegrationRuntime | undefined,
+  target: PaymentsTarget,
+  owner: SavedCardOwner,
+): Promise<SavedCard | null> {
+  const result = await requireHostCalls(integrations)({
+    connectionId: target.connectionId,
+    resource: target.resource,
+    method: "savedCard",
+    args: [owner],
+    purpose: "orders",
+  });
+  const card = result.value as Partial<SavedCard> | null;
+  return card && typeof card.brand === "string" && typeof card.last4 === "string"
+    ? { brand: card.brand, last4: card.last4 }
+    : null;
+}
+
+/** Prepares one payment on the payer's saved card. Moves no money. */
+export async function prepareProviderSavedCard(
+  integrations: IntegrationRuntime | undefined,
+  target: PaymentsTarget,
+  request: SavedCardOwner & {
+    orderId: string;
+    amount: number;
+    currency: string;
+    description: string;
+    idempotencyKey: string;
+  },
+): Promise<string> {
+  const result = await requireHostCalls(integrations)({
+    connectionId: target.connectionId,
+    resource: target.resource,
+    method: "prepareSavedCard",
+    args: [request],
+    purpose: "orders",
+  });
+  const ref = (result.value as { ref?: unknown } | null)?.ref;
+  if (typeof ref !== "string") {
+    throw new ConfigError("The payments gatekeeper did not prepare a payment");
+  }
+  return ref;
+}
+
+/** Charges a payment `prepareProviderSavedCard` made: at most once, however often it is asked. */
+export async function chargeProviderSavedCard(
+  integrations: IntegrationRuntime | undefined,
+  target: PaymentsTarget,
+  ref: string,
+): Promise<"paid" | "declined" | "pending"> {
+  const result = await requireHostCalls(integrations)({
+    connectionId: target.connectionId,
+    resource: target.resource,
+    method: "chargeSavedCard",
+    args: [ref],
+    purpose: "orders",
+  });
+  const status = (result.value as { status?: unknown } | null)?.status;
+  return status === "paid" || status === "declined" ? status : "pending";
+}
+
 /** Moves one of the fake provider's subscriptions on by a step (a failed charge): the demo's. */
 export async function stepPretendSubscription(
   integrations: IntegrationRuntime | undefined,

@@ -65,6 +65,16 @@ import {
   orderForToken,
   resolveBuyer,
 } from "../orders/guests.ts";
+import {
+  assertPaysInApp,
+  assertUsedInPerson,
+  chargeInApp,
+  IN_APP_STATES,
+  inAppOffer,
+  inAppState,
+  letGo,
+  payInApp,
+} from "../orders/in-app.ts";
 import { EXPIRE_BATCH, expireDueOrders, honourLatePayment, paidLate } from "../orders/late.ts";
 import { movesFollowPerson, releaseUnsettledGuest, startHeld } from "../orders/moves.ts";
 import {
@@ -119,6 +129,7 @@ import {
   loadOrderExpiryMinutes,
   loadOrderTax,
   loadOrderTaxCodes,
+  loadPaysInApp,
   loadRecordedPaymentNotice,
   loadReturnOrigins,
   minChargeSchema,
@@ -127,6 +138,7 @@ import {
   ORDER_CURRENCY_SETTING,
   ORDER_DISCOUNT_LIMIT_SETTING,
   ORDER_EXPIRY_SETTING,
+  ORDER_IN_APP_SETTING,
   ORDER_MIN_CHARGE_SETTING,
   ORDER_MIN_PART_SETTING,
   ORDER_RECORDED_NOTICE_SETTING,
@@ -540,54 +552,57 @@ export const orderStart = defineOperation({
   auditRedact: ["code"],
   // Never the token: it is the guest's, and the audit log is read by staff.
   auditSummary: (output) => ({ id: output.id }),
-  async handler(input, ctx) {
-    const caller = ctx.principal;
-    let personId: string | null;
-    let email: string;
-    let token: string | null = null;
-    if (caller.kind === "customer") {
-      if (input.email !== undefined) {
-        throw new ValidationError("You are signed in: the order uses your account's address", {
-          field: "email",
-        });
-      }
-      const account = await ctx.db
-        .selectFrom("core_customer")
-        .select("email")
-        .where("id", "=", caller.customerId)
-        .executeTakeFirst();
-      if (!account) throw new NotFoundError("customer", caller.customerId);
-      personId = caller.personId;
-      email = account.email;
-    } else {
-      if (!input.email) {
-        throw new ValidationError("An order needs the buyer's email address", { field: "email" });
-      }
-      const buyer = await resolveBuyer(ctx, input.email);
-      personId = buyer.personId;
-      email = buyer.email;
-      if (caller.kind === "public") token = newOrderToken();
-    }
-    const started = await createOrder(ctx, {
-      lines: input.lines,
-      personId,
-      email,
-      placedAs: placedAs(caller),
-      pay: input.pay,
-      accessHash: token ? await hashOrderToken(token) : null,
-      agreements: input.agreements,
-      agesPast: letPast(ctx, input.anyway, AGE_RULES),
-      delivery: input.delivery,
-      code: input.code,
-    });
-    return {
-      ...fromRow(started.row, started.lines.map(toLine), isStaff(ctx)),
-      token,
-      deal: toDeal(started.deal),
-      codeApplied: started.codeApplied,
-    };
-  },
+  handler: startOrder,
 });
+
+/** order.start's work, which starting one in the phone app shares (order.startInApp). */
+async function startOrder(input: z.output<typeof orderStartInput>, ctx: HandlerContext) {
+  const caller = ctx.principal;
+  let personId: string | null;
+  let email: string;
+  let token: string | null = null;
+  if (caller.kind === "customer") {
+    if (input.email !== undefined) {
+      throw new ValidationError("You are signed in: the order uses your account's address", {
+        field: "email",
+      });
+    }
+    const account = await ctx.db
+      .selectFrom("core_customer")
+      .select("email")
+      .where("id", "=", caller.customerId)
+      .executeTakeFirst();
+    if (!account) throw new NotFoundError("customer", caller.customerId);
+    personId = caller.personId;
+    email = account.email;
+  } else {
+    if (!input.email) {
+      throw new ValidationError("An order needs the buyer's email address", { field: "email" });
+    }
+    const buyer = await resolveBuyer(ctx, input.email);
+    personId = buyer.personId;
+    email = buyer.email;
+    if (caller.kind === "public") token = newOrderToken();
+  }
+  const started = await createOrder(ctx, {
+    lines: input.lines,
+    personId,
+    email,
+    placedAs: placedAs(caller),
+    pay: input.pay,
+    accessHash: token ? await hashOrderToken(token) : null,
+    agreements: input.agreements,
+    agesPast: letPast(ctx, input.anyway, AGE_RULES),
+    delivery: input.delivery,
+    code: input.code,
+  });
+  return {
+    ...fromRow(started.row, started.lines.map(toLine), isStaff(ctx)),
+    token,
+    deal: toDeal(started.deal),
+    codeApplied: started.codeApplied,
+  };
+}
 
 // --- A quote: the host's prices, holding nothing (ADR 0683) ------------------------------------
 
@@ -1235,6 +1250,171 @@ export const orderCheckout = defineOperation({
       expiresAt: opened.expiresAt,
       credit: opened.credit,
     };
+  },
+});
+
+// --- Paying in the phone app (stage 171, ADRs 2310 to 2312) ----------------------------------------
+
+/** What only the signed-in person's own app calls: never an AI, and never on their behalf. */
+const IN_APP = {
+  audiences: ["customer"],
+  actors: ["human"],
+  hostInternal: true,
+  mcp: { expose: false },
+} as const;
+
+const savedCardSchema = z.object({
+  brand: z.string().describe("The brand, lower case: visa, mastercard"),
+  last4: z.string(),
+});
+
+/** The signed-in customer's own order; anybody else's is not found. */
+async function ownOrder(ctx: HandlerContext, id: string): Promise<OrderRow> {
+  await ctx.records.get("order", id);
+  const row = await loadOrderRow(ctx.db, id);
+  if (row.invoice_id) throw new NotFoundError("order", id);
+  return row;
+}
+
+export const orderInApp = defineOperation({
+  name: "order.inApp",
+  description:
+    "Whether the signed-in customer can pay in the phone app here, and the card they already have " +
+    "with the business (its brand and last four digits), or null. Only a card they gave when they " +
+    "started a plan: nothing is ever saved without being asked. Read-only.",
+  input: z.object({}),
+  output: z.object({
+    on: z.boolean().describe("The business takes cards in the app now"),
+    card: savedCardSchema.nullable(),
+  }),
+  permission: "records:read",
+  risk: "read",
+  ...IN_APP,
+  // Asks the payment provider which card it is.
+  publicLimit: { tier: "write", perCaller: {}, group: "order.inApp" },
+  async handler(_input, ctx) {
+    return inAppOffer(ctx);
+  },
+});
+
+export const orderStartInApp = defineOperation({
+  name: "order.startInApp",
+  description:
+    "Start an order from the phone app, for things used in person: a pass, a plan paid upfront, an " +
+    "event, gear. As order.start, which prices it; anything used online is refused (rule " +
+    "online_only: it is bought on the website), and so is everything while the business has paying " +
+    "in the app turned off. order.payInApp pays it.",
+  input: orderStartInput.omit({ email: true, agreements: true, anyway: true, pay: true }),
+  output: orderSchema.extend({ deal: dealSchema, codeApplied: codeAppliedSchema }),
+  permission: "records:write",
+  risk: "write",
+  ...IN_APP,
+  // With order.start: one count for both (ADR 0940).
+  publicLimit: { tier: "write", perCaller: {}, group: "order.start", guesses: "code" },
+  redact: ["address"],
+  auditRedact: ["code"],
+  auditSummary: (output) => ({ id: output.id }),
+  async handler(input, ctx) {
+    await assertPaysInApp(ctx);
+    await assertUsedInPerson(ctx, input.lines);
+    if (input.delivery) await assertUsedInPerson(ctx, [input.delivery]);
+    const { token: _token, ...started } = await startOrder({ ...input, pay: "full" }, ctx);
+    return started;
+  },
+});
+
+export const orderPayInApp = defineOperation({
+  name: "order.payInApp",
+  description:
+    "Pay the signed-in customer's own unpaid order from the phone app. Answers what to do next: " +
+    "`page`, open `url` (the payment provider's own page) in the app's browser sheet; `card`, call " +
+    "order.chargeSavedCard for the card they already have (asked for with `savedCard`); `paying`, " +
+    "an earlier payment is going through; `paid`, nothing is left to pay (credit covered it, or it " +
+    "was paid). Any page opened for the order before is closed first, so it is never paid twice. " +
+    "Refused for anything used online (rule online_only), when the time to pay is over (rule " +
+    "hold_gone), and while paying in the app is off. Closing the sheet tells the host nothing: " +
+    "ask order.inAppState.",
+  input: z.object({
+    id: orderId,
+    savedCard: z.boolean().default(false).describe("Use the card order.inApp gave"),
+    credit: z.boolean().default(true).describe("Whether their credit is used first"),
+  }),
+  output: z.object({
+    next: z.enum(["page", "card", "paying", "paid"]),
+    url: z.string().nullable(),
+    amount: z.number().describe("What the card pays, in the currency's minor unit"),
+    currency: z.string(),
+    credit: z.number().describe("What their credit or a gift card pays of it"),
+    expiresAt: z.string().nullable().describe("Until when it can be paid"),
+  }),
+  permission: "records:write",
+  risk: "write",
+  ...IN_APP,
+  // With order.checkout: each opens the provider's page.
+  publicLimit: { tier: "write", perCaller: { by: "id" }, group: "order.checkout" },
+  auditSummary: (output, input) => ({ id: input.id, next: output.next, amount: output.amount }),
+  async handler(input, ctx) {
+    const row = await ownOrder(ctx, input.id);
+    return payInApp(ctx, row, { credit: input.credit, card: input.savedCard });
+  },
+});
+
+export const orderChargeSavedCard = defineOperation({
+  name: "order.chargeSavedCard",
+  description:
+    "Charge the signed-in customer's saved card for the payment order.payInApp just prepared, for " +
+    "the `amount` they were shown; refused when it is another (rule price_changed). At most one " +
+    "charge however often it is asked. `declined`: nothing was taken, pay with another card. " +
+    "`paid` and `pending` are the provider's word: order.inAppState says when the host has it.",
+  input: z.object({
+    id: orderId,
+    amount: z.number().int().positive().describe("What they were shown, in minor units"),
+  }),
+  output: z.object({ status: z.enum(["paid", "declined", "pending"]) }),
+  permission: "records:write",
+  risk: "write",
+  ...IN_APP,
+  publicLimit: { tier: "write", perCaller: { by: "id" }, group: "order.checkout" },
+  auditSummary: (output, input) => ({ id: input.id, status: output.status }),
+  async handler(input, ctx) {
+    const row = await ownOrder(ctx, input.id);
+    return { status: await chargeInApp(ctx, row, input.amount) };
+  },
+});
+
+export const orderInAppState = defineOperation({
+  name: "order.inAppState",
+  description:
+    "How the signed-in customer's own order stands after they were on its payment page: `to_pay` " +
+    "(nothing paid, still held until `expiresAt`), `paying` (the payment provider has it and the " +
+    "host is waiting to hear), `paid`, or `gone` (its time ran out, or it was given up). Read-only.",
+  input: z.object({ id: orderId }),
+  output: z.object({ state: z.enum(IN_APP_STATES), expiresAt: z.string().nullable() }),
+  permission: "records:read",
+  risk: "read",
+  ...IN_APP,
+  publicLimit: { tier: "read" },
+  async handler(input, ctx) {
+    const row = await ownOrder(ctx, input.id);
+    return { state: await inAppState(ctx, row), expiresAt: row.expires_at };
+  },
+});
+
+export const orderLetGo = defineOperation({
+  name: "order.letGo",
+  description:
+    "Give up the signed-in customer's own unpaid order and the place it holds, because they picked " +
+    "something else. Its payment page is closed first. Refused when a payment is going through " +
+    "(rule being_paid). Nothing happens when it is over already.",
+  input: z.object({ id: orderId }),
+  output: z.object({ id: z.string() }),
+  permission: "records:write",
+  risk: "write",
+  ...IN_APP,
+  publicLimit: { tier: "write", perCaller: { by: "id" }, group: "order.checkout" },
+  async handler(input, ctx) {
+    await letGo(ctx, await ownOrder(ctx, input.id));
+    return { id: input.id };
   },
 });
 
@@ -2181,6 +2361,9 @@ const orderSettings = z.object({
       "How much credit one member of staff may give in 30 days without an admin's approval, in " +
         "minor units.",
     ),
+  inApp: z
+    .boolean()
+    .describe("People pay by card in the phone app, for what they use in person (ADR 2310)"),
 });
 
 async function loadSettings(ctx: HandlerContext) {
@@ -2198,6 +2381,7 @@ async function loadSettings(ctx: HandlerContext) {
     giftCardAmounts: await loadGiftCardAmounts(ctx.db),
     giftCardYears: await loadGiftCardYears(ctx.db),
     creditLimit: await loadCreditLimit(ctx.db),
+    inApp: await loadPaysInApp(ctx.db),
   };
 }
 
@@ -2249,8 +2433,8 @@ export const orderSettingsUpdate = defineOperation({
     "the payment provider calculates tax at checkout, the product tax code of an object for " +
     "sale, how much staff may take off an order on their own, or above what a payment recorded " +
     "by hand tells admins, the smallest amount an order can be charged after a discount, when " +
-    "credit and gift cards run out, the amounts gift cards are sold for, or how much credit " +
-    "staff may give without approval. " +
+    "credit and gift cards run out, the amounts gift cards are sold for, how much credit " +
+    "staff may give without approval, or whether people can pay in the phone app. " +
     "Only what you pass changes. Orders already started keep the currency they were " +
     "started in; turning tax on or off changes only payments made from then on. Admins only, " +
     "and only a human can call it: AI assistants, MCP clients, automations and extensions are " +
@@ -2304,6 +2488,10 @@ export const orderSettingsUpdate = defineOperation({
     creditLimit: creditLimitSchema
       .optional()
       .describe("Credit one member of staff may give in 30 days without approval (minor units)"),
+    inApp: z
+      .boolean()
+      .optional()
+      .describe("Whether people pay by card in the phone app, for what they use in person"),
   }),
   output: orderSettings.extend({ previous: orderSettings }),
   permission: "settings:manage",
@@ -2313,7 +2501,7 @@ export const orderSettingsUpdate = defineOperation({
   async handler(input, ctx) {
     if (Object.values(input).every((value) => value === undefined)) {
       throw new ValidationError(
-        "Pass currency, expiryMinutes, minPartPayment, returnOrigins, tax, taxCodes, discountLimit, recordedPaymentNotice, minCharge, creditMonths, giftCardAmounts, giftCardYears or creditLimit",
+        "Pass currency, expiryMinutes, minPartPayment, returnOrigins, tax, taxCodes, discountLimit, recordedPaymentNotice, minCharge, creditMonths, giftCardAmounts, giftCardYears, creditLimit or inApp",
       );
     }
     for (const object of Object.keys(input.taxCodes ?? {})) {
@@ -2341,6 +2529,7 @@ export const orderSettingsUpdate = defineOperation({
       giftCardAmounts: input.giftCardAmounts ?? previous.giftCardAmounts,
       giftCardYears: input.giftCardYears ?? previous.giftCardYears,
       creditLimit: input.creditLimit ?? previous.creditLimit,
+      inApp: input.inApp ?? previous.inApp,
     };
     const store = (key: string, field: keyof typeof next) => {
       const value = JSON.stringify(next[field]);
@@ -2372,6 +2561,7 @@ export const orderSettingsUpdate = defineOperation({
     if (input.giftCardAmounts !== undefined) store(GIFT_CARD_AMOUNTS_SETTING, "giftCardAmounts");
     if (input.giftCardYears !== undefined) store(GIFT_CARD_YEARS_SETTING, "giftCardYears");
     if (input.creditLimit !== undefined) store(CREDIT_LIMIT_SETTING, "creditLimit");
+    if (input.inApp !== undefined) store(ORDER_IN_APP_SETTING, "inApp");
     if (input.recordedPaymentNotice !== undefined) {
       store(ORDER_RECORDED_NOTICE_SETTING, "recordedPaymentNotice");
     }
@@ -2419,6 +2609,19 @@ export const orderStartHeld = defineOperation({
       .describe("The buyer's address: required for a guest; a signed-in customer passes none"),
     agreements: guestAcceptancesSchema.optional(),
     code: codeSchema.optional(),
+    inApp: z
+      .boolean()
+      .optional()
+      .describe(
+        "It will be paid for in the phone app: refused for anything used online, and held for " +
+          "the pack's own minutes",
+      ),
+    price: z
+      .number()
+      .positive()
+      .max(1_000_000)
+      .optional()
+      .describe("The price of one, only from the pack's own tool where its object lets it say"),
   }),
   output: orderSchema.extend({
     recordId: z.string().describe("The record made and held for the order"),
@@ -2519,6 +2722,12 @@ export const orderOperations = [
   orderSetPerson,
   orderOverdue,
   orderCheckout,
+  orderInApp,
+  orderStartInApp,
+  orderPayInApp,
+  orderChargeSavedCard,
+  orderInAppState,
+  orderLetGo,
   orderToPay,
   orderApplyPaymentEvent,
   orderExpireDue,

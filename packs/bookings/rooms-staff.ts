@@ -59,6 +59,7 @@ const dayItem = z.object({
   included: z.boolean().describe("A plan includes it"),
   owes: money.describe("Still to pay at the desk"),
   paid: z.boolean(),
+  paying: z.boolean().describe("Held for a few minutes while they pay for it in the app"),
   lengthId: z.string().nullable(),
   note: z.string().nullable(),
 });
@@ -165,8 +166,9 @@ export const roomDay = defineTool({
               people: v ? (num(v.people) ?? 1) : null,
               personId,
               included: v ? text(v.holder) !== null && !flag(v.owes) : false,
-              owes: v ? toPay(v) : null,
+              owes: v && v.state !== "pending" ? toPay(v) : null,
               paid: v ? text(v.paidAt) !== null : false,
+              paying: v?.state === "pending",
               lengthId: text(v?.length),
               note: text(v?.note),
             };

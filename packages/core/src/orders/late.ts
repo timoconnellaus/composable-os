@@ -14,6 +14,7 @@ import { getObject } from "../fields/index.ts";
 import { notifyStatements } from "../notifications/send.ts";
 import type { HandlerContext } from "../operation.ts";
 import { creditAgain, spendCredit } from "../stored-value/pay.ts";
+import { stillPaying } from "./in-app.ts";
 import { changeOrder, formatMoney, type OrderRow, overdueOrders } from "./orders.ts";
 
 /** How many pending orders one sweep expires. */
@@ -28,7 +29,10 @@ export function dueOrders(db: CrmDb["query"], now: string) {
     .orderBy("expires_at");
 }
 
-/** Expires pending orders whose time is up, in the calling operation's batch. */
+/**
+ * Expires pending orders whose time is up, in the calling operation's batch. One that holds a place
+ * has its open payments closed first, so nobody pays for a place that has gone (ADR 2311).
+ */
 export async function expireDueOrders(
   ctx: HandlerContext,
   limit = EXPIRE_BATCH,
@@ -37,11 +41,13 @@ export async function expireDueOrders(
     .selectAll()
     .limit(Math.min(Math.max(limit, 1), EXPIRE_BATCH))
     .execute();
-  for (const row of rows) {
+  const kept = await stillPaying(ctx, rows);
+  const due = rows.filter((row) => !kept.has(row.id));
+  for (const row of due) {
     // The host's move: nothing was paid in time. Its places go back (orders/holds.ts).
     await changeOrder(ctx, row, "expired", {}, "host");
   }
-  return rows.map((row) => row.id);
+  return due.map((row) => row.id);
 }
 
 export interface LatePayment {

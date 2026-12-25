@@ -34,6 +34,7 @@ import { getObject, listObjects } from "../fields/index.ts";
 import type { MovesDefinition, ObjectDefinition } from "../fields/types.ts";
 import { newId } from "../ids.ts";
 import { notifyStatements } from "../notifications/send.ts";
+import { assertThingBookable } from "../occupies/open.ts";
 import { type HandlerContext, type RecordChange, recordHostChange } from "../operation.ts";
 import { createRecord, updateRecord } from "../operations/record.ts";
 import { enforceHold } from "../person-stops/enforce.ts";
@@ -47,7 +48,9 @@ import { guardStatement } from "../recurring/bookkeeping.ts";
 import { erasedAddresses } from "../sync/ingest.ts";
 import { isLiveDependant, linkGuardStatement } from "../visibility/guardians.ts";
 import { orgReader, visibleSource } from "../visibility/index.ts";
+import { paymentsTarget } from "./gateway.ts";
 import { hashOrderToken, newOrderToken, resolveBuyer } from "./guests.ts";
+import { assertPaysInApp, usedInPerson } from "./in-app.ts";
 import {
   changeOrder,
   createOrder,
@@ -76,6 +79,13 @@ export interface StartHeldInput {
   agreements?: readonly GuestAcceptance[] | undefined;
   /** A promo code the buyer typed (ADR 0693): the host decides what, if anything, it takes off. */
   code?: string | undefined;
+  /**
+   * Paid for in the phone app (stage 171): only what is used in person, only while the business
+   * takes payment there, and held for the object's own time (`moves.hold`).
+   */
+  inApp?: boolean | undefined;
+  /** The price of one, in the major unit, from a tool whose object lets it say (`moves.tool`). */
+  price?: number | undefined;
 }
 
 export interface StartedHeld {
@@ -138,6 +148,9 @@ export function hostView(ctx: HandlerContext): HandlerContext {
   }) as HandlerContext;
 }
 
+/** The least and the most minutes `moves.hold` may say, and what it is while it says nothing. */
+const HOLD_MINUTES = { least: 5, most: 60, unset: 10 } as const;
+
 /** The share of a class's places guests may hold unpaid when the setting is empty. */
 export const DEFAULT_HOLD_PERCENT = 50;
 
@@ -167,23 +180,35 @@ export async function startHeld(ctx: HandlerContext, input: StartHeldInput): Pro
     throw new UnknownOperationError("order.startHeld");
   }
   if (caller.kind === "public" && !moves.guest) throw notForSale();
+  // What only this pack's own tool may send (stage 171): a price it worked out, and the fields its
+  // declaration lists. The tool is the host's reviewed code; whoever called it cannot reach these.
+  const tool = ctx.extension?.id === object.extension ? moves.tool : undefined;
+  if (input.price !== undefined && !tool?.price) {
+    throw new ValidationError("The price is the host's to say", { field: "price" });
+  }
+  if (input.inApp && caller.kind !== "customer") throw notForSale();
 
   // What the caller may set: the fields a customer writes, never the state, whose record it is,
   // who made it, or what pays for it (a drop-in holds no allowance).
   const spender =
     object.allowance && object.allowance.kind === "spender" ? object.allowance : undefined;
+  // A plan that covers the person themselves, while they pay for what it does not (the people they
+  // bring): the held record spends from it as a booked one does, where the object declares that.
+  const holderId = spender ? input.values[spender.holder] : undefined;
+  const covered = Boolean(holderId) && spender?.spendIn.includes(moves.held) === true;
   const reserved = new Set(
     [
       states.field,
       customer.field,
       customer.guardians?.madeBy,
-      spender?.holder,
+      covered ? undefined : spender?.holder,
       spender?.waived,
       sellable.price,
       moves.order,
+      moves.paidAt,
     ].filter((f): f is string => typeof f === "string"),
   );
-  const writable = new Set(customer.write);
+  const writable = new Set([...customer.write, ...(tool?.sets ?? [])]);
   for (const name of Object.keys(input.values)) {
     if (reserved.has(name) || !writable.has(name)) {
       throw new ValidationError(`${object.name}.${name} cannot be set here`, { field: name });
@@ -285,7 +310,7 @@ export async function startHeld(ctx: HandlerContext, input: StartHeldInput): Pro
     ...input.values,
     ...(holder ? { [customer.field]: holder } : {}),
     [states.field]: moves.held,
-    ...(spender?.waived ? { [spender.waived]: true } : {}),
+    ...(spender?.waived && !covered ? { [spender.waived]: true } : {}),
     ...(madeBy && payer && caller.kind === "customer" ? { [madeBy]: payer } : {}),
     ...(moves.order ? { [moves.order]: orderId } : {}),
   };
@@ -294,10 +319,24 @@ export async function startHeld(ctx: HandlerContext, input: StartHeldInput): Pro
   // The record's own rules, judged as the caller's create would be (staff: only "closed"), with
   // the guard that what they are read through does not move before this batch commits.
   await assertCreateRules(host, object, after, caller.kind === "staff" ? "staff" : "customer");
+  // A room's free times and limits, held to for a buyer as for their own booking (ADR 2181): the
+  // record is made as the host, whose own writes these do not judge.
+  if (caller.kind !== "staff") {
+    await assertThingBookable(host, object, "", null, after, "customer");
+  }
+  if (input.inApp) {
+    await assertPaysInApp(ctx);
+    await paymentsTarget(ctx.db);
+    if (!(await usedInPerson(host, object, after))) {
+      throw new ValidationError("This is used online, so it is bought on the website.", {
+        rule: "online_only",
+      });
+    }
+  }
 
   // The price of one: the declared path, else the setting, read now (ADR 0505's reader).
   const reader = pathReader(host, object, after);
-  let price: unknown = null;
+  let price: unknown = input.price ?? null;
   if (moves.price?.field !== undefined) price = await reader.read(moves.price.field);
   if (price === UNREADABLE) throw notForSale();
   if ((price === null || price === "") && moves.price?.setting !== undefined) {
@@ -307,6 +346,11 @@ export async function startHeld(ctx: HandlerContext, input: StartHeldInput): Pro
   if (unitPrice === null || unitPrice <= 0) {
     throw new ValidationError("This has no price yet", { rule: "no_price" });
   }
+  const hold = input.inApp && moves.hold ? await reader.setting(moves.hold.setting) : null;
+  const holdMinutes =
+    typeof hold === "number" && Number.isFinite(hold)
+      ? Math.min(Math.max(Math.round(hold), HOLD_MINUTES.least), HOLD_MINUTES.most)
+      : HOLD_MINUTES.unset;
   const titled = moves.title ? await reader.read(moves.title) : null;
   const title = typeof titled === "string" && titled.trim() ? titled.trim() : object.label;
   // The record holds the price in the major unit, as a sellable's price field does.
@@ -396,6 +440,9 @@ export async function startHeld(ctx: HandlerContext, input: StartHeldInput): Pro
     accessHash: token ? await hashOrderToken(token) : null,
     agreements: input.agreements,
     code: input.code,
+    // A tool's price is already what this person pays, and is what they were shown.
+    ...(input.price !== undefined ? { noDeal: true } : {}),
+    ...(input.inApp && moves.hold ? { holdMinutes } : {}),
   });
   return { ...started, recordId, token };
 }
@@ -718,6 +765,7 @@ async function settle(
       recordId,
       {
         ...(owner && !values[ownerField] ? { [ownerField]: owner } : {}),
+        ...(moves.paidAt ? { [moves.paidAt]: ctx.now } : {}),
         [states.field]: moves.paid,
       },
       { by: "host", ...(made ? { checkReferences: false } : {}) },

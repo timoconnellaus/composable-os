@@ -20,6 +20,8 @@ import type {
   PaymentsRegisterReaderInput,
   PaymentsRemoveReaderInput,
   PaymentsResumeSubscriptionInput,
+  PaymentsSavedCardInput,
+  PaymentsSavedCardOwner,
   PaymentsSubscriptionCheckoutInput,
   PaymentsTaxLine,
   PaymentsTaxPlace,
@@ -151,6 +153,14 @@ export function assertReturnUrl(value: unknown): string {
   return text;
 }
 
+/** What a checkout names instead of an address when it is paid from a phone app (stage 171). */
+export const RETURN_TO_APP = "app";
+
+/** A checkout's way back: an address, or the gatekeeper's own page for someone paying in an app. */
+function checkoutReturnUrl(value: unknown): string {
+  return value === RETURN_TO_APP ? RETURN_TO_APP : assertReturnUrl(value);
+}
+
 /** Whether `text` is a line of plain text: no control characters. */
 function singleLine(value: string, name: string): string {
   // biome-ignore lint/suspicious/noControlCharactersInRegex: refusing control characters is the point.
@@ -253,7 +263,7 @@ export function parseCheckoutInput(value: unknown): PaymentsCheckoutInput {
     amount: assertAmount(input.amount),
     currency: assertCurrency(input.currency),
     description: singleLine(boundedString(input.description, "description", 200), "description"),
-    returnUrl: assertReturnUrl(input.returnUrl),
+    returnUrl: checkoutReturnUrl(input.returnUrl),
     idempotencyKey: singleLine(
       boundedString(input.idempotencyKey, "idempotencyKey", 200),
       "idempotencyKey",
@@ -270,6 +280,48 @@ export function parseCheckoutInput(value: unknown): PaymentsCheckoutInput {
   // Only when asked for: without it the input is exactly as before tax existed.
   if (input.tax !== undefined) parsed.tax = parseCheckoutTax(input.tax, parsed.amount);
   return parsed;
+}
+
+const SAVED_CARD_OWNER_KEYS = ["customerRef", "subscriptionRef"] as const;
+
+function savedCardOwner(input: Record<string, unknown>): PaymentsSavedCardOwner {
+  return {
+    customerRef: assertProviderRef(input.customerRef, "customerRef"),
+    ...(input.subscriptionRef !== undefined
+      ? { subscriptionRef: assertProviderRef(input.subscriptionRef, "subscriptionRef") }
+      : {}),
+  };
+}
+
+export function parseSavedCardOwner(value: unknown): PaymentsSavedCardOwner {
+  const input = record(value, "The saved card input");
+  refuseUnknownKeys(input, SAVED_CARD_OWNER_KEYS);
+  return savedCardOwner(input);
+}
+
+const SAVED_CARD_KEYS = [
+  ...SAVED_CARD_OWNER_KEYS,
+  "orderId",
+  "amount",
+  "currency",
+  "description",
+  "idempotencyKey",
+] as const;
+
+export function parseSavedCardInput(value: unknown): PaymentsSavedCardInput {
+  const input = record(value, "The saved card payment");
+  refuseUnknownKeys(input, SAVED_CARD_KEYS);
+  return {
+    ...savedCardOwner(input),
+    orderId: assertOrderId(input.orderId),
+    amount: assertAmount(input.amount),
+    currency: assertCurrency(input.currency),
+    description: singleLine(boundedString(input.description, "description", 200), "description"),
+    idempotencyKey: singleLine(
+      boundedString(input.idempotencyKey, "idempotencyKey", 200),
+      "idempotencyKey",
+    ),
+  };
 }
 
 const REFUND_KEYS = [
@@ -348,7 +400,7 @@ export function parseSubscriptionCheckoutInput(
     currency: assertCurrency(input.currency),
     interval: input.interval as PaymentsInterval,
     description: singleLine(boundedString(input.description, "description", 200), "description"),
-    returnUrl: assertReturnUrl(input.returnUrl),
+    returnUrl: checkoutReturnUrl(input.returnUrl),
     idempotencyKey: singleLine(
       boundedString(input.idempotencyKey, "idempotencyKey", 200),
       "idempotencyKey",

@@ -295,6 +295,8 @@ export default defineExtension({
       },
       sellable: {
         price: "price",
+        // Used in person, so it may be paid for in the app (stage 171, ADR 2310).
+        usedIn: "in_person",
         maxPerOrder: "maxPerOrder",
         // Sold where its item is (decision 3): the host reads the item's mark on every order.
         goods: { soldIn: "item.whereSold" },
@@ -377,6 +379,7 @@ export default defineExtension({
       },
       sellable: {
         price: "price",
+        usedIn: "in_person",
         delivery: { kind: "kind", freeOver: "freeOver", countries: "countries", active: "active" },
         tax: POSTAGE_TAX,
         // A paid post or collect line gives staff a shipment to pack; take it now gives nothing.

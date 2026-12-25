@@ -133,7 +133,26 @@ export interface SellableSpec {
    * `recurring`, `moves`, `onePerPerson` or `maxPerOrder` (one per order), nor beside `stock`.
    */
   delivery?: DeliverySpec;
+  /** Whether what is sold is used in person or online (stage 171, ADR 2310), see UsedInSpec. */
+  usedIn?: UsedInSpec;
 }
+
+/**
+ * Where what is bought is used (stage 171, ADR 2310). The phone app sells only what is used in
+ * person, by card on the payment provider's page: the app stores let goods and services used
+ * outside an app be paid for that way, and want anything used inside one sold through them.
+ *
+ * - `in_person`: every record is (a room, a class pass, a shirt).
+ * - `online`: none is (a course, a video).
+ * - `{ online: [...] }`: in person, but for a record one of these is true of: the first of the
+ *   `first` paths with a value (a field, or through up to two relations) is among `in`.
+ *
+ * Left out: `online`, so nothing is sold in the app until its pack says it may be.
+ */
+export type UsedInSpec =
+  | "in_person"
+  | "online"
+  | { online: readonly { first: readonly string[]; in: readonly (string | boolean)[] }[] };
 
 /** Where goods are sold (stage 37 decision 3, ADR 0682): a select field holds one of these. */
 export const SOLD_IN = ["online", "in_person", "both"] as const;
@@ -252,6 +271,13 @@ export function sellableFinance(finance: FinanceSpec | undefined): {
  *   buyer nothing about who has that address), and is given its Person when the payment is
  *   verified, by the rule a guest's order uses. The customer field must not be `required`; the
  *   host keeps it set in every state but `held`. Without it, a guest cannot buy the object.
+ * - `hold`: a number setting of the extension: the minutes the record is held while it is paid for
+ *   (stage 171). Left out or empty: as long as any unpaid order lasts (Settings, Orders).
+ * - `paidAt`: a read-only datetime field the host writes the moment of the payment into.
+ * - `tool`: what the extension's own tool may send `order.startHeld` for a customer besides the
+ *   fields they write (stage 171): `price`, the price of one, which the tool works out where no
+ *   path says it (a room's price by length and time), and `sets`, fields of the record that a
+ *   customer reads and only a tool sets. Nobody else's call may send either.
  * - `holdCap`: a number setting of the extension: the percent of the claimed record's places that
  *   unpaid guest holds may take at once (at least one). Over it a guest is told to try again soon.
  */
@@ -265,6 +291,9 @@ export interface MovesSpec {
   order?: string;
   guest?: boolean;
   holdCap?: { setting: string };
+  hold?: { setting: string };
+  paidAt?: string;
+  tool?: { price?: boolean; sets?: readonly string[] };
 }
 
 /**
@@ -513,6 +542,29 @@ export const sellableManifestSchema = z
       .strict()
       .optional(),
     onePerPerson: fieldName.optional(),
+    usedIn: z
+      .union([
+        z.enum(["in_person", "online"]),
+        z
+          .object({
+            online: z
+              .array(
+                z
+                  .object({
+                    first: z.array(z.string().min(1).max(130)).min(1).max(4),
+                    in: z
+                      .array(z.union([z.string().max(100), z.boolean()]))
+                      .min(1)
+                      .max(20),
+                  })
+                  .strict(),
+              )
+              .min(1)
+              .max(6),
+          })
+          .strict(),
+      ])
+      .optional(),
     moves: z
       .object({
         held: z.string().min(1).max(100),
@@ -527,6 +579,12 @@ export const sellableManifestSchema = z
         order: fieldName.optional(),
         guest: z.boolean().optional(),
         holdCap: z.object({ setting: fieldName }).strict().optional(),
+        hold: z.object({ setting: fieldName }).strict().optional(),
+        paidAt: fieldName.optional(),
+        tool: z
+          .object({ price: z.boolean().optional(), sets: z.array(fieldName).max(20).optional() })
+          .strict()
+          .optional(),
       })
       .strict()
       .optional(),
@@ -791,6 +849,18 @@ export function checkObjectSellable(
   }
   if (sellable.grants) checkGrants(m, name, object, sellable.grants, `${path}.grants`, contract);
   if (sellable.moves) checkMoves(m, name, object, sellable.moves, `${path}.moves`, contract);
+  if (typeof sellable.usedIn === "object") {
+    for (const [i, clause] of sellable.usedIn.online.entries()) {
+      for (const at of clause.first) {
+        if (!resolveFieldPath(m, object, at)) {
+          contract(
+            `${path}.usedIn.online.${i}`,
+            `"${at}" must be a field of ${name}, or <relation>.<field> through up to two relations`,
+          );
+        }
+      }
+    }
+  }
   if (sellable.goods || sellable.delivery) checkGoods(m, name, object, path, contract);
   if (sellable.finance) {
     checkFinance(m, name, object, sellable.finance, `${path}.finance`, contract);
@@ -1032,6 +1102,35 @@ function checkMoves(
     const order = field(moves.order);
     if (order?.type !== "text" || order.many || !order.readOnly) {
       contract(`${path}.order`, `"${moves.order}" must be a readOnly text field of ${name}`);
+    }
+  }
+  if (moves.paidAt !== undefined) {
+    const paidAt = field(moves.paidAt);
+    if (paidAt?.type !== "datetime" || paidAt.many || !paidAt.readOnly) {
+      contract(`${path}.paidAt`, `"${moves.paidAt}" must be a readOnly datetime field of ${name}`);
+    }
+  }
+  if (moves.hold) {
+    const settings = m.settings ?? {};
+    const setting = Object.hasOwn(settings, moves.hold.setting)
+      ? settings[moves.hold.setting]
+      : undefined;
+    if (setting?.type !== "number") {
+      contract(
+        `${path}.hold.setting`,
+        `"${moves.hold.setting}" must be a number setting of ${m.id}`,
+      );
+    }
+  }
+  if (moves.tool?.price && moves.price) {
+    contract(`${path}.tool.price`, "The price is a path or a setting, or the tool's: not both");
+  }
+  for (const [i, local] of (moves.tool?.sets ?? []).entries()) {
+    const kept = [moves.order, moves.paidAt, sellable.price, object.states?.field];
+    if (!field(local) || kept.includes(local) || local === object.customer?.field) {
+      contract(`${path}.tool.sets.${i}`, `"${local}" must be a field of ${name} a tool may set`);
+    } else if (!object.customer?.read.includes(local)) {
+      contract(`${path}.tool.sets.${i}`, `"${local}" must be one its customer reads`);
     }
   }
   if (moves.price) {

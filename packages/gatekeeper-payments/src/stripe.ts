@@ -37,6 +37,9 @@ import type {
   PaymentsRegisterReaderInput,
   PaymentsRemoveReaderInput,
   PaymentsResumeSubscriptionInput,
+  PaymentsSavedCard,
+  PaymentsSavedCardInput,
+  PaymentsSavedCardOwner,
   PaymentsSubscription,
   PaymentsSubscriptionStatus,
   PaymentsSubscriptionTrigger,
@@ -106,6 +109,26 @@ class StripeCallError extends Error {
   ) {
     super(message);
   }
+}
+
+/** Whether a reference is a PaymentIntent's (a saved card's payment), not a Checkout Session's. */
+const isIntent = (ref: string) => ref.startsWith("pi_");
+
+/** A PaymentIntent as one of the three things the host asks of a payment. */
+function intentState(intent: Record<string, unknown>): "open" | "complete" | "expired" {
+  if (intent.status === "succeeded" || intent.status === "processing") return "complete";
+  return intent.status === "canceled" ? "expired" : "open";
+}
+
+/** A PaymentMethod that is a card, as its id, brand and last four digits; null when it is not. */
+function cardOf(value: unknown): { id: string; brand: string; last4: string } | null {
+  const method = metadataOf(value);
+  const card = metadataOf(method.card);
+  const id = stringOrNull(method.id);
+  const last4 = stringOrNull(card.last4);
+  if (id === null || last4 === null || !/^\d{4}$/.test(last4)) return null;
+  const brand = stringOrNull(card.brand);
+  return { id, brand: brand && /^[a-z_]{1,30}$/.test(brand) ? brand : "card", last4 };
 }
 
 export class StripeProvider implements PaymentProvider {
@@ -181,6 +204,137 @@ export class StripeProvider implements PaymentProvider {
       undefined,
     );
     return sessionToPayment(body, ref);
+  }
+
+  async readCheckout(ref: string): Promise<"open" | "complete" | "expired"> {
+    if (!isIntent(ref)) return this.getSubscriptionCheckout(ref);
+    const { body } = await this.#call(
+      "GET",
+      `/v1/payment_intents/${encodeURIComponent(ref)}`,
+      undefined,
+      undefined,
+      STRIPE_BILLING_VERSION,
+    );
+    return intentState(body);
+  }
+
+  async expireCheckout(ref: string): Promise<"open" | "complete" | "expired"> {
+    if (!isIntent(ref)) return this.expireSubscriptionCheckout(ref);
+    // A payment that has succeeded, or is with the bank, cannot be cancelled
+    // (docs.stripe.com/api/payment_intents/cancel): refused, and the read says which it is.
+    try {
+      await this.#call(
+        "POST",
+        `/v1/payment_intents/${encodeURIComponent(ref)}/cancel`,
+        new URLSearchParams(),
+        undefined,
+        STRIPE_BILLING_VERSION,
+      );
+    } catch (error) {
+      if (!(error instanceof StripeCallError) || error.outcome !== "refused") throw error;
+    }
+    return this.readCheckout(ref);
+  }
+
+  async savedCard(owner: PaymentsSavedCardOwner): Promise<PaymentsSavedCard | null> {
+    const found = await this.#savedCard(owner);
+    return found ? { brand: found.brand, last4: found.last4 } : null;
+  }
+
+  /**
+   * The card a payer's subscription is paid with, else the newest card the provider keeps for
+   * them. A subscription started on Checkout keeps its card as its own `default_payment_method`
+   * (docs.stripe.com/api/subscriptions/object); a card changed in the portal becomes the
+   * customer's. A customer Stripe no longer has is one with no card.
+   */
+  async #savedCard(
+    owner: PaymentsSavedCardOwner,
+  ): Promise<{ id: string; brand: string; last4: string } | null> {
+    try {
+      if (owner.subscriptionRef) {
+        const { body } = await this.#call(
+          "GET",
+          `/v1/subscriptions/${encodeURIComponent(owner.subscriptionRef)}?expand[]=default_payment_method`,
+          undefined,
+          undefined,
+          STRIPE_BILLING_VERSION,
+        );
+        const own = idOf(body.customer) === owner.customerRef;
+        const card = own ? cardOf(body.default_payment_method) : null;
+        if (card) return card;
+      }
+      const { body } = await this.#call(
+        "GET",
+        `/v1/customers/${encodeURIComponent(owner.customerRef)}/payment_methods?type=card&limit=1`,
+        undefined,
+        undefined,
+        STRIPE_BILLING_VERSION,
+      );
+      return cardOf(Array.isArray(body.data) ? body.data[0] : null);
+    } catch (error) {
+      if (error instanceof StripeCallError && error.outcome === "refused") return null;
+      throw error;
+    }
+  }
+
+  /**
+   * A PaymentIntent on the saved card, not confirmed: no money moves until `chargeSavedCard`. The
+   * card is fixed when it is made, so what is charged is the card the buyer was shown.
+   */
+  async prepareSavedCard(input: PaymentsSavedCardInput): Promise<{ ref: string }> {
+    const card = await this.#savedCard(input);
+    if (!card) throw new Error("The payer has no saved card with Stripe.");
+    const form = new URLSearchParams();
+    form.set("amount", String(input.amount));
+    form.set("currency", input.currency.toLowerCase());
+    form.set("customer", input.customerRef);
+    form.set("payment_method", card.id);
+    form.set("payment_method_types[0]", "card");
+    form.set("description", input.description);
+    form.set("metadata[order_id]", input.orderId);
+    form.set("metadata[cos_saved_card]", "1");
+    const { body } = await this.#call(
+      "POST",
+      "/v1/payment_intents",
+      form,
+      input.idempotencyKey,
+      STRIPE_BILLING_VERSION,
+    );
+    const ref = stringOrNull(body.id);
+    if (ref === null) throw new Error("Stripe answered the payment without an id.");
+    return { ref };
+  }
+
+  /**
+   * Confirms the intent. `error_on_requires_action` declines a card whose bank wants the buyer to
+   * confirm (docs.stripe.com/api/payment_intents/confirm): the payment page asks for that. An
+   * intent is paid at most once, so asking again after a lost answer never charges twice: Stripe
+   * refuses it, and the read says how it stands.
+   */
+  async chargeSavedCard(ref: string): Promise<"paid" | "declined" | "pending"> {
+    const form = new URLSearchParams();
+    form.set("error_on_requires_action", "true");
+    let intent: Record<string, unknown>;
+    try {
+      ({ body: intent } = await this.#call(
+        "POST",
+        `/v1/payment_intents/${encodeURIComponent(ref)}/confirm`,
+        form,
+        undefined,
+        STRIPE_BILLING_VERSION,
+      ));
+    } catch (error) {
+      if (!(error instanceof StripeCallError) || error.outcome !== "refused") throw error;
+      ({ body: intent } = await this.#call(
+        "GET",
+        `/v1/payment_intents/${encodeURIComponent(ref)}`,
+        undefined,
+        undefined,
+        STRIPE_BILLING_VERSION,
+      ));
+    }
+    if (intent.status === "succeeded") return "paid";
+    return intent.status === "processing" ? "pending" : "declined";
   }
 
   async refund(
@@ -1707,9 +1861,13 @@ export function mapStripeEvent(
 
   // A card-present payment on a reader (stage 50, ADR 0774). A web checkout's PaymentIntent
   // succeeds too, and is reported by its session above, so only a `card_present` one is read here.
-  // Its own id is both the reference the host stored when it presented and the payment's.
+  // Its own id is both the reference the host stored when it presented and the payment's. So is a
+  // saved card's (stage 171), which has no session either and says so in its metadata.
   const methods = Array.isArray(object.payment_method_types) ? object.payment_method_types : [];
-  if (type === "payment_intent.succeeded" && methods.includes("card_present")) {
+  if (
+    type === "payment_intent.succeeded" &&
+    (methods.includes("card_present") || metadata.cos_saved_card === "1")
+  ) {
     const orderId = stringOrNull(metadata.order_id);
     const ref = stringOrNull(object.id);
     const amount = nonNegativeInteger(object.amount_received);
