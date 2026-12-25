@@ -19,9 +19,11 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@composable-os/ui/components/select";
+import { SettingSentence } from "@composable-os/ui/components/setting-sentence";
 import { Skeleton } from "@composable-os/ui/components/skeleton";
 import { Switch } from "@composable-os/ui/components/switch";
 import { Textarea } from "@composable-os/ui/components/textarea";
+import { named } from "@composable-os/ui/lib/cos-name";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { LockIcon } from "lucide-react";
 import { type FormEvent, useState } from "react";
@@ -57,6 +59,7 @@ function OrderSettingsPage() {
       {isAdmin ? (
         <div className="grid gap-6">
           <OrderSettingsForm />
+          <MoneyOwedSettings />
           <CreditSettings />
           <TaxSettings />
         </div>
@@ -70,6 +73,74 @@ function OrderSettingsPage() {
         </p>
       )}
     </PageLayout>
+  );
+}
+
+/** How many days money may be owed before it stops bookings. */
+const OWING_CHOICES = [1, 3, 7, 14, 30];
+/** What turning it on starts at. */
+const OWING_DAYS = 7;
+
+/**
+ * Money owed as a reason someone can't book (stage 146, ADR 2060): off until a day is picked. The
+ * host works it out each time they try to book, so it is over as soon as it is paid.
+ */
+function MoneyOwedSettings() {
+  const settings = useOp("person.hold.settings.get", {});
+  const update = useOpMutation("person.hold.settings.update");
+  if (settings.isPending) return <Skeleton className="h-28" />;
+  if (settings.isError) return null;
+  const days = settings.data.owingDays;
+  const words = (n: number) => (n === 1 ? "1 day" : `${n} days`);
+  // One set to another number over the API stays in the list.
+  const choices = [...new Set([...OWING_CHOICES, ...(days ? [days] : [])])].sort((a, b) => a - b);
+
+  async function save(owingDays: number | null) {
+    try {
+      await update.mutateAsync({ owingDays });
+      toast.success("Saved");
+    } catch (error) {
+      toast.error(errorMessage(error));
+    }
+  }
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Money owed</CardTitle>
+        <CardDescription>
+          They can still open their account and pay, and can book again as soon as they have.
+        </CardDescription>
+      </CardHeader>
+      <CardContent {...named("part", "money-owed-settings")}>
+        <SettingSentence
+          control="switch"
+          before="Money owed stops bookings"
+          switchProps={{
+            checked: days !== null,
+            disabled: update.isPending,
+            onCheckedChange: (on) => void save(on ? OWING_DAYS : null),
+          }}
+        />
+        {days === null ? null : (
+          <SettingSentence
+            before="when it is owed for more than"
+            value={words(days)}
+            hasAfter={false}
+            selectTriggerProps={{
+              value: String(days),
+              onValueChange: (value) => void save(Number(value)),
+              disabled: update.isPending,
+            }}
+            selectTriggerChildren={choices.map((n) => (
+              <SelectItem key={n} value={String(n)}>
+                {words(n)}
+              </SelectItem>
+            ))}
+          />
+        )}
+      </CardContent>
+    </Card>
   );
 }
 

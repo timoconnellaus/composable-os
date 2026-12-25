@@ -1585,7 +1585,8 @@ Start an order for one or more records that are for sale, as a signed-in custome
 | `agreements[].answers[].key` | string | yes | min length 1, max length 40 |   |
 | `agreements[].answers[].yes` | boolean | yes |   |   |
 | `agreements[].answers[].note` | string |   | max length 1000 |   |
-| `anyway` | object |   |   | Go ahead although a rule says no (their age, no date of birth). Only a person on the staff, after being shown the refusal; kept with the reason. |
+| `anyway` | object |   |   | Go ahead although a rule says no (their age, no date of birth, on hold, or outside what they can book: the last two need a reason). Only a person on the staff, after being shown the refusal; kept with the reason. |
+| `anyway.rules` | array of `"ages"`, `"birth_date_needed"`, `"person_on_hold"`, `"person_limited"` | yes | at least 1, at most 4 | The rules you were shown: each refusal's code. Any other rule still refuses |
 | `anyway.reason` | string |   | max length 300 | Why, in your words |
 | `code` | string |   | min length 1, max length 64 | A promo code the buyer typed. The host decides what it takes off, from the discount it names: the better for the buyer of it and any membership's price applies. One answer for a code that does not apply, whatever the reason. |
 | `delivery` | object |   |   | How the goods get to the buyer, when the order has goods (records sold as goods): one delivery option (posted, collected, or taken now in person) and, to post, the address. Required with goods, refused without. The host prices it (free over an amount when the option says so) and works out from it whether the order is online or in person; each goods line must be sold there. |

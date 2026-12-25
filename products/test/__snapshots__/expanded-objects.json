@@ -1315,6 +1315,14 @@
           {
             "label": "No date of birth",
             "value": "birth_date_needed"
+          },
+          {
+            "label": "On hold",
+            "value": "person_on_hold"
+          },
+          {
+            "label": "Outside what they can book",
+            "value": "person_limited"
           }
         ],
         "readOnly": true,
@@ -1358,7 +1366,7 @@
         "type": "datetime"
       },
       "passedOverReason": {
-        "description": "The host's reason (no_uses_left, ended, not_live, not_covered…), shown in words.",
+        "description": "The host's reason (no_uses_left, ended, not_live, not_covered, on_hold…), shown in words.",
         "format": "reason",
         "label": "Why passed over",
         "readOnly": true,
@@ -1387,6 +1395,21 @@
     "live": [
       "class"
     ],
+    "personRules": {
+      "anyway": "anywayRules",
+      "at": "class.startsAt",
+      "cancel": "cancelled_by_us",
+      "enter": [
+        "pending",
+        "waiting",
+        "booked"
+      ],
+      "person": "person",
+      "what": [
+        "class.classType"
+      ],
+      "zone": "class.timezone"
+    },
     "place": {
       "key": "bookings",
       "order": 32
@@ -2208,6 +2231,14 @@
           {
             "label": "No date of birth",
             "value": "birth_date_needed"
+          },
+          {
+            "label": "On hold",
+            "value": "person_on_hold"
+          },
+          {
+            "label": "Outside what they can book",
+            "value": "person_limited"
           }
         ],
         "readOnly": true,
@@ -2290,6 +2321,21 @@
       "only": "exclusive",
       "starts": "startsAt",
       "thing": "room"
+    },
+    "personRules": {
+      "anyway": "anywayRules",
+      "at": "startsAt",
+      "cancel": "cancelled_by_us",
+      "enter": [
+        "pending",
+        "unpaid",
+        "booked"
+      ],
+      "person": "person",
+      "what": [
+        "service"
+      ],
+      "zone": "timezone"
     },
     "place": {
       "key": "bookings",
@@ -11799,6 +11845,14 @@
           {
             "label": "No date of birth",
             "value": "birth_date_needed"
+          },
+          {
+            "label": "On hold",
+            "value": "person_on_hold"
+          },
+          {
+            "label": "Outside what they can book",
+            "value": "person_limited"
           }
         ],
         "readOnly": true,

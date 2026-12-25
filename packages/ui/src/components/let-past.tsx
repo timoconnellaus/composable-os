@@ -1,6 +1,7 @@
 // "Book anyway" (stage 144, ADR 2041; agreed mock-up: .kim/mockups/gym/ages/gym.html, "Book
 // someone in"): the host said no to someone, and a person on the staff may let them past it. The
-// host's own words in orange, why they are let in (optional), and the button. With no date of
+// host's own words in orange, why they are let in, and the button. The reason is optional, but for
+// someone on hold or limited in what they can book (stage 146). With no date of
 // birth, it is added here and the booking goes on. The host keeps who was let past, what and why.
 import { Alert, AlertTitle } from "@composable-os/ui/components/alert";
 import { BirthDate } from "@composable-os/ui/components/birth-date";
@@ -11,6 +12,34 @@ import { cn } from "@composable-os/ui/lib/utils";
 import { TriangleAlertIcon } from "lucide-react";
 import { useId, useState } from "react";
 
+/** A rule the host refused with that staff may pass (`ANYWAY_RULES` in the SDK). */
+export type AnywayRule = "ages" | "birth_date_needed" | "person_on_hold" | "person_limited";
+
+/** What a call carries to go past the rules staff were shown (`anywaySchema` in the SDK). */
+export interface AnywayCall {
+  rules: AnywayRule[];
+  reason?: string;
+}
+
+/** The next call: the rules shown before (`tried`, the call just refused) and the one shown now. */
+export function passAlso(
+  tried: AnywayCall | undefined,
+  rule: AnywayRule,
+  reason: string,
+): AnywayCall {
+  return {
+    rules: [...new Set([...(tried?.rules ?? []), rule])],
+    ...(reason ? { reason } : {}),
+  };
+}
+
+/** Whether going past needs a reason: on hold, or outside what they can book (ADR 2060). */
+export function anywayNeedsReason(tried: AnywayCall | undefined, rule: AnywayRule): boolean {
+  return [...(tried?.rules ?? []), rule].some(
+    (one) => one === "person_on_hold" || one === "person_limited",
+  );
+}
+
 export interface LetPastProps {
   /** The host's refusal, in its words: "Zoe is 15. Barbell Basics is for 16 and over." */
   message: string;
@@ -20,6 +49,8 @@ export interface LetPastProps {
   onLetPast: (reason: string) => void;
   /** Whose date of birth to add here first, and what adding it does. */
   birthDate?: { name: string | null; action: string; onAdd: (date: string) => void } | null;
+  /** They cannot be let past without a reason. */
+  reasonNeeded?: boolean;
   /** What went wrong since. */
   problem?: string | null;
   busy?: boolean;
@@ -31,12 +62,14 @@ export function LetPast({
   action = "Book anyway",
   onLetPast,
   birthDate,
+  reasonNeeded = false,
   problem,
   busy,
   className,
 }: LetPastProps) {
   const id = useId();
   const [reason, setReason] = useState("");
+  const [missing, setMissing] = useState(false);
   const [date, setDate] = useState<string | null>(null);
   return (
     <div className={cn("grid gap-3", className)}>
@@ -60,15 +93,20 @@ export function LetPast({
           </Button>
         </div>
       ) : null}
-      <Field need="optional" className="gap-1.5">
+      <Field need={reasonNeeded ? undefined : "optional"} className="gap-1.5">
         <FieldLabel htmlFor={`${id}-reason`}>Why you're letting them in</FieldLabel>
         <Input
           id={`${id}-reason`}
           value={reason}
           maxLength={300}
           autoComplete="off"
-          onChange={(event) => setReason(event.target.value)}
+          aria-invalid={missing}
+          onChange={(event) => {
+            setReason(event.target.value);
+            setMissing(false);
+          }}
         />
+        {missing ? <FieldError>Say why, then go ahead</FieldError> : null}
       </Field>
       {problem ? <FieldError>{problem}</FieldError> : null}
       <Button
@@ -76,7 +114,9 @@ export function LetPast({
         variant={birthDate ? "outline" : "default"}
         className="max-md:h-11"
         disabled={busy}
-        onClick={() => onLetPast(reason.trim())}
+        onClick={() =>
+          reasonNeeded && !reason.trim() ? setMissing(true) : onLetPast(reason.trim())
+        }
       >
         {action}
       </Button>

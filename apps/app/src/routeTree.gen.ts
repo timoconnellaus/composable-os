@@ -91,6 +91,7 @@ import { Route as ApiAssistantTurnRouteImport } from './routes/api/assistant/tur
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 import { Route as ApiBuildChatRouteImport } from './routes/api/build/chat'
 import { Route as ApiBuildTurnRouteImport } from './routes/api/build/turn'
+import { Route as AppPeopleIdHoldRouteImport } from './routes/_app/people/$id_.hold'
 import { Route as AppSPackScreenRouteImport } from './routes/_app/s.$pack.$screen'
 import { Route as AppSettingsAgreementsIndexRouteImport } from './routes/_app/settings/agreements.index'
 import { Route as AppSettingsAgreementsIdRouteImport } from './routes/_app/settings/agreements.$id'
@@ -525,6 +526,11 @@ const ApiBuildTurnRoute = ApiBuildTurnRouteImport.update({
   path: '/api/build/turn',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AppPeopleIdHoldRoute = AppPeopleIdHoldRouteImport.update({
+  id: '/people/$id_/hold',
+  path: '/people/$id/hold',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppSPackScreenRoute = AppSPackScreenRouteImport.update({
   id: '/s/$pack/$screen',
   path: '/s/$pack/$screen',
@@ -691,6 +697,7 @@ export interface FileRoutesByFullPath {
   '/people/': typeof AppPeopleIndexRoute
   '/settings/': typeof AppSettingsIndexRoute
   '/subscriptions/': typeof AppSubscriptionsIndexRoute
+  '/people/$id/hold': typeof AppPeopleIdHoldRoute
   '/s/$pack/$screen': typeof AppSPackScreenRoute
   '/settings/agreements/$id': typeof AppSettingsAgreementsIdRoute
   '/settings/agreements/acceptances': typeof AppSettingsAgreementsAcceptancesRoute
@@ -789,6 +796,7 @@ export interface FileRoutesByTo {
   '/people': typeof AppPeopleIndexRoute
   '/settings': typeof AppSettingsIndexRoute
   '/subscriptions': typeof AppSubscriptionsIndexRoute
+  '/people/$id/hold': typeof AppPeopleIdHoldRoute
   '/s/$pack/$screen': typeof AppSPackScreenRoute
   '/settings/agreements/$id': typeof AppSettingsAgreementsIdRoute
   '/settings/agreements/acceptances': typeof AppSettingsAgreementsAcceptancesRoute
@@ -889,6 +897,7 @@ export interface FileRoutesById {
   '/_app/people/': typeof AppPeopleIndexRoute
   '/_app/settings/': typeof AppSettingsIndexRoute
   '/_app/subscriptions/': typeof AppSubscriptionsIndexRoute
+  '/_app/people/$id_/hold': typeof AppPeopleIdHoldRoute
   '/_app/s/$pack/$screen': typeof AppSPackScreenRoute
   '/_app/settings/agreements/$id': typeof AppSettingsAgreementsIdRoute
   '/_app/settings/agreements/acceptances': typeof AppSettingsAgreementsAcceptancesRoute
@@ -989,6 +998,7 @@ export interface FileRouteTypes {
     | '/people/'
     | '/settings/'
     | '/subscriptions/'
+    | '/people/$id/hold'
     | '/s/$pack/$screen'
     | '/settings/agreements/$id'
     | '/settings/agreements/acceptances'
@@ -1087,6 +1097,7 @@ export interface FileRouteTypes {
     | '/people'
     | '/settings'
     | '/subscriptions'
+    | '/people/$id/hold'
     | '/s/$pack/$screen'
     | '/settings/agreements/$id'
     | '/settings/agreements/acceptances'
@@ -1186,6 +1197,7 @@ export interface FileRouteTypes {
     | '/_app/people/'
     | '/_app/settings/'
     | '/_app/subscriptions/'
+    | '/_app/people/$id_/hold'
     | '/_app/s/$pack/$screen'
     | '/_app/settings/agreements/$id'
     | '/_app/settings/agreements/acceptances'
@@ -1802,6 +1814,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiBuildTurnRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_app/people/$id_/hold': {
+      id: '/_app/people/$id_/hold'
+      path: '/people/$id/hold'
+      fullPath: '/people/$id/hold'
+      preLoaderRoute: typeof AppPeopleIdHoldRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/s/$pack/$screen': {
       id: '/_app/s/$pack/$screen'
       path: '/s/$pack/$screen'
@@ -1973,6 +1992,7 @@ interface AppRouteChildren {
   AppPeopleIndexRoute: typeof AppPeopleIndexRoute
   AppSettingsIndexRoute: typeof AppSettingsIndexRoute
   AppSubscriptionsIndexRoute: typeof AppSubscriptionsIndexRoute
+  AppPeopleIdHoldRoute: typeof AppPeopleIdHoldRoute
   AppSPackScreenRoute: typeof AppSPackScreenRoute
   AppSettingsAgreementsIdRoute: typeof AppSettingsAgreementsIdRoute
   AppSettingsAgreementsAcceptancesRoute: typeof AppSettingsAgreementsAcceptancesRoute
@@ -2049,6 +2069,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppPeopleIndexRoute: AppPeopleIndexRoute,
   AppSettingsIndexRoute: AppSettingsIndexRoute,
   AppSubscriptionsIndexRoute: AppSubscriptionsIndexRoute,
+  AppPeopleIdHoldRoute: AppPeopleIdHoldRoute,
   AppSPackScreenRoute: AppSPackScreenRoute,
   AppSettingsAgreementsIdRoute: AppSettingsAgreementsIdRoute,
   AppSettingsAgreementsAcceptancesRoute: AppSettingsAgreementsAcceptancesRoute,

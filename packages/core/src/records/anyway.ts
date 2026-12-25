@@ -4,14 +4,17 @@
 // where the thing itself is kept (a booking's own fields), and in the audit log with the call.
 import type { Anyway } from "@composable-os/sdk";
 import { ForbiddenError } from "../errors.ts";
+import type { ObjectDefinition } from "../fields/types.ts";
 import type { HandlerContext } from "../operation.ts";
+import { callerOf } from "./transitions.ts";
 
 const personOnly = () =>
   new ForbiddenError("Only a person on the staff may go ahead anyway", { rule: "anyway_person" });
 
 /** Whether a person on the staff made this call themselves, or made it to the pack's tool. */
 export function isStaffPersonsCall(ctx: HandlerContext): boolean {
-  if (ctx.principal.kind !== "staff") return false;
+  // A customer's write runs under the host's view: it is theirs, and has no staff member.
+  if (callerOf(ctx).kind !== "staff" || ctx.markStanding === "ai") return false;
   return ctx.extension ? ctx.extension.tool?.calledBy?.actor === "human" : ctx.actor === "human";
 }
 
@@ -24,7 +27,7 @@ export function assertPersonLetsPast(ctx: HandlerContext): void {
   if (!isStaffPersonsCall(ctx)) throw personOnly();
 }
 
-/** The rules `anyway` lets past here: `rules` for a person on the staff, none when it is not given. */
+/** The rules of `rules` that `anyway` names, for a person on the staff; none when it is not given. */
 export function letPast<R extends string>(
   ctx: Pick<HandlerContext, "principal" | "actor">,
   anyway: Anyway | undefined,
@@ -34,5 +37,26 @@ export function letPast<R extends string>(
   if (ctx.principal.kind !== "staff" || ctx.actor !== "human") {
     throw personOnly();
   }
-  return rules;
+  return rules.filter((rule) => anyway.rules.some((shown) => shown === rule));
 }
+
+/** The rules a record says someone was let past (`anywayRules`), as read or as written. */
+export const rulesIn = (value: unknown): ReadonlySet<string> => {
+  let list = value;
+  if (typeof list === "string") {
+    try {
+      list = JSON.parse(list);
+    } catch {
+      list = [];
+    }
+  }
+  return new Set(Array.isArray(list) ? list.map(String) : []);
+};
+
+/** The two fields of `anywayFields` (SDK), emptied: the rules let past and the reason. */
+export const anywayCleared = (object: ObjectDefinition, rules: string | undefined) =>
+  Object.fromEntries(
+    [rules, "anywayReason"]
+      .filter((name) => name && object.fields.some((f) => f.name === name))
+      .map((name) => [name, null]),
+  );

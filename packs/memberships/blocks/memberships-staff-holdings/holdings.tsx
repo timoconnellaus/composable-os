@@ -20,7 +20,7 @@ import { Button } from "../ui-button/button.tsx";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../ui-card/card.tsx";
 import { Field, FieldError, FieldLabel, Form } from "../ui-field/field.tsx";
 import { Input } from "../ui-input/input.tsx";
-import { LetPast } from "../ui-let-past/let-past.tsx";
+import { type AnywayCall, LetPast, passAlso } from "../ui-let-past/let-past.tsx";
 import {
   Select,
   SelectContent,
@@ -109,7 +109,7 @@ export function PersonHoldings({
     }
   }
 
-  async function givePass(passTypeId: string, anyway?: { reason?: string }) {
+  async function givePass(passTypeId: string, anyway?: AnywayCall) {
     setProblem(null);
     setAgeProblem(null);
     setSaid(null);
@@ -311,7 +311,9 @@ export function PersonHoldings({
           }
           problem={ageProblem}
           busy={give.isPending || addBirthDate.isPending}
-          onLetPast={(why) => void givePass(aged.passTypeId, why ? { reason: why } : {})}
+          onLetPast={(why) =>
+            void givePass(aged.passTypeId, passAlso(undefined, aged.refusal.rule, why))
+          }
         />
       ) : null}
       {said ? <p role="status">{said}</p> : null}

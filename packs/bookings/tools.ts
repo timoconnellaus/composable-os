@@ -13,6 +13,7 @@ import {
   defineTool,
   type ExtensionContext,
   OpsCallError,
+  PERSON_RULES,
   throughAnyway,
   z,
 } from "@composable-os/sdk";
@@ -264,11 +265,15 @@ const refusalReason = z
     "ask_desk",
     "try_later",
     ...AGE_RULES,
+    "on_hold",
+    "limited",
   ])
   .describe(
     "ages: the class is for other ages (see ages, and message says how old they are). " +
       "birth_date_needed: the class has ages and no date of birth is held (see ages): the customer " +
       "gives it once, staff add it to the person, then try again. " +
+      "on_hold: the person's bookings are on hold (until when, in message). limited: it is outside " +
+      "what this one person can book. Staff may book them anyway when anyway names a code. " +
       "no_drop_in: the class cannot be paid for online (no drop-in price). ask_desk: the address " +
       "given cannot be used. try_later: too many places are held for payment just now. " +
       "waitlist_closed: the class is full and it is too close to the start to wait for a place " +
@@ -293,6 +298,15 @@ const refused = z.object({
     .describe("The host's reason for an allowance refusal (no_uses_left, ended, not_covered…)"),
   opensAt: z.string().nullable(),
   closesAt: z.string().nullable(),
+  until: z.string().nullable().optional().describe("For on_hold and limited: until when, if known"),
+  anyway: z
+    .enum(PERSON_RULES)
+    .nullable()
+    .optional()
+    .describe(
+      "For on_hold and limited: the code to name in anyway.rules to ask again, with a reason; " +
+        "null when the caller may not",
+    ),
   people: z
     .array(z.object({ id: z.string(), name: z.string(), reasons: z.array(z.string()) }))
     .optional()
@@ -308,6 +322,20 @@ function detailsOf(error: unknown): Record<string, unknown> {
   return typeof details === "object" && details !== null
     ? (details as Record<string, unknown>)
     : {};
+}
+
+/** A rule about the person that refused, with the host's own sentence; null for any other. */
+function personRuleOf(error: OpsCallError) {
+  const details = detailsOf(error);
+  const rule = PERSON_RULES.find((one) => one === details.rule);
+  return (
+    rule && {
+      reason: rule === "person_on_hold" ? ("on_hold" as const) : ("limited" as const),
+      message: error.message,
+      until: text(details.until),
+      anyway: details.anyway === true ? rule : null,
+    }
+  );
 }
 
 /** A refusal answered with no booking times (a refusal the host gave times for is refusalOf's). */
@@ -334,6 +362,10 @@ function refusalOf(
   // what is due inline (the agreements entry in @composable-os/client reads it) and, for a
   // change, asks again and tries once more. Never dressed up as "changed".
   if (rule === "agreements_due" || rule === "agreements_changed") throw error;
+  const person = personRuleOf(error);
+  if (person) {
+    return { result: "refused", detail: null, opensAt: null, closesAt: null, ...person };
+  }
   const aged = agesRefusalOf(error);
   if (aged) return { ...refuse(aged.reason, aged.message), ages: aged.ages };
   const times = {
@@ -2543,6 +2575,25 @@ const healthNote = z
       "it from the Person page). Null when not shown.",
   );
 
+const onHold = z
+  .boolean()
+  .nullable()
+  .describe("They are on hold: a mark only, never why. Null when not shown.");
+
+/** Who on a class's list is on hold: the host's answer for each, never why (stage 146). */
+async function onHoldOf(ctx: Ctx, names: Map<string, string | null>) {
+  if (!names.size) return null;
+  try {
+    const { items } = await ctx.ops.call<{
+      items: { personId: string; book: boolean; comeIn: boolean }[];
+    }>("person.may", { personIds: [...names.keys()] });
+    return new Set(items.filter((i) => !i.book || !i.comeIn).map((i) => i.personId));
+  } catch (error) {
+    if (error instanceof OpsCallError && error.code === "forbidden") return null;
+    throw error;
+  }
+}
+
 export const classList = defineTool({
   description:
     "A class's list for staff: the class (as on the day view) and every booking of " +
@@ -2571,6 +2622,7 @@ export const classList = defineTool({
               "the host says (as on mine); null once a cancel would be late, or when not booked",
           ),
         healthNote,
+        onHold,
         passedOver: z
           .string()
           .nullable()
@@ -2587,8 +2639,9 @@ export const classList = defineTool({
     const { klass, bookings, names } = await listOf(ctx, input.classId);
     ctx.live.watch(BOOKING, "class", klass.id);
     const booked = bookings.filter((b) => text(b.values.state) === "booked").map((b) => b.id);
-    const [notes, inTimeUntil] = await Promise.all([
+    const [notes, held, inTimeUntil] = await Promise.all([
       healthNotesOf(ctx, klass.id, names),
+      onHoldOf(ctx, names),
       // Until when a cancel is in time: the host's answer for each booked one, as mine gives it.
       Promise.all(booked.map((id) => cancelInTimeUntil(ctx, id))),
     ]);
@@ -2602,6 +2655,7 @@ export const classList = defineTool({
           person: personId ? { id: personId, name: names.get(personId) ?? null } : null,
           state: text(booking.values.state),
           healthNote: notes && personId ? notes.has(personId) : null,
+          onHold: held && personId ? held.has(personId) : null,
           paidAtDesk: flag(booking.values.paidOtherwise),
           holderId: text(booking.values.holder),
           bookedBy: text(booking.values.bookedBy),
@@ -2660,7 +2714,7 @@ const STATE_WORDS: Record<string, string> = {
   cancelled: "cancelled",
   late_cancelled: "cancelled late",
   excused: "cancelled with the class given back",
-  cancelled_by_us: "cancelled with the class",
+  cancelled_by_us: "cancelled by the business",
   moved: "moved to another class",
   left: "off the waitlist",
   pending: "held while paying",
@@ -2907,6 +2961,7 @@ export const roster = defineTool({
         markedBy: z.string().nullable().describe("The name of who marked it"),
         promotedAt: z.string().nullable().describe("When they were moved in from the waitlist"),
         healthNote,
+        onHold,
       }),
     ),
   }),
@@ -2917,7 +2972,10 @@ export const roster = defineTool({
   async handler(input, ctx) {
     const { klass, bookings, names } = await listOf(ctx, input.classId);
     ctx.live.watch(BOOKING, "class", klass.id);
-    const notes = await healthNotesOf(ctx, klass.id, names);
+    const [notes, held] = await Promise.all([
+      healthNotesOf(ctx, klass.id, names),
+      onHoldOf(ctx, names),
+    ]);
     return {
       class: klass,
       bookings: bookings.map((booking) => {
@@ -2930,6 +2988,7 @@ export const roster = defineTool({
           markedBy: text(booking.values.markedByName),
           promotedAt: text(booking.values.promotedAt),
           healthNote: notes && personId ? notes.has(personId) : null,
+          onHold: held && personId ? held.has(personId) : null,
         };
       }),
     };
@@ -3159,10 +3218,14 @@ const appointmentRefusal = z
     "same_time",
     "changed",
     ...AGE_RULES,
+    "on_hold",
+    "limited",
   ])
   .describe(
     "ages: the service is for other ages (see ages). birth_date_needed: the service has ages and " +
       "no date of birth is held (see ages): add it to the person. " +
+      "on_hold: the client's bookings are on hold. limited: it is outside what this one client can " +
+      "book. " +
       "double_booked: the staff member is on something else then (a class, a duty or another session, " +
       "buffers included; see message). room_taken: no room the service may use is free then. " +
       "no_account: the staff member has no staff account, so cannot be booked. no_staff_member_free: nobody " +
@@ -3182,6 +3245,15 @@ const appointmentRefused = z.object({
     .nullable()
     .describe("The host's reason for an allowance refusal (no_uses_left, not_covered…)"),
   state: z.string().nullable().describe("What the appointment is now, when that is the reason"),
+  until: z.string().nullable().optional().describe("For on_hold and limited: until when, if known"),
+  anyway: z
+    .enum(PERSON_RULES)
+    .nullable()
+    .optional()
+    .describe(
+      "For on_hold and limited: the code to name in anyway.rules to ask again, with a reason; " +
+        "null when the caller may not",
+    ),
   ages: agesRefusal.optional(),
 });
 type AppointmentRefused = z.infer<typeof appointmentRefused>;
@@ -3203,6 +3275,8 @@ function appointmentRefusalOf(
   const rule = typeof details.rule === "string" ? details.rule : "";
   // What must be agreed first goes back as it is (stage 44, ADR 0644), as for a class.
   if (rule === "agreements_due" || rule === "agreements_changed") throw error;
+  const person = personRuleOf(error);
+  if (person) return { result: "refused", detail: null, state: null, ...person };
   const aged = agesRefusalOf(error);
   if (aged) return { ...noAppointment(aged.reason, aged.message), ages: aged.ages };
   if (error.code === "not_found")

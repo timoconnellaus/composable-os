@@ -20,6 +20,7 @@ import { keepsHoursManifestSchema } from "../keeps-hours.ts";
 import { agreeManifestSchema, locatedManifestSchema } from "../located.ts";
 import { occupiesManifestSchema } from "../occupies.ts";
 import { partiesManifestSchema } from "../parties.ts";
+import { personRulesManifestSchema } from "../person-rules.ts";
 import { quotedManifestSchema } from "../quoted.ts";
 import { recurringManifestSchema } from "../recurring.ts";
 import { sellableManifestSchema } from "../sellable.ts";
@@ -184,6 +185,7 @@ export const objectManifestSchema = z.object({
   ages: agesManifestSchema.optional(),
   agesOf: agesOfManifestSchema.optional(),
   healthNotes: healthNotesManifestSchema.optional(),
+  personRules: personRulesManifestSchema.optional(),
   states: statesManifestSchema.optional(),
   claims: claimsManifestSchema.optional(),
   unique: uniqueManifestSchema.optional(),

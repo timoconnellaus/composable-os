@@ -218,7 +218,8 @@ Give a person a pass by hand, free, with the reason: a pass type's classes, or f
 | `passTypeId` | string | yes | min length 1, max length 64 |   |
 | `reason` | string | yes | min length 3, max length 500 |   |
 | `uses` | integer |   | ≥ 1, ≤ 1000 | Fewer classes than the pass type gives; default: the type's |
-| `anyway` | object |   |   | Go ahead although a rule says no (their age, no date of birth). Only a person on the staff, after being shown the refusal; kept with the reason. |
+| `anyway` | object |   |   | Go ahead although a rule says no (their age, no date of birth, on hold, or outside what they can book: the last two need a reason). Only a person on the staff, after being shown the refusal; kept with the reason. |
+| `anyway.rules` | array of `"ages"`, `"birth_date_needed"`, `"person_on_hold"`, `"person_limited"` | yes | at least 1, at most 4 | The rules you were shown: each refusal's code. Any other rule still refuses |
 | `anyway.reason` | string |   | max length 300 | Why, in your words |
 
 #### Output

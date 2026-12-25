@@ -251,6 +251,12 @@
 - [Client notes: operations](https://docs.composableos.dev/capabilities/notes/operations/)
 - [Client notes: permissions](https://docs.composableos.dev/capabilities/notes/permissions/)
 - [Client notes: screens](https://docs.composableos.dev/capabilities/notes/screens/)
+- [On hold: behaviours](https://docs.composableos.dev/capabilities/on-hold/behaviours/)
+- [On hold: decisions](https://docs.composableos.dev/capabilities/on-hold/decisions/)
+- [On hold](https://docs.composableos.dev/capabilities/on-hold/): One way to stop a person booking or coming in, with a reason they can read and an end; and what one person can book.
+- [On hold: operations](https://docs.composableos.dev/capabilities/on-hold/operations/)
+- [On hold: permissions](https://docs.composableos.dev/capabilities/on-hold/permissions/)
+- [On hold: screens](https://docs.composableos.dev/capabilities/on-hold/screens/)
 - [Booking system copy: behaviours](https://docs.composableos.dev/capabilities/outside/behaviours/)
 - [Booking system copy: decisions](https://docs.composableos.dev/capabilities/outside/decisions/)
 - [Booking system copy](https://docs.composableos.dev/capabilities/outside/): The host's read-only copy of a business's booking system, loaded as lists, matched to People by address and never merged.

@@ -63,6 +63,7 @@ describe("the minute cron and the kill switch", () => {
       agreements: null,
       agreementCopies: null,
       agreementAsks: null,
+      personStopMail: null,
       quotes: null,
       customerSignup: null,
       deferredRuns: null,

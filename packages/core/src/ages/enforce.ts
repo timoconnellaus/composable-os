@@ -30,7 +30,7 @@ import { ValidationError } from "../errors.ts";
 import { getObject } from "../fields/index.ts";
 import type { ObjectDefinition } from "../fields/types.ts";
 import type { HandlerContext } from "../operation.ts";
-import { assertPersonLetsPast } from "../records/anyway.ts";
+import { anywayCleared, assertPersonLetsPast, rulesIn } from "../records/anyway.ts";
 import { callerOf, type Mover } from "../records/transitions.ts";
 import { pathReader, UNREADABLE } from "../records/windows.ts";
 import { isTimezone, loadGeneralSettings } from "../settings.ts";
@@ -181,18 +181,6 @@ async function judge(ctx: HandlerContext, asked: Asked): Promise<void> {
   });
 }
 
-const rulesIn = (value: unknown): ReadonlySet<string> => {
-  let list = value;
-  if (typeof list === "string") {
-    try {
-      list = JSON.parse(list);
-    } catch {
-      list = [];
-    }
-  }
-  return new Set(Array.isArray(list) ? list.map(String) : []);
-};
-
 const idIn = (value: unknown): string | null => {
   if (typeof value === "string") return value || null;
   if (value && typeof value === "object" && "id" in value) {
@@ -205,14 +193,6 @@ const textIn = (value: unknown): string | null =>
   typeof value === "string" && value.trim() ? value.trim() : null;
 
 const NOTHING_SET: Record<string, unknown> = {};
-
-/** The two fields of `anywayFields` (SDK), emptied: the rules let past and the reason. */
-const anywayCleared = (object: ObjectDefinition, rules: string | undefined) =>
-  Object.fromEntries(
-    [rules, "anywayReason"]
-      .filter((name) => name && object.fields.some((f) => f.name === name))
-      .map((name) => [name, null]),
-  );
 
 /**
  * Checks a record that declares `agesOf` as it enters a state it lists, for every actor:

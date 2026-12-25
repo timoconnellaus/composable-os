@@ -925,7 +925,10 @@ describe("a one to one's ages (stage 144, ADR 2041)", () => {
       paidAtDesk: true,
     };
     expect(await tool("bookAppointment", input)).toMatchObject({ reason: "ages" });
-    const made = await tool("bookAppointment", { ...input, anyway: { reason: "With a parent" } });
+    const made = await tool("bookAppointment", {
+      ...input,
+      anyway: { rules: ["ages"], reason: "With a parent" },
+    });
     const id = made.appointmentId as string;
     expect(await get(APPT, id)).toMatchObject({ anywayRules: ["ages"] });
     // It is in the client's own calendar all the same (stage 142), and nothing there says why.

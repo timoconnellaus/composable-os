@@ -6,7 +6,8 @@
 //
 // Someone outside the class's ages, or with no date of birth where it has them, is not booked at
 // the first press (stage 144; agreed mock-up: .kim/mockups/gym/ages/gym.html, "Book someone in"):
-// the host's sentence is shown in orange, and staff add the date or book them anyway.
+// the host's sentence is shown in orange, and staff add the date or book them anyway. Someone on
+// hold, or booked into what they are limited from, the same way, with a reason (stage 146).
 import { birthDateErrorWords } from "@composable-os/client";
 import type { BookForResult, BookingsHooks } from "@composable-os/pack-bookings/client";
 import { agedLabel, classTime, todayIn, viewerTimeZone } from "@composable-os/pack-bookings/client";
@@ -15,7 +16,13 @@ import { Button } from "../ui-button/button.tsx";
 import { Checkbox } from "../ui-checkbox/checkbox.tsx";
 import { Field, FieldError, FieldLabel, Form } from "../ui-field/field.tsx";
 import { Input } from "../ui-input/input.tsx";
-import { LetPast } from "../ui-let-past/let-past.tsx";
+import {
+  type AnywayCall,
+  type AnywayRule,
+  anywayNeedsReason,
+  LetPast,
+  passAlso,
+} from "../ui-let-past/let-past.tsx";
 import { RadioGroup, RadioGroupItem } from "../ui-radio-group/radio-group.tsx";
 import {
   Select,
@@ -78,11 +85,14 @@ export function Desk({
   const [paidAtDesk, setPaidAtDesk] = useState(true);
   const [message, setMessage] = useState<string | null>(null);
   const [matches, setMatches] = useState<NonNullable<Refused["people"]>>([]);
-  // Refused for their age, or for want of a date of birth: what staff may go past, and for whom.
+  // Refused for their age, for want of a date of birth, or on hold: what staff may go past, and
+  // for whom.
   const [aged, setAged] = useState<{
     message: string;
-    ages: NonNullable<Refused["ages"]>;
-    noDate: boolean;
+    ages: Refused["ages"] | null;
+    /** The rule in the way now, and the call it refused: with the rules staff already passed. */
+    rule: AnywayRule;
+    tried: AnywayCall | undefined;
     confirmNew: boolean;
     chosen: string | null;
   } | null>(null);
@@ -100,7 +110,7 @@ export function Desk({
     // A missing date is only worth saying where the class has ages.
     return age === null && !klass?.ages ? "" : agedLabel(age);
   };
-  const submit = async (confirmNew = false, chosen = personId, anyway?: { reason?: string }) => {
+  const submit = async (confirmNew = false, chosen = personId, anyway?: AnywayCall) => {
     setMessage(null);
     setAgeProblem(null);
     try {
@@ -127,9 +137,18 @@ export function Desk({
         return;
       }
       setMatches(done.people ?? []);
-      if (done.ages) {
-        const noDate = done.reason === "birth_date_needed";
-        setAged({ message: done.message, ages: done.ages, noDate, confirmNew, chosen });
+      const aged =
+        done.reason === "ages" || done.reason === "birth_date_needed" ? done.reason : null;
+      const rule = done.anyway ?? aged;
+      if (rule) {
+        setAged({
+          message: done.message,
+          ages: done.ages ?? null,
+          rule,
+          tried: anyway,
+          confirmNew,
+          chosen,
+        });
         return;
       }
       setMessage(done.message);
@@ -139,7 +158,7 @@ export function Desk({
   };
   /** Their date of birth, added here; then the booking is tried again by their age. */
   const addDate = async (who: NonNullable<typeof aged>, date: string) => {
-    if (!who.ages.personId) return;
+    if (!who.ages?.personId) return;
     setAgeProblem(null);
     try {
       await addBirthDate.mutateAsync({ personId: who.ages.personId, birthDate: date });
@@ -148,7 +167,7 @@ export function Desk({
       return;
     }
     ages.refetch?.();
-    await submit(who.confirmNew, who.chosen);
+    await submit(who.confirmNew, who.chosen, who.tried);
   };
   return (
     <section className="grid gap-4" aria-label="Front desk">
@@ -298,10 +317,9 @@ export function Desk({
       </Form>
       {aged ? (
         <LetPast
-          key={aged.message}
           message={aged.message}
           birthDate={
-            aged.noDate && aged.ages.personId
+            aged.rule === "birth_date_needed" && aged.ages?.personId
               ? {
                   name: aged.ages.name,
                   action: "Add and book",
@@ -309,10 +327,11 @@ export function Desk({
                 }
               : null
           }
+          reasonNeeded={anywayNeedsReason(aged.tried, aged.rule)}
           problem={ageProblem}
           busy={bookFor.isPending || addBirthDate.isPending}
           onLetPast={(reason) =>
-            void submit(aged.confirmNew, aged.chosen, reason ? { reason } : {})
+            void submit(aged.confirmNew, aged.chosen, passAlso(aged.tried, aged.rule, reason))
           }
         />
       ) : null}

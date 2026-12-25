@@ -11,6 +11,7 @@ import {
   AlertDialogTitle,
 } from "../ui-alert-dialog/alert-dialog.tsx";
 import { AtWidth } from "../ui-at-width/at-width.tsx";
+import { Badge } from "../ui-badge/badge.tsx";
 import { Button } from "../ui-button/button.tsx";
 import {
   Dialog,
@@ -118,6 +119,8 @@ export interface StaffTimetableViewWorkRow {
   fact2: string;
   title: string;
   workRowPress?: Partial<ComponentProps<typeof WorkRow>>;
+  /** Their bookings are on hold: said beside the name, never why (stage 146). */
+  onHold?: boolean;
   divider: boolean;
 }
 
@@ -134,6 +137,8 @@ export interface StaffTimetableViewWorkRow2 {
   fact2: string;
   title: string;
   workRowPress?: Partial<ComponentProps<typeof WorkRow>>;
+  /** Their bookings are on hold: said beside the name, never why (stage 146). */
+  onHold?: boolean;
 }
 
 export interface StaffTimetableViewProps {
@@ -557,7 +562,12 @@ export function StaffTimetableView({
                       divider={workRow.divider}
                       fact1={workRow.fact1}
                       fact2={workRow.fact2}
-                      hasAction={false}
+                      hasAction={workRow.onHold ?? false}
+                      action={
+                        <Badge className="phone:self-start" variant="warning">
+                          {t("gym.bookings.onHold")}
+                        </Badge>
+                      }
                       hasAttention={false}
                       hasFact1
                       hasFact2
@@ -585,7 +595,12 @@ export function StaffTimetableView({
                       divider={false}
                       fact1={workRow.fact1}
                       fact2={workRow.fact2}
-                      hasAction={false}
+                      hasAction={workRow.onHold ?? false}
+                      action={
+                        <Badge className="phone:self-start" variant="warning">
+                          {t("gym.bookings.onHold")}
+                        </Badge>
+                      }
                       hasAttention={false}
                       hasFact1
                       hasFact2
@@ -699,7 +714,12 @@ export function StaffTimetableView({
                         divider={workRow.divider}
                         fact1={workRow.fact1}
                         fact2={workRow.fact2}
-                        hasAction={false}
+                        hasAction={workRow.onHold ?? false}
+                        action={
+                          <Badge className="phone:self-start" variant="warning">
+                            {t("gym.bookings.onHold")}
+                          </Badge>
+                        }
                         hasAttention={false}
                         hasFact1
                         hasFact2

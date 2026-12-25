@@ -44,6 +44,7 @@ import { queueMergeOrders } from "../orders/merge.ts";
 import { queueMergeOutside } from "../outside/erase.ts";
 import { matchPersonAddresses } from "../outside/match.ts";
 import { queueMergePersonCodes } from "../people-codes/people.ts";
+import { queueErasePersonStops, queueMergePersonStops } from "../person-stops/people.ts";
 import { queueMergePractitioners } from "../practitioners/merge.ts";
 import { holdsPermission } from "../principals.ts";
 import { bulkTagListSchema, queueBulkTags } from "../records/bulk-tags.ts";
@@ -1252,6 +1253,8 @@ export const personMerge = defineOperation({
       }
     }
     queueMergeLinks(ctx, survivor.id, merged.id, plan);
+    // Holds and what they can book (ADR 2060): a live hold on either keeps holding them.
+    queueMergePersonStops(ctx, survivor.id, merged.id);
     const familyLinks = {
       moved: plan.moved,
       ended: plan.ended,
@@ -1580,6 +1583,7 @@ export const personErase = defineOperation({
       .where("state", "!=", "draft")
       .executeTakeFirst()) as { n: number } | undefined;
     queueEraseLinks(ctx, ids, leftAlone);
+    queueErasePersonStops(ctx, ids);
     const counts = await queueErase(ctx, {
       object: "person",
       recordId: input.id,

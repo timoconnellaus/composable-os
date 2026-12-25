@@ -67,7 +67,7 @@ Which of some records with ages (plans, passes, class types) fit a person today.
 
 ## person.basics
 
-One person's basics, as the staff who look after customers see them: their name, email and primary phone, what they hold (each pass or membership with its state and the uses left, never a price), and their bookings coming up and in the last month. Notes about them come only for the people the caller looks after (null otherwise), never a sensitive one. Never their other phones, address, payments, orders, agreements or history. Read-only.
+One person's basics, as the staff who look after customers see them: their name, email and primary phone, what they hold (each pass or membership with its state and the uses left, never a price), whether they are on hold and until when (never why), and their bookings coming up and in the last month. Notes about them come only for the people the caller looks after (null otherwise), never a sensitive one. Never their other phones, address, payments, orders, agreements or history. Read-only.
 
 |  |  |
 | --- | --- |
@@ -91,6 +91,10 @@ One person's basics, as the staff who look after customers see them: their name,
 | `name` | string or null | yes |   |   |
 | `email` | string or null | yes |   |   |
 | `phone` | string or null | yes |   |   |
+| `onHold` | object or null | yes |   | Staff put them on hold, or the host did (money owed); null when they are not |
+| `onHold.book` | boolean | yes |   | They may still book: only the door is closed to them |
+| `onHold.until` | string or null | yes |   | When it ends, when a date is known |
+| `onHold.timezone` | string | yes |   | The business's zone, which until is a day in |
 | `holds` | array of object | yes |   |   |
 | `holds[].object` | string | yes |   |   |
 | `holds[].kind` | string | yes |   |   |
@@ -610,6 +614,193 @@ Get one person by id, with all emails, phones, tags, social profiles, owner, des
 | `deletedAt` | string or null | yes |   |   |
 | `mergedIntoId` | string or null | yes |   |   |
 
+## person.hold.end
+
+End a hold on a person now: they can book and come in again, unless something else stops them. If they were told of it, they are told it is over. Bookings it cancelled stay cancelled. Only a person on the staff with people:hold can do this. Audited.
+
+|  |  |
+| --- | --- |
+| Permission | `people:hold` |
+| Risk | `write` |
+| Audiences | `staff` |
+| Actors | `human` |
+| Also | not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string | yes | min length 1, max length 64 | The hold's id (pst_…) |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string | yes |   |   |
+| `endedAt` | string | yes |   |   |
+
+## person.hold.list
+
+A person's holds, the live ones first, with what they read, the private note, who set each and until when, and (with ended) those that are over. For a person on the staff with people:hold only. Read-only.
+
+|  |  |
+| --- | --- |
+| Permission | `people:hold` |
+| Risk | `read` |
+| Audiences | `staff` |
+| Actors | `human` |
+| Also | not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `personId` | string | yes | min length 1, max length 64 | The person (per_…) |
+| `ended` | boolean |   | default `false` | Include holds that are over |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `items` | array of object | yes |   |   |
+| `items[].id` | string | yes |   |   |
+| `items[].personId` | string | yes |   |   |
+| `items[].kind` | `"staff"`, `"health"`, `"suspended"`, `"missed"`, `"owing"`, `"other"` | yes |   |   |
+| `items[].covers` | `"bookings"`, `"door"`, `"both"` | yes |   |   |
+| `items[].words` | string or null | yes |   |   |
+| `items[].note` | string or null | yes |   | Private: for staff with people:hold only |
+| `items[].startsAt` | string | yes |   |   |
+| `items[].until` | string or null | yes |   |   |
+| `items[].setBy` | object or null | yes |   |   |
+| `items[].setBy.id` | string | yes |   |   |
+| `items[].setBy.name` | string or null | yes |   |   |
+| `items[].setAt` | string | yes |   |   |
+| `items[].endedAt` | string or null | yes |   |   |
+| `items[].live` | boolean | yes |   |   |
+| `may` | object | yes |   |   |
+| `may.personId` | string | yes |   |   |
+| `may.book` | boolean | yes |   | They may book now |
+| `may.comeIn` | boolean | yes |   | They may come in now |
+| `may.bookFrom` | string or null | yes |   | When they may book again, when a date is known |
+| `may.comeInFrom` | string or null | yes |   |   |
+| `may.limited` | boolean | yes |   | They can book only some things, or only at some hours |
+| `may.message` | string or null | yes |   | What stops them from booking, in a sentence; null when nothing does |
+
+## person.hold.preview
+
+What putting this person on hold would do, before it does: the bookings they have in that time, who would be told, and the message, which may be changed. Changes nothing.
+
+|  |  |
+| --- | --- |
+| Permission | `people:hold` |
+| Risk | `read` |
+| Audiences | `staff` |
+| Actors | `human` |
+| Also | not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `personId` | string | yes | min length 1, max length 64 | The person (per_…) |
+| `covers` | `"bookings"`, `"door"`, `"both"` |   | default `"both"` | What it stops |
+| `until` | string |   | pattern `^\d{4}-\d{2}-\d{2}$` | Left out: until staff end it |
+| `words` | string |   | max length 300 | Why, as the person reads it wherever they try to book |
+| `cancel` | boolean |   | default `false` | The bookings listed are cancelled |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `name` | string | yes |   |   |
+| `until` | string or null | yes |   |   |
+| `bookings` | array of object | yes |   |   |
+| `bookings[].object` | string | yes |   |   |
+| `bookings[].id` | string | yes |   |   |
+| `bookings[].title` | string | yes |   |   |
+| `bookings[].startsAt` | string | yes |   |   |
+| `bookings[].zone` | string | yes |   |   |
+| `child` | boolean | yes |   | The person is a child: their parents or guardians are told |
+| `tells` | array of string | yes |   | Who gets the message; empty when no address is held |
+| `message` | string | yes |   |   |
+
+## person.hold.settings.get
+
+Whether money owed stops bookings, and after how many days. Read-only.
+
+|  |  |
+| --- | --- |
+| Permission | `records:read` |
+| Risk | `read` |
+| Audiences | `staff` |
+
+### Input
+
+No fields.
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `owingDays` | number or null | yes |   | Money owed for more than this many days stops bookings; null: it never does |
+
+## person.hold.settings.update
+
+Set how many days money may be owed before it stops bookings, or null for never. It stops whoever owes it, from the moment it is asked, and is over as soon as it is paid. Bookings already made stay. Admins only, and only a human can call it.
+
+|  |  |
+| --- | --- |
+| Permission | `settings:manage` |
+| Risk | `write` |
+| Audiences | `staff` |
+| Actors | `human` |
+| Also | not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `owingDays` | integer or null | yes |   |   |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `owingDays` | number or null | yes |   | Money owed for more than this many days stops bookings; null: it never does |
+
+## person.hold.start
+
+Put a person on hold from now: they cannot book, or come in, or both, until a day or until staff end it. They can still open their account, pay and read messages. With cancelBookings, the bookings the preview listed are cancelled as the business's, what they used given back. With message, they (a child's parents or guardians) are emailed it, and told when it is over. Only a person on the staff with people:hold can do this. Audited, without the words or note.
+
+|  |  |
+| --- | --- |
+| Permission | `people:hold` |
+| Risk | `write` |
+| Audiences | `staff` |
+| Actors | `human` |
+| Also | not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `personId` | string | yes | min length 1, max length 64 | The person (per_…) |
+| `covers` | `"bookings"`, `"door"`, `"both"` |   | default `"both"` | What it stops |
+| `until` | string |   | pattern `^\d{4}-\d{2}-\d{2}$` | Left out: until staff end it |
+| `words` | string |   | max length 300 | Why, as the person reads it wherever they try to book |
+| `kind` | `"staff"`, `"health"`, `"suspended"`, `"missed"`, `"owing"`, `"other"` |   | default `"staff"` |   |
+| `note` | string |   | max length 2000 | Private: staff with people:hold only |
+| `cancelBookings` | array of string |   | at most 200 | The ids of every booking the preview listed; left out: they keep them |
+| `message` | string |   | min length 1, max length 2000 | What to email them now; left out: nobody is told, now or when it is over |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string | yes |   |   |
+| `until` | string or null | yes |   |   |
+| `cancelled` | number | yes |   |   |
+
 ## person.import
 
 Import up to 25 people from an outside source, each with a key the source gives them (their id there). A key seen before updates the fields the source changed; a field someone changed here since the import wrote it is a conflict and the row is left alone. A new key is checked against who is on file: the same email is that person (on_file: the key is recorded, nothing of theirs changes), any other likeness is answered possible_duplicate with ids and nothing is written until the row's sameAs says new or names the one on file. Nobody is merged, invited or sent anything. dryRun says what would happen and writes nothing. A person's door: cos jobs import runs it.
@@ -651,6 +842,102 @@ Import up to 25 people from an outside source, each with a key the source gives 
 | `results[].matches` | array of object | yes |   |   |
 | `results[].matches[].id` | string | yes |   |   |
 | `results[].matches[].rules` | array of `"same_email"`, `"same_name_organisation"`, `"same_name_email_domain"`, `"same_phone"`, `"same_name_only"`, `"same_domain"`, `"same_name"` | yes |   |   |
+
+## person.limit.clear
+
+Clear the limit on what one person can book: they can book anything again. Only a person on the staff with people:hold can do this. Audited.
+
+|  |  |
+| --- | --- |
+| Permission | `people:hold` |
+| Risk | `write` |
+| Audiences | `staff` |
+| Actors | `human` |
+| Also | not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `personId` | string | yes | min length 1, max length 64 | The person (per_…) |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `personId` | string | yes |   |   |
+
+## person.limit.get
+
+What this one person can book, when it is limited: only some things, only some hours, until when, and what there is to choose from. For a person on the staff with people:hold. Read-only.
+
+|  |  |
+| --- | --- |
+| Permission | `people:hold` |
+| Risk | `read` |
+| Audiences | `staff` |
+| Actors | `human` |
+| Also | not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `personId` | string | yes | min length 1, max length 64 | The person (per_…) |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `limit` | object or null | yes |   |   |
+| `limit.only` | array of object | yes |   |   |
+| `limit.only[].object` | string | yes | min length 1, max length 81 | The kind of thing (bookings.classtype) |
+| `limit.only[].id` | string | yes | min length 1, max length 64 |   |
+| `limit.hours` | array of object | yes |   |   |
+| `limit.hours[].days` | array of integer | yes | at least 1, at most 7 | 1 Monday to 7 Sunday |
+| `limit.hours[].from` | string | yes | pattern `^(\d{2}:\d{2})$` | HH:MM |
+| `limit.hours[].to` | string | yes | pattern `^(\d{2}:\d{2})$` | HH:MM, 24:00 for the end of the day; what starts before it is allowed |
+| `limit.until` | string or null | yes |   |   |
+| `choices` | array of object | yes |   |   |
+| `choices[].object` | string | yes |   |   |
+| `choices[].label` | string | yes |   |   |
+| `choices[].items` | array of object | yes |   |   |
+| `choices[].items[].id` | string | yes |   |   |
+| `choices[].items[].title` | string | yes |   |   |
+| `message` | string | yes |   | What they read when they try to book anything else |
+
+## person.limit.set
+
+Limit what one person can book, without changing their membership or what they pay: only the things listed, or only at some hours, until a day or until staff clear it. Bookings they already have stay. Replaces the limit they had. Staff may still book them anyway, with a reason. Only a person on the staff with people:hold can do this. Audited.
+
+|  |  |
+| --- | --- |
+| Permission | `people:hold` |
+| Risk | `write` |
+| Audiences | `staff` |
+| Actors | `human` |
+| Also | not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `personId` | string | yes | min length 1, max length 64 | The person (per_…) |
+| `only` | array of object |   | at most 50, default `[]` | Only these; empty: anything |
+| `only[].object` | string | yes | min length 1, max length 81 | The kind of thing (bookings.classtype) |
+| `only[].id` | string | yes | min length 1, max length 64 |   |
+| `hours` | array of object |   | at most 14, default `[]` | Only then; empty: any time |
+| `hours[].days` | array of integer | yes | at least 1, at most 7 | 1 Monday to 7 Sunday |
+| `hours[].from` | string | yes | pattern `^(\d{2}:\d{2})$` | HH:MM |
+| `hours[].to` | string | yes | pattern `^(\d{2}:\d{2})$` | HH:MM, 24:00 for the end of the day; what starts before it is allowed |
+| `until` | string |   | pattern `^\d{4}-\d{2}-\d{2}$` | Left out: until staff clear it |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `personId` | string | yes |   |   |
+| `until` | string or null | yes |   |   |
 
 ## person.link.add
 
@@ -845,6 +1132,35 @@ List live people, one page at a time. Filter with structured filter JSON over pe
 | `items[].createdAt` | string |   |   |   |
 | `items[].updatedAt` | string |   |   |   |
 | `nextCursor` | string or null | yes |   |   |
+
+## person.may
+
+Whether these people may book, and come in, right now: a hold staff set, or a reason the host works out (money owed), stops them until it ends. Says that someone is on hold and until when. Why is said only to a person on the staff with people:hold, never to an AI, and nobody is given the private note here. Read-only.
+
+|  |  |
+| --- | --- |
+| Permission | `records:read` |
+| Risk | `read` |
+| Audiences | `staff` |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `personIds` | array of string | yes | at least 1, at most 200 |   |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `items` | array of object | yes |   |   |
+| `items[].personId` | string | yes |   |   |
+| `items[].book` | boolean | yes |   | They may book now |
+| `items[].comeIn` | boolean | yes |   | They may come in now |
+| `items[].bookFrom` | string or null | yes |   | When they may book again, when a date is known |
+| `items[].comeInFrom` | string or null | yes |   |   |
+| `items[].limited` | boolean | yes |   | They can book only some things, or only at some hours |
+| `items[].message` | string or null | yes |   | What stops them from booking, in a sentence; null when nothing does |
 
 ## person.merge
 

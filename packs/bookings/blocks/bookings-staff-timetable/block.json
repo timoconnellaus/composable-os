@@ -35,6 +35,7 @@
   "dependsOn": [
     "ui-alert-dialog",
     "ui-at-width",
+    "ui-badge",
     "ui-button",
     "ui-dialog",
     "ui-dropdown-menu",

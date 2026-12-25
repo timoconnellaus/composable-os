@@ -464,6 +464,8 @@ const BEFORE: Record<string, Record<string, unknown>> = {
         options: [
           { value: "ages", label: "Outside the ages" },
           { value: "birth_date_needed", label: "No date of birth" },
+          { value: "person_on_hold", label: "On hold" },
+          { value: "person_limited", label: "Outside what they can book" },
         ],
         readOnly: true,
         type: "multiSelect",
@@ -516,6 +518,16 @@ const BEFORE: Record<string, Record<string, unknown>> = {
       only: "exclusive",
       starts: "startsAt",
       thing: "room",
+    },
+    // Whether the person may book at all (stage 146, ADR 2060).
+    personRules: {
+      anyway: "anywayRules",
+      at: "startsAt",
+      cancel: "cancelled_by_us",
+      enter: ["pending", "unpaid", "booked"],
+      person: "person",
+      what: ["service"],
+      zone: "timezone",
     },
     place: {
       key: "bookings",

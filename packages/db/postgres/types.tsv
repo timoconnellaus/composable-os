@@ -2119,6 +2119,15 @@ core_person_emails	is_primary	INTEGER	boolean	check-boolean
 core_person_emails	position	INTEGER	bigint	kysely-number	
 core_person_emails	live	INTEGER	boolean	check-boolean	
 core_person_emails	created_at	TEXT	timestamptz	kysely-instant	
+core_person_limit	person_id	-	text	judgment	migration 2260 (ADR 2060): no SQLite column
+core_person_limit	only_records	-	jsonb	judgment	migration 2260 (ADR 2060): no SQLite column
+core_person_limit	hours	-	jsonb	judgment	migration 2260 (ADR 2060): no SQLite column
+core_person_limit	ends_at	-	timestamptz	judgment	migration 2260 (ADR 2060): no SQLite column
+core_person_limit	set_by	-	text	judgment	migration 2260 (ADR 2060): no SQLite column
+core_person_limit	set_at	-	timestamptz	judgment	migration 2260 (ADR 2060): no SQLite column
+core_person_limit	ended_at	-	timestamptz	judgment	migration 2260 (ADR 2060): no SQLite column
+core_person_limit	ended_by	-	text	judgment	migration 2260 (ADR 2060): no SQLite column
+core_person_limit	rev	-	bigint	judgment	migration 2260 (ADR 2060): no SQLite column
 core_person_link	id	TEXT	text	kysely-text	
 core_person_link	kind	TEXT	text	kysely-text	
 core_person_link	guardian_id	TEXT	text	kysely-text	
@@ -2160,6 +2169,34 @@ core_person_signature	signature_hash	TEXT	text	kysely-text
 core_person_signature	company	TEXT	text	kysely-text	
 core_person_signature	title	TEXT	text	kysely-text	
 core_person_signature	seen_at	TEXT	timestamptz	kysely-instant	
+core_person_stop	id	-	text	judgment	migration 2260 (ADR 2060): no SQLite column
+core_person_stop	person_id	-	text	judgment	migration 2260 (ADR 2060): no SQLite column
+core_person_stop	kind	-	text	judgment	migration 2260 (ADR 2060): no SQLite column
+core_person_stop	covers	-	text	judgment	migration 2260 (ADR 2060): no SQLite column
+core_person_stop	words	-	text	judgment	migration 2260 (ADR 2060): no SQLite column
+core_person_stop	note	-	text	judgment	migration 2260 (ADR 2060): no SQLite column
+core_person_stop	starts_at	-	timestamptz	judgment	migration 2260 (ADR 2060): no SQLite column
+core_person_stop	ends_at	-	timestamptz	judgment	migration 2260 (ADR 2060): no SQLite column
+core_person_stop	set_by	-	text	judgment	migration 2260 (ADR 2060): no SQLite column
+core_person_stop	set_at	-	timestamptz	judgment	migration 2260 (ADR 2060): no SQLite column
+core_person_stop	ended_at	-	timestamptz	judgment	migration 2260 (ADR 2060): no SQLite column
+core_person_stop	ended_by	-	text	judgment	migration 2260 (ADR 2060): no SQLite column
+core_person_stop	rev	-	bigint	judgment	migration 2260 (ADR 2060): no SQLite column
+core_person_stop_mail	id	-	text	judgment	migration 2260 (ADR 2060): no SQLite column
+core_person_stop_mail	stop_id	-	text	judgment	migration 2260 (ADR 2060): no SQLite column
+core_person_stop_mail	person_id	-	text	judgment	migration 2260 (ADR 2060): no SQLite column
+core_person_stop_mail	what	-	text	judgment	migration 2260 (ADR 2060): no SQLite column
+core_person_stop_mail	to_address	-	text	judgment	migration 2260 (ADR 2060): no SQLite column
+core_person_stop_mail	words	-	text	judgment	migration 2260 (ADR 2060): no SQLite column
+core_person_stop_mail	state	-	text	judgment	migration 2260 (ADR 2060): no SQLite column
+core_person_stop_mail	send_key	-	text	judgment	migration 2260 (ADR 2060): no SQLite column
+core_person_stop_mail	attempts	-	bigint	judgment	migration 2260 (ADR 2060): no SQLite column
+core_person_stop_mail	next_at	-	timestamptz	judgment	migration 2260 (ADR 2060): no SQLite column
+core_person_stop_mail	claimed_at	-	timestamptz	judgment	migration 2260 (ADR 2060): no SQLite column
+core_person_stop_mail	sent_at	-	timestamptz	judgment	migration 2260 (ADR 2060): no SQLite column
+core_person_stop_mail	pending_action_id	-	text	judgment	migration 2260 (ADR 2060): no SQLite column
+core_person_stop_mail	error	-	text	judgment	migration 2260 (ADR 2060): no SQLite column
+core_person_stop_mail	created_at	-	timestamptz	judgment	migration 2260 (ADR 2060): no SQLite column
 core_person_tally	person_id	TEXT	text	kysely-text	
 core_person_tally	signal	TEXT	text	kysely-text	
 core_person_tally	day	TEXT	date	comment-date	
