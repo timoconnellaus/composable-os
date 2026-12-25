@@ -99,10 +99,15 @@ they can book (piece 17).
 
 ## Status
 
-- **Step 1** — in progress — branch `claude/project-thread-yl6om2` — The rules underneath
+- **Step 1** — built — PR #1322 — The rules underneath: more than one length, sessions used, paid on the
+  day, a customer's own move and what pays told first. Migration 2320, ADRs 2120 to 2122.
 
-- **Step 2** — in progress — branch `claude/project-thread-yl6om2` — The booking actions
+- **Step 2** — built — PR #1322 — The booking actions: the member's, the coach's own, the desk's and the
+  set-up's. Only a person at the screen saves a set-up. ADR 2123.
 
-- **Step 3** — not built — needs: step 2 — Messages
+- **Step 3** — built — PR #1322 — Messages: booked or moved with a calendar file, changed or cancelled by
+  the gym, and the reminder. Off until a person connects the gym's email, as a class's are.
 
-- **Step 4** — not built — needs: step 2 — The screens
+- **Step 4** — built — PR #1322 — The screens: the phone, the website and My account, the coach's day and the
+  set-up under Class settings; demo data. Left for piece 02: a member's coming up in the shared
+  calendar. A real phone is not tried yet.

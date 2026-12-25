@@ -89,7 +89,7 @@ gym's rooms on the same calendar, which stage 43 did not cover.
   required at create only, and no attended mark without a coach. Nothing opened to customers or
   the public; the appointment emails are step 6's and 10's.
 
-- **Step 6** — in progress — branch `claude/project-thread-yl6om2` — Members book online, as
+- **Step 6** — built — PR #1322 — Members book online, as
   [stage 152](152-one-to-ones-a-member-books.md) says it: the phone and website blocks, the coach's
   own day, confirmation, change and reminder mail, the set-up screen and the My account section.
 
