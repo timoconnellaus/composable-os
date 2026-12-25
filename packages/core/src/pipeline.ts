@@ -614,6 +614,7 @@ async function invokeOnce<O extends AnyOperation>(
     ...(ctx.blobs ? { blobs: ctx.blobs } : {}),
     ...(ctx.media ? { media: ctx.media } : {}),
     ...(ctx.upload ? { upload: ctx.upload } : {}),
+    ...(op.name.startsWith("photo.") && ctx.photoLinks ? { photoLinks: ctx.photoLinks } : {}),
     ...(extensionCaller ? { extension: extensionCaller } : {}),
     ...(ctx.models ? { models: ctx.models } : {}),
     ...(ctx.judge ? { judge: ctx.judge } : {}),

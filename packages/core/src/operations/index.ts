@@ -99,6 +99,7 @@ import { personBasicsOperations } from "./person-basics.ts";
 import { personCodeOperations } from "./person-code.ts";
 import { personLinkOperations } from "./person-link.ts";
 import { personWithRecordOperations } from "./person-with-record.ts";
+import { photoOperations } from "./photo.ts";
 import { placeOperations } from "./places.ts";
 import { planOperations } from "./plan.ts";
 import { policyOperations } from "./policy.ts";
@@ -260,6 +261,7 @@ export const coreOperations = [
   ...partyOperations,
   ...noteKindOperations,
   ...fileOperations,
+  ...photoOperations,
   ...carerOperations,
   ...personCodeOperations,
   ...orderOperations,

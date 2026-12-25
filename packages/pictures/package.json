@@ -1,0 +1,27 @@
+{
+  "name": "@composable-os/pictures",
+  "version": "0.0.0",
+  "license": "FSL-1.1-ALv2",
+  "private": true,
+  "type": "module",
+  "description": "Makes a member's picture again from its pixels (stage 150, ADR 2101): JPEG, PNG, WebP or HEIC in, two clean JPEGs out, in a thread of its own with ImageMagick built to WebAssembly. Nothing here is compiled per platform.",
+  "exports": {
+    ".": "./src/index.ts",
+    "./vite": "./src/vite.ts"
+  },
+  "scripts": {
+    "typecheck": "tsgo --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@imagemagick/magick-wasm": "0.0.47"
+  },
+  "devDependencies": {
+    "@composable-os/config": "workspace:*",
+    "@types/node": "24.19.2",
+    "esbuild": "0.28.2",
+    "typescript": "6.0.3",
+    "vite": "8.3.8",
+    "vitest": "5.1.0"
+  }
+}

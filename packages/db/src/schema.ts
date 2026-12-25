@@ -1551,6 +1551,45 @@ export interface CoreRecordFileTable {
 }
 
 /**
+ * Migration 2300 (stage 150, ADR 2100): a picture or a private file a member added, or a picture
+ * staff added to what members read.
+ */
+export interface CoreMemberFileTable {
+  id: string;
+  use: "shared" | "private" | "profile";
+  person_id: Defaulted<string | null>;
+  customer_id: Defaulted<string | null>;
+  user_id: Defaulted<string | null>;
+  type: "image/jpeg" | "application/pdf";
+  key: string;
+  bytes: number;
+  width: Defaulted<number | null>;
+  height: Defaulted<number | null>;
+  small_key: Defaulted<string | null>;
+  small_bytes: Defaulted<number>;
+  object_type: Defaulted<string | null>;
+  record_id: Defaulted<string | null>;
+  field: Defaulted<string | null>;
+  attached_at: Defaulted<string | null>;
+  hidden_at: Defaulted<string | null>;
+  asked_at: Defaulted<string | null>;
+  asked_by: Defaulted<string | null>;
+  reviewed_at: Defaulted<string | null>;
+  created_at: string;
+}
+
+export interface CoreMemberFileDayTable {
+  customer_id: string;
+  day: string;
+  files: number;
+}
+
+export interface CoreMemberFileGuardTable {
+  rule: string;
+  ok: boolean;
+}
+
+/**
  * Migration 1830 (stage 89 step 5, ADR 1141): a person or an organisation on a record, in a role
  * the record's object declares (`parties: { roles }`).
  */
@@ -5719,6 +5758,9 @@ export interface CoreDatabase {
   core_person_carer: CorePersonCarerTable;
   core_note_kind: CoreNoteKindTable;
   core_note_share_seen: CoreNoteShareSeenTable;
+  core_member_file: CoreMemberFileTable;
+  core_member_file_day: CoreMemberFileDayTable;
+  core_member_file_guard: CoreMemberFileGuardTable;
   core_record_file: CoreRecordFileTable;
   core_record_file_guard: { rule: string; ok: number };
   core_party: CorePartyTable;

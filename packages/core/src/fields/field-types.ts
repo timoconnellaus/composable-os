@@ -444,11 +444,18 @@ export const FIELD_TYPE_REGISTRY: Record<FieldTypeName, FieldTypeSpec> = {
     filterType: () => "id",
     multi: () => false,
     sortable: () => false,
-    schema: () =>
+    schema: (field) =>
       nullable(
-        z
-          .string()
-          .regex(/^fil_[A-Za-z0-9]{1,60}$/, "A record file's id (fil_…), from POST /api/files"),
+        field.members
+          ? z
+              .string()
+              .regex(
+                /^mfl_[A-Za-z0-9]{1,60}$/,
+                "A member's file's id (mfl_…), from POST /api/v1/photos",
+              )
+          : z
+              .string()
+              .regex(/^fil_[A-Za-z0-9]{1,60}$/, "A record file's id (fil_…), from POST /api/files"),
       ),
     toStorage: identity,
     fromStorage: identity,

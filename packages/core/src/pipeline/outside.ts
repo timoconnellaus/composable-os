@@ -80,6 +80,7 @@ import {
   auditRedactions,
   defaultSummary,
   laterOf,
+  mergeReadAudit,
   readCountHour,
   redactInput,
 } from "./audit.ts";
@@ -653,6 +654,7 @@ export async function invokeOutside<O extends AnyOperation>(
   // What the host itself writes with, on the caller's behalf: the real database and write queue.
   // It is given to the seam's write helpers and to `hostInternal` operations, and to nothing else.
   const checkedBySeam = new Set<RecordChange>();
+  let readAudit: Record<string, unknown> | null = null;
   const host: HandlerContext = {
     operation: op.name,
     get actor() {
@@ -759,6 +761,22 @@ export async function invokeOutside<O extends AnyOperation>(
         principal.kind === "device" &&
         ctx.media
           ? { media: ctx.media }
+          : {}),
+        // Members' photos (ADR 2100): where they are kept, the bytes sent and what signs an
+        // address, for their own operations only; and the row that says a private one was opened.
+        ...(op.name.startsWith("photo.")
+          ? {
+              ...(ctx.media ? { media: ctx.media } : {}),
+              ...(ctx.upload ? { upload: ctx.upload } : {}),
+              ...(ctx.photoLinks ? { photoLinks: ctx.photoLinks } : {}),
+              ...(isRead
+                ? {
+                    auditRead: (summary: Record<string, unknown>) => {
+                      readAudit = mergeReadAudit(readAudit, summary);
+                    },
+                  }
+                : {}),
+            }
           : {}),
         // The pack tool whose run made this call (ADR 0414), from the runner.
         ...(ctx.tool ? { callingTool: { ...ctx.tool } } : {}),
@@ -911,6 +929,13 @@ export async function invokeOutside<O extends AnyOperation>(
     statements.push(
       outsideAuditInsert(ctx.db, { ...base, gate: "auto", outcome: "ok", result: summary ?? null }),
       ...auditChangeInserts(ctx.db, auditId, now, changeRows),
+    );
+  }
+
+  if (readAudit) {
+    // A private file opened by the person it belongs to (ADR 2100): its own row, ids only.
+    statements.push(
+      outsideAuditInsert(ctx.db, { ...base, gate: "auto", outcome: "ok", result: readAudit }),
     );
   }
 

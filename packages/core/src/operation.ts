@@ -320,6 +320,8 @@ export interface HandlerContext {
   readonly media?: MediaStore;
   /** The bytes a person uploaded, for `media.upload` only: from the request, never the input. */
   readonly upload?: MediaUpload;
+  /** Signs and checks a member's picture's addresses (ADR 2102): for the `photo.*` operations. */
+  readonly photoLinks?: import("./photos/links.ts").PhotoLinks;
   /** Model roles (ADR 0009), when the adapter has an AI binding. Absent: AI is not configured. */
   readonly models?: ModelRunner;
   /**
