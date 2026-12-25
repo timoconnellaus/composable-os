@@ -237,7 +237,10 @@ async function grant(
     .execute()) as LineRow[];
   const currency = typeof order.currency === "string" ? order.currency : "";
   // Plans paid once, upfront (ADR 2113): what a subscription to them gives, until a date.
-  await grantUpfront(ctx, orderId, typeof order.personId === "string" ? order.personId : null);
+  const payer = typeof order.personId === "string" ? order.personId : null;
+  // Who holds what it grants: the child a parent bought it for (ADR 2231), else who bought it.
+  const holder = typeof order.forPersonId === "string" ? order.forPersonId : payer;
+  await grantUpfront(ctx, orderId, { payer, holder });
   for (const line of lines) {
     const item = getObject(line.object_type);
     const grants = item?.sellable?.grants;
@@ -278,7 +281,7 @@ async function grant(
       if (source === "item") return line.record_id;
       if (source.startsWith("item.")) return grantFieldValue(item, itemRow, source.slice(5));
       if (source === "order") return orderId;
-      if (source === "order.person") return order.personId ?? null;
+      if (source === "order.person") return holder;
       if (source === "order.email") return order.email ?? null;
       if (source === "line") return line.id;
       if (source === "line.title") return line.title;

@@ -332,6 +332,11 @@ export interface RecurringSpec {
    * and, optionally, the plan's own fields that take their place. See PlanPayDaySpec.
    */
   payDay?: PlanPayDaySpec;
+  /**
+   * What happens to a subscription when its holder gets too old for the plan (stage 163, ADR 2233).
+   * See PlanTooOldSpec. The plan declares `ages`.
+   */
+  tooOld?: PlanTooOldSpec;
 }
 
 /** How often a plan's price is paid: by the week, month or year, or `once`, upfront. */
@@ -392,6 +397,21 @@ export interface PlanPayDayFields {
   date: string;
   first: string;
 }
+
+/**
+ * What happens on the birthday someone gets too old for a plan (ADR 2233), by the plan's own fields:
+ * `what`, a select of exactly `PLAN_TOO_OLD` (empty: as Settings, Ages and families, says);
+ * `plan`, a relation to the plan object, the plan they move to; `price`, a relation to its prices'
+ * object, the price they pay from then (empty: that plan's only one). The host tells the family
+ * before, with the day and the price, and does it.
+ */
+export interface PlanTooOldSpec {
+  what: string;
+  plan: string;
+  price?: string;
+}
+/** Move them to a plan, end the plan, or ask the family. */
+export const PLAN_TOO_OLD = ["move", "end", "ask"] as const;
 
 /** The longest cooling-off period the host keeps (days); a longer setting reads as this. */
 export const MAX_COOLING_OFF_DAYS = 90;
@@ -579,6 +599,10 @@ export const sellableManifestSchema = z
           .object({ settings: payDayFields, plan: payDayFields.optional() })
           .strict()
           .optional(),
+        tooOld: z
+          .object({ what: fieldName, plan: fieldName, price: fieldName.optional() })
+          .strict()
+          .optional(),
         grants: z
           .object({
             object: z.string().max(40),
@@ -747,6 +771,9 @@ export function checkObjectSellable(
     }
     if (sellable.recurring.payDay) {
       checkPayDay(m, object, name, sellable.recurring.payDay, `${path}.recurring.payDay`, contract);
+    }
+    if (sellable.recurring.tooOld) {
+      checkTooOld(m, object, name, sellable.recurring, `${path}.recurring.tooOld`, contract);
     }
     if (sellable.recurring.grants) {
       checkRecurringGrants(
@@ -1572,6 +1599,42 @@ function checkPayDay(
         `"${named.date}" must be a number ${what} from 1 to at most 28: every month has the day`,
       );
     }
+  }
+}
+
+/** `recurring.tooOld` against the plan's own fields it names (ADR 2233). */
+function checkTooOld(
+  m: ExtensionManifest,
+  plan: ObjectManifest,
+  name: string,
+  recurring: NonNullable<SellableManifest["recurring"]>,
+  path: string,
+  contract: (path: string, message: string) => void,
+): void {
+  const { tooOld, prices } = recurring;
+  if (!tooOld) return;
+  if (!plan.ages) contract(path, `${name} needs ages: without them nobody is too old for it`);
+  const find = (key: string) =>
+    Object.hasOwn(plan.fields, key) ? (plan.fields[key] as FieldSpecLike) : undefined;
+  if (!offersExactly(find(tooOld.what), PLAN_TOO_OLD)) {
+    contract(
+      `${path}.what`,
+      `"${tooOld.what}" must be a select field of ${name} offering ${PLAN_TOO_OLD.join(", ")}`,
+    );
+  }
+  const own = (object: string) => (object.includes(".") ? object : `${m.id}.${object}`);
+  const names = (key: string, to: string) => {
+    const field = plan.fields[key];
+    return field?.type === "relation" && !field.many && field.to === own(to);
+  };
+  if (!names(tooOld.plan, name)) {
+    contract(`${path}.plan`, `"${tooOld.plan}" must be a relation of ${name} to one ${own(name)}`);
+  }
+  if (tooOld.price && (!prices || !names(tooOld.price, prices.object))) {
+    contract(
+      `${path}.price`,
+      `"${tooOld.price}" must be a relation of ${name} to one of its prices (recurring.prices)`,
+    );
   }
 }
 

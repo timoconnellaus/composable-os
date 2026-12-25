@@ -1469,6 +1469,7 @@ function sellableDefinition(object: ObjectState, own: FieldState[]): ObjectDefin
                 }
               : {}),
             ...(declared.recurring.payDay ? { payDay: { ...declared.recurring.payDay } } : {}),
+            ...(declared.recurring.tooOld ? { tooOld: { ...declared.recurring.tooOld } } : {}),
             ...(declared.recurring.grants
               ? {
                   grants: {

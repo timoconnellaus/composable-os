@@ -145,6 +145,7 @@ export async function recordPaidPeriod(
     channel: null,
     invoice_id: null,
     credited: 0,
+    for_person_id: sub.holder_person_id === sub.payer_person_id ? null : sub.holder_person_id,
   };
   const order = getObject("order") ?? orderObject;
   // Created as the host, then paid as the host: two history rows, one batch.

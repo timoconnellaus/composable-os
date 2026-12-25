@@ -11,6 +11,8 @@ import { AGE_RULES, type Anyway } from "@composable-os/sdk";
 import { enforceAgesPurchase } from "../ages/enforce.ts";
 import { enforcePurchase, type GuestAcceptance, pointsOfObjects } from "../agreements/enforce.ts";
 import { ConfigError, ConflictError, NotFoundError, ValidationError } from "../errors.ts";
+import { heldBy } from "../family/held-by.ts";
+import { enforceSignedPurchase } from "../family/signed.ts";
 import { getObject } from "../fields/index.ts";
 import type { SubscriptionState } from "../fields/subscription.ts";
 import { newId } from "../ids.ts";
@@ -148,10 +150,10 @@ export async function startSubscription(
       { rule: "payer" },
     );
   }
-  // Who holds what it grants (ADR 0487, stage 32b): the payer, unless staff name another Person
-  // (a parent paying for a child's membership). A customer buying for someone else waits for the
-  // family link (stage 31): until then it is refused, never guessed.
-  const holderPersonId = await holderFor(ctx, personId, input.holderPersonId);
+  // Who holds what it grants (ADR 0487): the payer, or the child a parent names, or whoever staff
+  // name (ADR 2231).
+  const holderPersonId =
+    (await heldBy(ctx, personId, input.holderPersonId, "holderPersonId")) ?? personId;
   const { currency } = setup;
   if (!currency) {
     throw noOrderCurrency();
@@ -182,6 +184,8 @@ export async function startSubscription(
     caller.kind === "public" ? null : holderPersonId,
     letPast(ctx, input.anyway, AGE_RULES),
   );
+  // Nor before a parent or guardian signed that they may join (ADR 2232), where that is on.
+  await enforceSignedPurchase(ctx, [plan.object], caller.kind === "public" ? null : holderPersonId);
   // Nobody starts a membership without the agreements they need (stage 44 step 3, ADR 0644): a
   // continuation offer is a start too (ADR 0491), so a moved member agrees before their first
   // charge here. Asked before the provider's page is opened or handed out again (an open page
@@ -446,29 +450,6 @@ export async function startSubscription(
     noTrial: decision.give ? null : decision.reason,
     expiresAt,
   };
-}
-
-/**
- * Who holds what a subscription grants (ADR 0487): the payer, or another live Person staff name
- * (a parent paying for a child). A customer or a guest naming one is refused: a customer's "buy
- * for my child" waits for stage 31's family link, which is where the host will check the link.
- */
-async function holderFor(
-  ctx: HandlerContext,
-  payerPersonId: string,
-  named: string | undefined,
-): Promise<string> {
-  if (named === undefined || named === payerPersonId) return payerPersonId;
-  if (ctx.principal.kind !== "staff") {
-    throw new ValidationError(
-      "Only staff start a subscription for someone else, for now: you subscribe for yourself",
-      { field: "holderPersonId", rule: "holder" },
-    );
-  }
-  // Through the seam, as staff read people: one in the Trash (a merged one is) is not found.
-  const person = await ctx.records.get("person", named).catch(() => null);
-  if (!person) throw new NotFoundError("person", named);
-  return named;
 }
 
 /**

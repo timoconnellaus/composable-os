@@ -611,6 +611,8 @@ async function createFromCheckout(
     price_id: checkout.price_id,
     committed_until: checkout.committed_until,
     ...moveFrom(checkout, read, ctx.now),
+    then_plan_id: null,
+    then_plan_title: null,
     tax_code: checkout.tax_code,
     state: "incomplete",
     provider: event.provider,

@@ -376,6 +376,7 @@ export interface CoreAgreementAcceptanceTable {
   signed_by: ColumnType<string | null, string | null | undefined, string | null>;
   note: ColumnType<string | null, string | null | undefined, string | null>;
   erased_at: ColumnType<Instant | null, Instant | Date | null | undefined, Instant | Date | null>;
+  signing_id: ColumnType<string | null, string | null | undefined, string | null>;
 }
 
 export interface CoreAgreementAnswerTable {
@@ -2810,6 +2811,7 @@ export interface CoreOrderTable {
   discount: ColumnType<number, number | undefined, number>;
   invoice_id: ColumnType<string | null, string | null | undefined, string | null>;
   credited: ColumnType<number, number | undefined, number>;
+  for_person_id: ColumnType<string | null, string | null | undefined, string | null>;
 }
 
 export interface CoreOrderAdjustmentTable {
@@ -3558,6 +3560,86 @@ export interface CorePersonStopTable {
   rev: ColumnType<number, number | undefined, number>;
 }
 
+export interface CoreFamilyRequestTable {
+  id: string;
+  guardian_id: string;
+  kind: "add" | "remove" | "sign_in";
+  person_id: ColumnType<string | null, string | null | undefined, string | null>;
+  given_name: ColumnType<string | null, string | null | undefined, string | null>;
+  family_name: ColumnType<string | null, string | null | undefined, string | null>;
+  birth_date: ColumnType<string | null, string | null | undefined, string | null>;
+  email: ColumnType<string | null, string | null | undefined, string | null>;
+  note: ColumnType<string | null, string | null | undefined, string | null>;
+  state: "waiting" | "done" | "refused";
+  created_at: ColumnType<Instant, Instant | Date, Instant | Date>;
+  decided_at: ColumnType<Instant | null, Instant | Date | null | undefined, Instant | Date | null>;
+  decided_by: ColumnType<string | null, string | null | undefined, string | null>;
+}
+
+export interface CoreGuardianSigningTable {
+  id: string;
+  person_id: string;
+  by: "guardian" | "link" | "paper";
+  state: "waiting" | "signed" | "cancelled";
+  guardian_id: ColumnType<string | null, string | null | undefined, string | null>;
+  signer_name: string;
+  signer_email: ColumnType<string | null, string | null | undefined, string | null>;
+  relationship: ColumnType<string | null, string | null | undefined, string | null>;
+  statement: ColumnType<string | null, string | null | undefined, string | null>;
+  token_hash: ColumnType<string | null, string | null | undefined, string | null>;
+  expires_at: ColumnType<Instant | null, Instant | Date | null | undefined, Instant | Date | null>;
+  signed_on: ColumnType<string | null, string | null | undefined, string | null>;
+  signed_at: ColumnType<Instant | null, Instant | Date | null | undefined, Instant | Date | null>;
+  recorded_by: ColumnType<string | null, string | null | undefined, string | null>;
+  created_at: ColumnType<Instant, Instant | Date, Instant | Date>;
+}
+
+export interface CoreAgeStepTable {
+  id: string;
+  subscription_id: string;
+  person_id: string;
+  plan_id: string;
+  plan_title: string;
+  birthday: string;
+  age: number;
+  what: "move" | "end" | "ask";
+  happens_at: ColumnType<Instant, Instant | Date, Instant | Date>;
+  to_plan_id: ColumnType<string | null, string | null | undefined, string | null>;
+  to_plan_title: ColumnType<string | null, string | null | undefined, string | null>;
+  to_price_id: ColumnType<string | null, string | null | undefined, string | null>;
+  to_amount: ColumnType<number | null, number | null | undefined, number | null>;
+  to_interval: ColumnType<
+    SubscriptionInterval | null,
+    SubscriptionInterval | null | undefined,
+    SubscriptionInterval | null
+  >;
+  to_interval_count: ColumnType<number | null, number | null | undefined, number | null>;
+  state: "told" | "done" | "kept" | "cancelled";
+  answered_by: ColumnType<string | null, string | null | undefined, string | null>;
+  answered_at: ColumnType<Instant | null, Instant | Date | null | undefined, Instant | Date | null>;
+  created_at: ColumnType<Instant, Instant | Date, Instant | Date>;
+  updated_at: ColumnType<Instant, Instant | Date, Instant | Date>;
+}
+
+export interface CoreFamilyMailTable {
+  id: string;
+  what: "sign" | "signed" | "added" | "too_old" | "turning_18" | "turned_18";
+  child_id: string;
+  person_id: ColumnType<string | null, string | null | undefined, string | null>;
+  subject_id: string;
+  to_address: string;
+  token: ColumnType<string | null, string | null | undefined, string | null>;
+  state: "queued" | "sending" | "sent" | "waiting" | "failed" | "cancelled";
+  send_key: string;
+  attempts: ColumnType<number, number | undefined, number>;
+  next_at: ColumnType<Instant | null, Instant | Date | null | undefined, Instant | Date | null>;
+  claimed_at: ColumnType<Instant | null, Instant | Date | null | undefined, Instant | Date | null>;
+  sent_at: ColumnType<Instant | null, Instant | Date | null | undefined, Instant | Date | null>;
+  pending_action_id: ColumnType<string | null, string | null | undefined, string | null>;
+  error: ColumnType<string | null, string | null | undefined, string | null>;
+  created_at: ColumnType<Instant, Instant | Date, Instant | Date>;
+}
+
 export interface CorePersonLimitTable {
   person_id: string;
   only_records: ColumnType<JsonValue, JsonInput | undefined, JsonInput>;
@@ -3599,6 +3681,8 @@ export interface CorePersonLinkTable {
   ended_at: ColumnType<Instant | null, Instant | Date | null | undefined, Instant | Date | null>;
   ended_by: ColumnType<string | null, string | null | undefined, string | null>;
   end_reason: ColumnType<string | null, string | null | undefined, string | null>;
+  kept_at: ColumnType<Instant | null, Instant | Date | null | undefined, Instant | Date | null>;
+  told_at: ColumnType<Instant | null, Instant | Date | null | undefined, Instant | Date | null>;
 }
 
 export interface CorePersonLinkGuardTable {
@@ -4534,6 +4618,8 @@ export interface CoreSubscriptionTable {
     SubscriptionInterval | null
   >;
   then_interval_count: ColumnType<number | null, number | null | undefined, number | null>;
+  then_plan_id: ColumnType<string | null, string | null | undefined, string | null>;
+  then_plan_title: ColumnType<string | null, string | null | undefined, string | null>;
 }
 
 export interface CoreSubscriptionChangeTable {
@@ -5378,6 +5464,10 @@ export interface PostgresCoreDatabase {
   core_person_stop: CorePersonStopTable;
   core_person_limit: CorePersonLimitTable;
   core_person_stop_mail: CorePersonStopMailTable;
+  core_family_request: CoreFamilyRequestTable;
+  core_guardian_signing: CoreGuardianSigningTable;
+  core_age_step: CoreAgeStepTable;
+  core_family_mail: CoreFamilyMailTable;
   core_person_phones: CorePersonPhonesTable;
   core_person_pin: CorePersonPinTable;
   core_person_signal: CorePersonSignalTable;

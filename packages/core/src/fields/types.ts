@@ -721,6 +721,8 @@ export interface SellableDefinition {
         payDay?:
           | { settings: PayDayFieldsDefinition; plan?: PayDayFieldsDefinition | undefined }
           | undefined;
+        /** When its holder gets too old for it (ADR 2233): the plan's own fields. */
+        tooOld?: { what: string; plan: string; price?: string | undefined } | undefined;
       }
     | undefined;
   /** A boolean field: while true, a Person buys the record once across the object (ADR 0512). */

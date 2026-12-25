@@ -32,6 +32,7 @@ import {
 } from "../discounts/deal.ts";
 import { holdDealUse } from "../discounts/uses.ts";
 import { ConflictError, NotFoundError, ValidationError } from "../errors.ts";
+import { enforceSignedPurchase } from "../family/signed.ts";
 import { getObject } from "../fields/index.ts";
 import { creditNoteObject, invoiceObject } from "../fields/invoice.ts";
 import { type OrderState, orderObject } from "../fields/order.ts";
@@ -106,6 +107,7 @@ const order = (): ObjectDefinition => getObject("order") ?? orderObject;
 export function orderSnapshot(row: OrderRow): Record<string, unknown> {
   return {
     personId: row.person_id,
+    forPersonId: row.for_person_id,
     email: row.email,
     state: row.state,
     currency: row.currency,
@@ -590,6 +592,11 @@ export interface NewOrder {
    * dependant (`order.startHeld`). Left out, the order's Person.
    */
   participantId?: string | null;
+  /**
+   * Who holds what it grants, when not the order's Person (ADR 2231): the child a parent buys it
+   * for, already checked (`heldBy`). They are its participant too.
+   */
+  forPersonId?: string | null;
   /** A visitor's acceptances, carried in the buying call (only `placedAs: "public"`). */
   agreements?: readonly GuestAcceptance[] | undefined;
   /** The age rules a person on the staff let the buyer past (ADR 2041). */
@@ -761,7 +768,10 @@ export async function createOrder(ctx: HandlerContext, input: NewOrder): Promise
   }
 
   const id = input.id ?? newId("order");
-  const participant = input.participantId === undefined ? input.personId : input.participantId;
+  const forPersonId =
+    input.forPersonId && input.forPersonId !== input.personId ? input.forPersonId : null;
+  const participant =
+    forPersonId ?? (input.participantId === undefined ? input.personId : input.participantId);
   // Nobody buys what is not for their age (stage 144, ADR 2041), before anything they must agree
   // to. A visitor is nobody the host knows, whoever the address matches: they sign in first.
   await enforceAgesPurchase(
@@ -769,6 +779,12 @@ export async function createOrder(ctx: HandlerContext, input: NewOrder): Promise
     lines.map((line) => ({ object: line.object, id: line.recordId })),
     input.placedAs === "public" ? null : participant,
     input.agesPast,
+  );
+  // Nor before a parent or guardian signed that they may join (ADR 2232), where that is on.
+  await enforceSignedPurchase(
+    ctx,
+    lines.map((line) => line.object),
+    input.placedAs === "public" ? null : participant,
   );
   // Nobody pays without the agreements they need (stage 44 step 3, ADR 0644): asked at the points
   // the bought objects declare, before anything is written, with the guard in this batch. A
@@ -828,6 +844,7 @@ export async function createOrder(ctx: HandlerContext, input: NewOrder): Promise
     channel: goods.channel,
     invoice_id: invoice?.id ?? null,
     credited: 0,
+    for_person_id: forPersonId,
   };
   // The host creates the order: its first history row is the host's, whoever is buying.
   const outcome = await applyTransition(
@@ -934,7 +951,7 @@ export async function createOrder(ctx: HandlerContext, input: NewOrder): Promise
         quantity: line.quantity,
         position: line.position,
       })),
-    { personId: input.personId, placedAs: input.placedAs },
+    { personId: forPersonId ?? input.personId, placedAs: input.placedAs },
   );
   recordHostChange(ctx, { object: "order", id, action: "create", after: orderSnapshot(row) });
   postOrderMove(ctx, row, null);

@@ -231,6 +231,7 @@ core_agreement_acceptance	recorded_by	TEXT	text	kysely-text
 core_agreement_acceptance	signed_by	TEXT	text	kysely-text	
 core_agreement_acceptance	note	TEXT	text	kysely-text	
 core_agreement_acceptance	erased_at	TEXT	timestamptz	name-instant	
+core_agreement_acceptance	signing_id	-	text	judgment	migration 2430 (stage 163): no SQLite column
 core_agreement_answer	acceptance_id	TEXT	text	kysely-text	
 core_agreement_answer	answers	TEXT	jsonb	judgment	written as JSON.stringify(answers) (agreements/accept.ts)
 core_agreement_answer	any_yes	INTEGER	boolean	check-boolean	
@@ -1655,6 +1656,7 @@ core_order	channel	TEXT	text	kysely-text
 core_order	discount	INTEGER	bigint	kysely-number	
 core_order	invoice_id	TEXT	text	kysely-text	
 core_order	credited	INTEGER	bigint	kysely-number	
+core_order	for_person_id	-	text	judgment	migration 2430 (stage 163): no SQLite column
 core_order_adjustment	id	TEXT	text	kysely-text	
 core_order_adjustment	order_id	TEXT	text	kysely-text	
 core_order_adjustment	line_id	TEXT	text	kysely-text	
@@ -2142,6 +2144,8 @@ core_person_link	created_at	TEXT	timestamptz	name-instant
 core_person_link	ended_at	TEXT	timestamptz	name-instant	
 core_person_link	ended_by	TEXT	text	kysely-text	
 core_person_link	end_reason	TEXT	text	kysely-text	
+core_person_link	kept_at	-	timestamptz	judgment	migration 2430 (stage 163): no SQLite column
+core_person_link	told_at	-	timestamptz	judgment	migration 2430 (stage 163): no SQLite column
 core_person_link_guard	guardian_id	TEXT	text	kysely-text	
 core_person_link_guard	dependant_id	TEXT	text	kysely-text	
 core_person_phones	id	TEXT	text	kysely-text	
@@ -2201,6 +2205,70 @@ core_person_stop_mail	sent_at	-	timestamptz	judgment	migration 2260 (ADR 2060): 
 core_person_stop_mail	pending_action_id	-	text	judgment	migration 2260 (ADR 2060): no SQLite column
 core_person_stop_mail	error	-	text	judgment	migration 2260 (ADR 2060): no SQLite column
 core_person_stop_mail	created_at	-	timestamptz	judgment	migration 2260 (ADR 2060): no SQLite column
+core_family_request	id	-	text	judgment	migration 2430 (stage 163): no SQLite column
+core_family_request	guardian_id	-	text	judgment	migration 2430 (stage 163): no SQLite column
+core_family_request	kind	-	text	judgment	migration 2430 (stage 163): no SQLite column
+core_family_request	person_id	-	text	judgment	migration 2430 (stage 163): no SQLite column
+core_family_request	given_name	-	text	judgment	migration 2430 (stage 163): no SQLite column
+core_family_request	family_name	-	text	judgment	migration 2430 (stage 163): no SQLite column
+core_family_request	birth_date	-	date	judgment	migration 2430 (stage 163): no SQLite column
+core_family_request	email	-	text	judgment	migration 2430 (stage 163): no SQLite column
+core_family_request	note	-	text	judgment	migration 2430 (stage 163): no SQLite column
+core_family_request	state	-	text	judgment	migration 2430 (stage 163): no SQLite column
+core_family_request	created_at	-	timestamptz	judgment	migration 2430 (stage 163): no SQLite column
+core_family_request	decided_at	-	timestamptz	judgment	migration 2430 (stage 163): no SQLite column
+core_family_request	decided_by	-	text	judgment	migration 2430 (stage 163): no SQLite column
+core_guardian_signing	id	-	text	judgment	migration 2430 (stage 163): no SQLite column
+core_guardian_signing	person_id	-	text	judgment	migration 2430 (stage 163): no SQLite column
+core_guardian_signing	by	-	text	judgment	migration 2430 (stage 163): no SQLite column
+core_guardian_signing	state	-	text	judgment	migration 2430 (stage 163): no SQLite column
+core_guardian_signing	guardian_id	-	text	judgment	migration 2430 (stage 163): no SQLite column
+core_guardian_signing	signer_name	-	text	judgment	migration 2430 (stage 163): no SQLite column
+core_guardian_signing	signer_email	-	text	judgment	migration 2430 (stage 163): no SQLite column
+core_guardian_signing	relationship	-	text	judgment	migration 2430 (stage 163): no SQLite column
+core_guardian_signing	statement	-	text	judgment	migration 2430 (stage 163): no SQLite column
+core_guardian_signing	token_hash	-	text	judgment	migration 2430 (stage 163): no SQLite column
+core_guardian_signing	expires_at	-	timestamptz	judgment	migration 2430 (stage 163): no SQLite column
+core_guardian_signing	signed_on	-	date	judgment	migration 2430 (stage 163): no SQLite column
+core_guardian_signing	signed_at	-	timestamptz	judgment	migration 2430 (stage 163): no SQLite column
+core_guardian_signing	recorded_by	-	text	judgment	migration 2430 (stage 163): no SQLite column
+core_guardian_signing	created_at	-	timestamptz	judgment	migration 2430 (stage 163): no SQLite column
+core_age_step	id	-	text	judgment	migration 2430 (stage 163): no SQLite column
+core_age_step	subscription_id	-	text	judgment	migration 2430 (stage 163): no SQLite column
+core_age_step	person_id	-	text	judgment	migration 2430 (stage 163): no SQLite column
+core_age_step	plan_id	-	text	judgment	migration 2430 (stage 163): no SQLite column
+core_age_step	plan_title	-	text	judgment	migration 2430 (stage 163): no SQLite column
+core_age_step	birthday	-	date	judgment	migration 2430 (stage 163): no SQLite column
+core_age_step	age	-	bigint	judgment	migration 2430 (stage 163): no SQLite column
+core_age_step	what	-	text	judgment	migration 2430 (stage 163): no SQLite column
+core_age_step	happens_at	-	timestamptz	judgment	migration 2430 (stage 163): no SQLite column
+core_age_step	to_plan_id	-	text	judgment	migration 2430 (stage 163): no SQLite column
+core_age_step	to_plan_title	-	text	judgment	migration 2430 (stage 163): no SQLite column
+core_age_step	to_price_id	-	text	judgment	migration 2430 (stage 163): no SQLite column
+core_age_step	to_amount	-	bigint	judgment	migration 2430 (stage 163): no SQLite column
+core_age_step	to_interval	-	text	judgment	migration 2430 (stage 163): no SQLite column
+core_age_step	to_interval_count	-	bigint	judgment	migration 2430 (stage 163): no SQLite column
+core_age_step	state	-	text	judgment	migration 2430 (stage 163): no SQLite column
+core_age_step	answered_by	-	text	judgment	migration 2430 (stage 163): no SQLite column
+core_age_step	answered_at	-	timestamptz	judgment	migration 2430 (stage 163): no SQLite column
+core_age_step	created_at	-	timestamptz	judgment	migration 2430 (stage 163): no SQLite column
+core_age_step	updated_at	-	timestamptz	judgment	migration 2430 (stage 163): no SQLite column
+core_family_mail	id	-	text	judgment	migration 2430 (stage 163): no SQLite column
+core_family_mail	what	-	text	judgment	migration 2430 (stage 163): no SQLite column
+core_family_mail	child_id	-	text	judgment	migration 2430 (stage 163): no SQLite column
+core_family_mail	person_id	-	text	judgment	migration 2430 (stage 163): no SQLite column
+core_family_mail	subject_id	-	text	judgment	migration 2430 (stage 163): no SQLite column
+core_family_mail	to_address	-	text	judgment	migration 2430 (stage 163): no SQLite column
+core_family_mail	token	-	text	judgment	migration 2430 (stage 163): no SQLite column
+core_family_mail	state	-	text	judgment	migration 2430 (stage 163): no SQLite column
+core_family_mail	send_key	-	text	judgment	migration 2430 (stage 163): no SQLite column
+core_family_mail	attempts	-	bigint	judgment	migration 2430 (stage 163): no SQLite column
+core_family_mail	next_at	-	timestamptz	judgment	migration 2430 (stage 163): no SQLite column
+core_family_mail	claimed_at	-	timestamptz	judgment	migration 2430 (stage 163): no SQLite column
+core_family_mail	sent_at	-	timestamptz	judgment	migration 2430 (stage 163): no SQLite column
+core_family_mail	pending_action_id	-	text	judgment	migration 2430 (stage 163): no SQLite column
+core_family_mail	error	-	text	judgment	migration 2430 (stage 163): no SQLite column
+core_family_mail	created_at	-	timestamptz	judgment	migration 2430 (stage 163): no SQLite column
 core_person_tally	person_id	TEXT	text	kysely-text	
 core_person_tally	signal	TEXT	text	kysely-text	
 core_person_tally	day	TEXT	date	comment-date	
@@ -2792,6 +2860,8 @@ core_subscription	then_price_id	TEXT	text	kysely-text
 core_subscription	then_amount	INTEGER	bigint	kysely-number	
 core_subscription	then_interval	TEXT	text	kysely-text	
 core_subscription	then_interval_count	INTEGER	bigint	kysely-number	
+core_subscription	then_plan_id	-	text	judgment	migration 2430 (stage 163): no SQLite column
+core_subscription	then_plan_title	-	text	judgment	migration 2430 (stage 163): no SQLite column
 core_subscription_change	id	TEXT	text	kysely-text	
 core_subscription_change	subscription_id	TEXT	text	kysely-text	
 core_subscription_change	kind	TEXT	text	kysely-text	

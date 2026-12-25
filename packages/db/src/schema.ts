@@ -1488,6 +1488,8 @@ export interface CorePersonLinkTable {
   ended_at: Defaulted<string | null>;
   ended_by: Defaulted<string | null>;
   end_reason: Defaulted<string | null>;
+  kept_at: Defaulted<string | null>;
+  told_at: Defaulted<string | null>;
 }
 
 /** Migration 2260 (ADR 2060): a hold on one Person, live from `starts_at` until it ends, by the clock. */
@@ -1507,6 +1509,86 @@ export interface CorePersonStopTable {
   ended_at: Defaulted<string | null>;
   ended_by: Defaulted<string | null>;
   rev: Defaulted<number>;
+}
+
+/** Migration 2430 (ADR 2230): what a parent asked of their family that staff read or answer. */
+export interface CoreFamilyRequestTable {
+  id: string;
+  guardian_id: string;
+  kind: "add" | "remove" | "sign_in";
+  person_id: Defaulted<string | null>;
+  given_name: Defaulted<string | null>;
+  family_name: Defaulted<string | null>;
+  birth_date: Defaulted<string | null>;
+  email: Defaulted<string | null>;
+  note: Defaulted<string | null>;
+  state: "waiting" | "done" | "refused";
+  created_at: string;
+  decided_at: Defaulted<string | null>;
+  decided_by: Defaulted<string | null>;
+}
+
+/** Migration 2430 (ADR 2232): a parent or guardian signs for a child. */
+export interface CoreGuardianSigningTable {
+  id: string;
+  person_id: string;
+  by: "guardian" | "link" | "paper";
+  state: "waiting" | "signed" | "cancelled";
+  guardian_id: Defaulted<string | null>;
+  signer_name: string;
+  signer_email: Defaulted<string | null>;
+  relationship: Defaulted<string | null>;
+  statement: Defaulted<string | null>;
+  token_hash: Defaulted<string | null>;
+  expires_at: Defaulted<string | null>;
+  signed_on: Defaulted<string | null>;
+  signed_at: Defaulted<string | null>;
+  recorded_by: Defaulted<string | null>;
+  created_at: string;
+}
+
+/** Migration 2430 (ADR 2233): a child too old for their plan on a birthday. */
+export interface CoreAgeStepTable {
+  id: string;
+  subscription_id: string;
+  person_id: string;
+  plan_id: string;
+  plan_title: string;
+  birthday: string;
+  age: number;
+  what: "move" | "end" | "ask";
+  happens_at: string;
+  to_plan_id: Defaulted<string | null>;
+  to_plan_title: Defaulted<string | null>;
+  to_price_id: Defaulted<string | null>;
+  to_amount: Defaulted<number | null>;
+  to_interval: Defaulted<SubscriptionInterval | null>;
+  to_interval_count: Defaulted<number | null>;
+  state: "told" | "done" | "kept" | "cancelled";
+  answered_by: Defaulted<string | null>;
+  answered_at: Defaulted<string | null>;
+  created_at: string;
+  updated_at: string;
+}
+
+/** Migration 2430 (ADRs 2232 to 2234): the emails about a family, sent once each. */
+export interface CoreFamilyMailTable {
+  id: string;
+  what: "sign" | "signed" | "added" | "too_old" | "turning_18" | "turned_18";
+  child_id: string;
+  person_id: Defaulted<string | null>;
+  subject_id: string;
+  to_address: string;
+  token: Defaulted<string | null>;
+  state: "queued" | "sending" | "sent" | "waiting" | "failed" | "cancelled";
+  send_key: string;
+  attempts: Defaulted<number>;
+  next_at: Defaulted<string | null>;
+  claimed_at: Defaulted<string | null>;
+  sent_at: Defaulted<string | null>;
+  pending_action_id: Defaulted<string | null>;
+  error: Defaulted<string | null>;
+  created_at: string;
 }
 
 /** Migration 2260 (ADR 2063): what one Person can book, until a moment. */
@@ -1956,6 +2038,7 @@ export interface CoreAgreementAcceptanceTable {
   signed_by: Defaulted<string | null>;
   note: Defaulted<string | null>;
   erased_at: Defaulted<string | null>;
+  signing_id: Defaulted<string | null>;
 }
 
 /** Migration 0851 (ADR 0642): a drawn signature's strokes, beside its acceptance. */
@@ -4209,6 +4292,7 @@ export interface CoreOrderTable {
    * `total - paid - credited`; only an invoice's order has one, and it never goes down.
    */
   credited: Generated<number>;
+  for_person_id: Defaulted<string | null>;
 }
 
 /**
@@ -4613,6 +4697,8 @@ export interface CoreSubscriptionTable {
   then_amount: Defaulted<number | null>;
   then_interval: Defaulted<SubscriptionInterval | null>;
   then_interval_count: Defaulted<number | null>;
+  then_plan_id: Defaulted<string | null>;
+  then_plan_title: Defaulted<string | null>;
 }
 
 /**
@@ -4813,6 +4899,7 @@ export interface CrmOrderView {
   invoice_id: string | null;
   /** Migration 1031 (ADR 0735): what credit notes took off what was owed. */
   credited: number;
+  for_person_id: string | null;
 }
 
 export interface CrmOrderLineView {
@@ -6003,6 +6090,10 @@ export interface CoreDatabase {
   core_person_stop: CorePersonStopTable;
   core_person_limit: CorePersonLimitTable;
   core_person_stop_mail: CorePersonStopMailTable;
+  core_family_request: CoreFamilyRequestTable;
+  core_guardian_signing: CoreGuardianSigningTable;
+  core_age_step: CoreAgeStepTable;
+  core_family_mail: CoreFamilyMailTable;
   core_sellable_refund_due: CoreSellableRefundDueTable;
   core_routine_mail: CoreRoutineMailTable;
   core_text_message: CoreTextMessageTable;

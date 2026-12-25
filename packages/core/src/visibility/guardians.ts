@@ -6,7 +6,9 @@
 // sources (index.ts), its write helpers (writes.ts) and the family a customer is shown
 // (`familyOf`) all ask here.
 //
-// A link is live while it has not ended and both its People are out of the Trash. Everything here is
+// A link is live while it has not ended, both its People are out of the Trash, and the dependant is
+// not 18 yet by their date of birth, unless they said the link may stay (`kept_at`, ADR 2234; the
+// database's `core_person_link_open`). Everything here is
 // read at the moment of the read or the write, never cached, so ending a link (or erasing either
 // Person, which deletes it) stops the guardian's reads at once; their writes carry a guard in
 // their own batch (`linkGuardStatement`), so a link ended a moment before cannot be written
@@ -57,10 +59,10 @@ export function guardianProblems(object: ObjectDefinition): string[] {
 
 /**
  * The live dependants of `personId`, as a subquery of ids: links not ended, of kind guardian,
- * whose guardian and dependant are both out of the Trash. The id is a bound parameter.
+ * whose guardian and dependant are both out of the Trash, the dependant under 18 or keeping it. The id is a bound parameter.
  */
 export function dependantsSql(personId: string): RawBuilder<unknown> {
-  return sql`SELECT l.dependant_id FROM core_person_link l JOIN core_person d ON d.id = l.dependant_id AND d.deleted_at IS NULL JOIN core_person g ON g.id = l.guardian_id AND g.deleted_at IS NULL WHERE l.guardian_id = ${personId} AND l.kind = ${GUARDIAN_LINK} AND l.ended_at IS NULL`;
+  return sql`SELECT l.dependant_id FROM core_person_link l JOIN core_person d ON d.id = l.dependant_id AND d.deleted_at IS NULL JOIN core_person g ON g.id = l.guardian_id AND g.deleted_at IS NULL WHERE l.guardian_id = ${personId} AND l.kind = ${GUARDIAN_LINK} AND l.ended_at IS NULL AND core_person_link_open(l.dependant_id, l.kept_at, now())`;
 }
 
 /**
@@ -145,7 +147,7 @@ export async function familyOf(reader: {
     sql<{
       id: string;
       name: string;
-    }>`SELECT p.id AS id, p.display_name AS name FROM core_person_link l JOIN core_person p ON p.id = l.guardian_id AND p.deleted_at IS NULL JOIN core_person me ON me.id = l.dependant_id AND me.deleted_at IS NULL WHERE l.dependant_id = ${me} AND l.kind = ${GUARDIAN_LINK} AND l.ended_at IS NULL ORDER BY p.display_name, p.id`.execute(
+    }>`SELECT p.id AS id, p.display_name AS name FROM core_person_link l JOIN core_person p ON p.id = l.guardian_id AND p.deleted_at IS NULL JOIN core_person me ON me.id = l.dependant_id AND me.deleted_at IS NULL WHERE l.dependant_id = ${me} AND l.kind = ${GUARDIAN_LINK} AND l.ended_at IS NULL AND core_person_link_open(l.dependant_id, l.kept_at, now()) ORDER BY p.display_name, p.id`.execute(
       reader.db,
     ),
   ]);
