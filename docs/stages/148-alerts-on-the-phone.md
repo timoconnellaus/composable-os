@@ -68,7 +68,7 @@ Untested until a client has keys: a real phone.
 
 ## Status
 
-- **Step 1** — in progress — branch `claude/project-thread-bh5y8q` — The sender, the phones and the
+- **Step 1** — built — PR #1300 — The sender, the phones and the
   rules: `packages/gatekeeper-push` and its module in the connections process, `core_push_device`
   (migration 2280), `me.phone.*` and `phone.*`, the push claim, a text that waits for its push, staff
   notices. ADRs 2080 to 2083; 0172, 0670 and 0676 amended. Not used: migrations 2281 to 2289, ADRs 2084
@@ -78,7 +78,7 @@ Untested until a client has keys: a real phone.
   to end have no kind yet; the piece that adds one declares its words. Today's counts do not reach a
   phone.
 
-- **Step 2** — in progress — branch `claude/project-thread-bh5y8q` — The screens: Settings, Messages
+- **Step 2** — built — PR #1300 — The screens: Settings, Messages
   (App, Email and Text for each kind, quiet hours) and Settings, Notifications (Phone); in the member's
   app, asking after a booking, Contact preferences when alerts are off, opening the booking. A child's
   booking opens the parent's Calendar at the list until the family's calendar is built (stage 142).
