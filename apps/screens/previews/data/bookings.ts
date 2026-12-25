@@ -112,7 +112,7 @@ export const hiitRoster: Out<"x.bookings.roster"> = {
       markedBy: null,
       promotedAt: null,
       healthNote: false,
-      onHold: false,
+      onHold: true,
     },
     {
       id: "bk_4",
