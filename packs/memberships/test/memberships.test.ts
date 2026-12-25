@@ -256,6 +256,7 @@ describe("the manifest", () => {
     expect(permissions.operations).toEqual([
       "public.list",
       "order.settings.get",
+      "extensionSettings.list",
       "allowance.list",
       "person.agesFit",
       "order.start",
@@ -291,6 +292,8 @@ describe("the tools", () => {
             lengthUnit: "none",
             length: null,
             next: null,
+            contract: false,
+            stops: false,
           },
         ],
       }),

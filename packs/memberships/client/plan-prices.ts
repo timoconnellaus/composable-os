@@ -31,6 +31,8 @@ export interface PriceLike {
   count: number;
   lengthUnit: "none" | "weeks" | "months" | "payments";
   length: number | null;
+  /** It stops by itself when its length is over. */
+  stops?: boolean | undefined;
 }
 export type ShowAs = "weeks" | "always" | "never";
 type Currency = string | null | undefined;
@@ -80,6 +82,7 @@ export function afterWords(price: PriceLike, next: PriceLike | null, currency: C
       price: `${formatRate(next.amount, currency)} ${everyWords(everyOf(next))}`,
     });
   }
+  if (price.stops) return t("gym.memberships.plans.thenStops");
   return price.lengthUnit === "none"
     ? t("gym.memberships.plans.cancelAnyTime")
     : t("gym.memberships.plans.keepsGoing");

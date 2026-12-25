@@ -23,6 +23,12 @@ export interface PriceForm extends Every, Length {
   amount: string;
   /** The key of the price it moves to after its length; null: it keeps going at this one. */
   next: string | null;
+  /** With a price it moves to: members agree to stay its length. */
+  contract: boolean;
+  /** It stops by itself when its length is over. */
+  stops: boolean;
+  /** What leaving during its contract costs, when the plan asks a set amount. */
+  leaveAmount: string;
   shown: boolean;
 }
 
@@ -34,9 +40,23 @@ export interface FeeForm {
   amount: string;
   /** The key of the only price it goes with; null: every price. */
   price: string | null;
+  /** Not given back when a member leaves in the cooling-off days. */
+  kept: boolean;
 }
 
-export interface PlanForm {
+/** What leaving takes (stage 161). */
+export interface LeavingForm {
+  /** Empty: no notice. */
+  noticeCount: string;
+  noticeUnit: NonNullable<StaffPlan["noticeUnit"]>;
+  leaveEarly: StaffPlan["leaveEarly"];
+  /** In percent. */
+  leaveShare: string;
+  /** As typed, with commas between. */
+  leaveReasons: string;
+}
+
+export interface PlanForm extends LeavingForm {
   planId?: string;
   status: StaffPlan["status"];
   title: string;
@@ -110,6 +130,9 @@ export function newPrice(before: readonly PriceForm[]): PriceForm {
     count: every.count,
     ...(first ? { lengthUnit: "months", length: 12 } : { lengthUnit: "none", length: null }),
     next: null,
+    contract: false,
+    stops: false,
+    leaveAmount: "",
     shown: first ? before.some((p) => p.shown) : true,
   };
 }
@@ -121,7 +144,7 @@ export const FEES_MAX = 10;
 export function newFee(before: readonly FeeForm[]): FeeForm {
   made += 1;
   const usual = before.length ? "gym.memberships.plans.feeKey" : "gym.memberships.plans.feeJoining";
-  return { key: `new-${made}`, name: t(usual), amount: "", price: null };
+  return { key: `new-${made}`, name: t(usual), amount: "", price: null, kept: false };
 }
 
 export const blankPlan = (): PlanForm => ({
@@ -146,6 +169,12 @@ export const blankPlan = (): PlanForm => ({
   agesFrom: "",
   agesTo: "",
   agesIn: "years",
+  // What a new plan starts with (stage 161): 14 days, and the reasons most gyms take.
+  noticeCount: "2",
+  noticeUnit: "weeks",
+  leaveEarly: null,
+  leaveShare: "50",
+  leaveReasons: t("gym.memberships.plans.leaveReasonsUsual"),
   prices: [newPrice([])],
   fees: [],
 });
@@ -173,6 +202,14 @@ export const formOf = (plan: StaffPlan): PlanForm => ({
   agesFrom: plan.agesFrom === null ? "" : String(plan.agesFrom),
   agesTo: plan.agesTo === null ? "" : String(plan.agesTo),
   agesIn: plan.agesIn,
+  noticeCount: plan.noticeCount ? String(plan.noticeCount) : "",
+  noticeUnit: plan.noticeUnit ?? "weeks",
+  leaveEarly: plan.leaveEarly,
+  leaveShare: String(plan.leaveShare ?? 50),
+  leaveReasons:
+    plan.leaveEarly === null && !plan.leaveReasons.length
+      ? t("gym.memberships.plans.leaveReasonsUsual")
+      : plan.leaveReasons.join(", "),
   prices: plan.prices.map((p) => ({
     key: p.id,
     id: p.id,
@@ -182,6 +219,9 @@ export const formOf = (plan: StaffPlan): PlanForm => ({
     lengthUnit: p.lengthUnit,
     length: p.length,
     next: p.nextId,
+    contract: p.contract,
+    stops: p.stops,
+    leaveAmount: String(p.leaveAmount ?? plan.leaveAmount ?? ""),
     shown: p.shown,
   })),
   fees: plan.fees.map((f) => ({
@@ -190,6 +230,7 @@ export const formOf = (plan: StaffPlan): PlanForm => ({
     name: f.name,
     amount: String(f.amount),
     price: f.priceId,
+    kept: f.kept,
   })),
 });
 
@@ -230,6 +271,7 @@ export function priceOf(price: PriceForm): PriceLike | null {
         count: price.count,
         lengthUnit: price.lengthUnit,
         length: price.length,
+        stops: price.stops,
       };
 }
 
@@ -248,7 +290,14 @@ export function withPrice(form: PlanForm, key: string, change: Partial<PriceForm
       next.lengthUnit = "months";
       next.length = 12;
     }
-    if (next.unit === "once" || next.lengthUnit === "none") next.next = null;
+    if (next.unit === "once" || next.lengthUnit === "none") {
+      next.next = null;
+      next.stops = false;
+    }
+    if (next.next) next.stops = false;
+    // Three months or more is how long people agree to stay; a week is a short price to begin with.
+    if (next.next && !p.next)
+      next.contract = next.lengthUnit === "months" && (next.length ?? 0) > 2;
     return next;
   });
   const goesOn = new Set(prices.filter((p) => p.unit !== "once" && !p.next).map((p) => p.key));
@@ -257,6 +306,30 @@ export function withPrice(form: PlanForm, key: string, change: Partial<PriceForm
     prices: prices.map((p) => (p.next && !goesOn.has(p.next) ? { ...p, next: null } : p)),
   };
 }
+
+/** Whether someone taking this price agrees to stay its length, as the host reads it. */
+export const hasContract = (price: PriceForm): boolean =>
+  price.unit !== "once" && price.lengthUnit !== "none" && (price.next === null || price.contract);
+
+/** The reasons as typed, one each. */
+export const reasonsTyped = (typed: string): string[] => [
+  ...new Set(
+    typed
+      .split(/[,\n]/)
+      .map((reason) => reason.trim())
+      .filter(Boolean),
+  ),
+];
+
+/** Notice as the editor's list offers it; empty: none. */
+export const NOTICE_CHOICES: readonly Pick<LeavingForm, "noticeCount" | "noticeUnit">[] = [
+  { noticeCount: "", noticeUnit: "weeks" },
+  ...["1", "2", "4"].map((noticeCount) => ({ noticeCount, noticeUnit: "weeks" as const })),
+  { noticeCount: "30", noticeUnit: "days" },
+  ...["1", "2"].map((noticeCount) => ({ noticeCount, noticeUnit: "payments" as const })),
+];
+export const noticeValue = (n: Pick<LeavingForm, "noticeCount" | "noticeUnit">) =>
+  n.noticeCount ? `${n.noticeUnit}:${n.noticeCount}` : "none";
 
 export const withoutPrice = (form: PlanForm, key: string): PlanForm => ({
   ...form,
@@ -288,11 +361,24 @@ export interface PlanProblems {
   fees: Record<string, { name?: string; amount?: string }>;
   /** No price at all. */
   noPrice?: string;
+  /** Notice, and what leaving during a contract costs; `amounts` by a price's key. */
+  notice?: string;
+  leaveEarly?: string;
+  leaveShare?: string;
+  leaveReasons?: string;
+  amounts: Record<string, string>;
 }
 
-/** What is missing. A draft needs only its name, and amounts that are amounts. */
-export function problemsOf(form: PlanForm, onSale: boolean): PlanProblems | null {
-  const problems: PlanProblems = { prices: {}, fees: {} };
+/**
+ * What is missing. A draft needs only its name, and amounts that are amounts. `leavingOn`: notice and
+ * leaving fees are switched on, so a plan with a contract says what leaving it costs.
+ */
+export function problemsOf(
+  form: PlanForm,
+  onSale: boolean,
+  leavingOn = false,
+): PlanProblems | null {
+  const problems: PlanProblems = { prices: {}, fees: {}, amounts: {} };
   if (!form.title.trim()) problems.title = t("gym.memberships.plans.nameMissing");
   const uses = wholeOf(form.uses);
   if (form.uses !== "" && (uses === null || uses < 1 || uses > 1000)) {
@@ -321,6 +407,30 @@ export function problemsOf(form: PlanForm, onSale: boolean): PlanProblems | null
     };
     if (wrong.name || wrong.amount) problems.fees[f.key] = wrong;
   }
+  const notice = wholeOf(form.noticeCount);
+  const mostNotice = { days: 366, weeks: 52, months: 12, payments: 52 }[form.noticeUnit];
+  if (form.noticeCount !== "" && (notice === null || notice > mostNotice)) {
+    problems.notice = t("gym.memberships.plans.noticeMissing");
+  }
+  const contracts = form.prices.filter(hasContract);
+  if (contracts.length) {
+    if (onSale && leavingOn && form.leaveEarly === null) {
+      problems.leaveEarly = t("gym.memberships.plans.leaveMissing");
+    }
+    const share = wholeOf(form.leaveShare);
+    if (form.leaveEarly === "share" && !(share && share <= 100)) {
+      problems.leaveShare = t("gym.memberships.plans.leaveShareMissing");
+    }
+    for (const p of form.leaveEarly === "amount" ? contracts : []) {
+      if (!amountOf(p.leaveAmount) && (onSale || p.leaveAmount.trim() !== "")) {
+        problems.amounts[p.key] = t("gym.memberships.plans.feeMissing");
+      }
+    }
+    const reasons = reasonsTyped(form.leaveReasons);
+    if (reasons.length > 10 || reasons.some((reason) => reason.length > 60)) {
+      problems.leaveReasons = t("gym.memberships.plans.leaveReasonsLong");
+    }
+  }
   if (onSale && form.prices.length === 0) {
     problems.noPrice = t("gym.memberships.plans.priceMissing");
   }
@@ -328,6 +438,11 @@ export function problemsOf(form: PlanForm, onSale: boolean): PlanProblems | null
     problems.uses ||
     problems.trialDays ||
     problems.noPrice ||
+    problems.notice ||
+    problems.leaveEarly ||
+    problems.leaveShare ||
+    problems.leaveReasons ||
+    Object.keys(problems.amounts).length ||
     Object.keys(problems.prices).length ||
     Object.keys(problems.fees).length
     ? problems
@@ -364,6 +479,13 @@ export function inputOf(form: PlanForm, status: PlanForm["status"]): PlanInput {
     agesFrom: wholeOf(form.agesFrom),
     agesTo: wholeOf(form.agesTo),
     agesIn: form.agesIn,
+    noticeCount: wholeOf(form.noticeCount) || null,
+    noticeUnit: wholeOf(form.noticeCount) ? form.noticeUnit : null,
+    leaveEarly: form.leaveEarly,
+    // Each price has its own amount: the editor shows one for each contract.
+    leaveAmount: null,
+    leaveShare: form.leaveEarly === "share" ? wholeOf(form.leaveShare) : null,
+    leaveReasons: form.leaveEarly === null ? [] : reasonsTyped(form.leaveReasons),
     prices: prices.map((p) => ({
       ...(p.id ? { id: p.id } : {}),
       amount: amountOf(p.amount) ?? 0,
@@ -372,6 +494,9 @@ export function inputOf(form: PlanForm, status: PlanForm["status"]): PlanInput {
       lengthUnit: p.lengthUnit,
       length: p.lengthUnit === "none" ? null : p.length,
       next: p.next ? (placeOf.get(p.next) ?? null) : null,
+      contract: p.next !== null && p.contract,
+      stops: p.stops,
+      leaveAmount: form.leaveEarly === "amount" && hasContract(p) ? amountOf(p.leaveAmount) : null,
       shown: p.shown,
     })),
     fees: form.fees
@@ -382,6 +507,7 @@ export function inputOf(form: PlanForm, status: PlanForm["status"]): PlanInput {
         name: f.name.trim(),
         amount: amountOf(f.amount) ?? 0,
         price: f.price === null ? null : (placeOf.get(f.price) ?? null),
+        kept: f.kept,
       })),
   };
 }

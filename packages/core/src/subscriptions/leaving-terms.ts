@@ -335,8 +335,8 @@ export const paymentsLeft = (s: Schedule, committedUntil: string): number =>
 /** Whether the next payment is the last one before `last`, or there is none. */
 export const nextIsLast = (s: Schedule, last: string): boolean => paymentsUntil(s, last).length < 2;
 
-/** How many payments a contract comes to for somebody joining on `terms`; null with none. */
-export function contractPayments(price: PlanPrice, terms: JoiningTerms): number | null {
+/** Every payment of a contract for somebody joining on `terms`, after a first part; null with none. */
+export function paymentsOfContract(price: PlanPrice, terms: JoiningTerms): ComingPayment[] | null {
   const { every, next } = price;
   if (!every || !terms.committedUntil) return null;
   const s: Schedule = {
@@ -353,5 +353,11 @@ export function contractPayments(price: PlanPrice, terms: JoiningTerms): number 
           }
         : null,
   };
-  return paymentsUntil(s, terms.committedUntil, DAY / 2).length + (terms.first ? 1 : 0);
+  return paymentsUntil(s, terms.committedUntil, DAY / 2);
+}
+
+/** How many payments a contract comes to for somebody joining on `terms`; null with none. */
+export function contractPayments(price: PlanPrice, terms: JoiningTerms): number | null {
+  const payments = paymentsOfContract(price, terms);
+  return payments && payments.length + (terms.first ? 1 : 0);
 }

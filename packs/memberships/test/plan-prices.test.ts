@@ -61,7 +61,7 @@ const fortnight = (id: string, amount: number, more: object = {}): Values => ({
   ...more,
 });
 
-function hostWith(prices: Values[], plans: Values[] = []): TestHost {
+function hostWith(prices: Values[], plans: Values[] = [], settings: object = {}): TestHost {
   const all = (object: string) => [...(host.records.get(object)?.values() ?? [])];
   const items = (rows: Record<string, unknown>[]) => ({
     items: rows.map((v) => ({ id: String(v.id), values: v })),
@@ -86,6 +86,9 @@ function hostWith(prices: Values[], plans: Values[] = []): TestHost {
           all(String(input.object)).filter((v) => v.shown !== "hidden" && v.status !== "draft"),
         ),
       "order.settings.get": () => ({ currency: "AUD" }),
+      "extensionSettings.list": () => ({
+        items: [{ extension: "memberships", values: { leavingOn: false, ...settings } }],
+      }),
       "record.groups": () => ({ groups: [{ value: "plan_full", count: 184 }] }),
       "order.start": (input) => ({
         id: "ord_1",
@@ -308,6 +311,77 @@ describe("the plan editor's save", () => {
     expect(host.calls.filter((c) => /create|update|delete/.test(c.operation))).toEqual([]);
   });
 
+  const year = (more: object = {}) => price({ lengthUnit: "months", length: 12, ...more });
+
+  it("keeps what leaving takes, and tells the editor whether it is switched on", async () => {
+    const host = hostWith([], [], { leavingOn: true, coolingOffDays: 10 });
+    await save(host, {
+      planId: "plan_full",
+      title: "Full Gym",
+      status: "on_sale",
+      noticeCount: 2,
+      noticeUnit: "weeks",
+      leaveEarly: "amount",
+      leaveAmount: 150,
+      // Left from another choice: not kept beside a set amount.
+      leaveShare: 50,
+      leaveReasons: ["Medical", "Moving away"],
+      prices: [year({ leaveAmount: 200 }), year({ stops: true }), price()],
+      fees: [{ name: "Key", amount: 25, kept: true }],
+    });
+    expect(host.records.get("memberships.plan")?.get("plan_full")).toMatchObject({
+      noticeCount: 2,
+      noticeUnit: "weeks",
+      leaveEarly: "amount",
+      leaveAmount: 150,
+      leaveShare: null,
+      leaveReasons: "Medical, Moving away",
+    });
+    const { plans, leaving } = await host.runTool<{
+      plans: StaffPlan[];
+      leaving: { on: boolean; coolingOffDays: number };
+    }>("staffPlans", {}, { caller: STAFF });
+    expect(leaving).toEqual({ on: true, coolingOffDays: 10 });
+    expect(plans[0]).toMatchObject({
+      noticeCount: 2,
+      leaveReasons: ["Medical", "Moving away"],
+      prices: [
+        { leaveAmount: 200, stops: false },
+        { leaveAmount: null, stops: true },
+        { leaveAmount: null },
+      ],
+      fees: [{ name: "Key", kept: true }],
+    });
+  });
+
+  it("a plan with a contract says what leaving costs before it goes on sale, once that is on", async () => {
+    const input = { planId: "plan_full", title: "Full Gym", status: "on_sale", prices: [year()] };
+    const on = hostWith([], [], { leavingOn: true });
+    await expect(save(on, input)).rejects.toMatchObject({ details: { rule: "leave_early" } });
+    expect(on.calls.filter((c) => /create|update|delete/.test(c.operation))).toEqual([]);
+    await save(on, { ...input, status: "draft" });
+    await save(on, { ...input, leaveEarly: "free" });
+    // A short price that moves on holds nobody, unless they agree to stay for it.
+    const short = price({ lengthUnit: "weeks", length: 7, next: 1 });
+    await save(on, { ...input, prices: [short, price()] });
+    await expect(
+      save(on, { ...input, prices: [{ ...short, contract: true }, price()] }),
+    ).rejects.toMatchObject({ details: { rule: "leave_early" } });
+    // Off, it sells as it did before there was such a thing.
+    await save(hostWith([]), input);
+  });
+
+  it.each([
+    ["a set amount with none", { leaveEarly: "amount", prices: [year()] }, "leave_amount"],
+    ["a share of nothing said", { leaveEarly: "share", prices: [year()] }, "leave_share"],
+    ["stopping with no length", { prices: [price({ stops: true })] }, "stops"],
+    ["stopping and moving", { prices: [year({ stops: true, next: 1 }), price()] }, "stops"],
+  ])("refuses leaving with %s", async (_what, input, rule) => {
+    await expect(
+      save(hostWith([]), { planId: "plan_full", title: "Full Gym", status: "on_sale", ...input }),
+    ).rejects.toMatchObject({ code: "invalid_input", details: { rule } });
+  });
+
   it("staffPlans: every plan with its hidden prices and how many hold it, as it was saved", async () => {
     const host = hostWith([]);
     await save(host, {
@@ -527,8 +601,8 @@ describe("what the editor holds", () => {
     expect(feesWith(with2, a).map((f) => f.amount)).toEqual([89]);
     expect(feesWith(with2, b).map((f) => f.amount)).toEqual([75, 89]);
     expect(inputOf(with2, "on_sale").fees).toEqual([
-      { name: "Joining fee", amount: 75, price: 1 },
-      { name: "Key", amount: 89, price: null },
+      { name: "Joining fee", amount: 75, price: 1, kept: false },
+      { name: "Key", amount: 89, price: null, kept: false },
     ]);
     // Left behind, it would be charged with every price.
     expect(withoutPrice(with2, b).fees.map((f) => f.name)).toEqual(["Key"]);
@@ -551,6 +625,38 @@ describe("what the editor holds", () => {
     expect(Object.keys(problemsOf(named, true)?.prices ?? {})).toHaveLength(1);
     expect(problemsOf({ ...named, prices: [] }, true)?.noPrice).toBeTruthy();
     expect(problemsOf(two(), true)).toBeNull();
+  });
+
+  it("starts a new plan at 2 weeks' notice, and asks what leaving a contract costs once it is on", () => {
+    const form = two();
+    expect(inputOf(form, "on_sale")).toMatchObject({ noticeCount: 2, noticeUnit: "weeks" });
+    expect(problemsOf(form, true)).toBeNull();
+    expect(problemsOf(form, false, true)).toBeNull();
+    expect(problemsOf(form, true, true)?.leaveEarly).toBe("Choose what leaving early costs");
+    const amount: PlanForm = { ...form, leaveEarly: "amount" };
+    const [, contract] = keys(form);
+    expect(Object.keys(problemsOf(amount, true)?.amounts ?? {})).toEqual([contract]);
+    const priced = withPrice(amount, contract, { leaveAmount: "200" });
+    expect(problemsOf(priced, true, true)).toBeNull();
+    expect(inputOf(priced, "on_sale").prices.map((p) => p.leaveAmount)).toEqual([null, 200]);
+    expect(problemsOf({ ...form, noticeCount: "90", noticeUnit: "weeks" }, false)?.notice).toBe(
+      "Give a number, up to about a year",
+    );
+  });
+
+  it("a long price that moves on is a contract, a short one is not, and stopping moves nowhere", () => {
+    const form = two();
+    const [a, b] = keys(form);
+    const base = withPrice(form, b, { lengthUnit: "none", length: null });
+    const long = withPrice(base, a, { lengthUnit: "months", length: 12, next: b });
+    expect(long.prices[0]).toMatchObject({ next: b, contract: true });
+    const short = withPrice(base, a, { lengthUnit: "weeks", length: 7, next: b });
+    expect(short.prices[0]).toMatchObject({ next: b, contract: false });
+    const stops = withPrice(long, a, { next: null, stops: true });
+    expect(inputOf(stops, "on_sale").prices[0]).toMatchObject({ next: null, stops: true });
+    expect(
+      afterWords(like(59, { lengthUnit: "months", length: 12, stops: true }), null, "AUD"),
+    ).toBe("Then it stops");
   });
 
   it("says who a plan is for by age, and never keeps an oldest under the youngest", () => {
@@ -591,13 +697,39 @@ describe("what the editor holds", () => {
       agesFrom: 6,
       agesTo: 12,
       agesIn: "years",
+      noticeCount: 10,
+      noticeUnit: "days",
+      leaveEarly: "amount",
+      leaveAmount: null,
+      leaveShare: null,
+      leaveReasons: ["Medical", "Moving away"],
       prices: [
-        { id: "a", nextId: "b", shown: false, saleFrom: null, saleTo: null, ...like(14.5) },
-        { id: "b", nextId: null, shown: false, saleFrom: null, saleTo: null, ...like(0) },
+        {
+          id: "a",
+          nextId: "b",
+          shown: false,
+          saleFrom: null,
+          saleTo: null,
+          ...like(14.5, { lengthUnit: "months", length: 12 }),
+          contract: true,
+          stops: false,
+          leaveAmount: 200,
+        },
+        {
+          id: "b",
+          nextId: null,
+          shown: false,
+          saleFrom: null,
+          saleTo: null,
+          ...like(0),
+          contract: false,
+          stops: false,
+          leaveAmount: null,
+        },
       ],
       fees: [
-        { id: "f", name: "Joining fee", amount: 75, priceId: "b" },
-        { id: "g", name: "Key", amount: 89.5, priceId: null },
+        { id: "f", name: "Joining fee", amount: 75, priceId: "b", kept: true },
+        { id: "g", name: "Key", amount: 89.5, priceId: null, kept: false },
       ],
     };
     const { id, members: _m, prices, fees, ...fields } = plan;

@@ -103,7 +103,7 @@ async function messageFor(
         ? `From ${day(row.moves_at)} it's ${money(Number(row.then_amount))} ${every(row.then_interval, Number(row.then_interval_count ?? 1))}.`
         : null;
     return {
-      subject: `Your membership at ${business.name}`,
+      subject: `Your ${row.plan_title} plan at ${business.name}`,
       text: paragraphs([
         hello,
         `You joined ${business.name} on ${row.plan_title}, for ${money(Number(row.amount))} ${every(row.interval, Number(row.interval_count))}.`,
@@ -111,7 +111,7 @@ async function messageFor(
         moves,
         row.committed_until &&
           (row.stops_at
-            ? `Your contract runs to ${day(row.committed_until)}, and your membership stops then.`
+            ? `Your contract runs to ${day(row.committed_until)}, and your plan stops then.`
             : `Your contract runs to ${day(row.committed_until)}. After that it carries on until you cancel.`),
         terms && noticeWords(terms),
         terms && row.committed_until && earlyWords(terms, row.currency),
@@ -126,7 +126,7 @@ async function messageFor(
       return null;
     if (row.cancel_at || Number(row.cancel_at_period_end)) return null;
     const next = row.stops_at
-      ? "Your membership stops then, and nothing more is taken."
+      ? "Your plan stops then, and nothing more is taken."
       : row.moves_at && row.then_amount !== null && row.then_interval !== null
         ? `From ${day(row.moves_at)} you pay ${money(Number(row.then_amount))} ${every(row.then_interval, Number(row.then_interval_count ?? 1))}.`
         : `It carries on at ${money(Number(row.amount))} ${every(row.interval, Number(row.interval_count))}, with no contract.`;
@@ -152,10 +152,10 @@ async function messageFor(
   if (mail.what === "declined") {
     if (leaving.state !== "declined") return null;
     return {
-      subject: `Your ${row.plan_title} membership carries on`,
+      subject: `Your ${row.plan_title} plan carries on`,
       text: paragraphs([
         hello,
-        `You asked to leave ${row.plan_title} at ${business.name}. We can't agree to that, so your membership carries on as it was.`,
+        `You asked to leave ${row.plan_title} at ${business.name}. We can't agree to that, so your plan carries on as it was.`,
         leaving.answer,
         "Message us if you'd like to talk about it. You can still cancel in your account.",
       ]),
@@ -165,13 +165,13 @@ async function messageFor(
   if (!leaving.ends_at) return null;
   const picture = over ? null : await leavingPicture({ db, now }, row);
   return {
-    subject: `Your membership at ${business.name} ends on ${day(leaving.ends_at)}`,
+    subject: `Your ${row.plan_title} plan at ${business.name} ends on ${day(leaving.ends_at)}`,
     text: paragraphs([
       hello,
-      `Your ${row.plan_title} membership at ${business.name} is cancelled. Your last day is ${day(leaving.ends_at)}.`,
+      `Your ${row.plan_title} plan at ${business.name} is cancelled. Your last day is ${day(leaving.ends_at)}.`,
       picture && paymentsLine(picture, leaving, day, money),
       leaving.ends_at > now &&
-        "If you change your mind before then, open your account and choose Keep my membership.",
+        "If you change your mind before then, open your account and choose to keep it.",
     ]),
   };
 }

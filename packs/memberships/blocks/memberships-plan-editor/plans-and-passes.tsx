@@ -108,6 +108,7 @@ export function PlansAndPasses({
         memberships={memberships}
         plan={plan}
         currency={currency}
+        leaving={plans.data.leaving}
         backHref={links?.screen("plans")}
         recordHref={plan && links ? links.record(PLAN, plan.id) : undefined}
         onBack={() => go(null)}

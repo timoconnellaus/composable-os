@@ -6,6 +6,8 @@
 import {
   defineTool,
   type ExtensionContext,
+  LEAVING_EARLY,
+  LEAVING_NOTICE_UNITS,
   OpsCallError,
   type PaidEvery,
   priceWords,
@@ -55,8 +57,19 @@ const priceTerms = z.object({
 });
 type PriceTerms = z.infer<typeof priceTerms>;
 
+/** What happens when a price's length is over, beside the price it moves to (ADR 2211). */
+const endTerms = {
+  contract: z
+    .boolean()
+    .describe(
+      "With a price it moves to: its length is a contract, not a short price to begin with",
+    ),
+  stops: z.boolean().describe("It stops by itself when its length is over"),
+};
+
 const priceOut = priceTerms.extend({
   id: z.string(),
+  ...endTerms,
   next: priceTerms
     .nullable()
     .describe("The price it moves to by itself after its length; null: it keeps going at this one"),
@@ -71,6 +84,11 @@ const termsOf = (p: RecordShape): PriceTerms => ({
   count: num(p.values.count) ?? 1,
   lengthUnit: oneOf<LengthUnit>(p.values.lengthUnit, lengthUnit.options, "none"),
   length: num(p.values.length),
+});
+
+const endsOf = (p: RecordShape) => ({
+  contract: p.values.contract === true,
+  stops: p.values.stops === true,
 });
 
 /** Every price (or joining fee) as `read` shows them, by plan, in the order staff gave them. */
@@ -194,7 +212,12 @@ export const plans = defineTool({
             .filter((p) => onNow(p) && (!moves(p) || byId.has(moves(p) ?? "")))
             .map((p) => {
               const next = byId.get(moves(p) ?? "");
-              return { id: p.id, ...termsOf(p), next: next ? termsOf(next) : null };
+              return {
+                id: p.id,
+                ...termsOf(p),
+                ...endsOf(p),
+                next: next ? termsOf(next) : null,
+              };
             }),
           ...ages.of(plan),
         };
@@ -266,6 +289,72 @@ const payFirst = z.enum(["days", "full"]);
 const age = z.number().int().min(0).max(120);
 const agesIn = z.enum(["years", "months"]);
 
+const noticeUnit = z.enum(LEAVING_NOTICE_UNITS);
+const leaveEarly = z.enum(LEAVING_EARLY);
+/** The most reasons a plan lists, as the host reads them. */
+const REASONS_MAX = 10;
+
+/** What leaving takes (stage 161), as a plan holds it. */
+const leavingFields = {
+  noticeCount: z
+    .number()
+    .int()
+    .min(0)
+    .max(366)
+    .nullable()
+    .default(null)
+    .describe("How much notice a member gives, in `noticeUnit`; null or 0: none"),
+  noticeUnit: noticeUnit
+    .nullable()
+    .default(null)
+    .describe("payments: that many more payments after they say so"),
+  leaveEarly: leaveEarly
+    .nullable()
+    .default(null)
+    .describe(
+      "Leaving during a contract: staff (only staff can end it), amount (a set fee), share (a " +
+        "percentage of what is left to pay), free. Null: nothing is asked",
+    ),
+  leaveAmount: z
+    .number()
+    .min(0)
+    .max(1_000_000)
+    .nullable()
+    .default(null)
+    .describe("With amount, in the major unit, for every price without its own"),
+  leaveShare: z.number().int().min(1).max(100).nullable().default(null).describe("In percent"),
+  leaveReasons: z
+    .array(
+      z
+        .string()
+        .trim()
+        .min(1)
+        .max(60)
+        .regex(/^[^,\n]+$/),
+    )
+    .max(REASONS_MAX)
+    .default([])
+    .describe("Reasons that make leaving free once staff agree: Medical, Moving away"),
+};
+
+/** The host reads them from one text, with commas between. */
+const reasonsIn = (value: unknown): string[] =>
+  (text(value) ?? "")
+    .split(/[,\n]/)
+    .map((reason) => reason.trim())
+    .filter(Boolean);
+
+/** The switch for notice and leaving fees, and the cooling-off days (this pack's own settings). */
+async function leavingSettings(
+  ctx: ExtensionContext,
+): Promise<{ on: boolean; coolingOffDays: number }> {
+  const { items } = await ctx.ops.call<{
+    items: { extension: string; values: Record<string, unknown> }[];
+  }>("extensionSettings.list", { extension: "memberships" });
+  const values = items.find((i) => i.extension === "memberships")?.values ?? {};
+  return { on: values.leavingOn === true, coolingOffDays: num(values.coolingOffDays) ?? 0 };
+}
+
 /** What a plan is, beside its prices: as the editor reads it and saves it. */
 const planFields = {
   title: z.string().trim().min(1).max(200),
@@ -309,11 +398,14 @@ const planFields = {
   agesFrom: age.nullable().default(null).describe("The youngest it is for; null: no youngest"),
   agesTo: age.nullable().default(null).describe("The oldest it is for, included; null: no oldest"),
   agesIn: agesIn.default("years").describe("What both ages are in; months for little ones"),
+  ...leavingFields,
 };
 
 const staffPrice = priceTerms.extend({
   id: z.string(),
   nextId: z.string().nullable().describe("The plan's price it moves to after its length"),
+  ...endTerms,
+  leaveAmount: z.number().nullable().describe("Its own leaving fee; null: the plan's"),
   shown: z.boolean().describe("Members see it; false: only staff"),
   saleFrom: z.string().nullable(),
   saleTo: z.string().nullable(),
@@ -324,12 +416,14 @@ const staffFee = z.object({
   name: z.string(),
   amount: z.number().describe("In the major unit of `currency`"),
   priceId: z.string().nullable().describe("The one price it is charged with; null: every price"),
+  kept: z.boolean().describe("Not given back when a member leaves in the cooling-off days"),
 });
 
 export const staffPlans = defineTool({
   description:
     "For staff: every membership plan, on sale, draft or no longer sold, in the business's order, " +
-    "with what it includes, its payment day, every price (hidden ones too), its joining fees and " +
+    "with what it includes, its payment day, every price (hidden ones too), its joining fees, what " +
+    "leaving takes (counted only while `leaving.on`, for people who join then) and " +
     "how many people hold it now. Prices are in the major unit of `currency`. Read-only.",
   input: z.object({}),
   output: z.object({
@@ -357,15 +451,25 @@ export const staffPlans = defineTool({
         agesFrom: z.number().nullable(),
         agesTo: z.number().nullable(),
         agesIn,
+        noticeCount: z.number().nullable(),
+        noticeUnit: noticeUnit.nullable(),
+        leaveEarly: leaveEarly.nullable(),
+        leaveAmount: z.number().nullable(),
+        leaveShare: z.number().nullable(),
+        leaveReasons: z.array(z.string()),
         prices: z.array(staffPrice),
         fees: z.array(staffFee).describe("Taken once, with the first payment"),
       }),
     ),
     currency,
+    leaving: z.object({
+      on: z.boolean().describe("Notice and leaving fees are switched on in the settings"),
+      coolingOffDays: z.number(),
+    }),
   }),
   risk: "read",
   async handler(_input, ctx) {
-    const [page, prices, fees, groups, settings] = await Promise.all([
+    const [page, prices, fees, groups, settings, leaving] = await Promise.all([
       ctx.ops.call<ListShape>("record.list", { object: PLAN, limit: PLANS_MAX }),
       byPlan(ctx, PRICE, "record.list"),
       byPlan(ctx, FEE, "record.list"),
@@ -375,6 +479,7 @@ export const staffPlans = defineTool({
         filter: { field: "status", op: "in", value: LIVE },
       }),
       ctx.ops.call<{ currency: string | null }>("order.settings.get", {}),
+      leavingSettings(ctx),
     ]);
     const members = new Map(groups.groups.map((g) => [g.value, g.count]));
     return {
@@ -403,10 +508,18 @@ export const staffPlans = defineTool({
           agesFrom: num(v.agesFrom),
           agesTo: num(v.agesTo),
           agesIn: oneOf(v.agesIn, agesIn.options, "years"),
+          noticeCount: num(v.noticeCount),
+          noticeUnit: noticeUnit.nullable().catch(null).parse(text(v.noticeUnit)),
+          leaveEarly: leaveEarly.nullable().catch(null).parse(text(v.leaveEarly)),
+          leaveAmount: num(v.leaveAmount),
+          leaveShare: num(v.leaveShare),
+          leaveReasons: reasonsIn(v.leaveReasons),
           prices: (prices.get(plan.id) ?? []).map((p) => ({
             id: p.id,
             ...termsOf(p),
             nextId: text(p.values.next),
+            ...endsOf(p),
+            leaveAmount: num(p.values.leaveAmount),
             shown: p.values.shown !== "hidden",
             saleFrom: text(p.values.saleFrom),
             saleTo: text(p.values.saleTo),
@@ -416,10 +529,12 @@ export const staffPlans = defineTool({
             name: text(f.values.name) ?? "",
             amount: num(f.values.amount) ?? 0,
             priceId: text(f.values.price),
+            kept: f.values.kept === true,
           })),
         };
       }),
       currency: settings.currency,
+      leaving,
     };
   },
 });
@@ -427,6 +542,14 @@ export const staffPlans = defineTool({
 const refuse = (message: string, details: Record<string, unknown>): never => {
   throw new OpsCallError("invalid_input", message, details);
 };
+
+/** Whether someone taking this price agrees to stay its length, as the host reads it (ADR 2211). */
+const hasContract = (price: {
+  unit: Unit;
+  length: number | null;
+  next: number | null;
+  contract: boolean;
+}) => price.unit !== "once" && !!price.length && (price.next === null || price.contract);
 
 export const savePlan = defineTool({
   description:
@@ -439,7 +562,9 @@ export const savePlan = defineTool({
     "length), its contract (12 months; none), and, by its place in the list, the price it moves " +
     "to by itself after. `status` on_sale puts the plan on sale, last, once every price is saved; " +
     "draft keeps it to staff; retired stops selling it. A price that is not shown is sold by staff " +
-    "only, and a plan showing none says to contact the business. For a person with the " +
+    "only, and a plan showing none says to contact the business. Notice and what leaving during a " +
+    "contract costs are asked only of people who join while the business has them switched on; " +
+    "then a plan with a contract needs `leaveEarly` to go on sale. For a person with the " +
     "memberships:plans permission; anyone else's waits for a person to approve. Returns the plan's id.",
   input: z.object({
     planId: id.optional().describe("The plan to change; left out, a new plan"),
@@ -461,6 +586,18 @@ export const savePlan = defineTool({
             .nullable()
             .default(null)
             .describe("The place in this list (from 0) of the price it moves to; null: none"),
+          contract: z
+            .boolean()
+            .default(false)
+            .describe("With `next`: members agree to stay its length. Without: they always do"),
+          stops: z.boolean().default(false).describe("It stops by itself when its length is over"),
+          leaveAmount: z
+            .number()
+            .min(0)
+            .max(1_000_000)
+            .nullable()
+            .default(null)
+            .describe("Its own leaving fee, with leaveEarly amount; null: the plan's"),
           shown: z.boolean().default(true),
         }),
       )
@@ -478,6 +615,10 @@ export const savePlan = defineTool({
             .nullable()
             .default(null)
             .describe("The place in `prices` (from 0) of the only price it goes with; null: all"),
+          kept: z
+            .boolean()
+            .default(false)
+            .describe("Not given back when a member leaves in the cooling-off days"),
         }),
       )
       .max(FEES_MAX)
@@ -503,6 +644,12 @@ export const savePlan = defineTool({
       ) {
         refuse("A price paid upfront needs an amount and a length in weeks or months", {
           rule: "once",
+          price: at,
+        });
+      }
+      if (price.stops && (price.next !== null || !price.length)) {
+        refuse("A price that stops needs a length, and does not move to another", {
+          rule: "stops",
           price: at,
         });
       }
@@ -539,6 +686,16 @@ export const savePlan = defineTool({
     if (wanted === "on_sale" && prices.length === 0) {
       refuse("Add a price first", { rule: "no_price" });
     }
+    if (fields.leaveEarly === "share" && fields.leaveShare === null) {
+      refuse("Say what share of what is left leaving early costs", { rule: "leave_share" });
+    }
+    if (wanted === "on_sale" && fields.leaveEarly === "amount") {
+      prices.forEach((price, at) => {
+        if (hasContract(price) && !(price.leaveAmount ?? fields.leaveAmount)) {
+          refuse("Add the amount leaving early costs", { rule: "leave_amount", price: at });
+        }
+      });
+    }
     const ownOf = (object: typeof PRICE | typeof FEE): Promise<ListShape> =>
       planId
         ? ctx.ops.call<ListShape>("record.list", {
@@ -547,14 +704,26 @@ export const savePlan = defineTool({
             limit: 200,
           })
         : Promise.resolve({ items: [] } as ListShape);
-    const [settings, before, held, heldFees] = await Promise.all([
+    const [settings, before, held, heldFees, leaving] = await Promise.all([
       ctx.ops.call<{ currency: string | null }>("order.settings.get", {}),
       planId
         ? ctx.ops.call<RecordShape>("record.get", { object: PLAN, id: planId })
         : Promise.resolve(null),
       ownOf(PRICE),
       ownOf(FEE),
+      leavingSettings(ctx),
     ]);
+    // Asked for only once it counts: a business that has it off keeps selling as it did.
+    if (
+      wanted === "on_sale" &&
+      leaving.on &&
+      fields.leaveEarly === null &&
+      prices.some(hasContract)
+    ) {
+      refuse("Choose what leaving early costs before this plan goes on sale", {
+        rule: "leave_early",
+      });
+    }
     const own = new Set(held.items.map((p) => p.id));
     prices.forEach((price, at) => {
       if (price.id && !own.has(price.id)) {
@@ -570,6 +739,11 @@ export const savePlan = defineTool({
     // Off sale first, on sale last: nobody can join a plan whose prices are half saved.
     const values = {
       ...fields,
+      noticeUnit: fields.noticeCount ? (fields.noticeUnit ?? "days") : null,
+      noticeCount: fields.noticeCount || null,
+      leaveAmount: fields.leaveEarly === "amount" ? fields.leaveAmount : null,
+      leaveShare: fields.leaveEarly === "share" ? fields.leaveShare : null,
+      leaveReasons: fields.leaveReasons.join(", ") || null,
       ...(fields.payDay === "shared" ? {} : { payWeekday: null, payDate: null, payFirst: null }),
     };
     const nowOnSale = before?.values.status === "on_sale";
@@ -606,6 +780,9 @@ export const savePlan = defineTool({
         title: priceTitle(terms, settings.currency),
         ...terms,
         next: price.next === null ? null : priceIds[price.next],
+        contract: price.next !== null && price.contract,
+        stops: price.unit !== "once" && price.stops,
+        leaveAmount: price.leaveAmount,
         position: at,
         shown: price.shown ? "shown" : "hidden",
       };
@@ -626,6 +803,7 @@ export const savePlan = defineTool({
         name: fee.name,
         amount: fee.amount,
         price: fee.price === null ? null : priceIds[fee.price],
+        kept: fee.kept,
         position: at,
       };
       if (fee.id) {

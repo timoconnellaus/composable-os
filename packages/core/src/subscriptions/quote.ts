@@ -11,7 +11,7 @@ import { loadGeneralSettings } from "../settings.ts";
 import { localParts } from "../time/local.ts";
 import { feesFor, feesTotal, type JoiningFee } from "./fees.ts";
 import { termsTold } from "./leaving-read.ts";
-import { contractPayments } from "./leaving-terms.ts";
+import { contractPayments, paymentsOfContract } from "./leaving-terms.ts";
 import type { PlanPrice, PriceInterval } from "./prices.ts";
 import { startChoice, startOn } from "./start-later.ts";
 import { addLocalLength, addPeriods, type JoiningTerms, joiningTerms } from "./terms.ts";
@@ -61,6 +61,17 @@ export function paymentsOf(price: PlanPrice, terms: JoiningTerms, now: string): 
   const out: QuotedPayments[] = [];
   if (terms.first) out.push({ amount: terms.first.amount, from: now, every: null, times: 1 });
   const { move } = terms;
+  if (terms.stopsAt) {
+    // It ends by itself: every payment is known, those alike said once.
+    for (const p of paymentsOfContract(price, terms) ?? []) {
+      const by = move && price.next?.every && p.at >= move.at ? price.next.every : every;
+      const last = out.at(-1);
+      if (last?.every && last.times !== null && !p.part && last.amount === p.amount)
+        last.times += 1;
+      else out.push({ amount: p.amount, from: p.at, every: p.part ? null : by, times: 1 });
+    }
+    return out;
+  }
   if (!move) {
     out.push({ amount: price.amount, from: terms.startsAt, every, times: null });
     return out;
