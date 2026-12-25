@@ -13,6 +13,7 @@
 //   staff are told once for the subscription.
 // - The provider's tax is kept only for a subscription opened with tax, and only while it fits
 //   (no more than what was paid), as for a checkout (ADR 0479).
+import { sql } from "kysely";
 import { getObject } from "../fields/index.ts";
 import { orderObject } from "../fields/order.ts";
 import { newId } from "../ids.ts";
@@ -145,12 +146,17 @@ export async function recordPaidPeriod(
     channel: null,
     invoice_id: null,
     credited: 0,
+    location: null,
   };
   const order = getObject("order") ?? orderObject;
   // Created as the host, then paid as the host: two history rows, one batch.
   const started = await applyTransition(ctx, order, id, null, { state: "pending" }, { by: "host" });
   ctx.write(
-    ctx.db.insertInto("core_order").values(pending),
+    ctx.db.insertInto("core_order").values({
+      ...pending,
+      // Where the member calls home the day it is paid (ADR 2284); null reads as the main one.
+      location: sql<string>`(SELECT location_id FROM core_person_location WHERE person_id = ${sub.holder_person_id ?? sub.payer_person_id})`,
+    }),
     ctx.db.insertInto("core_order_line").values({
       id: lineId,
       order_id: id,

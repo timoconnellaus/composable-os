@@ -392,6 +392,8 @@ export async function startHeld(ctx: HandlerContext, input: StartHeldInput): Pro
     participantId: holder,
     email,
     placedAs: placedAs(caller),
+    // Where it is held (a class at Harbour Road), for the money by location (ADR 2284).
+    location: await reader.location(),
     pay: "full",
     accessHash: token ? await hashOrderToken(token) : null,
     agreements: input.agreements,

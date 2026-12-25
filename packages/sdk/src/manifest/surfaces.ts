@@ -255,6 +255,8 @@ export const settingManifestSchema = z.object({
   max: z.number().optional(),
   options: z.array(optionSchema).max(200).optional(),
   personApproves: z.boolean().optional(),
+  // Stage 168 (ADR 2280): a location may have its own value of it.
+  byLocation: z.boolean().optional(),
 });
 export type SettingManifest = z.infer<typeof settingManifestSchema>;
 

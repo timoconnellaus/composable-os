@@ -65597,6 +65597,43 @@
               "null"
             ]
           },
+          "phone": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "mapUrl": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "gettingThere": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "has": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "step_free",
+                "lift",
+                "accessible_toilet",
+                "hearing_loop",
+                "showers",
+                "lockers",
+                "parking"
+              ]
+            }
+          },
+          "hasPhoto": {
+            "type": "boolean",
+            "description": "Whether it has a photo (location.page gives it)"
+          },
           "main": {
             "type": "boolean",
             "description": "The main location: the first, whose zone is the organisation's (pay and the books)"
@@ -65618,6 +65655,11 @@
           "dropInPrice",
           "state",
           "notes",
+          "phone",
+          "mapUrl",
+          "gettingThere",
+          "has",
+          "hasPhoto",
           "main",
           "createdAt",
           "updatedAt"
@@ -65626,12 +65668,17 @@
       },
       "invalidates": [
         "location.get",
-        "location.list"
+        "location.list",
+        "location.page",
+        "location.plans",
+        "location.settings.get",
+        "location.values.at",
+        "location.values.list"
       ]
     },
     {
       "name": "location.create",
-      "description": "Add a place the business works from (a second studio, a branch), open from now. Its time zone defaults to the organisation's. Its name is unique among locations. A request from an AI always waits for a person to apply it. Returns the location.",
+      "description": "Add a place the business works from (a second studio, a branch), open from now. Its time zone defaults to the organisation's. Its name is unique among locations. `copyFrom` sets it up like another one: its rooms, its week, and whatever is different there; never people, bookings or payments. Every plan and pass that works at every location or at chosen ones (location.plans) needs an answer in `plans`: whether it works here too, for the people who have it as well. Refused with rule location_plans and what is missing. A request from an AI always waits for a person to apply it. Returns the location and what was copied.",
       "risk": "write",
       "audiences": [
         "staff"
@@ -65672,12 +65719,89 @@
             "type": "integer",
             "minimum": 0,
             "maximum": 100000000,
-            "description": "A drop-in's price at this location, in minor units of the deployment's currency (cents). Used when the class type sets none; null: the organisation's price"
+            "description": "A drop-in's price at this location, in minor units of the deployment's currency (cents). Read by a product's own app; what a visit costs at a location is set with location.values.set"
           },
           "notes": {
             "type": "string",
             "maxLength": 5000,
             "description": "Notes for staff; never shown to the public"
+          },
+          "phone": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 40,
+            "description": "Its phone number, as people read it"
+          },
+          "mapUrl": {
+            "type": "string",
+            "maxLength": 2000,
+            "format": "uri",
+            "description": "A link that opens it on a map (https)"
+          },
+          "photo": {
+            "type": "string",
+            "maxLength": 200000,
+            "pattern": "^data:image\\/(png|jpeg|gif|webp|svg\\+xml);base64,[A-Za-z0-9+/=]+$",
+            "description": "A small photo of it as a data: URL"
+          },
+          "gettingThere": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000,
+            "description": "Parking and how to get there, as members read it"
+          },
+          "has": {
+            "maxItems": 7,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "step_free",
+                "lift",
+                "accessible_toilet",
+                "hearing_loop",
+                "showers",
+                "lockers",
+                "parking"
+              ]
+            },
+            "description": "What it has, shown on its page"
+          },
+          "copyFrom": {
+            "description": "Set it up like this location",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "plans": {
+            "default": [],
+            "description": "The answers for the plans and passes of location.plans",
+            "maxItems": 500,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "object": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 81
+                },
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                },
+                "works": {
+                  "type": "boolean",
+                  "description": "Whether it works at the new location"
+                }
+              },
+              "required": [
+                "object",
+                "id",
+                "works"
+              ]
+            }
           }
         },
         "required": [
@@ -65737,6 +65861,43 @@
               "null"
             ]
           },
+          "phone": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "mapUrl": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "gettingThere": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "has": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "step_free",
+                "lift",
+                "accessible_toilet",
+                "hearing_loop",
+                "showers",
+                "lockers",
+                "parking"
+              ]
+            }
+          },
+          "hasPhoto": {
+            "type": "boolean",
+            "description": "Whether it has a photo (location.page gives it)"
+          },
           "main": {
             "type": "boolean",
             "description": "The main location: the first, whose zone is the organisation's (pay and the books)"
@@ -65746,6 +65907,27 @@
           },
           "updatedAt": {
             "type": "string"
+          },
+          "copied": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "object": {
+                  "type": "string"
+                },
+                "count": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": [
+                "object",
+                "count"
+              ],
+              "additionalProperties": false
+            }
           }
         },
         "required": [
@@ -65758,15 +65940,26 @@
           "dropInPrice",
           "state",
           "notes",
+          "phone",
+          "mapUrl",
+          "gettingThere",
+          "has",
+          "hasPhoto",
           "main",
           "createdAt",
-          "updatedAt"
+          "updatedAt",
+          "copied"
         ],
         "additionalProperties": false
       },
       "invalidates": [
         "location.get",
-        "location.list"
+        "location.list",
+        "location.page",
+        "location.plans",
+        "location.settings.get",
+        "location.values.at",
+        "location.values.list"
       ]
     },
     {
@@ -65844,6 +66037,43 @@
               "null"
             ]
           },
+          "phone": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "mapUrl": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "gettingThere": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "has": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "step_free",
+                "lift",
+                "accessible_toilet",
+                "hearing_loop",
+                "showers",
+                "lockers",
+                "parking"
+              ]
+            }
+          },
+          "hasPhoto": {
+            "type": "boolean",
+            "description": "Whether it has a photo (location.page gives it)"
+          },
           "main": {
             "type": "boolean",
             "description": "The main location: the first, whose zone is the organisation's (pay and the books)"
@@ -65865,6 +66095,11 @@
           "dropInPrice",
           "state",
           "notes",
+          "phone",
+          "mapUrl",
+          "gettingThere",
+          "has",
+          "hasPhoto",
           "main",
           "createdAt",
           "updatedAt"
@@ -65943,6 +66178,43 @@
                     "null"
                   ]
                 },
+                "phone": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "mapUrl": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "gettingThere": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "has": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "step_free",
+                      "lift",
+                      "accessible_toilet",
+                      "hearing_loop",
+                      "showers",
+                      "lockers",
+                      "parking"
+                    ]
+                  }
+                },
+                "hasPhoto": {
+                  "type": "boolean",
+                  "description": "Whether it has a photo (location.page gives it)"
+                },
                 "main": {
                   "type": "boolean",
                   "description": "The main location: the first, whose zone is the organisation's (pay and the books)"
@@ -65964,9 +66236,191 @@
                 "dropInPrice",
                 "state",
                 "notes",
+                "phone",
+                "mapUrl",
+                "gettingThere",
+                "has",
+                "hasPhoto",
                 "main",
                 "createdAt",
                 "updatedAt"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
+      "name": "location.page",
+      "description": "What a location's own page says: its name, address, phone, map link, photo, how to get there and what it has (step-free, showers, lockers…). Whether it is open is openingHours.now. Customers and the public read one that is open and shown to the public. Read-only.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "A location's id (loc_…)"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "shortName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "address": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "timezone": {
+            "type": "string"
+          },
+          "phone": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "mapUrl": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "photo": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "gettingThere": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "has": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "enum": [
+                    "step_free",
+                    "lift",
+                    "accessible_toilet",
+                    "hearing_loop",
+                    "showers",
+                    "lockers",
+                    "parking"
+                  ]
+                },
+                "label": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "label"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "shortName",
+          "address",
+          "timezone",
+          "phone",
+          "mapUrl",
+          "photo",
+          "gettingThere",
+          "has"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
+      "name": "location.plans",
+      "description": "The plans and passes a new location must be answered for (location.create's `plans`): each one on sale, or held by somebody, that works at every location or at chosen ones now, and how many people have it. One that works at a member's home location needs no answer. Read-only.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "object": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "now": {
+                  "type": "string",
+                  "enum": [
+                    "every",
+                    "chosen"
+                  ],
+                  "description": "Where it works now"
+                },
+                "holders": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991,
+                  "description": "How many people have it"
+                }
+              },
+              "required": [
+                "object",
+                "id",
+                "title",
+                "now",
+                "holders"
               ],
               "additionalProperties": false
             }
@@ -66059,7 +66513,12 @@
       },
       "invalidates": [
         "location.get",
-        "location.list"
+        "location.list",
+        "location.page",
+        "location.plans",
+        "location.settings.get",
+        "location.values.at",
+        "location.values.list"
       ]
     },
     {
@@ -66137,6 +66596,43 @@
               "null"
             ]
           },
+          "phone": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "mapUrl": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "gettingThere": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "has": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "step_free",
+                "lift",
+                "accessible_toilet",
+                "hearing_loop",
+                "showers",
+                "lockers",
+                "parking"
+              ]
+            }
+          },
+          "hasPhoto": {
+            "type": "boolean",
+            "description": "Whether it has a photo (location.page gives it)"
+          },
           "main": {
             "type": "boolean",
             "description": "The main location: the first, whose zone is the organisation's (pay and the books)"
@@ -66158,6 +66654,11 @@
           "dropInPrice",
           "state",
           "notes",
+          "phone",
+          "mapUrl",
+          "gettingThere",
+          "has",
+          "hasPhoto",
           "main",
           "createdAt",
           "updatedAt"
@@ -66166,12 +66667,153 @@
       },
       "invalidates": [
         "location.get",
-        "location.list"
+        "location.list",
+        "location.page",
+        "location.plans",
+        "location.settings.get",
+        "location.values.at",
+        "location.values.list"
+      ]
+    },
+    {
+      "name": "location.settings.get",
+      "description": "What the business chose about home locations: whether members change theirs, how long they wait, and when they start paying the new location's price. Read-only.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "membersCanMove": {
+            "type": "boolean",
+            "description": "Members change their home location themselves"
+          },
+          "firstAfterDays": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 365,
+            "description": "Days after joining before a member first moves it; 0: at once"
+          },
+          "weeksBetween": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 104,
+            "description": "Weeks a member waits after moving it before they move it again; 0: none"
+          },
+          "priceStarts": {
+            "type": "string",
+            "enum": [
+              "next_payment",
+              "payment_after",
+              "keep"
+            ],
+            "description": "When someone who moves pays the new location's price: from the next payment, from the one after it, or never (they keep the price they have)"
+          }
+        },
+        "required": [
+          "membersCanMove",
+          "firstAfterDays",
+          "weeksBetween",
+          "priceStarts"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
+      "name": "location.settings.set",
+      "description": "Change what the business lets members do with their home location: change it themselves or not, days after joining before the first time, weeks between changes, and which payment starts the new location's price. Left out: as it is. An AI's request waits for a person.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "membersCanMove": {
+            "type": "boolean",
+            "description": "Members change their home location themselves"
+          },
+          "firstAfterDays": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 365,
+            "description": "Days after joining before a member first moves it; 0: at once"
+          },
+          "weeksBetween": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 104,
+            "description": "Weeks a member waits after moving it before they move it again; 0: none"
+          },
+          "priceStarts": {
+            "type": "string",
+            "enum": [
+              "next_payment",
+              "payment_after",
+              "keep"
+            ],
+            "description": "When someone who moves pays the new location's price: from the next payment, from the one after it, or never (they keep the price they have)"
+          }
+        }
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "membersCanMove": {
+            "type": "boolean",
+            "description": "Members change their home location themselves"
+          },
+          "firstAfterDays": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 365,
+            "description": "Days after joining before a member first moves it; 0: at once"
+          },
+          "weeksBetween": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 104,
+            "description": "Weeks a member waits after moving it before they move it again; 0: none"
+          },
+          "priceStarts": {
+            "type": "string",
+            "enum": [
+              "next_payment",
+              "payment_after",
+              "keep"
+            ],
+            "description": "When someone who moves pays the new location's price: from the next payment, from the one after it, or never (they keep the price they have)"
+          }
+        },
+        "required": [
+          "membersCanMove",
+          "firstAfterDays",
+          "weeksBetween",
+          "priceStarts"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "location.get",
+        "location.list",
+        "location.page",
+        "location.plans",
+        "location.settings.get",
+        "location.values.at",
+        "location.values.list"
       ]
     },
     {
       "name": "location.update",
-      "description": "Change a location's name, short name, address, time zone, whether the public is shown it, its drop-in price or its notes; null clears an optional one. The main location's zone is the organisation's, changed in Settings → General (settings.update), not here. Records already made keep their own zone. A request from an AI always waits for a person to apply it. Returns the location.",
+      "description": "Change a location's name, short name, address, phone, map link, photo, how to get there, what it has, time zone, whether the public is shown it, its drop-in price or its notes; null clears an optional one. The main location's zone is the organisation's, changed in Settings → General (settings.update), not here. Records already made keep their own zone. A request from an AI always waits for a person to apply it. Returns the location.",
       "risk": "write",
       "audiences": [
         "staff"
@@ -66233,7 +66875,7 @@
                 "type": "integer",
                 "minimum": 0,
                 "maximum": 100000000,
-                "description": "A drop-in's price at this location, in minor units of the deployment's currency (cents). Used when the class type sets none; null: the organisation's price"
+                "description": "A drop-in's price at this location, in minor units of the deployment's currency (cents). Read by a product's own app; what a visit costs at a location is set with location.values.set"
               },
               {
                 "type": "null"
@@ -66251,6 +66893,75 @@
                 "type": "null"
               }
             ]
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 3,
+                "maxLength": 40,
+                "description": "Its phone number, as people read it"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "mapUrl": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000,
+                "format": "uri",
+                "description": "A link that opens it on a map (https)"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "photo": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200000,
+                "pattern": "^data:image\\/(png|jpeg|gif|webp|svg\\+xml);base64,[A-Za-z0-9+/=]+$",
+                "description": "A small photo of it as a data: URL"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "gettingThere": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2000,
+                "description": "Parking and how to get there, as members read it"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "has": {
+            "maxItems": 7,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "step_free",
+                "lift",
+                "accessible_toilet",
+                "hearing_loop",
+                "showers",
+                "lockers",
+                "parking"
+              ]
+            },
+            "description": "What it has, shown on its page"
           }
         },
         "required": [
@@ -66310,6 +67021,43 @@
               "null"
             ]
           },
+          "phone": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "mapUrl": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "gettingThere": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "has": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "step_free",
+                "lift",
+                "accessible_toilet",
+                "hearing_loop",
+                "showers",
+                "lockers",
+                "parking"
+              ]
+            }
+          },
+          "hasPhoto": {
+            "type": "boolean",
+            "description": "Whether it has a photo (location.page gives it)"
+          },
           "main": {
             "type": "boolean",
             "description": "The main location: the first, whose zone is the organisation's (pay and the books)"
@@ -66331,6 +67079,11 @@
           "dropInPrice",
           "state",
           "notes",
+          "phone",
+          "mapUrl",
+          "gettingThere",
+          "has",
+          "hasPhoto",
           "main",
           "createdAt",
           "updatedAt"
@@ -66339,7 +67092,441 @@
       },
       "invalidates": [
         "location.get",
-        "location.list"
+        "location.list",
+        "location.page",
+        "location.plans",
+        "location.settings.get",
+        "location.values.at",
+        "location.values.list"
+      ]
+    },
+    {
+      "name": "location.values.at",
+      "description": "What some records of one object have of their own at a location, in place of what they say themselves: a plan's price or a class type's ages there. A signed-in customer who names no location is told about their home (or that of someone they act for). Only records and fields the caller may read; one with nothing of its own there is left out. Read-only.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 81
+          },
+          "ids": {
+            "maxItems": 500,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
+          },
+          "location": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "personId": {
+            "description": "Someone the customer acts for",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "object",
+          "ids"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "location": {
+            "description": "The location it is about",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "values": {
+                  "type": "object",
+                  "propertyNames": {
+                    "type": "string"
+                  },
+                  "additionalProperties": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 1000
+                      },
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "boolean"
+                      }
+                    ]
+                  }
+                }
+              },
+              "required": [
+                "id",
+                "values"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "location",
+          "items"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
+      "name": "location.values.list",
+      "description": "What is different at a location: every setting and record field a location has its own value of, in place of the usual one. Narrow it to one extension's settings, one record or one location. Nothing listed is the same at every location. Read-only.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "of": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "extension": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 40
+                  }
+                },
+                "required": [
+                  "extension"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "object": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 81
+                  },
+                  "id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  }
+                },
+                "required": [
+                  "object",
+                  "id"
+                ],
+                "additionalProperties": false
+              }
+            ],
+            "description": "Whose value: an extension's setting, or a field of one record"
+          },
+          "location": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        }
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "of": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "extension": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 40
+                        }
+                      },
+                      "required": [
+                        "extension"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "object": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 81
+                        },
+                        "id": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 64
+                        }
+                      },
+                      "required": [
+                        "object",
+                        "id"
+                      ],
+                      "additionalProperties": false
+                    }
+                  ],
+                  "description": "Whose value: an extension's setting, or a field of one record"
+                },
+                "title": {
+                  "type": "string",
+                  "description": "The record's title, or the extension's name"
+                },
+                "field": {
+                  "type": "string",
+                  "description": "The setting's or the field's name"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "location": {
+                  "type": "string"
+                },
+                "value": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "maxLength": 1000
+                    },
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "boolean"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "of",
+                "title",
+                "field",
+                "label",
+                "location",
+                "value"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
+      "name": "location.values.set",
+      "description": "Make one setting or record field different at one location (the cancel notice at Harbour Road, a plan's price there), or with null put it back to the usual value. Only what its extension says can differ. Every rule reads the location's value from then on. An AI's request waits for a person to apply it.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "of": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "extension": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 40
+                  }
+                },
+                "required": [
+                  "extension"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "object": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 81
+                  },
+                  "id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  }
+                },
+                "required": [
+                  "object",
+                  "id"
+                ],
+                "additionalProperties": false
+              }
+            ],
+            "description": "Whose value: an extension's setting, or a field of one record"
+          },
+          "field": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 81,
+            "description": "The setting's or the field's name"
+          },
+          "location": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The location (loc_…)"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 1000
+                  },
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "boolean"
+                  }
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its value there; null: the same as everywhere"
+          }
+        },
+        "required": [
+          "of",
+          "field",
+          "location",
+          "value"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "of": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "extension": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 40
+                  }
+                },
+                "required": [
+                  "extension"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "object": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 81
+                  },
+                  "id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  }
+                },
+                "required": [
+                  "object",
+                  "id"
+                ],
+                "additionalProperties": false
+              }
+            ],
+            "description": "Whose value: an extension's setting, or a field of one record"
+          },
+          "field": {
+            "type": "string"
+          },
+          "location": {
+            "type": "string"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 1000
+                  },
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "boolean"
+                  }
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "of",
+          "field",
+          "location",
+          "value"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "location.get",
+        "location.list",
+        "location.page",
+        "location.plans",
+        "location.settings.get",
+        "location.values.at",
+        "location.values.list"
       ]
     },
     {
@@ -72323,7 +73510,7 @@
           },
           "canCloseTimetable": {
             "type": "boolean",
-            "description": "Whether openingHours.day.set may take the day off the timetable or put it back: only while one location is open, because a closure is every location's"
+            "description": "Whether openingHours.day.set may take this location's day off the timetable or put it back: false when several locations are open and the timetable's closures cannot name one"
           }
         },
         "required": [
@@ -72339,7 +73526,7 @@
     },
     {
       "name": "openingHours.day.set",
-      "description": "Say how one date differs at a location: its name (customers see it), whether the place is open and someone is on (usual, other hours or closed), and rooms with hours of their own that are shut. classes: keep leaves the timetable alone; cancel closes the timetable that day, as closing it on the timetable does: every class is cancelled, none is made, and the people booked are told and refunded as they are today. When classes are on, cancel is refused with how many classes and bookings (rule special_day_confirm): call again with confirm set to those. keep also undoes a one-day closure, but a class already cancelled stays cancelled. Left out, the timetable stays as it is. Everything usual and the timetable open puts the day back. Closing or reopening the timetable is refused while more than one location is open: that is done on the timetable. Refused for a day that has passed. A request from an AI always waits for a person to apply it.",
+      "description": "Say how one date differs at a location: its name (customers see it), whether the place is open and someone is on (usual, other hours or closed), and rooms with hours of their own that are shut. classes: keep leaves the timetable alone; cancel closes the timetable that day, as closing it on the timetable does: every class is cancelled, none is made, and the people booked are told and refunded as they are today. When classes are on, cancel is refused with how many classes and bookings (rule special_day_confirm): call again with confirm set to those. keep also undoes a one-day closure, but a class already cancelled stays cancelled. Left out, the timetable stays as it is. Everything usual and the timetable open puts the day back. Only this location's classes stop, or run again. Refused for a day that has passed. A request from an AI always waits for a person to apply it.",
       "risk": "destructive",
       "audiences": [
         "staff"
@@ -77572,6 +78759,12 @@
             ],
             "additionalProperties": false
           },
+          "location": {
+            "description": "The home location to price it at; left out, the caller's own, else the main one",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
           "code": {
             "type": "string",
             "minLength": 1,
@@ -81097,6 +82290,12 @@
             "minLength": 1,
             "maxLength": 64,
             "description": "A promo code the buyer typed. The host decides what it takes off, from the discount it names: the better for the buyer of it and any membership's price applies. One answer for a code that does not apply, whatever the reason."
+          },
+          "location": {
+            "description": "The home location of a buyer who has none yet: whose prices they pay. Kept as theirs. Refused (rule home_location) when it is not the home location they have",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
           },
           "delivery": {
             "description": "How the goods get to the buyer, when the order has goods (records sold as goods): one delivery option (posted, collected, or taken now in person) and, to post, the address. Required with goods, refused without. The host prices it (free over an amount when the option says so) and works out from it whether the order is online or in person; each goods line must be sold there.",
@@ -87603,6 +88802,7 @@
         "person.link.list",
         "person.link.mergePlan",
         "person.list",
+        "person.location.get",
         "person.may"
       ]
     },
@@ -88127,6 +89327,7 @@
         "person.link.list",
         "person.link.mergePlan",
         "person.list",
+        "person.location.get",
         "person.may"
       ]
     },
@@ -88242,6 +89443,7 @@
         "person.link.list",
         "person.link.mergePlan",
         "person.list",
+        "person.location.get",
         "person.may"
       ]
     },
@@ -88772,6 +89974,7 @@
         "person.link.list",
         "person.link.mergePlan",
         "person.list",
+        "person.location.get",
         "person.may"
       ]
     },
@@ -89045,6 +90248,7 @@
         "person.link.list",
         "person.link.mergePlan",
         "person.list",
+        "person.location.get",
         "person.may"
       ]
     },
@@ -89105,6 +90309,7 @@
         "person.link.list",
         "person.link.mergePlan",
         "person.list",
+        "person.location.get",
         "person.may"
       ]
     },
@@ -89178,6 +90383,7 @@
         "person.link.list",
         "person.link.mergePlan",
         "person.list",
+        "person.location.get",
         "person.may"
       ]
     },
@@ -89410,6 +90616,7 @@
         "person.link.list",
         "person.link.mergePlan",
         "person.list",
+        "person.location.get",
         "person.may"
       ]
     },
@@ -89816,6 +91023,7 @@
         "person.link.list",
         "person.link.mergePlan",
         "person.list",
+        "person.location.get",
         "person.may"
       ]
     },
@@ -90221,6 +91429,7 @@
         "person.link.list",
         "person.link.mergePlan",
         "person.list",
+        "person.location.get",
         "person.may"
       ]
     },
@@ -90336,6 +91545,7 @@
         "person.link.list",
         "person.link.mergePlan",
         "person.list",
+        "person.location.get",
         "person.may"
       ]
     },
@@ -90550,6 +91760,7 @@
         "person.link.list",
         "person.link.mergePlan",
         "person.list",
+        "person.location.get",
         "person.may"
       ]
     },
@@ -90601,6 +91812,7 @@
         "person.link.list",
         "person.link.mergePlan",
         "person.list",
+        "person.location.get",
         "person.may"
       ]
     },
@@ -90888,6 +92100,7 @@
         "person.link.list",
         "person.link.mergePlan",
         "person.list",
+        "person.location.get",
         "person.may"
       ]
     },
@@ -91040,6 +92253,7 @@
         "person.link.list",
         "person.link.mergePlan",
         "person.list",
+        "person.location.get",
         "person.may"
       ]
     },
@@ -91209,6 +92423,7 @@
         "person.link.list",
         "person.link.mergePlan",
         "person.list",
+        "person.location.get",
         "person.may"
       ]
     },
@@ -91673,6 +92888,263 @@
         "additionalProperties": false
       },
       "invalidates": []
+    },
+    {
+      "name": "person.location.get",
+      "description": "A person's home location, and, with `to`, what they would pay with it there. Staff only. Read-only.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "personId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The Person (per_…)"
+          },
+          "to": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "A location's id (loc_…)"
+          }
+        },
+        "required": [
+          "personId"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "location": {
+            "description": "The home location; the main one until they choose",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "chosen": {
+            "type": "boolean",
+            "description": "Whether anyone has said it for them, or it is only the main one"
+          },
+          "prices": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "subscriptionId": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string",
+                  "description": "The plan"
+                },
+                "was": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991,
+                  "description": "One payment now, in minor units"
+                },
+                "amount": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991,
+                  "description": "One payment there, in minor units"
+                },
+                "currency": {
+                  "type": "string"
+                },
+                "every": {
+                  "type": "object",
+                  "properties": {
+                    "interval": {
+                      "type": "string",
+                      "enum": [
+                        "week",
+                        "month",
+                        "year"
+                      ]
+                    },
+                    "count": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "interval",
+                    "count"
+                  ],
+                  "additionalProperties": false
+                },
+                "from": {
+                  "type": "string",
+                  "description": "The first payment at the new price"
+                }
+              },
+              "required": [
+                "subscriptionId",
+                "title",
+                "was",
+                "amount",
+                "currency",
+                "every",
+                "from"
+              ],
+              "additionalProperties": false
+            },
+            "description": "What they pay that changes with it; empty: nothing does"
+          }
+        },
+        "required": [
+          "location",
+          "chosen",
+          "prices"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
+      "name": "person.location.set",
+      "description": "Change a person's home location for them, whatever the business lets members do. What they pay moves to the new location's price when the business says (person.location.get with `to` shows it first). An AI's request waits for a person.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "personId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The Person (per_…)"
+          },
+          "location": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "A location's id (loc_…)"
+          }
+        },
+        "required": [
+          "personId",
+          "location"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "location": {
+            "description": "The home location; the main one until they choose",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "chosen": {
+            "type": "boolean",
+            "description": "Whether anyone has said it for them, or it is only the main one"
+          },
+          "prices": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "subscriptionId": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string",
+                  "description": "The plan"
+                },
+                "was": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991,
+                  "description": "One payment now, in minor units"
+                },
+                "amount": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991,
+                  "description": "One payment there, in minor units"
+                },
+                "currency": {
+                  "type": "string"
+                },
+                "every": {
+                  "type": "object",
+                  "properties": {
+                    "interval": {
+                      "type": "string",
+                      "enum": [
+                        "week",
+                        "month",
+                        "year"
+                      ]
+                    },
+                    "count": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "interval",
+                    "count"
+                  ],
+                  "additionalProperties": false
+                },
+                "from": {
+                  "type": "string",
+                  "description": "The first payment at the new price"
+                }
+              },
+              "required": [
+                "subscriptionId",
+                "title",
+                "was",
+                "amount",
+                "currency",
+                "every",
+                "from"
+              ],
+              "additionalProperties": false
+            },
+            "description": "What they pay that changes with it; empty: nothing does"
+          }
+        },
+        "required": [
+          "location",
+          "chosen",
+          "prices"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "person.ages",
+        "person.agesFit",
+        "person.basics",
+        "person.birthDate.get",
+        "person.find",
+        "person.get",
+        "person.hold.list",
+        "person.hold.preview",
+        "person.hold.settings.get",
+        "person.limit.get",
+        "person.link.list",
+        "person.link.mergePlan",
+        "person.list",
+        "person.location.get",
+        "person.may"
+      ]
     },
     {
       "name": "person.may",
@@ -92145,6 +93617,7 @@
         "person.link.list",
         "person.link.mergePlan",
         "person.list",
+        "person.location.get",
         "person.may"
       ]
     },
@@ -92445,6 +93918,7 @@
         "person.link.list",
         "person.link.mergePlan",
         "person.list",
+        "person.location.get",
         "person.may"
       ]
     },
@@ -92777,6 +94251,7 @@
         "person.link.list",
         "person.link.mergePlan",
         "person.list",
+        "person.location.get",
         "person.may"
       ]
     },
@@ -93272,6 +94747,7 @@
         "person.link.list",
         "person.link.mergePlan",
         "person.list",
+        "person.location.get",
         "person.may"
       ]
     },
@@ -93398,6 +94874,7 @@
         "person.link.list",
         "person.link.mergePlan",
         "person.list",
+        "person.location.get",
         "person.may"
       ]
     },
@@ -117096,6 +118573,12 @@
             "minLength": 1,
             "maxLength": 64
           },
+          "location": {
+            "description": "The home location to price it at; left out, the caller's own, else the main one",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
           "once": {
             "default": false,
             "description": "The price is one paid once, upfront",
@@ -117358,6 +118841,12 @@
           },
           "priceId": {
             "description": "The plan's price to join on; needed when the plan has several",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "location": {
+            "description": "The home location of someone who has none yet: whose price they pay. Kept as theirs. Refused when it is not the home location they have",
             "type": "string",
             "minLength": 1,
             "maxLength": 64
@@ -154421,6 +155910,22 @@
                     "null"
                   ]
                 },
+                "worksAt": {
+                  "type": "string",
+                  "enum": [
+                    "every",
+                    "home",
+                    "chosen"
+                  ],
+                  "description": "Where it works: every location, the member's home, or the ones in `locations`"
+                },
+                "locations": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "With `chosen`: location ids"
+                },
                 "id": {
                   "type": "string"
                 },
@@ -154519,6 +156024,8 @@
                 "weekdays",
                 "fromMinute",
                 "untilMinute",
+                "worksAt",
+                "locations",
                 "id",
                 "kind",
                 "title",
@@ -154789,6 +156296,25 @@
               "years",
               "months"
             ]
+          },
+          "worksAt": {
+            "type": "string",
+            "enum": [
+              "every",
+              "home",
+              "chosen"
+            ],
+            "description": "Where it works; left out, as it is (a new plan: every location)"
+          },
+          "locations": {
+            "maxItems": 100,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "description": "With `chosen`: the locations it works at"
           },
           "status": {
             "default": "draft",
@@ -155086,6 +156612,20 @@
                     "months"
                   ]
                 },
+                "worksAt": {
+                  "type": "string",
+                  "enum": [
+                    "every",
+                    "home",
+                    "chosen"
+                  ]
+                },
+                "locations": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
                 "prices": {
                   "type": "array",
                   "items": {
@@ -155192,6 +156732,8 @@
                 "agesFrom",
                 "agesTo",
                 "agesIn",
+                "worksAt",
+                "locations",
                 "prices"
               ],
               "additionalProperties": false

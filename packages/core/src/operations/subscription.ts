@@ -247,6 +247,15 @@ export const subscriptionStart = defineOperation({
       .max(64)
       .optional()
       .describe("The plan's price to join on; needed when the plan has several"),
+    location: z
+      .string()
+      .min(1)
+      .max(64)
+      .optional()
+      .describe(
+        "The home location of someone who has none yet: whose price they pay. Kept as theirs. " +
+          "Refused when it is not the home location they have",
+      ),
     returnUrl: z.string().min(1).max(2000).describe("Where the payer comes back to"),
     email: z
       .string()
@@ -352,6 +361,12 @@ export const subscriptionQuote = defineOperation({
       .max(64)
       .optional()
       .describe("Which of the plan's prices; needed when it has several"),
+    location: z
+      .string()
+      .min(1)
+      .max(64)
+      .optional()
+      .describe("The home location to price it at; left out, the caller's own, else the main one"),
     once: z.boolean().default(false).describe("The price is one paid once, upfront"),
   }),
   output: z.object({

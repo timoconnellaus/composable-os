@@ -76,7 +76,13 @@ export function paymentsOf(price: PlanPrice, terms: JoiningTerms, now: string): 
 
 export async function quotePlan(
   ctx: HandlerContext,
-  input: { plan: { object: string; id: string }; priceId?: string | undefined; once?: boolean },
+  input: {
+    plan: { object: string; id: string };
+    priceId?: string | undefined;
+    once?: boolean;
+    /** The home location to price it at (ADR 2283); left out, the caller's own. */
+    location?: string | undefined;
+  },
 ): Promise<PlanQuote> {
   const currency = await loadOrderCurrency(ctx.db);
   if (!currency) throw noOrderCurrency();
@@ -87,7 +93,7 @@ export async function quotePlan(
     currency,
     ctx.now,
     caller,
-    { plans: !input.once },
+    { plans: !input.once, location: input.location },
   );
   if (!plan) throw noOrderCurrency();
   const timeZone = (await loadGeneralSettings(ctx.db)).timezone || "UTC";

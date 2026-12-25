@@ -14,6 +14,7 @@ import { getObject, listObjects } from "../fields/index.ts";
 import { MAIN_LOCATION_ID } from "../fields/location.ts";
 import type { ObjectDefinition } from "../fields/types.ts";
 import { LIST_MAX_LIMIT } from "../list.ts";
+import { closureAt, closureAtColumn, shuts } from "../locations/closures.ts";
 import type { HandlerContext } from "../operation.ts";
 import { jsonList } from "../records/common.ts";
 import { closureObjects } from "../recurring/index.ts";
@@ -55,6 +56,8 @@ export interface SpecialDayRow {
 
 /** A closure of a schedule, by its dates (inclusive). */
 export interface ClosureRow extends RecordRef {
+  /** The locations it names; empty: every one (ADR 2285). */
+  at?: string[];
   name: string;
   from: string;
   until: string;
@@ -140,13 +143,14 @@ export async function specialDays(
 }
 
 /**
- * The closures of every schedule that touch `from`..`until`. Read for the whole organisation: a
+ * The closures of every schedule that touch `from`..`until` and shut `location`. Read for the whole organisation: a
  * customer is told a day is closed, never the closure's words (ADR 2053).
  */
 export async function closuresBetween(
   ctx: HandlerContext,
   from: string,
   until: string,
+  location: string,
 ): Promise<ClosureRow[]> {
   const out: ClosureRow[] = [];
   for (const closure of closureObjects()) {
@@ -156,6 +160,7 @@ export async function closuresBetween(
     const untilCol = column(closure.until);
     const nameCol = closure.object.titleField ? column(closure.object.titleField) : undefined;
     if (!fromCol || !untilCol) continue;
+    const atCol = closureAtColumn(closure.object, closure.at);
     const rows = (await (ctx.db as AnyDb)
       .selectFrom(visibleSource(orgReader(ctx.db), closure.object))
       .select([
@@ -163,16 +168,26 @@ export async function closuresBetween(
         `${fromCol} as from`,
         `${untilCol} as until`,
         ...(nameCol ? [`${nameCol} as name`] : []),
+        ...(atCol ? [`${atCol} as at`] : []),
       ])
       .where(fromCol, "<=", until)
       .where(untilCol, ">=", from)
       .orderBy(fromCol)
       .orderBy("id")
-      .execute()) as { id: string; from: string; until: string; name?: string | null }[];
+      .execute()) as {
+      id: string;
+      from: string;
+      until: string;
+      name?: string | null;
+      at?: unknown;
+    }[];
     for (const row of rows) {
       if (row.until < row.from) continue;
+      const at = closureAt(row.at);
+      if (!shuts(at, location)) continue;
       out.push({
         object: closure.object.name,
+        at,
         id: row.id,
         name: row.name || closure.object.label,
         from: row.from,

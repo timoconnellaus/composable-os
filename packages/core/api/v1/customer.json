@@ -1870,6 +1870,179 @@
       "invalidates": []
     },
     {
+      "name": "location.page",
+      "description": "What a location's own page says: its name, address, phone, map link, photo, how to get there and what it has (step-free, showers, lockers…). Whether it is open is openingHours.now. Customers and the public read one that is open and shown to the public. Read-only.",
+      "risk": "read",
+      "audiences": ["customer"],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "A location's id (loc_…)"
+          }
+        },
+        "required": ["id"]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "shortName": {
+            "type": ["string", "null"]
+          },
+          "address": {
+            "type": ["string", "null"]
+          },
+          "timezone": {
+            "type": "string"
+          },
+          "phone": {
+            "type": ["string", "null"]
+          },
+          "mapUrl": {
+            "type": ["string", "null"]
+          },
+          "photo": {
+            "type": ["string", "null"]
+          },
+          "gettingThere": {
+            "type": ["string", "null"]
+          },
+          "has": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "enum": [
+                    "step_free",
+                    "lift",
+                    "accessible_toilet",
+                    "hearing_loop",
+                    "showers",
+                    "lockers",
+                    "parking"
+                  ]
+                },
+                "label": {
+                  "type": "string"
+                }
+              },
+              "required": ["id", "label"],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "shortName",
+          "address",
+          "timezone",
+          "phone",
+          "mapUrl",
+          "photo",
+          "gettingThere",
+          "has"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
+      "name": "location.values.at",
+      "description": "What some records of one object have of their own at a location, in place of what they say themselves: a plan's price or a class type's ages there. A signed-in customer who names no location is told about their home (or that of someone they act for). Only records and fields the caller may read; one with nothing of its own there is left out. Read-only.",
+      "risk": "read",
+      "audiences": ["customer"],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 81
+          },
+          "ids": {
+            "maxItems": 500,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
+          },
+          "location": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "personId": {
+            "description": "Someone the customer acts for",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": ["object", "ids"]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "location": {
+            "description": "The location it is about",
+            "type": ["string", "null"]
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "values": {
+                  "type": "object",
+                  "propertyNames": {
+                    "type": "string"
+                  },
+                  "additionalProperties": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 1000
+                      },
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "boolean"
+                      }
+                    ]
+                  }
+                }
+              },
+              "required": ["id", "values"],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": ["location", "items"],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
       "name": "me.agreements.accept",
       "description": "Agree to a version of a document, as a signed-in customer: for yourself, or with forPersonId for a child linked to you. Give the name you type, a signature for a document agreed to by drawing, and every answer for a health form. Recorded for good and never changed. Refused for yourself when a parent or guardian agrees for you.",
       "risk": "write",
@@ -2012,6 +2185,7 @@
         "me.documents.list",
         "me.family",
         "me.get",
+        "me.location.get",
         "me.may",
         "me.portal",
         "me.sessions.list",
@@ -2208,6 +2382,7 @@
         "me.documents.list",
         "me.family",
         "me.get",
+        "me.location.get",
         "me.may",
         "me.portal",
         "me.sessions.list",
@@ -2373,6 +2548,7 @@
         "me.documents.list",
         "me.family",
         "me.get",
+        "me.location.get",
         "me.may",
         "me.portal",
         "me.sessions.list",
@@ -3408,6 +3584,7 @@
         "me.documents.list",
         "me.family",
         "me.get",
+        "me.location.get",
         "me.may",
         "me.portal",
         "me.sessions.list",
@@ -3555,6 +3732,7 @@
         "me.documents.list",
         "me.family",
         "me.get",
+        "me.location.get",
         "me.may",
         "me.portal",
         "me.sessions.list",
@@ -3745,6 +3923,7 @@
         "me.documents.list",
         "me.family",
         "me.get",
+        "me.location.get",
         "me.may",
         "me.portal",
         "me.sessions.list",
@@ -3792,6 +3971,7 @@
         "me.documents.list",
         "me.family",
         "me.get",
+        "me.location.get",
         "me.may",
         "me.portal",
         "me.sessions.list",
@@ -3906,6 +4086,7 @@
         "me.documents.list",
         "me.family",
         "me.get",
+        "me.location.get",
         "me.may",
         "me.portal",
         "me.sessions.list",
@@ -4101,6 +4282,7 @@
         "me.documents.list",
         "me.family",
         "me.get",
+        "me.location.get",
         "me.may",
         "me.portal",
         "me.sessions.list",
@@ -4397,6 +4579,7 @@
         "me.documents.list",
         "me.family",
         "me.get",
+        "me.location.get",
         "me.may",
         "me.portal",
         "me.sessions.list",
@@ -4736,6 +4919,7 @@
         "me.documents.list",
         "me.family",
         "me.get",
+        "me.location.get",
         "me.may",
         "me.portal",
         "me.sessions.list",
@@ -4793,6 +4977,7 @@
         "me.documents.list",
         "me.family",
         "me.get",
+        "me.location.get",
         "me.may",
         "me.portal",
         "me.sessions.list",
@@ -4919,6 +5104,245 @@
       "invalidates": []
     },
     {
+      "name": "me.location.get",
+      "description": "Your home location, or that of someone you act for, as a signed-in customer: which it is, whether you may change it yourself and from when, and, with `to`, what you would pay there. Read-only.",
+      "risk": "read",
+      "audiences": ["customer"],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "personId": {
+            "description": "Someone you act for; leave out for yourself",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "to": {
+            "description": "Also say what moving here would change",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "location": {
+            "description": "The home location; the main one until they choose",
+            "type": ["string", "null"]
+          },
+          "chosen": {
+            "type": "boolean",
+            "description": "Whether anyone has said it for them, or it is only the main one"
+          },
+          "prices": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "subscriptionId": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string",
+                  "description": "The plan"
+                },
+                "was": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991,
+                  "description": "One payment now, in minor units"
+                },
+                "amount": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991,
+                  "description": "One payment there, in minor units"
+                },
+                "currency": {
+                  "type": "string"
+                },
+                "every": {
+                  "type": "object",
+                  "properties": {
+                    "interval": {
+                      "type": "string",
+                      "enum": ["week", "month", "year"]
+                    },
+                    "count": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": ["interval", "count"],
+                  "additionalProperties": false
+                },
+                "from": {
+                  "type": "string",
+                  "description": "The first payment at the new price"
+                }
+              },
+              "required": ["subscriptionId", "title", "was", "amount", "currency", "every", "from"],
+              "additionalProperties": false
+            },
+            "description": "What they pay that changes with it; empty: nothing does"
+          },
+          "canChange": {
+            "type": "boolean"
+          },
+          "from": {
+            "description": "The first day it can be changed (YYYY-MM-DD)",
+            "type": ["string", "null"]
+          }
+        },
+        "required": ["location", "chosen", "prices", "canChange", "from"],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
+      "name": "me.location.set",
+      "description": "Change your home location, or that of someone you act for, as a signed-in customer. What you pay moves to the new location's price when the business says; pass `prices` as me.location.get showed them, or it is refused with rule home_prices. Refused while the business does not let members change it, or too soon after the last time.",
+      "risk": "write",
+      "audiences": ["customer"],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "location": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "A location's id (loc_…)"
+          },
+          "personId": {
+            "description": "Someone you act for; leave out for yourself",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "prices": {
+            "default": [],
+            "description": "The new prices you were shown",
+            "maxItems": 20,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "subscriptionId": {
+                  "type": "string",
+                  "maxLength": 64
+                },
+                "amount": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": ["subscriptionId", "amount"]
+            }
+          }
+        },
+        "required": ["location"],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "location": {
+            "description": "The home location; the main one until they choose",
+            "type": ["string", "null"]
+          },
+          "chosen": {
+            "type": "boolean",
+            "description": "Whether anyone has said it for them, or it is only the main one"
+          },
+          "prices": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "subscriptionId": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string",
+                  "description": "The plan"
+                },
+                "was": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991,
+                  "description": "One payment now, in minor units"
+                },
+                "amount": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991,
+                  "description": "One payment there, in minor units"
+                },
+                "currency": {
+                  "type": "string"
+                },
+                "every": {
+                  "type": "object",
+                  "properties": {
+                    "interval": {
+                      "type": "string",
+                      "enum": ["week", "month", "year"]
+                    },
+                    "count": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": ["interval", "count"],
+                  "additionalProperties": false
+                },
+                "from": {
+                  "type": "string",
+                  "description": "The first payment at the new price"
+                }
+              },
+              "required": ["subscriptionId", "title", "was", "amount", "currency", "every", "from"],
+              "additionalProperties": false
+            },
+            "description": "What they pay that changes with it; empty: nothing does"
+          }
+        },
+        "required": ["location", "chosen", "prices"],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "me.agreements.asked",
+        "me.agreements.due",
+        "me.agreements.get",
+        "me.agreements.list",
+        "me.agreements.pdf",
+        "me.attention",
+        "me.birthDate.get",
+        "me.birthday.get",
+        "me.calendar",
+        "me.calendarFeed.status",
+        "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
+        "me.family",
+        "me.get",
+        "me.location.get",
+        "me.may",
+        "me.portal",
+        "me.sessions.list",
+        "my.get",
+        "my.list"
+      ]
+    },
+    {
       "name": "me.may",
       "description": "Whether you may book and come in right now, as a signed-in customer, or a child linked to you may (forPersonId): when your bookings are on hold, until when, why and what to do. Your account, what you owe and your messages stay open either way. Read-only.",
       "risk": "read",
@@ -5042,6 +5466,7 @@
         "me.documents.list",
         "me.family",
         "me.get",
+        "me.location.get",
         "me.may",
         "me.portal",
         "me.sessions.list",
@@ -5105,6 +5530,7 @@
         "me.documents.list",
         "me.family",
         "me.get",
+        "me.location.get",
         "me.may",
         "me.portal",
         "me.sessions.list",
@@ -5149,6 +5575,7 @@
         "me.documents.list",
         "me.family",
         "me.get",
+        "me.location.get",
         "me.may",
         "me.portal",
         "me.sessions.list",
@@ -5201,6 +5628,7 @@
         "me.documents.list",
         "me.family",
         "me.get",
+        "me.location.get",
         "me.may",
         "me.portal",
         "me.sessions.list",
@@ -5405,6 +5833,7 @@
         "me.documents.list",
         "me.family",
         "me.get",
+        "me.location.get",
         "me.may",
         "me.portal",
         "me.sessions.list",
@@ -5448,6 +5877,7 @@
         "me.documents.list",
         "me.family",
         "me.get",
+        "me.location.get",
         "me.may",
         "me.portal",
         "me.sessions.list",
@@ -5553,6 +5983,7 @@
         "me.documents.list",
         "me.family",
         "me.get",
+        "me.location.get",
         "me.may",
         "me.portal",
         "me.sessions.list",
@@ -7584,6 +8015,12 @@
             "required": ["object", "id"],
             "additionalProperties": false
           },
+          "location": {
+            "description": "The home location to price it at; left out, the caller's own, else the main one",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
           "code": {
             "type": "string",
             "minLength": 1,
@@ -8486,6 +8923,12 @@
             "minLength": 1,
             "maxLength": 64,
             "description": "A promo code the buyer typed. The host decides what it takes off, from the discount it names: the better for the buyer of it and any membership's price applies. One answer for a code that does not apply, whatever the reason."
+          },
+          "location": {
+            "description": "The home location of a buyer who has none yet: whose prices they pay. Kept as theirs. Refused (rule home_location) when it is not the home location they have",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
           },
           "delivery": {
             "description": "How the goods get to the buyer, when the order has goods (records sold as goods): one delivery option (posted, collected, or taken now in person) and, to post, the address. Required with goods, refused without. The host prices it (free over an amount when the option says so) and works out from it whether the order is online or in person; each goods line must be sold there.",
@@ -11370,6 +11813,12 @@
             "minLength": 1,
             "maxLength": 64
           },
+          "location": {
+            "description": "The home location to price it at; left out, the caller's own, else the main one",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
           "once": {
             "default": false,
             "description": "The price is one paid once, upfront",
@@ -11578,6 +12027,12 @@
           },
           "priceId": {
             "description": "The plan's price to join on; needed when the plan has several",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "location": {
+            "description": "The home location of someone who has none yet: whose price they pay. Kept as theirs. Refused when it is not the home location they have",
             "type": "string",
             "minLength": 1,
             "maxLength": 64
@@ -12056,6 +12511,7 @@
         "me.documents.list",
         "me.family",
         "me.get",
+        "me.location.get",
         "me.may",
         "me.portal",
         "me.sessions.list",
@@ -12293,6 +12749,7 @@
         "me.documents.list",
         "me.family",
         "me.get",
+        "me.location.get",
         "me.may",
         "me.portal",
         "me.sessions.list",
@@ -12498,6 +12955,7 @@
         "me.documents.list",
         "me.family",
         "me.get",
+        "me.location.get",
         "me.may",
         "me.portal",
         "me.sessions.list",
@@ -12937,6 +13395,7 @@
         "me.documents.list",
         "me.family",
         "me.get",
+        "me.location.get",
         "me.may",
         "me.portal",
         "me.sessions.list",
@@ -13482,6 +13941,7 @@
         "me.documents.list",
         "me.family",
         "me.get",
+        "me.location.get",
         "me.may",
         "me.portal",
         "me.sessions.list",
@@ -14372,6 +14832,7 @@
         "me.documents.list",
         "me.family",
         "me.get",
+        "me.location.get",
         "me.may",
         "me.portal",
         "me.sessions.list",
@@ -14450,6 +14911,7 @@
         "me.documents.list",
         "me.family",
         "me.get",
+        "me.location.get",
         "me.may",
         "me.portal",
         "me.sessions.list",
@@ -14646,6 +15108,7 @@
         "me.documents.list",
         "me.family",
         "me.get",
+        "me.location.get",
         "me.may",
         "me.portal",
         "me.sessions.list",
@@ -14914,6 +15377,7 @@
         "me.documents.list",
         "me.family",
         "me.get",
+        "me.location.get",
         "me.may",
         "me.portal",
         "me.sessions.list",
@@ -14998,6 +15462,7 @@
         "me.documents.list",
         "me.family",
         "me.get",
+        "me.location.get",
         "me.may",
         "me.portal",
         "me.sessions.list",
@@ -15092,6 +15557,12 @@
               "additionalProperties": {}
             },
             "description": "A guest only: their acceptances of what is due, passed on to the host as they are (each { versionId, typedName, signature?, answers? }); the host checks and records them. A signed-in customer agrees first."
+          },
+          "location": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The home location of a buyer who has none yet: whose price they pay"
           }
         },
         "required": ["passTypeId"],
@@ -15136,6 +15607,7 @@
         "me.documents.list",
         "me.family",
         "me.get",
+        "me.location.get",
         "me.may",
         "me.portal",
         "me.sessions.list",
@@ -15183,6 +15655,12 @@
               "additionalProperties": {}
             },
             "description": "A guest only: their acceptances of what is due, passed on to the host as they are"
+          },
+          "location": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The home location of a buyer who has none yet: whose price they pay"
           }
         },
         "required": ["planId", "priceId"],
@@ -15227,6 +15705,7 @@
         "me.documents.list",
         "me.family",
         "me.get",
+        "me.location.get",
         "me.may",
         "me.portal",
         "me.sessions.list",
@@ -15285,6 +15764,18 @@
                 "untilMinute": {
                   "description": "Classes starting before, minutes after midnight",
                   "type": ["number", "null"]
+                },
+                "worksAt": {
+                  "type": "string",
+                  "enum": ["every", "home", "chosen"],
+                  "description": "Where it works: every location, the member's home, or the ones in `locations`"
+                },
+                "locations": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "With `chosen`: location ids"
                 },
                 "id": {
                   "type": "string"
@@ -15356,6 +15847,8 @@
                 "weekdays",
                 "fromMinute",
                 "untilMinute",
+                "worksAt",
+                "locations",
                 "id",
                 "kind",
                 "title",
@@ -15391,6 +15884,12 @@
             "minLength": 1,
             "maxLength": 64,
             "description": "Whose ages to go by: a child linked to them; left out, the signed-in customer's own"
+          },
+          "location": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The location to price it at; left out, their home location, else the main one"
           }
         },
         "additionalProperties": {}
@@ -15424,6 +15923,18 @@
                 "untilMinute": {
                   "description": "Classes starting before, minutes after midnight",
                   "type": ["number", "null"]
+                },
+                "worksAt": {
+                  "type": "string",
+                  "enum": ["every", "home", "chosen"],
+                  "description": "Where it works: every location, the member's home, or the ones in `locations`"
+                },
+                "locations": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "With `chosen`: location ids"
                 },
                 "id": {
                   "type": "string"
@@ -15463,6 +15974,8 @@
                 "weekdays",
                 "fromMinute",
                 "untilMinute",
+                "worksAt",
+                "locations",
                 "id",
                 "title",
                 "summary",
@@ -15530,6 +16043,12 @@
             "minLength": 1,
             "maxLength": 64,
             "description": "Whose ages to go by: a child linked to them; left out, the signed-in customer's own"
+          },
+          "location": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The location to price it at; left out, their home location, else the main one"
           }
         },
         "additionalProperties": {}
@@ -15563,6 +16082,18 @@
                 "untilMinute": {
                   "description": "Classes starting before, minutes after midnight",
                   "type": ["number", "null"]
+                },
+                "worksAt": {
+                  "type": "string",
+                  "enum": ["every", "home", "chosen"],
+                  "description": "Where it works: every location, the member's home, or the ones in `locations`"
+                },
+                "locations": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "With `chosen`: location ids"
                 },
                 "id": {
                   "type": "string"
@@ -15697,6 +16228,8 @@
                 "weekdays",
                 "fromMinute",
                 "untilMinute",
+                "worksAt",
+                "locations",
                 "id",
                 "title",
                 "summary",
@@ -16211,6 +16744,7 @@
         "me.documents.list",
         "me.family",
         "me.get",
+        "me.location.get",
         "me.may",
         "me.portal",
         "me.sessions.list",
@@ -16308,6 +16842,7 @@
         "me.documents.list",
         "me.family",
         "me.get",
+        "me.location.get",
         "me.may",
         "me.portal",
         "me.sessions.list",
@@ -16406,6 +16941,7 @@
         "me.documents.list",
         "me.family",
         "me.get",
+        "me.location.get",
         "me.may",
         "me.portal",
         "me.sessions.list",
@@ -16739,6 +17275,7 @@
         "me.documents.list",
         "me.family",
         "me.get",
+        "me.location.get",
         "me.may",
         "me.portal",
         "me.sessions.list",
@@ -16832,6 +17369,7 @@
         "me.documents.list",
         "me.family",
         "me.get",
+        "me.location.get",
         "me.may",
         "me.portal",
         "me.sessions.list",
@@ -17013,6 +17551,7 @@
         "me.documents.list",
         "me.family",
         "me.get",
+        "me.location.get",
         "me.may",
         "me.portal",
         "me.sessions.list",
@@ -17293,6 +17832,7 @@
         "me.documents.list",
         "me.family",
         "me.get",
+        "me.location.get",
         "me.may",
         "me.portal",
         "me.sessions.list",
@@ -17993,6 +18533,7 @@
         "me.documents.list",
         "me.family",
         "me.get",
+        "me.location.get",
         "me.may",
         "me.portal",
         "me.sessions.list",
@@ -18732,6 +19273,7 @@
         "me.documents.list",
         "me.family",
         "me.get",
+        "me.location.get",
         "me.may",
         "me.portal",
         "me.sessions.list",

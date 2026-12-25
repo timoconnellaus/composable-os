@@ -20,6 +20,8 @@ import type {
   WindowDefinition,
   WindowNumberDefinition,
 } from "../fields/types.ts";
+import { locationOfRecord } from "../locations/index.ts";
+import { byLocationFields, recordAt, valuesAt } from "../locations/values.ts";
 import type { HandlerContext } from "../operation.ts";
 import { loadGeneralSettings } from "../settings.ts";
 import { localDaysBefore } from "../time/local.ts";
@@ -33,12 +35,17 @@ export interface PathReader {
   read(path: string): Promise<unknown>;
   /** The declaring extension's setting: its stored value, else its declared default. */
   setting(name: string): Promise<unknown>;
+  /** The location the record is at (ADR 0911), or null: whose own values are read (ADR 2280). */
+  location(): Promise<string | null>;
 }
 
 /**
  * A reader over `after` (the record as the write leaves it) for `object`, reading each record
  * once. Every field a path names is the declaring extension's (the SDK checks it): on another
  * extension's object, the field this extension adds to it (`<extension>.<field>` in the registry).
+ *
+ * A related record and a setting are read as they are at the record's location (ADR 2280): the
+ * class type of a class at Harbour Road with Harbour Road's own numbers, where it has any.
  */
 export function pathReader(
   ctx: Reader,
@@ -47,6 +54,11 @@ export function pathReader(
 ): PathReader {
   const ext = object.extension;
   const records = new Map<string, Promise<Record<string, unknown> | null>>();
+  let at: Promise<string | null> | undefined;
+  const location = () => {
+    at ??= locationOfRecord(ctx, object, after);
+    return at;
+  };
   const load = (target: ObjectDefinition, id: string) => {
     const key = `${target.name}:${id}`;
     const cached = records.get(key);
@@ -66,7 +78,10 @@ export function pathReader(
           values[field.name] = stored[field.column];
         }
       }
-      return values;
+      // Only what can differ asks where the record is.
+      return byLocationFields(target).length
+        ? recordAt(ctx.db, target, id, values, await location())
+        : values;
     })();
     records.set(key, promise);
     return promise;
@@ -76,7 +91,11 @@ export function pathReader(
     ext ? registryFieldName(ext, on.name, local) : local;
   let settings: Promise<Record<string, unknown>> | undefined;
   const loadSettings = () => {
-    settings ??= ext ? extensionSettingValues(ctx.db, ext) : Promise.resolve({});
+    settings ??= (async () => {
+      if (!ext) return {};
+      const [usual, where] = await Promise.all([extensionSettingValues(ctx.db, ext), location()]);
+      return { ...usual, ...(await valuesAt(ctx.db, { owner: ext, record: "" }, where)) };
+    })();
     return settings;
   };
   return {
@@ -102,6 +121,7 @@ export function pathReader(
     async setting(name) {
       return (await loadSettings())[name] ?? null;
     },
+    location,
   };
 }
 

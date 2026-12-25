@@ -14,6 +14,7 @@ import { ConfigError, ConflictError, NotFoundError, ValidationError } from "../e
 import { getObject } from "../fields/index.ts";
 import type { SubscriptionState } from "../fields/subscription.ts";
 import { newId } from "../ids.ts";
+import { joiningHome } from "../locations/home-move.ts";
 import type { HandlerContext } from "../operation.ts";
 import {
   callSubscriptionGatekeeper,
@@ -99,6 +100,8 @@ export async function startSubscription(
     agreements?: readonly GuestAcceptance[] | undefined;
     /** A person on the staff starts it although of the holder's age (ADR 2041). */
     anyway?: Anyway | undefined;
+    /** The home location of someone who has none yet (ADR 2282): whose price they pay. */
+    location?: string | undefined;
   },
 ): Promise<StartedSubscription> {
   // The same setup "a plan is on sale" reads (ADR 0459), so the two cannot drift.
@@ -156,13 +159,14 @@ export async function startSubscription(
   if (!currency) {
     throw noOrderCurrency();
   }
+  const home = await joiningHome(ctx, holderPersonId, input.location);
   const [plan] = await priceLines(
     ctx.db,
     [{ object: input.plan.object, id: input.plan.id, quantity: 1, priceId: input.priceId }],
     currency,
     ctx.now,
     callerOf(ctx),
-    { plans: true },
+    { plans: true, holder: holderPersonId, location: home },
   );
   if (!plan?.recurring) throw new ValidationError("This is not a plan", { rule: "not_for_sale" });
   const { price = null } = plan;

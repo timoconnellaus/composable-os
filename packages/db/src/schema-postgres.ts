@@ -2546,6 +2546,42 @@ export interface CoreLocationTable {
   created_by: ColumnType<string | null, string | null | undefined, string | null>;
   updated_at: ColumnType<Instant, Instant | Date, Instant | Date>;
   updated_by: ColumnType<string | null, string | null | undefined, string | null>;
+  phone: ColumnType<string | null, string | null | undefined, string | null>;
+  map_url: ColumnType<string | null, string | null | undefined, string | null>;
+  photo: ColumnType<string | null, string | null | undefined, string | null>;
+  getting_there: ColumnType<string | null, string | null | undefined, string | null>;
+  has: ColumnType<JsonValue, JsonInput | undefined, JsonInput>;
+}
+
+/**
+ * `core_location_value` (migration 2480, ADR 2280): a setting's or a record field's value at one
+ * location. `owner` is the extension's id for a setting (`record_id` empty), or the object.
+ */
+export interface CoreLocationValueTable {
+  location_id: string;
+  owner: string;
+  record_id: ColumnType<string, string | undefined, string>;
+  field: string;
+  value: ColumnType<JsonValue, JsonInput, JsonInput>;
+  set_at: ColumnType<Instant, Instant | Date, Instant | Date>;
+  set_by: ColumnType<string | null, string | null | undefined, string | null>;
+}
+
+/** `core_person_location` (migration 2480, ADR 2282): the location a Person calls home. */
+export interface CorePersonLocationTable {
+  person_id: string;
+  location_id: string;
+  moved_at: ColumnType<Instant | null, Instant | Date | null | undefined, Instant | Date | null>;
+  set_at: ColumnType<Instant, Instant | Date, Instant | Date>;
+  set_by: ColumnType<string | null, string | null | undefined, string | null>;
+}
+
+/** `core_user_location` (migration 2480, ADR 2285): the locations a staff account sees. */
+export interface CoreUserLocationTable {
+  user_id: string;
+  location_id: string;
+  set_at: ColumnType<Instant, Instant | Date, Instant | Date>;
+  set_by: ColumnType<string | null, string | null | undefined, string | null>;
 }
 
 export interface CoreLocationHoursTable {
@@ -2810,6 +2846,7 @@ export interface CoreOrderTable {
   discount: ColumnType<number, number | undefined, number>;
   invoice_id: ColumnType<string | null, string | null | undefined, string | null>;
   credited: ColumnType<number, number | undefined, number>;
+  location: ColumnType<string | null, string | null | undefined, string | null>;
 }
 
 export interface CoreOrderAdjustmentTable {
@@ -4375,6 +4412,7 @@ export interface CoreStaffHoursTable {
   set_by: string;
   set_at: ColumnType<Instant, Instant | Date, Instant | Date>;
   break_minutes: Generated<number>;
+  location: ColumnType<string | null, string | null | undefined, string | null>;
 }
 
 export interface CoreStaffNotWorkedTable {
@@ -5311,6 +5349,9 @@ export interface PostgresCoreDatabase {
   core_load_guard: CoreLoadGuardTable;
   core_location: CoreLocationTable;
   core_location_hours: CoreLocationHoursTable;
+  core_location_value: CoreLocationValueTable;
+  core_person_location: CorePersonLocationTable;
+  core_user_location: CoreUserLocationTable;
   core_own_hours: CoreOwnHoursTable;
   core_special_day: CoreSpecialDayTable;
   core_media: CoreMediaTable;

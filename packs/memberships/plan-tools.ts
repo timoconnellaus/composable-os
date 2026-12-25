@@ -14,6 +14,7 @@ import {
 import {
   agesFor,
   agesOut,
+  atLocation,
   currency,
   forPersonInput,
   forWhom,
@@ -23,10 +24,12 @@ import {
   limitsOut,
   list,
   num,
+  oneOf,
   onSale,
   PLAN,
   type RecordShape,
   text,
+  worksAt,
 } from "./tools.ts";
 
 const PRICE = "memberships.price";
@@ -58,9 +61,6 @@ const priceOut = priceTerms.extend({
     .nullable()
     .describe("The price it moves to by itself after its length; null: it keeps going at this one"),
 });
-
-const oneOf = <T extends string>(value: unknown, of: readonly T[], or: T): T =>
-  of.includes(value as T) ? (value as T) : or;
 
 const termsOf = (p: RecordShape): PriceTerms => ({
   amount: num(p.values.amount) ?? 0,
@@ -165,7 +165,10 @@ export const plans = defineTool({
       ctx.ops.call<ListShape>("public.list", { object: PLAN, limit: PLANS_MAX }),
       pricesByPlan(ctx, "public.list"),
     ]);
-    const ages = await agesFor(ctx, PLAN, page.items, input.personId);
+    const here = await atLocation(ctx, PLAN, page.items, input);
+    const priced = await atLocation(ctx, PRICE, [...prices.values()].flat(), input);
+    const at = new Map(priced.items.map((p) => [p.id, p]));
+    const ages = await agesFor(ctx, PLAN, here.items, input.personId);
     const now = Date.now();
     // Outside its dates a price is not shown; the host refuses it too.
     const onNow = (p: RecordShape) => {
@@ -174,8 +177,8 @@ export const plans = defineTool({
       return !(from && Date.parse(from) > now) && !(to && Date.parse(to) < now);
     };
     return {
-      plans: inOrder(page.items).map((plan) => {
-        const all = prices.get(plan.id) ?? [];
+      plans: inOrder(here.items).map((plan) => {
+        const all = (prices.get(plan.id) ?? []).map((p) => at.get(p.id) ?? p);
         const byId = new Map(all.map((p) => [p.id, p]));
         const moves = (p: RecordShape) => text(p.values.next);
         return {
@@ -220,6 +223,9 @@ export const buyPlan = defineTool({
       .describe(
         "A guest only: their acceptances of what is due, passed on to the host as they are",
       ),
+    location: id
+      .optional()
+      .describe("The home location of a buyer who has none yet: whose price they pay"),
   }),
   output: z.object({
     id: z.string(),
@@ -242,6 +248,7 @@ export const buyPlan = defineTool({
       pay: "full",
       ...(input.email === undefined ? {} : { email: input.email }),
       ...(input.agreements === undefined ? {} : { agreements: input.agreements }),
+      ...(input.location === undefined ? {} : { location: input.location }),
     });
     return {
       id: order.id,
@@ -305,6 +312,10 @@ const planFields = {
   agesFrom: age.nullable().default(null).describe("The youngest it is for; null: no youngest"),
   agesTo: age.nullable().default(null).describe("The oldest it is for, included; null: no oldest"),
   agesIn: agesIn.default("years").describe("What both ages are in; months for little ones"),
+  worksAt: worksAt
+    .optional()
+    .describe("Where it works; left out, as it is (a new plan: every location)"),
+  locations: z.array(id).max(100).optional().describe("With `chosen`: the locations it works at"),
 };
 
 const staffPrice = priceTerms.extend({
@@ -346,6 +357,8 @@ export const staffPlans = defineTool({
         agesFrom: z.number().nullable(),
         agesTo: z.number().nullable(),
         agesIn,
+        worksAt,
+        locations: z.array(z.string()),
         prices: z.array(staffPrice),
       }),
     ),
@@ -379,6 +392,8 @@ export const staffPlans = defineTool({
           uses: num(v.uses),
           per: perOf(v.per) ?? "week",
           classTypes: limitsOf(v).classTypes,
+          worksAt: limitsOf(v).worksAt,
+          locations: limitsOf(v).locations,
           services: list(v.services),
           includesOnline: v.includesOnline === true,
           trialDays: num(v.trialDays),
@@ -489,6 +504,9 @@ export const savePlan = defineTool({
     if (fields.agesFrom !== null && fields.agesTo !== null && fields.agesFrom > fields.agesTo) {
       refuse("The oldest age can't be under the youngest", { rule: "ages", field: "agesTo" });
     }
+    if (fields.worksAt === "chosen" && !fields.locations?.length) {
+      refuse("Choose where the plan works", { rule: "locations", field: "locations" });
+    }
     if (wanted === "on_sale" && prices.length === 0) {
       refuse("Add a price first", { rule: "no_price" });
     }
@@ -514,6 +532,8 @@ export const savePlan = defineTool({
     // Off sale first, on sale last: nobody can join a plan whose prices are half saved.
     const values = {
       ...fields,
+      // Only a chosen list has locations: an old one never comes back with it.
+      ...(fields.worksAt && fields.worksAt !== "chosen" ? { locations: null } : {}),
       ...(fields.payDay === "shared" ? {} : { payWeekday: null, payDate: null, payFirst: null }),
     };
     const nowOnSale = before?.values.status === "on_sale";

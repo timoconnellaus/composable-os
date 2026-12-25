@@ -50,6 +50,7 @@ export const staffingFree = defineOperation({
     to: z.string().datetime().optional(),
     providers: z.array(z.string().min(1).max(64)).min(1).max(FREE_MAX_PROVIDERS).optional(),
     client: z.string().min(1).max(64).optional().describe("A Person id"),
+    location: z.string().min(1).max(64).optional().describe("Only at this location (loc_…)"),
   }),
   output: z.object({ times: z.array(timeSchema) }),
   permission: "records:read",
@@ -107,6 +108,7 @@ export const staffingFree = defineOperation({
       to,
       providers: input.providers,
       client,
+      location: input.location,
       customerRules: outside,
     });
     // Who is free is named by the shift's person value: a staff profile. Where the person is a

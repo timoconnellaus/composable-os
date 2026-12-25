@@ -9,6 +9,7 @@
 // and however many write at once (errors.ts answers `location_mismatch`). The reads here only give
 // the common case a clear message, and the approval queue's dry run (whose writes are discarded)
 // its answer.
+import type { CoreDatabase } from "@composable-os/db";
 import { type Kysely, type SqlBool, sql } from "kysely";
 import { ROOM_IN_USE_MESSAGE, ValidationError } from "../errors.ts";
 import { objectTableOf } from "../extensions/schema.ts";
@@ -91,6 +92,17 @@ export async function defaultZoneOf(
   return location?.timezone ?? (await loadGeneralSettings(ctx.db)).timezone;
 }
 
+/** Whether the business has at most one open location, and so never says which. */
+export async function oneLocation(db: Kysely<CoreDatabase>): Promise<boolean> {
+  const rows = await db
+    .selectFrom("core_location")
+    .select("id")
+    .where("state", "=", "open")
+    .limit(2)
+    .execute();
+  return rows.length < 2;
+}
+
 /** Whether a located record's location is closed (it takes nothing new, ADR 0911). */
 export async function atClosedLocation(
   ctx: Ctx,
@@ -102,9 +114,10 @@ export async function atClosedLocation(
 }
 
 /**
- * A new record of an object located by a field of its own, given no location: the only open
- * location while there is one (ADR 0911), so a single-site business never chooses. With two or
- * more open, the field stays empty and the required field refuses it.
+ * A new record of an object located by a field of its own, given no location: where the record it
+ * must agree with is (a class's room, stage 168), else the only open location while there is one
+ * (ADR 0911), so a single-site business never chooses. With two or more open and nothing to go by,
+ * the field stays empty and the required field refuses it.
  */
 export async function withLocationDefault(
   ctx: Ctx,
@@ -113,6 +126,12 @@ export async function withLocationDefault(
 ): Promise<Record<string, unknown>> {
   const located = object.located;
   if (!located || located.via || text(values[located.field])) return values;
+  for (const rule of object.agree ?? []) {
+    const other = [rule.a, rule.b].find((p) => p.via);
+    const mine = [rule.a, rule.b].find((p) => !p.via && p.field === located.field);
+    const at = other && mine ? await locationAt(ctx, other, values) : null;
+    if (at) return { ...values, [located.field]: at };
+  }
   const open = await ctx.db
     .selectFrom("core_location")
     .select("id")

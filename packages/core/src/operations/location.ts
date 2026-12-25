@@ -4,7 +4,10 @@
 //
 //   location.list     staff                 every location, the main one first
 //   location.get      staff                 one location
-//   location.create   settings:manage       a new location; an AI's asks, a person applies
+//   location.create   settings:manage       a new location, set up from another when asked; an AI's
+//                                           asks, a person applies
+//   location.plans    settings:manage       the plans and passes a new location is answered for
+//   location.page     staff, customers, the public: a location's own page (ADR 2286)
 //   location.update   settings:manage       its name, address, zone, price; an AI's asks
 //   location.close    settings:manage       a person only; never the last open one
 //   location.reopen   settings:manage       a person only
@@ -15,18 +18,26 @@
 // closed. What a closed location refuses (a new class, a duty shift) is the located declaration's,
 // stage 64 step 2.
 
-import { flag } from "@composable-os/db";
+import { flag, jsonColumn } from "@composable-os/db";
 import { CompiledQuery, type RawBuilder, type SqlBool, sql } from "kysely";
 import { z } from "zod";
 import { ConflictError, NotFoundError, ValidationError } from "../errors.ts";
 import { objectTableOf } from "../extensions/schema.ts";
 import { getObject } from "../fields/index.ts";
-import { LOCATION_STATES, locationObject, MAIN_LOCATION_FALLBACK } from "../fields/location.ts";
+import {
+  LOCATION_HAS,
+  LOCATION_HAS_WORDS,
+  LOCATION_STATES,
+  locationObject,
+  MAIN_LOCATION_FALLBACK,
+} from "../fields/location.ts";
 import type { ObjectDefinition } from "../fields/types.ts";
 import { newId } from "../ids.ts";
 import { usersOf } from "../locations/index.ts";
+import { assertAnswered, queueAnswers, queueCopy, worksQuestions } from "../locations/opening.ts";
 import { defineOperation, type HandlerContext } from "../operation.ts";
 import { isTimezone, loadGeneralSettings } from "../settings.ts";
+import { smallPicture } from "../small-picture.ts";
 import { type Reader, visibleSource, visibleTable } from "../visibility/index.ts";
 
 /** At most this many locations on one host: the list is one page, never a cursor. */
@@ -59,8 +70,24 @@ const dropInPrice = z
   .max(100_000_000)
   .describe(
     "A drop-in's price at this location, in minor units of the deployment's currency (cents). " +
-      "Used when the class type sets none; null: the organisation's price",
+      "Read by a product's own app; what a visit costs at a location is set with location.values.set",
   );
+const phone = z.string().trim().min(3).max(40).describe("Its phone number, as people read it");
+const mapUrl = z
+  .url({ protocol: /^https$/ })
+  .max(2000)
+  .describe("A link that opens it on a map (https)");
+const photo = smallPicture.describe("A small photo of it as a data: URL");
+const gettingThere = z
+  .string()
+  .trim()
+  .min(1)
+  .max(2000)
+  .describe("Parking and how to get there, as members read it");
+const has = z
+  .array(z.enum(LOCATION_HAS))
+  .max(LOCATION_HAS.length)
+  .describe("What it has, shown on its page");
 const notes = z.string().trim().max(5000).describe("Notes for staff; never shown to the public");
 
 export const locationOut = z.object({
@@ -73,6 +100,11 @@ export const locationOut = z.object({
   dropInPrice: z.number().int().nullable(),
   state: z.enum(LOCATION_STATES),
   notes: z.string().nullable(),
+  phone: z.string().nullable(),
+  mapUrl: z.string().nullable(),
+  gettingThere: z.string().nullable(),
+  has: z.array(z.enum(LOCATION_HAS)),
+  hasPhoto: z.boolean().describe("Whether it has a photo (location.page gives it)"),
   main: z
     .boolean()
     .describe("The main location: the first, whose zone is the organisation's (pay and the books)"),
@@ -91,6 +123,11 @@ interface LocationRow {
   drop_in_price: number | null;
   state: "open" | "closed";
   notes: string | null;
+  phone: string | null;
+  map_url: string | null;
+  photo: string | null;
+  getting_there: string | null;
+  has: unknown;
   main: number;
   created_at: string;
   updated_at: string;
@@ -106,6 +143,11 @@ const out = (row: LocationRow): Location => ({
   dropInPrice: row.drop_in_price === null ? null : Number(row.drop_in_price),
   state: row.state,
   notes: row.notes,
+  phone: row.phone,
+  mapUrl: row.map_url,
+  gettingThere: row.getting_there,
+  has: LOCATION_HAS.filter((h) => (jsonColumn(row.has) as string[] | null)?.includes(h)),
+  hasPhoto: Boolean(row.photo),
   main: flag(row.main),
   createdAt: row.created_at,
   updatedAt: row.updated_at,
@@ -121,6 +163,11 @@ const audited = (l: Location) => ({
   dropInPrice: l.dropInPrice,
   state: l.state,
   notes: l.notes,
+  phone: l.phone,
+  mapUrl: l.mapUrl,
+  gettingThere: l.gettingThere,
+  has: l.has,
+  hasPhoto: l.hasPhoto,
 });
 
 /** Every location through the seam, the main one first, then by name. */
@@ -198,8 +245,12 @@ export const locationCreate = defineOperation({
   name: "location.create",
   description:
     "Add a place the business works from (a second studio, a branch), open from now. Its time " +
-    "zone defaults to the organisation's. Its name is unique among locations. A request from an " +
-    "AI always waits for a person to apply it. Returns the location.",
+    "zone defaults to the organisation's. Its name is unique among locations. `copyFrom` sets it up " +
+    "like another one: its rooms, its week, and whatever is different there; never people, " +
+    "bookings or payments. Every plan and pass that works at every location or at chosen ones " +
+    "(location.plans) needs an answer in `plans`: whether it works here too, for the people who " +
+    "have it as well. Refused with rule location_plans and what is missing. A request from an " +
+    "AI always waits for a person to apply it. Returns the location and what was copied.",
   input: z.object({
     name,
     shortName: shortName.optional(),
@@ -208,8 +259,27 @@ export const locationCreate = defineOperation({
     public: z.boolean().default(true).describe("Show it on the website and in the app"),
     dropInPrice: dropInPrice.optional(),
     notes: notes.optional(),
+    phone: phone.optional(),
+    mapUrl: mapUrl.optional(),
+    photo: photo.optional(),
+    gettingThere: gettingThere.optional(),
+    has: has.optional(),
+    copyFrom: locationId.optional().describe("Set it up like this location"),
+    plans: z
+      .array(
+        z.object({
+          object: z.string().min(1).max(81),
+          id: z.string().min(1).max(64),
+          works: z.boolean().describe("Whether it works at the new location"),
+        }),
+      )
+      .max(500)
+      .default([])
+      .describe("The answers for the plans and passes of location.plans"),
   }),
-  output: locationOut,
+  output: locationOut.extend({
+    copied: z.array(z.object({ object: z.string(), count: z.number().int() })),
+  }),
   permission: "settings:manage",
   risk: "write",
   actors: ["human", "assistant", "mcp"],
@@ -224,7 +294,10 @@ export const locationCreate = defineOperation({
         max: LOCATION_MAX,
       });
     }
-    const zone = input.timezone ?? (await loadGeneralSettings(ctx.db)).timezone;
+    const from = input.copyFrom ? await requireLocation(ctx, input.copyFrom) : null;
+    const questions = await worksQuestions(ctx);
+    assertAnswered(questions, input.plans);
+    const zone = input.timezone ?? from?.timezone ?? (await loadGeneralSettings(ctx.db)).timezone;
     const row: LocationRow = {
       id: newId("location"),
       name: input.name,
@@ -235,31 +308,47 @@ export const locationCreate = defineOperation({
       drop_in_price: input.dropInPrice ?? null,
       state: "open",
       notes: input.notes || null,
+      phone: input.phone ?? null,
+      map_url: input.mapUrl ?? null,
+      photo: input.photo ?? null,
+      getting_there: input.gettingThere ?? null,
+      has: input.has ?? [],
       main: 0,
       created_at: ctx.now,
       updated_at: ctx.now,
     };
     ctx.write(
-      ctx.db
-        .insertInto("core_location")
-        .values({ ...row, created_by: ctx.user.id, updated_by: ctx.user.id }),
+      ctx.db.insertInto("core_location").values({
+        ...row,
+        has: JSON.stringify(row.has),
+        created_by: ctx.user.id,
+        updated_by: ctx.user.id,
+      }),
     );
     const location = out(row);
     ctx.recordChange({
       object: "location",
       id: row.id,
       action: "create",
-      after: audited(location),
+      after: { ...audited(location), ...(from ? { copiedFrom: from.id } : {}) },
     });
-    return location;
+    const copied = from ? await queueCopy(ctx, from, location) : [];
+    queueAnswers(
+      ctx,
+      location.id,
+      existing.map((l) => l.id),
+      questions,
+      input.plans,
+    );
+    return { ...location, copied };
   },
 });
 
 export const locationUpdate = defineOperation({
   name: "location.update",
   description:
-    "Change a location's name, short name, address, time zone, whether the public is shown it, " +
-    "its drop-in price or its notes; null clears an optional one. The main location's zone is " +
+    "Change a location's name, short name, address, phone, map link, photo, how to get there, what " +
+    "it has, time zone, whether the public is shown it, its drop-in price or its notes; null clears an optional one. The main location's zone is " +
     "the organisation's, changed in Settings → General (settings.update), not here. Records " +
     "already made keep their own zone. A request from an AI always waits for a person to apply " +
     "it. Returns the location.",
@@ -272,6 +361,11 @@ export const locationUpdate = defineOperation({
     public: z.boolean().optional().describe("Show it on the website and in the app"),
     dropInPrice: dropInPrice.nullable().optional(),
     notes: notes.nullable().optional(),
+    phone: phone.nullable().optional(),
+    mapUrl: mapUrl.nullable().optional(),
+    photo: photo.nullable().optional(),
+    gettingThere: gettingThere.nullable().optional(),
+    has: has.optional(),
   }),
   output: locationOut,
   permission: "settings:manage",
@@ -299,8 +393,17 @@ export const locationUpdate = defineOperation({
       ...(input.public !== undefined ? { public: input.public } : {}),
       ...(input.dropInPrice !== undefined ? { dropInPrice: input.dropInPrice } : {}),
       ...(input.notes !== undefined ? { notes: input.notes || null } : {}),
+      ...(input.phone !== undefined ? { phone: input.phone } : {}),
+      ...(input.mapUrl !== undefined ? { mapUrl: input.mapUrl } : {}),
+      ...(input.photo !== undefined ? { hasPhoto: input.photo !== null } : {}),
+      ...(input.gettingThere !== undefined ? { gettingThere: input.gettingThere } : {}),
+      ...(input.has !== undefined
+        ? { has: LOCATION_HAS.filter((h) => input.has?.includes(h)) }
+        : {}),
     };
-    if (JSON.stringify(audited(after)) === JSON.stringify(audited(before))) return before;
+    // A photo is long: only that there is one is compared, so a new one always counts as a change.
+    if (!input.photo && JSON.stringify(audited(after)) === JSON.stringify(audited(before)))
+      return before;
     const changed: Location = { ...after, updatedAt: ctx.now };
     ctx.write(
       ctx.db
@@ -313,6 +416,11 @@ export const locationUpdate = defineOperation({
           public: changed.public ? 1 : 0,
           drop_in_price: changed.dropInPrice,
           notes: changed.notes,
+          phone: changed.phone,
+          map_url: changed.mapUrl,
+          ...(input.photo !== undefined ? { photo: input.photo } : {}),
+          getting_there: changed.gettingThere,
+          has: JSON.stringify(changed.has),
           updated_at: ctx.now,
           updated_by: ctx.user.id,
         })
@@ -326,6 +434,81 @@ export const locationUpdate = defineOperation({
       after: audited(changed),
     });
     return changed;
+  },
+});
+
+export const locationPlans = defineOperation({
+  name: "location.plans",
+  description:
+    "The plans and passes a new location must be answered for (location.create's `plans`): each " +
+    "one on sale, or held by somebody, that works at every location or at chosen ones now, and " +
+    "how many people have it. One that works at a member's home location needs no answer. " +
+    "Read-only.",
+  input: z.object({}),
+  output: z.object({
+    items: z.array(
+      z.object({
+        object: z.string(),
+        id: z.string(),
+        title: z.string(),
+        now: z.enum(["every", "chosen"]).describe("Where it works now"),
+        holders: z.number().int().describe("How many people have it"),
+      }),
+    ),
+  }),
+  permission: "settings:manage",
+  risk: "read",
+  mcp: { idempotent: true },
+  async handler(_input, ctx) {
+    return { items: await worksQuestions(ctx) };
+  },
+});
+
+export const locationPage = defineOperation({
+  name: "location.page",
+  description:
+    "What a location's own page says: its name, address, phone, map link, photo, how to get " +
+    "there and what it has (step-free, showers, lockers…). Whether it is open is " +
+    "openingHours.now. Customers and the public read one that is open and shown to the public. " +
+    "Read-only.",
+  input: z.object({ id: locationId }),
+  output: z.object({
+    id: z.string(),
+    name: z.string(),
+    shortName: z.string().nullable(),
+    address: z.string().nullable(),
+    timezone: z.string(),
+    phone: z.string().nullable(),
+    mapUrl: z.string().nullable(),
+    photo: z.string().nullable(),
+    gettingThere: z.string().nullable(),
+    has: z.array(z.object({ id: z.enum(LOCATION_HAS), label: z.string() })),
+  }),
+  permission: "records:read",
+  risk: "read",
+  audiences: ["staff", "customer", "public"],
+  // The photo is not a field of the list, which every page reads: it is given here only.
+  hostInternal: true,
+  mcp: { idempotent: true },
+  async handler(input, ctx) {
+    const l = await requireLocation(ctx, input.id);
+    const held = await ctx.db
+      .selectFrom("core_location")
+      .select("photo")
+      .where("id", "=", l.id)
+      .executeTakeFirst();
+    return {
+      id: l.id,
+      name: l.name,
+      shortName: l.shortName,
+      address: l.address,
+      timezone: l.timezone,
+      phone: l.phone,
+      mapUrl: l.mapUrl,
+      photo: held?.photo ?? null,
+      gettingThere: l.gettingThere,
+      has: l.has.map((id) => ({ id, label: LOCATION_HAS_WORDS[id] })),
+    };
   },
 });
 
@@ -665,6 +848,8 @@ export const locationOperations = [
   locationGet,
   locationCreate,
   locationUpdate,
+  locationPlans,
+  locationPage,
   locationClose,
   locationReopen,
   locationRelocate,

@@ -240,7 +240,7 @@ describe("location.close, location.reopen", () => {
 });
 
 describe("what the public reads of a location (ADR 0916)", () => {
-  it("a public open location's name, short name, address and zone; nothing of the others", async () => {
+  it("a public open location's name, address, zone and how to find it; nothing of the others", async () => {
     const shown = await create({
       name: unique("Shown "),
       shortName: "Shown",
@@ -265,6 +265,11 @@ describe("what the public reads of a location (ADR 0916)", () => {
       shortName: "Shown",
       address: "2 Hill Rd",
       timezone: "Europe/Paris",
+      // What its page in the member app reads (ADR 2286).
+      phone: null,
+      mapUrl: null,
+      gettingThere: null,
+      has: [],
     });
     for (const id of [hidden.id, closed.id]) {
       const refused = await refusal(

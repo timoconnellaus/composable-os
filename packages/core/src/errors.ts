@@ -1437,6 +1437,8 @@ export interface AllowanceRefusalDetails {
   uses?: number;
   used?: number;
   at?: string;
+  /** What a member could buy that works there (`not_at_location`). */
+  plans?: { object: string; id: string; title: string }[];
 }
 
 const ALLOWANCE_MESSAGES = ALLOWANCE_REASON_WORDS;
@@ -1446,8 +1448,13 @@ export function allowanceMessage(details: AllowanceRefusalDetails): string {
   const base = ALLOWANCE_MESSAGES[details.reason] ?? "The allowance refused this";
   return details.reason === "no_uses_left" && details.uses !== undefined
     ? `${base}: ${details.used ?? details.uses} of ${details.uses} spent`
-    : base;
+    : details.plans?.length
+      ? `${base}. See ${orList(details.plans.map((p) => p.title))}.`
+      : base;
 }
+
+const orList = (words: string[]) =>
+  words.length < 2 ? words.join("") : `${words.slice(0, -1).join(", ")} or ${words.at(-1)}`;
 
 /** A rule's JSON payload (`core_x_refused {…}`), or undefined when it has none. */
 const PAYLOAD = /^(\{[^{}]*\})/;

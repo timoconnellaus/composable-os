@@ -38,7 +38,9 @@ import { ConflictError, NotFoundError, ValidationError } from "../errors.ts";
 import { getObject, listObjects } from "../fields/index.ts";
 import type { ObjectDefinition, RecurringDefinition } from "../fields/types.ts";
 import { LIST_MAX_LIMIT } from "../list.ts";
-import { atClosedLocation, defaultZoneOf } from "../locations/index.ts";
+import { closureAt, closureAtColumn, shuts } from "../locations/closures.ts";
+import { atClosedLocation, defaultZoneOf, locationOfRecord } from "../locations/index.ts";
+import { largestAt } from "../locations/values.ts";
 import { thingNotApplied, thingsTaken, withoutThings } from "../occupies/index.ts";
 import type { HandlerContext } from "../operation.ts";
 import { followersOn } from "../records/follows.ts";
@@ -383,25 +385,29 @@ function generatedOf(def: RecurringDefinition): ObjectDefinition {
   return generated;
 }
 
-/** The closures' date ranges overlapping `first`..`last`. */
+/** The closures' date ranges overlapping `first`..`last` that shut `location`. */
 async function closureRanges(
   ctx: HandlerContext,
   def: RecurringDefinition,
   first: string,
   last: string,
+  location: string | null,
 ): Promise<{ from: string; until: string }[]> {
   if (!def.closures) return [];
   const closure = getObject(def.closures.object);
   const fromCol = closure?.fields.find((f) => f.name === def.closures?.from)?.column;
   const untilCol = closure?.fields.find((f) => f.name === def.closures?.until)?.column;
   if (!closure || !fromCol || !untilCol) return [];
+  const atCol = closureAtColumn(closure, def.closures.at);
   const rows = (await (ctx.db as AnyDb)
     .selectFrom(visibleSource(ctx, closure))
-    .select([`${fromCol} as from`, `${untilCol} as until`])
+    .select([`${fromCol} as from`, `${untilCol} as until`, ...(atCol ? [`${atCol} as at`] : [])])
     .where(fromCol, "<=", last)
     .where(untilCol, ">=", first)
-    .execute()) as { from: string | null; until: string | null }[];
-  return rows.flatMap((r) => (r.from && r.until ? [{ from: r.from, until: r.until }] : []));
+    .execute()) as { from: string | null; until: string | null; at?: unknown }[];
+  return rows.flatMap((r) =>
+    r.from && r.until && shuts(closureAt(r.at), location) ? [{ from: r.from, until: r.until }] : [],
+  );
 }
 
 // biome-ignore lint/suspicious/noExplicitAny: extension views are not in the typed schema.
@@ -440,7 +446,9 @@ async function floorOf(
     .selectFrom(visibleSource(ctx, target))
     .select((eb) => eb.fn.max(column).as("days"))
     .executeTakeFirst()) as { days: number | null } | undefined;
-  const days = Math.ceil(Number(row?.days ?? 0));
+  // A location with a longer window of its own needs its classes that far ahead too (ADR 2280).
+  const longest = await largestAt(ctx.db, target.name, floor.field);
+  const days = Math.ceil(Math.max(Number(row?.days ?? 0), longest ?? 0));
   return Math.min(Math.max(horizonDays, Number.isFinite(days) ? days + 1 : 0), 366);
 }
 
@@ -502,7 +510,13 @@ export async function generateSeries(
         .execute()
     ).map((r) => r.local_date),
   );
-  const closures = await closureRanges(ctx, def, today, last);
+  const closures = await closureRanges(
+    ctx,
+    def,
+    today,
+    last,
+    await locationOfRecord(ctx, object, series),
+  );
   const closed = (date: string) => closures.some((c) => c.from <= date && date <= c.until);
   const due = occurrencesBetween(rule, today, last).filter(
     (o) => o.starts > now && !made.has(o.date) && !closed(o.date),
@@ -1166,6 +1180,7 @@ export async function seriesChanged(
           def,
           mondays[0] as string,
           addDaysToDate(mondays.at(-1) as string, 6),
+          await locationOfRecord(ctx, object, after),
         )
       : [];
     for (const monday of mondays) {
@@ -1209,6 +1224,7 @@ export async function seriesChanged(
           def,
           mondays[0] as string,
           addDaysToDate(mondays.at(-1) as string, 6),
+          await locationOfRecord(ctx, object, handTo.values),
         )
       : [];
     for (const monday of mondays) {
@@ -1469,7 +1485,17 @@ async function closureTargets(
     seen.add(def.generates);
     const range = rangeOf(closure, after);
     const old = rangeOf(closure, before);
-    if (!range || (old && old.from === range.from && old.until === range.until)) continue;
+    if (!range) continue;
+    const at = closure.at ? closureAt(after[closure.at]) : [];
+    const atBefore = closure.at ? closureAt(before?.[closure.at]) : [];
+    if (
+      old &&
+      old.from === range.from &&
+      old.until === range.until &&
+      [...at].sort().join() === [...atBefore].sort().join()
+    ) {
+      continue;
+    }
     const generated = generatedOf(def);
     const startsCol = generated.fields.find((f) => f.name === def.into.starts)?.column;
     const stateField = generated.states?.field;
@@ -1478,6 +1504,8 @@ async function closureTargets(
     const zoneCol = def.into.zone
       ? generated.fields.find((f) => f.name === def.into.zone)?.column
       : undefined;
+    const located = generated.located?.via ? undefined : generated.located?.field;
+    const placeCol = generated.fields.find((f) => f.name === located)?.column;
     // Only from states the host may move into the cancel state (a final state is left alone).
     const movable = [...cancellableFrom(generated, def.cancel)];
     if (!movable.length) continue;
@@ -1486,17 +1514,29 @@ async function closureTargets(
     const now = Date.parse(ctx.now);
     const rows = (await (ctx.db as AnyDb)
       .selectFrom(visibleSource(ctx, generated))
-      .select(["id", `${startsCol} as starts`, ...(zoneCol ? [`${zoneCol} as zone`] : [])])
+      .select([
+        "id",
+        `${startsCol} as starts`,
+        ...(zoneCol ? [`${zoneCol} as zone`] : []),
+        ...(placeCol ? [`${placeCol} as place`] : []),
+      ])
       .where(startsCol, ">=", addDaysToDate(range.from, -2))
       .where(startsCol, "<", addDaysToDate(range.until, 3))
       .where(stateCol, "in", movable)
-      .execute()) as { id: string; starts: string | null; zone?: string | null }[];
+      .execute()) as {
+      id: string;
+      starts: string | null;
+      zone?: string | null;
+      place?: string | null;
+    }[];
     for (const row of rows) {
       const starts = Date.parse(row.starts ?? "");
       if (!(starts > now)) continue;
       const date = localParts(starts, row.zone || timezone).date;
       if (date < range.from || date > range.until) continue;
-      if (old && date >= old.from && date <= old.until) continue;
+      const place = row.place ?? null;
+      if (!shuts(at, place)) continue;
+      if (old && date >= old.from && date <= old.until && shuts(atBefore, place)) continue;
       const claimed = await claimedOn(ctx, generated, row.id);
       const followers = await followersOn(ctx, generated.name, row.id);
       targets.push({
@@ -1558,6 +1598,8 @@ export interface ClosureObject {
   object: ObjectDefinition;
   from: string;
   until: string;
+  /** The relation naming the locations it shuts, when it can shut only some (ADR 2285). */
+  at?: string | undefined;
 }
 
 /** Every closure object of the installed schedules, each once (stage 145). */
@@ -1570,6 +1612,7 @@ export function closureObjects(): ClosureObject[] {
       object,
       from: recurring.closures.from,
       until: recurring.closures.until,
+      at: recurring.closures.at,
     });
   }
   return [...out.values()];
@@ -1597,6 +1640,7 @@ export async function closurePreview(
   ctx: HandlerContext,
   closure: ClosureObject,
   date: string,
+  location?: string,
 ): Promise<ClosurePreview | null> {
   const defs = closuresOf(closure.object.name);
   const first = defs[0];
@@ -1604,6 +1648,7 @@ export async function closurePreview(
   const targets = await closureTargets(ctx, closure.object, null, {
     [closure.from]: date,
     [closure.until]: date,
+    ...(closure.at && location ? { [closure.at]: [location] } : {}),
   });
   const generated = generatedOf(first);
   const asked = targets.filter((t) => t.claimed > 0 || t.followers > 0);
@@ -1612,7 +1657,6 @@ export async function closurePreview(
   for (const object of listObjects()) {
     const def = object.recurring;
     if (def?.closures?.object !== closure.object.name) continue;
-    if ((await closureRanges(ctx, def, date, date)).length) continue;
     const made = new Set(
       (
         await ctx.db
@@ -1623,6 +1667,8 @@ export async function closurePreview(
           .execute()
       ).map((r) => r.series_id),
     );
+    /** Whether a location is shut that day already, by location. */
+    const shut = new Map<string | null, boolean>();
     let cursor: string | undefined;
     do {
       const page = await ctx.records.list(object.name, {
@@ -1631,6 +1677,12 @@ export async function closurePreview(
       });
       for (const series of page.items) {
         if (made.has(series.id) || isEnded(def, series.values)) continue;
+        const at = await locationOfRecord(ctx, object, series.values);
+        if (closure.at && location && at !== location) continue;
+        if (!shut.has(at)) {
+          shut.set(at, (await closureRanges(ctx, def, date, date, at)).length > 0);
+        }
+        if (shut.get(at)) continue;
         const rule = ruleOf(def, series.values, timezone);
         if (rule && ruleIncludes(rule, date)) {
           if (occurrenceOn(rule, date).starts > Date.parse(ctx.now)) count += 1;

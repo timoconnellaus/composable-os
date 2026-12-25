@@ -10,6 +10,7 @@ import type {
   CalendarWord,
   DocumentRuleSpec,
   PersonRulesManifest,
+  WorksAtManifest,
 } from "@composable-os/sdk";
 
 export type FieldType =
@@ -94,6 +95,8 @@ export interface ExtensionFieldOptions {
   defaultSetting?: string;
   /** A person's to change: other actors' writes wait for a person (ADR 0507). */
   personApproves?: boolean;
+  /** A location may have its own value of it (ADR 2280). */
+  byLocation?: boolean;
   /** States in which it does not change but by its extension's own tools and the host (ADR 0865). */
   lockedIn?: readonly string[];
   to?: string;
@@ -336,7 +339,12 @@ export interface ObjectDefinition {
    * Extension objects: which location each record is at (stage 64, ADR 0911): a relation field of
    * the record to one location, or (`via`) that field of the record a relation names.
    */
-  located?: LocationPath;
+  located?: LocationPath & { copied?: boolean };
+  /**
+   * Extension objects: where each record works (stage 168, ADR 2281), by its own select and
+   * relation fields, and the relation to the record it was made from.
+   */
+  worksAt?: WorksAtManifest;
   /** Extension objects: pairs of paths that must name the same location (ADR 0911). */
   agree?: readonly { a: LocationPath; b: LocationPath }[];
   /**
@@ -548,6 +556,11 @@ export interface AllowanceConditionDefinition {
   readonly below?: string | number | undefined;
   /** `"none"`: an empty holder field for `in` allows nothing (ADR 0764). */
   readonly empty?: "any" | "none" | undefined;
+  /**
+   * The spender's `field` is the location it is at, judged by the holder's own `worksAt`
+   * declaration (ADR 2281): any, the person's home location, or one of those chosen.
+   */
+  readonly worksAt?: true | undefined;
 }
 
 /**
@@ -1007,7 +1020,7 @@ export interface StaffedOpenDefinition {
   step?: { field: string } | undefined;
   rooms?: { field: string } | undefined;
   client?: string | undefined;
-  closedBy?: { object: string; from: string; until: string } | undefined;
+  closedBy?: { object: string; from: string; until: string; at?: string | undefined } | undefined;
   customer?: true | undefined;
 }
 
@@ -1151,7 +1164,7 @@ export interface RecurringDefinition {
   cancel: string;
   ended?: { field: string; in: readonly string[] } | undefined;
   /** The closure object's registry name and its date fields. */
-  closures?: { object: string; from: string; until: string } | undefined;
+  closures?: { object: string; from: string; until: string; at?: string | undefined } | undefined;
   horizonDays: number;
   /** The horizon is never less than the largest value of this object's number field (days). */
   horizonAtLeast?: { object: string; field: string } | undefined;

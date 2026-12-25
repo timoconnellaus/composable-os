@@ -2849,6 +2849,8 @@ export interface CoreStaffHoursTable {
   set_at: string;
   /** Migration 1961: the unpaid break inside the entry's hours, in minutes. */
   break_minutes: Generated<number>;
+  /** Migration 2480: where they can be booked then; null: anywhere. */
+  location: Defaulted<string | null>;
 }
 
 /**
@@ -4209,6 +4211,8 @@ export interface CoreOrderTable {
    * `total - paid - credited`; only an invoice's order has one, and it never goes down.
    */
   credited: Generated<number>;
+  /** Migration 2480: the location it belongs to; null: made before, the main one. */
+  location: Defaulted<string | null>;
 }
 
 /**
@@ -5527,6 +5531,44 @@ export interface CoreLocationTable {
   created_by: string | null;
   updated_at: Timestamp;
   updated_by: string | null;
+  /** Migration 2480 (ADR 2286): the location's own page. */
+  phone: Defaulted<string | null>;
+  map_url: Defaulted<string | null>;
+  photo: Defaulted<string | null>;
+  getting_there: Defaulted<string | null>;
+  /** A JSON list of what it has: step_free, lift, showers… */
+  has: Generated<string>;
+}
+
+/**
+ * `core_location_value` (migration 2480, ADR 2280): a setting's or a record field's value at one
+ * location. `owner` is the extension's id for a setting (`record_id` empty), or the object.
+ */
+export interface CoreLocationValueTable {
+  location_id: string;
+  owner: string;
+  record_id: Generated<string>;
+  field: string;
+  value: string;
+  set_at: Timestamp;
+  set_by: string | null;
+}
+
+/** `core_person_location` (migration 2480, ADR 2282): the location a Person calls home. */
+export interface CorePersonLocationTable {
+  person_id: string;
+  location_id: string;
+  moved_at: Timestamp | null;
+  set_at: Timestamp;
+  set_by: string | null;
+}
+
+/** `core_user_location` (migration 2480, ADR 2285): the locations a staff account sees. */
+export interface CoreUserLocationTable {
+  user_id: string;
+  location_id: string;
+  set_at: Timestamp;
+  set_by: string | null;
 }
 
 /** How a special day's hours stand (migration 2250, ADR 2050). */
@@ -6091,6 +6133,9 @@ export interface CoreDatabase {
   core_content_generation: CoreContentGenerationTable;
   core_media: CoreMediaTable;
   core_location: CoreLocationTable;
+  core_location_value: CoreLocationValueTable;
+  core_person_location: CorePersonLocationTable;
+  core_user_location: CoreUserLocationTable;
   core_location_hours: CoreLocationHoursTable;
   core_own_hours: CoreOwnHoursTable;
   core_special_day: CoreSpecialDayTable;

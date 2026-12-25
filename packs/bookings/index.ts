@@ -247,6 +247,15 @@ const appointmentLateFrom = {
 /** Attended and no-show may be corrected, one into the other, for 7 days after the end. */
 const correctable = { at: "endsAt", minutesBefore: -10_080 };
 
+/** Where it is (stage 168, ADR 2285): filled by the host while there is one location. */
+const LOCATION = {
+  type: "relation",
+  label: "Location",
+  to: "location",
+  required: true,
+  description: "Where it is held. The room's, when it has one.",
+} as const;
+
 /** What a customer reads of a class: on the public timetable, and of a class they booked. */
 const CLASS_READ = [
   "title",
@@ -258,6 +267,7 @@ const CLASS_READ = [
   "staffMember",
   "notes",
   "state",
+  "location",
 ];
 
 // A booking rule is a person's to change (spec 31: "Change the booking rules: a person only"):
@@ -271,6 +281,8 @@ const minutes = (label: string, description: string) => ({
   max: 10_080,
   step: 1,
   personApproves: true,
+  // A location may have its own (stage 168, ADR 2280): the host reads it wherever the rule is asked.
+  byLocation: true,
 });
 
 export default defineExtension({
@@ -383,6 +395,7 @@ export default defineExtension({
           max: 365,
           step: 1,
           personApproves: true,
+          byLocation: true,
         },
         closesMinutes: minutes(
           "Booking closes (minutes before)",
@@ -418,12 +431,14 @@ export default defineExtension({
           max: 100_000,
           step: 0.01,
           personApproves: true,
+          byLocation: true,
         },
         staffOnly: {
           type: "boolean",
           label: "Booked by staff only",
           description: "{Term:customers} cannot book its classes themselves; staff book them in.",
           personApproves: true,
+          byLocation: true,
         },
         // Who may book its classes, by age on the day of the class (stage 144, ADR 2041).
         ...ageFields(),
@@ -484,12 +499,13 @@ export default defineExtension({
       icon: "door-open",
       titleField: "name",
       // Made by hand in the admin (ADR 1050): the New button's words and what it asks.
-      byHand: { label: "New room", fields: ["name", "places", "exclusive", "hours"] },
+      byHand: { label: "New room", fields: ["name", "location", "places", "exclusive", "hours"] },
       description: "Where classes are held.",
       navigation: "settings",
       place: { key: "bookings" },
       fields: {
         name: { type: "text", label: "Name", required: true },
+        location: { ...LOCATION, description: "The location it is at." },
         places: {
           type: "number",
           label: "Places",
@@ -523,7 +539,9 @@ export default defineExtension({
         notes: { type: "longText", label: "Notes" },
       },
       keepsHours: { field: "hours" },
-      public: { read: ["name", "hours"] },
+      // Part of how a location is set up: one made from another gets its own (ADR 2284).
+      located: { field: "location", copied: true },
+      public: { read: ["name", "hours", "location"] },
     },
     staffmember: {
       // Was `coach` (stage 78 step 3, ADR 1130): renamed in place where a host holds it.
@@ -572,6 +590,7 @@ export default defineExtension({
           "time",
           "length",
           "firstDate",
+          "location",
           "room",
           "staffMember",
           "places",
@@ -606,6 +625,7 @@ export default defineExtension({
           max: 1440,
           step: 1,
         },
+        location: LOCATION,
         room: { type: "relation", label: "Room", to: "bookings.room" },
         // Who coaches is a person's to change (stage 45 step 4, ADR 0626): the assistant, an MCP
         // client or code may ask, and a person applies it. It changes someone's working week.
@@ -635,6 +655,8 @@ export default defineExtension({
         initial: "active",
         moves: [{ from: "active", to: "ended", by: ["staff"], final: true }],
       },
+      located: { field: "location" },
+      agree: [{ a: "location", b: "room.location" }],
       recurring: {
         generates: "class",
         link: "series",
@@ -650,13 +672,14 @@ export default defineExtension({
         copy: {
           title: "title",
           classType: "classType",
+          location: "location",
           room: "room",
           staffMember: "staffMember",
           places: "places",
         },
         cancel: "cancelled",
         ended: { field: "state", in: ["ended"] },
-        closures: { object: "closure", from: "fromDate", until: "untilDate" },
+        closures: { object: "closure", from: "fromDate", until: "untilDate", at: "locations" },
         // The organisation's "opens" setting is at most 56 days; a class 56 days out must exist
         // when its booking opens, so one day more (as horizonAtLeast adds for a class type's).
         horizonDays: 57,
@@ -679,7 +702,7 @@ export default defineExtension({
       byHand: {
         label: "Add a one-off class",
         help: "A class outside the weekly timetable. Classes every week come from a weekly class.",
-        fields: ["classType", "startsAt", "endsAt", "room", "staffMember", "places"],
+        fields: ["classType", "startsAt", "endsAt", "location", "room", "staffMember", "places"],
       },
       titleDefault: { from: ["classType"] },
       description:
@@ -694,6 +717,7 @@ export default defineExtension({
           readOnly: true,
           description: "The series that made it. Empty for a one-off class.",
         },
+        location: LOCATION,
         room: { type: "relation", label: "Room", to: "bookings.room" },
         // A person's to change (ADR 0626), as the series' coach: an AI's swap waits for a person.
         staffMember: {
@@ -759,6 +783,8 @@ export default defineExtension({
           { from: "scheduled", to: "done", by: ["staff", "host"], final: true },
         ],
       },
+      located: { field: "location" },
+      agree: [{ a: "location", b: "room.location" }],
       // Members see how many places are left (decision 13), never who has them.
       capacity: { places: "places", show: "exact" },
       // A class is a shift its coach works (stage 45, ADR 0621): the host refuses one staff
@@ -804,6 +830,7 @@ export default defineExtension({
         ["series"],
         ["classType", "startsAt"],
         ["endsAt"],
+        ["location", "startsAt"],
       ],
       order: [
         "title",
@@ -812,6 +839,7 @@ export default defineExtension({
         "startsAt",
         "endsAt",
         "timezone",
+        "location",
         "room",
         "staffMember",
         "places",
@@ -833,7 +861,7 @@ export default defineExtension({
       byHand: {
         label: "New closure",
         help: "Days the {term:business} is shut: no class is held or booked on them.",
-        fields: ["name", "fromDate", "untilDate"],
+        fields: ["name", "fromDate", "untilDate", "locations"],
       },
       description:
         "Dates the {term:business} is closed (holidays): no classes are made on them, and classes already " +
@@ -844,6 +872,14 @@ export default defineExtension({
         name: { type: "text", label: "Reason", required: true },
         fromDate: { type: "date", label: "From", required: true },
         untilDate: { type: "date", label: "Until", required: true },
+        // Where it shuts (stage 168, ADR 2285). Empty: everywhere.
+        locations: {
+          type: "relation",
+          label: "Locations",
+          to: "location",
+          many: true,
+          description: "Only these are closed. Empty: every location.",
+        },
       },
     },
     booking: {
@@ -885,6 +921,13 @@ export default defineExtension({
           to: "bookings.classtype",
           readOnly: true,
           description: "The class's type, copied by the host: what a membership's limits read.",
+        },
+        location: {
+          type: "relation",
+          label: "Location",
+          to: "location",
+          readOnly: true,
+          description: "Where the class is, copied by the host: what a plan's locations read.",
         },
         weekday: {
           type: "number",
@@ -990,6 +1033,7 @@ export default defineExtension({
             "The host's reason (no_uses_left, ended, not_live, not_covered, on_hold…), shown in words.",
         },
       },
+      located: { path: "class.location" },
       states: {
         field: "state",
         initial: "booked",
@@ -1195,7 +1239,7 @@ export default defineExtension({
           spendIn: ["booked"],
           returnIn: ["cancelled", "excused", "cancelled_by_us", "moved"],
           at: "class.startsAt",
-          copy: { classType: "class.classType" },
+          copy: { classType: "class.classType", location: "class.location" },
           local: { weekday: "weekday", minute: "minute", zone: "class.timezone" },
           movedFrom: { field: "movedFrom", state: "moved" },
           paidBy: ["memberships.membership", "memberships.pass"],
@@ -1317,6 +1361,7 @@ export default defineExtension({
           description:
             "What one session costs when paid for on its own. Empty: not sold per session.",
           personApproves: true,
+          byLocation: true,
         },
         rooms: {
           type: "relation",
@@ -1369,6 +1414,14 @@ export default defineExtension({
           personApproves: true,
         },
         active: { type: "boolean", label: "Offered", default: true },
+        // Offered at some locations and not at others (stage 168, ADR 2280).
+        notHere: {
+          type: "boolean",
+          label: "Not offered at a location",
+          description: "Set for one location: nobody books it there, staff included.",
+          byLocation: true,
+          internal: true,
+        },
         // Booked by staff only: a customer cannot book it themselves (the create rule).
         staffOnly: {
           type: "formula",
@@ -1463,6 +1516,15 @@ export default defineExtension({
             "host chooses the one whose session would lapse first.",
         },
         // What a pass's or a membership's services and limits read, filled by the host.
+        location: LOCATION,
+        // What a pass's or a membership's locations read, filled by the host.
+        placeId: {
+          type: "text",
+          label: "Location (for passes)",
+          readOnly: true,
+          internal: true,
+          description: "The location, copied by the host.",
+        },
         serviceId: {
           type: "text",
           label: "Service (for passes)",
@@ -1532,6 +1594,8 @@ export default defineExtension({
           readOnly: true,
         },
       },
+      located: { field: "location" },
+      agree: [{ a: "location", b: "room.location" }],
       states: {
         field: "state",
         initial: "booked",
@@ -1542,7 +1606,7 @@ export default defineExtension({
           window: { from: appointmentOpens, until: appointmentCloses },
           staffOnly: "service.staffOnly",
           // A service no longer offered: nobody books it, staff included.
-          closed: "service.closed",
+          closed: ["service.closed", "service.notHere"],
           // Made for a client, by everyone, the host included.
           requires: ["person"],
         },
@@ -1662,7 +1726,7 @@ export default defineExtension({
           step: { field: "service.step" },
           rooms: { field: "service.rooms" },
           client: "person",
-          closedBy: { object: "closure", from: "fromDate", until: "untilDate" },
+          closedBy: { object: "closure", from: "fromDate", until: "untilDate", at: "locations" },
           customer: true,
         },
       },
@@ -1685,7 +1749,7 @@ export default defineExtension({
           spendIn: ["booked"],
           returnIn: ["cancelled", "excused", "cancelled_by_us", "moved"],
           at: "startsAt",
-          copy: { serviceId: "service.id" },
+          copy: { serviceId: "service.id", placeId: "location.id" },
           local: { weekday: "weekday", minute: "minute", zone: "timezone" },
           // Its times and service change only by a move, and a moved one keeps the late point of
           // the one it replaced (ADR 0764): a used session never comes back by a change of time.
@@ -1728,6 +1792,7 @@ export default defineExtension({
           "person",
           "service",
           "staffMember",
+          "location",
           "room",
           "startsAt",
           "endsAt",
@@ -1780,6 +1845,7 @@ export default defineExtension({
         "service",
         "person",
         "staffMember",
+        "location",
         "room",
         "startsAt",
         "endsAt",
@@ -1788,6 +1854,7 @@ export default defineExtension({
         "state",
         "holder",
         "serviceId",
+        "placeId",
         "weekday",
         "minute",
         "paidOtherwise",
@@ -2062,6 +2129,7 @@ export default defineExtension({
       min: 0,
       max: 56,
       personApproves: true,
+      byLocation: true,
     },
     closesMinutes: {
       type: "number",
@@ -2072,6 +2140,7 @@ export default defineExtension({
       min: 0,
       max: 10_080,
       personApproves: true,
+      byLocation: true,
     },
     lateMinutes: {
       type: "number",
@@ -2081,6 +2150,7 @@ export default defineExtension({
       min: 0,
       max: 10_080,
       personApproves: true,
+      byLocation: true,
     },
     promotionMinutes: {
       type: "number",
@@ -2092,6 +2162,7 @@ export default defineExtension({
       min: 0,
       max: 10_080,
       personApproves: true,
+      byLocation: true,
     },
     dropInPrice: {
       type: "number",
@@ -2102,6 +2173,7 @@ export default defineExtension({
       min: 0,
       max: 100_000,
       personApproves: true,
+      byLocation: true,
     },
     dropInHoldPercent: {
       type: "number",
@@ -2124,6 +2196,7 @@ export default defineExtension({
       min: 0,
       max: 2_880,
       personApproves: true,
+      byLocation: true,
     },
     // Appointments' booking rules (stage 49), which a service's own values override.
     appointmentOpensDays: {
@@ -2134,6 +2207,7 @@ export default defineExtension({
       min: 0,
       max: 365,
       personApproves: true,
+      byLocation: true,
     },
     appointmentClosesMinutes: {
       type: "number",
@@ -2143,6 +2217,7 @@ export default defineExtension({
       min: 0,
       max: 10_080,
       personApproves: true,
+      byLocation: true,
     },
     appointmentLateMinutes: {
       type: "number",
@@ -2154,6 +2229,7 @@ export default defineExtension({
       min: 0,
       max: 10_080,
       personApproves: true,
+      byLocation: true,
     },
     bookingsUrl: {
       type: "text",

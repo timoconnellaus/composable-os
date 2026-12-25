@@ -45,7 +45,7 @@ interface ActiveManifest {
   };
 }
 
-async function activeManifests(ctx: {
+export async function activeManifests(ctx: {
   db: import("kysely").Kysely<import("@composable-os/db").CoreDatabase>;
 }): Promise<ActiveManifest[]> {
   const rows = await ctx.db
@@ -503,6 +503,22 @@ export const extensionSettingsList = defineOperation({
   },
 });
 
+/** Whether a setting takes a value: the usual one, or a location's own (ADR 2280). */
+export function settingAccepts(setting: SettingManifest, value: unknown): boolean {
+  return (
+    (setting.type === "text" && typeof value === "string") ||
+    (setting.type === "boolean" && typeof value === "boolean") ||
+    (setting.type === "number" &&
+      typeof value === "number" &&
+      Number.isFinite(value) &&
+      (setting.min === undefined || value >= setting.min) &&
+      (setting.max === undefined || value <= setting.max)) ||
+    (setting.type === "select" &&
+      typeof value === "string" &&
+      (setting.options ?? []).some((o) => o.value === value))
+  );
+}
+
 export const extensionSettingsUpdate = defineOperation({
   name: "extensionSettings.update",
   description:
@@ -537,18 +553,7 @@ export const extensionSettingsUpdate = defineOperation({
         delete next[name];
         continue;
       }
-      const ok =
-        (setting.type === "text" && typeof value === "string") ||
-        (setting.type === "boolean" && typeof value === "boolean") ||
-        (setting.type === "number" &&
-          typeof value === "number" &&
-          Number.isFinite(value) &&
-          (setting.min === undefined || value >= setting.min) &&
-          (setting.max === undefined || value <= setting.max)) ||
-        (setting.type === "select" &&
-          typeof value === "string" &&
-          (setting.options ?? []).some((o) => o.value === value));
-      if (!ok) {
+      if (!settingAccepts(setting, value)) {
         throw new ValidationError(`Invalid value for ${setting.label}`, { field: name });
       }
       next[name] = value;

@@ -16,6 +16,7 @@ export * from "./automation-check.ts";
 export * from "./billable.ts";
 export * from "./business-day.ts";
 export * from "./by-hand.ts";
+export * from "./by-location.ts";
 export * from "./calendar-entry.ts";
 export * from "./capacity.ts";
 export * from "./checklists.ts";

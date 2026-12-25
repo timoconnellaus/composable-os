@@ -372,7 +372,7 @@ export async function requestPlanChange(
     row.currency,
     ctx.now,
     callerOf(ctx),
-    { plans: "change" },
+    { plans: "change", holder: row.holder_person_id },
   );
   if (!plan?.recurring) throw new ValidationError("This is not a plan", { rule: "not_for_sale" });
   if (plan.unitPrice <= 0 && !plan.price) {

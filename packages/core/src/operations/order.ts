@@ -52,6 +52,7 @@ import { ORDER_STATES } from "../fields/order.ts";
 import type { ObjectDefinition, StockDefinition } from "../fields/types.ts";
 import { filterSchema } from "../filter.ts";
 import { LIST_MAX_LIMIT, sortSchema } from "../list.ts";
+import { joiningHome } from "../locations/home-move.ts";
 import { defineOperation, type HandlerContext } from "../operation.ts";
 import { openCheckout } from "../orders/checkout.ts";
 import { changeOrderCode } from "../orders/codes.ts";
@@ -487,6 +488,15 @@ export const orderStartInput = z.object({
   agreements: guestAcceptancesSchema.optional(),
   anyway: anywaySchema.optional(),
   code: codeSchema.optional(),
+  location: z
+    .string()
+    .min(1)
+    .max(64)
+    .optional()
+    .describe(
+      "The home location of a buyer who has none yet: whose prices they pay. Kept as theirs. " +
+        "Refused (rule home_location) when it is not the home location they have",
+    ),
   delivery: deliveryRequestSchema
     .optional()
     .describe(
@@ -568,8 +578,12 @@ export const orderStart = defineOperation({
       email = buyer.email;
       if (caller.kind === "public") token = newOrderToken();
     }
+    const location = personId
+      ? await joiningHome(ctx, personId, input.location)
+      : (input.location ?? null);
     const started = await createOrder(ctx, {
       lines: input.lines,
+      location,
       personId,
       email,
       placedAs: placedAs(caller),
@@ -632,6 +646,12 @@ export const orderQuote = defineOperation({
         "The delivery option chosen, and to post, the address (its country decides whether " +
           "the option posts there). Left out, the quote says one is needed when there are goods.",
       ),
+    location: z
+      .string()
+      .min(1)
+      .max(64)
+      .optional()
+      .describe("The home location to price it at; left out, the caller's own, else the main one"),
     code: codeSchema.optional(),
   }),
   output: z.object({
@@ -707,6 +727,7 @@ export const orderQuote = defineOperation({
       callerOf(ctx),
       "quote",
       {
+        location: input.location,
         code: input.code,
         guesses: ctx.guesses,
         dealBuyer:

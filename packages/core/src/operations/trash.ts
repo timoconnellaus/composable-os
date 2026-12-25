@@ -12,6 +12,7 @@ import { eraseJourneyStatements } from "../journeys/entries.ts";
 import { queueEraseMeasures } from "../journeys/measures.ts";
 import { queueEraseSignals } from "../journeys/signals.ts";
 import { decodeCursor, encodeCursor } from "../list.ts";
+import { queueEraseHome } from "../locations/home.ts";
 import { defineOperation } from "../operation.ts";
 import { queuePurgeOutside } from "../outside/erase.ts";
 import { queueErasePersonStops } from "../person-stops/people.ts";
@@ -290,6 +291,10 @@ export const trashPurge = defineOperation({
     );
     // And what was set about their bookings (stage 146, ADR 2060).
     queueErasePersonStops(
+      ctx,
+      purged.filter((r) => r.object === "person").map((r) => r.id),
+    );
+    queueEraseHome(
       ctx,
       purged.filter((r) => r.object === "person").map((r) => r.id),
     );
