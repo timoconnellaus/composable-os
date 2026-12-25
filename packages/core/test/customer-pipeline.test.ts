@@ -152,6 +152,9 @@ describe("default closed (criterion 1)", () => {
       // Stage 31a step 6 (ADR 0540): their own family, the children staff linked to them.
       "me.family",
       "me.get",
+      // Getting in (stage 169, ADRs 2291 and 2292): may they come in now, and the door code.
+      "me.getIn",
+      "me.getIn.code",
       // On hold (stage 146, ADR 2060): may they, or a live dependant, book now, from core tables.
       "me.may",
       // Stage 30 step 3 (ADR 0673): checking one of their own numbers by a code sent to it.
@@ -711,6 +714,8 @@ describe("the closed handler context (ADR 0413)", () => {
       "subscription.portal",
       "subscription.resume",
       "subscription.start",
+      // The check-in tablet (stage 169, ADR 2293): who a code is, their visit and their booking.
+      "visit.arrive",
       // Stage 31a step 5 (ADR 0520): counts the class's waiters after the seam shows the booking.
       "waitlist.position",
     ]);

@@ -2006,6 +2006,7 @@
         "me.documents.list",
         "me.family",
         "me.get",
+        "me.getIn",
         "me.may",
         "me.portal",
         "me.sessions.list",
@@ -2202,6 +2203,7 @@
         "me.documents.list",
         "me.family",
         "me.get",
+        "me.getIn",
         "me.may",
         "me.portal",
         "me.sessions.list",
@@ -2367,6 +2369,7 @@
         "me.documents.list",
         "me.family",
         "me.get",
+        "me.getIn",
         "me.may",
         "me.portal",
         "me.sessions.list",
@@ -3402,6 +3405,7 @@
         "me.documents.list",
         "me.family",
         "me.get",
+        "me.getIn",
         "me.may",
         "me.portal",
         "me.sessions.list",
@@ -3549,6 +3553,7 @@
         "me.documents.list",
         "me.family",
         "me.get",
+        "me.getIn",
         "me.may",
         "me.portal",
         "me.sessions.list",
@@ -3739,6 +3744,7 @@
         "me.documents.list",
         "me.family",
         "me.get",
+        "me.getIn",
         "me.may",
         "me.portal",
         "me.sessions.list",
@@ -3786,6 +3792,7 @@
         "me.documents.list",
         "me.family",
         "me.get",
+        "me.getIn",
         "me.may",
         "me.portal",
         "me.sessions.list",
@@ -3900,6 +3907,7 @@
         "me.documents.list",
         "me.family",
         "me.get",
+        "me.getIn",
         "me.may",
         "me.portal",
         "me.sessions.list",
@@ -4095,6 +4103,7 @@
         "me.documents.list",
         "me.family",
         "me.get",
+        "me.getIn",
         "me.may",
         "me.portal",
         "me.sessions.list",
@@ -4377,6 +4386,7 @@
         "me.documents.list",
         "me.family",
         "me.get",
+        "me.getIn",
         "me.may",
         "me.portal",
         "me.sessions.list",
@@ -4716,6 +4726,7 @@
         "me.documents.list",
         "me.family",
         "me.get",
+        "me.getIn",
         "me.may",
         "me.portal",
         "me.sessions.list",
@@ -4773,6 +4784,7 @@
         "me.documents.list",
         "me.family",
         "me.get",
+        "me.getIn",
         "me.may",
         "me.portal",
         "me.sessions.list",
@@ -4899,6 +4911,277 @@
       "invalidates": []
     },
     {
+      "name": "me.getIn",
+      "description": "Whether you, a signed-in customer, may come in right now, and if not the first reason and what to do about it. way says how you get in: code (one door code, from me.getIn.code), tablet (hold your own check-in code up to the tablet) or null (staff let you in: show no button). button says whether to show Get in at all. help is what to know when nobody is on. Never the code. Read-only.",
+      "risk": "read",
+      "audiences": ["customer"],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "location": {
+            "description": "The location (loc_…); left out, the main one",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        }
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "location": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "timezone": {
+                "type": "string"
+              }
+            },
+            "required": ["id", "name", "timezone"],
+            "additionalProperties": false
+          },
+          "way": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": ["code", "tablet"]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "button": {
+            "type": "boolean"
+          },
+          "comeIn": {
+            "type": "boolean"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "string",
+                    "enum": [
+                      "on_hold",
+                      "paused",
+                      "no_plan",
+                      "not_here",
+                      "closed",
+                      "plan_hours",
+                      "bookings_only",
+                      "staffed_only",
+                      "birth_date_needed",
+                      "too_young",
+                      "sign_alone",
+                      "sign",
+                      "owing"
+                    ]
+                  },
+                  "words": {
+                    "type": "string"
+                  },
+                  "step": {
+                    "type": "string",
+                    "enum": ["message", "pay", "sign", "birth_date", "book", "plans", "wait"]
+                  },
+                  "from": {
+                    "type": ["string", "null"]
+                  },
+                  "documentIds": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "For sign: what to sign, by document"
+                  }
+                },
+                "required": ["code", "words", "step", "from", "documentIds"],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "at": {
+            "type": "string"
+          },
+          "open": {
+            "description": "Null: the business has not said",
+            "type": ["boolean", "null"]
+          },
+          "nobodyOn": {
+            "type": "boolean"
+          },
+          "staffFrom": {
+            "description": "When staff are next here, when nobody is on",
+            "type": ["string", "null"]
+          },
+          "help": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "emergency": {
+                    "description": "Who to call when someone is hurt: 000 in Australia",
+                    "type": ["string", "null"]
+                  },
+                  "phone": {
+                    "type": ["string", "null"]
+                  },
+                  "defibrillator": {
+                    "type": ["string", "null"]
+                  },
+                  "firstAid": {
+                    "type": ["string", "null"]
+                  },
+                  "address": {
+                    "type": ["string", "null"]
+                  }
+                },
+                "required": ["emergency", "phone", "defibrillator", "firstAid", "address"],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null while staff are here"
+          }
+        },
+        "required": [
+          "location",
+          "way",
+          "button",
+          "comeIn",
+          "reason",
+          "at",
+          "open",
+          "nobodyOn",
+          "staffFrom",
+          "help"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
+      "name": "me.getIn.code",
+      "description": "The door code, as a signed-in customer who may come in right now; otherwise the first reason why not. Judged afresh on every call: show the code only for showFor seconds, ask again, and hide it if the answer changes. Each showing is recorded, and counts as coming in. first is true the first time, to say what sharing it leads to.",
+      "risk": "write",
+      "audiences": ["customer"],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "location": {
+            "description": "The location (loc_…); left out, the main one",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        }
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": ["string", "null"]
+          },
+          "showFor": {
+            "description": "Seconds",
+            "type": ["number", "null"]
+          },
+          "first": {
+            "type": "boolean"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "string",
+                    "enum": [
+                      "on_hold",
+                      "paused",
+                      "no_plan",
+                      "not_here",
+                      "closed",
+                      "plan_hours",
+                      "bookings_only",
+                      "staffed_only",
+                      "birth_date_needed",
+                      "too_young",
+                      "sign_alone",
+                      "sign",
+                      "owing"
+                    ]
+                  },
+                  "words": {
+                    "type": "string"
+                  },
+                  "step": {
+                    "type": "string",
+                    "enum": ["message", "pay", "sign", "birth_date", "book", "plans", "wait"]
+                  },
+                  "from": {
+                    "type": ["string", "null"]
+                  },
+                  "documentIds": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "For sign: what to sign, by document"
+                  }
+                },
+                "required": ["code", "words", "step", "from", "documentIds"],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": ["code", "showFor", "first", "reason"],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "me.agreements.asked",
+        "me.agreements.due",
+        "me.agreements.get",
+        "me.agreements.list",
+        "me.agreements.pdf",
+        "me.attention",
+        "me.birthDate.get",
+        "me.birthday.get",
+        "me.calendar",
+        "me.calendarFeed.status",
+        "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
+        "me.family",
+        "me.get",
+        "me.getIn",
+        "me.may",
+        "me.portal",
+        "me.sessions.list",
+        "my.get",
+        "my.list"
+      ]
+    },
+    {
       "name": "me.may",
       "description": "Whether you may book and come in right now, as a signed-in customer, or a child linked to you may (forPersonId): when your bookings are on hold, until when, why and what to do. Your account, what you owe and your messages stay open either way. Read-only.",
       "risk": "read",
@@ -5022,6 +5305,7 @@
         "me.documents.list",
         "me.family",
         "me.get",
+        "me.getIn",
         "me.may",
         "me.portal",
         "me.sessions.list",
@@ -5085,6 +5369,7 @@
         "me.documents.list",
         "me.family",
         "me.get",
+        "me.getIn",
         "me.may",
         "me.portal",
         "me.sessions.list",
@@ -5129,6 +5414,7 @@
         "me.documents.list",
         "me.family",
         "me.get",
+        "me.getIn",
         "me.may",
         "me.portal",
         "me.sessions.list",
@@ -5181,6 +5467,7 @@
         "me.documents.list",
         "me.family",
         "me.get",
+        "me.getIn",
         "me.may",
         "me.portal",
         "me.sessions.list",
@@ -5385,6 +5672,7 @@
         "me.documents.list",
         "me.family",
         "me.get",
+        "me.getIn",
         "me.may",
         "me.portal",
         "me.sessions.list",
@@ -5428,6 +5716,7 @@
         "me.documents.list",
         "me.family",
         "me.get",
+        "me.getIn",
         "me.may",
         "me.portal",
         "me.sessions.list",
@@ -5533,6 +5822,7 @@
         "me.documents.list",
         "me.family",
         "me.get",
+        "me.getIn",
         "me.may",
         "me.portal",
         "me.sessions.list",
@@ -11688,6 +11978,7 @@
         "me.documents.list",
         "me.family",
         "me.get",
+        "me.getIn",
         "me.may",
         "me.portal",
         "me.sessions.list",
@@ -11925,6 +12216,7 @@
         "me.documents.list",
         "me.family",
         "me.get",
+        "me.getIn",
         "me.may",
         "me.portal",
         "me.sessions.list",
@@ -12130,6 +12422,7 @@
         "me.documents.list",
         "me.family",
         "me.get",
+        "me.getIn",
         "me.may",
         "me.portal",
         "me.sessions.list",
@@ -12569,6 +12862,7 @@
         "me.documents.list",
         "me.family",
         "me.get",
+        "me.getIn",
         "me.may",
         "me.portal",
         "me.sessions.list",
@@ -13114,6 +13408,7 @@
         "me.documents.list",
         "me.family",
         "me.get",
+        "me.getIn",
         "me.may",
         "me.portal",
         "me.sessions.list",
@@ -14004,6 +14299,7 @@
         "me.documents.list",
         "me.family",
         "me.get",
+        "me.getIn",
         "me.may",
         "me.portal",
         "me.sessions.list",
@@ -14082,6 +14378,7 @@
         "me.documents.list",
         "me.family",
         "me.get",
+        "me.getIn",
         "me.may",
         "me.portal",
         "me.sessions.list",
@@ -14278,6 +14575,7 @@
         "me.documents.list",
         "me.family",
         "me.get",
+        "me.getIn",
         "me.may",
         "me.portal",
         "me.sessions.list",
@@ -14546,6 +14844,7 @@
         "me.documents.list",
         "me.family",
         "me.get",
+        "me.getIn",
         "me.may",
         "me.portal",
         "me.sessions.list",
@@ -14630,6 +14929,7 @@
         "me.documents.list",
         "me.family",
         "me.get",
+        "me.getIn",
         "me.may",
         "me.portal",
         "me.sessions.list",
@@ -14768,6 +15068,7 @@
         "me.documents.list",
         "me.family",
         "me.get",
+        "me.getIn",
         "me.may",
         "me.portal",
         "me.sessions.list",
@@ -15664,6 +15965,7 @@
         "me.documents.list",
         "me.family",
         "me.get",
+        "me.getIn",
         "me.may",
         "me.portal",
         "me.sessions.list",
@@ -15761,6 +16063,7 @@
         "me.documents.list",
         "me.family",
         "me.get",
+        "me.getIn",
         "me.may",
         "me.portal",
         "me.sessions.list",
@@ -15859,6 +16162,7 @@
         "me.documents.list",
         "me.family",
         "me.get",
+        "me.getIn",
         "me.may",
         "me.portal",
         "me.sessions.list",
@@ -16192,6 +16496,7 @@
         "me.documents.list",
         "me.family",
         "me.get",
+        "me.getIn",
         "me.may",
         "me.portal",
         "me.sessions.list",
@@ -16285,6 +16590,7 @@
         "me.documents.list",
         "me.family",
         "me.get",
+        "me.getIn",
         "me.may",
         "me.portal",
         "me.sessions.list",
@@ -16466,6 +16772,7 @@
         "me.documents.list",
         "me.family",
         "me.get",
+        "me.getIn",
         "me.may",
         "me.portal",
         "me.sessions.list",
@@ -16746,6 +17053,7 @@
         "me.documents.list",
         "me.family",
         "me.get",
+        "me.getIn",
         "me.may",
         "me.portal",
         "me.sessions.list",
@@ -17446,6 +17754,7 @@
         "me.documents.list",
         "me.family",
         "me.get",
+        "me.getIn",
         "me.may",
         "me.portal",
         "me.sessions.list",
@@ -18185,6 +18494,7 @@
         "me.documents.list",
         "me.family",
         "me.get",
+        "me.getIn",
         "me.may",
         "me.portal",
         "me.sessions.list",
