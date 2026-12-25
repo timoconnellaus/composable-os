@@ -15,6 +15,7 @@
   "dependencies": {
     "@composable-os/client": "workspace:*",
     "@composable-os/pack-bookings": "workspace:*",
+    "@composable-os/pack-community": "workspace:*",
     "@composable-os/pack-content": "workspace:*",
     "@composable-os/pack-courses": "workspace:*",
     "@composable-os/pack-dailychecks": "workspace:*",

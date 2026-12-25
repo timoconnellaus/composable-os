@@ -31,7 +31,7 @@ import {
   warningsOf,
 } from "../staffing/index.ts";
 import { stockCounterInsert } from "../stock/index.ts";
-import { applyDefaults, settingDefaults, titleOf } from "./record-defaults.ts";
+import { applyDefaults, declaredDefaults, settingDefaults, titleOf } from "./record-defaults.ts";
 import type { ReferenceCache } from "./record-references.ts";
 import { loadRecord } from "./record-shape.ts";
 import {
@@ -119,7 +119,7 @@ export async function createRecord(
         foldUniqueValues(object, foldPlaceValues(object, withDefaults, {})),
       ),
       "create",
-      options,
+      { ...options, defaulted: declaredDefaults(object, handed) },
     ),
   );
   // At most so many shifts follow one record's times (ADR 0751), counted when one is made.

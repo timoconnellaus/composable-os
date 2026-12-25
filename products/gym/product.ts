@@ -20,6 +20,7 @@ const OWNER = [
   "programs",
   "members",
   "inbox",
+  "community",
   "events",
   "shop",
   "courses",
@@ -53,6 +54,8 @@ export const gym = defineProduct({
   // 83 step 5) is its screens on the wall.
   packs: [
     "bookings",
+    // Members' posts, likes and comments (stage 149). Off until the gym switches it on.
+    "community",
     "content",
     "courses",
     "dailychecks",
@@ -153,6 +156,18 @@ export const gym = defineProduct({
         ],
       },
       { key: "inbox", label: "Inbox", icon: "inbox", holds: [{ core: "inbox" }] },
+      // What members and the gym post (stage 149): what was reported first, for whoever looks.
+      {
+        key: "community",
+        label: "Community",
+        icon: "message-circle",
+        holds: [
+          { screen: "community/check" },
+          { list: "community.post", label: "Posts" },
+          { list: "community.group", label: "Groups" },
+          { screen: "community/settings", label: "Settings" },
+        ],
+      },
       {
         key: "events",
         label: "Events",
@@ -284,7 +299,7 @@ export const gym = defineProduct({
         key: "members",
         label: "Members",
         icon: "users",
-        places: ["members", "inbox"],
+        places: ["members", "inbox", "community"],
         settingsLabel: "Member settings",
       },
       {
@@ -317,7 +332,10 @@ export const gym = defineProduct({
           "bookings.service",
         ],
       },
-      members: { packs: ["memberships"], lists: ["memberships.plan", "memberships.passtype"] },
+      members: {
+        packs: ["memberships", "community"],
+        lists: ["memberships.plan", "memberships.passtype"],
+      },
       online: { lists: ["courses.plan", "courses.theme", "courses.progress"] },
       events: { packs: ["ticketing"], lists: ["ticketing.tickettype"] },
       shop: { packs: ["shop"], lists: ["shop.delivery"] },

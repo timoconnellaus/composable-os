@@ -1,6 +1,6 @@
 ---
 name: product-gym
-description: What the Gym product is - who it is for, its 14 packs, the gym's words, the owner's slices and places and the coach's menu, the decisions behind them, the known gaps and where its files live. Read before any work that touches the Gym product (products/gym/, its packs, menu, words, setup, demo or scenarios), or a client that runs it.
+description: What the Gym product is - who it is for, its 16 packs, the gym's words, the owner's slices and places and the coach's menu, the decisions behind them, the known gaps and where its files live. Read before any work that touches the Gym product (products/gym/, its packs, menu, words, setup, demo or scenarios), or a client that runs it.
 ---
 
 # The Gym product
@@ -19,13 +19,14 @@ The Gym is one definition, `products/gym/product.ts`, built once; every gym runs
 
 ## Packs
 
-The 14 packs in `product.ts`. Each is **general** (a business of another kind would install it
+The 16 packs in `product.ts`. Each is **general** (a business of another kind would install it
 unchanged) or **domain** (serves one kind of business); see
 [General pack and domain pack](../../CONTEXT.md).
 
 | Pack | Tier | What it gives a gym |
 | --- | --- | --- |
 | `bookings` | general | The timetable of classes from weekly series, rooms, coaches, and members' bookings |
+| `community` | general | What members and the gym post to each other: posts, comments, likes and groups, with what was reported to check (stage 149). Members' posts are off until the gym turns them on |
 | `content` | general | Blog posts and categories for the website |
 | `courses` | general | Video courses sold singly or in bundles, watched lesson by lesson |
 | `dailychecks` | general | Opening, closing and cleaning checklists, ticked off each day |
@@ -114,8 +115,13 @@ the sidebar with its settings link, then the places across the business. The own
   builder is Hevy-like cards: the gym's phases as labels on a strip of weeks, looped
   repeats, block kinds, no weights, saving as you go with Publish. Mockups:
   `.kim/mockups/class-builder-*.html`.
-- **Members**: Members (everyone, pipelines, campaigns, memberships to sort, memberships, passes) and Inbox; Member
-  settings. The Inbox has three tabs: Conversations, **Texts** (everyone the gym has texts with;
+- **Members**: Members (everyone, pipelines, campaigns, memberships to sort, memberships, passes), Inbox and Community; Member
+  settings. **Community** (stage 149, ADR 2090; mock-ups `.kim/mockups/gym/community/`) holds To
+  check (what members reported, for admins and whoever they give `community:check` to; it also
+  shows on Today while something waits), Posts, Groups and Settings. Members' posts ship off, and
+  its settings say to have a lawyer look first: the age people join in from, and who answers for
+  what members post. The member app's feed is the pack's `community-native-feed`; no tab of the
+  member app holds it yet. The Inbox has three tabs: Conversations, **Texts** (everyone the gym has texts with;
   a person opens their whole text history as a chat, with the shared message writer under it) and
   **Saved messages** (the texts the gym keeps to use again). Texts are read and sent by admins
   and members; a coach may read the texts of the people they look after and sends none (the

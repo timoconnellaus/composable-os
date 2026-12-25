@@ -10986,6 +10986,993 @@
       "pack": "bookings"
     },
     {
+      "name": "x.community.askAgain",
+      "description": "Asks the {term:business} to look again at one of the signed-in {term:customer}'s own posts or comments that was removed. Asking twice changes nothing. (Extension tool from Community 0.1.0.)",
+      "risk": "write",
+      "audiences": ["customer"],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": ["post", "comment"]
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": ["kind", "id"],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "asked": {
+            "type": "boolean"
+          }
+        },
+        "required": ["asked"],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "me.agreements.asked",
+        "me.agreements.due",
+        "me.agreements.get",
+        "me.agreements.list",
+        "me.agreements.pdf",
+        "me.attention",
+        "me.birthday.get",
+        "me.calendarFeed.status",
+        "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
+        "me.family",
+        "me.get",
+        "me.portal",
+        "me.sessions.list",
+        "my.get",
+        "my.list",
+        "x.community.blocked",
+        "x.community.comments",
+        "x.community.feed",
+        "x.community.groups"
+      ],
+      "pack": "community"
+    },
+    {
+      "name": "x.community.block",
+      "description": "Blocks whoever wrote a post or a comment, for the signed-in {term:customer}: neither sees the other's posts and comments. Name the post or comment, or the caller's own report of it. The {term:business}'s own posts can't be blocked. The other person is not told. (Extension tool from Community 0.1.0.)",
+      "risk": "write",
+      "audiences": ["customer"],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "of": {
+            "type": "string",
+            "enum": ["post", "comment", "report"]
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": ["of", "id"],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "blocked": {
+            "type": "boolean"
+          }
+        },
+        "required": ["blocked"],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "me.agreements.asked",
+        "me.agreements.due",
+        "me.agreements.get",
+        "me.agreements.list",
+        "me.agreements.pdf",
+        "me.attention",
+        "me.birthday.get",
+        "me.calendarFeed.status",
+        "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
+        "me.family",
+        "me.get",
+        "me.portal",
+        "me.sessions.list",
+        "my.get",
+        "my.list",
+        "x.community.blocked",
+        "x.community.comments",
+        "x.community.feed",
+        "x.community.groups"
+      ],
+      "pack": "community"
+    },
+    {
+      "name": "x.community.blocked",
+      "description": "For the signed-in {term:customer}: the people they blocked, each by first name and last initial. Read-only. (Extension tool from Community 0.1.0.)",
+      "risk": "read",
+      "audiences": ["customer"],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "people": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "blockId": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "required": ["blockId", "name"],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": ["people"],
+        "additionalProperties": false
+      },
+      "invalidates": [],
+      "pack": "community"
+    },
+    {
+      "name": "x.community.comment",
+      "description": "Comments on a post as the signed-in {term:customer}. It shows at once, under their first name and last initial, to whoever reads the post. Refused as a post is. Only write what the person asked to say. (Extension tool from Community 0.1.0.)",
+      "risk": "write",
+      "audiences": ["customer"],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "postId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "words": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          }
+        },
+        "required": ["postId", "words"],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": ["id"],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "me.agreements.asked",
+        "me.agreements.due",
+        "me.agreements.get",
+        "me.agreements.list",
+        "me.agreements.pdf",
+        "me.attention",
+        "me.birthday.get",
+        "me.calendarFeed.status",
+        "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
+        "me.family",
+        "me.get",
+        "me.portal",
+        "me.sessions.list",
+        "my.get",
+        "my.list",
+        "x.community.blocked",
+        "x.community.comments",
+        "x.community.feed",
+        "x.community.groups"
+      ],
+      "pack": "community"
+    },
+    {
+      "name": "x.community.comments",
+      "description": "For the signed-in {term:customer}: the comments on one post they may read, oldest first, each with its author's first name and last initial. Read-only. (Extension tool from Community 0.1.0.)",
+      "risk": "read",
+      "audiences": ["customer"],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "postId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "cursor": {
+            "type": "string",
+            "maxLength": 1000
+          }
+        },
+        "required": ["postId"],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "comments": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "words": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "at": {
+                  "type": ["string", "null"]
+                },
+                "yours": {
+                  "type": "boolean"
+                }
+              },
+              "required": ["id", "words", "name", "at", "yours"],
+              "additionalProperties": false
+            }
+          },
+          "nextCursor": {
+            "type": ["string", "null"]
+          }
+        },
+        "required": ["comments", "nextCursor"],
+        "additionalProperties": false
+      },
+      "invalidates": [],
+      "pack": "community"
+    },
+    {
+      "name": "x.community.feed",
+      "description": "For the signed-in {term:customer}: the community's posts they may read, newest first, with how many liked and commented on each. `only` narrows it to the {term:business}'s news or to one group. A post says its author's first name and last initial and nothing else about them. Also says whether this person may post now, and which of their own posts were removed. Empty for someone who does not take part. Read-only. (Extension tool from Community 0.1.0.)",
+      "risk": "read",
+      "audiences": ["customer"],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "only": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "news": {
+                    "type": "boolean",
+                    "const": true
+                  }
+                },
+                "required": ["news"],
+                "additionalProperties": {}
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "group": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  }
+                },
+                "required": ["group"],
+                "additionalProperties": {}
+              }
+            ]
+          },
+          "cursor": {
+            "type": "string",
+            "maxLength": 1000
+          },
+          "limit": {
+            "default": 20,
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50
+          }
+        },
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "you": {
+            "type": "object",
+            "properties": {
+              "on": {
+                "type": "boolean",
+                "description": "Members' posts are switched on"
+              },
+              "refusal": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": ["age", "no_plan"]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Why this person takes no part, or null"
+              },
+              "pausedUntil": {
+                "type": ["string", "null"]
+              },
+              "toEveryone": {
+                "type": "boolean",
+                "description": "A post may be for everyone"
+              },
+              "replies": {
+                "type": "boolean",
+                "description": "Liking and commenting are on"
+              },
+              "houseRules": {
+                "description": "Shown before a first post; null once read",
+                "type": ["string", "null"]
+              },
+              "contact": {
+                "description": "How to reach the {term:business}",
+                "type": ["string", "null"]
+              }
+            },
+            "required": [
+              "on",
+              "refusal",
+              "pausedUntil",
+              "toEveryone",
+              "replies",
+              "houseRules",
+              "contact"
+            ],
+            "additionalProperties": false
+          },
+          "posts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "words": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string",
+                  "description": "Who posted it: \"Tom F\", or the business"
+                },
+                "business": {
+                  "type": "boolean",
+                  "description": "Posted by the business"
+                },
+                "group": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        }
+                      },
+                      "required": ["id", "name"],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "at": {
+                  "type": ["string", "null"]
+                },
+                "yours": {
+                  "type": "boolean"
+                },
+                "likes": {
+                  "type": "object",
+                  "properties": {
+                    "count": {
+                      "type": "number"
+                    },
+                    "mine": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": ["count", "mine"],
+                  "additionalProperties": false
+                },
+                "comments": {
+                  "type": "object",
+                  "properties": {
+                    "count": {
+                      "type": "number"
+                    },
+                    "mine": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": ["count", "mine"],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "id",
+                "words",
+                "name",
+                "business",
+                "group",
+                "at",
+                "yours",
+                "likes",
+                "comments"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "removed": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": ["post", "comment"]
+                },
+                "id": {
+                  "type": "string"
+                },
+                "words": {
+                  "type": "string"
+                },
+                "asked": {
+                  "type": "string",
+                  "enum": ["no", "waiting", "answered"],
+                  "description": "Whether they asked for another look, and whether it stayed removed"
+                }
+              },
+              "required": ["kind", "id", "words", "asked"],
+              "additionalProperties": false
+            }
+          },
+          "nextCursor": {
+            "type": ["string", "null"]
+          }
+        },
+        "required": ["you", "posts", "removed", "nextCursor"],
+        "additionalProperties": false
+      },
+      "invalidates": [],
+      "pack": "community"
+    },
+    {
+      "name": "x.community.groups",
+      "description": "For the signed-in {term:customer}: the groups they are in and the ones they could join, with who runs each. Never who else is in one. Read-only. (Extension tool from Community 0.1.0.)",
+      "risk": "read",
+      "audiences": ["customer"],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "groups": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "lead": {
+                  "description": "Who runs it",
+                  "type": ["string", "null"]
+                },
+                "people": {
+                  "type": "string",
+                  "enum": ["everyone", "rule", "join"]
+                },
+                "youPost": {
+                  "type": "boolean",
+                  "description": "You are in it, and members post in it"
+                },
+                "youAreIn": {
+                  "type": "boolean"
+                },
+                "memberId": {
+                  "description": "Your own place in it, to leave by",
+                  "type": ["string", "null"]
+                }
+              },
+              "required": ["id", "name", "lead", "people", "youPost", "youAreIn", "memberId"],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": ["groups"],
+        "additionalProperties": false
+      },
+      "invalidates": [],
+      "pack": "community"
+    },
+    {
+      "name": "x.community.join",
+      "description": "Puts the signed-in {term:customer} in a group anyone may join. Refused for a group people are added to. (Extension tool from Community 0.1.0.)",
+      "risk": "write",
+      "audiences": ["customer"],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "groupId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": ["groupId"],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "joined": {
+            "type": "boolean"
+          }
+        },
+        "required": ["joined"],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "me.agreements.asked",
+        "me.agreements.due",
+        "me.agreements.get",
+        "me.agreements.list",
+        "me.agreements.pdf",
+        "me.attention",
+        "me.birthday.get",
+        "me.calendarFeed.status",
+        "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
+        "me.family",
+        "me.get",
+        "me.portal",
+        "me.sessions.list",
+        "my.get",
+        "my.list",
+        "x.community.blocked",
+        "x.community.comments",
+        "x.community.feed",
+        "x.community.groups"
+      ],
+      "pack": "community"
+    },
+    {
+      "name": "x.community.leave",
+      "description": "Takes the signed-in {term:customer} out of a group: they stop seeing its posts. What they wrote there stays unless they delete it. (Extension tool from Community 0.1.0.)",
+      "risk": "write",
+      "audiences": ["customer"],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "groupId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": ["groupId"],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "left": {
+            "type": "boolean"
+          }
+        },
+        "required": ["left"],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "me.agreements.asked",
+        "me.agreements.due",
+        "me.agreements.get",
+        "me.agreements.list",
+        "me.agreements.pdf",
+        "me.attention",
+        "me.birthday.get",
+        "me.calendarFeed.status",
+        "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
+        "me.family",
+        "me.get",
+        "me.portal",
+        "me.sessions.list",
+        "my.get",
+        "my.list",
+        "x.community.blocked",
+        "x.community.comments",
+        "x.community.feed",
+        "x.community.groups"
+      ],
+      "pack": "community"
+    },
+    {
+      "name": "x.community.like",
+      "description": "Likes a post as the signed-in {term:customer}, or takes their like back (`on: false`). A person likes a post once however often this is called. (Extension tool from Community 0.1.0.)",
+      "risk": "write",
+      "audiences": ["customer"],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "postId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "on": {
+            "default": true,
+            "type": "boolean"
+          }
+        },
+        "required": ["postId"],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "on": {
+            "type": "boolean"
+          }
+        },
+        "required": ["on"],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "me.agreements.asked",
+        "me.agreements.due",
+        "me.agreements.get",
+        "me.agreements.list",
+        "me.agreements.pdf",
+        "me.attention",
+        "me.birthday.get",
+        "me.calendarFeed.status",
+        "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
+        "me.family",
+        "me.get",
+        "me.portal",
+        "me.sessions.list",
+        "my.get",
+        "my.list",
+        "x.community.blocked",
+        "x.community.comments",
+        "x.community.feed",
+        "x.community.groups"
+      ],
+      "pack": "community"
+    },
+    {
+      "name": "x.community.report",
+      "description": "Reports a post or a comment to the {term:business} for the signed-in {term:customer}. It is hidden for them at once, and for everyone after the number of reports the {term:business} set. Whoever wrote it is never told who reported it. (Extension tool from Community 0.1.0.)",
+      "risk": "write",
+      "audiences": ["customer"],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": ["post", "comment"]
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "reason": {
+            "type": "string",
+            "enum": ["unkind", "no_consent", "spam", "unsafe", "other", "in_photo"]
+          }
+        },
+        "required": ["kind", "id", "reason"],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "reportId": {
+            "type": "string"
+          }
+        },
+        "required": ["reportId"],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "me.agreements.asked",
+        "me.agreements.due",
+        "me.agreements.get",
+        "me.agreements.list",
+        "me.agreements.pdf",
+        "me.attention",
+        "me.birthday.get",
+        "me.calendarFeed.status",
+        "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
+        "me.family",
+        "me.get",
+        "me.portal",
+        "me.sessions.list",
+        "my.get",
+        "my.list",
+        "x.community.blocked",
+        "x.community.comments",
+        "x.community.feed",
+        "x.community.groups"
+      ],
+      "pack": "community"
+    },
+    {
+      "name": "x.community.rulesRead",
+      "description": "Records that the signed-in {term:customer} was shown the house rules and agreed to keep to them, before their first post. A person's own act: never call it for them. (Extension tool from Community 0.1.0.)",
+      "risk": "write",
+      "audiences": ["customer"],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "read": {
+            "type": "boolean"
+          }
+        },
+        "required": ["read"],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "me.agreements.asked",
+        "me.agreements.due",
+        "me.agreements.get",
+        "me.agreements.list",
+        "me.agreements.pdf",
+        "me.attention",
+        "me.birthday.get",
+        "me.calendarFeed.status",
+        "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
+        "me.family",
+        "me.get",
+        "me.portal",
+        "me.sessions.list",
+        "my.get",
+        "my.list",
+        "x.community.blocked",
+        "x.community.comments",
+        "x.community.feed",
+        "x.community.groups"
+      ],
+      "pack": "community"
+    },
+    {
+      "name": "x.community.takeBack",
+      "description": "Deletes one of the signed-in {term:customer}'s own posts or comments. Another person's is not found. (Extension tool from Community 0.1.0.)",
+      "risk": "write",
+      "audiences": ["customer"],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": ["post", "comment"]
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": ["kind", "id"],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "deleted": {
+            "type": "boolean"
+          }
+        },
+        "required": ["deleted"],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "me.agreements.asked",
+        "me.agreements.due",
+        "me.agreements.get",
+        "me.agreements.list",
+        "me.agreements.pdf",
+        "me.attention",
+        "me.birthday.get",
+        "me.calendarFeed.status",
+        "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
+        "me.family",
+        "me.get",
+        "me.portal",
+        "me.sessions.list",
+        "my.get",
+        "my.list",
+        "x.community.blocked",
+        "x.community.comments",
+        "x.community.feed",
+        "x.community.groups"
+      ],
+      "pack": "community"
+    },
+    {
+      "name": "x.community.unblock",
+      "description": "Takes back a block the signed-in {term:customer} made: each sees the other's posts again. (Extension tool from Community 0.1.0.)",
+      "risk": "write",
+      "audiences": ["customer"],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "blockId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": ["blockId"],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "unblocked": {
+            "type": "boolean"
+          }
+        },
+        "required": ["unblocked"],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "me.agreements.asked",
+        "me.agreements.due",
+        "me.agreements.get",
+        "me.agreements.list",
+        "me.agreements.pdf",
+        "me.attention",
+        "me.birthday.get",
+        "me.calendarFeed.status",
+        "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
+        "me.family",
+        "me.get",
+        "me.portal",
+        "me.sessions.list",
+        "my.get",
+        "my.list",
+        "x.community.blocked",
+        "x.community.comments",
+        "x.community.feed",
+        "x.community.groups"
+      ],
+      "pack": "community"
+    },
+    {
+      "name": "x.community.write",
+      "description": "Posts to the community as the signed-in {term:customer}: to everyone, or to one group they are in. It shows at once, under their first name and last initial. Refused for someone who does not take part, is paused, has not read the house rules, or uses a blocked word. Up to 2,000 letters. Only post what the person asked to say. (Extension tool from Community 0.1.0.)",
+      "risk": "write",
+      "audiences": ["customer"],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "words": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          },
+          "group": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "A group they are in. Left out: everyone."
+          }
+        },
+        "required": ["words"],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": ["id"],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "me.agreements.asked",
+        "me.agreements.due",
+        "me.agreements.get",
+        "me.agreements.list",
+        "me.agreements.pdf",
+        "me.attention",
+        "me.birthday.get",
+        "me.calendarFeed.status",
+        "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
+        "me.family",
+        "me.get",
+        "me.portal",
+        "me.sessions.list",
+        "my.get",
+        "my.list",
+        "x.community.blocked",
+        "x.community.comments",
+        "x.community.feed",
+        "x.community.groups"
+      ],
+      "pack": "community"
+    },
+    {
       "name": "x.content.categories",
       "description": "Every category of posts, by name: its id, name and address (slug), for a site's menu or a post's label. Read-only. (Extension tool from Content 0.2.0.)",
       "risk": "read",
