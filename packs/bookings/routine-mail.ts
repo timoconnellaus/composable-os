@@ -189,6 +189,8 @@ export const bookingsRoutineMail = {
           noUsesLeft: "there are no classes left on the membership or pass for that week",
           notLive: "no membership or pass covers the class's date (ended, or paused)",
           notCovered: "the membership or pass does not cover this class",
+          onHold: "bookings are on hold for now",
+          limited: "the desk needs to talk about this class before it is booked",
           other: "nothing held could pay for it",
         },
       },
@@ -198,7 +200,7 @@ export const bookingsRoutineMail = {
         subject: "A place came free: {class}",
         text: [
           "A place came free on {class} on {when}, but we could not move you in: {why}.",
-          "You are still on the waiting list, and will be moved in when the next place comes free if it can be paid for then.",
+          "You are still on the waiting list for the next place that comes free.",
           "",
           SIGN_IN,
         ].join("\n"),
@@ -209,7 +211,7 @@ export const bookingsRoutineMail = {
           subject: "A place came free: {class} ({member})",
           text: [
             "A place came free on {class} on {when}, but we could not move {member} in: {why}.",
-            "{member} is still on the waiting list, and will be moved in when the next place comes free if it can be paid for then.",
+            "{member} is still on the waiting list for the next place that comes free.",
             "",
             SIGN_IN,
           ].join("\n"),

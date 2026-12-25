@@ -23,6 +23,7 @@ import type { MessageBlanksObjectSpec } from "./message-blanks.ts";
 import type { MineSpec } from "./mine.ts";
 import type { OccupiesSpec } from "./occupies.ts";
 import type { PartiesSpec } from "./parties.ts";
+import type { PersonRulesSpec } from "./person-rules.ts";
 import type { QuotedSpec } from "./quoted.ts";
 import type { RecurringScheduleSpec } from "./recurring.ts";
 import type { RoutineMailModule, RoutineMailSpec } from "./routine-mail.ts";
@@ -422,6 +423,11 @@ export interface ObjectSpec {
    * read (a class's bookings), on which the host may mark a yes on someone's health form.
    */
   healthNotes?: HealthNotesSpec;
+  /**
+   * Records that book a Person (see PersonRulesSpec, ADR 2060): the host asks whether they may
+   * book now (on hold, or limited) before one is made, whoever makes it. Shipped extensions only.
+   */
+  personRules?: PersonRulesSpec;
   /** A fixed state machine (see StatesSpec, ADR 0425). An object has stages or states, not both. */
   states?: StatesSpec;
   /**

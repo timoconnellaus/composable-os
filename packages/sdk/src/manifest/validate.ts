@@ -37,6 +37,7 @@ import { checkRoleMine } from "../mine.ts";
 import { checkObjectOccupies } from "../occupies.ts";
 import { checkObjectParties } from "../parties.ts";
 import { declaredPath, mergeParts, partIssues } from "../parts.ts";
+import { checkObjectPersonRules } from "../person-rules.ts";
 import { checkObjectQuoted } from "../quoted.ts";
 import { checkRecordPage } from "../record-page.ts";
 import { checkObjectRecurring } from "../recurring.ts";
@@ -612,6 +613,7 @@ function validateWhole(
     checkObjectDiscount(m, name, object, contract);
     checkObjectAgreements(m, name, object, contract);
     checkObjectHealthNotes(m, name, object, contract);
+    checkObjectPersonRules(m, name, object, contract);
     checkObjectStates(m, name, object, contract);
     checkObjectClaims(m, name, object, contract);
     checkObjectUnique(m, name, object, contract);

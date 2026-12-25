@@ -8,6 +8,7 @@ import { waitlistMove } from "../capacity/waitlist.ts";
 import { ForbiddenError, ValidationError } from "../errors.ts";
 import type { ObjectDefinition } from "../fields/types.ts";
 import type { HandlerContext } from "../operation.ts";
+import { type BookAnyway, enforceHold, enforceLimit } from "../person-stops/enforce.ts";
 import { watchLow } from "../stock/low.ts";
 import { assertStockMovesKept, stockMovesOnMove } from "../stock/moves.ts";
 import { type StageCache, stagesLifecycle } from "./stages.ts";
@@ -38,6 +39,8 @@ export interface TransitionOptions {
    * invoice voided clears a job's invoicedAt). Only with `by: "host"`.
    */
   withdraws?: readonly string[] | undefined;
+  /** Staff book someone a rule about them would refuse (ADR 2060): why. */
+  anyway?: BookAnyway | undefined;
 }
 
 /**
@@ -150,6 +153,16 @@ export async function applyTransition(
 ): Promise<TransitionOutcome> {
   const run = async <P extends Placement>(lifecycle: Lifecycle<P>) => {
     assertClaimRelationKept(object, before, written);
+    // Nobody is booked who may not book now (stage 146, ADR 2060), whoever makes the booking, the
+    // host included: first a hold, before the record's own windows; what this one person can book
+    // after the agreements.
+    const check = await enforceHold(
+      ctx,
+      object,
+      before,
+      { ...(before ?? {}), ...written },
+      { imported: options.imported, anyway: options.anyway },
+    );
     const outcome = await runTransition(
       lifecycle,
       ctx,
@@ -171,6 +184,17 @@ export async function applyTransition(
       { ...(before ?? {}), ...written, ...outcome.values },
       options.by,
       options.imported === true,
+    );
+    Object.assign(
+      outcome.values,
+      await enforceLimit(
+        ctx,
+        object,
+        before,
+        { ...(before ?? {}), ...written, ...outcome.values },
+        check,
+        options.anyway,
+      ),
     );
     // A capacity claimant's states hold and give back its place (ADR 0501), in this batch.
     // Its waitlist (ADR 0520): a promotion's hold given back before its place is claimed; a

@@ -48,6 +48,7 @@ import {
   type StartRunInput,
   sendAgreementAskMail,
   sendAgreementCopies,
+  sendPersonStopMail,
   sendReadyTexts,
   sendScheduledTexts,
   setDeployedProduct,
@@ -584,6 +585,7 @@ export async function minuteTick(env: Env, at: Date) {
       agreements: null,
       agreementCopies: null,
       agreementAsks: null,
+      personStopMail: null,
       quotes: null,
       customerSignup: null,
       deferredRuns: null,
@@ -707,6 +709,15 @@ export async function minuteTick(env: Env, at: Date) {
       clock: () => at,
     }),
   );
+  // The emails of a hold (stage 146, ADR 2062): when one starts, and when it is over. A hold ends
+  // by the clock whether or not this runs. A quiet minute is one indexed read.
+  const personStopMail = await minuteStep("hold emails", () =>
+    sendPersonStopMail({
+      db: env.DB.query,
+      integrations: integrationRuntime(env),
+      clock: () => at,
+    }),
+  );
   // Quotes (stage 35 step 6, ADR 0736): sent quotes past their valid-until expire. A quiet minute
   // is one indexed read.
   const quotes = await minuteStep("quotes", () =>
@@ -783,6 +794,7 @@ export async function minuteTick(env: Env, at: Date) {
     agreements,
     agreementCopies,
     agreementAsks,
+    personStopMail,
     quotes,
     customerSignup,
 

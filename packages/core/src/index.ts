@@ -386,6 +386,7 @@ export {
   identifyPerson,
 } from "./people-codes/identify.ts";
 export { type PersonCodeKeys, personCodeKeys } from "./people-codes/keys.ts";
+export { sendPersonStopMail } from "./person-stops/mail.ts";
 export {
   type AnyInvocationContext,
   type BatchOutcome,

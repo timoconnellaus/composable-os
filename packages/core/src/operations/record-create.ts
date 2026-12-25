@@ -11,6 +11,7 @@ import { newId } from "../ids.ts";
 import { assertFormQuestions, assertSubmissionByHost } from "../intake/declared.ts";
 import { assertLocationRules } from "../locations/index.ts";
 import { type HandlerContext, personsTool } from "../operation.ts";
+import type { BookAnyway } from "../person-stops/enforce.ts";
 import { assertMayChangeMustRead } from "../records/acknowledge.ts";
 import { assertDocumentRules } from "../records/document-rules.ts";
 import { assertMayChangeGatedStages } from "../records/host-facts.ts";
@@ -79,6 +80,8 @@ export async function createRecord(
     generated?: readonly string[];
     /** The record import writes it (`record.import`): someone moving over (issue #281). */
     imported?: boolean;
+    /** Staff book someone a rule about them would refuse (ADR 2060): why. */
+    anyway?: BookAnyway | undefined;
   } = {},
 ): Promise<string> {
   // Only the door makes a submission (ADR 0720), whoever asks and by whatever path.
@@ -163,6 +166,7 @@ export async function createRecord(
     by,
     cache: options.cache,
     imported: options.imported,
+    anyway: options.anyway,
   });
   // A spender entering a spend state spends a use (ADR 0493): the host's values on it (the
   // holder spent from, what it copies) go in this insert, the use after it.

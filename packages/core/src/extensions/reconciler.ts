@@ -218,6 +218,7 @@ export function planFromState(
       ...(object.discount ? { discount: object.discount } : {}),
       ...(object.agreements ? { agreements: object.agreements } : {}),
       ...(object.healthNotes ? { healthNotes: object.healthNotes } : {}),
+      ...(object.personRules ? { personRules: object.personRules } : {}),
       ...(object.states ? { states: object.states } : {}),
       ...objectSignals(manifest, local),
       ...(object.claims ? { claims: object.claims } : {}),

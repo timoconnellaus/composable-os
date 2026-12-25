@@ -31,6 +31,7 @@ import { defineOperation, type HandlerContext } from "../operation.ts";
 import { looksAfterWhere } from "../pack-role-looks-after.ts";
 import { mineWhere } from "../pack-role-mine.ts";
 import { writesWhere } from "../pack-role-writes.ts";
+import { bookAnywaySchema } from "../person-stops/enforce.ts";
 import { viewColumnOf } from "../records/columns.ts";
 import { restorableUntil, TRASH_RETENTION_DAYS } from "../records/common.ts";
 import { recordUsers } from "../records/document-rules.ts";
@@ -93,13 +94,17 @@ export const recordCreate = defineOperation({
     "field values by name. Formula fields are computed and cannot be set; relation fields take " +
     "record ids (an array when the field holds many). Returns the stored record. Core objects " +
     "(person, organisation, …) use their own create operations.",
-  input: z.object({ object: objectName, values: valuesSchema.default({}) }),
+  input: z.object({
+    object: objectName,
+    values: valuesSchema.default({}),
+    anyway: bookAnywaySchema.optional(),
+  }),
   output: recordWriteSchema,
   permission: "records:write",
   risk: "write",
   async handler(input, ctx) {
     const object = requireExtensionObject(input.object);
-    const id = await createRecord(ctx, object, input.values);
+    const id = await createRecord(ctx, object, input.values, { anyway: input.anyway });
     const warnings = warningsOf(ctx, object.name, id);
     return ctx.afterCommit(() => withWarnings(ctx, object, id, warnings));
   },

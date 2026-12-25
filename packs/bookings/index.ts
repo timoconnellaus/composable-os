@@ -294,6 +294,7 @@ export default defineExtension({
     // agreement.listHealthNotes: the "health note" mark beside a name on a class list (stage 44,
     // decision 18), a yes or no per Person on the class's bookings (the host reads them) and
     // nothing of the form; the host gives it only when a person called the tool themselves.
+    // person.may: the "on hold" mark beside a name on a class list (stage 146), never why.
     // outside.classes: the day's classes in the booking system's loaded timetable, for the classes
     // view on a screen (stage 83 step 5, decision 17): times, names and coaches' first names only.
     operations: [
@@ -309,6 +310,7 @@ export default defineExtension({
       "extensionSettings.list",
       "notification.send",
       "agreement.listHealthNotes",
+      "person.may",
       "staffing.free",
       "staffing.week",
       // A wall screen's classes: the booking system's timetable file (stage 83 step 5).
@@ -951,7 +953,22 @@ export default defineExtension({
           format: "reason",
           readOnly: true,
           description:
-            "The host's reason (no_uses_left, ended, not_live, not_covered…), shown in words.",
+            "The host's reason (no_uses_left, ended, not_live, not_covered, on_hold…), shown in words.",
+        },
+        // On hold, and what one person can book (stage 146, ADR 2060): kept by the host when a person
+        // on the staff books them anyway.
+        anywayReason: {
+          type: "longText",
+          label: "Why they were booked anyway",
+          readOnly: true,
+          description: "What staff said when they booked someone a rule about them would refuse.",
+        },
+        anywayRules: {
+          type: "text",
+          label: "Rules passed",
+          readOnly: true,
+          internal: true,
+          description: "The codes of the rules staff booked them past (person_on_hold…).",
         },
       },
       states: {
@@ -1071,6 +1088,18 @@ export default defineExtension({
         person: "person",
         // The timetable and drop-in blocks show what is due and let a person agree (step 5).
         inlineStep: true,
+      },
+      // Someone on hold, or outside what they can book, is refused by the host before a booking of
+      // theirs is made, waited for or moved in from the waitlist (stage 146, ADR 2060). Hours are
+      // the class's own.
+      personRules: {
+        person: "person",
+        enter: ["pending", "waiting", "booked"],
+        at: "class.startsAt",
+        zone: "class.timezone",
+        what: ["class.classType"],
+        cancel: "cancelled_by_us",
+        anyway: { reason: "anywayReason", rules: "anywayRules" },
       },
       // A place on the class while held, booked, attended or a no-show (ADR 0501).
       // Its waitlist (ADR 0520): a place given back before the class type's "waitlist stops"
@@ -1447,6 +1476,21 @@ export default defineExtension({
           label: "Why it was cancelled or given back",
           readOnly: true,
         },
+        // On hold, and what one person can book (stage 146, ADR 2060): kept by the host when a person
+        // on the staff books them anyway.
+        anywayReason: {
+          type: "longText",
+          label: "Why they were booked anyway",
+          readOnly: true,
+          description: "What staff said when they booked someone a rule about them would refuse.",
+        },
+        anywayRules: {
+          type: "text",
+          label: "Rules passed",
+          readOnly: true,
+          internal: true,
+          description: "The codes of the rules staff booked them past (person_on_hold…).",
+        },
       },
       states: {
         field: "state",
@@ -1616,6 +1660,16 @@ export default defineExtension({
           released: "cancelled_by_us",
         },
       },
+      // The same question before a one-to-one session (stage 146, ADR 2060).
+      personRules: {
+        person: "person",
+        enter: ["pending", "unpaid", "booked"],
+        at: "startsAt",
+        zone: "timezone",
+        what: ["service"],
+        cancel: "cancelled_by_us",
+        anyway: { reason: "anywayReason", rules: "anywayRules" },
+      },
       // Before an appointment (stage 44, ADRs 0641 and 0644): what the business attaches here is
       // due before the client's appointment is booked.
       agreements: {
@@ -1658,6 +1712,8 @@ export default defineExtension({
         "markedBy",
         "markedByName",
         "cancelledReason",
+        "anywayReason",
+        "anywayRules",
       ],
     }),
   },

@@ -1490,6 +1490,57 @@ export interface CorePersonLinkTable {
   end_reason: Defaulted<string | null>;
 }
 
+/** Migration 2260 (ADR 2060): a hold on one Person, live from `starts_at` until it ends, by the clock. */
+export interface CorePersonStopTable {
+  id: string;
+  person_id: string;
+  kind: "staff" | "health" | "suspended" | "missed" | "owing" | "other";
+  covers: "bookings" | "door" | "both";
+  /** What the person reads. */
+  words: string | null;
+  /** Private: only a person with `people:hold` reads it. */
+  note: string | null;
+  starts_at: string;
+  ends_at: string | null;
+  set_by: string | null;
+  set_at: string;
+  ended_at: Defaulted<string | null>;
+  ended_by: Defaulted<string | null>;
+  rev: Defaulted<number>;
+}
+
+/** Migration 2260 (ADR 2063): what one Person can book, until a moment. */
+export interface CorePersonLimitTable {
+  person_id: string;
+  only_records: Defaulted<string>;
+  hours: Defaulted<string>;
+  ends_at: string | null;
+  set_by: string | null;
+  set_at: string;
+  ended_at: Defaulted<string | null>;
+  ended_by: Defaulted<string | null>;
+  rev: Defaulted<number>;
+}
+
+/** Migration 2260 (ADR 2062): one email of a hold, when it starts and when it is over. */
+export interface CorePersonStopMailTable {
+  id: string;
+  stop_id: string;
+  person_id: string;
+  what: "started" | "over";
+  to_address: string;
+  words: string | null;
+  state: "queued" | "sending" | "sent" | "waiting" | "failed" | "cancelled";
+  send_key: string;
+  attempts: Defaulted<number>;
+  next_at: string | null;
+  claimed_at: Defaulted<string | null>;
+  sent_at: Defaulted<string | null>;
+  pending_action_id: Defaulted<string | null>;
+  error: Defaulted<string | null>;
+  created_at: string;
+}
+
 /** A section of a note kind's template (migration 1232). */
 export interface NoteKindSection {
   key: string;
@@ -5748,6 +5799,9 @@ export interface CoreDatabase {
   core_agreement_copy: CoreAgreementCopyTable;
   core_agreement_hold: CoreAgreementHoldTable;
   core_person_link_guard: CorePersonLinkGuardTable;
+  core_person_stop: CorePersonStopTable;
+  core_person_limit: CorePersonLimitTable;
+  core_person_stop_mail: CorePersonStopMailTable;
   core_sellable_refund_due: CoreSellableRefundDueTable;
   core_routine_mail: CoreRoutineMailTable;
   core_text_message: CoreTextMessageTable;

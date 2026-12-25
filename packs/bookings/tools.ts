@@ -242,9 +242,13 @@ const refusalReason = z
     "no_drop_in",
     "ask_desk",
     "try_later",
+    "on_hold",
+    "limited",
   ])
   .describe(
-    "no_drop_in: the class cannot be paid for online (no drop-in price). ask_desk: the address " +
+    "on_hold: the person's bookings are on hold (until when, in message). limited: it is outside " +
+      "what this one person can book. Staff may book them anyway when anyway is true. " +
+      "no_drop_in: the class cannot be paid for online (no drop-in price). ask_desk: the address " +
       "given cannot be used. try_later: too many places are held for payment just now. " +
       "waitlist_closed: the class is full and it is too close to the start to wait for a place " +
       "(nobody is moved in from the waitlist then). " +
@@ -268,6 +272,11 @@ const refused = z.object({
     .describe("The host's reason for an allowance refusal (no_uses_left, ended, not_covered…)"),
   opensAt: z.string().nullable(),
   closesAt: z.string().nullable(),
+  until: z.string().nullable().optional().describe("For on_hold and limited: until when, if known"),
+  anyway: z
+    .boolean()
+    .optional()
+    .describe("For on_hold and limited: the caller may ask again with anyway and a reason"),
   people: z
     .array(z.object({ id: z.string(), name: z.string(), reasons: z.array(z.string()) }))
     .optional()
@@ -282,6 +291,36 @@ function detailsOf(error: unknown): Record<string, unknown> {
   return typeof details === "object" && details !== null
     ? (details as Record<string, unknown>)
     : {};
+}
+
+/** Staff book someone the host's rules about them refuse: why, kept on the booking (ADR 2060). */
+const anywayInput = z
+  .object({ reason: z.string().trim().min(1).max(500) })
+  .optional()
+  .describe(
+    "Book them although they are on hold or it is outside what they can book: why, kept on the " +
+      "booking. Only for a person on the staff who was told no; an AI cannot.",
+  );
+
+type Anyway = z.infer<typeof anywayInput>;
+
+/** A rule about the person that refused, with the host's own sentence; null for any other. */
+function personRuleOf(error: OpsCallError) {
+  const details = detailsOf(error);
+  const reason =
+    details.rule === "person_on_hold"
+      ? ("on_hold" as const)
+      : details.rule === "person_limited"
+        ? ("limited" as const)
+        : null;
+  return (
+    reason && {
+      reason,
+      message: error.message,
+      until: text(details.until),
+      anyway: details.anyway === true,
+    }
+  );
 }
 
 /** A refusal answered with no booking times (a refusal the host gave times for is refusalOf's). */
@@ -308,6 +347,10 @@ function refusalOf(
   // what is due inline (the agreements entry in @composable-os/client reads it) and, for a
   // change, asks again and tries once more. Never dressed up as "changed".
   if (rule === "agreements_due" || rule === "agreements_changed") throw error;
+  const person = personRuleOf(error);
+  if (person) {
+    return { result: "refused", detail: null, opensAt: null, closesAt: null, ...person };
+  }
   const times = {
     opensAt: text(details.opensAt),
     closesAt: text(details.closesAt),
@@ -549,10 +592,11 @@ async function bookOrWait(
   operation: "my.create" | "record.create",
   values: Record<string, unknown>,
   wait: boolean,
-  forPersonId?: string,
+  { forPersonId, anyway }: { forPersonId?: string | undefined; anyway?: Anyway } = {},
 ): Promise<{ made: RecordShape; waiting: boolean }> {
   // For a member's dependant (ADR 0540): the host checks the link in the write.
-  const whose = operation === "my.create" && forPersonId ? { forPersonId } : {};
+  const whose =
+    operation === "my.create" ? (forPersonId ? { forPersonId } : {}) : anyway ? { anyway } : {};
   for (let attempt = 0; ; attempt++) {
     let refusal: unknown;
     try {
@@ -712,7 +756,7 @@ export const book = defineTool({
           ...(input.holderId ? { holder: input.holderId } : {}),
         },
         input.waitlist,
-        input.forPersonId,
+        { forPersonId: input.forPersonId },
       );
       return await answerOf(ctx, input.classId, made);
     } catch (error) {
@@ -1222,6 +1266,7 @@ export const bookFor = defineTool({
       .default(false)
       .describe("A person on file, a full class: put them on its waitlist instead"),
     note: z.string().max(2000).optional(),
+    anyway: anywayInput,
   }),
   output: z.union([
     booked.extend({ personId: z.string() }),
@@ -1261,6 +1306,7 @@ export const bookFor = defineTool({
           "record.create",
           { ...values, person: input.personId },
           input.waitlist,
+          { anyway: input.anyway },
         );
         return { ...(await answerOf(ctx, input.classId, made)), personId: input.personId };
       }
@@ -1276,6 +1322,7 @@ export const bookFor = defineTool({
         field: "person",
         values,
         allowDuplicates: input.confirmNew,
+        ...(input.anyway ? { anyway: input.anyway } : {}),
       });
       const booking = await ctx.ops.call<RecordShape>("record.get", {
         object: BOOKING,
@@ -2449,6 +2496,25 @@ const healthNote = z
       "it from the Person page). Null when not shown.",
   );
 
+const onHold = z
+  .boolean()
+  .nullable()
+  .describe("They are on hold: a mark only, never why. Null when not shown.");
+
+/** Who on a class's list is on hold: the host's answer for each, never why (stage 146). */
+async function onHoldOf(ctx: Ctx, names: Map<string, string | null>) {
+  if (!names.size) return null;
+  try {
+    const { items } = await ctx.ops.call<{
+      items: { personId: string; book: boolean; comeIn: boolean }[];
+    }>("person.may", { personIds: [...names.keys()] });
+    return new Set(items.filter((i) => !i.book || !i.comeIn).map((i) => i.personId));
+  } catch (error) {
+    if (error instanceof OpsCallError && error.code === "forbidden") return null;
+    throw error;
+  }
+}
+
 export const classList = defineTool({
   description:
     "A class's list for staff: the class (as on the day view) and every booking of " +
@@ -2477,6 +2543,7 @@ export const classList = defineTool({
               "the host says (as on mine); null once a cancel would be late, or when not booked",
           ),
         healthNote,
+        onHold,
         passedOver: z
           .string()
           .nullable()
@@ -2493,8 +2560,9 @@ export const classList = defineTool({
     const { klass, bookings, names } = await listOf(ctx, input.classId);
     ctx.live.watch(BOOKING, "class", klass.id);
     const booked = bookings.filter((b) => text(b.values.state) === "booked").map((b) => b.id);
-    const [notes, inTimeUntil] = await Promise.all([
+    const [notes, held, inTimeUntil] = await Promise.all([
       healthNotesOf(ctx, klass.id, names),
+      onHoldOf(ctx, names),
       // Until when a cancel is in time: the host's answer for each booked one, as mine gives it.
       Promise.all(booked.map((id) => cancelInTimeUntil(ctx, id))),
     ]);
@@ -2508,6 +2576,7 @@ export const classList = defineTool({
           person: personId ? { id: personId, name: names.get(personId) ?? null } : null,
           state: text(booking.values.state),
           healthNote: notes && personId ? notes.has(personId) : null,
+          onHold: held && personId ? held.has(personId) : null,
           paidAtDesk: flag(booking.values.paidOtherwise),
           holderId: text(booking.values.holder),
           bookedBy: text(booking.values.bookedBy),
@@ -2566,7 +2635,7 @@ const STATE_WORDS: Record<string, string> = {
   cancelled: "cancelled",
   late_cancelled: "cancelled late",
   excused: "cancelled with the class given back",
-  cancelled_by_us: "cancelled with the class",
+  cancelled_by_us: "cancelled by the business",
   moved: "moved to another class",
   left: "off the waitlist",
   pending: "held while paying",
@@ -2813,6 +2882,7 @@ export const roster = defineTool({
         markedBy: z.string().nullable().describe("The name of who marked it"),
         promotedAt: z.string().nullable().describe("When they were moved in from the waitlist"),
         healthNote,
+        onHold,
       }),
     ),
   }),
@@ -2823,7 +2893,10 @@ export const roster = defineTool({
   async handler(input, ctx) {
     const { klass, bookings, names } = await listOf(ctx, input.classId);
     ctx.live.watch(BOOKING, "class", klass.id);
-    const notes = await healthNotesOf(ctx, klass.id, names);
+    const [notes, held] = await Promise.all([
+      healthNotesOf(ctx, klass.id, names),
+      onHoldOf(ctx, names),
+    ]);
     return {
       class: klass,
       bookings: bookings.map((booking) => {
@@ -2836,6 +2909,7 @@ export const roster = defineTool({
           markedBy: text(booking.values.markedByName),
           promotedAt: text(booking.values.promotedAt),
           healthNote: notes && personId ? notes.has(personId) : null,
+          onHold: held && personId ? held.has(personId) : null,
         };
       }),
     };
@@ -2865,6 +2939,7 @@ export const move = defineTool({
     bookingId: z.string().min(1).max(64),
     toClassId: z.string().min(1).max(64),
     note: z.string().max(2000).optional(),
+    anyway: anywayInput,
   }),
   output: z.union([
     z.object({
@@ -2911,6 +2986,7 @@ export const move = defineTool({
           ...(staff?.userId ? { bookedBy: staff.userId } : {}),
           ...(input.note ? { note: input.note } : {}),
         },
+        ...(input.anyway ? { anyway: input.anyway } : {}),
       });
       return {
         result: "moved" as const,
@@ -3059,9 +3135,13 @@ const appointmentRefusal = z
     "not_started",
     "same_time",
     "changed",
+    "on_hold",
+    "limited",
   ])
   .describe(
-    "double_booked: the staff member is on something else then (a class, a duty or another session, " +
+    "on_hold: the client's bookings are on hold. limited: it is outside what this one client can " +
+      "book. " +
+      "double_booked: the staff member is on something else then (a class, a duty or another session, " +
       "buffers included; see message). room_taken: no room the service may use is free then. " +
       "no_account: the staff member has no staff account, so cannot be booked. no_staff_member_free: nobody " +
       "qualified is free at that time (any staff member). no_use: nothing the client holds pays for this " +
@@ -3080,6 +3160,11 @@ const appointmentRefused = z.object({
     .nullable()
     .describe("The host's reason for an allowance refusal (no_uses_left, not_covered…)"),
   state: z.string().nullable().describe("What the appointment is now, when that is the reason"),
+  until: z.string().nullable().optional().describe("For on_hold and limited: until when, if known"),
+  anyway: z
+    .boolean()
+    .optional()
+    .describe("For on_hold and limited: the caller may ask again with anyway and a reason"),
 });
 type AppointmentRefused = z.infer<typeof appointmentRefused>;
 
@@ -3100,6 +3185,8 @@ function appointmentRefusalOf(
   const rule = typeof details.rule === "string" ? details.rule : "";
   // What must be agreed first goes back as it is (stage 44, ADR 0644), as for a class.
   if (rule === "agreements_due" || rule === "agreements_changed") throw error;
+  const person = personRuleOf(error);
+  if (person) return { result: "refused", detail: null, state: null, ...person };
   if (error.code === "not_found")
     return noAppointment("not_found", "No such appointment, service or {term:staffmember}.");
   if (rule === "double_booked") return noAppointment("double_booked", error.message);
@@ -3247,6 +3334,7 @@ export const bookAppointment = defineTool({
     holderId: z.string().min(1).max(64).optional().describe("A pass or membership to spend"),
     paidAtDesk: z.boolean().default(false).describe("Paid at the desk: it spends no session"),
     note: z.string().max(2000).optional().describe("A staff note, never shown to the client"),
+    anyway: anywayInput,
   }),
   output: z.union([appointmentBooked, appointmentRefused]),
   risk: "write",
@@ -3280,6 +3368,7 @@ export const bookAppointment = defineTool({
           ...(staff?.userId ? { bookedBy: staff.userId } : {}),
           ...(input.note ? { note: input.note } : {}),
         },
+        ...(input.anyway ? { anyway: input.anyway } : {}),
       });
       return bookedAnswer(made);
     } catch (error) {
@@ -3330,6 +3419,7 @@ export const moveAppointment = defineTool({
     startsAt: z.string().datetime().describe("The new start (ISO 8601)"),
     staffMemberId: z.string().min(1).max(64).optional().describe("Left out: the same staff member"),
     note: z.string().max(2000).optional(),
+    anyway: anywayInput,
   }),
   output: z.union([
     appointmentBooked.extend({ fromAppointmentId: z.string() }),
@@ -3371,6 +3461,7 @@ export const moveAppointment = defineTool({
         ...(staff?.userId ? { bookedBy: staff.userId } : {}),
         ...(input.note ? { note: input.note } : {}),
       };
+      const anyway = input.anyway ? { anyway: input.anyway } : {};
       const room = text(old.values.room);
       let made: RecordShape;
       try {
@@ -3379,10 +3470,15 @@ export const moveAppointment = defineTool({
         made = await ctx.ops.call<RecordShape>("record.create", {
           object: APPOINTMENT,
           values: { ...values, ...(room ? { room } : {}) },
+          ...anyway,
         });
       } catch (error) {
         if (!room || detailsOf(error).rule !== "room_taken") throw error;
-        made = await ctx.ops.call<RecordShape>("record.create", { object: APPOINTMENT, values });
+        made = await ctx.ops.call<RecordShape>("record.create", {
+          object: APPOINTMENT,
+          values,
+          ...anyway,
+        });
       }
       return { ...bookedAnswer(made), fromAppointmentId: old.id };
     } catch (error) {
