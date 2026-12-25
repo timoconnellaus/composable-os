@@ -17,7 +17,11 @@ export default mergeConfig(
   {
     resolve: {
       alias: [
-        { find: "react-native", replacement: here("./test/react-native-shim.tsx") },
+        { find: /^react-native$/, replacement: here("./test/react-native-shim.tsx") },
+        {
+          find: /^lucide-react-native$/,
+          replacement: here("../../blocks/test/lucide-shim.tsx"),
+        },
         {
           find: /^\.\.\/(ui-[a-z-]+|native-base)\//,
           replacement: `${here("../../blocks")}/$1/`,

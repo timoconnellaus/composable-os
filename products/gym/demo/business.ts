@@ -618,6 +618,19 @@ export function websiteSteps(o: DemoOptions): DemoStep[] {
             date: at(-4),
           },
         },
+        {
+          key: "post:rings",
+          values: {
+            title: "New rings in the rig room",
+            excerpt: "Six new pairs are up. Ask a coach to set the height for you.",
+            body: doc(
+              "Six new pairs of rings are up in the rig room. Ask a coach to set the height for you before class.",
+            ),
+            byline: "The coaches",
+            category: setup("content:category:news"),
+            date: at(-1),
+          },
+        },
       ],
       { at: at(-20) },
     ),
@@ -670,6 +683,7 @@ export function websiteSteps(o: DemoOptions): DemoStep[] {
     ["knowledge.helppage", "helppage:pause"],
     ["content.post", "post:timetable"],
     ["content.post", "post:workshop"],
+    ["content.post", "post:rings"],
     ["forms.form", "form:enquiry"],
   ] as const) {
     steps.push({

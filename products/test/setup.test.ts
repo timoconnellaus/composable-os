@@ -56,7 +56,9 @@ const afterPipeline = (...entries: SetupEntry[]): SetupEntry[] => [firstEntry, .
 describe("setup in the product (stage 91 step 1)", () => {
   it("lets gym and crm pass (the gym with its set-up records), and the fixture with every kind of entry", () => {
     // The gym's records, and the upgrade that carries an item's place into its Location.
-    expect(new Set((gym as Product).setup?.map(setupKind))).toEqual(new Set(["record", "call"]));
+    expect(new Set((gym as Product).setup?.map(setupKind))).toEqual(
+      new Set(["settings", "record", "call"]),
+    );
     expect((crm as Product).setup ?? []).toEqual([]);
     expect(messages(gym)).toEqual([]);
     expect(messages(crm)).toEqual([]);
@@ -258,7 +260,7 @@ describe("setup in the product (stage 91 step 1)", () => {
       "setup.s3: names pack ticketing, which the product does not list",
       "setup.s4: pack lifecycle has no settings",
       "setup.s5: core setting orgName is the business's own, never a product's",
-      'setup.s5: core has no setting "locale" (assistantName, baseCurrency, country, timezone)',
+      'setup.s5: core has no setting "locale" (assistantName, baseCurrency, country, memberApp, timezone)',
       "setup.s6: a settings entry sets at least one value",
     ]);
   });

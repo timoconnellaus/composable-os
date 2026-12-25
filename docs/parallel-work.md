@@ -125,6 +125,7 @@ here is what made parallel PRs conflict.
 | DI | 1890–1899 | 1320–1329 | Stage 98, Text history and the message writer (spec `docs/stages/98-text-history-and-the-message-writer.md`, agreed 2026-12-22, `timoconnellaus/text-messages-build`): ADR 1320 written; each step's numbers are in its Status | in flight |
 | DL | 1950–1969 | 1370–1379 | Stage 103, Pipelines, follow-ups and campaigns (spec `docs/stages/103-pipelines-follow-ups-and-campaigns.md`, agreed 2026-12-22, `timoconnellaus/gym-crm-build`): ADR 1370 written, ADR 1020 amended; each step's numbers are in its Status (blocks DJ and DK are left for the stages numbered 101 and 102 on other branches) | in flight |
 | DJ | 1910–1929 | — | Stage 105, a review comment's picture kept as a record file (`stage-98-pictures`): migration 1910 lets a record file belong to an extension's record (a field of type `file`); ADRs 0834 and 1332 amended 2026-12-16 | in flight |
+| GYM-01 | 2210–2219 | 2010–2019 | Stage 141, Five tabs and one look (spec `docs/stages/141-five-tabs-and-one-look.md`, agreed 2026-12-25): the gym app plan's first piece; each step's numbers are in its Status | in flight |
 
 **`core_write_guard` remakes come in order.** Each kind added drops and recreates the table and its
 trigger, carrying every earlier kind. Stage 44 step 2's remake (migration 0851, kind `agreements`)
