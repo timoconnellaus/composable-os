@@ -326,6 +326,15 @@
       }
     },
     {
+      "name": "location.shown",
+      "audiences": ["staff", "customer", "public"],
+      "risk": "read",
+      "hostInternal": true,
+      "perAddress": {
+        "tier": "read"
+      }
+    },
+    {
       "name": "location.values.at",
       "audiences": ["staff", "customer", "public"],
       "risk": "read",

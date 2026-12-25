@@ -198,6 +198,8 @@ function outsideAllowance(error: OperationError): OperationError | null {
     ...(reason === "no_uses_left" || reason === "spent_meanwhile"
       ? { period: details.period, uses: details.uses, used: details.used }
       : {}),
+    // What is on sale to them that does work there (ADR 2281), read as they would read it.
+    ...(reason === "not_at_location" && details.plans ? { plans: details.plans } : {}),
   };
   return error.code === "conflict"
     ? new ConflictError(allowanceMessage(safe), safe)

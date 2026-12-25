@@ -13,7 +13,7 @@ import { defineOperation, type HandlerContext } from "../operation.ts";
 import { rowUserId } from "../users.ts";
 import { isChild } from "../visibility/guardians.ts";
 import { ownOrDependant, requireSeen } from "./ages.ts";
-import { listLocations } from "./location.ts";
+import { locationSeen } from "./location.ts";
 
 const personId = z.string().min(1).max(64).describe("The Person (per_…)");
 const forPerson = personId.optional().describe("Someone you act for; leave out for yourself");
@@ -96,7 +96,7 @@ export const meLocationGet = defineOperation({
 
 /** A location the public is shown, or nothing at all. */
 async function requireShown(ctx: HandlerContext, id: string): Promise<void> {
-  if ((await listLocations(ctx)).some((l) => l.id === id)) return;
+  if (await locationSeen(ctx, id)) return;
   throw new ValidationError("There is no such location", { field: "location" });
 }
 

@@ -339,6 +339,8 @@ export default defineExtension({
       "outside.classes",
       // A special day (stage 145): whether that date has hours of its own.
       "openingHours.day.get",
+      // Which location a class is at, on staff's screens (stage 168).
+      "location.list",
     ],
     modules: ["ops", "routine-mail", "email-send", "storage"],
   },

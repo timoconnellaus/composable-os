@@ -15,6 +15,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { ErrorState } from "#/components/empty-state";
 import { PageLayout } from "#/components/layout/page-layout";
+import { locationSearch, usePickedLocations } from "#/components/locations/location-pick";
 import {
   ChoiceRow,
   type HoursRow,
@@ -27,6 +28,7 @@ import { errorMessage, useOp, useOpMutation } from "#/lib/query";
 
 export const Route = createFileRoute("/_app/settings/opening-hours/$date")({
   staticData: { pageWidth: "narrow" },
+  validateSearch: locationSearch,
   component: SpecialDayPage,
 });
 
@@ -43,8 +45,14 @@ function SpecialDayPage() {
   const known = DATE.test(param) ? param : null;
   const [picked, setPicked] = useState("");
   const date = known ?? (DATE.test(picked) ? picked : null);
-  const hours = useOp("openingHours.get", {});
-  const day = useOp("openingHours.day.get", { date: date ?? "" }, { enabled: date !== null });
+  const where = Route.useSearch();
+  const several = usePickedLocations().length > 0;
+  const hours = useOp("openingHours.get", where);
+  const day = useOp(
+    "openingHours.day.get",
+    { date: date ?? "", ...where },
+    { enabled: date !== null },
+  );
   const failed = hours.isError ? hours : date && day.isError ? day : null;
   const title = known
     ? day.data?.day
@@ -52,7 +60,11 @@ function SpecialDayPage() {
       : specialDayDates(known)
     : "Add a special day";
   return (
-    <PageLayout title={title} back={BACK}>
+    <PageLayout
+      title={title}
+      back={{ ...BACK, search: where }}
+      description={several ? hours.data?.location.name : undefined}
+    >
       <div className="flex flex-col gap-4">
         {known ? null : (
           <Field className="grid gap-1.5" need="required" missing="Choose the day">
@@ -147,6 +159,7 @@ function DayEditor({
     try {
       const saved = await save.mutateAsync({
         date,
+        location: hours.location.id,
         name: name.trim(),
         open: { as: open, hours: open === "hours" ? spansOf(openRows) : [] },
         staffed: { as: staffed, hours: staffed === "hours" ? spansOf(staffedRows) : [] },
@@ -160,7 +173,7 @@ function DayEditor({
           ? `${name.trim()} saved. ${plural(gone, classes.one.toLowerCase(), classes.many.toLowerCase())} cancelled.`
           : `${name.trim()} saved`,
       );
-      await navigate({ to: BACK.to });
+      await navigate({ to: BACK.to, search: { location: hours.location.id } });
     } catch (error) {
       const details = error instanceof OperationCallError ? error.details : undefined;
       if ((details as { rule?: unknown } | undefined)?.rule === "special_day_confirm") {

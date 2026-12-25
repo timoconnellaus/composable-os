@@ -12,6 +12,7 @@ import {
   InboxIcon,
   LayoutDashboardIcon,
   type LucideIcon,
+  MapPinIcon,
   MessagesSquareIcon,
   OctagonXIcon,
   PlugIcon,
@@ -61,6 +62,7 @@ export interface NavItem {
     | "/settings/integrations"
     | "/settings/ai"
     | "/settings/duplicates"
+    | "/settings/locations"
     | "/settings/opening-hours"
     | "/settings/orders"
     | "/settings/inbox"
@@ -226,6 +228,12 @@ export const SETTINGS_NAV: NavItem[] = [
     icon: CopyIcon,
     keywords: ["merge", "dedupe", "scan", "phone", "settings"],
     adminOnly: true,
+  },
+  {
+    to: "/settings/locations",
+    label: "Locations",
+    icon: MapPinIcon,
+    keywords: ["branch", "studio", "address", "second location", "home location", "settings"],
   },
   {
     to: "/settings/opening-hours",

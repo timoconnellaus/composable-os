@@ -76,6 +76,8 @@ function hostWith(prices: Values[], plans: Values[] = []): TestHost {
     },
     operations: {
       // As the host's visibility seam answers the public: a hidden price is not there at all.
+      // Nothing has a price or an age of its own at a location (stage 168).
+      "location.values.at": () => ({ location: "loc_main", items: [] }),
       "public.list": (input) =>
         items(
           all(String(input.object)).filter((v) => v.shown !== "hidden" && v.status !== "draft"),

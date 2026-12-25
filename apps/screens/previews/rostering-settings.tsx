@@ -20,6 +20,7 @@ const settings: Out<"extensionSettings.list"> = {
           label: "Pay period",
           description: null,
           required: false,
+          byLocation: false,
           default: "fortnightly",
           min: null,
           max: null,

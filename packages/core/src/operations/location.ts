@@ -7,6 +7,7 @@
 //   location.create   settings:manage       a new location, set up from another when asked; an AI's
 //                                           asks, a person applies
 //   location.plans    settings:manage       the plans and passes a new location is answered for
+//   location.shown    staff, customers, the public: the locations to choose between
 //   location.page     staff, customers, the public: a location's own page (ADR 2286)
 //   location.update   settings:manage       its name, address, zone, price; an AI's asks
 //   location.close    settings:manage       a person only; never the last open one
@@ -30,9 +31,11 @@ import {
   LOCATION_STATES,
   locationObject,
   MAIN_LOCATION_FALLBACK,
+  MAIN_LOCATION_ID,
 } from "../fields/location.ts";
 import type { ObjectDefinition } from "../fields/types.ts";
 import { newId } from "../ids.ts";
+import { homeOf } from "../locations/home.ts";
 import { usersOf } from "../locations/index.ts";
 import { assertAnswered, queueAnswers, queueCopy, worksQuestions } from "../locations/opening.ts";
 import { defineOperation, type HandlerContext } from "../operation.ts";
@@ -181,6 +184,16 @@ export async function listLocations(ctx: Reader): Promise<Location[]> {
     .limit(LOCATION_MAX)
     .execute()) as unknown as LocationRow[];
   return rows.map(out);
+}
+
+/** Whether the caller may know of a location: any, for staff; one shown to the public, otherwise. */
+export async function locationSeen(ctx: Reader, id: string): Promise<boolean> {
+  const row = await ctx.db
+    .selectFrom(visibleSource(ctx, locationObject))
+    .select("id")
+    .where("id", "=", id)
+    .executeTakeFirst();
+  return row !== undefined;
 }
 
 async function findLocation(ctx: Reader, id: string): Promise<Location | null> {
@@ -461,6 +474,60 @@ export const locationPlans = defineOperation({
   mcp: { idempotent: true },
   async handler(_input, ctx) {
     return { items: await worksQuestions(ctx) };
+  },
+});
+
+export const locationShown = defineOperation({
+  name: "location.shown",
+  description:
+    "The locations a customer or a visitor may choose between: those open and shown to the " +
+    "public, the main one first, each with its name, address and time zone, and which is the " +
+    "signed-in customer's home. With one there is nothing to choose, and nothing says so. " +
+    "Read-only.",
+  input: z.object({}),
+  output: z.object({
+    items: z.array(
+      z.object({
+        id: z.string(),
+        name: z.string(),
+        shortName: z.string().nullable(),
+        address: z.string().nullable(),
+        timezone: z.string(),
+      }),
+    ),
+    home: z.string().nullable().describe("A signed-in customer's home location; null otherwise"),
+  }),
+  permission: "records:read",
+  risk: "read",
+  audiences: ["staff", "customer", "public"],
+  hostInternal: true,
+  mcp: { idempotent: true },
+  async handler(_input, ctx) {
+    const { principal } = ctx;
+    // Asked as the public whoever asks, so a location kept off the app is in nobody's choices.
+    const rows = (await ctx.db
+      .selectFrom(visibleSource({ principal: { kind: "public" } }, locationObject))
+      .select(["id", "name", "short_name", "address", "timezone"])
+      .orderBy(sql`(id = ${MAIN_LOCATION_ID})`, "desc")
+      .orderBy(sql`lower(name)`)
+      .limit(LOCATION_MAX)
+      .execute()) as unknown as Pick<
+      LocationRow,
+      "id" | "name" | "short_name" | "address" | "timezone"
+    >[];
+    return {
+      items: rows.map((l) => ({
+        id: l.id,
+        name: l.name,
+        shortName: l.short_name,
+        address: l.address,
+        timezone: l.timezone,
+      })),
+      home:
+        principal.kind === "customer" && principal.personId
+          ? await homeOf(ctx.db, principal.personId)
+          : null,
+    };
   },
 });
 
@@ -849,6 +916,7 @@ export const locationOperations = [
   locationCreate,
   locationUpdate,
   locationPlans,
+  locationShown,
   locationPage,
   locationClose,
   locationReopen,

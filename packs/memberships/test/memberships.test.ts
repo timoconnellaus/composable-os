@@ -112,6 +112,8 @@ function hostWith(): TestHost {
       ],
     },
     operations: {
+      // Nothing has a price or an age of its own at a location (stage 168).
+      "location.values.at": () => ({ location: "loc_main", items: [] }),
       "public.list": (input) => ({
         items: [...(host.records.get(String(input.object))?.values() ?? [])].map((v) => ({
           id: v.id,
@@ -209,6 +211,8 @@ describe("the manifest", () => {
       expect(classes.object).toBe("bookings.booking");
       expect(classes.when).toEqual([
         { value: "classes", in: "covers" },
+        // Where the plan works (ADR 2281).
+        { field: "location", worksAt: true },
         { field: "classType", in: "classTypes" },
         { field: "weekday", in: "weekdays" },
         { field: "minute", atLeast: "fromMinute" },
@@ -217,6 +221,7 @@ describe("the manifest", () => {
       expect(sessions.object).toBe("bookings.appointment");
       expect(sessions.when).toEqual([
         { value: "sessions", in: "covers", empty: "none" },
+        { field: "placeId", worksAt: true },
         { field: "serviceId", in: "services" },
         { field: "weekday", in: "weekdays" },
         { field: "minute", atLeast: "fromMinute" },
@@ -256,6 +261,7 @@ describe("the manifest", () => {
       "order.settings.get",
       "allowance.list",
       "person.agesFit",
+      "location.values.at",
       "order.start",
       "me.family",
     ]);
@@ -294,7 +300,12 @@ describe("the tools", () => {
       }),
     ]);
     expect(out.currency).toBe("AUD");
-    expect(host.calls.map((c) => c.operation)).toEqual(["public.list", "public.list"]);
+    expect(host.calls.map((c) => c.operation)).toEqual([
+      "public.list",
+      "public.list",
+      "location.values.at",
+      "location.values.at",
+    ]);
   });
 
   it("passTypes: the passes on sale, the intro offer marked", async () => {

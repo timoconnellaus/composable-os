@@ -24,6 +24,7 @@ const STAFF_MEMBER = "bookings.staffmember";
 const ROOM = "bookings.room";
 const CLASS_TYPE = "bookings.classtype";
 const STREAM = "bookings.stream";
+const LOCATION = "location";
 const SERIES = "bookings.series";
 const CLOSURE = "bookings.closure";
 
@@ -45,6 +46,7 @@ const text = (value: unknown): string | null =>
   value === null || value === undefined || value === "" ? null : String(value);
 const num = (value: unknown): number | null =>
   typeof value === "number" ? value : value == null || value === "" ? null : Number(value);
+const texts = (value: unknown): string[] => (Array.isArray(value) ? value.map(String) : []);
 const flag = (value: unknown): boolean => value === true || value === 1 || value === "1";
 
 /** A class's own time zone: its times are this zone's (ADR 0460). */
@@ -95,6 +97,7 @@ const classOutput = z.object({
   startsAt: z.string().nullable().describe("When it starts (ISO 8601, UTC)"),
   endsAt: z.string().nullable(),
   timeZone,
+  location: named.describe("The location it is at; null when the business has one"),
   room: named,
   staffMember: named.and(z.object({ photo: z.string().nullable() }).partial()).nullable(),
   notes: z.string().nullable(),
@@ -190,6 +193,34 @@ async function placesOf(
   };
 }
 
+/**
+ * The locations' names by id, as the caller is told them. Empty while the business has one: it is
+ * never said then (stage 168).
+ */
+async function locationsOf(
+  ctx: Ctx,
+  operation: "public.list" | "location.list",
+  classes: RecordShape[],
+): Promise<Map<string, string>> {
+  if (!classes.some((c) => text(c.values.location))) return new Map();
+  if (operation === "location.list") {
+    const { items } = await ctx.ops.call<{ items: { id: string; name: string; state: string }[] }>(
+      operation,
+      {},
+    );
+    const open = items.filter((l) => l.state === "open").length;
+    return new Map(open > 1 ? items.map((l) => [l.id, l.name]) : []);
+  }
+  const { items } = await ctx.ops.call<ListShape>(operation, { object: LOCATION, limit: 100 });
+  return new Map(items.length > 1 ? items.map((l) => [l.id, text(l.values.name) ?? ""]) : []);
+}
+
+/** Where a class is, as it is said; null when it is not. */
+const placeIn = (found: Map<string, string>, value: unknown) => {
+  const id = text(value);
+  return id && found.size ? { id, name: found.get(id) ?? null } : null;
+};
+
 /** A class type's ages in words, from what the caller may read of it. */
 const agesOf = (type: Record<string, unknown> | undefined) =>
   type ? ageWords(ageRange(type.agesFrom, type.agesTo, type.agesIn)) : null;
@@ -217,6 +248,7 @@ async function describeClasses(ctx: Ctx, classes: RecordShape[]): Promise<ClassO
     classes.map((c) => text(c.values.classType)),
   );
   const streams = await streamsOf(ctx, "public.list", types);
+  const locations = await locationsOf(ctx, "public.list", classes);
   const out: ClassOut[] = [];
   for (const klass of classes) {
     const v = klass.values;
@@ -233,6 +265,7 @@ async function describeClasses(ctx: Ctx, classes: RecordShape[]): Promise<ClassO
       startsAt: text(v.startsAt),
       endsAt: text(v.endsAt),
       timeZone: text(v.timezone),
+      location: placeIn(locations, v.location),
       room: roomId ? { id: roomId, name: text(room?.name) } : null,
       staffMember: staffMemberId
         ? { id: staffMemberId, name: text(staffMember?.name), photo: text(staffMember?.photo) }
@@ -252,6 +285,7 @@ const refusalReason = z
     "closed",
     "staff_only",
     "no_use",
+    "not_in_plan",
     "already_booked",
     "full",
     "too_late",
@@ -283,7 +317,8 @@ const refusalReason = z
       "email (see people). possible_duplicates: people on file may be this person (see people; " +
       "book one of them, or ask again with confirmNew). " +
       "staff_only: this class is booked by the business. no_use: nothing the " +
-      "customer holds can pay for it (see detail). already_booked: they already have a place. " +
+      "customer holds can pay for it (see detail). not_in_plan: what they hold does not work at " +
+      "the class's location (see plans, what they could have that does). already_booked: they already have a place. " +
       "full: no places left. too_late: the class has started, so it cannot be cancelled. " +
       "not_found: no such class or booking of theirs. changed: it changed meanwhile; try again.",
   );
@@ -312,6 +347,10 @@ const refused = z.object({
     .optional()
     .describe("For person_exists and possible_duplicates: who is already on file"),
   ages: agesRefusal.optional(),
+  plans: z
+    .array(z.object({ object: z.string(), id: z.string(), name: z.string() }))
+    .optional()
+    .describe("For not_in_plan: the plans and passes on sale to them that work there"),
 });
 type Refused = z.infer<typeof refused>;
 
@@ -337,6 +376,14 @@ function personRuleOf(error: OpsCallError) {
     }
   );
 }
+
+/** The plans a "Not in your plan" refusal names, as the host gives them. */
+const plansIn = (value: unknown) =>
+  (Array.isArray(value) ? (value as Record<string, unknown>[]) : []).map((p) => ({
+    object: String(p.object ?? ""),
+    id: String(p.id ?? ""),
+    name: String(p.title ?? ""),
+  }));
 
 /** A refusal answered with no booking times (a refusal the host gave times for is refusalOf's). */
 const refuse = <R extends string>(reason: R, message: string) => ({
@@ -431,6 +478,9 @@ function refusalOf(
   }
   if (rule === "allowance") {
     const reason = text(details.reason);
+    if (reason === "not_at_location") {
+      return { ...out("not_in_plan", error.message, reason), plans: plansIn(details.plans) };
+    }
     return out(
       "no_use",
       reason === "no_uses_left"
@@ -466,13 +516,20 @@ function refusalOf(
 
 const DAY = 86_400_000;
 
+const locationInput = z
+  .string()
+  .min(1)
+  .max(64)
+  .optional()
+  .describe("Only what is at this location; left out, every location's");
+
 export const timetable = defineTool({
   description:
     "The business's timetable: its scheduled classes between two times (default: the next 7 days), " +
     "soonest first, each with its name, class type, start and end in its own time zone, staff member, " +
     "room, notes for customers, how many places are left of how many, how many wait and until " +
     "when its waitlist moves people in, and until when a place booked now is cancelled in " +
-    "time. Filter by class type or staff member. Only " +
+    "time. Filter by class type, staff member or location. Only " +
     "what the public may read: never who is booked. Booking rules (when booking opens, whether " +
     "the business books it) are the host's: book answers with them. Read-only.",
   input: z.object({
@@ -480,6 +537,7 @@ export const timetable = defineTool({
     to: z.string().datetime().optional().describe("Until this time. Default: 7 days after from"),
     classType: z.string().min(1).max(64).optional(),
     staffMember: z.string().min(1).max(64).optional(),
+    location: locationInput,
     limit: z.number().int().min(1).max(100).default(50),
   }),
   output: z.object({ classes: z.array(classOutput) }),
@@ -493,6 +551,7 @@ export const timetable = defineTool({
       { field: "startsAt", op: "lt", value: to },
       ...(input.classType ? [{ field: "classType", op: "eq", value: input.classType }] : []),
       ...(input.staffMember ? [{ field: "staffMember", op: "eq", value: input.staffMember }] : []),
+      ...(input.location ? [{ field: "location", op: "eq", value: input.location }] : []),
     ];
     // The seam decides which classes: the public reads a class only while it is scheduled.
     const page = await ctx.ops.call<ListShape>("public.list", {
@@ -1477,6 +1536,7 @@ const staffClass = z.object({
   startsAt: z.string().nullable(),
   endsAt: z.string().nullable(),
   timeZone,
+  location: named.describe("The location it is at; null when the business has one"),
   staffMember: z.string().nullable(),
   staffMemberId: z
     .string()
@@ -1505,6 +1565,7 @@ async function staffClasses(ctx: Ctx, classes: RecordShape[]) {
   const staffMembers = await of(STAFF_MEMBER, "staffMember");
   const rooms = await of(ROOM, "room");
   const streams = await streamsOf(ctx, "record.list", types);
+  const locations = await locationsOf(ctx, "location.list", classes);
   const name = (found: Map<string, Record<string, unknown>>, id: unknown) =>
     text(found.get(text(id) ?? "")?.name);
   return classes.map((klass) => {
@@ -1519,6 +1580,7 @@ async function staffClasses(ctx: Ctx, classes: RecordShape[]) {
       startsAt: text(v.startsAt),
       endsAt: text(v.endsAt),
       timeZone: text(v.timezone),
+      location: placeIn(locations, v.location),
       staffMember: name(staffMembers, v.staffMember),
       staffMemberId: text(v.staffMember),
       room: name(rooms, v.room),
@@ -1557,7 +1619,8 @@ export const day = defineTool({
       .min(1)
       .max(64)
       .default("UTC")
-      .describe("The zone the date is in (the business's, e.g. Australia/Sydney)"),
+      .describe("The zone the date is in (the location's, e.g. Australia/Sydney)"),
+    location: locationInput,
   }),
   output: z.object({
     date: z.string(),
@@ -1601,6 +1664,7 @@ export const day = defineTool({
         and: [
           { field: "startsAt", op: "gte", value: new Date(from).toISOString() },
           { field: "startsAt", op: "lt", value: new Date(to).toISOString() },
+          ...(input.location ? [{ field: "location", op: "eq", value: input.location }] : []),
         ],
       },
       sort: { field: "startsAt", direction: "asc" },
@@ -1615,13 +1679,18 @@ export const day = defineTool({
           { field: "untilDate", op: "gte", value: input.date },
         ],
       },
-      limit: 1,
+      limit: 50,
     });
-    const closure = closures.items[0];
+    // One that names locations shuts only those; the day is closed when it shuts all that is asked.
+    const closure = closures.items.find((c) => {
+      const at = texts(c.values.locations);
+      return !at.length || (input.location !== undefined && at.includes(input.location));
+    });
     // Its hours are the host's (stage 145): the day's name and whether anyone can come in.
     const { day: hours } = await ctx.ops.call<{ day: SpecialDay | null }>("openingHours.day.get", {
       date: input.date,
       count: false,
+      ...(input.location ? { location: input.location } : {}),
     });
     return {
       date: input.date,
@@ -2248,6 +2317,11 @@ export const closeGym = defineTool({
       .regex(/^\d{4}-\d{2}-\d{2}$/)
       .describe("The last day closed, YYYY-MM-DD; the same as from for one day"),
     reason: z.string().trim().max(120).optional().describe("Why, as staff read it"),
+    locations: z
+      .array(z.string().min(1).max(64))
+      .max(100)
+      .optional()
+      .describe("Only these locations close; left out, every one"),
     today: z
       .string()
       .regex(/^\d{4}-\d{2}-\d{2}$/)
@@ -2269,6 +2343,7 @@ export const closeGym = defineTool({
       name: input.reason || "Closed",
       fromDate: input.from,
       untilDate: input.until,
+      ...(input.locations?.length ? { locations: input.locations } : {}),
     };
     const none = { classes: 0, bookings: 0 };
     if (input.confirm === undefined) {
@@ -3289,6 +3364,7 @@ function appointmentRefusalOf(
   }
   if (rule === "allowance") {
     const reason = text(details.reason);
+    if (reason === "not_at_location") return noAppointment("no_use", error.message, reason);
     return noAppointment(
       "no_use",
       reason === "no_uses_left"
@@ -3382,6 +3458,7 @@ async function firstFreeStaffMember(
   serviceId: string,
   startsAt: number,
   personId: string,
+  location?: string,
 ): Promise<string | null> {
   const free = await ctx.ops.call<{ times: { startsAt: string; providers: string[] }[] }>(
     "staffing.free",
@@ -3391,6 +3468,7 @@ async function firstFreeStaffMember(
       from: new Date(startsAt).toISOString(),
       to: new Date(startsAt + MINUTE).toISOString(),
       client: personId,
+      ...(location ? { location } : {}),
     },
   );
   const at = free.times.find((t) => Date.parse(t.startsAt) === startsAt);
@@ -3423,6 +3501,12 @@ export const bookAppointment = defineTool({
       .optional()
       .describe("Left out: any staff member free then"),
     roomId: z.string().min(1).max(64).optional(),
+    location: z
+      .string()
+      .min(1)
+      .max(64)
+      .optional()
+      .describe("Where it is; left out, its room's location, else the main one"),
     holderId: z.string().min(1).max(64).optional().describe("A pass or membership to spend"),
     paidAtDesk: z.boolean().default(false).describe("Paid at the desk: it spends no session"),
     note: z.string().max(2000).optional().describe("A staff note, never shown to the client"),
@@ -3438,7 +3522,7 @@ export const bookAppointment = defineTool({
       const starts = Date.parse(input.startsAt);
       const staffMember =
         input.staffMemberId ??
-        (await firstFreeStaffMember(ctx, input.serviceId, starts, input.personId));
+        (await firstFreeStaffMember(ctx, input.serviceId, starts, input.personId, input.location));
       if (!staffMember) {
         return noAppointment(
           "no_staff_member_free",
@@ -3456,6 +3540,7 @@ export const bookAppointment = defineTool({
             startsAt: new Date(starts).toISOString(),
             endsAt: new Date(starts + length * MINUTE).toISOString(),
             ...(input.roomId ? { room: input.roomId } : {}),
+            ...(input.location ? { location: input.location } : {}),
             ...(input.holderId ? { holder: input.holderId } : {}),
             ...(input.paidAtDesk ? { paidOtherwise: true } : {}),
             ...(staff?.userId ? { bookedBy: staff.userId } : {}),

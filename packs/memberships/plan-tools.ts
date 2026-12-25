@@ -165,8 +165,10 @@ export const plans = defineTool({
       ctx.ops.call<ListShape>("public.list", { object: PLAN, limit: PLANS_MAX }),
       pricesByPlan(ctx, "public.list"),
     ]);
-    const here = await atLocation(ctx, PLAN, page.items, input);
-    const priced = await atLocation(ctx, PRICE, [...prices.values()].flat(), input);
+    const [here, priced] = await Promise.all([
+      atLocation(ctx, PLAN, page.items, input),
+      atLocation(ctx, PRICE, [...prices.values()].flat(), input),
+    ]);
     const at = new Map(priced.items.map((p) => [p.id, p]));
     const ages = await agesFor(ctx, PLAN, here.items, input.personId);
     const now = Date.now();

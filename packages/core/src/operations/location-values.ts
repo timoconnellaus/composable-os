@@ -23,7 +23,7 @@ import { jsonList } from "../records/common.ts";
 import { visibleObject, visibleSource } from "../visibility/index.ts";
 import { ownOrDependant, requireSeen } from "./ages.ts";
 import { activeManifests, settingAccepts } from "./extension-ui.ts";
-import { listLocations } from "./location.ts";
+import { locationSeen } from "./location.ts";
 import { manifestOf } from "./record-shape.ts";
 
 const value = z.union([z.string().max(1000), z.number(), z.boolean()]);
@@ -197,13 +197,13 @@ export const locationValuesAt = defineOperation({
     const person = customer
       ? (await ownOrDependant(ctx, input.personId)).personId
       : (input.personId ?? null);
-    const places = new Set((await listLocations(ctx)).map((l) => l.id));
-    const location = input.location ?? (await homeOf(ctx.db, person));
-    if (input.location && !places.has(input.location)) {
+    if (input.location && !(await locationSeen(ctx, input.location))) {
       throw new NotFoundError("location", input.location);
     }
+    // A home the public is not shown still says what its member pays.
+    const location = input.location ?? (await homeOf(ctx.db, person));
     const fields = new Set(byLocationFields(object));
-    if (!location || !places.has(location) || !fields.size || !input.ids.length) {
+    if (!location || !fields.size || !input.ids.length) {
       return { location, items: [] };
     }
     const seen = await ctx.db
@@ -246,7 +246,7 @@ export const locationValuesSet = defineOperation({
   alwaysReview: ["assistant", "mcp"],
   async handler(input, ctx) {
     const { label, accepts } = await differing(ctx, input.of, input.field);
-    if (!(await listLocations(ctx)).some((l) => l.id === input.location)) {
+    if (!(await locationSeen(ctx, input.location))) {
       throw new NotFoundError("location", input.location);
     }
     if (input.value !== null && !accepts(input.value)) {

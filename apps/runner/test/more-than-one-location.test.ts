@@ -1,0 +1,456 @@
+// More than one location (stage 168) on the real Bookings and Memberships packs, in the real host
+// and sandbox: what differs at a location differs only there, a plan works where it says by every
+// way in, a home location prices what is bought, a copied location holds no people, bookings or
+// payments, and a closure shuts only the locations it names.
+//
+// The database is shared with the other files, so every test makes its own locations, and clears
+// what it set for the whole business.
+import {
+  type ActingUser,
+  type CustomerPrincipal,
+  type ExtensionHost,
+  type InvocationContext,
+  type OutsideInvocationContext,
+  refreshSchemaRegistry,
+} from "@composable-os/core";
+import { beforeAll, describe, expect, it } from "vitest";
+import { setPreset } from "./automation-fixture.ts";
+import { createAdmin, db, host, newCustomer, run, unique } from "./helpers.ts";
+import { packFiles } from "./pack-files.ts";
+
+const files: Record<string, Record<string, string>> = {
+  bookings: packFiles("bookings"),
+  memberships: packFiles("memberships"),
+};
+
+const shippedHost: ExtensionHost = {
+  ...host,
+  shipped: async () => [
+    ...(await host.shipped()),
+    { id: "bookings", version: "0.1.0" },
+    { id: "memberships", version: "0.1.0" },
+  ],
+  commitShipped: (id) =>
+    files[id]
+      ? host.commit({
+          id,
+          files: files[id] as Record<string, string>,
+          message: `Shipped ${id} 0.1.0`,
+          author: { name: "Composable OS", email: "release@composableos.dev" },
+        })
+      : host.commitShipped(id),
+};
+
+/** The main location (migration 1390), whose id is the same on every host. */
+const MAIN_LOCATION_ID = "loc_00000000000000000000000001";
+
+const HOUR = 3_600_000;
+const DAY = 24 * HOUR;
+let admin: ActingUser;
+let harbour: string;
+
+const staff = (extra: Partial<InvocationContext> = {}): InvocationContext => ({
+  actor: "human",
+  user: admin,
+  origin: { surface: "ui" },
+  db,
+  extensionHost: shippedHost,
+  ...extra,
+});
+const as = (principal: CustomerPrincipal): OutsideInvocationContext => ({
+  principal,
+  db,
+  extensionHost: shippedHost,
+});
+const PUBLIC: OutsideInvocationContext = {
+  principal: { kind: "public" },
+  db,
+  extensionHost: shippedHost,
+};
+interface Shape {
+  id: string;
+  values: Record<string, unknown>;
+}
+const create = async (object: string, values: Record<string, unknown>) =>
+  (await run<Shape>("record.create", { object, values }, staff())).id;
+const read = (object: string, id: string) => run<Shape>("record.get", { object, id }, staff());
+const member = async (label: string) => (await newCustomer(staff(), label)).principal;
+
+/** Every plan and pass answered the same for a new location. */
+async function open(name: string, works: boolean, extra: Record<string, unknown> = {}) {
+  const { items } = await run<{ items: { object: string; id: string }[] }>(
+    "location.plans",
+    {},
+    staff(),
+  );
+  return run<{ id: string; timezone: string; copied: { object: string; count: number }[] }>(
+    "location.create",
+    {
+      name: unique(name),
+      plans: items.map(({ object, id }) => ({ object, id, works })),
+      ...extra,
+    },
+    staff(),
+  );
+}
+
+const klass = (type: string, location: string, startsIn = 3 * HOUR, extra = {}) =>
+  create("bookings.class", {
+    classType: type,
+    startsAt: new Date(Date.now() + startsIn).toISOString(),
+    endsAt: new Date(Date.now() + startsIn + HOUR).toISOString(),
+    timezone: "Australia/Sydney",
+    location,
+    places: 10,
+    ...extra,
+  });
+
+const passType = (extra: Record<string, unknown>) =>
+  create("memberships.passtype", {
+    title: unique("Pass "),
+    price: 100,
+    uses: 10,
+    validDays: 60,
+    status: "on_sale",
+    ...extra,
+  });
+const give = async (personId: string, passTypeId: string) =>
+  (
+    await run<{ passId: string }>(
+      "x.memberships.givePass",
+      { personId, passTypeId, reason: "Test" },
+      staff(),
+    )
+  ).passId;
+
+interface Answer {
+  result: string;
+  reason?: string;
+  message?: string;
+  bookingId?: string;
+  plans?: { id: string; name: string }[];
+}
+const refusal = async (work: Promise<unknown>) => {
+  try {
+    await work;
+  } catch (error) {
+    return error as { code: string; message: string; details?: Record<string, unknown> };
+  }
+  throw new Error("expected a refusal");
+};
+
+beforeAll(async () => {
+  admin = await createAdmin();
+  await setPreset("balanced");
+  await refreshSchemaRegistry(db.query);
+  for (const id of ["bookings", "memberships"]) {
+    await run("extension.install", { id, shipped: true }, staff());
+  }
+  await refreshSchemaRegistry(db.query);
+  await run("order.settings.update", { currency: "AUD" }, staff());
+  harbour = (await open("Harbour Road ", true, { timezone: "Australia/Perth" })).id;
+});
+
+describe("different at a location", () => {
+  it("a cancel rule moved to 12 hours at one location changes only that location", async () => {
+    await run(
+      "location.values.set",
+      { of: { extension: "bookings" }, field: "lateMinutes", location: harbour, value: 720 },
+      staff(),
+    );
+    const type = await create("bookings.classtype", { name: unique("Strength ") });
+    const who = await member("cancel");
+    await give(who.personId, await passType({}));
+    const states: string[] = [];
+    for (const location of [MAIN_LOCATION_ID, harbour]) {
+      const booked = await run<Answer>(
+        "x.bookings.book",
+        { classId: await klass(type, location, 5 * HOUR + (states.length * HOUR) / 2) },
+        as(who),
+      );
+      expect(booked.result).toBe("booked");
+      const preview = await run<{ state: string }>(
+        "x.bookings.cancel",
+        { bookingId: booked.bookingId },
+        as(who),
+      );
+      states.push(preview.state);
+    }
+    expect(states).toEqual(["cancelled", "late_cancelled"]);
+    const { items } = await run<{ items: { field: string; location: string }[] }>(
+      "location.values.list",
+      { of: { extension: "bookings" } },
+      staff(),
+    );
+    expect(items).toMatchObject([{ field: "lateMinutes", location: harbour, value: 720 }]);
+    // Put back: the same at every location.
+    await run(
+      "location.values.set",
+      { of: { extension: "bookings" }, field: "lateMinutes", location: harbour, value: null },
+      staff(),
+    );
+  });
+});
+
+describe("where a plan works", () => {
+  it("a home-only member is refused elsewhere by every way in, and shown what covers it", async () => {
+    const type = await create("bookings.classtype", { name: unique("Yoga ") });
+    const home = await passType({ worksAt: "home", classTypes: [type] });
+    const everywhere = await passType({ title: "All locations", classTypes: [type] });
+    const who = await member("home");
+    const passId = await give(who.personId, home);
+    expect((await read("memberships.pass", passId)).values).toMatchObject({ worksAt: "home" });
+
+    const there = await klass(type, harbour);
+    // The member's app.
+    const app = await run<Answer>("x.bookings.book", { classId: there }, as(who));
+    expect(app).toMatchObject({ result: "refused", reason: "not_in_plan" });
+    expect(app.message).toContain("Not in your plan");
+    expect(app.plans?.map((p) => p.id)).toContain(everywhere);
+    // Naming the pass, staff at the desk, and staff's own record form.
+    expect(
+      await run<Answer>("x.bookings.book", { classId: there, holderId: passId }, as(who)),
+    ).toMatchObject({ result: "refused", reason: "not_in_plan" });
+    expect(
+      await run<Answer>("x.bookings.bookFor", { classId: there, personId: who.personId }, staff()),
+    ).toMatchObject({ result: "refused", reason: "not_in_plan" });
+    const error = await refusal(
+      run(
+        "record.create",
+        { object: "bookings.booking", values: { class: there, person: who.personId } },
+        staff(),
+      ),
+    );
+    expect(error.details).toMatchObject({ rule: "allowance", reason: "not_at_location" });
+
+    // At home it pays.
+    expect(
+      await run<Answer>(
+        "x.bookings.book",
+        { classId: await klass(type, MAIN_LOCATION_ID) },
+        as(who),
+      ),
+    ).toMatchObject({ result: "booked" });
+    // And at the new home once it moves there.
+    await run("person.location.set", { personId: who.personId, location: harbour }, staff());
+    expect(await run<Answer>("x.bookings.book", { classId: there }, as(who))).toMatchObject({
+      result: "booked",
+    });
+  });
+
+  it("chosen locations: three share a pass and a fourth is not in it", async () => {
+    const type = await create("bookings.classtype", { name: unique("Pilates ") });
+    const fourth = (await open("Fourth ", false)).id;
+    const third = (await open("Third ", false)).id;
+    const shared = await passType({
+      worksAt: "chosen",
+      locations: [MAIN_LOCATION_ID, harbour, third],
+    });
+    const who = await member("chosen");
+    await give(who.personId, shared);
+    const results = [];
+    for (const [i, location] of [MAIN_LOCATION_ID, harbour, third, fourth].entries()) {
+      const answer = await run<Answer>(
+        "x.bookings.book",
+        { classId: await klass(type, location, (3 + 2 * i) * HOUR) },
+        as(who),
+      );
+      results.push(answer.reason ?? answer.result);
+    }
+    expect(results).toEqual(["booked", "booked", "booked", "not_in_plan"]);
+  });
+});
+
+describe("opening a location", () => {
+  it("copies rooms, hours and what differs; no people, bookings or payments", async () => {
+    const from = (await open("Copied from ", true)).id;
+    const room = unique("Studio ");
+    const roomId = await create("bookings.room", { name: room, places: 14, location: from });
+    const type = await create("bookings.classtype", { name: unique("Spin ") });
+    await run(
+      "location.values.set",
+      {
+        of: { object: "bookings.classtype", id: type },
+        field: "agesFrom",
+        location: from,
+        value: 16,
+      },
+      staff(),
+    );
+    await klass(type, from, 5 * HOUR, { room: roomId });
+    const who = await member("resident");
+    await run("person.location.set", { personId: who.personId, location: from }, staff());
+
+    const made = await open("Copied to ", true, { copyFrom: from });
+    expect(made.copied).toEqual(expect.arrayContaining([{ object: "bookings.room", count: 1 }]));
+    const at = async (object: string) =>
+      (
+        await run<{ items: Shape[] }>(
+          "record.list",
+          { object, filter: { field: "location", op: "eq", value: made.id }, limit: 10 },
+          staff(),
+        )
+      ).items;
+    expect((await at("bookings.room")).map((r) => r.values)).toMatchObject([
+      { name: room, places: 14 },
+    ]);
+    expect(await at("bookings.class")).toEqual([]);
+    expect(await at("bookings.booking")).toEqual([]);
+    const { items } = await run<{ items: unknown[] }>(
+      "location.values.list",
+      { location: made.id },
+      staff(),
+    );
+    expect(items).toMatchObject([{ of: { id: type }, field: "agesFrom", value: 16 }]);
+    const home = await run<{ location: string }>(
+      "person.location.get",
+      { personId: who.personId },
+      staff(),
+    );
+    expect(home.location).toBe(from);
+  });
+
+  it("every plan needs an answer, and no keeps it, and what members hold of it, out", async () => {
+    const type = await create("bookings.classtype", { name: unique("Boxing ") });
+    const every = await passType({});
+    const who = await member("holder");
+    const passId = await give(who.personId, every);
+    const error = await refusal(run("location.create", { name: unique("Asked ") }, staff()));
+    expect(error.details).toMatchObject({ rule: "location_plans" });
+
+    const without = await open("Without ", false);
+    for (const [object, id] of [
+      ["memberships.passtype", every],
+      ["memberships.pass", passId],
+    ] as const) {
+      const { values } = await read(object, id);
+      expect(values.worksAt).toBe("chosen");
+      expect(values.locations).toContain(MAIN_LOCATION_ID);
+      expect(values.locations).not.toContain(without.id);
+    }
+    expect(
+      await run<Answer>("x.bookings.book", { classId: await klass(type, without.id) }, as(who)),
+    ).toMatchObject({ result: "refused", reason: "not_in_plan" });
+  });
+});
+
+describe("home location", () => {
+  it("prices a pass at the buyer's home, and shows the same before they buy", async () => {
+    const pass = await passType({ price: 100 });
+    await run(
+      "location.values.set",
+      {
+        of: { object: "memberships.passtype", id: pass },
+        field: "price",
+        location: harbour,
+        value: 80,
+      },
+      staff(),
+    );
+    const who = await member("priced");
+    const shown = async (context: OutsideInvocationContext, input = {}) =>
+      (
+        await run<{ passTypes: { id: string; price: number }[] }>(
+          "x.memberships.passTypes",
+          input,
+          context,
+        )
+      ).passTypes.find((p) => p.id === pass)?.price;
+    const total = async () =>
+      (
+        await run<{ total: number }>(
+          "order.quote",
+          { lines: [{ object: "memberships.passtype", id: pass, quantity: 1 }] },
+          as(who),
+        )
+      ).total;
+    expect([await shown(as(who)), await total()]).toEqual([100, 10_000]);
+    expect(await shown(PUBLIC, { location: harbour })).toBe(80);
+    await run("me.location.set", { location: harbour }, as(who));
+    expect([await shown(as(who)), await total()]).toEqual([80, 8_000]);
+  });
+
+  it("members move it as the business lets them", async () => {
+    const who = await member("mover");
+    try {
+      await run("location.settings.set", { weeksBetween: 8 }, staff());
+      await run("me.location.set", { location: harbour }, as(who));
+      const soon = await refusal(run("me.location.set", { location: MAIN_LOCATION_ID }, as(who)));
+      expect(soon.details).toMatchObject({ rule: "home_too_soon" });
+      await run("location.settings.set", { membersCanMove: false, weeksBetween: 0 }, staff());
+      const never = await refusal(run("me.location.set", { location: MAIN_LOCATION_ID }, as(who)));
+      expect(never.code).toBe("forbidden");
+      // Staff still can.
+      await run(
+        "person.location.set",
+        { personId: who.personId, location: MAIN_LOCATION_ID },
+        staff(),
+      );
+    } finally {
+      await run("location.settings.set", { membersCanMove: true, weeksBetween: 0 }, staff());
+    }
+  });
+});
+
+describe("closing one location", () => {
+  it("cancels its classes and nothing at the others", async () => {
+    const type = await create("bookings.classtype", { name: unique("Row ") });
+    // Eight days on, clear of what the other tests book.
+    const day = new Date(Date.now() + 8 * DAY);
+    const date = day.toISOString().slice(0, 10);
+    const weekly = async (location: string) => {
+      const id = await create("bookings.series", {
+        classType: type,
+        weekdays: [["sun", "mon", "tue", "wed", "thu", "fri", "sat"][day.getUTCDay()]],
+        time: "12:00",
+        length: 60,
+        places: 8,
+        firstDate: date,
+        lastDate: date,
+        timezone: "UTC",
+        location,
+      });
+      await run(
+        "recurring.generate",
+        { object: "bookings.series", id },
+        staff({ actor: "automation" }),
+      );
+      return id;
+    };
+    const [here, there] = [await weekly(MAIN_LOCATION_ID), await weekly(harbour)];
+    const on = async (series: string) =>
+      (
+        await run<{ items: Shape[] }>(
+          "record.list",
+          {
+            object: "bookings.class",
+            filter: {
+              and: [
+                { field: "series", op: "eq", value: series },
+                { field: "state", op: "eq", value: "scheduled" },
+              ],
+            },
+            limit: 5,
+          },
+          staff(),
+        )
+      ).items.length;
+    expect([await on(here), await on(there)]).toEqual([1, 1]);
+    const closed = await run<{ result: string }>(
+      "x.bookings.closeGym",
+      { from: date, until: date, today: date, locations: [harbour] },
+      staff(),
+    );
+    expect(closed.result).toBe("closed");
+    expect([await on(here), await on(there)]).toEqual([1, 0]);
+    const shut = async (location: string) =>
+      (
+        await run<{ closed: unknown }>(
+          "x.bookings.day",
+          { date, timeZone: "UTC", location },
+          staff(),
+        )
+      ).closed !== null;
+    expect([await shut(MAIN_LOCATION_ID), await shut(harbour)]).toEqual([false, true]);
+  });
+});

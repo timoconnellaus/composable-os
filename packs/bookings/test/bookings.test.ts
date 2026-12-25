@@ -21,6 +21,7 @@ const CLASS = {
   startsAt: "2026-12-01T19:00:00.000Z",
   endsAt: "2026-12-01T20:00:00.000Z",
   timezone: "Australia/Sydney",
+  location: "loc_main",
   room: "room_1",
   staffMember: "coach_1",
   notes: "Bring a towel",
@@ -30,6 +31,11 @@ const CLASS = {
   held: 0,
   available: 9,
 };
+
+const LOCATIONS = [
+  { id: "loc_main", name: "Kestrel Lane" },
+  { id: "loc_road", name: "Harbour Road" },
+];
 
 const refusal = (rule: string, extra: Record<string, unknown> = {}) => {
   throw new ExtensionToolError("invalid_input", `Refused: ${rule}`, { rule, ...extra });
@@ -49,11 +55,15 @@ function host(operations: Record<string, (input: Record<string, unknown>) => unk
     },
     operations: {
       "openingHours.day.get": () => ({ day: null }),
+      "location.list": () => ({
+        items: LOCATIONS.map((l) => ({ ...l, state: "open" })),
+      }),
       "public.list": (input) => {
         const rows: Record<string, Record<string, unknown>[]> = {
           "bookings.class": [CLASS],
           "bookings.staffmember": [{ id: "coach_1", name: "Robin", photo: null }],
           "bookings.room": [{ id: "room_1", name: "Main room" }],
+          location: LOCATIONS,
         };
         const items = (rows[String(input.object)] ?? []).map(({ id, ...values }) => ({
           id,
@@ -248,7 +258,7 @@ describe("bookings pack (test host)", () => {
         spendIn: ["booked"],
         returnIn: ["cancelled", "excused", "cancelled_by_us", "moved"],
         at: "class.startsAt",
-        copy: { classType: "class.classType" },
+        copy: { classType: "class.classType", location: "class.location" },
         local: { weekday: "weekday", minute: "minute", zone: "class.timezone" },
         movedFrom: { field: "movedFrom", state: "moved" },
         paidBy: ["memberships.membership", "memberships.pass"],
@@ -290,6 +300,8 @@ describe("bookings pack (test host)", () => {
       "outside.classes",
       // A special day (stage 145).
       "openingHours.day.get",
+      // Which location a class is at (stage 168).
+      "location.list",
     ]);
     const rules = m.objects.classtype?.fields ?? {};
     for (const name of [
@@ -564,6 +576,7 @@ describe("bookings pack (test host)", () => {
         startsAt: CLASS.startsAt,
         endsAt: CLASS.endsAt,
         timeZone: "Australia/Sydney",
+        location: { id: "loc_main", name: "Kestrel Lane" },
         room: { id: "room_1", name: "Main room" },
         staffMember: { id: "coach_1", name: "Robin", photo: null },
         notes: "Bring a towel",
@@ -583,6 +596,30 @@ describe("bookings pack (test host)", () => {
       },
     });
     expect(h.calls.some((c) => c.operation.startsWith("record."))).toBe(false);
+  });
+
+  it("one location's timetable asks only for what is there", async () => {
+    const h = host();
+    await h.runTool(
+      "timetable",
+      { from: "2026-12-01T00:00:00.000Z", location: "loc_main" },
+      { caller: PUBLIC },
+    );
+    expect(h.calls.find((c) => c.operation === "public.list")?.input).toMatchObject({
+      filter: { and: expect.arrayContaining([{ field: "location", op: "eq", value: "loc_main" }]) },
+    });
+  });
+
+  it("a plan that does not work there is answered with the ones that do", async () => {
+    const plans = [{ object: "memberships.plan", id: "plan_all", title: "All locations" }];
+    const h = host({
+      "my.create": () => refusal("allowance", { reason: "not_at_location", plans }),
+    });
+    expect(await h.runTool("book", { classId: "cls_1" }, { caller: MEMBER })).toMatchObject({
+      result: "refused",
+      reason: "not_in_plan",
+      plans: [{ object: "memberships.plan", id: "plan_all", name: "All locations" }],
+    });
   });
 
   it("classGet reads one public class", async () => {

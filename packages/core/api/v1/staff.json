@@ -47562,6 +47562,10 @@
                       "required": {
                         "type": "boolean"
                       },
+                      "byLocation": {
+                        "type": "boolean",
+                        "description": "A location may have its own (location.values.set)"
+                      },
                       "default": {
                         "anyOf": [
                           {
@@ -47623,6 +47627,7 @@
                       "label",
                       "description",
                       "required",
+                      "byLocation",
                       "default",
                       "min",
                       "max",
@@ -47763,6 +47768,10 @@
                 "required": {
                   "type": "boolean"
                 },
+                "byLocation": {
+                  "type": "boolean",
+                  "description": "A location may have its own (location.values.set)"
+                },
                 "default": {
                   "anyOf": [
                     {
@@ -47824,6 +47833,7 @@
                 "label",
                 "description",
                 "required",
+                "byLocation",
                 "default",
                 "min",
                 "max",
@@ -65671,7 +65681,9 @@
         "location.list",
         "location.page",
         "location.plans",
+        "location.prices",
         "location.settings.get",
+        "location.shown",
         "location.values.at",
         "location.values.list"
       ]
@@ -65957,7 +65969,9 @@
         "location.list",
         "location.page",
         "location.plans",
+        "location.prices",
         "location.settings.get",
+        "location.shown",
         "location.values.at",
         "location.values.list"
       ]
@@ -66434,6 +66448,97 @@
       "invalidates": []
     },
     {
+      "name": "location.prices",
+      "description": "Every price a location can have its own of (a plan's, a pass's, a drop-in's), with the usual price and this location's own (null: the same). Amounts in the major unit of `currency`. Change one with location.values.set. People pay the price of their home location; what is paid by the visit is the price of where the visit is. Read-only.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "location": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "location"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "currency": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "object": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "field": {
+                  "type": "string"
+                },
+                "group": {
+                  "type": "string",
+                  "description": "What it is a price of, as its list is called: Plans, Passes"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "detail": {
+                  "description": "Which of a plan's prices it is",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "usual": {
+                  "type": "number"
+                },
+                "here": {
+                  "description": "This location's own; null: the usual one",
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "object",
+                "id",
+                "field",
+                "group",
+                "title",
+                "detail",
+                "usual",
+                "here"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "currency",
+          "items"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
       "name": "location.relocate",
       "description": "Move a located record (a room) to another location together with every record that uses it (its classes and series, past and future, in the Trash too, and what uses those in turn, such as bookings with a location of their own, up to three levels), in one change: the way to correct a record filed at the wrong location, since a used room's location never changes on its own. Times and zones are kept. A request from an AI always waits for a person to apply it. Returns how many records of each object moved.",
       "risk": "write",
@@ -66516,7 +66621,9 @@
         "location.list",
         "location.page",
         "location.plans",
+        "location.prices",
         "location.settings.get",
+        "location.shown",
         "location.values.at",
         "location.values.list"
       ]
@@ -66670,7 +66777,9 @@
         "location.list",
         "location.page",
         "location.plans",
+        "location.prices",
         "location.settings.get",
+        "location.shown",
         "location.values.at",
         "location.values.list"
       ]
@@ -66806,10 +66915,80 @@
         "location.list",
         "location.page",
         "location.plans",
+        "location.prices",
         "location.settings.get",
+        "location.shown",
         "location.values.at",
         "location.values.list"
       ]
+    },
+    {
+      "name": "location.shown",
+      "description": "The locations a customer or a visitor may choose between: those open and shown to the public, the main one first, each with its name, address and time zone, and which is the signed-in customer's home. With one there is nothing to choose, and nothing says so. Read-only.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "shortName": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "address": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "timezone": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "shortName",
+                "address",
+                "timezone"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "home": {
+            "description": "A signed-in customer's home location; null otherwise",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "home"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
     },
     {
       "name": "location.update",
@@ -67095,7 +67274,9 @@
         "location.list",
         "location.page",
         "location.plans",
+        "location.prices",
         "location.settings.get",
+        "location.shown",
         "location.values.at",
         "location.values.list"
       ]
@@ -67524,7 +67705,9 @@
         "location.list",
         "location.page",
         "location.plans",
+        "location.prices",
         "location.settings.get",
+        "location.shown",
         "location.values.at",
         "location.values.list"
       ]
@@ -135490,6 +135673,12 @@
             "minLength": 1,
             "maxLength": 64
           },
+          "location": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "Where it is; left out, its room's location, else the main one"
+          },
           "holderId": {
             "type": "string",
             "minLength": 1,
@@ -135966,6 +136155,7 @@
                   "closed",
                   "staff_only",
                   "no_use",
+                  "not_in_plan",
                   "already_booked",
                   "full",
                   "too_late",
@@ -135983,7 +136173,7 @@
                   "on_hold",
                   "limited"
                 ],
-                "description": "ages: the class is for other ages (see ages, and message says how old they are). birth_date_needed: the class has ages and no date of birth is held (see ages): the customer gives it once, staff add it to the person, then try again. on_hold: the person's bookings are on hold (until when, in message). limited: it is outside what this one person can book. Staff may book them anyway when anyway names a code. no_drop_in: the class cannot be paid for online (no drop-in price). ask_desk: the address given cannot be used. try_later: too many places are held for payment just now. waitlist_closed: the class is full and it is too close to the start to wait for a place (nobody is moved in from the waitlist then). not_open: booking has not opened yet (see opensAt). closed: booking has closed. not_running: the class was cancelled or is over. person_exists: someone on file has that email (see people). possible_duplicates: people on file may be this person (see people; book one of them, or ask again with confirmNew). staff_only: this class is booked by the business. no_use: nothing the customer holds can pay for it (see detail). already_booked: they already have a place. full: no places left. too_late: the class has started, so it cannot be cancelled. not_found: no such class or booking of theirs. changed: it changed meanwhile; try again."
+                "description": "ages: the class is for other ages (see ages, and message says how old they are). birth_date_needed: the class has ages and no date of birth is held (see ages): the customer gives it once, staff add it to the person, then try again. on_hold: the person's bookings are on hold (until when, in message). limited: it is outside what this one person can book. Staff may book them anyway when anyway names a code. no_drop_in: the class cannot be paid for online (no drop-in price). ask_desk: the address given cannot be used. try_later: too many places are held for payment just now. waitlist_closed: the class is full and it is too close to the start to wait for a place (nobody is moved in from the waitlist then). not_open: booking has not opened yet (see opensAt). closed: booking has closed. not_running: the class was cancelled or is over. person_exists: someone on file has that email (see people). possible_duplicates: people on file may be this person (see people; book one of them, or ask again with confirmNew). staff_only: this class is booked by the business. no_use: nothing the customer holds can pay for it (see detail). not_in_plan: what they hold does not work at the class's location (see plans, what they could have that does). already_booked: they already have a place. full: no places left. too_late: the class has started, so it cannot be cancelled. not_found: no such class or booking of theirs. changed: it changed meanwhile; try again."
               },
               "message": {
                 "type": "string"
@@ -136099,6 +136289,30 @@
                 ],
                 "additionalProperties": false,
                 "description": "For ages and birth_date_needed: who it is about, and the ages"
+              },
+              "plans": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "object": {
+                      "type": "string"
+                    },
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "object",
+                    "id",
+                    "name"
+                  ],
+                  "additionalProperties": false
+                },
+                "description": "For not_in_plan: the plans and passes on sale to them that work there"
               }
             },
             "required": [
@@ -136514,6 +136728,7 @@
                   "closed",
                   "staff_only",
                   "no_use",
+                  "not_in_plan",
                   "already_booked",
                   "full",
                   "too_late",
@@ -136531,7 +136746,7 @@
                   "on_hold",
                   "limited"
                 ],
-                "description": "ages: the class is for other ages (see ages, and message says how old they are). birth_date_needed: the class has ages and no date of birth is held (see ages): the customer gives it once, staff add it to the person, then try again. on_hold: the person's bookings are on hold (until when, in message). limited: it is outside what this one person can book. Staff may book them anyway when anyway names a code. no_drop_in: the class cannot be paid for online (no drop-in price). ask_desk: the address given cannot be used. try_later: too many places are held for payment just now. waitlist_closed: the class is full and it is too close to the start to wait for a place (nobody is moved in from the waitlist then). not_open: booking has not opened yet (see opensAt). closed: booking has closed. not_running: the class was cancelled or is over. person_exists: someone on file has that email (see people). possible_duplicates: people on file may be this person (see people; book one of them, or ask again with confirmNew). staff_only: this class is booked by the business. no_use: nothing the customer holds can pay for it (see detail). already_booked: they already have a place. full: no places left. too_late: the class has started, so it cannot be cancelled. not_found: no such class or booking of theirs. changed: it changed meanwhile; try again."
+                "description": "ages: the class is for other ages (see ages, and message says how old they are). birth_date_needed: the class has ages and no date of birth is held (see ages): the customer gives it once, staff add it to the person, then try again. on_hold: the person's bookings are on hold (until when, in message). limited: it is outside what this one person can book. Staff may book them anyway when anyway names a code. no_drop_in: the class cannot be paid for online (no drop-in price). ask_desk: the address given cannot be used. try_later: too many places are held for payment just now. waitlist_closed: the class is full and it is too close to the start to wait for a place (nobody is moved in from the waitlist then). not_open: booking has not opened yet (see opensAt). closed: booking has closed. not_running: the class was cancelled or is over. person_exists: someone on file has that email (see people). possible_duplicates: people on file may be this person (see people; book one of them, or ask again with confirmNew). staff_only: this class is booked by the business. no_use: nothing the customer holds can pay for it (see detail). not_in_plan: what they hold does not work at the class's location (see plans, what they could have that does). already_booked: they already have a place. full: no places left. too_late: the class has started, so it cannot be cancelled. not_found: no such class or booking of theirs. changed: it changed meanwhile; try again."
               },
               "message": {
                 "type": "string"
@@ -136647,6 +136862,30 @@
                 ],
                 "additionalProperties": false,
                 "description": "For ages and birth_date_needed: who it is about, and the ages"
+              },
+              "plans": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "object": {
+                      "type": "string"
+                    },
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "object",
+                    "id",
+                    "name"
+                  ],
+                  "additionalProperties": false
+                },
+                "description": "For not_in_plan: the plans and passes on sale to them that work there"
               }
             },
             "required": [
@@ -136966,6 +137205,33 @@
                   "null"
                 ]
               },
+              "location": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "name"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The location it is at; null when the business has one"
+              },
               "staffMember": {
                 "type": [
                   "string",
@@ -137034,6 +137300,7 @@
               "startsAt",
               "endsAt",
               "timeZone",
+              "location",
               "staffMember",
               "staffMemberId",
               "room",
@@ -137616,6 +137883,16 @@
             "maxLength": 120,
             "description": "Why, as staff read it"
           },
+          "locations": {
+            "maxItems": 100,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "description": "Only these locations close; left out, every one"
+          },
           "today": {
             "type": "string",
             "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
@@ -137760,10 +138037,16 @@
           },
           "timeZone": {
             "default": "UTC",
-            "description": "The zone the date is in (the business's, e.g. Australia/Sydney)",
+            "description": "The zone the date is in (the location's, e.g. Australia/Sydney)",
             "type": "string",
             "minLength": 1,
             "maxLength": 64
+          },
+          "location": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "Only what is at this location; left out, every location's"
           }
         },
         "required": [
@@ -137879,6 +138162,33 @@
                     "null"
                   ]
                 },
+                "location": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "The location it is at; null when the business has one"
+                },
                 "staffMember": {
                   "type": [
                     "string",
@@ -137947,6 +138257,7 @@
                 "startsAt",
                 "endsAt",
                 "timeZone",
+                "location",
                 "staffMember",
                 "staffMemberId",
                 "room",
@@ -138996,6 +139307,7 @@
                   "closed",
                   "staff_only",
                   "no_use",
+                  "not_in_plan",
                   "already_booked",
                   "full",
                   "too_late",
@@ -139013,7 +139325,7 @@
                   "on_hold",
                   "limited"
                 ],
-                "description": "ages: the class is for other ages (see ages, and message says how old they are). birth_date_needed: the class has ages and no date of birth is held (see ages): the customer gives it once, staff add it to the person, then try again. on_hold: the person's bookings are on hold (until when, in message). limited: it is outside what this one person can book. Staff may book them anyway when anyway names a code. no_drop_in: the class cannot be paid for online (no drop-in price). ask_desk: the address given cannot be used. try_later: too many places are held for payment just now. waitlist_closed: the class is full and it is too close to the start to wait for a place (nobody is moved in from the waitlist then). not_open: booking has not opened yet (see opensAt). closed: booking has closed. not_running: the class was cancelled or is over. person_exists: someone on file has that email (see people). possible_duplicates: people on file may be this person (see people; book one of them, or ask again with confirmNew). staff_only: this class is booked by the business. no_use: nothing the customer holds can pay for it (see detail). already_booked: they already have a place. full: no places left. too_late: the class has started, so it cannot be cancelled. not_found: no such class or booking of theirs. changed: it changed meanwhile; try again."
+                "description": "ages: the class is for other ages (see ages, and message says how old they are). birth_date_needed: the class has ages and no date of birth is held (see ages): the customer gives it once, staff add it to the person, then try again. on_hold: the person's bookings are on hold (until when, in message). limited: it is outside what this one person can book. Staff may book them anyway when anyway names a code. no_drop_in: the class cannot be paid for online (no drop-in price). ask_desk: the address given cannot be used. try_later: too many places are held for payment just now. waitlist_closed: the class is full and it is too close to the start to wait for a place (nobody is moved in from the waitlist then). not_open: booking has not opened yet (see opensAt). closed: booking has closed. not_running: the class was cancelled or is over. person_exists: someone on file has that email (see people). possible_duplicates: people on file may be this person (see people; book one of them, or ask again with confirmNew). staff_only: this class is booked by the business. no_use: nothing the customer holds can pay for it (see detail). not_in_plan: what they hold does not work at the class's location (see plans, what they could have that does). already_booked: they already have a place. full: no places left. too_late: the class has started, so it cannot be cancelled. not_found: no such class or booking of theirs. changed: it changed meanwhile; try again."
               },
               "message": {
                 "type": "string"
@@ -139129,6 +139441,30 @@
                 ],
                 "additionalProperties": false,
                 "description": "For ages and birth_date_needed: who it is about, and the ages"
+              },
+              "plans": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "object": {
+                      "type": "string"
+                    },
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "object",
+                    "id",
+                    "name"
+                  ],
+                  "additionalProperties": false
+                },
+                "description": "For not_in_plan: the plans and passes on sale to them that work there"
               }
             },
             "required": [
@@ -139271,6 +139607,30 @@
                 ],
                 "additionalProperties": false,
                 "description": "For ages and birth_date_needed: who it is about, and the ages"
+              },
+              "plans": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "object": {
+                      "type": "string"
+                    },
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "object",
+                    "id",
+                    "name"
+                  ],
+                  "additionalProperties": false
+                },
+                "description": "For not_in_plan: the plans and passes on sale to them that work there"
               }
             },
             "required": [
@@ -139970,6 +140330,7 @@
                   "closed",
                   "staff_only",
                   "no_use",
+                  "not_in_plan",
                   "already_booked",
                   "full",
                   "too_late",
@@ -139987,7 +140348,7 @@
                   "on_hold",
                   "limited"
                 ],
-                "description": "ages: the class is for other ages (see ages, and message says how old they are). birth_date_needed: the class has ages and no date of birth is held (see ages): the customer gives it once, staff add it to the person, then try again. on_hold: the person's bookings are on hold (until when, in message). limited: it is outside what this one person can book. Staff may book them anyway when anyway names a code. no_drop_in: the class cannot be paid for online (no drop-in price). ask_desk: the address given cannot be used. try_later: too many places are held for payment just now. waitlist_closed: the class is full and it is too close to the start to wait for a place (nobody is moved in from the waitlist then). not_open: booking has not opened yet (see opensAt). closed: booking has closed. not_running: the class was cancelled or is over. person_exists: someone on file has that email (see people). possible_duplicates: people on file may be this person (see people; book one of them, or ask again with confirmNew). staff_only: this class is booked by the business. no_use: nothing the customer holds can pay for it (see detail). already_booked: they already have a place. full: no places left. too_late: the class has started, so it cannot be cancelled. not_found: no such class or booking of theirs. changed: it changed meanwhile; try again."
+                "description": "ages: the class is for other ages (see ages, and message says how old they are). birth_date_needed: the class has ages and no date of birth is held (see ages): the customer gives it once, staff add it to the person, then try again. on_hold: the person's bookings are on hold (until when, in message). limited: it is outside what this one person can book. Staff may book them anyway when anyway names a code. no_drop_in: the class cannot be paid for online (no drop-in price). ask_desk: the address given cannot be used. try_later: too many places are held for payment just now. waitlist_closed: the class is full and it is too close to the start to wait for a place (nobody is moved in from the waitlist then). not_open: booking has not opened yet (see opensAt). closed: booking has closed. not_running: the class was cancelled or is over. person_exists: someone on file has that email (see people). possible_duplicates: people on file may be this person (see people; book one of them, or ask again with confirmNew). staff_only: this class is booked by the business. no_use: nothing the customer holds can pay for it (see detail). not_in_plan: what they hold does not work at the class's location (see plans, what they could have that does). already_booked: they already have a place. full: no places left. too_late: the class has started, so it cannot be cancelled. not_found: no such class or booking of theirs. changed: it changed meanwhile; try again."
               },
               "message": {
                 "type": "string"
@@ -140103,6 +140464,30 @@
                 ],
                 "additionalProperties": false,
                 "description": "For ages and birth_date_needed: who it is about, and the ages"
+              },
+              "plans": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "object": {
+                      "type": "string"
+                    },
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "object",
+                    "id",
+                    "name"
+                  ],
+                  "additionalProperties": false
+                },
+                "description": "For not_in_plan: the plans and passes on sale to them that work there"
               }
             },
             "required": [
@@ -140252,6 +140637,33 @@
                   "null"
                 ]
               },
+              "location": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "name"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The location it is at; null when the business has one"
+              },
               "staffMember": {
                 "type": [
                   "string",
@@ -140320,6 +140732,7 @@
               "startsAt",
               "endsAt",
               "timeZone",
+              "location",
               "staffMember",
               "staffMemberId",
               "room",
