@@ -106,5 +106,6 @@ them, but nothing in the app set a brand or loaded the tokens.
 `packages/product`), so the platform's code named the gym and the trades product. Each brand in
 `design/tokens/tokens.css` now says whose it is (`--brand-of`, `"product"` or `"client"`), and
 `design/tools/native-brands.mjs` writes the one list, `packages/product/src/themes.ts`, from it. A
-new product's theme is a block in the tokens and no code. Which themes there are, and what refuses a
+new product's theme is a block in the tokens and no platform code (a name the industry-words check
+refuses is also allowed for that one file). Which themes there are, and what refuses a
 client's brand, is as before.

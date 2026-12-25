@@ -58,7 +58,8 @@ export function rulesOf(css) {
 
 /** The brands tokens.css names: the default (its first Brand rule on :root) and each [data-brand]. */
 export function brandsOf(css) {
-  return ["Composable OS", ...[...css.matchAll(/\[data-brand="([^"]+)"\]/g)].map((m) => m[1])];
+  const named = rulesOf(css).map((r) => /^\[data-brand="([^"]+)"\]$/.exec(r.selector)?.[1]);
+  return ["Composable OS", ...new Set(named.filter((name) => name !== undefined))];
 }
 
 /** The brands a product's staff app may wear: each says whose it is, a product's or a client's. */

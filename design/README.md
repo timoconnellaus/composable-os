@@ -17,7 +17,7 @@ older screens were drawn in, is gone (ADR 1830); its files are in the git histor
 | `tools/mockups.mjs` | Draws every screen in `mockups.json` from the code into `.kim/mockups` |
 | `tools/screens-check.mjs` | Reads every screen in `mockups.json` for contrast, small targets on a phone, cut-off text, and words with nothing filled in |
 | `tools/parts-a11y.mjs` | Reads every part in `parts.json` with axe-core |
-| `tools/native-brands.mjs` | Writes the phone's themes from `tokens/tokens.css`; `--check` runs in `pnpm lint` |
+| `tools/native-brands.mjs` | Writes the phone's themes, and the list of themes a product may name, from `tokens/tokens.css`; `--check` runs in `pnpm lint` |
 | `tools/harness.mjs`, `tools/walk.mjs` | What the tools share: the pages that draw a screen or a part, and pressing through a mock-up |
 | `tools/screens.mjs`, `tools/screen-readings.mjs`, `tools/known-faults.mjs` | The list of screens, how each check reads one, and the counting against `known-faults.json` |
 
@@ -145,7 +145,8 @@ the default.
   new). Say whose it is with `--brand-of`: `"product"` when a product may name it as its `theme`,
   `"client"` when it is one client's own. Then run `node design/tools/native-brands.mjs`, which
   writes the phone's colours and the list of themes a product may name
-  (`packages/product/src/themes.ts`). No part or screen is coloured by hand for a
+  (`packages/product/src/themes.ts`). A theme named with a word `scripts/check-industry-words.mjs`
+  refuses is also allowed for that file in `scripts/industry-words.mjs`. No part or screen is coloured by hand for a
   theme.
 - **Text on the brand colour** is `primary-foreground` (`onPrimary` in the phone apps) and must
   reach 4.5 to 1 on `primary`. A brand colour too light for words on white (the Tradies yellow is
