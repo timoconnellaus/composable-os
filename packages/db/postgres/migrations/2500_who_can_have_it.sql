@@ -1,4 +1,4 @@
--- Stage 170 (ADRs 2300 to 2304): who can have an offer, a plan or a price; proof people send; and
+-- Stage 170 (ADRs 2300 to 2303): who can have an offer, a plan or a price; proof people send; and
 -- an offer's money off a membership. Adds, and allows more than before: a discount's use may be a
 -- subscription's (`order_id` empty), and may take nothing off the money (a free pass). Nothing
 -- there changes what it says. It is marked breaking all the same (stage 70): a release before this

@@ -243,3 +243,6 @@ does not play, with nothing to say so).
 
 Switching off a pack that was quarantined turns off the parts that wait on it, as switching off a
 running one does.
+
+**Amended 2026-12-25** (stage 170): Offers declares a part for Memberships (`whoPlans`, `plans` and
+`giftPass` on an offer). Without Memberships the fields are not there and the editor does not ask.

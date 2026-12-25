@@ -88,8 +88,8 @@ and nothing stronger than the repository shows:
 - What a built card says is not built yet is built: members booking their own one-to-one
   sessions online (stage 49 step 6) drops that line from the Bookings cards in row 5 and G4.
 - Packs that are merged in part and not on the site until their spec's site step: Forms (stage
-  29 step 8, with feedback after a class), Offers, promo codes and member prices (stage 34 step
-  10), the Shop (stage 37 step 9, once built end to end), Equipment (stage 59 step 8), Jobs
+  29 step 8, with feedback after a class), the rest of Offers: promo codes in the shop, vouchers and referrals (stage 34
+  step 10; offers on memberships, stage 170, are in the Memberships card), the Shop (stage 37 step 9, once built end to end), Equipment (stage 59 step 8), Jobs
   (stage 39 step 7), texts and pushes (stage 30 step 7) and outside practitioners (stage 43). The member's
   contact preferences in My account (stage 30 step 5) go on G4's "Members' own account" once an
   e2e journey drives them (stage 30 step 7).

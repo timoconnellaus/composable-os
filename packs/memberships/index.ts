@@ -38,8 +38,10 @@ import {
   whoFields,
   whoPlansField,
 } from "@composable-os/sdk";
+import { membershipsAutomations } from "./automations.ts";
 import { membershipsDashboards } from "./dashboards.ts";
 import { buyPlan, plans, savePlan, staffPlans } from "./plan-tools.ts";
+import { membershipsRoutineMail } from "./routine-mail.ts";
 import { buy, givePass, holdings, mine, passTypes, voidPass } from "./tools.ts";
 
 /** Who a plan or pass is for by age, which anyone deciding on one reads (ADR 2041). */
@@ -265,7 +267,8 @@ export default defineExtension({
       // The member's own id and the children staff linked to them (ADR 0540).
       "me.family",
     ],
-    modules: ["ops"],
+    // routine-mail and email-send: the one email before an intro ends (routine-mail.ts).
+    modules: ["ops", "routine-mail", "email-send"],
   },
   objects: {
     plan: {
@@ -710,6 +713,14 @@ export default defineExtension({
           description:
             "A person buys one of these once, across every pass type marked so, signed in.",
         },
+        suggestPlan: {
+          type: "relation",
+          label: "Plan to suggest before it ends",
+          to: "memberships.plan",
+          description:
+            "Three days before the pass ends, its {term:customer} is emailed this plan, once. " +
+            "Empty: nothing is sent.",
+        },
         status: { type: "select", label: "Status", default: "draft", options: ON_SALE },
       },
       public: {
@@ -1045,6 +1056,14 @@ export default defineExtension({
   // plan. Off until a person sets it; what any law requires is the business's to confirm.
   settingsPlace: "people",
   settings: {
+    plansUrl: {
+      type: "text",
+      label: "Where your plans are",
+      description:
+        "The page on your site with your plans (https), linked from the email sent before an " +
+        "intro pass ends, when it is on your site (Settings → Routine email). Empty: no link.",
+      personApproves: true,
+    },
     // One payment day (stage 151, ADR 2112). It changes nothing for a member who has joined.
     payDay: {
       type: "select",
@@ -1096,6 +1115,8 @@ export default defineExtension({
       personApproves: true,
     },
   },
+  routineMail: membershipsRoutineMail,
+  automations: membershipsAutomations,
   tools: {
     plans,
     passTypes,

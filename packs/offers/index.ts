@@ -2,8 +2,8 @@
 // an amount, or a set price), on what (drop-in classes, event tickets, passes, courses, shop
 // goods), for whom (anyone, signed-in customers, members, new customers, an organisation, a tag),
 // when, and how often; it applies by a **promo code** the buyer types (one shared word, or a batch
-// of single-use codes) or **by itself** (a member's price, a customer rate). The pack's records are
-// discounts and codes; the word "offer" alone is not used for them (CONTEXT.md).
+// of single-use codes) or **by itself** (a member's price, a customer rate). On screens a discount is
+// an offer (stage 170); the records keep their names, `offers.discount` and `offers.code`.
 //
 // Everything that is a rule is the host's, declared here as the `discount` behaviour (ADR 0693):
 //   - the host reads a live discount when it prices an order (`priceOrder`), works out the order's

@@ -466,6 +466,7 @@ const BEFORE: Record<string, Record<string, unknown>> = {
           { value: "birth_date_needed", label: "No date of birth" },
           { value: "person_on_hold", label: "On hold" },
           { value: "person_limited", label: "Outside what they can book" },
+          { value: "who_can", label: "Not who it is for" },
         ],
         readOnly: true,
         type: "multiSelect",
@@ -497,6 +498,8 @@ const BEFORE: Record<string, Record<string, unknown>> = {
       },
     },
     icon: "calendar-heart",
+    // Since stage 170: someone who came to one has been here before.
+    joined: { person: "person", states: ["attended"] },
     indexes: [
       ["startsAt"],
       ["staffMember", "startsAt"],
