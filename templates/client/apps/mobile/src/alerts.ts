@@ -180,9 +180,14 @@ export function openOf(response: unknown): AlertOpen | null {
   );
 }
 
-/** The tab that shows a record an alert is about. Add your own packs' records. */
-const TAB_OF: Readonly<Record<string, string>> = {
-  "bookings.booking": "calendar",
+/**
+ * The tab that shows a record an alert is about, and what opens it there. Add your own packs'
+ * records. The calendar takes a class booking by its id alone and any other entry as `kind:id`.
+ */
+const TAB_OF: Readonly<Record<string, { tab: string; at: (id: string) => string }>> = {
+  "bookings.booking": { tab: "calendar", at: (id) => id },
+  "bookings.appointment": { tab: "calendar", at: (id) => `bookings.appointment:${id}` },
+  "bookings.roombooking": { tab: "calendar", at: (id) => `bookings.roombooking:${id}` },
 };
 
 /** Where a pressed alert goes among the app's tabs; null for one with no screen here. */
@@ -190,6 +195,7 @@ export function alertLink<K extends string>(
   open: AlertOpen | null,
   tabs: readonly K[],
 ): AppLink<K> | null {
-  const tab = open ? tabs.find((key) => key === TAB_OF[open.object]) : undefined;
-  return tab && open ? { tab, at: open.id } : null;
+  const shown = open ? TAB_OF[open.object] : undefined;
+  const tab = tabs.find((key) => key === shown?.tab);
+  return open && shown && tab ? { tab, at: shown.at(open.id) } : null;
 }

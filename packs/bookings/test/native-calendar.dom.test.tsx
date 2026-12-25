@@ -275,6 +275,12 @@ describe("the member's calendar", () => {
     expect(words()).not.toContain("Add to phone calendar");
   });
 
+  it("opens another kind of entry an alert names", async () => {
+    await open({ at: "bookings.appointment:apt_1" });
+    expect(words()).toContain("Personal training");
+    expect(words()).not.toContain("Junior Movers");
+  });
+
   it("opens the booking a link names, and the calendar when it is over", async () => {
     await open({ at: "bk_strength" });
     expect(words()).toContain("Cancel booking");

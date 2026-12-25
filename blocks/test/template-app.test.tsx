@@ -192,6 +192,16 @@ describe("a pressed alert", () => {
     }
   });
 
+  it("opens a one to one and a booked room by what they are", () => {
+    for (const object of ["bookings.appointment", "bookings.roombooking"]) {
+      const request = { content: { data: { open: { ...open, object } } } };
+      expect(alertLink(openOf(pressed(request)), tabs)).toEqual({
+        tab: "calendar",
+        at: `${object}:bk_9f-2`,
+      });
+    }
+  });
+
   it("opens the app and no more for anything else", () => {
     for (const request of [
       {},

@@ -144,7 +144,8 @@ The template mobile app takes the business's alerts when `product.ts` has `mobil
 - The phone remembers a no. Contact preferences then says that notifications are off on this phone, with
   a button to the phone's settings (`native-account-contact`'s `alerts`).
 - Pressing an alert opens the record it is about, also when the app was closed. `TAB_OF` in
-  `src/alerts.ts` names the tab for each kind of record: add your own packs' there.
+  `src/alerts.ts` names the tab for each kind of record: add your own packs' there. The calendar opens a class booking,
+  a one to one and a booked room.
 - Signing out stops them on that phone.
 
 An app made before this copies `src/alerts.ts`, `src/phone.ts` and their use in `App.tsx`,
