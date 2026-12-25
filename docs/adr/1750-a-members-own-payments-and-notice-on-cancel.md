@@ -61,3 +61,10 @@ subscription has `failing_since`, from which access is counted (`PAST_DUE_GRACE_
 failed payment as owed, with the day of the next try and the provider's page to pay it on, so the member
 sees the amount with **Pay now** and **Change card**. The business chooses a fee, when bookings go on
 hold and when staff are told.
+
+## Amended 2026-12-25 (stage 161)
+Decision 2 is replaced by [ADR 2210](2210-what-leaving-takes-is-kept-on-the-subscription.md) and
+[ADR 2212](2212-leaving-is-a-record-with-one-last-day.md). Notice is said on each plan, in days, weeks,
+months or payments. A new plan starts at 14 days, and a plan already on sale stays at none. It is still
+the notice in force when somebody joined that binds them. It is switched off until a person turns it on,
+because no lawyer has looked at it.

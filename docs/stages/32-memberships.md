@@ -960,6 +960,7 @@ Ordered by how much each changes the build; 32a's first. All were decided on 202
    ledger of carried uses and make "how many have I got" a calculation.
 
 10. **Can a membership be paused (frozen)?** *Decided 2026-11-22: (b) (32b).*
+    *2026-12-25 (stage 161): somebody paused can leave. The pause ends and the notice starts.*
     - (a) No.
     - (b) Yes, by staff, for a set time (a minimum and maximum the company sets), nothing charged
       and nothing spent meanwhile.
@@ -970,6 +971,8 @@ Ordered by how much each changes the build; 32a's first. All were decided on 202
     in 12 months and starts at the period's end, which may not be the gym's rule).
 
 11. **Do memberships have a minimum term or a notice period?** *Decided 2026-11-22: (a) (32b).*
+    *Changed 2026-12-25: a business chooses contracts (stage 151) and notice and what leaving early costs
+    (stage 161, ADRs 2210 to 2212). Off until it does.*
     - (a) No: cancel any time, effective at the period's end.
     - (b) A minimum term (for example 3 or 12 months), with early ending only by staff.
     - (c) A notice period (a cancellation takes effect after N days).
