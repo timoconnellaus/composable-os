@@ -200,6 +200,11 @@ Hyperdrive; the decision stands. Writes of one client still run one at a time: e
 takes the client's advisory lock first, at `READ COMMITTED` (stage 67, "Writes, guards and the
 lock").
 
+## Amended 2026-12-25 (stage 153, ADR 2131)
+
+A place on a waitlist counts towards the limits on how much one person books. Moving from it into a
+place is not judged again: it was counted when they joined.
+
 ## Amended 2026-12-25: a waiter on hold is passed over (stage 146)
 
 A waiter who is on hold, or limited to other things, when their turn comes is passed over with the

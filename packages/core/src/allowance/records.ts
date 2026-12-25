@@ -51,7 +51,7 @@ import { type AllowancePer, type AllowancePeriod, boundOf, periodOf } from "./pe
 
 type HolderDefinition = Extract<AllowanceDefinition, { kind: "holder" }>;
 type SpenderDefinition = Extract<AllowanceDefinition, { kind: "spender" }>;
-type Values = Record<string, unknown>;
+export type Values = Record<string, unknown>;
 
 const PERIODS: readonly AllowancePer[] = ["total", "week", "month"];
 
@@ -106,6 +106,9 @@ export function setAllowanceRecordUpdate(update: RecordUpdate): void {
   recordUpdate = update;
 }
 
+/** What a read as the host needs of its caller: the database. */
+export type DbContext = Pick<HandlerContext, "db">;
+
 // --- Reading records as the host -----------------------------------------------------------------
 
 function fieldValue(object: ObjectDefinition, row: Values | undefined, name: string): unknown {
@@ -118,13 +121,13 @@ function fieldValue(object: ObjectDefinition, row: Values | undefined, name: str
   return type && FIELD_TYPE_REGISTRY[type] ? FIELD_TYPE_REGISTRY[type].fromStorage(raw) : raw;
 }
 
-function rowValues(object: ObjectDefinition, row: Values): Values {
+export function rowValues(object: ObjectDefinition, row: Values): Values {
   return Object.fromEntries(object.fields.map((f) => [f.name, fieldValue(object, row, f.name)]));
 }
 
 /** A record's values, read org-wide from its object's view (live records only). */
 async function readValues(
-  ctx: HandlerContext,
+  ctx: DbContext,
   object: ObjectDefinition,
   id: string,
 ): Promise<Values | undefined> {
@@ -136,7 +139,7 @@ async function readValues(
 
 /** The organisation's zone, read once per call. */
 const zones = new WeakMap<object, Promise<string>>();
-function orgZone(ctx: HandlerContext): Promise<string> {
+function orgZone(ctx: DbContext): Promise<string> {
   let zone = zones.get(ctx);
   if (!zone) {
     zone = loadGeneralSettings(ctx.db).then((s) => s.timezone || "UTC");
@@ -454,7 +457,7 @@ function refusal(details: AllowanceRefusalDetails): ValidationError {
 }
 
 /** A holder that could pay for a spender, as read for choosing. */
-interface Candidate {
+export interface Candidate {
   object: ObjectDefinition;
   def: HolderDefinition;
   id: string;
@@ -467,8 +470,8 @@ interface Candidate {
  * and object), then each holder's record by id for its conditions. Any state: the reasons are
  * wanted.
  */
-async function holdersOf(
-  ctx: HandlerContext,
+export async function holdersOf(
+  ctx: DbContext,
   spender: ObjectDefinition,
   personId: string,
 ): Promise<Candidate[]> {
@@ -506,7 +509,7 @@ async function holdersOf(
 type Clause = HolderDefinition["spendsOn"][number]["when"][number];
 
 /** The locations a plan is judged by: the person's home, and the main one for a record at none. */
-interface Places {
+export interface Places {
   home: string | null;
   main: string | null;
 }
@@ -561,7 +564,7 @@ function meets(
 }
 
 /** Why a holder cannot pay for this spender at `at`, or null when it can (uses aside). */
-function cannotPay(
+export function cannotPay(
   candidate: Candidate,
   spender: ObjectDefinition,
   values: Values,
@@ -595,8 +598,8 @@ function cannotPay(
 }
 
 /** The person's home and the main location, read only when something they hold is judged by them. */
-async function placesFor(
-  ctx: HandlerContext,
+export async function placesFor(
+  ctx: DbContext,
   person: string,
   candidates: readonly Candidate[],
 ): Promise<Places> {
@@ -609,8 +612,11 @@ async function placesFor(
   return { home, main };
 }
 
-/** How many plans a refusal names: enough to choose from, short enough to read. */
+/** How many plans a refusal of the place names: enough to choose from, short enough to read. */
 const PLANS_NAMED = 3;
+
+/** How many are read, and how many a refusal for uses gone gives to choose one from. */
+const PLANS_READ = 100;
 
 /**
  * What a member could buy that works where the spender is (ADR 2281): records of the object the
@@ -624,6 +630,7 @@ async function plansThatCover(
   spender: ObjectDefinition,
   values: Values,
   places: Places,
+  most = PLANS_NAMED,
 ): Promise<{ object: string; id: string; title: string }[]> {
   const follows = candidate.object.worksAt?.follows;
   const to = candidate.object.fields.find((f) => f.name === follows)?.options?.to;
@@ -634,7 +641,7 @@ async function plansThatCover(
     .selectFrom(buyableSource({ principal }, object))
     .select("id")
     .orderBy("id")
-    .limit(100)
+    .limit(PLANS_READ)
     .execute();
   if (!seen.length) return [];
   const rows = await ctx.db
@@ -657,7 +664,7 @@ async function plansThatCover(
         ),
       ),
     )
-    .slice(0, PLANS_NAMED)
+    .slice(0, most)
     .map((plan) => ({
       object: object.name,
       id: plan.id,
@@ -733,8 +740,8 @@ interface SpenderRead {
  * Reads what the spender's copies, time and local values come from. `overrides` gives a related
  * record's values as a write in this batch leaves them (a class being rescheduled).
  */
-async function readSpender(
-  ctx: HandlerContext,
+export async function readSpender(
+  ctx: DbContext & { readonly now: string },
   object: ObjectDefinition,
   def: SpenderDefinition,
   after: Values,
@@ -865,7 +872,8 @@ async function spendFor(
         ? { plans: await plansThatCover(ctx, person, c, object, values, places) }
         : {}),
     });
-  const full = (c: (typeof judged)[number]) =>
+  // Every plan that would pay for it, where it is: the caller offers the one with more in it.
+  const full = async (c: (typeof judged)[number]) =>
     refusal({
       rule: "allowance",
       reason: "no_uses_left",
@@ -874,13 +882,16 @@ async function spendFor(
       period: c.room.period.key,
       uses: c.room.uses ?? 0,
       used: c.room.used,
+      ...(c.object.worksAt
+        ? { plans: await plansThatCover(ctx, person, c, object, values, places, PLANS_READ) }
+        : {}),
     });
   let chosen: (typeof judged)[number] | undefined;
   if (options.named) {
     chosen = judged.find((c) => c.id === options.named);
     if (!chosen) throw refusal({ rule: "allowance", reason: await notTheirs(ctx, options.named) });
     if (chosen.reason) throw await cannot(chosen, chosen.reason);
-    if (!hasRoom(chosen.room)) throw full(chosen);
+    if (!hasRoom(chosen.room)) throw await full(chosen);
   } else {
     const ordered = judged.sort(precedence);
     const covering = ordered.filter((c) => c.reason === null);
@@ -894,7 +905,7 @@ async function spendFor(
     chosen = preferred ?? covering.find((c) => hasRoom(c.room));
     // Every holder that covers it is full: refused here, with the first's real numbers, never
     // left to the database (the dry run and the real run then agree).
-    if (!chosen) throw full(covering[0] as (typeof covering)[number]);
+    if (!chosen) throw await full(covering[0] as (typeof covering)[number]);
   }
   const holder = { object: chosen.object.name, id: chosen.id };
   addPending(

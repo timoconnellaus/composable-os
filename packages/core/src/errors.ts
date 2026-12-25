@@ -700,6 +700,36 @@ const REFUSALS: Refusal[] = [
         rule: "not_free_time",
       }),
   },
+  // One Person past a limit on how much they book (migration 2330, ADR 2131): another of their
+  // bookings committed after the read before this write.
+  {
+    rules: ["core_limit_overlap"],
+    refuse: () =>
+      new ConflictError("They have another at the same time, so nothing was changed.", {
+        rule: "limit_overlap",
+      }),
+  },
+  {
+    rules: ["core_limit_in_row"],
+    refuse: () =>
+      new ConflictError("Two in a row are not allowed, so nothing was changed.", {
+        rule: "limit_in_row",
+      }),
+  },
+  {
+    rules: ["core_limit_in_day"],
+    refuse: () =>
+      new ConflictError("They have the most allowed in a day, so nothing was changed.", {
+        rule: "limit_in_day",
+      }),
+  },
+  {
+    rules: ["core_limit_at_once"],
+    refuse: () =>
+      new ConflictError("They have the most allowed at once, so nothing was changed.", {
+        rule: "limit_at_once",
+      }),
+  },
   // A personal link used, or expired, while these answers were being kept (migration 1010, ADR
   // 0723): of two answers racing for one link exactly one landed. The same words as any link
   // that cannot be used, naming nothing about it.

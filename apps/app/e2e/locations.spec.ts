@@ -17,7 +17,7 @@ async function op<T>(request: APIRequestContext, name: string, input: unknown) {
   return body.data as T;
 }
 
-const LATE = "Late cancel from (minutes before)";
+const LATE = "Free to cancel until";
 
 interface Shown {
   items: { id: string; name: string }[];
@@ -37,7 +37,7 @@ async function answerPlans(page: Page, no: string) {
 test("an owner opens a second location like the first, and changes only what differs", {
   tag: "@phone",
 }, async ({ page, browser, baseURL }) => {
-  if (!process.env.T) test.setTimeout(180_000);
+  test.setTimeout(180_000);
   await installShipped(page.request, "bookings");
   await installShipped(page.request, "memberships");
   const room = unique("Studio ");
@@ -50,7 +50,9 @@ test("an owner opens a second location like the first, and changes only what dif
 
   // With one location nothing says so.
   await open(page, "/settings/business/bookings");
-  await expect(page.getByLabel(LATE, { exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("combobox", { name: LATE, exact: true }).filter({ visible: true }),
+  ).toBeVisible();
   await expect(page.getByText("Same at every location")).toHaveCount(0);
 
   const name = unique("Harbour Road ");
@@ -81,11 +83,14 @@ test("an owner opens a second location like the first, and changes only what dif
 
     // The same line under the setting itself, and only for the location that differs.
     await open(page, "/settings/business/bookings");
-    const setting = page.getByLabel(LATE, { exact: true }).locator("..");
-    await setting.getByRole("button", { name: "Different at a location" }).click();
+    const cancelling = page.getByRole("group", { name: "Cancelling" });
+    await cancelling.getByRole("button", { name: "Different at a location" }).click();
     await page.getByRole("menuitem", { name }).click();
-    await page.getByLabel(`${LATE} at ${name}`).fill("720");
-    await page.getByRole("button", { name: "Save settings" }).first().click();
+    await cancelling
+      .getByRole("combobox", { name: `${LATE} at ${name}` })
+      .filter({ visible: true })
+      .click();
+    await page.getByRole("option", { name: "12 hours" }).click();
     await expect
       .poll(async () => {
         const { items } = await op<{
@@ -113,6 +118,8 @@ test("an owner opens a second location like the first, and changes only what dif
     if (made) await op(page.request, "location.close", { id: made.id });
   }
   await open(page, "/settings/business/bookings");
-  await expect(page.getByLabel(LATE, { exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("combobox", { name: LATE, exact: true }).filter({ visible: true }),
+  ).toBeVisible();
   await expect(page.getByText("Same at every location")).toHaveCount(0);
 });

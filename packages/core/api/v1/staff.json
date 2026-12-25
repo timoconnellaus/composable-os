@@ -26695,6 +26695,300 @@
       ]
     },
     {
+      "name": "capacity.clashes",
+      "description": "Who holds a place on some records (classes) and has another at the same time: for telling staff who a change of time puts in two places at once. Give startsAt and endsAt to ask about one record's new time before it is changed; without them, as each is now. Changes nothing, at most 100 people.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "ids": {
+            "minItems": 1,
+            "maxItems": 200,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
+          },
+          "startsAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+          },
+          "endsAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+          }
+        },
+        "required": [
+          "object",
+          "ids"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "clashes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "on": {
+                  "type": "string",
+                  "description": "The record they hold a place on"
+                },
+                "person": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name"
+                  ],
+                  "additionalProperties": false
+                },
+                "other": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "title": {
+                      "description": "What it is of (the class)",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "startsAt": {
+                      "type": "string"
+                    },
+                    "endsAt": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "title",
+                    "startsAt",
+                    "endsAt"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "on",
+                "person",
+                "other"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "clashes"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
+      "name": "capacity.entry",
+      "description": "When a person may take a place on each of some records (classes), and which booking limits taking one would pass: opensAt and closesAt (ISO 8601) by the class's own rules, the organisation's, and the plan or pass the person holds; limits as the most at once, the most in a day, two at the same time, two in a row. Staff may name any person, and are not bound by either; a signed-in customer asks about themselves or a child they act for; the public get the times for someone holding nothing. Read-only.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "description": "The object whose places are taken (a class)"
+          },
+          "ids": {
+            "minItems": 1,
+            "maxItems": 200,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
+          },
+          "person": {
+            "description": "Left out: the customer asking",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "leaving": {
+            "description": "A record of theirs given up for the new one (a booking being moved): not counted",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "object",
+          "ids"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "entries": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "opensAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "closesAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "opens": {
+                  "type": "object",
+                  "properties": {
+                    "holds": {
+                      "type": "boolean",
+                      "description": "Whether a plan or pass they hold covers it"
+                    },
+                    "days": {
+                      "description": "Days ahead it opens for them",
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "holderDays": {
+                      "description": "Days ahead it opens for someone whose plan or pass has no number of its own",
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "holds",
+                    "days",
+                    "holderDays"
+                  ],
+                  "additionalProperties": false
+                },
+                "limits": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "rule": {
+                        "type": "string",
+                        "enum": [
+                          "overlap",
+                          "in_row",
+                          "in_day",
+                          "at_once"
+                        ],
+                        "description": "overlap: another at the same time; in_row: straight after or before another; in_day: the most in a day; at_once: the most at once"
+                      },
+                      "most": {
+                        "type": "number",
+                        "description": "The limit's number; minutes for in_row"
+                      },
+                      "count": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991,
+                        "description": "How many of theirs count towards it now"
+                      },
+                      "other": {
+                        "description": "The one it is at the same time as, or next to",
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "title": {
+                            "description": "What it is of (the class)",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "startsAt": {
+                            "type": "string"
+                          },
+                          "endsAt": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "title",
+                          "startsAt",
+                          "endsAt"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "required": [
+                      "rule",
+                      "most",
+                      "count"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "id",
+                "opensAt",
+                "closesAt",
+                "opens",
+                "limits"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "entries"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
       "name": "capacity.get",
       "description": "How many places a record of an object with a capacity has left (a ticket type, a class). Staff get places, held (while someone pays), taken (paid), available, and the pool's numbers when the record draws on a parent's places. Customers and the public get only what the object shows: the number left, a low-stock warning, or available / sold out. A record something can wait for (a class) also says how many wait, never who, and when its waitlist stops moving people in, and until when a place taken now may be cancelled in time. With show exact, outsiders are also told how many places it has. Read-only; claims nothing.",
       "risk": "read",
@@ -82597,7 +82891,7 @@
             "properties": {
               "rules": {
                 "minItems": 1,
-                "maxItems": 4,
+                "maxItems": 10,
                 "type": "array",
                 "items": {
                   "type": "string",
@@ -82605,7 +82899,13 @@
                     "ages",
                     "birth_date_needed",
                     "person_on_hold",
-                    "person_limited"
+                    "person_limited",
+                    "not_open",
+                    "closed",
+                    "overlap",
+                    "in_row",
+                    "most_in_day",
+                    "most_at_once"
                   ]
                 },
                 "description": "The rules you were shown: each refusal's code. Any other rule still refuses"
@@ -82620,7 +82920,7 @@
               "rules"
             ],
             "additionalProperties": false,
-            "description": "Go ahead although a rule says no (their age, no date of birth, on hold, or outside what they can book: the last two need a reason). Only a person on the staff, after being shown the refusal; kept with the reason."
+            "description": "Go ahead although a rule says no (their age, no date of birth, on hold, outside what they can book, before booking opens or after it closes, or past a limit on how much one person books: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason."
           },
           "code": {
             "type": "string",
@@ -113286,6 +113586,9 @@
                     }
                   ]
                 },
+                "onSettings": {
+                  "type": "boolean"
+                },
                 "route": {
                   "type": "string"
                 },
@@ -113306,12 +113609,19 @@
                             "tab",
                             "header"
                           ]
+                        },
+                        "covers": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
                         }
                       },
                       "required": [
                         "object",
                         "as",
-                        "at"
+                        "at",
+                        "covers"
                       ],
                       "additionalProperties": false
                     },
@@ -113353,6 +113663,7 @@
                 "place",
                 "nav",
                 "onToday",
+                "onSettings",
                 "route",
                 "record",
                 "writes",
@@ -116559,7 +116870,7 @@
             "properties": {
               "rules": {
                 "minItems": 1,
-                "maxItems": 4,
+                "maxItems": 10,
                 "type": "array",
                 "items": {
                   "type": "string",
@@ -116567,7 +116878,13 @@
                     "ages",
                     "birth_date_needed",
                     "person_on_hold",
-                    "person_limited"
+                    "person_limited",
+                    "not_open",
+                    "closed",
+                    "overlap",
+                    "in_row",
+                    "most_in_day",
+                    "most_at_once"
                   ]
                 },
                 "description": "The rules you were shown: each refusal's code. Any other rule still refuses"
@@ -116582,7 +116899,7 @@
               "rules"
             ],
             "additionalProperties": false,
-            "description": "Go ahead although a rule says no (their age, no date of birth, on hold, or outside what they can book: the last two need a reason). Only a person on the staff, after being shown the refusal; kept with the reason."
+            "description": "Go ahead although a rule says no (their age, no date of birth, on hold, outside what they can book, before booking opens or after it closes, or past a limit on how much one person books: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason."
           }
         },
         "required": [
@@ -119319,7 +119636,7 @@
             "properties": {
               "rules": {
                 "minItems": 1,
-                "maxItems": 4,
+                "maxItems": 10,
                 "type": "array",
                 "items": {
                   "type": "string",
@@ -119327,7 +119644,13 @@
                     "ages",
                     "birth_date_needed",
                     "person_on_hold",
-                    "person_limited"
+                    "person_limited",
+                    "not_open",
+                    "closed",
+                    "overlap",
+                    "in_row",
+                    "most_in_day",
+                    "most_at_once"
                   ]
                 },
                 "description": "The rules you were shown: each refusal's code. Any other rule still refuses"
@@ -119342,7 +119665,7 @@
               "rules"
             ],
             "additionalProperties": false,
-            "description": "Go ahead although a rule says no (their age, no date of birth, on hold, or outside what they can book: the last two need a reason). Only a person on the staff, after being shown the refusal; kept with the reason."
+            "description": "Go ahead although a rule says no (their age, no date of birth, on hold, outside what they can book, before booking opens or after it closes, or past a limit on how much one person books: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason."
           }
         },
         "required": [
@@ -135904,7 +136227,7 @@
             "properties": {
               "rules": {
                 "minItems": 1,
-                "maxItems": 4,
+                "maxItems": 10,
                 "type": "array",
                 "items": {
                   "type": "string",
@@ -135912,7 +136235,13 @@
                     "ages",
                     "birth_date_needed",
                     "person_on_hold",
-                    "person_limited"
+                    "person_limited",
+                    "not_open",
+                    "closed",
+                    "overlap",
+                    "in_row",
+                    "most_in_day",
+                    "most_at_once"
                   ]
                 },
                 "description": "The rules you were shown: each refusal's code. Any other rule still refuses"
@@ -135927,7 +136256,7 @@
               "rules"
             ],
             "additionalProperties": false,
-            "description": "Go ahead although a rule says no (their age, no date of birth, on hold, or outside what they can book: the last two need a reason). Only a person on the staff, after being shown the refusal; kept with the reason."
+            "description": "Go ahead although a rule says no (their age, no date of birth, on hold, outside what they can book, before booking opens or after it closes, or past a limit on how much one person books: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason."
           }
         },
         "required": [
@@ -136157,7 +136486,7 @@
     },
     {
       "name": "x.bookings.bookFor",
-      "description": "Staff book a person into a class: someone on file (`personId`; look them up with findPeople first), or a walk-in not on file yet (`newPerson`). A walk-in and their booking are made in one batch, so a refused booking leaves nobody behind; the platform's duplicate check runs first, and a match is answered (person_exists or possible_duplicates, with who) rather than made twice: book them, or pass confirmNew when you checked it is someone else. Staff are not bound by the booking windows or by 'booked by staff only'; a class that was cancelled or is over, the places, one booking per person per class and the use it spends still hold. With `paidAtDesk` it spends no use (they paid at the desk). With `waitlist`, a person on file is put on a full class's waitlist instead of being refused (it spends nothing until the host moves them in). Someone outside the class's ages, or with no date of birth where it has ages, is refused; `anyway` books them all the same, for a person on the staff only, kept on the booking. Audited. (Extension tool from Bookings 0.1.0.)",
+      "description": "Staff book a person into a class: someone on file (`personId`; look them up with findPeople first), or a walk-in not on file yet (`newPerson`). A walk-in and their booking are made in one batch, so a refused booking leaves nobody behind; the platform's duplicate check runs first, and a match is answered (person_exists or possible_duplicates, with who) rather than made twice: book them, or pass confirmNew when you checked it is someone else. Staff are not bound by the booking windows, the limits on how much one person books or 'booked by staff only': when someone on file would pass a window or a limit the answer is confirm with each rule in words and nothing is booked; a person on the staff books them by asking again with those codes in anyway.rules (and a reason, if given). A class that was cancelled or is over, the places, one booking per person per class and the use it spends still hold. With `paidAtDesk` it spends no use (they paid at the desk). With `waitlist`, a person on file is put on a full class's waitlist instead of being refused (it spends nothing until the host moves them in). Someone outside the class's ages, or with no date of birth where it has ages, is refused; `anyway` books them all the same, for a person on the staff only, kept on the booking. Audited. (Extension tool from Bookings 0.1.0.)",
       "risk": "write",
       "audiences": [
         "staff"
@@ -136235,7 +136564,7 @@
             "properties": {
               "rules": {
                 "minItems": 1,
-                "maxItems": 4,
+                "maxItems": 10,
                 "type": "array",
                 "items": {
                   "type": "string",
@@ -136243,7 +136572,13 @@
                     "ages",
                     "birth_date_needed",
                     "person_on_hold",
-                    "person_limited"
+                    "person_limited",
+                    "not_open",
+                    "closed",
+                    "overlap",
+                    "in_row",
+                    "most_in_day",
+                    "most_at_once"
                   ]
                 },
                 "description": "The rules you were shown: each refusal's code. Any other rule still refuses"
@@ -136258,7 +136593,7 @@
               "rules"
             ],
             "additionalProperties": false,
-            "description": "Go ahead although a rule says no (their age, no date of birth, on hold, or outside what they can book: the last two need a reason). Only a person on the staff, after being shown the refusal; kept with the reason."
+            "description": "Go ahead although a rule says no (their age, no date of birth, on hold, outside what they can book, before booking opens or after it closes, or past a limit on how much one person books: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason."
           }
         },
         "required": [
@@ -136373,12 +136708,17 @@
                   "no_drop_in",
                   "ask_desk",
                   "try_later",
+                  "used_up",
+                  "overlap",
+                  "in_row",
+                  "most_in_day",
+                  "most_at_once",
                   "ages",
                   "birth_date_needed",
                   "on_hold",
                   "limited"
                 ],
-                "description": "ages: the class is for other ages (see ages, and message says how old they are). birth_date_needed: the class has ages and no date of birth is held (see ages): the customer gives it once, staff add it to the person, then try again. on_hold: the person's bookings are on hold (until when, in message). limited: it is outside what this one person can book. Staff may book them anyway when anyway names a code. no_drop_in: the class cannot be paid for online (no drop-in price). ask_desk: the address given cannot be used. try_later: too many places are held for payment just now. waitlist_closed: the class is full and it is too close to the start to wait for a place (nobody is moved in from the waitlist then). not_open: booking has not opened yet (see opensAt). closed: booking has closed. not_running: the class was cancelled or is over. person_exists: someone on file has that email (see people). possible_duplicates: people on file may be this person (see people; book one of them, or ask again with confirmNew). staff_only: this class is booked by the business. no_use: nothing the customer holds can pay for it (see detail). not_in_plan: what they hold does not work at the class's location (see plans, what they could have that does). already_booked: they already have a place. full: no places left. too_late: the class has started, so it cannot be cancelled. not_found: no such class or booking of theirs. changed: it changed meanwhile; try again."
+                "description": "used_up: their plan's or pass's classes for that week, month or in all are used (see offer). overlap: they are in another class at the same time. in_row: straight before or after another, and two in a row is not allowed. most_in_day, most_at_once: they have as many classes booked as one person may, on that day or in all. ages: the class is for other ages (see ages, and message says how old they are). birth_date_needed: the class has ages and no date of birth is held (see ages): the customer gives it once, staff add it to the person, then try again. on_hold: the person's bookings are on hold (until when, in message). limited: it is outside what this one person can book. Staff may book them anyway when anyway names a code. no_drop_in: the class cannot be paid for online (no drop-in price). ask_desk: the address given cannot be used. try_later: too many places are held for payment just now. waitlist_closed: the class is full and it is too close to the start to wait for a place (nobody is moved in from the waitlist then). not_open: booking has not opened yet (see opensAt). closed: booking has closed. not_running: the class was cancelled or is over. person_exists: someone on file has that email (see people). possible_duplicates: people on file may be this person (see people; book one of them, or ask again with confirmNew). staff_only: this class is booked by the business. no_use: nothing the customer holds can pay for it (see detail). not_in_plan: what they hold does not work at the class's location (see plans, what they could have that does). already_booked: they already have a place. full: no places left. too_late: the class has started, so it cannot be cancelled. not_found: no such class or booking of theirs. changed: it changed meanwhile; try again."
               },
               "message": {
                 "type": "string"
@@ -136450,6 +136790,23 @@
                   "additionalProperties": false
                 },
                 "description": "For person_exists and possible_duplicates: who is already on file"
+              },
+              "offer": {
+                "type": "object",
+                "properties": {
+                  "planId": {
+                    "type": "string"
+                  },
+                  "title": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "planId",
+                  "title"
+                ],
+                "additionalProperties": false,
+                "description": "For used_up: the plan on sale that covers the next most"
               },
               "ages": {
                 "type": "object",
@@ -136527,6 +136884,49 @@
               "detail",
               "opensAt",
               "closesAt"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "result": {
+                "type": "string",
+                "const": "confirm"
+              },
+              "rules": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "not_open",
+                        "closed",
+                        "overlap",
+                        "in_row",
+                        "most_in_day",
+                        "most_at_once"
+                      ]
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "The rule in words, for the person booking them in"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ],
+                  "additionalProperties": false
+                },
+                "description": "What stops a customer booking this. A person on the staff may go on: ask again with these codes in anyway.rules"
+              }
+            },
+            "required": [
+              "result",
+              "rules"
             ],
             "additionalProperties": false
           }
@@ -136950,12 +137350,17 @@
                   "no_drop_in",
                   "ask_desk",
                   "try_later",
+                  "used_up",
+                  "overlap",
+                  "in_row",
+                  "most_in_day",
+                  "most_at_once",
                   "ages",
                   "birth_date_needed",
                   "on_hold",
                   "limited"
                 ],
-                "description": "ages: the class is for other ages (see ages, and message says how old they are). birth_date_needed: the class has ages and no date of birth is held (see ages): the customer gives it once, staff add it to the person, then try again. on_hold: the person's bookings are on hold (until when, in message). limited: it is outside what this one person can book. Staff may book them anyway when anyway names a code. no_drop_in: the class cannot be paid for online (no drop-in price). ask_desk: the address given cannot be used. try_later: too many places are held for payment just now. waitlist_closed: the class is full and it is too close to the start to wait for a place (nobody is moved in from the waitlist then). not_open: booking has not opened yet (see opensAt). closed: booking has closed. not_running: the class was cancelled or is over. person_exists: someone on file has that email (see people). possible_duplicates: people on file may be this person (see people; book one of them, or ask again with confirmNew). staff_only: this class is booked by the business. no_use: nothing the customer holds can pay for it (see detail). not_in_plan: what they hold does not work at the class's location (see plans, what they could have that does). already_booked: they already have a place. full: no places left. too_late: the class has started, so it cannot be cancelled. not_found: no such class or booking of theirs. changed: it changed meanwhile; try again."
+                "description": "used_up: their plan's or pass's classes for that week, month or in all are used (see offer). overlap: they are in another class at the same time. in_row: straight before or after another, and two in a row is not allowed. most_in_day, most_at_once: they have as many classes booked as one person may, on that day or in all. ages: the class is for other ages (see ages, and message says how old they are). birth_date_needed: the class has ages and no date of birth is held (see ages): the customer gives it once, staff add it to the person, then try again. on_hold: the person's bookings are on hold (until when, in message). limited: it is outside what this one person can book. Staff may book them anyway when anyway names a code. no_drop_in: the class cannot be paid for online (no drop-in price). ask_desk: the address given cannot be used. try_later: too many places are held for payment just now. waitlist_closed: the class is full and it is too close to the start to wait for a place (nobody is moved in from the waitlist then). not_open: booking has not opened yet (see opensAt). closed: booking has closed. not_running: the class was cancelled or is over. person_exists: someone on file has that email (see people). possible_duplicates: people on file may be this person (see people; book one of them, or ask again with confirmNew). staff_only: this class is booked by the business. no_use: nothing the customer holds can pay for it (see detail). not_in_plan: what they hold does not work at the class's location (see plans, what they could have that does). already_booked: they already have a place. full: no places left. too_late: the class has started, so it cannot be cancelled. not_found: no such class or booking of theirs. changed: it changed meanwhile; try again."
               },
               "message": {
                 "type": "string"
@@ -137027,6 +137432,23 @@
                   "additionalProperties": false
                 },
                 "description": "For person_exists and possible_duplicates: who is already on file"
+              },
+              "offer": {
+                "type": "object",
+                "properties": {
+                  "planId": {
+                    "type": "string"
+                  },
+                  "title": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "planId",
+                  "title"
+                ],
+                "additionalProperties": false,
+                "description": "For used_up: the plan on sale that covers the next most"
               },
               "ages": {
                 "type": "object",
@@ -137750,6 +138172,38 @@
                   "bookings"
                 ],
                 "additionalProperties": false
+              },
+              "clashes": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "personId": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "className": {
+                      "description": "The other class they are in at that time",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "startsAt": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "personId",
+                    "name",
+                    "className",
+                    "startsAt"
+                  ],
+                  "additionalProperties": false
+                },
+                "description": "Who the new time puts in two classes at once: their bookings are all kept, so tell the person who moved it. Left out of a confirm answer when every week is asked about."
               }
             },
             "required": [
@@ -137809,13 +138263,46 @@
                   "bookings"
                 ],
                 "additionalProperties": false
+              },
+              "clashes": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "personId": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "className": {
+                      "description": "The other class they are in at that time",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "startsAt": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "personId",
+                    "name",
+                    "className",
+                    "startsAt"
+                  ],
+                  "additionalProperties": false
+                },
+                "description": "Who the new time puts in two classes at once: their bookings are all kept, so tell the person who moved it. Left out of a confirm answer when every week is asked about."
               }
             },
             "required": [
               "result",
               "added",
               "moved",
-              "cancelled"
+              "cancelled",
+              "clashes"
             ],
             "additionalProperties": false
           }
@@ -137990,6 +138477,38 @@
                   "bookings"
                 ],
                 "additionalProperties": false
+              },
+              "clashes": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "personId": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "className": {
+                      "description": "The other class they are in at that time",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "startsAt": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "personId",
+                    "name",
+                    "className",
+                    "startsAt"
+                  ],
+                  "additionalProperties": false
+                },
+                "description": "Who the new time puts in two classes at once: their bookings are all kept, so tell the person who moved it. Left out of a confirm answer when every week is asked about."
               }
             },
             "required": [
@@ -138057,6 +138576,38 @@
                   "bookings"
                 ],
                 "additionalProperties": false
+              },
+              "clashes": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "personId": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "className": {
+                      "description": "The other class they are in at that time",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "startsAt": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "personId",
+                    "name",
+                    "className",
+                    "startsAt"
+                  ],
+                  "additionalProperties": false
+                },
+                "description": "Who the new time puts in two classes at once: their bookings are all kept, so tell the person who moved it. Left out of a confirm answer when every week is asked about."
               }
             },
             "required": [
@@ -138065,7 +138616,8 @@
               "ended",
               "added",
               "moved",
-              "cancelled"
+              "cancelled",
+              "clashes"
             ],
             "additionalProperties": false
           }
@@ -139476,7 +140028,7 @@
     },
     {
       "name": "x.bookings.move",
-      "description": "Staff move a customer's booking to another class, with the use it spent, in one batch: the old booking is moved (its place given back, to the waitlist first before its cut-off), a new booking is made on the other class, and the use is spent again on it from the same membership or pass. Refused whole, with nothing changed, when the other class is full (places held for its waitlist included: raise its places first), was cancelled or is over, they are already booked on it, or the use cannot be spent in that class's week or period. Only a booked booking, before its class starts. A booking paid at the desk moves paid at the desk. Audited. (Extension tool from Bookings 0.1.0.)",
+      "description": "Staff move a customer's booking to another class, with the use it spent, in one batch: the old booking is moved (its place given back, to the waitlist first before its cut-off), a new booking is made on the other class, and the use is spent again on it from the same membership or pass. Refused whole, with nothing changed, when the other class is full (places held for its waitlist included: raise its places first), was cancelled or is over, they are already booked on it, or the use cannot be spent in that class's week or period. Only a booked booking, before its class starts. A booking paid at the desk moves paid at the desk. When it passes a booking window or a limit on how much one person books, the answer is confirm with each rule in words and nothing moves: a person on the staff asks again with those codes in anyway.rules. Audited. (Extension tool from Bookings 0.1.0.)",
       "risk": "write",
       "audiences": [
         "staff"
@@ -139504,7 +140056,7 @@
             "properties": {
               "rules": {
                 "minItems": 1,
-                "maxItems": 4,
+                "maxItems": 10,
                 "type": "array",
                 "items": {
                   "type": "string",
@@ -139512,7 +140064,13 @@
                     "ages",
                     "birth_date_needed",
                     "person_on_hold",
-                    "person_limited"
+                    "person_limited",
+                    "not_open",
+                    "closed",
+                    "overlap",
+                    "in_row",
+                    "most_in_day",
+                    "most_at_once"
                   ]
                 },
                 "description": "The rules you were shown: each refusal's code. Any other rule still refuses"
@@ -139527,7 +140085,7 @@
               "rules"
             ],
             "additionalProperties": false,
-            "description": "Go ahead although a rule says no (their age, no date of birth, on hold, or outside what they can book: the last two need a reason). Only a person on the staff, after being shown the refusal; kept with the reason."
+            "description": "Go ahead although a rule says no (their age, no date of birth, on hold, outside what they can book, before booking opens or after it closes, or past a limit on how much one person books: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason."
           }
         },
         "required": [
@@ -139599,12 +140157,17 @@
                   "no_drop_in",
                   "ask_desk",
                   "try_later",
+                  "used_up",
+                  "overlap",
+                  "in_row",
+                  "most_in_day",
+                  "most_at_once",
                   "ages",
                   "birth_date_needed",
                   "on_hold",
                   "limited"
                 ],
-                "description": "ages: the class is for other ages (see ages, and message says how old they are). birth_date_needed: the class has ages and no date of birth is held (see ages): the customer gives it once, staff add it to the person, then try again. on_hold: the person's bookings are on hold (until when, in message). limited: it is outside what this one person can book. Staff may book them anyway when anyway names a code. no_drop_in: the class cannot be paid for online (no drop-in price). ask_desk: the address given cannot be used. try_later: too many places are held for payment just now. waitlist_closed: the class is full and it is too close to the start to wait for a place (nobody is moved in from the waitlist then). not_open: booking has not opened yet (see opensAt). closed: booking has closed. not_running: the class was cancelled or is over. person_exists: someone on file has that email (see people). possible_duplicates: people on file may be this person (see people; book one of them, or ask again with confirmNew). staff_only: this class is booked by the business. no_use: nothing the customer holds can pay for it (see detail). not_in_plan: what they hold does not work at the class's location (see plans, what they could have that does). already_booked: they already have a place. full: no places left. too_late: the class has started, so it cannot be cancelled. not_found: no such class or booking of theirs. changed: it changed meanwhile; try again."
+                "description": "used_up: their plan's or pass's classes for that week, month or in all are used (see offer). overlap: they are in another class at the same time. in_row: straight before or after another, and two in a row is not allowed. most_in_day, most_at_once: they have as many classes booked as one person may, on that day or in all. ages: the class is for other ages (see ages, and message says how old they are). birth_date_needed: the class has ages and no date of birth is held (see ages): the customer gives it once, staff add it to the person, then try again. on_hold: the person's bookings are on hold (until when, in message). limited: it is outside what this one person can book. Staff may book them anyway when anyway names a code. no_drop_in: the class cannot be paid for online (no drop-in price). ask_desk: the address given cannot be used. try_later: too many places are held for payment just now. waitlist_closed: the class is full and it is too close to the start to wait for a place (nobody is moved in from the waitlist then). not_open: booking has not opened yet (see opensAt). closed: booking has closed. not_running: the class was cancelled or is over. person_exists: someone on file has that email (see people). possible_duplicates: people on file may be this person (see people; book one of them, or ask again with confirmNew). staff_only: this class is booked by the business. no_use: nothing the customer holds can pay for it (see detail). not_in_plan: what they hold does not work at the class's location (see plans, what they could have that does). already_booked: they already have a place. full: no places left. too_late: the class has started, so it cannot be cancelled. not_found: no such class or booking of theirs. changed: it changed meanwhile; try again."
               },
               "message": {
                 "type": "string"
@@ -139676,6 +140239,23 @@
                   "additionalProperties": false
                 },
                 "description": "For person_exists and possible_duplicates: who is already on file"
+              },
+              "offer": {
+                "type": "object",
+                "properties": {
+                  "planId": {
+                    "type": "string"
+                  },
+                  "title": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "planId",
+                  "title"
+                ],
+                "additionalProperties": false,
+                "description": "For used_up: the plan on sale that covers the next most"
               },
               "ages": {
                 "type": "object",
@@ -139843,6 +140423,23 @@
                 },
                 "description": "For person_exists and possible_duplicates: who is already on file"
               },
+              "offer": {
+                "type": "object",
+                "properties": {
+                  "planId": {
+                    "type": "string"
+                  },
+                  "title": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "planId",
+                  "title"
+                ],
+                "additionalProperties": false,
+                "description": "For used_up: the plan on sale that covers the next most"
+              },
               "ages": {
                 "type": "object",
                 "properties": {
@@ -139921,6 +140518,49 @@
               "closesAt"
             ],
             "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "result": {
+                "type": "string",
+                "const": "confirm"
+              },
+              "rules": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "not_open",
+                        "closed",
+                        "overlap",
+                        "in_row",
+                        "most_in_day",
+                        "most_at_once"
+                      ]
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "The rule in words, for the person booking them in"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ],
+                  "additionalProperties": false
+                },
+                "description": "What stops a customer booking this. A person on the staff may go on: ask again with these codes in anyway.rules"
+              }
+            },
+            "required": [
+              "result",
+              "rules"
+            ],
+            "additionalProperties": false
           }
         ]
       },
@@ -139978,7 +140618,7 @@
             "properties": {
               "rules": {
                 "minItems": 1,
-                "maxItems": 4,
+                "maxItems": 10,
                 "type": "array",
                 "items": {
                   "type": "string",
@@ -139986,7 +140626,13 @@
                     "ages",
                     "birth_date_needed",
                     "person_on_hold",
-                    "person_limited"
+                    "person_limited",
+                    "not_open",
+                    "closed",
+                    "overlap",
+                    "in_row",
+                    "most_in_day",
+                    "most_at_once"
                   ]
                 },
                 "description": "The rules you were shown: each refusal's code. Any other rule still refuses"
@@ -140001,7 +140647,7 @@
               "rules"
             ],
             "additionalProperties": false,
-            "description": "Go ahead although a rule says no (their age, no date of birth, on hold, or outside what they can book: the last two need a reason). Only a person on the staff, after being shown the refusal; kept with the reason."
+            "description": "Go ahead although a rule says no (their age, no date of birth, on hold, outside what they can book, before booking opens or after it closes, or past a limit on how much one person books: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason."
           }
         },
         "required": [
@@ -140626,12 +141272,17 @@
                   "no_drop_in",
                   "ask_desk",
                   "try_later",
+                  "used_up",
+                  "overlap",
+                  "in_row",
+                  "most_in_day",
+                  "most_at_once",
                   "ages",
                   "birth_date_needed",
                   "on_hold",
                   "limited"
                 ],
-                "description": "ages: the class is for other ages (see ages, and message says how old they are). birth_date_needed: the class has ages and no date of birth is held (see ages): the customer gives it once, staff add it to the person, then try again. on_hold: the person's bookings are on hold (until when, in message). limited: it is outside what this one person can book. Staff may book them anyway when anyway names a code. no_drop_in: the class cannot be paid for online (no drop-in price). ask_desk: the address given cannot be used. try_later: too many places are held for payment just now. waitlist_closed: the class is full and it is too close to the start to wait for a place (nobody is moved in from the waitlist then). not_open: booking has not opened yet (see opensAt). closed: booking has closed. not_running: the class was cancelled or is over. person_exists: someone on file has that email (see people). possible_duplicates: people on file may be this person (see people; book one of them, or ask again with confirmNew). staff_only: this class is booked by the business. no_use: nothing the customer holds can pay for it (see detail). not_in_plan: what they hold does not work at the class's location (see plans, what they could have that does). already_booked: they already have a place. full: no places left. too_late: the class has started, so it cannot be cancelled. not_found: no such class or booking of theirs. changed: it changed meanwhile; try again."
+                "description": "used_up: their plan's or pass's classes for that week, month or in all are used (see offer). overlap: they are in another class at the same time. in_row: straight before or after another, and two in a row is not allowed. most_in_day, most_at_once: they have as many classes booked as one person may, on that day or in all. ages: the class is for other ages (see ages, and message says how old they are). birth_date_needed: the class has ages and no date of birth is held (see ages): the customer gives it once, staff add it to the person, then try again. on_hold: the person's bookings are on hold (until when, in message). limited: it is outside what this one person can book. Staff may book them anyway when anyway names a code. no_drop_in: the class cannot be paid for online (no drop-in price). ask_desk: the address given cannot be used. try_later: too many places are held for payment just now. waitlist_closed: the class is full and it is too close to the start to wait for a place (nobody is moved in from the waitlist then). not_open: booking has not opened yet (see opensAt). closed: booking has closed. not_running: the class was cancelled or is over. person_exists: someone on file has that email (see people). possible_duplicates: people on file may be this person (see people; book one of them, or ask again with confirmNew). staff_only: this class is booked by the business. no_use: nothing the customer holds can pay for it (see detail). not_in_plan: what they hold does not work at the class's location (see plans, what they could have that does). already_booked: they already have a place. full: no places left. too_late: the class has started, so it cannot be cancelled. not_found: no such class or booking of theirs. changed: it changed meanwhile; try again."
               },
               "message": {
                 "type": "string"
@@ -140703,6 +141354,23 @@
                   "additionalProperties": false
                 },
                 "description": "For person_exists and possible_duplicates: who is already on file"
+              },
+              "offer": {
+                "type": "object",
+                "properties": {
+                  "planId": {
+                    "type": "string"
+                  },
+                  "title": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "planId",
+                  "title"
+                ],
+                "additionalProperties": false,
+                "description": "For used_up: the plan on sale that covers the next most"
               },
               "ages": {
                 "type": "object",
@@ -156498,7 +157166,7 @@
             "properties": {
               "rules": {
                 "minItems": 1,
-                "maxItems": 4,
+                "maxItems": 10,
                 "type": "array",
                 "items": {
                   "type": "string",
@@ -156506,7 +157174,13 @@
                     "ages",
                     "birth_date_needed",
                     "person_on_hold",
-                    "person_limited"
+                    "person_limited",
+                    "not_open",
+                    "closed",
+                    "overlap",
+                    "in_row",
+                    "most_in_day",
+                    "most_at_once"
                   ]
                 },
                 "description": "The rules you were shown: each refusal's code. Any other rule still refuses"
@@ -156521,7 +157195,7 @@
               "rules"
             ],
             "additionalProperties": false,
-            "description": "Go ahead although a rule says no (their age, no date of birth, on hold, or outside what they can book: the last two need a reason). Only a person on the staff, after being shown the refusal; kept with the reason."
+            "description": "Go ahead although a rule says no (their age, no date of birth, on hold, outside what they can book, before booking opens or after it closes, or past a limit on how much one person books: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason."
           }
         },
         "required": [

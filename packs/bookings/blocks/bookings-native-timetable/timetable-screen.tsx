@@ -48,6 +48,8 @@ import {
   cancelByOf,
   classTime,
   lengthAndCoach,
+  nextOpening,
+  opensLabel,
   placesLabel,
   placesOf,
   refusalMessage,
@@ -145,7 +147,7 @@ function statusOf(klass: TimetableClass, bookings: readonly MyBooking[] | undefi
   if (bookingFor(klass.id, bookings)) return t("gym.bookings.booked");
   const waiting = waitingFor(klass.id, bookings);
   if (waiting) return waitlistPlace(waiting.position);
-  return placesLabel(klass.places);
+  return opensLabel(klass) || placesLabel(klass.places);
 }
 
 /** The timetable's days and their rows, the member's own classes marked. */
@@ -232,11 +234,23 @@ export function TimetableScreen({
   /** For what must be agreed to first, shown inline. Without it, the refusal is only named. */
   agreements?: TimetableAgreements;
 }) {
-  const timetable = bookings.useTimetable(location ? { location } : {});
   const family = bookings.useFamily();
   const people = family.data?.people ?? [];
   const [personId, setPersonId] = useState<string | null>(null);
   const chosen = people.find((p) => p.personId === personId && !p.self);
+  // Read for whoever is booked for: a child's plan opens a class at its own time.
+  const timetable = bookings.useTimetable({
+    ...(location ? { location } : {}),
+    ...(chosen ? { forPersonId: chosen.personId } : {}),
+  });
+  // Drawn again as the next class opens: its Book button is there on the minute.
+  const [, redraw] = useState(0);
+  const opensIn = nextOpening(timetable.data?.classes);
+  useEffect(() => {
+    if (opensIn === null) return undefined;
+    const timer = setTimeout(() => redraw((n) => n + 1), opensIn + 250);
+    return () => clearTimeout(timer);
+  }, [opensIn]);
   const mine = bookings.useMyBookings(chosen ? { personId: chosen.personId } : {});
   const book = bookings.useBook();
   const cancel = bookings.useCancel();
@@ -385,9 +399,7 @@ export function TimetableScreen({
         return;
       }
       await refused(
-        agreed && result.reason === "full"
-          ? t("gym.app.agree.nowFull")
-          : refusalMessage(result, klass.timeZone),
+        agreed && result.reason === "full" ? t("gym.app.agree.nowFull") : refusalMessage(result),
       );
       return;
     }
@@ -412,7 +424,7 @@ export function TimetableScreen({
     setProblem(null);
     try {
       const answer = await cancel.mutateAsync({ bookingId });
-      if (answer.result === "refused") refuse(klass.id, refusalMessage(answer, klass.timeZone));
+      if (answer.result === "refused") refuse(klass.id, refusalMessage(answer));
       else {
         setAsked({
           kind: "cancel",
@@ -449,7 +461,7 @@ export function TimetableScreen({
         });
         if (result.result === "refused") {
           setAsked(null);
-          refuse(klass.id, refusalMessage(result, klass.timeZone));
+          refuse(klass.id, refusalMessage(result));
           return;
         }
         said = `${name}: ${result.message}`;
@@ -493,12 +505,16 @@ export function TimetableScreen({
   }
 
   /** What a class's page says first: refused after agreeing, or who it waits for. */
-  function noticeOf(klass: TimetableClass): { title: string; line: string } | null {
+  function noticeOf(klass: TimetableClass): { title: string; line?: string } | null {
     if (problem?.classId === klass.id && problem.agreed) {
       return { title: problem.text, line: t("gym.app.agree.saved") };
     }
     const theirs = bookingFor(klass.id, mine.data?.bookings);
-    if (forPerson || !mine.data || theirs || waitingFor(klass.id, mine.data.bookings)) return null;
+    if (!mine.data || theirs || waitingFor(klass.id, mine.data.bookings)) return null;
+    // Not open for them yet: when it opens, before anything they may be asked to agree to.
+    const opens = opensLabel(klass);
+    if (opens) return { title: `${opens}.` };
+    if (forPerson) return null;
     const waiting = waitingOn(klass, guardian.data);
     if (waiting) {
       const { ask, names } = waiting;
@@ -627,6 +643,8 @@ export function TimetableScreen({
           : [],
       };
     }
+    // Nothing to press before it opens: the page says when that is.
+    if (!waiting && opensLabel(klass)) return { actions: [] };
     const full = klass.places.status === "sold_out";
     const bookClass: ClassViewAction = {
       label: t("gym.app.class.bookClass"),

@@ -85,6 +85,8 @@ export function fakeClient<T extends Ops>(
   const held = {
     "location.shown": oneLocation,
     "x.bookings.dayLocations": { items: [] },
+    "location.list": { items: [] },
+    "location.values.list": { items: [] },
     ...answers,
   } as Record<string, unknown>;
   const operations = Object.fromEntries(

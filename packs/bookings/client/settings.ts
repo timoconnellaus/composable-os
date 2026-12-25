@@ -1,0 +1,147 @@
+// Class settings, in words (stage 153, ADR 2132): the choices a sentence offers, what a value is
+// called, and what a member sees with the settings as they are. Display only: the host checks each
+// value as it is saved, and works out every window and limit itself.
+import { addDays, formatClockValue, formatDay } from "@composable-os/client";
+
+/** A setting's value as core's extensionSettings answers it. */
+type SettingValue = string | number | boolean | null;
+
+/** What this page reads of an extension's settings, as extensionSettings.list and update answer. */
+export interface ExtensionSettings {
+  extension: string;
+  values: Record<string, SettingValue>;
+}
+
+/** What the settings hold, by name. */
+export type BookingSettings = ExtensionSettings["values"];
+/** Settings to save: null goes back to the setting's own start value. */
+export type SettingChanges = Record<string, SettingValue>;
+
+/** What a location's own value may be. */
+export type ValueAt = string | number | boolean;
+/** Whose values differ: Bookings' settings, or one class type's rules. */
+export type ValuesOf = { extension: string } | { object: string; id: string };
+
+/** One choice of a sentence: the value saved (as text; "" is none) and the words shown. */
+export interface RuleChoice {
+  value: string;
+  label: string;
+}
+
+const count = (n: number, one: string) => `${n} ${n === 1 ? one : `${one}s`}`;
+
+/** Days as a sentence says them: "7 days", "12 hours", "10.5 days". */
+export function daysWords(days: number): string {
+  return days > 0 && days < 1 ? count(days * 24, "hour") : count(days, "day");
+}
+
+/** Minutes as a sentence says them: "15 minutes", "4 hours", "2 days". */
+export function minutesWords(minutes: number): string {
+  if (minutes > 0 && minutes % 1440 === 0) return count(minutes / 1440, "day");
+  if (minutes > 0 && minutes % 60 === 0) return count(minutes / 60, "hour");
+  return count(minutes, "minute");
+}
+
+/** A minute of the day as a clock says it: 480 is "8:00 am". */
+export function minuteWords(minute: number): string {
+  const two = (n: number) => String(n).padStart(2, "0");
+  return formatClockValue(`${two(Math.floor(minute / 60) % 24)}:${two(minute % 60)}`);
+}
+
+/** The number a setting or a field holds; null when it holds none. */
+export function numberOf(value: unknown): number | null {
+  if (value === null || value === undefined || value === "") return null;
+  const n = Number(value);
+  return Number.isFinite(n) ? n : null;
+}
+
+/** The usual choices for a number, the one it holds now among them. */
+export function choicesOf(
+  usual: readonly number[],
+  current: number | null,
+  words: (n: number) => string,
+): RuleChoice[] {
+  const all = [...new Set([...usual, ...(current === null ? [] : [current])])];
+  return all.sort((a, b) => a - b).map((n) => ({ value: String(n), label: words(n) }));
+}
+
+export const OPENS_DAYS = [0.5, 1, 2, 3, 5, 7, 14, 21, 28, 56] as const;
+export const BEFORE_MINUTES = [15, 30, 60, 120, 240, 720, 1440] as const;
+export const LATE_MINUTES = [60, 120, 240, 480, 720, 1440] as const;
+export const REMINDER_MINUTES = [60, 120, 180, 720, 1440, 2880] as const;
+/** Each hour of the day, in minutes after midnight. */
+export const OPENS_AT = Array.from({ length: 24 }, (_, hour) => hour * 60);
+
+/** What the class type's own rules are, in words: "Free to cancel until 12 hours before". */
+export type ClassTypeValues = Record<string, unknown>;
+
+/** The rules a class type may have of its own, each a field of it named as its setting is. */
+export const CLASS_TYPE_RULES = [
+  "opensDays",
+  "opensMinute",
+  "closesMinutes",
+  "lateMinutes",
+  "promotionMinutes",
+  "reminderMinutes",
+  "dropInPrice",
+] as const;
+export type ClassTypeRule = (typeof CLASS_TYPE_RULES)[number];
+
+/** A plan or a pass type, and when it books, if it differs from everyone's. */
+export interface PlanWindow {
+  object: "memberships.plan" | "memberships.passtype";
+  id: string;
+  title: string;
+  opensDays: number | null;
+  closesMinutes: number | null;
+}
+
+/** The plans and pass types of an answer of record.list, as Class settings lists them. */
+export function planWindows(
+  object: PlanWindow["object"],
+  items: readonly { id: string; values: Record<string, unknown> }[],
+): PlanWindow[] {
+  return items.map(({ id, values }) => ({
+    object,
+    id,
+    title: String(values.title ?? ""),
+    opensDays: numberOf(values.opensDays),
+    closesMinutes: numberOf(values.closesMinutes),
+  }));
+}
+
+const on = (date: string, minute: number) => {
+  const day = Math.floor(minute / 1440);
+  const at = minute - day * 1440;
+  return `${formatDay(addDays(date, day), { weekday: "short", year: false })}, ${minuteWords(at)}`;
+};
+
+/** One line of what a member sees. */
+export interface PreviewLine {
+  key: "opens" | "closes" | "cancel" | "limit";
+  value: string;
+}
+
+/** A class three weeks out at 6:00 am, and what a member with no plan of their own sees of it. */
+export function previewOf(
+  values: BookingSettings,
+  today: string,
+): { when: string; opens: string; closes: string | null; cancel: string } {
+  const startMinute = 6 * 60;
+  const opensDays = numberOf(values.opensDays) ?? 7;
+  // Past the longest window, so it is always one not open yet.
+  const date = addDays(today, Math.max(21, Math.ceil(opensDays) + 7));
+  const opensMinute = numberOf(values.opensMinute);
+  const opens =
+    opensMinute === null
+      ? startMinute - Math.round(opensDays * 1440)
+      : opensMinute - Math.trunc(opensDays) * 1440;
+  const closes = numberOf(values.closesMinutes) ?? 0;
+  const late = numberOf(values.lateMinutes) ?? 60;
+  return {
+    when: on(date, startMinute),
+    opens: on(date, opens),
+    closes: closes === 0 ? null : on(date, startMinute - closes),
+    cancel: on(date, startMinute - late),
+  };
+}

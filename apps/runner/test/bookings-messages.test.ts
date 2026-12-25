@@ -683,7 +683,8 @@ describe("a closure of more classes than the runs-per-minute rail (ADR 0573)", (
       ).id;
       const booked = await run<Out>(
         "x.bookings.bookFor",
-        { classId, personId, paidAtDesk: true },
+        // Further out than a member may book: staff go on.
+        { classId, personId, paidAtDesk: true, anyway: { rules: ["not_open"] } },
         staff(),
       );
       expect(booked.result).toBe("booked");

@@ -193,6 +193,60 @@ describe("different at a location", () => {
   });
 });
 
+describe("when booking opens", () => {
+  interface Listed {
+    classes: { id: string; opensAt: string | null }[];
+  }
+  const opening = async (who: CustomerPrincipal, ids: string[]) => {
+    const { classes } = await run<Listed>(
+      "x.bookings.timetable",
+      { from: new Date().toISOString(), to: new Date(Date.now() + 40 * DAY).toISOString() },
+      as(who),
+    );
+    return ids.map((id) => {
+      const klass = classes.find((c) => c.id === id);
+      // The classes were made moments apart: when they open is compared to the minute.
+      return Math.round(Date.parse(klass?.opensAt ?? "") / 60_000) * 60_000;
+    });
+  };
+
+  it("on one page, each class opens as its own location says", async () => {
+    const type = await create("bookings.classtype", { name: unique("Rowing ") });
+    const starts = 30 * DAY;
+    const main = await klass(type, MAIN_LOCATION_ID, starts);
+    const there = await klass(type, harbour, starts);
+    const who = await member("opens");
+    const [usual, same] = await opening(who, [main, there]);
+    expect(same).toBe(usual);
+    const set = (value: number | null) =>
+      run(
+        "location.values.set",
+        { of: { extension: "bookings" }, field: "opensDays", location: harbour, value },
+        staff(),
+      );
+    await set(14);
+    const [before, earlier] = await opening(who, [main, there]);
+    expect(before).toBe(usual);
+    // Seven more whole days, give or take a clock change.
+    expect(Math.round(((usual ?? 0) - (earlier ?? 0)) / DAY)).toBe(7);
+    await set(null);
+    expect((await opening(who, [there]))[0]).toBe(usual);
+  });
+
+  it("a plan's longer window holds only where the plan works", async () => {
+    const type = await create("bookings.classtype", { name: unique("Climbing ") });
+    const who = await member("window");
+    await give(
+      who.personId,
+      await passType({ worksAt: "home", classTypes: [type], opensDays: 28 }),
+    );
+    const home = await klass(type, MAIN_LOCATION_ID, 30 * DAY);
+    const there = await klass(type, harbour, 30 * DAY);
+    const [mine, other] = await opening(who, [home, there]);
+    expect(Math.round(((other ?? 0) - (mine ?? 0)) / DAY)).toBe(21);
+  });
+});
+
 describe("where a plan works", () => {
   it("a home-only member is refused elsewhere by every way in, and shown what covers it", async () => {
     const type = await create("bookings.classtype", { name: unique("Yoga ") });

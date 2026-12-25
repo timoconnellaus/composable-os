@@ -45,3 +45,12 @@ make a second settings page for every location.
   value: it was copied when they booked or joined.
 - A list setting, such as the inbox's hours, cannot differ this way. Opening hours are kept for each
   location already (ADR 2050).
+
+## Note (2026-12-25): with booking windows and limits (stage 153)
+
+When booking opens (days and time of day) and when it closes may differ at a location. A plan's own
+window (ADR 2130) is the plan's, the same everywhere, and counts only where the plan works. The
+limits on how much one person books (ADR 2131) are the same at every location, because they count a
+person's classes at all of them. A page of classes is judged with one cache, which keeps a class
+type and the settings once for each location. Class settings and a class type's own rules draw
+`DifferentAt` under each sentence (ADR 2132), saved as it is picked.

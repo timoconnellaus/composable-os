@@ -484,6 +484,23 @@ export function useEditingScreen(
 }
 
 /**
+ * The fields of `object` that a record screen the signed-in person is given shows on its page
+ * (`record.covers`, ADR 2132): the page's Details leaves them out.
+ */
+export function useCoveredFields(object: string): ReadonlySet<string> {
+  const screens = useMyScreens().data?.screens;
+  return useMemo(
+    () =>
+      new Set(
+        (screens ?? [])
+          .filter((s) => s.record?.object === object && isBuiltScreen(s.pack, s.key))
+          .flatMap((s) => s.record?.covers ?? []),
+      ),
+    [screens, object],
+  );
+}
+
+/**
  * The screen that is the page of `object`'s records (ADR 1260), when the signed-in person may
  * open it and this build holds it: a link to a record of the object opens that screen on it
  * (`<route>?record=<id>`) in place of the generic record page.

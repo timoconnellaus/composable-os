@@ -5,7 +5,7 @@
 // packages/core/src/allowance/.
 import { z } from "zod";
 import type { ExtensionManifest, FieldManifest, ObjectManifest } from "./manifest.ts";
-import { moveOrigins } from "./states.ts";
+import { moveOrigins, resolveFieldPath } from "./states.ts";
 
 /** What a holder's uses are counted over. Weeks start on Monday; both in the holder's zone. */
 export const ALLOWANCE_PERIODS = ["total", "week", "month"] as const;
@@ -73,6 +73,10 @@ export interface AllowanceSpendsOn {
  * - `zone`: a timezone field; weeks, months and dates are in it. Left out (or empty), the
  *   organisation's zone.
  * - `spendsOn`: what it pays for, one or several.
+ * - `windows` (stage 153, ADR 2130): numbers this holder gives a window of what it pays for, by
+ *   name: a number field, or one through a relation (`{ opensDays: "plan.opensDays" }`), read when
+ *   the window is judged, so a change to the plan is a change for everyone on it. A window names
+ *   one with `held`.
  *
  * None of these fields, nor the holder fields a condition compares with, may be writable by a
  * customer by any route (`customer.write`, or a tool's `customerFields`): a customer does not set
@@ -88,6 +92,7 @@ export interface AllowanceHolderSpec {
   live?: readonly string[];
   zone?: string;
   emptyIsUnlimited?: boolean;
+  windows?: Readonly<Record<string, string>>;
 }
 
 /**
@@ -191,6 +196,10 @@ export const allowanceManifestSchema = z.union([
           live: z.array(stateValue).min(1).max(20).optional(),
           zone: fieldName.optional(),
           emptyIsUnlimited: z.boolean().optional(),
+          windows: z
+            .record(z.string().regex(/^[a-z][a-zA-Z0-9]{0,39}$/), path)
+            .refine((r) => Object.keys(r).length <= 10, "At most 10")
+            .optional(),
         })
         .strict(),
     })
@@ -375,6 +384,17 @@ export function checkObjectAllowance(
       }
     } else if (h.live) {
       contract(`${hp}.live`, "live names states, and this object has none");
+    }
+    for (const [term, at] of Object.entries(h.windows ?? {})) {
+      const wp = `${hp}.windows.${term}`;
+      const field = resolveFieldPath(m, object, at);
+      if (field?.type !== "number" || field.many) {
+        contract(
+          wp,
+          `"${at}" must be a number field of ${name}, or <relation>.<field> on a record it points to, declared by this extension`,
+        );
+      }
+      notCustomerWritten(at.split(".")[0] as string, wp, "when its holder may book");
     }
     for (const reserved of ALLOWANCE_VALUES) {
       if (Object.hasOwn(object.fields, reserved)) {

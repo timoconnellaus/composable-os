@@ -34,6 +34,7 @@
     "LICENSE"
   ],
   "dependsOn": [
+    "bookings-parts",
     "ui-alert-dialog",
     "ui-at-width",
     "ui-badge",

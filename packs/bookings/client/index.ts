@@ -60,6 +60,9 @@ import type {
   timetable,
   undoAttended,
 } from "../tools.ts";
+import type { ExtensionSettings, SettingChanges, ValueAt, ValuesOf } from "./settings.ts";
+
+export * from "./settings.ts";
 
 type Io<T extends { input: z.ZodType; output: z.ZodType }> = {
   input: z.input<T["input"]>;
@@ -121,6 +124,40 @@ export type BookingsOperations = {
   // Streams and the classes in them (stage 102, ADR 1350): a stream is made, changed and removed
   // as a record; a class is added by the pack's tool, with its weekly times.
   "x.bookings.streams": { kind: "query" } & Io<typeof streams>;
+  // Class settings (stage 153, ADR 2132): Bookings' settings, a class type's own rules, and the
+  // windows of the plans and passes where Memberships is installed.
+  "extensionSettings.list": {
+    kind: "query";
+    input: { extension?: string };
+    output: { items: ExtensionSettings[] };
+  };
+  "extensionSettings.update": {
+    kind: "mutation";
+    input: { extension: string; values: SettingChanges };
+    output: ExtensionSettings;
+  };
+  // What differs at a location (stage 168, ADR 2280): the open locations, and each one's own values.
+  "location.list": {
+    kind: "query";
+    input: Record<string, never>;
+    output: { items: { id: string; name: string; state: string }[] };
+  };
+  "location.values.list": {
+    kind: "query";
+    input: { of: ValuesOf };
+    output: { items: { field: string; location: string; value: ValueAt }[] };
+  };
+  "location.values.set": {
+    kind: "mutation";
+    input: { of: ValuesOf; field: string; location: string; value: ValueAt | null };
+    output: unknown;
+  };
+  "record.get": {
+    kind: "query";
+    input: { object: string; id: string };
+    output: { id: string; values: Record<string, unknown> };
+  };
+  "settings.get": { kind: "query"; input: Record<string, never>; output: { baseCurrency: string } };
   "x.bookings.classAdd": { kind: "mutation" } & Io<typeof classAdd>;
   "x.bookings.classTimes": { kind: "mutation" } & Io<typeof classTimes>;
   "x.bookings.classMove": { kind: "mutation" } & Io<typeof classMove>;
@@ -186,6 +223,10 @@ export type ClassListView = Out<"x.bookings.classList">;
 export type RosterView = Out<"x.bookings.roster">;
 export type MarkResult = Out<"x.bookings.markAttended">;
 export type BookForResult = Out<"x.bookings.bookFor">;
+/** A rule a booking passes, in words, that staff may go past. */
+export type RulePassed = Extract<BookForResult, { result: "confirm" }>["rules"][number];
+/** Someone in two classes at once. */
+export type Clash = Extract<Out<"x.bookings.classMove">, { result: "changed" }>["clashes"][number];
 export type BuyResult = Out<"x.bookings.buy">;
 export type FoundPeople = Out<"x.bookings.findPeople">;
 export type MyCode = Out<"me.code">;
@@ -204,6 +245,13 @@ export function codeDigits(payload: string): string {
 export function secondsUntil(at: string, now: number): number {
   return Math.max(0, Math.ceil((Date.parse(at) - now) / 1000));
 }
+
+const onSale = (object: string) => ({
+  object,
+  filter: { field: "status", op: "eq", value: "on_sale" },
+  sort: { field: "title", direction: "asc" },
+  limit: 100,
+});
 
 /** The client of every operation this entry calls (ADR 0453). */
 export type BookingsClient = PackClient<BookingsOperations>;
@@ -349,21 +397,15 @@ export function waitlistCloses(
   return `${formatDay(at, { zone, weekday: "short", year: false, locale })}, ${formatClock(at, zone)}`;
 }
 
-/** The message to show for a refusal the host gave (with when booking opens, if it said). */
-export function refusalMessage(
-  result: {
-    message: string;
-    opensAt: string | null;
-    reason: string;
-    plans?: { name: string | null }[] | undefined;
-  },
-  zone: string | null,
-  locale?: string,
-): string {
-  if (result.reason === "not_open" && result.opensAt) {
-    const day = formatDay(result.opensAt, { zone, weekday: "short", year: false, locale });
-    return `Booking opens ${day}, ${formatClock(result.opensAt, zone)}.`;
-  }
+/**
+ * The message to show for a refusal the host gave: it says when booking opens itself, and the plans
+ * that do have the class are named in the member's words.
+ */
+export function refusalMessage(result: {
+  message: string;
+  reason?: string;
+  plans?: { name: string | null }[] | undefined;
+}): string {
   if (result.reason === "not_in_plan") {
     const plans = (result.plans ?? []).flatMap((p) => p.name ?? []);
     return plans.length
@@ -371,6 +413,42 @@ export function refusalMessage(
       : t("gym.bookings.notInPlan");
   }
   return result.message;
+}
+
+/**
+ * "Booking opens Thu 8:00 am": on a class nobody can book yet, before anyone presses it; with its
+ * date when that is not within the week. Empty once it is open, and when the host did not say.
+ */
+export function opensLabel(
+  klass: Pick<TimetableClass, "opensAt" | "timeZone">,
+  now: Date = new Date(),
+  locale?: string,
+): string {
+  const at = klass.opensAt;
+  if (!at || Date.parse(at) <= now.getTime()) return "";
+  const zone = klass.timeZone;
+  const near = Date.parse(at) - now.getTime() < 6 * 86_400_000;
+  const day =
+    dateIn(at, zone) === dateIn(now.toISOString(), zone)
+      ? "today"
+      : near
+        ? formatDay(at, { zone, weekday: "short", month: false, year: false, locale }).split(" ")[0]
+        : `${formatDay(at, { zone, weekday: "short", year: false, locale })},`;
+  return `Booking opens ${day} ${formatClock(at, zone)}`;
+}
+
+/**
+ * How long until the next of these classes opens (ms), for a screen left open on the minute: null
+ * when none opens within a day.
+ */
+export function nextOpening(
+  classes: readonly Pick<TimetableClass, "opensAt">[] | undefined,
+  now: number = Date.now(),
+): number | null {
+  const waits = (classes ?? [])
+    .map((klass) => (klass.opensAt ? Date.parse(klass.opensAt) - now : 0))
+    .filter((ms) => ms > 0 && ms < 86_400_000);
+  return waits.length ? Math.min(...waits) : null;
 }
 
 /** A class's ages in words, as staff set them: "Ages 6 to 12"; empty when it is for everyone. */
@@ -583,6 +661,17 @@ export const BOOKINGS_HOOKS_CALL = {
   useOpenGym: ["x.bookings.openGym"],
   useAddStream: ["record.create"],
   useRemoveStream: ["record.delete"],
+  useSettings: ["extensionSettings.list"],
+  useSaveSettings: ["extensionSettings.update"],
+  useLocationList: ["location.list"],
+  useValuesAt: ["location.values.list"],
+  useSaveValueAt: ["location.values.set"],
+  usePlans: ["record.list"],
+  usePassTypes: ["record.list"],
+  useFirstClassType: ["record.list"],
+  useClassType: ["record.get"],
+  useSaveRecord: ["record.update"],
+  useCurrency: ["settings.get"],
   useGiveBirthDate: ["me.birthDate.set"],
   useAddBirthDate: ["person.birthDate.set"],
   useAges: ["person.ages"],
@@ -743,6 +832,56 @@ function allBookingsHooks(
     /** The business's locations, to pick one of; with one, there is nothing to pick. */
     useLocations() {
       return useQuery(api.query("location.shown", {}));
+    },
+    /** Staff: Bookings' settings, as Class settings shows them. */
+    useSettings() {
+      return useQuery(api.query("extensionSettings.list", { extension: "bookings" }));
+    },
+    /** Staff who may: change settings, `{ extension: "bookings", values }`. */
+    useSaveSettings() {
+      return useMutation(api.mutation("extensionSettings.update"));
+    },
+    /** Staff: every location, the main one first. */
+    useLocationList() {
+      return useQuery(api.query("location.list", {}));
+    },
+    /** Staff: what differs at a location, of Bookings' settings or of one class type. */
+    useValuesAt(of: ValuesOf) {
+      return useQuery(api.query("location.values.list", { of }));
+    },
+    /** Staff who may: one location's own value; null goes back to the usual one. */
+    useSaveValueAt() {
+      return useMutation(api.mutation("location.values.set"));
+    },
+    /** Staff: the plans on sale, with their own booking windows; an error without Memberships. */
+    usePlans() {
+      return useQuery(api.query("record.list", onSale("memberships.plan")));
+    },
+    /** Staff: the pass types on sale, with their own booking windows. */
+    usePassTypes() {
+      return useQuery(api.query("record.list", onSale("memberships.passtype")));
+    },
+    /** Staff: one class type, to show the rules on a class of the business's own. */
+    useFirstClassType() {
+      return useQuery(
+        api.query("record.list", {
+          object: "bookings.classtype",
+          sort: { field: "name", direction: "asc" },
+          limit: 1,
+        }),
+      );
+    },
+    /** Staff: one class type, for the rules it has of its own. */
+    useClassType(id: string) {
+      return useQuery(api.query("record.get", { object: "bookings.classtype", id }));
+    },
+    /** Staff who may: change a class type's, a plan's or a pass type's rules. */
+    useSaveRecord() {
+      return useMutation(api.mutation("record.update"));
+    },
+    /** The currency prices are in. */
+    useCurrency() {
+      return useQuery(api.query("settings.get", {}));
     },
     /** Staff: every stream with the classes in it and their weekly times (stage 102). */
     useStreams(location?: string) {

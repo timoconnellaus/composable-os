@@ -575,6 +575,13 @@ extension declares it; it never implements it. Each behaviour the platform has i
   out the order's channel from it, refuses a goods line not sold there, needs an address for
   post and prices the postage (ADRs 0682, 0685). Never filter "where sold" only in a block, and
   never total a basket in one: `order.quote` gives the host's numbers.
+- **`limits`** on an object: the most of them one person holds (a member's bookings). Name the
+  relation to `person`, the `states` that count, `starts` and `ends` (of the record or of what it
+  points to), and the settings that hold each number: `atOnce`, `inDay`, `inRow` (minutes between),
+  `overlap` (a boolean, off means two may not be at the same time). An empty setting is no limit.
+  Customers are bound, in the database, however many write at once; staff read `capacity.entry` and
+  go on. Word a refusal (`limit_at_once` and so on) in your tool. See `LimitsSpec` in
+  `packages/sdk/src/limits.ts` and ADR 2131.
 - **`allowance`** on an object: its records hold uses that something else spends (a pass, a
   membership), or spend them (a booking, a visit). A holder declares `allowance: { holds: { person,
   uses, per, spendsOn, from?, until?, live?, zone? } }`: a relation to person, a number field
@@ -598,6 +605,8 @@ extension declares it; it never implements it. Each behaviour the platform has i
   names `waived: "<read-only boolean>"`, set by your own code when it is made: it then spends
   nothing, and the mark cannot change while it is in a spend state (ADR 0506).
   Never count uses or pick a holder in a tool: the host spends in the write that moves the record.
+  A holder may give a booking window its own number (`holds.windows: { opensDays: "plan.opensDays" }`)
+  for a window that names it with `held`; the longest of what someone holds wins (ADR 2130).
   See `AllowanceSpec` in `packages/sdk/src/allowance.ts` and ADRs 0493 and 0494.
 
 - **`healthNotes`** on an object: its records make a list staff read (a class's bookings), on
@@ -845,6 +854,12 @@ the pack's objects, `person` or `organisation`) and is a section of that tab of 
 leading it after the host's own details (`order`, 1 when left out, places it among the sections; below 0 stands above the details), or, for an object of the pack's own, `{ object, as, at: "header" }`: the next thing to do, a button beside the record's name (ADR 1880), given the record's id as that prop; with `place` too it is also in the menu, opened without a record. The block gets
 the pack's hooks as the prop named for the pack and nothing else, so a screen whose block needs
 other props gets a small wrapper export that works them out (Bookings' `FrontDesk` around `Desk`).
+A pack whose settings read better as sentences brings its own settings page (ADR 2132): one screen
+with `onSettings: true` and no `place`, shown in Settings in place of the host's form. Draw it with
+`ui-setting-sentence`, and test that it has every setting the pack declares, since the form is gone.
+A record screen that shows and changes some of the object's fields itself names them in
+`record.covers`, and the page's Details leaves them out. See Bookings' `settings` and
+`classTypeRules`.
 A runtime extension declaring `screens` is refused. See Bookings and Rostering: `screens`.
 
 ### Live screens (shipped packs only)

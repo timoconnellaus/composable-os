@@ -295,6 +295,8 @@ export const screenManifestSchema = z
       })
       .strict()
       .optional(),
+    // The pack's own settings page (ADR 2132).
+    onSettings: z.boolean().optional(),
     nav: z
       .never({
         error:
@@ -314,6 +316,8 @@ export const screenManifestSchema = z
         // In the page's header, not a tab (ADR 1880).
         at: z.literal("header").optional(),
         order: z.number().int().min(-100).max(10_000).optional(),
+        // The fields it shows in place of the page's Details (ADR 2132).
+        covers: z.array(z.string().max(60)).max(50).optional(),
       })
       .strict()
       .optional(),

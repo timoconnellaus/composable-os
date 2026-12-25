@@ -28,6 +28,7 @@ import type { BookingsHooks, TimetableClass } from "@composable-os/pack-bookings
 import {
   classTime,
   formatAmount,
+  opensLabel,
   placesLabel,
   refusalMessage,
 } from "@composable-os/pack-bookings/client";
@@ -120,14 +121,23 @@ export function DropIn({
               <strong>{klass.title ?? "Class"}</strong>
               <span>{classTime(klass)}</span>
               <span className="text-muted-foreground text-sm">
-                {[klass.ages, klass.staffMember?.name, klass.room?.name, placesLabel(klass.places)]
+                {[
+                  opensLabel(klass),
+                  klass.ages,
+                  klass.staffMember?.name,
+                  klass.room?.name,
+                  placesLabel(klass.places),
+                ]
                   .filter(Boolean)
                   .join(" · ")}
               </span>
             </div>
-            <Button variant="outline" onClick={() => setChosen(klass)}>
-              Pay for {klass.title ?? "this class"}
-            </Button>
+            {/* Nothing to pay for until it opens. */}
+            {opensLabel(klass) ? null : (
+              <Button variant="outline" className="max-md:h-11" onClick={() => setChosen(klass)}>
+                Pay for {klass.title ?? "this class"}
+              </Button>
+            )}
           </li>
         ))}
       </ul>
@@ -211,7 +221,7 @@ function PayForm({
         return;
       }
       if (held.result === "refused") {
-        setMessage(refusalMessage(held, klass.timeZone));
+        setMessage(refusalMessage(held));
         return;
       }
       // Recorded with the order: nothing of it is kept here any more.

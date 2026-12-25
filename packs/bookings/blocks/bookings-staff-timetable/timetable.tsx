@@ -27,7 +27,7 @@ import {
   todayIn,
   weekOf,
 } from "@composable-os/client";
-import type { BookingsHooks } from "@composable-os/pack-bookings/client";
+import type { BookingsHooks, RulePassed } from "@composable-os/pack-bookings/client";
 import {
   classTime,
   ordinal,
@@ -489,8 +489,8 @@ interface Aged {
   /** Whose date of birth is missing; null when it is held. */
   personId: string | null;
   name: string | null;
-  /** The rule in the way now, and the call it refused: with the rules staff already passed. */
-  rule: AnywayRule;
+  /** The rules in the way now, and the call they stopped: with the rules staff already passed. */
+  rules: AnywayRule[];
   tried: AnywayCall | undefined;
   action: string;
   again: (anyway?: AnywayCall) => void;
@@ -565,7 +565,12 @@ function WeekWithSheet({
   };
   // What the host said, then the list as it is now.
   const done = async (
-    answer: Promise<{ result: string; message?: string; anyway?: AnywayRule | null }>,
+    answer: Promise<{
+      result: string;
+      message?: string;
+      anyway?: AnywayRule | null;
+      rules?: RulePassed[];
+    }>,
     said: string,
     /** For what staff may do anyway: the dialog's title and button, and the call again. */
     past?: Pick<Aged, "title" | "action" | "again" | "tried">,
@@ -574,15 +579,20 @@ function WeekWithSheet({
     try {
       const out = await answer;
       const refusal = ageRefusal(out);
-      const rule = refusal?.rule ?? out.anyway;
-      if (rule && past) {
+      const one = refusal?.rule ?? out.anyway;
+      // One rule that refused, or the gym's own rules the host says this passes (stage 153).
+      const shown = out.result === "confirm" ? (out.rules ?? []) : [];
+      const rules = one ? [one] : shown.map((rule) => rule.code);
+      if (rules.length && past) {
         setSheet({ dialog: null });
         setAged({
           ...past,
-          message: refusal?.message ?? out.message ?? "",
+          message: shown.length
+            ? shown.map((rule) => rule.message).join(" ")
+            : (refusal?.message ?? out.message ?? ""),
           personId: refusal && asksBirthDate(refusal) ? refusal.personId : null,
           name: refusal?.name ?? null,
-          rule,
+          rules,
         });
         return;
       }
@@ -707,10 +717,10 @@ function WeekWithSheet({
                     }
                   : null
               }
-              reasonNeeded={anywayNeedsReason(aged.tried, aged.rule)}
+              reasonNeeded={anywayNeedsReason(aged.tried, aged.rules)}
               problem={ageProblem}
               busy={busy || addBirthDate.isPending}
-              onLetPast={(reason) => aged.again(passAlso(aged.tried, aged.rule, reason))}
+              onLetPast={(reason) => aged.again(passAlso(aged.tried, aged.rules, reason))}
             />
           </DialogContent>
         </Dialog>

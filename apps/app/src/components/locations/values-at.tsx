@@ -71,13 +71,16 @@ export function DifferentAtCard({
   info,
   id,
   values,
+  covered,
 }: {
   info: ObjectInfo;
   id: string;
   values: Record<string, unknown>;
+  /** Fields a screen of their pack shows on this page, with what differs beside them (ADR 2132). */
+  covered: ReadonlySet<string>;
 }) {
   const at = useValuesAt({ object: info.name, id });
-  const fields = fieldsOf(info);
+  const fields = fieldsOf(info).filter((f) => !covered.has(f.name));
   if (!fields.length || !at.ready) return null;
   async function save() {
     try {

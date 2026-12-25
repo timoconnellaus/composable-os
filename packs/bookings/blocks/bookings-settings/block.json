@@ -1,0 +1,38 @@
+{
+  "name": "bookings-settings",
+  "pack": "bookings",
+  "skin": "web",
+  "operations": [
+    "extensionSettings.list",
+    "extensionSettings.update",
+    "record.list",
+    "record.get",
+    "record.update",
+    "settings.get",
+    "location.list",
+    "location.values.list",
+    "location.values.set"
+  ],
+  "files": [
+    "at-locations.tsx",
+    "class-settings.tsx",
+    "class-type-rules.tsx",
+    "rule-choice.tsx",
+    "rule-lines.tsx",
+    "LICENSE"
+  ],
+  "dependsOn": [
+    "ui-button",
+    "ui-card",
+    "ui-dialog",
+    "ui-different-at",
+    "ui-dropdown-menu",
+    "ui-field",
+    "ui-input",
+    "ui-select",
+    "ui-setting-sentence"
+  ],
+  "packages": {
+    "@composable-os/pack-bookings": "*"
+  }
+}

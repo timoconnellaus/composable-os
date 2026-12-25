@@ -199,3 +199,9 @@ lock").
 A condition may be `worksAt: true`: the spender's field is a location, and the holder's own
 `worksAt` says whether it works there (every location, its Person's home, or chosen ones). It is
 asked where `in`, `atLeast` and `below` are, and refuses with `not_at_location`.
+
+## Amended 2026-12-25 (stage 153, ADR 2130)
+
+A holder may give numbers to a window of what it pays for (`allowance.holds.windows`): a plan that
+books 14 days ahead. A refusal for uses gone carries the number and the period, so it can be said
+in words. See [ADR 2130](2130-a-window-reads-a-clock-time-and-the-plan-someone-holds.md).
