@@ -121,7 +121,8 @@ type Hooks = Pick<
   | "useChangeEmail"
   | "useConfirmEmail"
   | "useDeleteAccount"
->;
+> &
+  Partial<Pick<AccountHooks, "useOwing">>;
 
 export function AccountScreen({
   title = "My account",
@@ -232,7 +233,7 @@ export function AccountScreen({
     orders: () => <YourOrders account={account} openUrl={openUrl} onManage={manage} />,
     ...(credit ? { credit: () => <YourCredit credit={credit} /> } : {}),
     family: () => <YourFamily account={account} />,
-    payment: () => <PaymentMethod onManage={manage} />,
+    payment: () => <PaymentMethod account={account} onManage={manage} />,
     details: () => <YourDetails account={account} signIn={signIn} />,
     contact: () => <ContactPreferences account={account} />,
     devices: () => (

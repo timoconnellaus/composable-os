@@ -202,13 +202,21 @@ export interface StartedSubscription {
   interval: "week" | "month" | "year";
   intervalCount: number;
   priceId: string | null;
-  /** Taken today, in the minor unit. */
+  /** Taken today, in the minor unit, joining fees with it. */
   today: number;
+  fees: QuotedFee[];
   committedUntil: string | null;
   trialDays: number | null;
   freeUntil: string | null;
   noTrial: NoTrial | null;
   expiresAt: string | null;
+}
+
+/** A joining fee as the host charges it, in the minor unit. */
+export interface QuotedFee {
+  id: string;
+  name: string;
+  amount: number;
 }
 
 /** Payments of one amount, in the order they are taken (`subscription.quote`). */
@@ -229,7 +237,10 @@ export interface PlanQuote {
   currency: string;
   amount: number;
   every: SubscriptionEvery | null;
+  /** Taken today, joining fees with it. */
   today: number;
+  /** Joining fees inside `today`; none for someone who already holds a plan (ADR 2200). */
+  fees: QuotedFee[];
   trialDays: number | null;
   freeUntil: string | null;
   payments: QuotedPayments[];

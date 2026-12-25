@@ -773,6 +773,12 @@
       }
     },
     {
+      "name": "owing.get",
+      "audiences": ["staff", "customer"],
+      "risk": "read",
+      "hostInternal": true
+    },
+    {
       "name": "person.agesFit",
       "audiences": ["staff", "customer"],
       "risk": "read",

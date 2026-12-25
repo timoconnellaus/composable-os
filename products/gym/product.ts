@@ -4,7 +4,7 @@
 // then Classes, Programs and Members across the top, with Events, Shop, Online, Team and Website
 // from ADR 1080, and People, Payments, Reports and Settings across every slice
 // (docs/design/decisions.md, 2026-12-11). It holds only screens and lists that exist; a tab the
-// mockups drew with nothing behind it yet (Overdue in Payments, Mine and Unassigned in Inbox,
+// mockups drew with nothing behind it yet (Mine and Unassigned in Inbox,
 // Reports' own pages) is stage 80's, and the design's slice homes and the door are not built yet.
 import { defineProduct } from "../src/product.ts";
 import { setup } from "./setup.ts";
@@ -275,7 +275,11 @@ export const gym = defineProduct({
         key: "payments",
         label: "Payments",
         icon: "credit-card",
-        holds: [{ core: "orders" }, { core: "subscriptions", label: "Recurring payments" }],
+        holds: [
+          { core: "orders" },
+          { core: "subscriptions", label: "Recurring payments" },
+          { core: "owing" },
+        ],
       },
       { key: "reports", label: "Reports", icon: "chart-column", holds: [{ core: "dashboards" }] },
       { key: "settings", label: "Settings", icon: "settings", holds: [{ core: "settings" }] },

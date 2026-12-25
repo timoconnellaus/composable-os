@@ -128,6 +128,18 @@ export function paymentSteps(r: Random, list: Member[]): DemoStep[] {
       tolerate: ["refused"],
     });
   }
+  // An amount waiting for one member's next payment (stage 160): seen on their page, and in their
+  // account before it is taken.
+  const late = list.find((m) => m.holding?.kind === "membership" && m.holding.status === "active");
+  if (late) {
+    steps.push({
+      key: `charge:${late.n}`,
+      op: "charge.add",
+      input: { personId: ref(late.key), title: "Late cancel (Spin)", amount: 1000 },
+      paid: true,
+      tolerate: ["refused"],
+    });
+  }
   // Last, once their payments' events have had time to arrive: a few members' next charge fails.
   for (const m of list) {
     if (m.holding?.kind !== "membership" || m.holding.status !== "past_due") continue;

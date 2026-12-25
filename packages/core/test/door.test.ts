@@ -534,6 +534,42 @@ describe("each reason stops the code with its own sentence", () => {
     expect((await asks(who)).code).toBe(CODE);
   });
 
+  it("a parent's debt stops their child here only when the business holds children too", async () => {
+    const parent = await onPlan();
+    const child = await onPlan();
+    const due = minutes(AT_10, -21 * DAY);
+    await rawSql.run(
+      `INSERT INTO core_person_link (id, guardian_id, dependant_id, kind, created_by, created_at)
+       VALUES (?, ?, ?, 'guardian', 'usr_x', ?)`,
+      newId("personLink"),
+      parent.principal.personId,
+      child.principal.personId,
+      due,
+    );
+    await rawSql.run(
+      `INSERT INTO core_order (id, person_id, state, currency, total, paid, placed_as, balance_due_at, created_at, updated_at)
+       VALUES (?, ?, 'part_paid', 'AUD', 6900, 500, 'staff', ?, ?, ?)`,
+      newId("order"),
+      parent.principal.personId,
+      due,
+      due,
+      due,
+    );
+    expect((await asks(parent)).reason?.code).toBe("owing");
+    expect((await asks(child)).code).toBe(CODE);
+    await staff("person.hold.settings.update", { owingChildren: true });
+    try {
+      // How much, and that it is their parent's, is not theirs to read.
+      expect((await asks(child)).reason).toMatchObject({
+        code: "owing",
+        step: "message",
+        words: expect.not.stringContaining("64.00"),
+      });
+    } finally {
+      await staff("person.hold.settings.update", { owingChildren: false });
+    }
+  });
+
   it("someone put on hold a minute ago loses a code already on the screen", async () => {
     const who = await onPlan();
     const shown = await own(who, "me.getIn.code");

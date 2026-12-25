@@ -1,6 +1,7 @@
-// The sender the host's queued emails share: a hold's (person-stops/mail.ts) and a health check's
-// (health/mail.ts). One sender per row, one idempotency key per send, never tried again when the
-// outcome is unknown; what an email says is made when it is sent, and nothing to say cancels it.
+// One queue of the host's own emails, sent as each falls due (ADRs 2062, 2202 and 2371): each row is
+// claimed by one sender, keeps one idempotency key, and is never tried again when the outcome is
+// unknown (host-mail.ts). What a row says is made when it is sent, so one with nothing left to say
+// is dropped.
 import { sendHostEmail } from "../orders/gateway.ts";
 import { emailChannel } from "./ask.ts";
 import {
@@ -14,30 +15,32 @@ import {
 } from "./copy.ts";
 import { type HostMailSettled, tryHostMail } from "./host-mail.ts";
 
-export interface HostMailKind {
-  /** Its queue: the columns every one of them has are read and set here. */
-  table: "core_person_stop_mail" | "core_health_mail";
-  /** A row's first idempotency key. */
-  key: (id: string) => string;
-  /** What admins are told, once, while no email channel is set. */
-  unset: { title: string; body: string; dedupeKey: string };
-  /** What one says now; null when there is nothing to say any more. */
-  message: (id: string, at: string) => Promise<{ subject: string; text: string } | null>;
+/** The tables that are such a queue: the same columns for a row's address, state and key. */
+export type MailQueueTable = "core_person_stop_mail" | "core_owing_mail" | "core_health_mail";
+
+export interface MailQueue {
+  table: MailQueueTable;
+  /** What admins are told while no email channel is set. */
+  noChannel: { title: string; body: string; dedupeKey: string };
+  /** What row `id` says to `to` now; null when there is nothing to say any more. */
+  message(id: string, to: string, now: string): Promise<{ subject: string; text: string } | null>;
 }
 
-/** Sends what is due of one kind: the minute cron's step. `waiting` false reads nothing. */
-export async function sendDueHostMail(
+/**
+ * Sends the rows of `queue` that are due: a minute cron's step. The cron passes `waiting`, what its
+ * one read for every kind of host mail said; when that is false nothing is read here.
+ */
+export async function sendDueMail(
   deps: CopyDeps,
-  options: { waiting?: boolean | undefined },
-  kind: HostMailKind,
+  queue: MailQueue,
+  options: { waiting?: boolean | undefined } = {},
 ): Promise<CopyRun> {
   const run: CopyRun = { sent: 0, waiting: 0, failed: 0, retrying: 0, notSetUp: null };
   if (options.waiting === false) return run;
-  const db = deps.db;
+  const { db } = deps;
+  const { table } = queue;
   const now = deps.clock?.() ?? new Date();
   const at = now.toISOString();
-  // The queues have these columns alike; one name stands for all of them to the types.
-  const table = kind.table as "core_health_mail";
   const due = await db
     .selectFrom(table)
     .select("id")
@@ -54,14 +57,14 @@ export async function sendDueHostMail(
   const channel = await emailChannel(db);
   if ("problem" in channel) {
     run.notSetUp = channel.problem;
-    await adminNotice(db, at, kind.unset);
+    await adminNotice(db, at, queue.noChannel);
     return run;
   }
   for (const { id } of due) {
     const claimed = await db
       .updateTable(table)
       .set((eb) => ({
-        state: "sending",
+        state: "sending" as const,
         claimed_at: at,
         next_at: later(now, STALE_MS),
         attempts: eb("attempts", "+", 1),
@@ -79,7 +82,7 @@ export async function sendDueHostMail(
         .where("id", "=", id)
         .where("state", "=", "sending")
         .execute();
-    const message = await kind.message(id, at);
+    const message = await queue.message(id, claimed.to_address, at);
     if (!message) {
       await settle({ state: "cancelled", next_at: null });
       continue;
@@ -93,7 +96,7 @@ export async function sendDueHostMail(
             text: message.text,
             idempotencyKey: claimed.send_key,
           }),
-        { attempts: Number(claimed.attempts), now, key: kind.key(id), run },
+        { attempts: Number(claimed.attempts), now, key: claimed.send_key, run },
       ),
     );
   }

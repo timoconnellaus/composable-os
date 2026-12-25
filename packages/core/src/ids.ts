@@ -112,6 +112,10 @@ export const ID_PREFIXES = {
   healthSent: "hst",
   healthDecision: "hdn",
   healthMail: "hml",
+  /** An amount for someone's next payment, a payment that failed, and an email about it (stage 160). */
+  pendingCharge: "pch",
+  owedPayment: "owp",
+  owingMail: "owm",
   /** A time a Person came in, and what happened at the door (stage 169, ADR 2290). */
   visit: "vis",
   doorEvent: "dre",

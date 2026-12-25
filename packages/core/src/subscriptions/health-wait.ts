@@ -13,6 +13,7 @@ import type { CoreDatabase, CoreSubscriptionCheckoutTable } from "@composable-os
 import { jsonColumn } from "@composable-os/db";
 import { type Kysely, type Selectable, sql } from "kysely";
 import { loadHealthHolds } from "../health/checks.ts";
+import { newId } from "../ids.ts";
 import { notifyStatements } from "../notifications/send.ts";
 import { type AfterCommit, afterCommit, type HandlerContext } from "../operation.ts";
 import {
@@ -24,6 +25,7 @@ import { loadGeneralSettings } from "../settings.ts";
 import { NO_MOVE, readFromProvider } from "./changes.ts";
 import { askEraseEnd } from "./erase.ts";
 import type { SubscriptionRow } from "./events.ts";
+import type { JoiningFee } from "./fees.ts";
 import type { PlanPrice } from "./prices.ts";
 import { addLength, joiningTerms, type PayDay } from "./terms.ts";
 
@@ -49,6 +51,8 @@ export interface WaitTerms {
   trialDays: number | null;
   freeUntil: string | null;
   payDay: PayDay | null;
+  /** What is paid once on joining (ADR 2200): with the first payment, on the day they can train. */
+  fees?: JoiningFee[];
 }
 
 const plus = (iso: string, ms: number) => new Date(Date.parse(iso) + ms).toISOString();
@@ -73,6 +77,16 @@ export async function isWaiting(db: Db, subscriptionId: string): Promise<boolean
     .select("subscription_id")
     .where("subscription_id", "=", subscriptionId)
     .where("state", "=", "waiting")
+    .executeTakeFirst();
+  return row !== undefined;
+}
+
+/** Whether the checkout `id` waited, also once it has started. */
+export async function waited(db: Db, id: string): Promise<boolean> {
+  const row = await db
+    .selectFrom("core_health_wait")
+    .select("subscription_id")
+    .where("subscription_id", "=", id)
     .executeTakeFirst();
   return row !== undefined;
 }
@@ -159,6 +173,35 @@ const settle = (
     .execute();
 
 /**
+ * Joining fees go on the first payment, each as its own line: the minute cron gives them to the
+ * provider (owing/charges.ts) before it is taken. One that is late is on the payment after. Once for
+ * each fee, however often the start is asked for.
+ */
+async function addFees(db: Db, sub: SubscriptionRow, fees: JoiningFee[], now: string) {
+  if (!fees.length || !sub.payer_person_id) return;
+  await db
+    .insertInto("core_pending_charge")
+    .values(
+      fees.map((fee) => ({
+        id: newId("pendingCharge"),
+        person_id: sub.payer_person_id as string,
+        amount: fee.amount,
+        currency: sub.currency,
+        title: fee.name,
+        source: "rule" as const,
+        rule: "joining_fee",
+        occasion: `joining_fee:${sub.id}:${fee.id}`,
+        state: "waiting" as const,
+        subscription_id: sub.id,
+        tax_code: sub.tax_code,
+        created_at: now,
+      })),
+    )
+    .onConflict((c) => c.column("occasion").doNothing())
+    .execute();
+}
+
+/**
  * Asks the provider to start charging one that waited: its holder can train now. True when it was
  * asked. The subscription's own dates that count from its first day are written before the ask: it
  * is still `trialing` here, so nothing acts on them until the provider's event says it is active.
@@ -204,8 +247,10 @@ async function startOne(ctx: Asking, row: Waiting, now: string): Promise<boolean
       freeUntil: terms.freeUntil && terms.freeUntil > soon ? terms.freeUntil : null,
       now: soon,
       timeZone: (await loadGeneralSettings(ctx.db)).timezone || "UTC",
+      fees: 0,
     });
     const { startsAt } = joined;
+    await addFees(ctx.db, sub, terms.fees ?? [], now);
     const checkout = await ctx.db
       .selectFrom("core_subscription_checkout")
       .selectAll()

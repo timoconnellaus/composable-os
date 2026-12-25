@@ -19,7 +19,7 @@ import {
   paperCopyAddress,
 } from "../agreements/copy.ts";
 import { isMinor, personFacts } from "../agreements/due.ts";
-import { sendDueHostMail } from "../agreements/host-mail-sender.ts";
+import { sendDueMail } from "../agreements/due-mail.ts";
 import { newId } from "../ids.ts";
 import type { HandlerContext } from "../operation.ts";
 import { personMay, type StopCovers, untilDay } from "./may.ts";
@@ -180,23 +180,26 @@ export async function sendPersonStopMail(
   deps: CopyDeps,
   options: { waiting?: boolean | undefined } = {},
 ): Promise<CopyRun> {
-  return sendDueHostMail(deps, options, {
-    table: "core_person_stop_mail",
-    key: stopMailKey,
-    unset: {
-      title: "Emails about bookings on hold are waiting",
-      body:
-        "No email channel is set, so emails telling people their bookings are on hold wait. Set " +
-        "one in Settings, Notification delivery; they go out once it is set.",
-      dedupeKey: "person-stop:no-channel",
+  return sendDueMail(
+    deps,
+    {
+      table: "core_person_stop_mail",
+      noChannel: {
+        title: "Emails about bookings on hold are waiting",
+        body:
+          "No email channel is set, so emails telling people their bookings are on hold wait. Set " +
+          "one in Settings, Notification delivery; they go out once it is set.",
+        dedupeKey: "person-stop:no-channel",
+      },
+      message: async (id, to, now) => {
+        const mail = await deps.db
+          .selectFrom("core_person_stop_mail")
+          .select(["stop_id", "person_id", "what", "words"])
+          .where("id", "=", id)
+          .executeTakeFirst();
+        return mail ? stopMessage(deps.db, mail, to, now) : null;
+      },
     },
-    message: async (id, at) => {
-      const mail = await deps.db
-        .selectFrom("core_person_stop_mail")
-        .select(["stop_id", "person_id", "what", "words", "to_address"])
-        .where("id", "=", id)
-        .executeTakeFirst();
-      return mail ? stopMessage(deps.db, mail, mail.to_address, at) : null;
-    },
-  });
+    options,
+  );
 }

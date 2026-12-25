@@ -8,6 +8,7 @@ import {
   agesOfForm,
   allowsWords,
   everyOf,
+  feesWith,
   hidesPrices,
   lengthWords,
   type PlanForm,
@@ -39,6 +40,7 @@ export function PlanPreview({ form, currency }: { form: PlanForm; currency: stri
     return price ? [{ form: p, price }] : [];
   });
   const first = prices[0];
+  const fees = first ? feesWith(form, first.form.key) : [];
   const trial = /^\d+$/.test(form.trialDays) ? Number(form.trialDays) : 0;
   return (
     <section
@@ -93,17 +95,31 @@ export function PlanPreview({ form, currency }: { form: PlanForm; currency: stri
         ) : null}
         {first ? (
           <>
-            <div className="flex items-baseline justify-between gap-3 rounded-xl bg-card px-3 py-2.5 text-sm">
-              <span className="shrink-0">{t("gym.memberships.plans.youPay")}</span>
-              <span className="text-right font-medium">
-                {priceWords(first.price.amount, currency, everyOf(first.price))}
-              </span>
+            <div className="flex flex-col gap-2 rounded-xl bg-card px-3 py-2.5 text-sm">
+              <div className="flex items-baseline justify-between gap-3">
+                <span className="shrink-0">{t("gym.memberships.plans.youPay")}</span>
+                <span className="text-right font-medium">
+                  {priceWords(first.price.amount, currency, everyOf(first.price))}
+                </span>
+              </div>
+              {fees.map((fee, at) => (
+                // biome-ignore lint/suspicious/noArrayIndexKey: two fees may share a name while typed.
+                <div key={at} className="flex items-baseline justify-between gap-3">
+                  <span className="min-w-0 break-words">{fee.name}</span>
+                  <span className="text-right font-medium">
+                    {formatMajor(fee.amount, currency)}
+                  </span>
+                </div>
+              ))}
             </div>
             <div className="mt-auto rounded-full bg-primary px-4 py-2.5 text-center text-sm font-medium text-primary-foreground">
               {trial > 0
                 ? t("gym.memberships.plans.startTrial", { count: trial })
                 : t("gym.memberships.plans.joinToday", {
-                    amount: formatMajor(first.price.amount, currency),
+                    // Nothing is saved yet, so there is no total from the host: the parts are shown.
+                    amount: [first.price, ...fees]
+                      .map((part) => formatMajor(part.amount, currency))
+                      .join(" + "),
                   })}
             </div>
           </>

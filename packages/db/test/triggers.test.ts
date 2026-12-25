@@ -43,9 +43,10 @@ const REPLACED: Record<string, string> = {
  * level kept by the ledger, and refused to anything else. Migration 2240 (stage 144): a date of
  * birth or the signing age moves the agreements revision, and nobody agrees for an adult. Migration
  * 2350 (stage 155): credit and gift cards, whose balance only their ledger moves. Migration 2330
- * (stage 153): how many records one person may hold.
- * Migration 2570 (stage 177): a yes on a health question opens a check, and one is kept its time.
- * Migration 2300 (stage 150): a member's file, whose limits, keys and place are held.
+ * (stage 153): how many records one person may hold. Migration 2300 (stage 150): a member's file,
+ * whose limits, keys and place are held. Migration 2400 (stage 160): an amount waiting for a next
+ * payment settles once. Migration 2570 (stage 177): a yes on a health question opens a check, and
+ * one is kept its time.
  */
 const ADDED = {
   functions: [
@@ -59,6 +60,7 @@ const ADDED = {
     "core_member_file_ad",
     "core_member_file_fixed",
     "core_member_file_guard_check",
+    "core_pending_charge_settles",
     "core_stock_level_guard",
     "core_stock_level_move",
     "core_stored_value_balance",
@@ -83,6 +85,7 @@ const ADDED = {
     "core_member_file_day_full",
     "core_member_file_fixed",
     "core_member_file_person_full",
+    "core_pending_charge_settled",
     "core_stock_level_derived",
     "core_stock_place_short",
     "core_stored_value_fixed",

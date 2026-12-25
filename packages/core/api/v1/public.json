@@ -5414,7 +5414,29 @@
           },
           "today": {
             "type": "number",
-            "description": "Taken today, in minor units"
+            "description": "Taken today, joining fees with it, in minor units"
+          },
+          "fees": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "description": "The fee's record"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "amount": {
+                  "type": "number",
+                  "description": "In minor units, tax included"
+                }
+              },
+              "required": ["id", "name", "amount"],
+              "additionalProperties": false
+            },
+            "description": "Joining fees inside `today`, charged once and never again while the person stays"
           },
           "trialDays": {
             "type": ["number", "null"]
@@ -5488,6 +5510,7 @@
           "amount",
           "every",
           "today",
+          "fees",
           "trialDays",
           "freeUntil",
           "payments",
@@ -5671,7 +5694,29 @@
           },
           "today": {
             "type": "number",
-            "description": "Paid on the provider's page now, in minor units"
+            "description": "Paid on the provider's page now, joining fees with it, in minor units"
+          },
+          "fees": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "description": "The fee's record"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "amount": {
+                  "type": "number",
+                  "description": "In minor units, tax included"
+                }
+              },
+              "required": ["id", "name", "amount"],
+              "additionalProperties": false
+            },
+            "description": "Joining fees inside `today`, charged once; none for someone already on such a plan"
           },
           "committedUntil": {
             "description": "The contract's last moment, or null",
@@ -5713,6 +5758,7 @@
           "interval",
           "intervalCount",
           "today",
+          "fees",
           "committedUntil",
           "trialDays",
           "freeUntil",

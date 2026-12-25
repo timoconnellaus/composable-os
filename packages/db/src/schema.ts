@@ -4682,6 +4682,74 @@ export type SubscriptionState =
   | "ended";
 export type SubscriptionInterval = "week" | "month" | "year";
 
+/** Migration 2400 (ADR 2201): one amount for one person's next payment. */
+export interface CorePendingChargeTable {
+  id: string;
+  person_id: string;
+  amount: number;
+  currency: string;
+  /** What the person reads. */
+  title: string;
+  source: "rule" | "staff";
+  rule: Defaulted<string | null>;
+  /** What a rule asked it for, once: "payment_failed:<invoice>". */
+  occasion: Defaulted<string | null>;
+  added_by: Defaulted<string | null>;
+  state: "waiting" | "taken" | "ordered" | "removed";
+  subscription_id: Defaulted<string | null>;
+  tax_code: Defaulted<string | null>;
+  claimed_at: Defaulted<Timestamp | null>;
+  provider_ref: Defaulted<string | null>;
+  invoice_ref: Defaulted<string | null>;
+  order_id: Defaulted<string | null>;
+  created_at: Timestamp;
+  settled_at: Defaulted<Timestamp | null>;
+  removed_by: Defaulted<string | null>;
+  removed_reason: Defaulted<string | null>;
+}
+
+/** Migration 2400 (ADR 2202): a subscription's payment that failed, until it is settled. */
+export interface CoreOwedPaymentTable {
+  id: string;
+  provider: string;
+  invoice_ref: string;
+  subscription_id: string;
+  person_id: Defaulted<string | null>;
+  amount: number;
+  currency: string;
+  title: string;
+  attempts: Defaulted<number>;
+  next_attempt_at: Defaulted<Timestamp | null>;
+  pay_url: Defaulted<string | null>;
+  owed_since: Timestamp;
+  observed_at: Timestamp;
+  settled_at: Defaulted<Timestamp | null>;
+  settled_how: Defaulted<"paid" | "written_off" | null>;
+  settled_by: Defaulted<string | null>;
+  settled_reason: Defaulted<string | null>;
+  staff_told_at: Defaulted<Timestamp | null>;
+}
+
+/** Migration 2400 (ADR 2202): one email about money owed. */
+export interface CoreOwingMailTable {
+  id: string;
+  person_id: string;
+  what: "failed" | "staff";
+  owed_id: Defaulted<string | null>;
+  to_address: string;
+  words: Defaulted<string | null>;
+  sent_by: Defaulted<string | null>;
+  state: "queued" | "sending" | "sent" | "waiting" | "failed" | "cancelled";
+  send_key: string;
+  attempts: Defaulted<number>;
+  next_at: Timestamp | null;
+  claimed_at: Defaulted<Timestamp | null>;
+  sent_at: Defaulted<Timestamp | null>;
+  pending_action_id: Defaulted<string | null>;
+  error: Defaulted<string | null>;
+  created_at: Timestamp;
+}
+
 /** Migration 0530: a subscription checkout the host opened. */
 export interface CoreSubscriptionCheckoutTable {
   id: string;
@@ -4727,6 +4795,8 @@ export interface CoreSubscriptionCheckoutTable {
   then_interval_count: Defaulted<number | null>;
   first_amount: Defaulted<number | null>;
   first_until: Defaulted<Timestamp | null>;
+  /** Migration 2400 (stage 160): the joining fees agreed. Null: none. */
+  fees: Defaulted<string | null>;
 }
 
 /** Migration 0530: a subscription the provider runs and the host mirrors. */
@@ -6112,6 +6182,9 @@ export interface CoreDatabase {
   core_order_delivery: CoreOrderDeliveryTable;
   core_payment_event: CorePaymentEventTable;
   core_subscription: CoreSubscriptionTable;
+  core_owed_payment: CoreOwedPaymentTable;
+  core_owing_mail: CoreOwingMailTable;
+  core_pending_charge: CorePendingChargeTable;
   core_subscription_checkout: CoreSubscriptionCheckoutTable;
   core_subscription_trial: CoreSubscriptionTrialTable;
   core_subscription_offer: CoreSubscriptionOfferTable;

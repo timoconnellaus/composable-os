@@ -101,6 +101,7 @@ import { openingHoursOperations } from "./opening-hours.ts";
 import { orderOperations } from "./order.ts";
 import { organisationOperations } from "./organisation.ts";
 import { outsideOperations } from "./outside.ts";
+import { owingOperations } from "./owing.ts";
 import { partyOperations } from "./party.ts";
 import { peopleImportOperations } from "./people-import.ts";
 import { personOperations } from "./person.ts";
@@ -269,6 +270,7 @@ export const coreOperations = [
   ...mePortalOperations,
   ...agesOperations,
   ...personLinkOperations,
+  ...owingOperations,
   ...personHoldOperations,
   ...healthOperations,
   ...meHealthOperations,

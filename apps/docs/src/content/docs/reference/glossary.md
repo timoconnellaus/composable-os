@@ -4355,6 +4355,33 @@ or a date from 1 to 28), the days until the first one charged by the day or as a
 (ADR 2112).
 _Avoid_: billing anchor, billing cycle (the provider's words)
 
+### Joining fee
+
+(stage 160)
+
+An amount charged once, with the first payment on a subscription plan, as its own line: a joining fee,
+a key fee (`memberships.fee`, ADR 2200). It belongs to a plan or to one of its prices. Moving between
+plans without a break charges none.
+_Avoid_: sign-up fee, setup fee, deposit (money that comes back)
+
+### Waiting charge
+
+(stage 160)
+
+An amount for someone that waits for their next payment, added by a rule or by staff, seen by them
+before it is taken, and removable until then (`core_pending_charge`, ADR 2201). With no payment coming
+it is an order to pay.
+_Avoid_: penalty, surcharge, balance; pending payment (one being made now)
+
+### Owed
+
+(stage 160)
+
+Money the business asked for and has not had: a plan's payment that failed (`core_owed_payment`) or an
+order nobody has paid that is owed. "Owes money" lists it, and after the days a business sets it puts
+bookings **on hold** (ADR 2202).
+_Avoid_: debt, arrears, overdue (an invoice past its due date), delinquent
+
 ### Free trial
 
 (of a subscription plan)

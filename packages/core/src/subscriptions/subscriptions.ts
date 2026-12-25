@@ -22,7 +22,7 @@ import {
   type SubscriptionCheckoutRequest,
 } from "../orders/gateway.ts";
 import { resolveBuyer } from "../orders/guests.ts";
-import { priceLines } from "../orders/orders.ts";
+import { formatMoney, priceLines } from "../orders/orders.ts";
 import {
   isAllowedReturnUrl,
   loadOrderTax,
@@ -39,6 +39,7 @@ import { loadGeneralSettings } from "../settings.ts";
 import { coolingOffDaysNow, coolOffOpen } from "./cooling-off.ts";
 import { refuseWithoutBoth } from "./erase.ts";
 import { loadSubscriptionRow, type SubscriptionRow } from "./events.ts";
+import { feesFor, feesTotal, type JoiningFee } from "./fees.ts";
 import { isWaiting, keepWait, waitAtMost } from "./health-wait.ts";
 import { holdOfferStatements, prepareOfferTake } from "./offers.ts";
 import { joiningTerms } from "./terms.ts";
@@ -71,6 +72,8 @@ export interface StartedSubscription {
   intervalCount: number;
   /** Paid on the provider's page now: the price, a shared payment day's first part, or 0. */
   today: number;
+  /** Charged once, inside `today` (ADR 2200). */
+  fees: JoiningFee[];
   /** The contract's last moment; null with no contract. */
   committedUntil: string | null;
   trialDays: number | null;
@@ -103,6 +106,8 @@ export async function startSubscription(
     agreements?: readonly GuestAcceptance[] | undefined;
     /** A person on the staff starts it although of the holder's age (ADR 2041). */
     anyway?: Anyway | undefined;
+    /** Joining fees staff leave out for this person (ADR 2200), by id. */
+    leaveOutFees?: readonly string[] | undefined;
   },
 ): Promise<StartedSubscription> {
   // The same setup "a plan is on sale" reads (ADR 0459), so the two cannot drift.
@@ -239,6 +244,28 @@ export async function startSubscription(
       : caller.kind === "staff"
         ? `staff:${caller.userId}`
         : "public";
+  // What is paid once on joining (ADR 2200). Someone moving from another plan of this kind pays
+  // none, nor does a member brought over from another system by an offer; a visitor only typed an
+  // address, so is new. Only staff leave one out.
+  if (input.leaveOutFees?.length && caller.kind !== "staff") {
+    throw new ValidationError("Only staff leave out a joining fee", {
+      field: "leaveOutFees",
+      rule: "staff_only",
+    });
+  }
+  const planObject = getObject(plan.object);
+  const fees =
+    planObject && input.offerId === undefined
+      ? await feesFor(
+          ctx.db,
+          planObject,
+          { planId: plan.recordId, priceId: price?.id ?? null, currency, now: ctx.now },
+          {
+            personId: caller.kind === "public" ? null : holderPersonId,
+            leaveOut: input.leaveOutFees,
+          },
+        )
+      : [];
   // Taking a continuation offer: free until its date, never the plan's trial (ADR 0492).
   const offer = input.offerId
     ? await prepareOfferTake(ctx, {
@@ -259,6 +286,7 @@ export async function startSubscription(
       interval: offer.open.interval,
       intervalCount: offer.open.intervalCount,
       today: offer.open.freeUntil ? 0 : offer.open.amount,
+      fees: [],
       committedUntil: offer.open.committedUntil,
       trialDays: null,
       freeUntil: offer.open.freeUntil,
@@ -276,6 +304,7 @@ export async function startSubscription(
           planObject: plan.object,
           planId: plan.recordId,
           priceId: price?.id ?? null,
+          fees,
           caller: openedBy,
           allowed,
           target,
@@ -283,6 +312,8 @@ export async function startSubscription(
         plan.recurring.trialDays,
       );
   if ("open" in decision) {
+    const openWaits = await isWaiting(ctx.db, decision.open.checkoutId);
+    const openFees = openWaits ? [] : decision.open.fees;
     // The caller's own page for this plan, with its trial, is still open at the provider: that
     // page again, with the terms it was opened with, so a second page cannot give a second trial.
     return {
@@ -292,12 +323,13 @@ export async function startSubscription(
       currency,
       interval: decision.open.interval,
       intervalCount: decision.open.intervalCount,
-      today: 0,
+      today: feesTotal(openFees),
+      fees: openFees,
       committedUntil: decision.open.committedUntil,
       trialDays: decision.open.trialDays,
       freeUntil: null,
       noTrial: null,
-      waits: await isWaiting(ctx.db, decision.open.checkoutId),
+      waits: openWaits,
       expiresAt: decision.open.expiresAt,
     };
   }
@@ -325,6 +357,7 @@ export async function startSubscription(
     ...agreedOn,
     now: ctx.now,
     timeZone: (await loadGeneralSettings(ctx.db)).timezone || "UTC",
+    fees: feesTotal(fees),
   });
   const waitsUntil = waits ? waitAtMost(ctx.now) : null;
   // A trial that runs on to the shared payment day is given its date; any other, its days.
@@ -344,8 +377,20 @@ export async function startSubscription(
           },
         }
       : {}),
+    // One that waits pays its fees with its first payment too (health-wait.ts).
+    ...(fees.length && !waits
+      ? {
+          fees: fees.map((fee) => ({
+            ref: fee.id,
+            amount: fee.amount,
+            description: fee.name.slice(0, 200),
+          })),
+        }
+      : {}),
     description: waits
-      ? `${plan.title.slice(0, 140) || id}. Your first payment starts when you can train.`
+      ? `${plan.title.slice(0, 100) || id}. Your first payment starts when you can train${
+          fees.length ? `, with ${formatMoney(feesTotal(fees), currency)} to join` : ""
+        }.`
       : plan.title.slice(0, 200) || id,
     returnUrl: input.returnUrl,
     // The address too: the gatekeeper starts a new customer from it if the earlier one is gone.
@@ -410,6 +455,7 @@ export async function startSubscription(
         : {}),
       first_amount: waits ? null : (terms.first?.amount ?? null),
       first_until: waits ? null : (terms.first?.until ?? null),
+      fees: fees.length ? JSON.stringify(fees) : null,
       trial_days: trialDays,
       trial_end: trialEnd,
       tax_code: taxCode,
@@ -420,7 +466,7 @@ export async function startSubscription(
     // After the row: a guest's acceptance names a checkout that must exist (migration 0851).
     ...guestRows,
   );
-  if (waits) keepWait(ctx, id, agreedOn);
+  if (waits) keepWait(ctx, id, { ...agreedOn, fees });
   // Read defensively: a moment that is not one is reported as none, never thrown on after the
   // page was opened (the gatekeeper validates it too).
   const expiresAt = readableInstant(opened.expiresAt);
@@ -466,6 +512,7 @@ export async function startSubscription(
     interval,
     intervalCount: count,
     today: waits ? 0 : terms.today,
+    fees: waits ? [] : fees,
     committedUntil: waits ? null : terms.committedUntil,
     trialDays,
     freeUntil: waits ? null : trialEnd,

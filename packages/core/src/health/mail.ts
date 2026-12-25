@@ -4,7 +4,7 @@
 // and the app says the rest. A child's go to their parents or guardians.
 import type { CopyDeps, CopyRun } from "../agreements/copy.ts";
 import { businessName, firstNameOf } from "../agreements/copy.ts";
-import { sendDueHostMail } from "../agreements/host-mail-sender.ts";
+import { sendDueMail } from "../agreements/due-mail.ts";
 import { newId } from "../ids.ts";
 import type { HandlerContext } from "../operation.ts";
 import { stopRecipients } from "../person-stops/mail.ts";
@@ -45,45 +45,48 @@ export async function sendHealthMail(
   options: { waiting?: boolean | undefined } = {},
 ): Promise<CopyRun> {
   const { db } = deps;
-  return sendDueHostMail(deps, options, {
-    table: "core_health_mail",
-    key: mailKey,
-    unset: {
-      title: "Emails about health forms are waiting",
-      body:
-        "No email channel is set, so emails telling people their form was read wait. Set one in " +
-        "Settings, Notification delivery; they go out once it is set.",
-      dedupeKey: "health:no-channel",
+  return sendDueMail(
+    deps,
+    {
+      table: "core_health_mail",
+      noChannel: {
+        title: "Emails about health forms are waiting",
+        body:
+          "No email channel is set, so emails telling people their form was read wait. Set one in " +
+          "Settings, Notification delivery; they go out once it is set.",
+        dedupeKey: "health:no-channel",
+      },
+      message: async (id, to) => {
+        const mail = await db
+          .selectFrom("core_health_mail")
+          .select(["person_id", "what"])
+          .where("id", "=", id)
+          .executeTakeFirst();
+        if (!mail || !(await loadHealthSettings(db)).on) return null;
+        const recipients = await stopRecipients(db, mail.person_id);
+        if (!recipients.to.some((r) => r.address === to)) return null;
+        const whose = recipients.child
+          ? `${(await firstNameOf(db, mail.person_id)) || "Your child"}'s`
+          : "your";
+        const Whose = whose.charAt(0).toUpperCase() + whose.slice(1);
+        const business = (await businessName(db)).name;
+        const open = "Open the app and go to Account, then Your health.";
+        return {
+          read: {
+            subject: `We've read ${whose} form`,
+            text: `We've read ${whose} form at ${business}. ${open}`,
+          },
+          again: {
+            subject: `Look at ${whose} form again`,
+            text: `${Whose} form at ${business} is due to be looked at again in two weeks. ${open}`,
+          },
+          started: {
+            subject: `${business} needs something from you`,
+            text: `There is something to do on ${whose} form at ${business}. ${open}`,
+          },
+        }[mail.what];
+      },
     },
-    message: async (id) => {
-      const mail = await db
-        .selectFrom("core_health_mail")
-        .select(["person_id", "what", "to_address"])
-        .where("id", "=", id)
-        .executeTakeFirst();
-      if (!mail || !(await loadHealthSettings(db)).on) return null;
-      const recipients = await stopRecipients(db, mail.person_id);
-      if (!recipients.to.some((r) => r.address === mail.to_address)) return null;
-      const whose = recipients.child
-        ? `${(await firstNameOf(db, mail.person_id)) || "Your child"}'s`
-        : "your";
-      const Whose = whose.charAt(0).toUpperCase() + whose.slice(1);
-      const business = (await businessName(db)).name;
-      const open = "Open the app and go to Account, then Your health.";
-      return {
-        read: {
-          subject: `We've read ${whose} form`,
-          text: `We've read ${whose} form at ${business}. ${open}`,
-        },
-        again: {
-          subject: `Look at ${whose} form again`,
-          text: `${Whose} form at ${business} is due to be looked at again in two weeks. ${open}`,
-        },
-        started: {
-          subject: `${business} needs something from you`,
-          text: `There is something to do on ${whose} form at ${business}. ${open}`,
-        },
-      }[mail.what];
-    },
-  });
+    options,
+  );
 }

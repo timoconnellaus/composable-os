@@ -13,6 +13,7 @@ import type { CheckoutInput, PaymentProvider, RefundInput, VerifiedWebhook } fro
 import { randomId, verifySignatureHeader } from "./signature.js";
 import { subscriptionEvent } from "./subscription-shape.js";
 import type {
+  PaymentsAddChargeInput,
   PaymentsCancelSubscriptionInput,
   PaymentsChangeSubscriptionInput,
   PaymentsCheckoutTax,
@@ -31,6 +32,7 @@ import type {
   PaymentsPresentInput,
   PaymentsReader,
   PaymentsRegisterReaderInput,
+  PaymentsRemoveChargeInput,
   PaymentsRemoveReaderInput,
   PaymentsResumeSubscriptionInput,
   PaymentsSubscription,
@@ -142,6 +144,8 @@ export type FakeSubscriptionCheckout = {
   intervalCount?: number;
   /** What is paid on the page when it is not one full period, and until when. */
   firstPart?: { amount: number; until: string } | null;
+  /** What is charged once with the first payment (stage 160). */
+  fees?: { ref: string; amount: number; description: string }[];
   customerRef: string | null;
   trialDays: number | null;
   trialEnd: string | null;
@@ -162,7 +166,12 @@ export type FakeInvoice = {
   attemptCount: number;
   hostedUrl: string | null;
   tax: { amount: number; country: string | null } | null;
+  /** The charges on it, inside `amountDue` (stage 160). */
+  charges?: FakeCharge[];
 };
+
+/** One amount for a subscription's next invoice (Stripe's pending invoice item; stage 160). */
+export type FakeCharge = { chargeId: string; ref: string; amount: number; description: string };
 
 /** The fake provider's subscription, standing in for Stripe's. */
 export type FakeSubscription = {
@@ -186,6 +195,8 @@ export type FakeSubscription = {
   billingCountry: string | null;
   createdAt: string;
   invoices: FakeInvoice[];
+  /** What the next invoice carries beside the plan. */
+  charges?: FakeCharge[];
   /** Stage 32b (ADR 0530): the payer's card declines every charge until told otherwise. */
   declines?: boolean;
   /** An upgrade waiting on its prorated charge (Stripe's pending update): the price it applies. */
@@ -460,6 +471,9 @@ export function fakeInvoiceRead(sub: FakeSubscription, invoice: FakeInvoice): Pa
         : null,
     hostedUrl: invoice.hostedUrl,
     ...(invoice.tax ? { tax: invoice.tax } : {}),
+    ...(invoice.charges?.length
+      ? { charges: invoice.charges.map(({ chargeId, ref, amount }) => ({ chargeId, ref, amount })) }
+      : {}),
   };
 }
 
@@ -881,6 +895,7 @@ export class FakePaymentsLedger {
         firstPart: input.firstPart
           ? { amount: input.firstPart.amount, until: input.firstPart.until }
           : null,
+        ...(input.fees ? { fees: input.fees } : {}),
         customerRef: input.customerRef ?? null,
         trialDays: input.trialDays ?? null,
         trialEnd: input.trialEnd ?? null,
@@ -1076,7 +1091,7 @@ export class FakePaymentsLedger {
     sub.currentPeriodEnd = addInterval(at, sub.interval, sub.intervalCount);
     sub.resumeAt = null;
     const invoice = this.#invoice(sub, "subscription_cycle");
-    invoice.amountDue = Math.max(0, sub.amount - (sub.pauseCredit ?? 0));
+    invoice.amountDue = Math.max(0, invoice.amountDue - (sub.pauseCredit ?? 0));
     sub.pauseCredit = 0;
     sub.invoices.push(invoice);
     if (sub.declines) {
@@ -1089,6 +1104,48 @@ export class FakePaymentsLedger {
     this.#settle(sub, invoice);
     this.#putSubscription(sub);
     return [this.#delivery("resumed", sub), this.#delivery("invoice_paid", sub, invoice)];
+  }
+
+  /** Puts an amount on the subscription's next invoice, once per charge (stage 160). */
+  async addCharge(
+    input: PaymentsAddChargeInput,
+  ): Promise<{ ok: true; ref: string } | { ok: false; reason: string }> {
+    const sub = await this.getSubscription(input.subscriptionRef);
+    if (!sub) return { ok: false, reason: "no subscription has that reference" };
+    const known = [
+      ...(sub.charges ?? []),
+      ...sub.invoices.flatMap((invoice) => invoice.charges ?? []),
+    ].find((charge) => charge.chargeId === input.chargeId);
+    if (known) return { ok: true, ref: known.ref };
+    if (sub.customerRef !== input.customerRef) {
+      return { ok: false, reason: "the subscription has another customer" };
+    }
+    if (sub.status === "canceled" || sub.status === "incomplete_expired") {
+      return { ok: false, reason: "the subscription has ended" };
+    }
+    if (input.currency !== sub.currency) {
+      return { ok: false, reason: "the currency stays the subscription's" };
+    }
+    const ref = randomId("fii_");
+    sub.charges = [
+      ...(sub.charges ?? []),
+      { chargeId: input.chargeId, ref, amount: input.amount, description: input.description },
+    ];
+    this.#putSubscription(sub);
+    return { ok: true, ref };
+  }
+
+  /** Takes a charge off again: false when an invoice already carries it. */
+  async removeCharge(input: PaymentsRemoveChargeInput): Promise<boolean> {
+    for (const sub of this.#subscriptions()) {
+      const on = (charges: FakeCharge[] | undefined) =>
+        charges?.some((charge) => charge.ref === input.ref) === true;
+      if (sub.invoices.some((invoice) => on(invoice.charges))) return false;
+      if (!on(sub.charges)) continue;
+      sub.charges = (sub.charges ?? []).filter((charge) => charge.ref !== input.ref);
+      this.#putSubscription(sub);
+    }
+    return true;
   }
 
   /** Moves a subscription's schedule on by one step (tests and development only). */
@@ -1158,9 +1215,26 @@ export class FakePaymentsLedger {
     const end = sub.currentPeriodEnd;
     this.#tick();
     if (sub.cancelAtPeriodEnd) {
+      // What still waits is billed on a last invoice of its own, as Stripe's is.
+      const last = sub.charges?.length ? this.#invoice(sub, "subscription_cycle", 0) : null;
+      if (last) {
+        sub.invoices.push(last);
+        if (step === "renew" && !sub.declines) this.#settle(sub, last);
+        else last.attemptCount = 1;
+      }
       Object.assign(sub, { status: "canceled", endedAt: end });
       this.#putSubscription(sub);
-      return { ok: true, deliveries: [this.#delivery("deleted", sub)] };
+      out.push(this.#delivery("deleted", sub));
+      if (last) {
+        out.push(
+          this.#delivery(
+            last.status === "paid" ? "invoice_paid" : "invoice_payment_failed",
+            sub,
+            last,
+          ),
+        );
+      }
+      return { ok: true, deliveries: out };
     }
     sub.currentPeriodStart = end;
     sub.currentPeriodEnd = addInterval(end, sub.interval, sub.intervalCount);
@@ -1223,13 +1297,19 @@ export class FakePaymentsLedger {
     // The first invoice: nothing to pay during a trial (Stripe makes one for zero), else the
     // first period, paid on the page.
     const first = this.#invoice(sub, "subscription_create");
+    const fees = (plan.fees ?? []).reduce((sum, fee) => sum + fee.amount, 0);
     if (trialEnd) {
-      first.amountDue = 0;
-      first.tax = sub.taxCode ? { amount: 0, country: billingCountry } : null;
-      first.status = "paid";
+      first.amountDue = fees;
       first.periodEnd = trialEnd;
+      if (fees > 0) {
+        this.#settle(sub, first);
+        sub.status = "trialing";
+      } else {
+        first.tax = sub.taxCode ? { amount: 0, country: billingCountry } : null;
+        first.status = "paid";
+      }
     } else {
-      if (plan.firstPart) first.amountDue = plan.firstPart.amount;
+      first.amountDue = (plan.firstPart ? plan.firstPart.amount : sub.amount) + fees;
       this.#settle(sub, first);
     }
     sub.invoices.push(first);
@@ -1253,13 +1333,18 @@ export class FakePaymentsLedger {
     };
   }
 
-  /** A new invoice for the subscription's current period, open, asking for its price. */
-  #invoice(sub: FakeSubscription, billingReason: string): FakeInvoice {
+  /**
+   * A new invoice for the subscription's current period, open, asking for its price (`price`), with
+   * what waits for the next payment on it when a period begins.
+   */
+  #invoice(sub: FakeSubscription, billingReason: string, price = sub.amount): FakeInvoice {
+    const charges = billingReason === "subscription_cycle" ? (sub.charges ?? []) : [];
+    if (charges.length) sub.charges = [];
     return {
       ref: randomId("fin_"),
       status: "open",
       amountPaid: 0,
-      amountDue: sub.amount,
+      amountDue: price + charges.reduce((sum, charge) => sum + charge.amount, 0),
       paymentRef: null,
       periodStart: sub.currentPeriodStart,
       periodEnd: sub.currentPeriodEnd,
@@ -1267,6 +1352,7 @@ export class FakePaymentsLedger {
       attemptCount: 0,
       hostedUrl: null,
       tax: null,
+      ...(charges.length ? { charges } : {}),
     };
   }
 
@@ -1776,6 +1862,16 @@ export class FakeProvider implements PaymentProvider {
 
   async voidPendingUpdate(input: PaymentsVoidUpdateInput): Promise<void> {
     await this.#send(await this.#options.ledger.voidUpdate(input));
+  }
+
+  async addCharge(input: PaymentsAddChargeInput): Promise<{ ref: string }> {
+    const result = await this.#options.ledger.addCharge(input);
+    if (!result.ok) throw new Error(`The fake provider refused the charge: ${result.reason}.`);
+    return { ref: result.ref };
+  }
+
+  async removeCharge(input: PaymentsRemoveChargeInput): Promise<{ removed: boolean }> {
+    return { removed: await this.#options.ledger.removeCharge(input) };
   }
 
   async openPortal(input: PaymentsPortalInput): Promise<{ url: string }> {

@@ -21,6 +21,8 @@ they join, which day staff will clear them. The provider wants a date.
    payment, and `waits` says why.
 4. **Everything counted from the first day is counted from the day they can train:** a free trial, a
    contract, a price that moves, the shared payment day.
+   Joining fees too (ADR 2200): none is on the page, and each is an amount for the first payment, added
+   when it is asked for.
 5. **What is paid once is refused before paying**, when it lets somebody in or train. A drink is sold.
 6. **A visitor is judged by the answers in the call alone.** Whose address was typed changes nothing, so
    nobody learns that a member is held by typing their address.

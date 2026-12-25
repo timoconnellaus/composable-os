@@ -35,6 +35,7 @@ import {
   runFollowUpsDue,
   runHealthSweep,
   runOutsideListsDue,
+  runOwingDue,
   runPayoutsDue,
   runProductSetup,
   runPublishDue,
@@ -597,6 +598,7 @@ export async function minuteTick(env: Env, at: Date) {
       personStopMail: null,
       healthMail: null,
       healthForms: null,
+      owing: null,
       quotes: null,
       customerSignup: null,
       deferredRuns: null,
@@ -747,6 +749,14 @@ export async function minuteTick(env: Env, at: Date) {
           runHealthSweep(env.DB, { clock: () => at, floor: parseFloor(env.APPROVAL_FLOOR) }),
         )
       : null;
+  // Money owed (stage 160, ADRs 2201 and 2202): emails about it, and amounts to give the payment
+  // provider for someone's next payment.
+  const owing = await minuteStep("money owed", () =>
+    runOwingDue(
+      { crm: env.DB, integrations: integrationRuntime(env), clock: () => at },
+      { waiting: hostMail?.owing },
+    ),
+  );
   // Quotes (stage 35 step 6, ADR 0736): sent quotes past their valid-until expire. A quiet minute
   // is one indexed read.
   const quotes = await minuteStep("quotes", () =>
@@ -826,6 +836,7 @@ export async function minuteTick(env: Env, at: Date) {
     personStopMail,
     healthMail,
     healthForms,
+    owing,
     quotes,
     customerSignup,
 

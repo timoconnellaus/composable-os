@@ -142,7 +142,7 @@ function firstSharedDay(
 
 /** What joining on a price means, from now on. */
 export interface JoiningTerms {
-  /** Paid on the provider's page now, minor units. */
+  /** Paid on the provider's page now, joining fees with it, minor units. */
   today: number;
   /** A shared payment day: what is paid now covers the days until then, when the schedule starts. */
   first: { amount: number; until: string } | null;
@@ -194,12 +194,14 @@ export function joiningTerms(input: {
   freeUntil: string | null;
   payDay: PayDay | null;
   timeZone: string;
+  /** What is charged once, with the first payment (ADR 2200): now, also when the plan is free. */
+  fees?: number;
 }): JoiningTerms {
-  const { price, now, payDay, timeZone } = input;
+  const { price, now, payDay, timeZone, fees = 0 } = input;
   const { every } = price;
   if (!every) {
     return {
-      today: price.amount,
+      today: price.amount + fees,
       first: null,
       freeUntil: null,
       startsAt: now,
@@ -254,7 +256,7 @@ export function joiningTerms(input: {
         )
       : null;
   return {
-    today: free ? 0 : (first?.amount ?? price.amount),
+    today: (free ? 0 : (first?.amount ?? price.amount)) + fees,
     first,
     freeUntil: free,
     startsAt,

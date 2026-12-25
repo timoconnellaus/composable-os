@@ -745,6 +745,8 @@ export interface SellableDefinition {
         coolingOff?: { setting: string } | undefined;
         /** The object holding the plan's prices (ADR 2110), by registry name, and its fields. */
         prices?: PlanPricesDefinition | undefined;
+        /** The object holding what someone pays once on joining (ADR 2200), and its fields. */
+        joiningFees?: JoiningFeesDefinition | undefined;
         /** One payment day for everybody (ADR 2112): the settings and the plan's own fields. */
         payDay?:
           | { settings: PayDayFieldsDefinition; plan?: PayDayFieldsDefinition | undefined }
@@ -790,6 +792,16 @@ export interface PlanPricesDefinition {
   shown?: string | undefined;
   order?: string | undefined;
   saleWindow?: { from?: string | undefined; until?: string | undefined } | undefined;
+}
+
+/** Where a plan's joining fees are (ADR 2200): the SDK's JoiningFeesSpec, `object` as above. */
+export interface JoiningFeesDefinition {
+  object: string;
+  plan: string;
+  price?: string | undefined;
+  name: string;
+  amount: string;
+  order?: string | undefined;
 }
 
 export interface PayDayFieldsDefinition {

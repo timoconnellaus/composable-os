@@ -44,6 +44,7 @@ import { PersonHealth } from "#/components/health/person-health";
 import { useInboxAccess } from "#/components/inbox/access";
 import { PersonConversations } from "#/components/inbox/person-conversations";
 import { useMergeAction } from "#/components/merge/merge-action";
+import { PersonOwingCard } from "#/components/owing/person-owing-card";
 import { BookingRules } from "#/components/people/booking-rules";
 import { CoachPersonBasics } from "#/components/people/coach-members";
 import { CustomerAccountCard } from "#/components/people/customer-account-card";
@@ -308,6 +309,11 @@ function PersonRecord({
       content: (
         <div className="grid content-start gap-4">
           <PersonCreditCard
+            personId={person.id}
+            personName={person.displayName}
+            readOnly={deleted}
+          />
+          <PersonOwingCard
             personId={person.id}
             personName={person.displayName}
             readOnly={deleted}

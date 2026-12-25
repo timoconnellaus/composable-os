@@ -22,6 +22,7 @@ import {
   photoLinks,
   runHealthRetention,
   runHealthSweep,
+  runOwingDue,
   runPlanPriceSweep,
   sendHealthMail,
 } from "../src/index.ts";
@@ -81,9 +82,25 @@ const fixture = manifest(EXT, {
       fields: { name: { type: "text", label: "Name", required: true } },
     },
     plan: forSale("Plan", {
-      sellable: { price: "price", recurring: { interval: "month" } },
+      sellable: {
+        price: "price",
+        recurring: {
+          interval: "month",
+          joiningFees: { object: "fee", plan: "plan", name: "name", amount: "amount" },
+        },
+      },
       agreements: { point: POINT, label: "Joining" },
     }),
+    fee: {
+      label: "Joining fee",
+      plural: "Joining fees",
+      titleField: "name",
+      fields: {
+        name: { type: "text", label: "Name", required: true },
+        plan: { type: "relation", label: "Plan", to: PLAN, required: true },
+        amount: { type: "currency", label: "Amount", currency: CURRENCY, required: true },
+      },
+    },
     pass: forSale("Pass", { agreements: { point: POINT, label: "Joining" } }),
     shirt: forSale("Shirt"),
     klass: {
@@ -693,6 +710,57 @@ describe("paying", () => {
     // Asked once: neither the cron nor a second read asks again.
     await runPlanPriceSweep(db, extras(later(11)));
     expect(payments.gw.changes.filter((c) => c.request.subscriptionId === id)).toHaveLength(1);
+  });
+
+  it("a joining fee is taken with that first payment, once, and nothing on the page", async () => {
+    const who = await buyer();
+    const withFee = await create(PLAN, { name: "With a fee", price: 6200 });
+    await create(`${EXT}.fee`, { name: "Joining", plan: withFee, amount: 75 });
+    await answer(who, ["heart"]);
+    const started = await run(
+      "subscription.start",
+      { plan: { object: PLAN, id: withFee }, returnUrl: RETURN },
+      as(who),
+    );
+    expect(started).toMatchObject({ waits: true, today: 0, fees: [] });
+    const id = started.subscriptionId as string;
+    const page = payments.gw.subscriptions.find((s) => s.subscriptionId === id) as Any;
+    expect(page.fees).toBeUndefined();
+    expect(page.description).toContain("when you can train, with $75.00 to join.");
+    await deliver(
+      providers(id, {
+        amount: page.amount,
+        trialEnd: page.trialEnd,
+        currentPeriodEnd: page.trialEnd,
+      }),
+      "checkout_completed",
+    );
+    const charges = () =>
+      rawSql.all("SELECT * FROM core_pending_charge WHERE subscription_id = ?", id) as Promise<
+        Any[]
+      >;
+    expect(await charges()).toEqual([]);
+    // Something else owed meanwhile is an order to pay, not left for a payment that may be far off.
+    const other = await run(
+      "charge.add",
+      { personId: who.principal.personId, amount: 1000, title: "Late cancel" },
+      staff(),
+    );
+    expect(other).toMatchObject({ state: "ordered" });
+
+    await sendLetter(who, later(9));
+    await decide(who, { what: "ok" }, later(10));
+    await runPlanPriceSweep(db, extras(later(11)));
+    expect(await charges()).toMatchObject([
+      {
+        title: "Joining",
+        state: "waiting",
+        person_id: who.principal.personId,
+        rule: "joining_fee",
+      },
+    ]);
+    await runOwingDue({ crm: db, integrations: mail.runtime, clock: () => new Date(later(10)) });
+    expect((await charges())[0].provider_ref).toBeTruthy();
   });
 
   it("somebody not held joins and pays as today", async () => {

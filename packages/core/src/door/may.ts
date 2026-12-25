@@ -20,7 +20,8 @@ import { NotFoundError } from "../errors.ts";
 import { type HoursState, openOn, staffedOn, stateAt, type Weekly } from "../opening/hours.ts";
 import { hoursOf, type Place } from "../opening/load.ts";
 import type { HandlerContext } from "../operation.ts";
-import { daysBefore, overdueOf } from "../person-stops/computed.ts";
+import { loadOwingHold } from "../owing/hold-settings.ts";
+import { overdueOf } from "../person-stops/computed.ts";
 import { type Hears, heldWordsNow, personMay } from "../person-stops/may.ts";
 import { inProductWords } from "../product.ts";
 import { viewColumnOf } from "../records/columns.ts";
@@ -326,16 +327,13 @@ async function* reasonsFor(
     );
   }
   if (here.door.owingDays !== null) {
-    const owed = (await overdueOf(ctx.db, [personId], daysBefore(now, here.door.owingDays))).get(
-      personId,
-    );
+    const { owingChildren } = await loadOwingHold(ctx.db);
+    const days = here.door.owingDays;
+    const owed = (await overdueOf(ctx.db, [personId], now, days, owingChildren)).get(personId);
     if (!owed) return;
-    const currency = owed.own[0]?.currency;
-    const amount = owed.own
-      .filter((o) => o.currency === currency)
-      .reduce((sum, o) => sum + o.amount, 0);
-    yield currency
-      ? says("owing", "pay", `You owe ${formatMinor(amount, currency)}. Pay it to get in.`)
+    const amounts = owed.map((o) => formatMinor(o.amount, o.currency)).join(" and ");
+    yield owed.length
+      ? says("owing", "pay", `You owe ${amounts}. Pay it to get in.`)
       : says(
           "owing",
           "message",
