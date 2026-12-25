@@ -391,13 +391,12 @@ export const coachTimes = defineTool({
 export const coachBookNext = defineTool({
   description:
     "The signed-in {term:staffmember} books the same client's next one to one like one of their own: the " +
-    "same service, length and {term:staffmember}, at a start time (the same time next week unless " +
-    "another is given). It is paid for by what the client holds that covers it, else, where the " +
+    "same service, length and {term:staffmember}, at a start time. It is paid for by what the client holds that covers it, else, where the " +
     "business allows it, at the business when they come. Refused when the {term:staffmember} is on " +
     "anything else then or nothing pays. Another's client is not found.",
   input: z.object({
     appointmentId: id.describe("The one it follows: one of their own"),
-    startsAt: instant.optional().describe("Left out: the same local time a week later"),
+    startsAt: instant.describe("When (coachOneToOne gives nextWeek, the same time a week later)"),
   }),
   output: z.union([booked, refused]),
   risk: "write",
@@ -407,9 +406,7 @@ export const coachBookNext = defineTool({
     const person = text(own?.values.person);
     if (!own || !person) return notTheirs();
     const v = own.values;
-    const starts = input.startsAt
-      ? new Date(input.startsAt).toISOString()
-      : weekLater(text(v.startsAt) ?? "", text(v.timezone) ?? "UTC");
+    const starts = new Date(input.startsAt).toISOString();
     if (Date.parse(starts) <= Date.now()) {
       return no("too_late", "That time has passed. Pick a later one.");
     }

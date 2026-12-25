@@ -23,7 +23,7 @@ import type { Mover } from "../records/transitions.ts";
 import { assertUnique, foldUniqueValues } from "../records/unique.ts";
 import { assertRuleValues, closureWritten, seriesCreated } from "../recurring/index.ts";
 import { type ChangeMarks, CREATED, type MarkSource } from "../routine-mail/marks.ts";
-import { assertLengthOfKind, hostRoomFor } from "../staffing/free.ts";
+import { assertLengthOfKind, hostRoomFor, openShiftSources } from "../staffing/free.ts";
 import {
   assertFollowerRoom,
   assertRosterWrite,
@@ -298,7 +298,8 @@ async function createMarks(
   const hostFilled = Object.keys(after).filter(
     (f) => (by === "host" || !Object.hasOwn(given, f)) && !copied[f] && !defaulted.includes(f),
   );
-  return { copied, hostFilled, defaulted };
+  const derived = await openShiftSources(ctx, object, after, by);
+  return { copied, derived, hostFilled, defaulted };
 }
 
 /** Whether an object is what some sellable object's paid line grants (ADR 0435). */

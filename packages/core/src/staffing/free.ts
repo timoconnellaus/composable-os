@@ -23,7 +23,9 @@ import { fieldStorage, objectTableOf } from "../extensions/schema.ts";
 import { getObject } from "../fields/index.ts";
 import type { ObjectDefinition, StaffedOpenDefinition } from "../fields/types.ts";
 import type { HandlerContext } from "../operation.ts";
+import type { Mover } from "../records/transitions.ts";
 import { pathReader, staffOnlySet, windowJudge } from "../records/windows.ts";
+import type { MarkSource } from "../routine-mail/marks.ts";
 import { loadGeneralSettings } from "../settings.ts";
 import { instantSeconds, localParts, wallClockOf, wallClockToInstant } from "../time/local.ts";
 import { orgReader, visibleSource } from "../visibility/index.ts";
@@ -291,6 +293,42 @@ async function providersOf(
   // One profile per account: two profiles of one person are one person's time.
   const seen = new Set<string>();
   return rows.filter((r) => !seen.has(r.account) && seen.add(r.account));
+}
+
+/**
+ * Whose word a booked shift's times are when no person of the business wrote them (ADR 0590, as
+ * amended for stage 152): its end is its start and the kind's length, and a customer's start is one
+ * the host offered for that length (`assertOnFreeTime` refuses any other). Both stand as the length
+ * does, so a confirmation that names them is routine. An end that is not that length is whoever
+ * wrote it's.
+ */
+export async function openShiftSources(
+  ctx: HandlerContext,
+  object: ObjectDefinition,
+  values: Record<string, unknown>,
+  by: Mover,
+): Promise<Record<string, MarkSource[]>> {
+  const def = object.staffed;
+  const open = def?.open;
+  const kindObject = kindObjectOf(object);
+  const kind = def ? text(values[def.kind]) : null;
+  if (!def || !open || !kindObject || !kind) return {};
+  const spec = open.length.choice;
+  const choice = spec ? text(values[spec.by]) : null;
+  const facts = await kindFacts(ctx, object, open, kind, choice);
+  const starts = instantSeconds(values[def.starts]);
+  const ends = instantSeconds(values[def.ends]);
+  if (!facts || starts === null || ends === null || ends - starts !== facts.length) return {};
+  const lengths = spec ? object.fields.find((f) => f.name === spec.by)?.options?.to : undefined;
+  const value = facts.length / 60;
+  const source: MarkSource =
+    spec && choice && lengths
+      ? { object: lengths, id: choice, field: spec.field, value }
+      : { object: kindObject, id: kind, field: kindLocal(open.length) ?? "", value };
+  return {
+    [def.ends]: [source],
+    ...(by === "customer" && open.customer ? { [def.starts]: [source] } : {}),
+  };
 }
 
 /** The org's local midnight starting `date`, unix seconds. */

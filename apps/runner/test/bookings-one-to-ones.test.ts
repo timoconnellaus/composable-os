@@ -487,7 +487,7 @@ describe("a coach's own day (criterion 5)", () => {
       ["coachOneToOne", id],
       ["coachMark", { ...id, mark: "done" }],
       ["coachTimes", id],
-      ["coachBookNext", id],
+      ["coachBookNext", { ...id, startsAt: iso(t + 7 * DAY) }],
     ] as const) {
       expect(await call(tool, input, another)).toMatchObject({
         result: "refused",
@@ -498,13 +498,15 @@ describe("a coach's own day (criterion 5)", () => {
     expect(await call("coachMark", { ...id, mark: "done" }, coach)).toMatchObject({
       reason: "not_started",
     });
-    const next = await call("coachBookNext", id, coach);
+    const next = await call("coachBookNext", { ...id, startsAt: iso(t + 7 * DAY) }, coach);
     expect(next).toMatchObject({ result: "booked", startsAt: iso(t + 7 * DAY), uses: 1 });
     expect(await left(pass)).toBe(8);
-    expect(await call("coachBookNext", id, coach)).toMatchObject({
-      result: "refused",
-      reason: "taken",
-    });
+    expect(await call("coachBookNext", { ...id, startsAt: iso(t + 7 * DAY) }, coach)).toMatchObject(
+      {
+        result: "refused",
+        reason: "taken",
+      },
+    );
   });
 
   it("is not a member's to call", async () => {

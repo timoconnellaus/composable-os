@@ -380,11 +380,7 @@ export function refusalOf(error: unknown, what: "book" | "move" | "cancel" | "ma
       { code, detail: reason },
     );
   }
-  if (
-    code === "state_final" ||
-    code === "state_move_not_declared" ||
-    (!code && error.code === "conflict")
-  ) {
+  if (code === "state_final" || (!code && error.code === "conflict")) {
     return no("changed", "It has changed since you opened it. Go back and look again.", { code });
   }
   // A rule these screens do not know: the host's own words, which say what to do next.

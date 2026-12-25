@@ -797,17 +797,17 @@ describe("one to ones (stage 152)", () => {
       when: "Thursday 4 February at 06:30",
       coach: "Tess",
       room: null,
-      video: false,
+      video: null,
       link: null,
       oldWhen: "Tuesday 2 February at 07:00",
     };
-    const words = (template: string, over: Record<string, unknown> = {}) =>
-      renderTemplate(parseTemplate(template), { ...values, ...over } as never);
+    const words = (template: string, over: Record<string, string | null> = {}) =>
+      renderTemplate(parseTemplate(template), { ...values, ...over });
     expect(words(booked.text).split("\n")[0]).toBe(
       "You are booked for Personal training with Tess on Thursday 4 February at 06:30.",
     );
     expect(words(booked.text)).not.toContain("video");
-    expect(words(booked.text, { video: true })).toContain("It is by video.");
+    expect(words(booked.text, { video: "" })).toContain("It is by video.");
     expect(words(moved.text).split("\n")[0]).toBe(
       "Personal training has moved from Tuesday 2 February at 07:00 to Thursday 4 February at 06:30, with Tess.",
     );
