@@ -29,6 +29,9 @@ CREATE TABLE core_stored_value (
 CREATE UNIQUE INDEX core_stored_value_person ON core_stored_value (person_id, currency)
   WHERE kind = 'credit' AND main AND person_id IS NOT NULL;
 CREATE INDEX core_stored_value_person_idx ON core_stored_value (person_id) WHERE person_id IS NOT NULL;
+-- Credit an erased person's order gave back: the minute's sweep takes it off.
+CREATE INDEX core_stored_value_left ON core_stored_value (id)
+  WHERE kind = 'credit' AND person_id IS NULL AND balance > 0;
 
 -- One amount put in, and what is left of it: amounts run out on their own dates, and the one that
 -- runs out first is used first. Made and kept by the entries' trigger, never written by the host.
@@ -62,6 +65,8 @@ CREATE TABLE core_stored_value_entry (
   -- When an amount put in runs out. Null: never.
   expires_at timestamptz,
   by_user text COLLATE "C",
+  -- The approval it waited in, when a person gave more than they may on their own.
+  approval text COLLATE "C",
   -- A person's own words. Blanked by an erase; nothing else of an entry ever changes.
   why text COLLATE "C",
   created_at timestamptz NOT NULL,
@@ -75,7 +80,7 @@ CREATE INDEX core_stored_value_entry_of ON core_stored_value_entry (stored_value
 CREATE INDEX core_stored_value_entry_order ON core_stored_value_entry (order_id) WHERE order_id IS NOT NULL;
 CREATE INDEX core_stored_value_entry_payment ON core_stored_value_entry (payment_id) WHERE payment_id IS NOT NULL;
 CREATE INDEX core_stored_value_entry_refund ON core_stored_value_entry (refund_id) WHERE refund_id IS NOT NULL;
-CREATE INDEX core_stored_value_entry_given ON core_stored_value_entry (by_user, created_at) WHERE kind = 'issue' AND rule = 'staff';
+CREATE INDEX core_stored_value_entry_given ON core_stored_value_entry (by_user, created_at) WHERE kind = 'issue' AND rule = 'staff' AND approval IS NULL;
 CREATE INDEX core_stored_value_entry_day ON core_stored_value_entry (created_at);
 
 -- A gift card: who bought it, who it is for and the day it is sent. Its money is the
@@ -198,6 +203,20 @@ $$;
 CREATE TRIGGER core_stored_value_entry_apply AFTER INSERT ON core_stored_value_entry
   FOR EACH ROW
   EXECUTE FUNCTION core_stored_value_entry_apply();
+
+-- What one member of staff has given on their own since a day, as it was read when their limit was judged: two
+-- gifts at once cannot both fit under it.
+CREATE FUNCTION core_stored_value_given(given_by text, given_since timestamptz, expected bigint)
+RETURNS void LANGUAGE plpgsql AS $$
+BEGIN
+  IF expected IS DISTINCT FROM (SELECT COALESCE(SUM(e.amount), 0) FROM core_stored_value_entry e
+      WHERE e.kind = 'issue' AND e.rule = 'staff' AND e.approval IS NULL
+        AND e.by_user = given_by
+        AND e.created_at >= given_since) THEN
+    RAISE EXCEPTION 'core_stored_value_given';
+  END IF;
+END
+$$;
 
 -- A payment by stored value: the entries that spent it are there first, for exactly its amount.
 CREATE OR REPLACE FUNCTION core_order_payment_ledger() RETURNS trigger LANGUAGE plpgsql AS $$

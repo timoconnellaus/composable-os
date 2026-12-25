@@ -724,7 +724,12 @@ export interface OperationDefinition<
    * pending action. Such a review is the operation's own rule, so the adjudicator never
    * approves it; a `deny` still applies.
    */
-  reviewWhen?: (input: z.output<In>, db: Kysely<CoreDatabase>) => Promise<boolean>;
+  reviewWhen?: (
+    input: z.output<In>,
+    db: Kysely<CoreDatabase>,
+    /** Who is asking, for a limit of their own (credit.give, ADR 2153), and when. */
+    caller: { userId: string; now: string },
+  ) => Promise<boolean>;
   /**
    * A read that writes an audit row for every successful call, a person's included (stage 44,
    * ADR 0643: who read whose health answers). The row holds `auditSummary`'s result, never the

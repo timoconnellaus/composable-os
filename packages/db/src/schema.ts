@@ -4319,7 +4319,7 @@ export interface CoreStoredValueTable {
   person_id: Defaulted<string | null>;
   currency: string;
   balance: Defaulted<number>;
-  main: Defaulted<BoolColumn>;
+  main: ColumnType<number, number | boolean | undefined, number | boolean>;
   created_at: Timestamp;
   updated_at: Timestamp;
 }
@@ -4347,6 +4347,7 @@ export interface CoreStoredValueEntryTable {
   from_id: Defaulted<string | null>;
   expires_at: Defaulted<Timestamp | null>;
   by_user: Defaulted<string | null>;
+  approval: Defaulted<string | null>;
   why: Defaulted<string | null>;
   created_at: Timestamp;
 }

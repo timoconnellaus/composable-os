@@ -18,6 +18,7 @@
 // Discount uses (ADR 0693) move to the survivor, so their per-person limits count them as one.
 import { queueMergeDiscountUses } from "../discounts/uses.ts";
 import type { HandlerContext } from "../operation.ts";
+import { queueMergeCredit } from "../stored-value/people.ts";
 
 export async function queueMergeOrders(
   ctx: HandlerContext,
@@ -33,6 +34,8 @@ export async function queueMergeOrders(
   // Their discount uses too (ADR 0693): the two already counted as one for a per-person limit
   // only when they shared a folded address; from now on they are one Person.
   queueMergeDiscountUses(ctx, survivorId, mergedId);
+  // Their credit adds up (stage 155, ADR 2150).
+  queueMergeCredit(ctx, survivorId, mergedId);
   const rows = await ctx.db
     .selectFrom("core_sellable_once")
     .select(["id", "person_id", "object_type", "state", "created_at"])

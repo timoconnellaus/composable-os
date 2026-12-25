@@ -2828,6 +2828,7 @@ export interface CoreStoredValueEntryTable {
   from_id: ColumnType<string | null, string | null | undefined, string | null>;
   expires_at: ColumnType<Instant | null, Instant | Date | null | undefined, Instant | Date | null>;
   by_user: ColumnType<string | null, string | null | undefined, string | null>;
+  approval: ColumnType<string | null, string | null | undefined, string | null>;
   why: ColumnType<string | null, string | null | undefined, string | null>;
   created_at: ColumnType<Instant, Instant | Date, Instant | Date>;
 }

@@ -113,6 +113,9 @@ export const ID_PREFIXES = {
   /** A Person's check-in code: an app code or a card (stage 51, ADR 0783). */
   personCode: "pc",
   refundDue: "rdu",
+  /** Credit a person has, or a gift card (stage 155, ADR 2150), and one entry of its ledger. */
+  storedValue: "svl",
+  storedValueEntry: "sve",
   /** A routine email the host was asked to send (ADR 0590). */
   routineMail: "rml",
   /** A personal link: one Person's one use of one form (stage 29, ADR 0723). */

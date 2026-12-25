@@ -44,7 +44,7 @@ import { isMinor, personFacts } from "../agreements/due.ts";
 import { enforcePurchase, guestAcceptancesSchema, pointsOfObjects } from "../agreements/enforce.ts";
 import { sameEmailPeople } from "../customers/accounts.ts";
 import { CODE_MAX_LENGTH, type Deal } from "../discounts/deal.ts";
-import { ConflictError, NotFoundError, ValidationError } from "../errors.ts";
+import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "../errors.ts";
 import { getObject, listObjects } from "../fields/index.ts";
 import { ORDER_STATES } from "../fields/order.ts";
 import type { ObjectDefinition, StockDefinition } from "../fields/types.ts";
@@ -80,13 +80,35 @@ import {
   refuseInvoiceOrder,
   requireState,
 } from "../orders/orders.ts";
-import { applyOtherPayment, RECORDED_KINDS, reverseOtherPayment } from "../orders/payments.ts";
-import { requestDueRefund } from "../orders/refund-due.ts";
-import { recordRefund, refundablePayments, requestRefund } from "../orders/refunds.ts";
 import {
+  applyOtherPayment,
+  payWithCredit,
+  RECORDED_KINDS,
+  reverseOtherPayment,
+} from "../orders/payments.ts";
+import { requestDueRefund } from "../orders/refund-due.ts";
+import {
+  recordRefund,
+  refundAsCredit,
+  refundablePayments,
+  requestRefund,
+} from "../orders/refunds.ts";
+import {
+  CREDIT_LIMIT_SETTING,
+  CREDIT_MONTHS_SETTING,
+  creditLimitSchema,
+  creditMonthsSchema,
   currencySchema,
   discountLimitSchema,
+  GIFT_CARD_AMOUNTS_SETTING,
+  GIFT_CARD_YEARS_SETTING,
+  giftCardAmountsSchema,
+  giftCardYearsSchema,
+  loadCreditLimit,
+  loadCreditMonths,
   loadDiscountLimit,
+  loadGiftCardAmounts,
+  loadGiftCardYears,
   loadMinCharge,
   loadMinPartPayment,
   loadOrderCurrency,
@@ -121,10 +143,13 @@ import {
   staffDiscountWithinLimit,
 } from "../orders/staff-discounts.ts";
 import { taxCodeOf } from "../orders/tax.ts";
-import { placedAs } from "../principals.ts";
+import { holdsPermission, placedAs } from "../principals.ts";
 import { callerMover } from "../records/lifecycle.ts";
 import { callerOf } from "../records/transitions.ts";
 import { readStockNumbersOf } from "../stock/index.ts";
+import { holdCard, takeCardsOff } from "../stored-value/gift-cards.ts";
+import { drawn, heldFor, take } from "../stored-value/ledger.ts";
+import { creditFor, creditOn, creditRefused } from "../stored-value/pay.ts";
 import type { VisibleRecord } from "../visibility/records.ts";
 import { outsideStockView, stockStatus } from "../visibility/stock.ts";
 
@@ -242,6 +267,10 @@ export const orderSchema = z.object({
     .array(adjustmentSchema)
     .optional()
     .describe("Staff only: the discounts on the order, in the order they were given"),
+  giftCard: z
+    .number()
+    .optional()
+    .describe("order.view and the gift card operations: what gift cards on it pay, not yet taken"),
   personId: z.string().nullable().optional(),
   email: z.string().nullable().optional(),
   placedAs: z.enum(["customer", "public", "staff"]).optional(),
@@ -249,6 +278,9 @@ export const orderSchema = z.object({
 export type Order = z.infer<typeof orderSchema>;
 
 const isStaff = (ctx: HandlerContext) => ctx.principal.kind === "staff";
+
+/** What the gift cards on an order hold for it (ADR 2152): taken when it is paid. */
+const giftCardOn = async (ctx: HandlerContext, id: string) => (await creditOn(ctx.db, id)).giftCard;
 
 /** The order from its table row, as its buyer may read it (and, for staff, whose it is). */
 function fromRow(row: OrderRow, lines: readonly Order["lines"][number][], staff: boolean): Order {
@@ -926,7 +958,10 @@ export const orderView = defineOperation({
       : null;
     if (!row) throw new NotFoundError("order", input.id);
     // Whoever holds the token sees what a customer may read of an order, and no more.
-    return fromRow(row, await linesOf(ctx, row.id), false);
+    return {
+      ...fromRow(row, await linesOf(ctx, row.id), false),
+      giftCard: await giftCardOn(ctx, row.id),
+    };
   },
 });
 
@@ -1101,7 +1136,9 @@ export const orderCheckout = defineOperation({
     "nothing paid (no amount may be given), or, for a part-paid order, the balance or a part of " +
     "it of at least the set minimum (`amount`, in the currency's minor unit). The buyer comes " +
     "back to `returnUrl`, which must be on one of the deployment's listed sites; coming back " +
-    "does not mark anything paid. Only the provider's confirmation does. A guest passes the " +
+    "does not mark anything paid. Only the provider's confirmation does. The buyer's credit, and " +
+    "any gift card on the order, is used first and the page asks for the rest; when they cover " +
+    "everything the order is paid at once and no page opens. Never for a plan. A guest passes the " +
     "order's token; a signed-in customer pays their own orders.",
   input: z.object({
     id: orderId,
@@ -1113,6 +1150,14 @@ export const orderCheckout = defineOperation({
       .positive()
       .optional()
       .describe("Part-paid orders only: how much to pay towards the balance, in minor units"),
+    credit: z
+      .boolean()
+      .optional()
+      .describe(
+        "Whether the buyer's credit is used first. A signed-in customer's is unless false " +
+          "(\"Don't use my credit\"); staff's call uses the person's only when true, and needs " +
+          "the permission to record payments",
+      ),
   }),
   output: z.object({
     url: z.string().describe("The provider's payment page"),
@@ -1120,6 +1165,12 @@ export const orderCheckout = defineOperation({
     currency: z.string(),
     kind: z.enum(["full", "deposit", "balance", "part"]),
     expiresAt: z.string().nullable(),
+    credit: z
+      .number()
+      .describe(
+        "What credit or a gift card pays of it. When `amount` is 0 it paid for everything: the " +
+          "order is paid, and `url` is `returnUrl`",
+      ),
   }),
   permission: "records:write",
   risk: "write",
@@ -1135,9 +1186,27 @@ export const orderCheckout = defineOperation({
     // An invoice is paid online from its own page (stage 35 step 8, a reviewed change): until
     // then only staff open its order's checkout, which asks for what the invoice allows.
     if (row.invoice_id && !isStaff(ctx)) throw new NotFoundError("order", input.id);
+    // A guest's link opens the order, not the credit of whoever's address was typed on it. An AI
+    // never spends someone's credit.
+    let credit: "own" | "held" | "cards" = input.credit === false ? "cards" : "held";
+    if (ctx.principal.kind === "customer" && input.token === undefined && input.credit !== false) {
+      credit = "own";
+    } else if (isStaff(ctx) && input.credit) {
+      if (
+        ctx.actor !== "human" ||
+        !holdsPermission(ctx.user, ctx.permissionGrants, "orders:payments")
+      ) {
+        throw new ForbiddenError(
+          "Using a person's credit needs the permission to record payments",
+          { permission: "orders:payments" },
+        );
+      }
+      credit = "own";
+    }
     const opened = await openCheckout(ctx, row, {
       returnUrl: input.returnUrl,
       amount: input.amount,
+      credit,
     });
     return {
       url: opened.url,
@@ -1145,6 +1214,7 @@ export const orderCheckout = defineOperation({
       currency: opened.currency,
       kind: opened.kind,
       expiresAt: opened.expiresAt,
+      credit: opened.credit,
     };
   },
 });
@@ -1253,7 +1323,9 @@ export const orderRefund = defineOperation({
     "what will be sent back and to which payment, and a person with the refund permission " +
     "approves it (an AI assistant can ask, never approve). The order is marked refunded only " +
     "when the payment provider confirms everything paid has gone back; a part refund is " +
-    "recorded as an amount. A part-paid order is cancelled first. Returns the refunds asked for " +
+    "recorded as an amount. A part-paid order is cancelled first. What credit or a gift card paid " +
+    "goes back onto it at once, after the card's part, when a person asks. A gift card's own " +
+    "order is refunded in full, and only while none of the card is used. Returns the refunds asked for " +
     "and the pending approvals.",
   input: z.object({
     id: orderId,
@@ -1270,6 +1342,9 @@ export const orderRefund = defineOperation({
       }),
     ),
     pending: z.array(z.record(z.string(), z.unknown())),
+    credited: z
+      .number()
+      .describe("What went back onto the credit or gift card that paid it, at once"),
   }),
   permission: "orders:refund",
   // The refund itself is the gatekeeper's outbound action, reviewed on its own, always: asking
@@ -1292,6 +1367,7 @@ export const orderRefund = defineOperation({
     return {
       refunds: asked.refunds,
       pending: asked.pending as unknown as Record<string, unknown>[],
+      credited: asked.credited.reduce((sum, c) => sum + c.amount, 0),
     };
   },
 });
@@ -1329,7 +1405,10 @@ export const orderPayments = defineOperation({
         taxCountry: z.string().nullable(),
         method: z
           .string()
-          .describe("provider (the payment page), or recorded (taken another way by a person)"),
+          .describe(
+            "provider (the payment page), recorded (taken another way by a person) or stored_value " +
+              "(credit or a gift card)",
+          ),
         recordedKind: z.string().nullable().describe("A recorded one: transfer, cash, …"),
         recordedBy: z.string().nullable().describe("A recorded one: who received it"),
         receivedOn: z.string().nullable(),
@@ -1355,7 +1434,9 @@ export const orderPayments = defineOperation({
           .number()
           .nullable()
           .describe("The tax it gave back, when the provider said; null: not said"),
-        method: z.string().describe("provider, or recorded (paid back by a person)"),
+        method: z
+          .string()
+          .describe("provider, recorded (paid back by a person) or stored_value (put on credit)"),
         recordedKind: z.string().nullable(),
       }),
     ),
@@ -1468,6 +1549,27 @@ export function receivedDayOk(day: string, now: string): boolean {
   return at <= today + 86_400_000 && at >= today - RECEIVED_DAYS_BACK * 86_400_000;
 }
 
+/**
+ * What a person's credit pays when staff use it at the desk: what the order holds and their own, up
+ * to what is owed. Refused when credit cannot pay for this order, or they have none.
+ */
+async function deskCredit(ctx: HandlerContext, row: OrderRow) {
+  const refused = await creditRefused(ctx.db, row);
+  if (refused) {
+    throw new ConflictError(
+      refused === "plan" ? "Credit can't pay for a plan" : "Credit can't buy a gift card",
+      { rule: "credit_not_here", reason: refused },
+    );
+  }
+  const held = drawn(await heldFor(ctx.db, row.id));
+  const own = await creditFor(ctx, row);
+  const amount = Math.min(owedOn(row), held + drawn(own));
+  if (amount <= 0) {
+    throw new ConflictError("They have no credit to use", { rule: "credit_short", order: row.id });
+  }
+  return { amount, extra: take(own, Math.max(0, amount - held)) };
+}
+
 const paidAnotherWay = z.object({
   paymentId: z.string(),
   order: orderSchema,
@@ -1501,6 +1603,10 @@ export const orderRecordPayment = defineOperation({
       .max(200)
       .optional()
       .describe("The payer's reference: a bank reference, a cheque number"),
+    credit: z
+      .boolean()
+      .optional()
+      .describe("Use the person's credit first: `amount` is then what they paid for the rest"),
   }),
   output: paidAnotherWay,
   permission: "orders:payments",
@@ -1520,11 +1626,11 @@ export const orderRecordPayment = defineOperation({
         { field: "receivedOn", rule: "received_on" },
       );
     }
-    refuseInvoiceOrder(
-      await loadOrderRow(ctx.db, input.id),
-      "record it on the invoice (invoice.recordPayment)",
-    );
+    const row = await loadOrderRow(ctx.db, input.id);
+    refuseInvoiceOrder(row, "record it on the invoice (invoice.recordPayment)");
+    const credit = input.credit ? await deskCredit(ctx, row) : undefined;
     const paid = await applyOtherPayment(ctx, {
+      credit,
       orderId: input.id,
       amount: input.amount,
       payment: {
@@ -1679,6 +1785,120 @@ async function repriced(ctx: HandlerContext, result: Repriced): Promise<Order> {
     true,
   );
 }
+
+// --- Credit and gift cards on an order (stage 155, ADRs 2151 to 2153) ---------------------------
+
+export const orderUseCredit = defineOperation({
+  name: "order.useCredit",
+  description:
+    "At the desk: pay an order still owed money with the credit of the person it is for (for a " +
+    "child's drop-in, the child's first). It pays all it can, up to what is owed; a drop-in that " +
+    "books a place is paid in full or not at all, so record the rest at the same time instead " +
+    "(order.recordPayment with credit). Never for a plan, an invoice or a gift card. A person " +
+    "only, with the permission to record payments. Returns what was used and the order.",
+  input: z.object({ id: orderId }),
+  output: z.object({ used: z.number(), order: orderSchema }),
+  permission: "orders:payments",
+  risk: "write",
+  actors: ["human"],
+  mcp: { expose: false },
+  auditSummary: (output, input) => ({ id: input.id, used: output.used }),
+  async handler(input, ctx) {
+    const row = await loadOrderRow(ctx.db, input.id);
+    refuseInvoiceOrder(row, "it is paid from the invoice");
+    requireState(row, ["pending", "part_paid"], "paid");
+    const credit = await deskCredit(ctx, row);
+    const order = await payWithCredit(ctx, row, { ...credit, by: ctx.user.id });
+    return { used: credit.amount, order: fromRow(order, await linesOf(ctx, row.id), true) };
+  },
+});
+
+export const orderRefundAsCredit = defineOperation({
+  name: "order.refundAsCredit",
+  description:
+    "Give what a card, cash or a transfer paid on an order back as credit instead of sending the " +
+    "money back. Only when the buyer agreed to it: say so with `agreed`. All that can be " +
+    "refunded, or `amount` (in the currency's minor unit). They can spend it at once; it counts " +
+    "as a refund of the order. What credit itself paid goes back with order.refund. A person " +
+    "only. Returns the order.",
+  input: z.object({
+    id: orderId,
+    amount: z.number().int().positive().optional().describe("Minor units; default all"),
+    agreed: z.literal(true).describe("The buyer agreed to credit instead of their money back"),
+    reason: z.string().trim().min(1).max(500).describe("Why, in staff's words"),
+  }),
+  output: z.object({ amount: z.number(), order: orderSchema }),
+  permission: "orders:refund",
+  risk: "write",
+  actors: ["human"],
+  mcp: { expose: false },
+  auditSummary: (output, input) => ({ id: input.id, amount: output.amount }),
+  async handler(input, ctx) {
+    const row = await loadOrderRow(ctx.db, input.id);
+    const given = await refundAsCredit(ctx, row, { amount: input.amount, reason: input.reason });
+    return { amount: given.amount, order: fromRow(given.order, await linesOf(ctx, row.id), true) };
+  },
+});
+
+export const orderApplyGiftCard = defineOperation({
+  name: "order.applyGiftCard",
+  description:
+    "Use a gift card's code on an order nothing has been paid on: what is on the card is kept for " +
+    "the order, up to what it costs, and order.checkout then asks for the rest. The money leaves " +
+    "the card when the order is paid, and goes back if it is not. A code that doesn't work has " +
+    "one answer, rule gift_code_not_valid, whatever the reason. Never for a plan or another gift " +
+    "card. A guest passes the order's token. Returns the order, with `giftCard`.",
+  input: z.object({
+    id: orderId,
+    token: z.string().min(1).max(128).optional().describe("A guest's token for the order"),
+    code: z.string().trim().min(1).max(60).describe("The code from the gift card's email"),
+  }),
+  output: orderSchema,
+  permission: "records:write",
+  risk: "write",
+  audiences: ["staff", "customer", "public"],
+  publicLimit: { tier: "write", perCaller: { by: "id" }, group: "gift-code", guesses: "code" },
+  hostInternal: true,
+  actors: ["human"],
+  mcp: { expose: false },
+  redact: ["token"],
+  auditRedact: ["code"],
+  auditSummary: (output) => ({ id: output.id, giftCard: output.giftCard }),
+  async handler(input, ctx) {
+    const row = await orderForPaying(ctx, input.id, input.token);
+    const before = await giftCardOn(ctx, row.id);
+    const { held } = await holdCard(ctx, row, input.code);
+    return {
+      ...fromRow(row, await linesOf(ctx, row.id), isStaff(ctx)),
+      giftCard: before + held,
+    };
+  },
+});
+
+export const orderRemoveGiftCard = defineOperation({
+  name: "order.removeGiftCard",
+  description:
+    "Take the gift cards off an order nothing has been paid on, before its payment page opens: " +
+    "what was kept goes back on them. A guest passes the order's token. Returns the order.",
+  input: z.object({
+    id: orderId,
+    token: z.string().min(1).max(128).optional().describe("A guest's token for the order"),
+  }),
+  output: orderSchema,
+  permission: "records:write",
+  risk: "write",
+  audiences: ["staff", "customer", "public"],
+  hostInternal: true,
+  mcp: { expose: false },
+  redact: ["token"],
+  auditSummary: (output) => ({ id: output.id }),
+  async handler(input, ctx) {
+    const row = await orderForPaying(ctx, input.id, input.token);
+    requireState(row, ["pending"], "changed");
+    await takeCardsOff(ctx, row);
+    return { ...fromRow(row, await linesOf(ctx, row.id), isStaff(ctx)), giftCard: 0 };
+  },
+});
 
 export const orderAdjust = defineOperation({
   name: "order.adjust",
@@ -1848,6 +2068,20 @@ const orderSettings = z.object({
       "Admins are told of a payment recorded by hand (order.recordPayment) for more than this, " +
         "in minor units. 0 until a human admin sets it: every one is told.",
     ),
+  creditMonths: z
+    .number()
+    .nullable()
+    .describe("Months until credit put on a person runs out. Null: it never does."),
+  giftCardAmounts: z
+    .array(z.number())
+    .describe("The amounts a gift card is sold for, in minor units. None: gift cards are off."),
+  giftCardYears: z.number().describe("Years a gift card lasts from the day it is paid for."),
+  creditLimit: z
+    .number()
+    .describe(
+      "How much credit one member of staff may give in 30 days without an admin's approval, in " +
+        "minor units.",
+    ),
 });
 
 async function loadSettings(ctx: HandlerContext) {
@@ -1861,6 +2095,10 @@ async function loadSettings(ctx: HandlerContext) {
     discountLimit: await loadDiscountLimit(ctx.db),
     recordedPaymentNotice: await loadRecordedPaymentNotice(ctx.db),
     minCharge: await loadMinCharge(ctx.db),
+    creditMonths: await loadCreditMonths(ctx.db),
+    giftCardAmounts: await loadGiftCardAmounts(ctx.db),
+    giftCardYears: await loadGiftCardYears(ctx.db),
+    creditLimit: await loadCreditLimit(ctx.db),
   };
 }
 
@@ -1911,7 +2149,9 @@ export const orderSettingsUpdate = defineOperation({
     "lasts, the least part payment, the sites a buyer may come back to after paying, whether " +
     "the payment provider calculates tax at checkout, the product tax code of an object for " +
     "sale, how much staff may take off an order on their own, or above what a payment recorded " +
-    "by hand tells admins, or the smallest amount an order can be charged after a discount. " +
+    "by hand tells admins, the smallest amount an order can be charged after a discount, when " +
+    "credit and gift cards run out, the amounts gift cards are sold for, or how much credit " +
+    "staff may give without approval. " +
     "Only what you pass changes. Orders already started keep the currency they were " +
     "started in; turning tax on or off changes only payments made from then on. Admins only, " +
     "and only a human can call it: AI assistants, MCP clients, automations and extensions are " +
@@ -1953,6 +2193,18 @@ export const orderSettingsUpdate = defineOperation({
     recordedPaymentNotice: recordedPaymentNoticeSchema
       .optional()
       .describe("Tell admins of a payment recorded by hand for more than this (minor units)"),
+    creditMonths: creditMonthsSchema
+      .optional()
+      .describe("Months until credit given from now on runs out; null for never"),
+    giftCardAmounts: giftCardAmountsSchema
+      .optional()
+      .describe("Replaces the amounts a gift card is sold for (minor units); none turns them off"),
+    giftCardYears: giftCardYearsSchema
+      .optional()
+      .describe("Years a gift card sold from now on lasts, at least 3 (Australian law)"),
+    creditLimit: creditLimitSchema
+      .optional()
+      .describe("Credit one member of staff may give in 30 days without approval (minor units)"),
   }),
   output: orderSettings.extend({ previous: orderSettings }),
   permission: "settings:manage",
@@ -1962,7 +2214,7 @@ export const orderSettingsUpdate = defineOperation({
   async handler(input, ctx) {
     if (Object.values(input).every((value) => value === undefined)) {
       throw new ValidationError(
-        "Pass currency, expiryMinutes, minPartPayment, returnOrigins, tax, taxCodes, discountLimit, recordedPaymentNotice or minCharge",
+        "Pass currency, expiryMinutes, minPartPayment, returnOrigins, tax, taxCodes, discountLimit, recordedPaymentNotice, minCharge, creditMonths, giftCardAmounts, giftCardYears or creditLimit",
       );
     }
     for (const object of Object.keys(input.taxCodes ?? {})) {
@@ -1986,6 +2238,10 @@ export const orderSettingsUpdate = defineOperation({
       discountLimit: input.discountLimit ?? previous.discountLimit,
       recordedPaymentNotice: input.recordedPaymentNotice ?? previous.recordedPaymentNotice,
       minCharge: input.minCharge ?? previous.minCharge,
+      creditMonths: input.creditMonths === undefined ? previous.creditMonths : input.creditMonths,
+      giftCardAmounts: input.giftCardAmounts ?? previous.giftCardAmounts,
+      giftCardYears: input.giftCardYears ?? previous.giftCardYears,
+      creditLimit: input.creditLimit ?? previous.creditLimit,
     };
     const store = (key: string, field: keyof typeof next) => {
       const value = JSON.stringify(next[field]);
@@ -2013,6 +2269,10 @@ export const orderSettingsUpdate = defineOperation({
     if (input.taxCodes !== undefined) store(ORDER_TAX_CODES_SETTING, "taxCodes");
     if (input.discountLimit !== undefined) store(ORDER_DISCOUNT_LIMIT_SETTING, "discountLimit");
     if (input.minCharge !== undefined) store(ORDER_MIN_CHARGE_SETTING, "minCharge");
+    if (input.creditMonths !== undefined) store(CREDIT_MONTHS_SETTING, "creditMonths");
+    if (input.giftCardAmounts !== undefined) store(GIFT_CARD_AMOUNTS_SETTING, "giftCardAmounts");
+    if (input.giftCardYears !== undefined) store(GIFT_CARD_YEARS_SETTING, "giftCardYears");
+    if (input.creditLimit !== undefined) store(CREDIT_LIMIT_SETTING, "creditLimit");
     if (input.recordedPaymentNotice !== undefined) {
       store(ORDER_RECORDED_NOTICE_SETTING, "recordedPaymentNotice");
     }
@@ -2142,6 +2402,10 @@ export const orderRefundDue = defineOperation({
 });
 
 export const orderOperations = [
+  orderUseCredit,
+  orderRefundAsCredit,
+  orderApplyGiftCard,
+  orderRemoveGiftCard,
   orderStart,
   orderQuote,
   orderDeliveryGet,
