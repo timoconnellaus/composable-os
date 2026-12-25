@@ -31,8 +31,18 @@ afterEach(() => {
 
 const settle = () => act(async () => void (await new Promise((done) => setTimeout(done, 20))));
 const words = () => document.body.textContent ?? "";
-const press = async (target: Element | null | undefined) => {
-  if (!target) throw new Error(`nothing to press in: ${words()}`);
+/** Waits for something to be on the page, however slow the machine: never for a length of time. */
+async function until<T>(what: string, read: () => T | null | undefined | false): Promise<T> {
+  for (let tries = 0; tries < 200; tries++) {
+    const found = read();
+    if (found) return found;
+    await settle();
+  }
+  throw new Error(`no ${what} in: ${words()}`);
+}
+const says = (text: string) => until(`"${text}"`, () => words().includes(text));
+const press = async (what: string, read: () => Element | null | undefined) => {
+  const target = await until(what, read);
   await act(async () => (target as HTMLElement).click());
   await settle();
 };
@@ -68,32 +78,31 @@ async function desk(basicsOnly: boolean) {
       </QueryClientProvider>,
     ),
   );
-  await settle();
-  const find = el.querySelector<HTMLInputElement>("#desk-find");
-  if (!find) throw new Error(`no box to find someone in: ${words()}`);
+  const find = await until("box to find someone in", () =>
+    el.querySelector<HTMLInputElement>("#desk-find"),
+  );
   await act(async () => {
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(find, "an");
     find.dispatchEvent(new Event("input", { bubbles: true }));
   });
-  await settle();
-  expect(words()).toContain(first?.name);
+  await until("one found", () => el.querySelector(`[id="desk-person-${first?.id}"]`));
   return ages;
 }
 
 /** Books the first person found into the day's first class. */
 async function book() {
-  await press(el.querySelector("#desk-class"));
-  await press(document.querySelector("[role=option]"));
-  await press(el.querySelector(`[id="desk-person-${first?.id}"]`));
-  await press(button("Book them in"));
-  expect(words()).toContain("Add a date of birth first.");
+  await press("class box", () => el.querySelector("#desk-class"));
+  await press("class", () => document.querySelector("[role=option]"));
+  await press("person", () => el.querySelector(`[id="desk-person-${first?.id}"]`));
+  await press("button to book", () => button("Book them in"));
+  await says("Add a date of birth first.");
 }
 
 describe("the front desk", () => {
   it("shows staff how old someone is, and lets them add a missing date", async () => {
     const ages = await desk(false);
+    await says("41 years old");
     expect(ages).toHaveBeenCalled();
-    expect(words()).toContain("41 years old");
     await book();
     expect(button("Add and book")).toBeTruthy();
     expect(button("Book anyway")).toBeTruthy();
@@ -101,9 +110,10 @@ describe("the front desk", () => {
 
   it("asks for no ages for a coach, and offers no date to add", async () => {
     const ages = await desk(true);
+    await book();
+    // After the whole booking, so an ask that came late would be seen.
     expect(ages).not.toHaveBeenCalled();
     expect(words()).not.toContain("years old");
-    await book();
     expect(button("Add and book")).toBeUndefined();
     expect(button("Book anyway")).toBeTruthy();
   });
