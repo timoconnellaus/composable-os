@@ -218,10 +218,13 @@ type Press = "book" | "join" | "online";
 type Who = { id: string; name: string } | null;
 
 export function TimetableScreen({
+  title = t("gym.app.titleClasses"),
   bookings,
   agreements,
   storage,
 }: {
+  /** The screen's title, which an opened class's way back names. */
+  title?: string;
   bookings: Hooks;
   /** For what must be agreed to first, shown inline. Without it, the refusal is only named. */
   agreements?: TimetableAgreements;
@@ -775,7 +778,7 @@ export function TimetableScreen({
     <View style={{ flex: 1 }}>
       {opened ? (
         <ClassView
-          back={t("gym.bookings.classes")}
+          back={title}
           onBack={() => {
             setOpenId(null);
             clear();
@@ -795,7 +798,7 @@ export function TimetableScreen({
         />
       ) : (
         <TimetableView
-          title={t("gym.app.titleClasses")}
+          title={title}
           above={chooser}
           days={find.days(mine.data?.bookings)}
           picked={find.day}

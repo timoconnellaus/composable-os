@@ -1,0 +1,59 @@
+// The app's tabs for a gym's members, on the shared phone shell (the native-app block): Home, Book,
+// Calendar, Training and Account. Written by cos with the Bookings pack's member app; the file is
+// yours. What each tab takes from another pack is a slot of `memberTabs`
+// (src/blocks/bookings-native-member-app/member-app.tsx says them all).
+//
+// Give the app what only a phone has here: `Qr` draws the check-in code in Account (for example
+// react-native-qrcode-svg), and TrainingTab's `DemoVideo`, `onRestDone` and `onHoldDone` play an
+// exercise's video and buzz. `storage` (getItem and setItem, for example AsyncStorage) keeps what a
+// member filters classes by; without it the filter lasts while the app is open.
+import { createBookingsHooks } from "@composable-os/pack-bookings/client";
+import { createContentHooks } from "@composable-os/pack-content/client";
+import { createProgramsHooks } from "@composable-os/pack-programs/client";
+import { useMutation, useQuery } from "@tanstack/react-query";
+import { useEffect, useMemo, useState } from "react";
+import { Linking } from "react-native";
+import { type AppParts, useAccount } from "./account.tsx";
+import { type MemberTab, memberTabs } from "./blocks/bookings-native-member-app/member-app.tsx";
+import { newsPart } from "./blocks/content-native-news/news-part.tsx";
+import type { AppTab } from "./blocks/native-app/app-shell.tsx";
+import { TrainingTab } from "./blocks/programs-native-training/training-tab.tsx";
+
+export type TabKey = MemberTab;
+
+/** Every tab's key, for a link into the app. */
+export const TAB_KEYS: readonly TabKey[] = ["home", "book", "calendar", "training", "account"];
+
+/** The React functions the packs' hooks are made with: at module level, so they are made once. */
+const react = { useQuery, useMutation, useState, useEffect };
+
+export function useTabs(app: AppParts): readonly [AppTab<TabKey>, ...AppTab<TabKey>[]] {
+  const { session, mediaUrl } = app;
+  const account = useAccount(app);
+  const hooks = useMemo(
+    () => ({
+      bookings: createBookingsHooks(react, session.api),
+      content: createContentHooks(react, session.api),
+      programs: createProgramsHooks(react, session.api),
+    }),
+    [session],
+  );
+  return useMemo(
+    () =>
+      memberTabs({
+        ...account,
+        home: [
+          newsPart({
+            content: hooks.content,
+            mediaUrl,
+            openUrl: (url) => void Linking.openURL(url),
+          }),
+        ],
+        training: <TrainingTab programs={hooks.programs} />,
+        bookings: hooks.bookings,
+        // The shell signs this phone out once the account is deleted.
+        onDeleted: () => {},
+      }),
+    [account, hooks, mediaUrl],
+  );
+}

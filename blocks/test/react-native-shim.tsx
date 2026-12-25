@@ -25,6 +25,7 @@ type Props = {
   disabled?: boolean;
   visible?: boolean;
   accessibilityValue?: { text?: string };
+  "aria-valuetext"?: string;
   accessibilityState?: { checked?: boolean | "mixed"; selected?: boolean; expanded?: boolean };
   onAccessibilityAction?: (event: { nativeEvent: { actionName: string } }) => void;
   [key: string]: unknown;
@@ -96,6 +97,8 @@ function Host({ name, props }: { name: string; props: Props }) {
       ...(accessibilityRole ? { "data-role": accessibilityRole } : {}),
       ...(accessibilityLabel ? { "data-label": accessibilityLabel } : {}),
       ...(valueText ? { "data-value": valueText } : {}),
+      // A screen kept behind another is not read, and is still in the page here.
+      ...(props["aria-hidden"] ? { "data-hidden": "true" } : {}),
       ...stateOf(props),
       ...coloursOf(props.style),
       ...(onPress && !props.disabled ? { onClick: () => onPress() } : {}),

@@ -50,6 +50,11 @@ would leave Tradies to write a second one.
    `useWholeScreen` (`native-base`), and the shell hides the tab bar while it is drawn. The gym's
    agreed screens do (a class, a session: each has its own button along the foot); the crew's keep
    the tabs under a visit, as agreed there.
+10. **Several packs can share a tab** (added 2026-12-25, ADR
+    [2010](2010-five-tabs-and-the-parts-packs-put-on-them.md)): a tab takes `parts`, a tab can be
+    opened at a thing by its id, `show` draws a screen over a tab, and the shell takes `headerRight`
+    and `link`. A gym's members have five tabs: Home, Book, Calendar, Training and Account. What was
+    Classes is under Book, and what was Bookings is Calendar.
 
 ## Not decided here
 

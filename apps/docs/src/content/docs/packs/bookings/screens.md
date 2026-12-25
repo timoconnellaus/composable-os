@@ -59,7 +59,7 @@ Native. The coach's class list in the gym's app (stage 31a step 9, decision 10):
 
 ### bookings-native-member-app
 
-Native. A gym's phone app for its members (agreed mock-up: .kim/mockups/gym/members-app-two-themes/the-members-app.html): the four tabs a member gets on the shared app shell (native-app). [The block](/reference/blocks/bookings-native-member-app/).
+Native. A gym's phone app for its members: the five tabs a member gets on the shared app shell (native-app): Home, Book, Calendar, Training and Account (ADR 2010, the owner's drawings in .kim/mockups/gym/five-tabs/; its screens under the tabs follow .kim/mockups/gym/members-app-two-themes/the-members-app.html). [The block](/reference/blocks/bookings-native-member-app/).
 
 <img class="cos-screen cos-screen-native" src="/screens/bookings-native-member-app.png" alt="bookings-native-member-app, drawn with dummy data" width="390" height="844" loading="lazy" decoding="async" />
 
