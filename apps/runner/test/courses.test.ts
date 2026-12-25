@@ -1362,7 +1362,8 @@ describe("Programs switched off (stage 78 step 6, ADR 1130)", () => {
       staff(admin),
     );
     await publish(COURSE, id);
-    await db.batch(late);
+    // Refused whole: the publish found its media with the schema before (issue #1152).
+    await expect(db.batch(late)).rejects.toThrow("core_moved_meanwhile");
     const rows = await rawSql.all<{ media_id: string }>(
       "SELECT media_id FROM core_published_media WHERE record_id = ?",
       id,

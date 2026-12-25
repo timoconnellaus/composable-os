@@ -224,3 +224,22 @@ parts removed (`redactDocument`, `packages/sdk/src/document.ts`). Without this a
 whole course, because a document that does not match its schema is read as empty. Only an entry of a
 list whose kind is unknown is dropped. Any other mismatch still reads as empty. Saving is unchanged: the
 host refuses a document that holds a variant it does not have.
+
+## Note, 2026-12-25 (issue #1152: when a document's schema changes)
+
+What a published version shows is worked out from the schema of its documents, so the two are kept in
+step whenever that schema changes: a part turning on or off, and an upgrade or rollback that adds,
+changes or drops what a part (or the pack itself) puts in a document. The host compares the schema of
+the object's published documents before and after, and when it differs it lists the media of every
+current version again, a page at a time and writing only what differs, and moves the public's cache on.
+An object that keeps no versions any more lists none.
+
+A publish and such a change can land together. Whichever commits second is refused as a conflict
+(`moved_meanwhile`) and is done again: a publish checks that the object's fields are as it read them,
+and the change checks that the versions it read are still the current ones. So switching a pack on, or
+a deploy's install, can be refused because someone published in that moment. Rejected: letting it
+through and listing the media after the commit (a failure between the two would leave a video that
+does not play, with nothing to say so).
+
+Switching off a pack that was quarantined turns off the parts that wait on it, as switching off a
+running one does.

@@ -7,6 +7,7 @@ import { type CoreDatabase, jsonColumn } from "@composable-os/db";
 import {
   type ExtensionManifest,
   GATEKEEPER_MODULES,
+  isDocumentType,
   type ManifestIssue,
   type PartsState,
   resolveParts,
@@ -17,6 +18,7 @@ import {
   waitingPacks,
 } from "@composable-os/sdk";
 import type { Kysely } from "kysely";
+import { sameJson } from "../ai/sorted-json.ts";
 import { allowanceHostIssues } from "../allowance/check.ts";
 import { automationSyncStatements } from "../automations/registry.ts";
 import { generationWrite } from "../content/cache.ts";
@@ -32,7 +34,7 @@ import { type RolePack, rolePartProblems } from "../pack-roles.ts";
 import { CORE_PERMISSION_NAMESPACES } from "../principals.ts";
 import { inProductWords } from "../product.ts";
 import { followsHostIssues } from "../records/follows.ts";
-import { republishedMediaWrites } from "../records/publish.ts";
+import { noPublishedMediaWrite, republishedMediaWrites } from "../records/publish.ts";
 import { routineMailAvailableNotice } from "../routine-mail/index.ts";
 import { todayItemSqlIssues } from "../today/declaration.ts";
 import { hasAccessSourceKind } from "../visibility/access.ts";
@@ -1083,6 +1085,7 @@ export async function installExtension(
   // 7). A shipped pack is not: what is offered to a business changes with its settings (a sender
   // domain not yet verified), and its calls are refused at the call until then.
   const offeredGatekeepers = input.source === "runtime" ? offeredBy(ctx) : undefined;
+  const current = await loadSchemaState(ctx.db);
   const { issues, manifest, declared, on, plan } = await checkManifest(
     ctx.db,
     input.id,
@@ -1092,6 +1095,7 @@ export async function installExtension(
       source: input.source,
       features,
       active,
+      current,
       ...(offeredGatekeepers ? { offeredGatekeepers } : {}),
     },
   );
@@ -1242,10 +1246,7 @@ export async function installExtension(
       now: ctx.now,
     }),
   );
-  if (existing && declared) {
-    const parts = { before: jsonList(existing.parts_on), on };
-    ctx.write(...(await documentKindWrites(ctx, input.id, declared, parts, plan.next)));
-  }
+  if (existing) ctx.write(...(await documentSchemaWrites(ctx, input.id, current, plan.next)));
   // A pack that was not installed and on: the parts of others that wait for it turn on now.
   if (existing?.status !== "active") {
     await reconcileWaiting(ctx, {
@@ -1313,12 +1314,13 @@ export async function reconcileWaiting(
     }
     if (row.id !== input.pack && !waitingPacks(declared).includes(input.pack)) continue;
     const features = jsonList(row.features);
+    current ??= await loadSchemaState(ctx.db);
     const { issues, manifest, on, plan } = await checkManifest(ctx.db, row.id, declared, ctx.now, {
       source: row.source,
       features,
       active: input.active,
       ...(input.knownObjects ? { knownObjects: input.knownObjects } : {}),
-      ...(current ? { current } : { current: await loadSchemaState(ctx.db) }),
+      current,
     });
     const before = jsonList(row.parts_on);
     if (JSON.stringify(on) === JSON.stringify(before)) continue;
@@ -1346,41 +1348,68 @@ export async function reconcileWaiting(
         now: ctx.now,
       }),
     );
-    ctx.write(...(await documentKindWrites(ctx, row.id, declared, { before, on }, plan.next)));
+    ctx.write(...(await documentSchemaWrites(ctx, row.id, current, plan.next)));
     current = plan.next;
   }
 }
 
 /**
- * What follows a part that adds a kind to `id`'s documents (`documentVariants`) as it turns on or
- * off, `next` being the schema after it. Either way the answers cached for the public are of the
- * documents as they were, so they are not read again; and once on, what is published already is
- * read again for the media of that kind.
+ * What follows a change to the schema of `id`'s published documents, `current` being the schema
+ * before it and `next` after: a part that adds a kind to them (`documentVariants`) turning on or
+ * off, or a version of the extension that adds, changes or drops one. The answers cached for the
+ * public are of the documents as they were, so they are not read again; and what is published
+ * already is read again for the media it shows now.
  */
-async function documentKindWrites(
+async function documentSchemaWrites(
   ctx: HandlerContext,
   id: string,
-  declared: ExtensionManifest,
-  parts: { before: readonly string[]; on: readonly string[] },
+  current: SchemaState,
   next: SchemaState,
 ) {
-  const extendedBy = (names: readonly string[]) => [
-    ...new Set(
-      names
-        .flatMap((part) => Object.keys(declared.parts?.[part]?.documentVariants ?? {}))
-        .map((ref) => `${id}.${ref.split(".")[0]}`),
-    ),
-  ];
-  const turnedOn = parts.on.filter((part) => !parts.before.includes(part));
-  const turnedOff = parts.before.filter((part) => !parts.on.includes(part));
-  const changed = extendedBy([...turnedOn, ...turnedOff]);
-  if (!changed.length) return [];
+  const changed = next.objects.filter(
+    (o) =>
+      o.extensionId === id &&
+      publishedDocuments(next, o.name) !== null &&
+      // Never installed before: nothing of it is published.
+      current.objects.some((was) => was.name === o.name) &&
+      !sameJson(publishedDocuments(current, o.name), publishedDocuments(next, o.name)),
+  );
+  // Published before and keeping no versions now: what they showed is not shown any more.
+  const ended = current.objects.filter(
+    (o) =>
+      o.extensionId === id &&
+      publishedDocuments(current, o.name) !== null &&
+      publishedDocuments(next, o.name) === null,
+  );
+  if (!changed.length && !ended.length) return [];
   const registry = buildRegistry(next);
-  const shown = extendedBy(turnedOn).flatMap((name) => registry.get(name) ?? []);
   return [
-    ...changed.map((name) => generationWrite(name, ctx.now)),
-    ...(await republishedMediaWrites(ctx.db, shown)),
+    ...ended.map((o) => noPublishedMediaWrite(o.name)),
+    ...[...changed, ...ended].map((o) => generationWrite(o.name, ctx.now)),
+    ...(await republishedMediaWrites(
+      ctx.db,
+      changed.flatMap((o) => registry.get(o.name) ?? []),
+    )),
   ];
+}
+
+/** The document fields a version of `name` keeps, with their schemas; null: it has no versions. */
+function publishedDocuments(state: SchemaState, name: string): Record<string, unknown> | null {
+  const object = state.objects.find((o) => o.name === name && o.status === "active");
+  const content = object?.definition.publishable?.content;
+  if (!object || !content) return null;
+  return Object.fromEntries(
+    state.fields
+      .filter(
+        (f) =>
+          f.object === name &&
+          f.extensionId === object.extensionId &&
+          f.status === "active" &&
+          isDocumentType(f.type) &&
+          content.includes(f.localName),
+      )
+      .map((f) => [f.name, [f.type, f.definition.schema]]),
+  );
 }
 
 export { CORE_TARGETS };
