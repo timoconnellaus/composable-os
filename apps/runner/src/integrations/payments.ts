@@ -10,6 +10,7 @@ import {
   type PaymentEventDeps,
   parseFloor,
   runCoolOffSweep,
+  runOwingHour,
   runPlanPriceSweep,
   runRefundsDue,
   runUnsettledGuests,
@@ -96,6 +97,11 @@ export async function runOrdersTick(env: Env, at: Date) {
   const subscriptions = await sweepSubscriptions(deps.crm, at.toISOString(), {
     unindexed: at.getUTCMinutes() === SUBSCRIPTION_SWEEP_MINUTE,
   });
+  // Money owed too long, and amounts whose plan ended before a payment took them (stage 160): hourly.
+  const owing =
+    at.getUTCMinutes() === SUBSCRIPTION_SWEEP_MINUTE
+      ? await runOwingHour(deps)
+      : { told: 0, moved: 0 };
   // Refunds the host owes (ADR 0560): a paid drop-in cancelled in time or by the gym. Each is
   // asked for as the gatekeeper's `payments.refund`, which waits for a person to approve.
   const refunds = await runRefundsDue(deps.crm, {
@@ -133,6 +139,7 @@ export async function runOrdersTick(env: Env, at: Date) {
     expired: expired.expired.length,
     giftCards: giftCards?.sent ?? 0,
     subscriptions,
+    owing,
     refunds,
     coolingOff,
     planPrices,

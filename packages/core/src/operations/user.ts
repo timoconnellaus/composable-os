@@ -408,7 +408,8 @@ export async function grantable(
   const labels: Record<(typeof GRANTABLE_PERMISSIONS)[number], string> = {
     "records:publish": "Publish versions of records that are published",
     "orders:refund": "Refund orders and keep late payments",
-    "subscriptions:manage": "End or keep going {term:customers}' subscriptions",
+    "subscriptions:manage":
+      "End or keep going {term:customers}' subscriptions, and see and ask for what they owe",
     "people:link": "Link a parent or guardian to a child, and end the link",
     "people:hold": "Put someone's bookings on hold, limit what they can book, and see why",
     "practitioners:manage": "Invite outside practitioners and end their accounts",

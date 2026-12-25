@@ -107,6 +107,10 @@ export const ID_PREFIXES = {
   /** A hold on a Person, and one email of it (stage 146, ADR 2060). */
   personStop: "pst",
   personStopMail: "psm",
+  /** An amount for someone's next payment, a payment that failed, and an email about it (stage 160). */
+  pendingCharge: "pch",
+  owedPayment: "owp",
+  owingMail: "owm",
   /** Stage 56 (ADR 0831): a staff account that looks after a Person. */
   personCarer: "pcr",
   /** A kind of note and its template (stage 56 step 2, ADR 0833). */

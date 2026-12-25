@@ -366,6 +366,7 @@ export {
 export * from "./orders/index.ts";
 export { runOutsideListsDue } from "./outside/notices.ts";
 export { finishOutsideRemoval } from "./outside/remove.ts";
+export { runOwingDue, runOwingHour } from "./owing/sweep.ts";
 export {
   holdRoleLooksAfter,
   type LooksAfter,

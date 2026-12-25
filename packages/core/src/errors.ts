@@ -442,6 +442,15 @@ const REFUSALS: Refusal[] = [
         { rule: "checkout_open" },
       ),
   },
+  // An amount waiting for a next payment (migration 2400, ADR 2201): it was taken, taken off or
+  // given to the payment provider a moment before.
+  {
+    rules: ["core_pending_charge_settled"],
+    refuse: () =>
+      new ConflictError("This changed a moment ago, so nothing was done. Look again in a minute.", {
+        rule: "charge_changed",
+      }),
+  },
   // Credit and gift cards (migration 2350, ADR 2150): spent somewhere else a moment before, or
   // given a moment before by the same person.
   {

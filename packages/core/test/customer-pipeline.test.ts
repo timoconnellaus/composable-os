@@ -190,6 +190,8 @@ describe("default closed (criterion 1)", () => {
       "order.toPay",
       "order.view",
       // Stage 144 (ADR 2041): which plans and classes fit the caller, or a live dependant.
+      // Stage 160 (ADR 2201): what they owe and their next payments, themselves only.
+      "owing.get",
       "person.agesFit",
       // Stage 35 step 6 (ADR 0736): the quote's customer accepts or declines it by its link.
       "quote.accept",
@@ -673,6 +675,8 @@ describe("the closed handler context (ADR 0413)", () => {
       "order.toPay",
       "order.view",
       // Stage 144 (ADR 2041): which plans and classes fit the caller, or a live dependant.
+      // Stage 160 (ADR 2201): amounts waiting for a payment, read for the caller's own Person.
+      "owing.get",
       "person.agesFit",
       // Stage 43 step 3 (ADR 0581): a practitioner's own account row, read by the principal's id.
       "practitioner.me",

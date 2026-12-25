@@ -1468,6 +1468,16 @@ function sellableDefinition(object: ObjectState, own: FieldState[]): ObjectDefin
                   },
                 }
               : {}),
+            ...(declared.recurring.joiningFees
+              ? {
+                  joiningFees: {
+                    ...declared.recurring.joiningFees,
+                    object: declared.recurring.joiningFees.object.includes(".")
+                      ? declared.recurring.joiningFees.object
+                      : `${object.extensionId}.${declared.recurring.joiningFees.object}`,
+                  },
+                }
+              : {}),
             ...(declared.recurring.payDay ? { payDay: { ...declared.recurring.payDay } } : {}),
             ...(declared.recurring.grants
               ? {

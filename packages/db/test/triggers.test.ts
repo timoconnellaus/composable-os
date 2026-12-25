@@ -42,12 +42,14 @@ const REPLACED: Record<string, string> = {
  * rule code, listed here so that nothing else slips in. Migration 1960 (stage 105): a stock
  * level kept by the ledger, and refused to anything else. Migration 2240 (stage 144): a date of
  * birth or the signing age moves the agreements revision, and nobody agrees for an adult. Migration
- * 2350 (stage 155): credit and gift cards, whose balance only their ledger moves.
+ * 2350 (stage 155): credit and gift cards, whose balance only their ledger moves. Migration
+ * 2400 (stage 160): an amount waiting for a next payment settles once.
  */
 const ADDED = {
   functions: [
     "core_agreement_rev_birth_date",
     "core_agreement_rev_signing_age",
+    "core_pending_charge_settles",
     "core_stock_level_guard",
     "core_stock_level_move",
     "core_stored_value_balance",
@@ -60,6 +62,7 @@ const ADDED = {
   views: ["rec_stored_value", "rec_stored_value_entry"],
   codes: [
     "core_agreement_not_a_minor",
+    "core_pending_charge_settled",
     "core_stock_level_derived",
     "core_stock_place_short",
     "core_stored_value_fixed",

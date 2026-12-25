@@ -332,6 +332,31 @@ export interface RecurringSpec {
    * and, optionally, the plan's own fields that take their place. See PlanPayDaySpec.
    */
   payDay?: PlanPayDaySpec;
+  /**
+   * What someone pays once, on joining (stage 160, ADR 2200): another object of this extension,
+   * each record one fee of one plan. The host adds them to the first payment, each as its own
+   * line, and never to somebody who already holds a plan of this object. See JoiningFeesSpec.
+   */
+  joiningFees?: JoiningFeesSpec;
+}
+
+/**
+ * Where a plan's joining fees are (ADR 2200). Every value names a field of `object`:
+ *
+ * - `plan`: a required relation to the plan.
+ * - `price`: optional, a relation to one of the plan's prices (`recurring.prices`): the fee is
+ *   charged at that price only. Empty: at every price of the plan.
+ * - `name`: a required text field, what the buyer reads.
+ * - `amount`: a required number or currency field, in the major unit; more than 0.
+ * - `order`: optional, a number: the order fees are listed in.
+ */
+export interface JoiningFeesSpec {
+  object: string;
+  plan: string;
+  price?: string;
+  name: string;
+  amount: string;
+  order?: string;
 }
 
 /** How often a plan's price is paid: by the week, month or year, or `once`, upfront. */
@@ -575,6 +600,17 @@ export const sellableManifestSchema = z
           })
           .strict()
           .optional(),
+        joiningFees: z
+          .object({
+            object: z.string().max(40),
+            plan: fieldName,
+            price: fieldName.optional(),
+            name: fieldName,
+            amount: fieldName,
+            order: fieldName.optional(),
+          })
+          .strict()
+          .optional(),
         payDay: z
           .object({ settings: payDayFields, plan: payDayFields.optional() })
           .strict()
@@ -744,6 +780,9 @@ export function checkObjectSellable(
         `${path}.recurring.prices`,
         contract,
       );
+    }
+    if (sellable.recurring.joiningFees) {
+      checkJoiningFees(m, name, object, sellable.recurring, `${path}.recurring`, contract);
     }
     if (sellable.recurring.payDay) {
       checkPayDay(m, object, name, sellable.recurring.payDay, `${path}.recurring.payDay`, contract);
@@ -1395,6 +1434,76 @@ type FieldSpecLike = {
   many?: boolean | undefined;
   options?: readonly (string | { value: string })[] | undefined;
 };
+
+/** `recurring.joiningFees` against the object it names (stage 160, ADR 2200). */
+function checkJoiningFees(
+  m: ExtensionManifest,
+  name: string,
+  plan: ObjectManifest,
+  recurring: NonNullable<SellableManifest["recurring"]>,
+  at: string,
+  contract: (path: string, message: string) => void,
+): void {
+  const fees = recurring.joiningFees;
+  if (!fees) return;
+  const path = `${at}.joiningFees`;
+  const localOf = (object: string) =>
+    object.startsWith(`${m.id}.`) ? object.slice(m.id.length + 1) : object;
+  const local = localOf(fees.object);
+  const object = Object.hasOwn(m.objects, local) ? m.objects[local] : undefined;
+  if (!object || local === name) {
+    contract(`${path}.object`, `"${fees.object}" must be another of this extension's objects`);
+    return;
+  }
+  if (object.sellable) {
+    contract(`${path}.object`, `${local} is itself sellable; a joining fee is not sold on its own`);
+  }
+  const field = (key: string) =>
+    Object.hasOwn(object.fields, key) ? object.fields[key] : undefined;
+  const to = field(fees.plan);
+  if (to?.type !== "relation" || to.many || to.to !== `${m.id}.${name}` || !to.required) {
+    contract(
+      `${path}.plan`,
+      `"${fees.plan}" must be a required relation (one record) of ${local} to ${m.id}.${name}`,
+    );
+  }
+  if (fees.price !== undefined) {
+    const f = field(fees.price);
+    const prices = recurring.prices ? `${m.id}.${localOf(recurring.prices.object)}` : null;
+    if (f?.type !== "relation" || f.many || !prices || f.to !== prices) {
+      contract(
+        `${path}.price`,
+        `"${fees.price}" must be a relation (one record) of ${local} to the object holding ${name}'s prices`,
+      );
+    }
+  }
+  const text = field(fees.name);
+  if (text?.type !== "text" || !text.required) {
+    contract(`${path}.name`, `"${fees.name}" must be a required text field of ${local}`);
+  }
+  const amount = field(fees.amount);
+  if (
+    (amount?.type !== "number" && amount?.type !== "currency") ||
+    amount.many ||
+    !amount.required
+  ) {
+    contract(
+      `${path}.amount`,
+      `"${fees.amount}" must be a required number or currency field of ${local}`,
+    );
+  }
+  const currency = (f: typeof amount) => (f?.type === "currency" ? (f.currency ?? null) : null);
+  const planPrice = plan.sellable ? plan.fields[plan.sellable.price] : undefined;
+  if (amount && planPrice && currency(amount) !== currency(planPrice)) {
+    contract(`${path}.amount`, `"${fees.amount}" must be in the currency ${name}'s price is in`);
+  }
+  if (fees.order !== undefined) {
+    const f = field(fees.order);
+    if (f?.type !== "number" || f.many) {
+      contract(`${path}.order`, `"${fees.order}" must be a number field of ${local}`);
+    }
+  }
+}
 
 /** `recurring.prices` against the object it names (stage 151, ADR 2110). */
 function checkPlanPrices(

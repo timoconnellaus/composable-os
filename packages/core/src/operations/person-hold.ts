@@ -27,7 +27,9 @@ import {
   OWING_DAYS_SETTING,
   OWING_ENTRY_SETTING,
   owingDaysSchema,
-} from "../person-stops/computed.ts";
+} from "../owing/hold-settings.ts";
+// Money owed as a reason, wherever the question is asked.
+import "../person-stops/computed.ts";
 import {
   queueStopMail,
   queueStopOver,
