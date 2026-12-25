@@ -1191,6 +1191,9 @@
             "slug": "reference/operations/notification"
           },
           {
+            "slug": "reference/operations/openinghours"
+          },
+          {
             "slug": "reference/operations/order"
           },
           {

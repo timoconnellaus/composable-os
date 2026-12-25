@@ -255,7 +255,7 @@ export const openingHoursSet = defineOperation({
     "which hours a room goes by. Only what is given changes. open and staffed each replace the " +
     "whole week: a list of days with a from and a to (24 hours every day is every day from 00:00 " +
     "to 00:00), an empty list for never, null for not set. things names records that keep hours: " +
-    "business (the location's), staffed (only while someone is on) or own with its hours. Members " +
+    "business (the location's), staffed (only while someone is on) or own with its hours. Customers " +
     "see these in the app and on the website. Refuses times that overlap on one day. A request " +
     "from an AI always waits for a person to apply it.",
   input: z.object({
@@ -454,7 +454,7 @@ const entryFor = (entries: readonly DayEntry[], date: string) =>
 export const openingHoursDaySet = defineOperation({
   name: "openingHours.day.set",
   description:
-    "Say how one date differs at a location: its name (members see it), whether the place is " +
+    "Say how one date differs at a location: its name (customers see it), whether the place is " +
     "open and someone is on (usual, other hours or closed), and rooms with hours of their own " +
     "that are shut. classes: keep leaves the timetable alone; cancel closes the timetable that " +
     "day, as closing it on the timetable does: every class is cancelled, none is made, and the " +
@@ -466,7 +466,7 @@ export const openingHoursDaySet = defineOperation({
   input: z.object({
     location: locationId,
     date: localDate,
-    name: z.string().trim().min(1).max(120).describe("What members read, e.g. Good Friday"),
+    name: z.string().trim().min(1).max(120).describe("What customers read, e.g. Good Friday"),
     open: dayHoursIn,
     staffed: dayHoursIn,
     things: z.array(dayThing).max(100).default([]),
@@ -689,7 +689,7 @@ export const openingHoursNow = defineOperation({
     "Whether a location is open at this moment, whether someone is on, whether each room is " +
     "open, and when each next changes; the usual week; and the special days coming up. null " +
     "means the business has not said. A room that is shut says why: staffed (it is open only " +
-    "while someone is on) or closed. Open to members and the public. Read-only.",
+    "while someone is on) or closed. Open to customers and the public. Read-only.",
   input: z.object({ location: locationId }),
   output: z.object({
     location: placeOut,

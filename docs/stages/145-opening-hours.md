@@ -85,10 +85,16 @@ hours are kept for each location, and the page sets the main one's.
 
 ## Status
 
-- **Step 1** — in progress — branch `claude/project-thread-qkhigc` — The hours and the question
+- **Step 1** — built — branch `claude/project-thread-qkhigc` — The hours and the question
 
-- **Step 2** — in progress — branch `claude/project-thread-qkhigc` — Rooms and closures
+- **Step 2** — built — branch `claude/project-thread-qkhigc` — Rooms and closures
 
-- **Step 3** — in progress — branch `claude/project-thread-qkhigc` — Settings, Opening hours
+- **Step 3** — built — branch `claude/project-thread-qkhigc` — Settings, Opening hours
 
-- **Step 4** — in progress — branch `claude/project-thread-qkhigc` — The gym's page in the member app
+- **Step 4** — built — branch `claude/project-thread-qkhigc` — The gym's page in the member app
+
+  What differs from the plan: no web block (a website reads `openingHours.now` itself). The page
+  in the member app is a row called "Opening hours", with the location's name under its title. Its
+  words live in the client package, so the phone and a website say the same. Days that repeat are
+  one row with day buttons, not a row a day as drawn. A closure over several days is changed on the
+  timetable, and closing from Settings waits for one open location (ADR 2053).

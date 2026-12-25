@@ -71194,7 +71194,7 @@
     },
     {
       "name": "openingHours.day.set",
-      "description": "Say how one date differs at a location: its name (members see it), whether the place is open and someone is on (usual, other hours or closed), and rooms with hours of their own that are shut. classes: keep leaves the timetable alone; cancel closes the timetable that day, as closing it on the timetable does: every class is cancelled, none is made, and the people booked are told and refunded as they are today. When classes are on, cancel is refused with how many classes and bookings (rule special_day_confirm): call again with confirm set to those. Everything usual and classes kept puts the day back. keep also undoes a one-day closure, but a class already cancelled stays cancelled. Refused for a day that has passed. A request from an AI always waits for a person to apply it.",
+      "description": "Say how one date differs at a location: its name (customers see it), whether the place is open and someone is on (usual, other hours or closed), and rooms with hours of their own that are shut. classes: keep leaves the timetable alone; cancel closes the timetable that day, as closing it on the timetable does: every class is cancelled, none is made, and the people booked are told and refunded as they are today. When classes are on, cancel is refused with how many classes and bookings (rule special_day_confirm): call again with confirm set to those. Everything usual and classes kept puts the day back. keep also undoes a one-day closure, but a class already cancelled stays cancelled. Refused for a day that has passed. A request from an AI always waits for a person to apply it.",
       "risk": "destructive",
       "audiences": [
         "staff"
@@ -71217,7 +71217,7 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 120,
-            "description": "What members read, e.g. Good Friday"
+            "description": "What customers read, e.g. Good Friday"
           },
           "open": {
             "type": "object",
@@ -72044,7 +72044,7 @@
     },
     {
       "name": "openingHours.now",
-      "description": "Whether a location is open at this moment, whether someone is on, whether each room is open, and when each next changes; the usual week; and the special days coming up. null means the business has not said. A room that is shut says why: staffed (it is open only while someone is on) or closed. Open to members and the public. Read-only.",
+      "description": "Whether a location is open at this moment, whether someone is on, whether each room is open, and when each next changes; the usual week; and the special days coming up. null means the business has not said. A room that is shut says why: staffed (it is open only while someone is on) or closed. Open to customers and the public. Read-only.",
       "risk": "read",
       "audiences": [
         "staff"
@@ -72555,7 +72555,7 @@
     },
     {
       "name": "openingHours.set",
-      "description": "Set when a location is open, when someone is on, whose public holidays are listed, and which hours a room goes by. Only what is given changes. open and staffed each replace the whole week: a list of days with a from and a to (24 hours every day is every day from 00:00 to 00:00), an empty list for never, null for not set. things names records that keep hours: business (the location's), staffed (only while someone is on) or own with its hours. Members see these in the app and on the website. Refuses times that overlap on one day. A request from an AI always waits for a person to apply it.",
+      "description": "Set when a location is open, when someone is on, whose public holidays are listed, and which hours a room goes by. Only what is given changes. open and staffed each replace the whole week: a list of days with a from and a to (24 hours every day is every day from 00:00 to 00:00), an empty list for never, null for not set. things names records that keep hours: business (the location's), staffed (only while someone is on) or own with its hours. Customers see these in the app and on the website. Refuses times that overlap on one day. A request from an AI always waits for a person to apply it.",
       "risk": "write",
       "audiences": [
         "staff"

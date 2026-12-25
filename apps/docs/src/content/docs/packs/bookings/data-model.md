@@ -148,7 +148,7 @@ Where classes are held.
 | Title field | `name` |
 | Listed in | Settings (a set-up list) |
 | Suggested place | `bookings` |
-| Behaviours | [`byHand`](/reference/behaviours/#byhand), [`public`](/reference/behaviours/#public) |
+| Behaviours | [`byHand`](/reference/behaviours/#byhand), [`keepsHours`](/reference/behaviours/#keepshours), [`public`](/reference/behaviours/#public) |
 
 ### Fields
 
@@ -157,6 +157,7 @@ Where classes are held.
 | `name` | `text` | Name | yes |   |   |
 | `places` | `number` | Places |   | min 0 | The most the room holds: a guide for staff, not a limit on a class. |
 | `exclusive` | `boolean` | One booking at a time |   | default `false` | Nothing else can be booked in this room while a class is in it. Turning it on is refused while two classes still to come overlap in it. |
+| `hours` | `select` | Open |   | one of `business`, `staffed`, `own` | When people can use the room. Set hours of its own on Settings, Opening hours. |
 | `notes` | `longText` | Notes |   |   |   |
 
 ### Behaviour declarations
@@ -171,12 +172,17 @@ Where classes are held.
     "fields": [
       "name",
       "places",
-      "exclusive"
+      "exclusive",
+      "hours"
     ]
+  },
+  "keepsHours": {
+    "field": "hours"
   },
   "public": {
     "read": [
-      "name"
+      "name",
+      "hours"
     ]
   }
 }
