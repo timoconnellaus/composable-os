@@ -31,6 +31,12 @@ sauna, a studio or a court for themselves. Three records of one room could each 
    changes nothing until it is asked again with the ones shown. Only those are cancelled: if another was
    made in between, nothing changes and it asks again. Each person is told by the host's email.
 
+8. **It opens the door for the person it is for** ([ADR 2291](2291-may-they-come-in-now.md)): from a few
+   minutes before until it ends, once anything to pay is paid. A cancelled or moved one does not.
+   Checking in moves it to `attended`, which is one visit; staff can put that right. **Extra people have
+   no name on the booking, so they get no code**: they come in with the person who booked. A parent who
+   books for a child gets none from it either.
+
 ## Considered
 
 - **A pack of its own.** Rejected: it would need its own rooms, and two packs would claim one.

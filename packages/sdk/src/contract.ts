@@ -15,6 +15,7 @@ import type { DiscountSpec } from "./discount.ts";
 import type { DocumentObjectNode, DocumentPathSpec, DocumentSchema } from "./document.ts";
 import type { DocumentRuleSpec } from "./document-rules.ts";
 import type { FieldTypeName } from "./field-types.ts";
+import type { GivesSpec } from "./gives.ts";
 import type { IntakeSpec } from "./intake.ts";
 import type { JourneySignalSpec } from "./journey-signals.ts";
 import type { KeepsHoursSpec } from "./keeps-hours.ts";
@@ -145,7 +146,8 @@ interface FieldBase {
    * How a value reads to a person (ADR 0023, amended 2026-11-30): `timeOfDay` or `weekday` on a
    * number (`timeOfDay` also on a text holding `HH:MM`, which the host checks), `order` or
    * `record` (with `refersTo`) on a text holding an id, `region` or `postcode` (with
-   * `countryField`), `address` (with `addressFields`). Storage, validation and filters are the
+   * `countryField`), `address` (with `addressFields`), `web` on a url people are sent to, which
+   * the host then takes only as http or https. Storage, validation and filters are the
    * type's.
    */
   format?: FieldFormat;
@@ -179,7 +181,9 @@ interface FieldBase {
    * own declaration named here, `signedIn` or `customerVia`, of exactly the records it lets them
    * read (ADR 0402, amended 2026-12-22). The object's owner says which records; this field joins
    * the fields. Nothing when the object declares no such declaration. Never the public's. Only
-   * shipped extensions and an org's own may declare it.
+   * shipped extensions and an org's own may declare it. A part's field on the pack's own object
+   * takes it too, since the object's declaration cannot list a field that is there only while the
+   * part is on: the object must then have the declaration (amended 2026-12-25).
    */
   readWith?: readonly ("signedIn" | "customerVia")[];
 }
@@ -522,6 +526,12 @@ export interface ObjectSpec {
    * dependant's to their guardian. Only shipped extensions may declare it.
    */
   calendarEntry?: CalendarEntrySpec;
+  /**
+   * Values its customer is given only while the record is live and only between two moments (see
+   * GivesSpec, ADR 2141), by a key: a booked class's online link. Answered by `my.given` alone.
+   * Only shipped extensions and an org's own may declare it.
+   */
+  gives?: GivesSpec;
   /**
    * The public-write door (see IntakeSpec, ADR 0720): a form the public answers, the submission
    * the host makes from the answers, or another pack's record a form may also make. Only the
@@ -1390,11 +1400,15 @@ export type ToolAudience = (typeof TOOL_AUDIENCES)[number];
  * select field) of the record itself, or, with `via`, of the record one of its relations points
  * to; or, `via` alone (in `public` only), that the record it points to is one the public reads
  * (published, if its object is publishable, and meeting its own `when`): a variant while its item
- * is published; or, with `is`, a tick box of the record itself (stage 102), a class type while it
- * is not booked by staff only, or of the one `via` points to (stage 158), a room's length while
- * customers can book the room.
+ * is published; or, with `is`, a tick box of the record itself (stage 102) or of the one `via`
+ * points to (ADR 2140): a class type while it is not booked by staff only,
+ * a room's length while customers can book the room (stage 158); or, with `setting`, a
+ * choice the business made in this extension's settings (ADR 2140): a timetable for everyone.
+ *
+ * `visitorsOnly` (in `public` only, ADR 2140) binds people who are not signed in: a signed-in
+ * customer reads the record whatever it says. A class type kept off the public website.
  */
-export type PublicCondition =
+export type PublicCondition = { visitorsOnly?: true } & (
   | {
       /** A relation of this object, to another object of this extension: test that record. */
       via?: string;
@@ -1410,14 +1424,21 @@ export type PublicCondition =
       in?: undefined;
     }
   | {
-      /** A relation of this object, to another object of this extension: test that record. */
-      via?: string;
       /** A boolean field (a tick box) of this record, or of the one `via` points to. */
       field: string;
       /** True: while it is ticked. False: while it is not, an empty one included. */
       is: boolean;
+      via?: string;
       in?: undefined;
-    };
+    }
+  | {
+      /** A select setting of this extension: its value, else its default. */
+      setting: string;
+      in: readonly string[];
+      via?: undefined;
+      field?: undefined;
+    }
+);
 
 /**
  * What the public may read of an object (ADR 0438). `when` is a condition, or a list of up to
@@ -1595,9 +1616,12 @@ export interface CustomerSpec {
    * make records for a dependant (`my.create`'s `forPersonId`) and change the dependant's, with
    * the same `write` fields. `madeBy` names a relation to one person the host sets, on every
    * record a customer makes, to the Person who made it. Staff link guardians to dependants; the
-   * seam checks the link in every read and write. A reviewed change, as `customer` is.
+   * seam checks the link in every read and write. A reviewed change, as `customer` is. `when`
+   * (ADR 2072) limits which of a dependant's records their guardian reads, in the shape
+   * `signedIn.when` has (parents see a child's level only where the business says so); the
+   * person's own records are never limited by it, and it is not declared beside `write`.
    */
-  guardians?: { write?: boolean; madeBy?: string };
+  guardians?: { write?: boolean; madeBy?: string; when?: PublicSpec["when"] };
 }
 
 /** A tool shown as a button on a record page. */
@@ -2067,8 +2091,8 @@ export interface ScreenSpec {
    */
   usesIfInstalled?: readonly string[];
   /**
-   * A record screen: a tab on this object's record page (one of this pack's objects, `person` or
-   * `organisation`), given the record's id as the prop `as`. With `place` too, it is also listed
+   * A record screen: a tab on this object's record page (one of this pack's objects, one of a pack
+   * named in `uses` (ADR 2071), `person` or `organisation`), given the record's id as the prop `as`. With `place` too, it is also listed
    * in the menu, opened without a record: its block then chooses one itself.
    */
   record?: {

@@ -134,6 +134,8 @@ describe("bookings pack (test host)", () => {
       "classtype",
       // Stage 102 (ADR 1350): a group of classes, with their colour and icon.
       "stream",
+      // Stage 154: the business's own words for a class.
+      "label",
       "room",
       // Stage 158: a room's lengths, their other prices, who has it, and time kept for something else.
       "roomlength",
@@ -157,6 +159,10 @@ describe("bookings pack (test host)", () => {
       "name",
       "order",
       "stream",
+      "labels",
+      "online",
+      "onlineLink",
+      "offWebsite",
       "colour",
       "opensDays",
       "opensMinute",
@@ -293,9 +299,9 @@ describe("bookings pack (test host)", () => {
     });
     // A member writes the class, the state (a cancel) and the holder they choose; never what
     // pays for it or whether it spends.
-    expect(booking?.customer?.write).toEqual(["class", "state", "holder"]);
+    expect(booking?.customer?.write).toEqual(["class", "state", "holder", "online"]);
     // Which class and which holder are set when it is made, never after (ADR 0507).
-    expect(booking?.customer?.createOnly).toEqual(["class", "holder"]);
+    expect(booking?.customer?.createOnly).toEqual(["class", "holder", "online"]);
   });
 
   it("grants record and my operations by object only, and keeps the booking rules a person's", () => {
@@ -357,8 +363,24 @@ describe("bookings pack (test host)", () => {
 
   it("opens to members and the public only what the timetable needs", () => {
     const m = host().manifest;
-    expect(m.objects.class?.public?.when).toEqual({ field: "state", in: ["scheduled"] });
-    expect(m.objects.class?.capacity).toEqual({ places: "places", show: "exact" });
+    expect(m.objects.class?.public?.when).toEqual([
+      { field: "state", in: ["scheduled", "cancelled"] },
+      { via: "classType", field: "offWebsite", is: false, visitorsOnly: true },
+      { setting: "timetableFor", in: ["everyone"], visitorsOnly: true },
+    ]);
+    expect(m.objects.class?.capacity).toEqual({
+      places: "places",
+      show: "exact",
+      showSetting: "placesLeft",
+      lowAt: 3,
+    });
+    // Staff's own reason and the online link are in no read an outsider has.
+    for (const read of [m.objects.class?.public?.read, m.objects.class?.customerVia?.read]) {
+      expect(read).not.toContain("cancelledReason");
+      expect(read).not.toContain("onlineLink");
+    }
+    expect(m.objects.classtype?.public?.read).not.toContain("onlineLink");
+    expect(m.objects.classtype?.customerVia?.read).not.toContain("onlineLink");
     const open = Object.entries(m.tools)
       .filter(([, t]) => (t.audiences ?? []).some((a) => a !== "staff"))
       .map(([name, t]) => [name, t.audiences, t.risk]);
@@ -370,6 +392,7 @@ describe("bookings pack (test host)", () => {
       ["cancel", ["customer"], "write"],
       ["leaveWaitlist", ["customer"], "write"],
       ["mine", ["customer"], "read"],
+      ["joinLink", ["customer"], "read"],
       ["family", ["customer"], "read"],
       // One to ones a member books (stage 152).
       ["oneToOnes", ["customer", "public"], "read"],
@@ -633,6 +656,13 @@ describe("bookings pack (test host)", () => {
         places: { status: "available", available: 9, places: 14 },
         waitlist: { waiting: 0, closesAt: "2026-12-02T05:00:00.000Z" },
         cancelBy: "2026-12-02T03:00:00.000Z",
+        state: "scheduled",
+        running: false,
+        cancelled: null,
+        standsInFor: null,
+        labels: [],
+        online: null,
+        wetPlace: null,
         opensAt: "2020-01-01T00:00:00.000Z",
       },
     ]);
@@ -643,6 +673,8 @@ describe("bookings pack (test host)", () => {
         and: [
           { field: "startsAt", op: "gte", value: "2026-12-01T00:00:00.000Z" },
           { field: "startsAt", op: "lt", value: "2026-12-08T00:00:00.000Z" },
+          // One that is over is never listed.
+          { or: [{ field: "endsAt", op: "gt" }, {}] },
         ],
       },
     });
@@ -1140,6 +1172,7 @@ describe("bookings pack (test host)", () => {
         healthNote: true,
         onHold: false,
         passedOver: null,
+        online: false,
       },
     ]);
   });
@@ -1217,7 +1250,7 @@ describe("bookings pack (test host)", () => {
     const booking = m.objects.booking?.states;
     const moves = booking?.moves ?? [];
     expect(moves.find((x) => x.from === "booked" && x.to === "attended")).toMatchObject({
-      by: ["staff"],
+      by: ["staff", "host"],
       window: { from: { at: "class.startsAt", minutesBefore: 60 } },
       bindsStaff: true,
     });
@@ -1377,6 +1410,7 @@ describe("bookings pack (test host)", () => {
         markedBy: null,
         promotedAt: null,
         healthNote: true,
+        online: false,
         onHold: false,
       },
     ]);

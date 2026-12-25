@@ -58,7 +58,7 @@ export type Operations = {
   "capacity.get": {
     kind: "query";
     input: { object: string; id: string };
-    output: { object: string; id: string; status: ("available") | ("low") | ("sold_out"); available?: (number) | (null); places?: (number) | (null); held?: number; taken?: number; show?: ("exact") | ("low") | ("availability"); lowAt?: (number) | (null); pool?: ({ object: string; id: string; places: (number) | (null); held: number; taken: number; available: (number) | (null) }) | (null); waitlist?: { waiting: number; closesAt: (string) | (null) }; requests?: Record<string, (string) | (null)> };
+    output: { object: string; id: string; status: ("available") | ("low") | ("sold_out"); available?: (number) | (null); places?: (number) | (null); held?: number; taken?: number; show?: ("exact") | ("low") | ("availability"); lowAt?: (number) | (null); pool?: ({ object: string; id: string; places: (number) | (null); held: number; taken: number; available: (number) | (null) }) | (null); waitlist?: { waiting: number; closesAt: (string) | (null) }; requests?: Record<string, (string) | (null)>; gives?: Record<string, { opensAt: (string) | (null); closesAt: (string) | (null) }> };
   };
   /**
    * The one-tap stop in an email: turns off the one kind of message, on the one channel, that the link's token names, for the one Person it names. It can only turn something off. The answer is the same whether the token was good or not.
@@ -373,6 +373,22 @@ export type Operations = {
     output: { id: string; displayName: string; givenName: (string) | (null); familyName: (string) | (null); primaryEmail: (string) | (null); primaryPhone: (string) | (null); signInEmail: string; signInEmailVerified: boolean };
   };
   /**
+   * Whether you, a signed-in customer, may come in right now, and if not the first reason and what to do about it. way says how you get in: code (one door code, from me.getIn.code), tablet (hold your own check-in code up to the tablet) or null (staff let you in: show no button). button says whether to show Get in at all. help is what to know when nobody is on. Never the code. Read-only.
+   */
+  "me.getIn": {
+    kind: "query";
+    input: { location?: string };
+    output: { location: { id: string; name: string; timezone: string }; way: (("code") | ("tablet")) | (null); button: boolean; comeIn: boolean; reason: ({ code: ("on_hold") | ("paused") | ("no_plan") | ("not_here") | ("closed") | ("plan_hours") | ("bookings_only") | ("staffed_only") | ("birth_date_needed") | ("too_young") | ("sign_alone") | ("sign") | ("owing"); words: string; step: ("message") | ("pay") | ("sign") | ("birth_date") | ("book") | ("plans") | ("wait"); from: (string) | (null); documentIds: string[] }) | (null); at: string; open: (boolean) | (null); nobodyOn: boolean; staffFrom: (string) | (null); help: ({ emergency: (string) | (null); phone: (string) | (null); defibrillator: (string) | (null); firstAid: (string) | (null); address: (string) | (null) }) | (null) };
+  };
+  /**
+   * The door code, as a signed-in customer who may come in right now; otherwise the first reason why not. Judged afresh on every call: show the code only for showFor seconds, ask again, and hide it if the answer changes. Each showing is recorded, and counts as coming in. warning is said the first time: what bringing someone in leads to.
+   */
+  "me.getIn.code": {
+    kind: "mutation";
+    input: { location?: string };
+    output: { code: (string) | (null); showFor: (number) | (null); warning: (string) | (null); reason: ({ code: ("on_hold") | ("paused") | ("no_plan") | ("not_here") | ("closed") | ("plan_hours") | ("bookings_only") | ("staffed_only") | ("birth_date_needed") | ("too_young") | ("sign_alone") | ("sign") | ("owing"); words: string; step: ("message") | ("pay") | ("sign") | ("birth_date") | ("book") | ("plans") | ("wait"); from: (string) | (null); documentIds: string[] }) | (null) };
+  };
+  /**
    * Whether you may book and come in right now, as a signed-in customer, or a child linked to you may (forPersonId): when your bookings are on hold, until when, why and what to do. Your account, what you owe and your messages stay open either way. Read-only.
    */
   "me.may": {
@@ -475,6 +491,14 @@ export type Operations = {
     kind: "query";
     input: { object: string; id: string };
     output: { object: string; id: string; values: Record<string, unknown>; currency?: (string) | (null) };
+  };
+  /**
+   * What you are given for one of your own records (a booked class's online link), as a signed-in customer: the value from the moment it opens until it closes, by the host's clock, and both moments; the value is null before, after and when the business has filled in none. Not found for a record that is not yours or no longer gives it (a cancelled booking). Read-only.
+   */
+  "my.given": {
+    kind: "query";
+    input: { object: string; id: string; key: string };
+    output: { value: (string) | (null); opensAt: (string) | (null); closesAt: (string) | (null) };
   };
   /**
    * A page of your own records of an object, as a signed-in customer (and the records every signed-in customer may read, where the object shares some, and the ones a record of yours points to, such as your ticket's event): only the records that are yours and only the fields you may see. Filter and sort on those fields; pass nextCursor back as cursor for the next page. Read-only.
@@ -771,9 +795,9 @@ export const operations = {
   "giftCard.forSale": { kind: "query", invalidates: [] },
   "invoice.checkout": { kind: "mutation", invalidates: ["invoice.view"] },
   "invoice.view": { kind: "query", invalidates: [] },
-  "me.agreements.accept": { kind: "mutation", invalidates: ["me.agreements.asked","me.agreements.due","me.agreements.get","me.agreements.list","me.agreements.pdf","me.attention","me.birthDate.get","me.birthday.get","me.calendar","me.calendarFeed.status","me.contact.choices","me.documents.get","me.documents.list","me.family","me.get","me.may","me.portal","me.sessions.list","my.get","my.list"] },
-  "me.agreements.ask": { kind: "mutation", invalidates: ["me.agreements.asked","me.agreements.due","me.agreements.get","me.agreements.list","me.agreements.pdf","me.attention","me.birthDate.get","me.birthday.get","me.calendar","me.calendarFeed.status","me.contact.choices","me.documents.get","me.documents.list","me.family","me.get","me.may","me.portal","me.sessions.list","my.get","my.list"] },
-  "me.agreements.askBusiness": { kind: "mutation", invalidates: ["me.agreements.asked","me.agreements.due","me.agreements.get","me.agreements.list","me.agreements.pdf","me.attention","me.birthDate.get","me.birthday.get","me.calendar","me.calendarFeed.status","me.contact.choices","me.documents.get","me.documents.list","me.family","me.get","me.may","me.portal","me.sessions.list","my.get","my.list"] },
+  "me.agreements.accept": { kind: "mutation", invalidates: ["me.agreements.asked","me.agreements.due","me.agreements.get","me.agreements.list","me.agreements.pdf","me.attention","me.birthDate.get","me.birthday.get","me.calendar","me.calendarFeed.status","me.contact.choices","me.documents.get","me.documents.list","me.family","me.get","me.getIn","me.may","me.portal","me.sessions.list","my.get","my.given","my.list"] },
+  "me.agreements.ask": { kind: "mutation", invalidates: ["me.agreements.asked","me.agreements.due","me.agreements.get","me.agreements.list","me.agreements.pdf","me.attention","me.birthDate.get","me.birthday.get","me.calendar","me.calendarFeed.status","me.contact.choices","me.documents.get","me.documents.list","me.family","me.get","me.getIn","me.may","me.portal","me.sessions.list","my.get","my.given","my.list"] },
+  "me.agreements.askBusiness": { kind: "mutation", invalidates: ["me.agreements.asked","me.agreements.due","me.agreements.get","me.agreements.list","me.agreements.pdf","me.attention","me.birthDate.get","me.birthday.get","me.calendar","me.calendarFeed.status","me.contact.choices","me.documents.get","me.documents.list","me.family","me.get","me.getIn","me.may","me.portal","me.sessions.list","my.get","my.given","my.list"] },
   "me.agreements.asked": { kind: "query", invalidates: [] },
   "me.agreements.due": { kind: "query", invalidates: [] },
   "me.agreements.get": { kind: "query", invalidates: [] },
@@ -781,36 +805,39 @@ export const operations = {
   "me.agreements.pdf": { kind: "query", invalidates: [] },
   "me.attention": { kind: "query", invalidates: [] },
   "me.birthDate.get": { kind: "query", invalidates: [] },
-  "me.birthDate.set": { kind: "mutation", invalidates: ["me.agreements.asked","me.agreements.due","me.agreements.get","me.agreements.list","me.agreements.pdf","me.attention","me.birthDate.get","me.birthday.get","me.calendar","me.calendarFeed.status","me.contact.choices","me.documents.get","me.documents.list","me.family","me.get","me.may","me.portal","me.sessions.list","my.get","my.list"] },
+  "me.birthDate.set": { kind: "mutation", invalidates: ["me.agreements.asked","me.agreements.due","me.agreements.get","me.agreements.list","me.agreements.pdf","me.attention","me.birthDate.get","me.birthday.get","me.calendar","me.calendarFeed.status","me.contact.choices","me.documents.get","me.documents.list","me.family","me.get","me.getIn","me.may","me.portal","me.sessions.list","my.get","my.given","my.list"] },
   "me.birthday.get": { kind: "query", invalidates: [] },
-  "me.birthday.set": { kind: "mutation", invalidates: ["me.agreements.asked","me.agreements.due","me.agreements.get","me.agreements.list","me.agreements.pdf","me.attention","me.birthDate.get","me.birthday.get","me.calendar","me.calendarFeed.status","me.contact.choices","me.documents.get","me.documents.list","me.family","me.get","me.may","me.portal","me.sessions.list","my.get","my.list"] },
+  "me.birthday.set": { kind: "mutation", invalidates: ["me.agreements.asked","me.agreements.due","me.agreements.get","me.agreements.list","me.agreements.pdf","me.attention","me.birthDate.get","me.birthday.get","me.calendar","me.calendarFeed.status","me.contact.choices","me.documents.get","me.documents.list","me.family","me.get","me.getIn","me.may","me.portal","me.sessions.list","my.get","my.given","my.list"] },
   "me.calendar": { kind: "query", invalidates: [] },
-  "me.calendarFeed.revoke": { kind: "mutation", invalidates: ["me.agreements.asked","me.agreements.due","me.agreements.get","me.agreements.list","me.agreements.pdf","me.attention","me.birthDate.get","me.birthday.get","me.calendar","me.calendarFeed.status","me.contact.choices","me.documents.get","me.documents.list","me.family","me.get","me.may","me.portal","me.sessions.list","my.get","my.list"] },
-  "me.calendarFeed.rotate": { kind: "mutation", invalidates: ["me.agreements.asked","me.agreements.due","me.agreements.get","me.agreements.list","me.agreements.pdf","me.attention","me.birthDate.get","me.birthday.get","me.calendar","me.calendarFeed.status","me.contact.choices","me.documents.get","me.documents.list","me.family","me.get","me.may","me.portal","me.sessions.list","my.get","my.list"] },
+  "me.calendarFeed.revoke": { kind: "mutation", invalidates: ["me.agreements.asked","me.agreements.due","me.agreements.get","me.agreements.list","me.agreements.pdf","me.attention","me.birthDate.get","me.birthday.get","me.calendar","me.calendarFeed.status","me.contact.choices","me.documents.get","me.documents.list","me.family","me.get","me.getIn","me.may","me.portal","me.sessions.list","my.get","my.given","my.list"] },
+  "me.calendarFeed.rotate": { kind: "mutation", invalidates: ["me.agreements.asked","me.agreements.due","me.agreements.get","me.agreements.list","me.agreements.pdf","me.attention","me.birthDate.get","me.birthday.get","me.calendar","me.calendarFeed.status","me.contact.choices","me.documents.get","me.documents.list","me.family","me.get","me.getIn","me.may","me.portal","me.sessions.list","my.get","my.given","my.list"] },
   "me.calendarFeed.status": { kind: "query", invalidates: [] },
-  "me.code": { kind: "mutation", invalidates: ["me.agreements.asked","me.agreements.due","me.agreements.get","me.agreements.list","me.agreements.pdf","me.attention","me.birthDate.get","me.birthday.get","me.calendar","me.calendarFeed.status","me.contact.choices","me.documents.get","me.documents.list","me.family","me.get","me.may","me.portal","me.sessions.list","my.get","my.list"] },
+  "me.code": { kind: "mutation", invalidates: ["me.agreements.asked","me.agreements.due","me.agreements.get","me.agreements.list","me.agreements.pdf","me.attention","me.birthDate.get","me.birthday.get","me.calendar","me.calendarFeed.status","me.contact.choices","me.documents.get","me.documents.list","me.family","me.get","me.getIn","me.may","me.portal","me.sessions.list","my.get","my.given","my.list"] },
   "me.contact.choices": { kind: "query", invalidates: [] },
-  "me.contact.setChoices": { kind: "mutation", invalidates: ["me.agreements.asked","me.agreements.due","me.agreements.get","me.agreements.list","me.agreements.pdf","me.attention","me.birthDate.get","me.birthday.get","me.calendar","me.calendarFeed.status","me.contact.choices","me.documents.get","me.documents.list","me.family","me.get","me.may","me.portal","me.sessions.list","my.get","my.list"] },
-  "me.deleteAccount": { kind: "mutation", invalidates: ["me.agreements.asked","me.agreements.due","me.agreements.get","me.agreements.list","me.agreements.pdf","me.attention","me.birthDate.get","me.birthday.get","me.calendar","me.calendarFeed.status","me.contact.choices","me.documents.get","me.documents.list","me.family","me.get","me.may","me.portal","me.sessions.list","my.get","my.list"] },
+  "me.contact.setChoices": { kind: "mutation", invalidates: ["me.agreements.asked","me.agreements.due","me.agreements.get","me.agreements.list","me.agreements.pdf","me.attention","me.birthDate.get","me.birthday.get","me.calendar","me.calendarFeed.status","me.contact.choices","me.documents.get","me.documents.list","me.family","me.get","me.getIn","me.may","me.portal","me.sessions.list","my.get","my.given","my.list"] },
+  "me.deleteAccount": { kind: "mutation", invalidates: ["me.agreements.asked","me.agreements.due","me.agreements.get","me.agreements.list","me.agreements.pdf","me.attention","me.birthDate.get","me.birthday.get","me.calendar","me.calendarFeed.status","me.contact.choices","me.documents.get","me.documents.list","me.family","me.get","me.getIn","me.may","me.portal","me.sessions.list","my.get","my.given","my.list"] },
   "me.documents.get": { kind: "query", invalidates: [] },
   "me.documents.list": { kind: "query", invalidates: [] },
-  "me.email.change": { kind: "mutation", invalidates: ["me.agreements.asked","me.agreements.due","me.agreements.get","me.agreements.list","me.agreements.pdf","me.attention","me.birthDate.get","me.birthday.get","me.calendar","me.calendarFeed.status","me.contact.choices","me.documents.get","me.documents.list","me.family","me.get","me.may","me.portal","me.sessions.list","my.get","my.list"] },
-  "me.email.confirm": { kind: "mutation", invalidates: ["me.agreements.asked","me.agreements.due","me.agreements.get","me.agreements.list","me.agreements.pdf","me.attention","me.birthDate.get","me.birthday.get","me.calendar","me.calendarFeed.status","me.contact.choices","me.documents.get","me.documents.list","me.family","me.get","me.may","me.portal","me.sessions.list","my.get","my.list"] },
+  "me.email.change": { kind: "mutation", invalidates: ["me.agreements.asked","me.agreements.due","me.agreements.get","me.agreements.list","me.agreements.pdf","me.attention","me.birthDate.get","me.birthday.get","me.calendar","me.calendarFeed.status","me.contact.choices","me.documents.get","me.documents.list","me.family","me.get","me.getIn","me.may","me.portal","me.sessions.list","my.get","my.given","my.list"] },
+  "me.email.confirm": { kind: "mutation", invalidates: ["me.agreements.asked","me.agreements.due","me.agreements.get","me.agreements.list","me.agreements.pdf","me.attention","me.birthDate.get","me.birthday.get","me.calendar","me.calendarFeed.status","me.contact.choices","me.documents.get","me.documents.list","me.family","me.get","me.getIn","me.may","me.portal","me.sessions.list","my.get","my.given","my.list"] },
   "me.family": { kind: "query", invalidates: [] },
   "me.get": { kind: "query", invalidates: [] },
+  "me.getIn": { kind: "query", invalidates: [] },
+  "me.getIn.code": { kind: "mutation", invalidates: ["me.agreements.asked","me.agreements.due","me.agreements.get","me.agreements.list","me.agreements.pdf","me.attention","me.birthDate.get","me.birthday.get","me.calendar","me.calendarFeed.status","me.contact.choices","me.documents.get","me.documents.list","me.family","me.get","me.getIn","me.may","me.portal","me.sessions.list","my.get","my.given","my.list"] },
   "me.may": { kind: "query", invalidates: [] },
-  "me.phone.check": { kind: "mutation", invalidates: ["me.agreements.asked","me.agreements.due","me.agreements.get","me.agreements.list","me.agreements.pdf","me.attention","me.birthDate.get","me.birthday.get","me.calendar","me.calendarFeed.status","me.contact.choices","me.documents.get","me.documents.list","me.family","me.get","me.may","me.portal","me.sessions.list","my.get","my.list"] },
-  "me.phone.startCheck": { kind: "mutation", invalidates: ["me.agreements.asked","me.agreements.due","me.agreements.get","me.agreements.list","me.agreements.pdf","me.attention","me.birthDate.get","me.birthday.get","me.calendar","me.calendarFeed.status","me.contact.choices","me.documents.get","me.documents.list","me.family","me.get","me.may","me.portal","me.sessions.list","my.get","my.list"] },
-  "me.pin.clear": { kind: "mutation", invalidates: ["me.agreements.asked","me.agreements.due","me.agreements.get","me.agreements.list","me.agreements.pdf","me.attention","me.birthDate.get","me.birthday.get","me.calendar","me.calendarFeed.status","me.contact.choices","me.documents.get","me.documents.list","me.family","me.get","me.may","me.portal","me.sessions.list","my.get","my.list"] },
-  "me.pin.set": { kind: "mutation", invalidates: ["me.agreements.asked","me.agreements.due","me.agreements.get","me.agreements.list","me.agreements.pdf","me.attention","me.birthDate.get","me.birthday.get","me.calendar","me.calendarFeed.status","me.contact.choices","me.documents.get","me.documents.list","me.family","me.get","me.may","me.portal","me.sessions.list","my.get","my.list"] },
+  "me.phone.check": { kind: "mutation", invalidates: ["me.agreements.asked","me.agreements.due","me.agreements.get","me.agreements.list","me.agreements.pdf","me.attention","me.birthDate.get","me.birthday.get","me.calendar","me.calendarFeed.status","me.contact.choices","me.documents.get","me.documents.list","me.family","me.get","me.getIn","me.may","me.portal","me.sessions.list","my.get","my.given","my.list"] },
+  "me.phone.startCheck": { kind: "mutation", invalidates: ["me.agreements.asked","me.agreements.due","me.agreements.get","me.agreements.list","me.agreements.pdf","me.attention","me.birthDate.get","me.birthday.get","me.calendar","me.calendarFeed.status","me.contact.choices","me.documents.get","me.documents.list","me.family","me.get","me.getIn","me.may","me.portal","me.sessions.list","my.get","my.given","my.list"] },
+  "me.pin.clear": { kind: "mutation", invalidates: ["me.agreements.asked","me.agreements.due","me.agreements.get","me.agreements.list","me.agreements.pdf","me.attention","me.birthDate.get","me.birthday.get","me.calendar","me.calendarFeed.status","me.contact.choices","me.documents.get","me.documents.list","me.family","me.get","me.getIn","me.may","me.portal","me.sessions.list","my.get","my.given","my.list"] },
+  "me.pin.set": { kind: "mutation", invalidates: ["me.agreements.asked","me.agreements.due","me.agreements.get","me.agreements.list","me.agreements.pdf","me.attention","me.birthDate.get","me.birthday.get","me.calendar","me.calendarFeed.status","me.contact.choices","me.documents.get","me.documents.list","me.family","me.get","me.getIn","me.may","me.portal","me.sessions.list","my.get","my.given","my.list"] },
   "me.portal": { kind: "query", invalidates: [] },
   "me.sessions.list": { kind: "query", invalidates: [] },
-  "me.sessions.revoke": { kind: "mutation", invalidates: ["me.agreements.asked","me.agreements.due","me.agreements.get","me.agreements.list","me.agreements.pdf","me.attention","me.birthDate.get","me.birthday.get","me.calendar","me.calendarFeed.status","me.contact.choices","me.documents.get","me.documents.list","me.family","me.get","me.may","me.portal","me.sessions.list","my.get","my.list"] },
-  "me.signOut": { kind: "mutation", invalidates: ["me.agreements.asked","me.agreements.due","me.agreements.get","me.agreements.list","me.agreements.pdf","me.attention","me.birthDate.get","me.birthday.get","me.calendar","me.calendarFeed.status","me.contact.choices","me.documents.get","me.documents.list","me.family","me.get","me.may","me.portal","me.sessions.list","my.get","my.list"] },
-  "me.update": { kind: "mutation", invalidates: ["me.agreements.asked","me.agreements.due","me.agreements.get","me.agreements.list","me.agreements.pdf","me.attention","me.birthDate.get","me.birthday.get","me.calendar","me.calendarFeed.status","me.contact.choices","me.documents.get","me.documents.list","me.family","me.get","me.may","me.portal","me.sessions.list","my.get","my.list"] },
+  "me.sessions.revoke": { kind: "mutation", invalidates: ["me.agreements.asked","me.agreements.due","me.agreements.get","me.agreements.list","me.agreements.pdf","me.attention","me.birthDate.get","me.birthday.get","me.calendar","me.calendarFeed.status","me.contact.choices","me.documents.get","me.documents.list","me.family","me.get","me.getIn","me.may","me.portal","me.sessions.list","my.get","my.given","my.list"] },
+  "me.signOut": { kind: "mutation", invalidates: ["me.agreements.asked","me.agreements.due","me.agreements.get","me.agreements.list","me.agreements.pdf","me.attention","me.birthDate.get","me.birthday.get","me.calendar","me.calendarFeed.status","me.contact.choices","me.documents.get","me.documents.list","me.family","me.get","me.getIn","me.may","me.portal","me.sessions.list","my.get","my.given","my.list"] },
+  "me.update": { kind: "mutation", invalidates: ["me.agreements.asked","me.agreements.due","me.agreements.get","me.agreements.list","me.agreements.pdf","me.attention","me.birthDate.get","me.birthday.get","me.calendar","me.calendarFeed.status","me.contact.choices","me.documents.get","me.documents.list","me.family","me.get","me.getIn","me.may","me.portal","me.sessions.list","my.get","my.given","my.list"] },
   "media.play": { kind: "query", invalidates: [] },
   "media.serve": { kind: "query", invalidates: [] },
   "my.get": { kind: "query", invalidates: [] },
+  "my.given": { kind: "query", invalidates: [] },
   "my.list": { kind: "query", invalidates: [] },
   "openingHours.now": { kind: "query", invalidates: [] },
   "order.applyCode": { kind: "mutation", invalidates: ["order.delivery.get","order.get","order.quote","order.toPay","order.view"] },

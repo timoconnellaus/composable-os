@@ -1,6 +1,6 @@
 ---
 name: product-gym
-description: What the Gym product is - who it is for, its 14 packs, the gym's words, the owner's slices and places and the coach's menu, the decisions behind them, the known gaps and where its files live. Read before any work that touches the Gym product (products/gym/, its packs, menu, words, setup, demo or scenarios), or a client that runs it.
+description: What the Gym product is - who it is for, its 16 packs, the gym's words, the owner's slices and places and the coach's menu, the decisions behind them, the known gaps and where its files live. Read before any work that touches the Gym product (products/gym/, its packs, menu, words, setup, demo or scenarios), or a client that runs it.
 ---
 
 # The Gym product
@@ -19,7 +19,7 @@ The Gym is one definition, `products/gym/product.ts`, built once; every gym runs
 
 ## Packs
 
-The 14 packs in `product.ts`. Each is **general** (a business of another kind would install it
+The 16 packs in `product.ts`. Each is **general** (a business of another kind would install it
 unchanged) or **domain** (serves one kind of business); see
 [General pack and domain pack](../../CONTEXT.md).
 
@@ -33,6 +33,7 @@ unchanged) or **domain** (serves one kind of business); see
 | `feedback` | general | Review comments on the running app, for building it: on local development and staging only, never used by a live gym (stage 105) |
 | `forms` | general | Enquiry, sign-up and feedback forms and their answers |
 | `knowledge` | general | Staff procedures read and confirmed, and help pages for members |
+| `levels` | general | Belts, swim levels, beginner to advanced, or one skill such as an induction: what each takes, who is at which, and who is ready to move up (stage 147) |
 | `memberships` | general | Membership plans, each with one or more prices (weekly to yearly, or once upfront), and class passes bought once |
 | `pipelines` | general | Boards of enquiries and members to win back: a card per person, the sources people arrive from, and follow-ups on each step |
 | `programs` | domain | The exercise bank, programs and logged training |
@@ -112,6 +113,7 @@ the sidebar with its settings link, then the places across the business. The own
   for members to book, whole or by the place, its hours, lengths, prices (members, others, an extra
   person, chosen days and times), limits, when it is free to change, ages and the plans that include it,
   beside a member's phone. Off for every room until the gym opens it. A pass does not include a room.
+  A paid or included room booking opens the door for the person it is for, and nobody extra.
 - **Programs**: Programs (the Programs pack's builder, `programs/builder`: the list, and a
   program opens in it to be edited where it stands; there is no generic list of programs), the
   Plan (`programs/plan`, stage 100: the classes' programs along the weeks, with "Next program" where
@@ -134,7 +136,8 @@ the sidebar with its settings link, then the places across the business. The own
   builder is Hevy-like cards: the gym's phases as labels on a strip of weeks, looped
   repeats, block kinds, no weights, saving as you go with Publish. Mockups:
   `.kim/mockups/class-builder-*.html`.
-- **Members**: Members (everyone, pipelines, campaigns, memberships to sort, memberships, passes) and Inbox; Member
+- **Members**: Members (everyone, levels (`levels/people`: who is at each level of a set and who is ready; a
+  class's own are the "Levels" tab beside its list, and a person's are on their page), pipelines, campaigns, memberships to sort, memberships, passes) and Inbox; Member
   settings. The Inbox has three tabs: Conversations, **Texts** (everyone the gym has texts with;
   a person opens their whole text history as a chat, with the shared message writer under it) and
   **Saved messages** (the texts the gym keeps to use again). Texts are read and sent by admins
@@ -194,7 +197,7 @@ Progress over it) and **Account** (the shared account, with **Check-in code**, i
 out). The tabs are the Bookings pack's `bookings-native-member-app`. Another pack adds a card or a
 screen to a tab by the slots `home`, `book`, `calendar`, `training` and `trainingParts`, which the
 app fills (stage 141 lists them); never edit the shell for one. `cos add bookings-native-member-app`
-writes the app's `src/tabs.tsx` when Programs and Content are in the product. A class or a session takes the whole phone, with its own button along the foot. Each gym
+writes the app's `src/tabs.tsx` when Programs, Content and Levels are in the product. A class or a session takes the whole phone, with its own button along the foot. Each gym
 publishes its own branded app; the exercise video and the buzz after a rest or a timed set are
 that app's to give. What a member must agree to before a class is asked for on the way from
 "Book class", one document at a time, and the last button books; it is also in Account. A member
@@ -218,7 +221,7 @@ domain, read from a connected mailbox). It is in no place and the command palett
 it. The CRM stays: people, organisations (the shop's suppliers), the inbox, notes, tasks,
 duplicates and recent activity.
 
-Settings by slice: Classes (streams, class types, rooms, coaches, closures, services), Members (pass
+Settings by slice: Classes (streams, labels, class types, rooms, coaches, closures, services), Members (pass
 types), Online (courses), Events (ticket types), Shop (delivery), Team (duties, sections), Website
 (categories, help topics). Plans are not among the Members settings: they are made on the **Plans and
 passes** screen of Members (`memberships/plans`, stage 151). Rostering's own Team settings screen (the trades' page) is left out:
@@ -232,6 +235,20 @@ empty, and an empty one says and refuses nothing. A special day that cancels cla
 timetable's closure, so each shows in the other. The member app's Account opens the same hours
 (`memberTabs({ hours: createOpeningHoursHooks(react, api) })`), and a website reads
 `openingHours.now` without signing in. The demo gym is open 24 hours, staffed twice a weekday.
+
+**Getting in** (stage 169, ADRs 2290 to 2293). Every tab of the members' app has **Get in** at the top
+once a gym has one door code or a check-in tablet. Pressed, it shows the door code with "Don't pass it
+on", or the member's own code for the tablet, or "The door won't open yet" with why and what to do.
+Settings → Getting in holds the code, the reminder to change it (8 weeks), who gets in when nobody is
+on (18 and over to start), the after-hours number, where the defibrillator is, and when each plan gets
+in (any time, staffed hours, off-peak hours, only for bookings). A pass starts at "only for their
+bookings". A waiver for the door, or an extra one for training alone, is attached in Agreements.
+**Who's in now**, under Today, checks someone in, with a reason when the door would stop them, and
+lists the last three hours. A coach's account does not have it. A check-in tablet is a device enrolled
+for Check-in in Settings → Devices; it says "Welcome" and a first name, or "Please see the desk".
+Whatever counts how often a member comes reads visits, never class ticks. Members are never told how
+busy it is. The demo gym has a code, an off-peak plan and members checked in (`demo/door.ts`). No real
+door opens: a linked door, fobs and guests are later pieces.
 
 ## Theme
 
@@ -281,6 +298,12 @@ The reasons are written elsewhere; read them, do not copy them here.
   its series, and a class type runs a queue of programs from a start week. Amended 2026-12-22
   (issue #909): a member reads the weekly class of a class they booked and its session number,
   nothing else of it (ADR 0402 amended), so their class shows its own session, not the week's.
+- [Stage 154](../../docs/stages/154-a-timetable-members-can-read.md) (ADRs 2140 to 2145): members pick
+  a day or filter by class, coach, time and the gym's own labels; a cancelled class stays on the list
+  with the reason written for members (the staff's own reason is never shown); a stand-in is "Sam
+  for Mia"; a class can be joined online with a link only people booked are given, from 15 minutes
+  before. The gym chooses how places left are shown, whether the timetable is for everyone or for
+  members, and whether people booked are told of a change of coach. The demo gym has one of each.
 - [ADR 1350](../../docs/adr/1350-streams-group-classes.md): a stream groups classes ("Strength",
   "Mobility") and gives them a colour and icon; a class type is in one at most; members see the
   stream's name with a class; a class is added inside its stream, a weekly class for each time;
@@ -303,6 +326,17 @@ The reasons are written elsewhere; read them, do not copy them here.
   from the library says "Library" or "Changed for Nina".
 - [Stage 79's spec](../../docs/stages/79-places-and-presets.md).
 - The mockups in [`.kim/mockups/`](../../.kim/mockups/).
+
+## Levels and skills
+
+Set up in Class settings, **Levels and skills** (stage 147, ADRs 2070 to 2073): start from Belts,
+Swim levels, Beginner to advanced or One skill. The first set-up list that opens its pack's own
+screen. A coach ticks skills and moves people up; "Ready" shows once the classes, the time and
+every skill are done. A parent sees their child's unless the set says not. The member app's Training
+tab shows it (`levelsPart` from `levels-native-mine`), and nothing for someone with no level. The
+demo gym's Junior Movers (`products/gym/demo/levels.ts`) have a child who is ready. An exercise's levels
+in the Programs pack are a different thing and stay as they are (ADR 1270). Not built: stopping a
+booking by level, grading days, certificates and telling a parent.
 
 ## Known gaps
 

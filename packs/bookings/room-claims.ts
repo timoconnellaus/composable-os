@@ -126,13 +126,13 @@ export async function refuseOverBooked(
     from: firstDate,
     to: firstDate,
   });
-  const later = (object: string, state: string) =>
+  const later = (object: string, states: string[]) =>
     ctx.ops.call<{ items: RecordShape[] }>("record.list", {
       object,
       filter: {
         and: [
           { field: "room", op: "eq", value: roomId },
-          { field: "state", op: "eq", value: state },
+          { field: "state", op: "in", value: states },
           { field: "endsAt", op: "gte", value: new Date().toISOString() },
         ],
       },
@@ -140,8 +140,8 @@ export async function refuseOverBooked(
       limit: 200,
     });
   const [booked, blocked] = await Promise.all([
-    later(ROOM_BOOKING, "booked"),
-    later(ROOM_BLOCK, "on"),
+    later(ROOM_BOOKING, ["booked", "attended"]),
+    later(ROOM_BLOCK, ["on"]),
   ]);
   const gap = (num(room.values.keepFree) ?? 0) * MINUTE;
   const over = (r: RecordShape, after: number) => {

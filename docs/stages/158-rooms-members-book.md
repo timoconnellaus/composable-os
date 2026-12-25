@@ -79,10 +79,17 @@ Each is on the room, in Class settings, Rooms.
 Two routine emails: a room booked or moved (with a calendar file), and one cancelled by the gym. As with
 classes, none goes until a person connects the gym's email to them.
 
+## The door
+
+A booking opens the door for the person it is for, from 15 minutes before (the gym's setting) until it
+ends, and checking in ticks it as here, which is one visit. It does not open it while there is money to
+pay (extra people's included), or once it is cancelled or moved. Extra people are not named, so they get
+no code and come in with the person who booked.
+
 ## Not here
 
 Paying in the app or on the website (piece 31), extras, naming each player, parties and hire by
-outsiders (stage 57), the door (piece 29), fees after the free time (piece 24), and what someone needs
+outsiders (stage 57), fees after the free time (piece 24), and what someone needs
 before they can book (piece 17).
 
 ## Acceptance criteria
@@ -94,6 +101,8 @@ before they can book (piece 17).
 4. With 15 minutes kept free, nothing starts within 15 minutes of the last one ending.
 5. $45 before 2 pm on weekdays and $60 after show right on each start time.
 6. A child cannot book a sauna for 16 and over, and a parent cannot book it for them.
+7. A cancelled or unpaid booking does not open the door, and a paid one opens it only for the person it
+   is for.
 
 ## Suggested build order
 
@@ -108,7 +117,8 @@ before they can book (piece 17).
   and 2381, ADRs 2180 and 2181.
 
 - **Step 2** — built — PR #1336 — The booking actions, plans that include a room, prices by length and time,
-  and two emails, off until a person connects the gym's email. ADRs 2182 and 2183.
+  and two emails, off until a person connects the gym's email. A booked room opens the door for
+  the person it is for, and checking in is a visit. ADRs 2182 and 2183.
 
 - **Step 3** — built — PR #1336 — The phone's Book tab, the website and My account, and the calendar. A real
   phone is not tried yet.

@@ -50,6 +50,12 @@ The decisions this pack rests on, as recorded in the repository's ADRs.
 | [ADR 2121](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2121-a-customer-picks-the-time-and-moves-their-own.md) | A customer picks a free time, and moves their own booking until it would be late |
 | [ADR 2122](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2122-what-pays-is-told-before-booking.md) | What pays, and what cancelling costs, are told before the press |
 | [ADR 2123](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2123-one-to-ones-in-bookings.md) | One to ones are Bookings' appointments, set up on one screen |
+| [ADR 2140](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2140-what-the-public-reads-can-follow-a-setting.md) | What the public reads can follow a setting |
+| [ADR 2141](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2141-a-link-only-people-booked-are-given.md) | A link only people booked are given |
+| [ADR 2142](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2142-a-booking-that-holds-no-place.md) | A booking that holds no place |
+| [ADR 2143](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2143-a-cancelled-class-stays-on-the-timetable.md) | A cancelled class stays on the timetable |
+| [ADR 2144](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2144-a-stand-in-is-shown-and-telling-people-is-a-setting.md) | A stand-in is shown, and telling people is a setting |
+| [ADR 2145](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2145-the-timetable-is-filtered-by-the-host.md) | The timetable is filtered by the host |
 | [ADR 2180](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2180-a-room-shared-by-the-place.md) | A room may be shared by the place, counted at every moment |
 | [ADR 2181](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2181-a-customer-books-a-rooms-free-time.md) | A customer books a room's free time, inside the room's own limits |
 | [ADR 2182](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2182-a-plan-counts-room-bookings-apart.md) | A plan includes chosen rooms, counted apart from its classes |

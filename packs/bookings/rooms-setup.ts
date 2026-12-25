@@ -97,7 +97,7 @@ export const roomSetup = defineTool({
         object: "bookings.roombooking",
         filter: {
           and: [
-            { field: "state", op: "eq", value: "booked" },
+            { field: "state", op: "in", value: ["booked", "attended"] },
             { field: "startsAt", op: "gte", value: new Date(now).toISOString() },
             { field: "startsAt", op: "lt", value: new Date(now + 7 * 86_400_000).toISOString() },
           ],

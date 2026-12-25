@@ -701,11 +701,13 @@ export function createTestHost(extension: Extension, options: TestHostOptions = 
     },
     "record.list": (input) => {
       const object = String(input.object);
+      const found = [...table(object).values()].filter((row) => matches(row, input.filter));
+      // A page at a time where the caller asks for one, as the real host answers.
+      const from = typeof input.cursor === "string" ? Number(input.cursor) : 0;
+      const to = typeof input.limit === "number" ? from + input.limit : found.length;
       return {
-        items: [...table(object).values()]
-          .filter((row) => matches(row, input.filter))
-          .map((row) => shape(object, row)),
-        nextCursor: null,
+        items: found.slice(from, to).map((row) => shape(object, row)),
+        nextCursor: to < found.length ? String(to) : null,
       };
     },
   };

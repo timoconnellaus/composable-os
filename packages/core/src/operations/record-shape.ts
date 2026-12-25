@@ -105,8 +105,9 @@ export function manifestOf(field: FieldDefinition): FieldManifest {
     ...(field.options?.min !== undefined ? { min: field.options.min } : {}),
     ...(field.options?.max !== undefined ? { max: field.options.max } : {}),
     ...(field.options?.step !== undefined ? { step: field.options.step } : {}),
-    // A text time of day is checked as one (COS-61).
+    // A text time of day is checked as one (COS-61), and a url people are sent to (ADR 2141).
     ...(field.options?.format === "timeOfDay" ? { format: "timeOfDay" as const } : {}),
+    ...(field.options?.format === "web" ? { format: "web" as const } : {}),
     ...(field.options?.document
       ? {
           schema: field.options.document.schema,

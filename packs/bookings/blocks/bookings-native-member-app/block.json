@@ -11,6 +11,7 @@
     "native-account",
     "native-app",
     "native-base",
+    "native-get-in",
     "native-opening-hours"
   ],
   "packages": {
@@ -23,6 +24,7 @@
       "bookings-native-calendar",
       "programs-native-training",
       "content-native-news",
+      "levels-native-mine",
       "bookings-native-one-to-ones",
       "bookings-native-rooms"
     ]

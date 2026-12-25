@@ -68,3 +68,8 @@ and `agreementPoints` lists base objects' points beside installed packs'. Its do
 business's quote terms) are agreed to once per quote, by its link, never once per person: asking
 about every point (`me.agreements.due`, the `agree` attention) leaves it out
 (`PER_DOCUMENT_POINTS` in `agreements/due.ts`).
+
+## Note, 2026-12-25: two points of the host's own (stage 169)
+
+`door` (before getting in) and `door_alone` (before getting in when nobody is on) are points no pack
+declares. The host asks them itself ([ADR 2291](2291-may-they-come-in-now.md)).

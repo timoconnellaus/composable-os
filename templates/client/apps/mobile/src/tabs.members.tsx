@@ -5,10 +5,12 @@
 //
 // Give the app what only a phone has here: `Qr` draws the check-in code in Account (for example
 // react-native-qrcode-svg), and TrainingTab's `DemoVideo`, `onRestDone` and `onHoldDone` play an
-// exercise's video and buzz.
-import { createOpeningHoursHooks } from "@composable-os/client";
+// exercise's video and buzz. `storage` (getItem and setItem, for example AsyncStorage) keeps what a
+// member filters classes by; without it the filter lasts while the app is open.
+import { createDoorHooks, createOpeningHoursHooks } from "@composable-os/client";
 import { createBookingsHooks } from "@composable-os/pack-bookings/client";
 import { createContentHooks } from "@composable-os/pack-content/client";
+import { createLevelsHooks } from "@composable-os/pack-levels/client";
 import { createProgramsHooks } from "@composable-os/pack-programs/client";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
@@ -21,6 +23,7 @@ import { useOneToOnesPart } from "./blocks/bookings-native-one-to-ones/one-to-on
 import { roomOpener } from "./blocks/bookings-native-rooms/calendar-opener.tsx";
 import { useRoomsPart } from "./blocks/bookings-native-rooms/rooms-part.tsx";
 import { newsPart } from "./blocks/content-native-news/news-part.tsx";
+import { levelsPart } from "./blocks/levels-native-mine/my-levels.tsx";
 import type { AppTab } from "./blocks/native-app/app-shell.tsx";
 import { TrainingTab } from "./blocks/programs-native-training/training-tab.tsx";
 import { addToPhone } from "./calendar.ts";
@@ -40,8 +43,10 @@ export function useTabs(app: AppParts): readonly [AppTab<TabKey>, ...AppTab<TabK
     () => ({
       bookings: createBookingsHooks(react, session.api),
       content: createContentHooks(react, session.api),
+      levels: createLevelsHooks(react, session.api),
       programs: createProgramsHooks(react, session.api),
       hours: createOpeningHoursHooks(react, session.api),
+      door: createDoorHooks(react, session.api),
     }),
     [session],
   );
@@ -76,8 +81,11 @@ export function useTabs(app: AppParts): readonly [AppTab<TabKey>, ...AppTab<TabK
           addToPhone,
         }),
         training: <TrainingTab programs={hooks.programs} />,
+        // Their level and what is left for the next, and a parent's children's.
+        trainingParts: [levelsPart(hooks.levels)],
         bookings: hooks.bookings,
         hours: hooks.hours,
+        door: hooks.door,
         // The shell signs this phone out once the account is deleted.
         onDeleted: () => {},
       }),

@@ -10,6 +10,7 @@ import {
   type ExtensionHost,
   type InvocationContext,
   type OutsideInvocationContext,
+  personCodeKeys,
   refreshSchemaRegistry,
 } from "@composable-os/core";
 import { beforeAll, describe, expect, it } from "vitest";
@@ -764,6 +765,174 @@ describe("at the desk", () => {
     expect(await book(who, roomId, at(6, 11))).toMatchObject({ reason: "taken" });
     await call("roomUnblock", { blockId: done.blockId }, staff());
     expect((await book(who, roomId, at(6, 11))).result).toBe("booked");
+  });
+});
+
+describe("the door, for a room someone booked (ADR 2291)", () => {
+  const CODE = "4827";
+  const keys = personCodeKeys("test-auth-secret-for-the-door");
+  const clock = (now: string) => ({ clock: () => new Date(now), personCodes: keys });
+  interface Says {
+    code: string | null;
+    reason: { code: string; words: string; step: string } | null;
+  }
+  const door = (who: CustomerPrincipal, now: string) =>
+    run<Says>("me.getIn.code", {}, { ...as(who), ...clock(now) });
+  const checkIn = (personId: string, now: string, more: Record<string, unknown> = {}) =>
+    run<{ result: string; reason: { code: string } | null; ticked: { id: string } | null }>(
+      "visit.checkIn",
+      { personId, ...more },
+      staff(clock(now)),
+    );
+  const visits = (personId: string) =>
+    rawSql.all<{ record_id: string | null; object_type: string | null }>(
+      "SELECT record_id, object_type FROM core_visit WHERE person_id = ?",
+      personId,
+    );
+  const state = async (id: string | undefined) => (await get(BOOKING, id as string)).state;
+
+  beforeAll(async () => {
+    await run("door.code.set", { code: CODE }, staff(clock(at(0, 0))));
+    await run("door.settings.update", { way: "code", aloneAge: null }, staff(clock(at(0, 0))));
+  });
+
+  it("opens from 15 minutes before until it ends, for the person it is for and nobody else", async () => {
+    const { roomId } = await newRoom({ lengths: [{ minutes: 60, price: 0, otherPrice: 0 }] });
+    const [who, other] = [await member("door"), await member("not theirs")];
+    // For two: the second person has no name on the booking, so no code of their own.
+    expect(await book(who, roomId, at(4, 9), { people: 2 })).toMatchObject({ result: "booked" });
+    expect((await door(who, at(4, 8.5))).code).toBeNull();
+    expect((await door(who, at(4, 8.75))).code).toBe(CODE);
+    expect((await door(who, at(4, 9.9))).code).toBe(CODE);
+    expect((await door(who, at(4, 10))).code).toBeNull();
+    expect(await door(other, at(4, 9))).toMatchObject({ code: null, reason: { code: "no_plan" } });
+  });
+
+  it("a parent who books for a child gets no code from it: it is the child's", async () => {
+    const { roomId } = await newRoom({ lengths: [{ minutes: 60, price: 0, otherPrice: 0 }] });
+    const [who, parent] = [await member("booked for"), await member("booker")];
+    const made = await book(who, roomId, at(4, 9));
+    await rawSql.run(
+      "UPDATE x_bookings_roombooking SET made_by = ? WHERE id = ?",
+      parent.personId,
+      made.roomBookingId,
+    );
+    expect((await door(who, at(4, 9))).code).toBe(CODE);
+    expect((await door(parent, at(4, 9))).code).toBeNull();
+  });
+
+  it("stays shut once it is cancelled, by them or by the business, or moved", async () => {
+    const { roomId } = await newRoom({ lengths: [{ minutes: 60, price: 0, otherPrice: 0 }] });
+    const who = await member("cancels");
+    const first = await book(who, roomId, at(4, 9));
+    await call("cancelRoom", { roomBookingId: first.roomBookingId }, as(who));
+    expect(await door(who, at(4, 9))).toMatchObject({ code: null, reason: { code: "no_plan" } });
+    const second = await book(who, roomId, at(4, 9));
+    await call("roomCancelFor", { roomBookingId: second.roomBookingId }, staff());
+    expect((await door(who, at(4, 9))).code).toBeNull();
+    const third = await book(who, roomId, at(4, 9));
+    await call("moveRoom", { roomBookingId: third.roomBookingId, startsAt: at(4, 14) }, as(who));
+    expect((await door(who, at(4, 9))).code).toBeNull();
+    expect((await door(who, at(4, 14))).code).toBe(CODE);
+  });
+
+  it("stays shut while there is money to pay, says so, and opens once the desk has it", async () => {
+    const { roomId } = await newRoom();
+    const who = await member("unpaid");
+    const booked = await book(who, roomId, at(4, 9));
+    expect(booked).toMatchObject({ result: "booked", owes: 30 });
+    const said = await door(who, at(4, 9));
+    expect(said).toMatchObject({ code: null, reason: { code: "owing", step: "message" } });
+    expect(said.reason?.words).toMatch(/^Pay for Sauna .* at the desk to get in\.$/);
+    // At the desk too, until someone on the staff takes it or lets them past.
+    expect(await checkIn(who.personId, at(4, 9))).toMatchObject({
+      result: "refused",
+      reason: { code: "owing" },
+    });
+    expect(await visits(who.personId)).toEqual([]);
+    await call("roomPaid", { roomBookingId: booked.roomBookingId }, staff());
+    expect((await door(who, at(4, 9))).code).toBe(CODE);
+    await call("roomPaid", { roomBookingId: booked.roomBookingId, paid: false }, staff());
+    expect((await door(who, at(4, 9))).code).toBeNull();
+  });
+
+  it("extra people still to pay for keep it shut, though the plan includes the room", async () => {
+    const { roomId } = await newRoom({
+      lengths: [{ minutes: 60, price: 25, otherPrice: 40, extraPrice: 20 }],
+    });
+    const who = await member("extras");
+    const { membership, plan } = await membershipOf(who.personId, [roomId], 5);
+    const ask = { roomId, startsAt: at(4, 9), people: 2, holderId: membership, amount: 20 };
+    expect(await call("bookRoom", ask, as(who))).toMatchObject({ result: "booked", owes: 20 });
+    const only = { object: "memberships.plan", id: plan };
+    await run(
+      "door.settings.update",
+      { plans: [{ ...only, getsIn: "bookings" }] },
+      staff(clock(at(0, 0))),
+    );
+    expect((await door(who, at(4, 9))).reason).toMatchObject({ code: "owing" });
+    expect((await door(who, at(4, 8))).reason).toMatchObject({
+      code: "bookings_only",
+      step: "message",
+      words: expect.stringMatching(/^Pay for .* at the desk\. The door then opens for you from/),
+    });
+    // A plan that gets them in by itself still does.
+    await run(
+      "door.settings.update",
+      { plans: [{ ...only, getsIn: "open", alone: true }] },
+      staff(clock(at(0, 0))),
+    );
+    expect((await door(who, at(4, 9))).code).toBe(CODE);
+  });
+
+  it("checking in ticks it: one visit, the room still theirs, and it can be unticked", async () => {
+    const { roomId } = await newRoom();
+    const who = await member("comes");
+    const { membership } = await membershipOf(who.personId, [roomId], 1);
+    const booked = await call(
+      "bookRoom",
+      { roomId, startsAt: at(4, 9), holderId: membership },
+      as(who),
+    );
+    const id = booked.roomBookingId as string;
+    expect((await door(who, at(4, 8.8))).code).toBe(CODE);
+    expect(await checkIn(who.personId, at(4, 8.9))).toMatchObject({
+      result: "checked_in",
+      ticked: { id },
+    });
+    expect(await state(id)).toBe("attended");
+    expect(await visits(who.personId)).toEqual([{ record_id: id, object_type: BOOKING }]);
+    expect((await door(who, at(4, 9.5))).code).toBe(CODE);
+    expect(await visits(who.personId)).toHaveLength(1);
+    // The room and the week's use stay theirs; it is not the member's, or a block's, to cancel.
+    const next = await member("after them");
+    expect(await book(next, roomId, at(4, 9))).toMatchObject({ reason: "taken" });
+    expect(await call("roomCheck", { roomId, startsAt: at(4, 13) }, as(who))).toMatchObject({
+      holders: [],
+    });
+    expect(await call("cancelRoom", { roomBookingId: id }, as(who))).toMatchObject({
+      reason: "not_booked",
+    });
+    const block = { roomId, startsAt: at(4, 9), endsAt: at(4, 12), reason: "Cleaning" };
+    expect(await call("roomBlock", { ...block, cancel: [id] }, staff())).toMatchObject({
+      result: "refused",
+      message: expect.stringContaining("is here for it"),
+    });
+    const values = { state: "booked" };
+    await run("record.update", { object: BOOKING, id, values }, staff(clock(at(4, 9.5))));
+    expect(await state(id)).toBe("booked");
+  });
+
+  it("is not ticked by staff before the door opens for it", async () => {
+    const { roomId } = await newRoom({ lengths: [{ minutes: 60, price: 0, otherPrice: 0 }] });
+    const who = await member("early");
+    const booked = await book(who, roomId, at(4, 9));
+    const ask = { object: BOOKING, id: booked.roomBookingId, values: { state: "attended" } };
+    await expect(run("record.update", ask, staff(clock(at(4, 8))))).rejects.toThrow();
+    await run("record.update", ask, staff(clock(at(4, 8.75))));
+    expect(await visits(who.personId)).toEqual([
+      { record_id: booked.roomBookingId, object_type: BOOKING },
+    ]);
   });
 });
 

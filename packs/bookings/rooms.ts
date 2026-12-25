@@ -902,7 +902,7 @@ export const bookRoom = defineTool({
 
 // --- Their own -------------------------------------------------------------------------------------
 
-export const ROOM_STATES = ["booked", "cancelled", "cancelled_by_us", "moved"] as const;
+export const ROOM_STATES = ["booked", "attended", "cancelled", "cancelled_by_us", "moved"] as const;
 
 const mineOut = z.object({
   id: z.string(),
@@ -958,7 +958,7 @@ export const myRooms = defineTool({
             ? [{ field: "id", op: "eq", value: input.roomBookingId }]
             : input.upcoming
               ? [
-                  { field: "state", op: "eq", value: "booked" },
+                  { field: "state", op: "in", value: ["booked", "attended"] },
                   { field: "endsAt", op: "gte", value: new Date().toISOString() },
                 ]
               : []),

@@ -77,6 +77,8 @@ describe("the manifest", () => {
       "classCancelled",
       "classChanged",
       "classReminder",
+      // Stage 154: somebody else takes the class, told only where the business chose to.
+      "coachChanged",
       "dropInOrder",
       // Stage 29 step 5: feedback after a class, by a personal link to a Forms form.
       "feedbackAfterClass",
@@ -95,6 +97,7 @@ describe("the manifest", () => {
     expect(Object.keys(bookings.routineMail ?? {}).sort()).toEqual([
       "cancellation",
       "change",
+      "coachChange",
       "confirmation",
       "dropIn",
       "feedback",
@@ -331,7 +334,44 @@ describe("a change or a cancellation by the gym", () => {
     ]);
   });
 
-  it("sends nothing for a coach swap (decision 16)", async () => {
+  // Stage 154, amending stage 31's decision 16.
+  const swap = (before: string, after: string) => ({
+    record: { object: "bookings.class", id: "cls_1" },
+    change: { action: "updated" as const, diff: { staffMember: { before, after } } },
+  });
+  const telling = (on: boolean) => ({
+    "extensionSettings.list": () => ({
+      items: [{ extension: "bookings", values: { tellCoachChange: on } }],
+    }),
+  });
+  const taken = { "bookings.class": [{ ...CLASS, staffMember: "coach_2" }] };
+
+  it("a stand-in: those booked are told, never the waiting, where the business chose to", async () => {
+    const h = host({ ...records, ...taken }, telling(true));
+    const run = await h.runAutomation("coachChanged", swap("coach_1", "coach_2"));
+    expect(run.undeclared).toEqual([]);
+    expect(asked(h)).toMatchObject([{ kind: "coachChange", record: "bkg_1", message: "changed" }]);
+    expect(asked(h)).toHaveLength(1);
+  });
+
+  it("a stand-in: nobody is told to begin with, nor of one changed back or a class called off", async () => {
+    const quiet = async (
+      classes: Record<string, unknown>,
+      on: boolean,
+      event = swap("coach_1", "coach_2"),
+    ) => {
+      const h = host({ ...records, "bookings.class": [{ ...CLASS, ...classes }] }, telling(on));
+      await h.runAutomation("coachChanged", event);
+      expect(h.routineSends).toEqual([]);
+    };
+    await quiet({ staffMember: "coach_2" }, false);
+    await quiet({ staffMember: "coach_1" }, true);
+    await quiet({ staffMember: null }, true);
+    await quiet({ staffMember: "coach_2", state: "cancelled" }, true);
+    expect(bookings.settings?.tellCoachChange?.default).toBe(false);
+  });
+
+  it("a time or room change's email is not sent for a coach swap (decision 16)", async () => {
     const h = host(records);
     const run = await h.runAutomation("classChanged", {
       record: { object: "bookings.class", id: "cls_1" },

@@ -492,6 +492,18 @@
       "risk": "read"
     },
     {
+      "name": "me.getIn",
+      "audiences": ["customer"],
+      "risk": "read",
+      "hostInternal": true
+    },
+    {
+      "name": "me.getIn.code",
+      "audiences": ["customer"],
+      "risk": "write",
+      "hostInternal": true
+    },
+    {
       "name": "me.may",
       "audiences": ["customer"],
       "risk": "read",
@@ -582,6 +594,11 @@
     },
     {
       "name": "my.get",
+      "audiences": ["customer"],
+      "risk": "read"
+    },
+    {
+      "name": "my.given",
       "audiences": ["customer"],
       "risk": "read"
     },
@@ -963,6 +980,12 @@
       }
     },
     {
+      "name": "visit.arrive",
+      "audiences": ["device"],
+      "risk": "write",
+      "hostInternal": true
+    },
+    {
       "name": "waitlist.position",
       "audiences": ["staff", "customer"],
       "risk": "read",
@@ -1024,6 +1047,12 @@
     },
     {
       "name": "x.bookings.family",
+      "audiences": ["customer"],
+      "risk": "read",
+      "pack": "bookings"
+    },
+    {
+      "name": "x.bookings.joinLink",
       "audiences": ["customer"],
       "risk": "read",
       "pack": "bookings"
@@ -1252,6 +1281,12 @@
         "tier": "read"
       },
       "pack": "knowledge"
+    },
+    {
+      "name": "x.levels.mine",
+      "audiences": ["customer"],
+      "risk": "read",
+      "pack": "levels"
     },
     {
       "name": "x.memberships.buy",

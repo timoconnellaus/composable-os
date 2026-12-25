@@ -18,6 +18,7 @@ import {
 import {
   choose,
   daytimeZone,
+  onItsDay,
   open,
   openPlace,
   openScreen,
@@ -181,6 +182,7 @@ test("a member books a class from the timetable and cancels it in time", async (
     const memberPage = await member.newPage();
     await memberPage.goto(block("bookings-timetable", "Timetable"));
     const timetable = memberPage.getByRole("region", { name: "Timetable" });
+    await onItsDay(timetable, klass.startsAt);
     await timetable.getByRole("button", { name: `Book ${klass.name}` }).click();
     await expect(timetable.getByRole("status")).toContainText(`Booked: ${klass.name}`);
     await expect.poll(left).toBe(2);
@@ -784,6 +786,7 @@ test("staff link a parent to their child, and the parent books the child a class
     const memberPage = await member.newPage();
     await memberPage.goto(block("bookings-timetable", "Timetable"));
     const timetable = memberPage.getByRole("region", { name: "Timetable" });
+    await onItsDay(timetable, klass.startsAt);
     await choose(timetable.getByLabel("Booking for"), childName);
     await timetable.getByRole("button", { name: `Book ${klass.name}` }).click();
     await expect(timetable.getByRole("status")).toContainText(

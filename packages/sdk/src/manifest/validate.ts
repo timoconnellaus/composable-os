@@ -27,6 +27,7 @@ import { checkDocumentRules } from "../document-rules.ts";
 import type { FieldTypeName } from "../field-types.ts";
 import { checkFileFields } from "../file-fields.ts";
 import { checkFormula, type FormulaFieldRef } from "../formula/compile.ts";
+import { checkObjectGives } from "../gives.ts";
 import { checkObjectIntake } from "../intake.ts";
 import { journeySignalIssues } from "../journey-signals.ts";
 import { checkObjectKeepsHours } from "../keeps-hours.ts";
@@ -632,6 +633,7 @@ function validateWhole(
     checkObjectKeepsHours(m, name, object, contract);
     checkObjectLocated(m, name, object, contract);
     checkObjectCalendarEntry(m, name, object, contract);
+    checkObjectGives(m, name, object, contract);
     checkObjectIntake(m, name, object, contract);
     checkObjectChecklists(m, name, object, contract);
     object.requireOneOf?.forEach((group, i) => {
@@ -738,6 +740,122 @@ function validateWhole(
     }
   }
 
+  // The conditions of a `when` (ADRs 0438, 0689 and 2072), declared at `path` under `key`.
+  function checkWhen(
+    name: string,
+    object: ExtensionManifest["objects"][string],
+    key: "public" | "signedIn" | "customer.guardians",
+    path: string,
+    declared: NonNullable<NonNullable<typeof object.signedIn>["when"]>,
+  ) {
+    // One condition, or a list of them that must all hold (ADR 0689).
+    const list = Array.isArray(declared);
+    whenConditions(declared).forEach((when, i) => {
+      const at = list ? `${path}.when.${i}` : `${path}.when`;
+      if (when.visitorsOnly !== undefined && key !== "public") {
+        contract(`${at}.visitorsOnly`, "visitorsOnly is the public's: signedIn has no visitors");
+      }
+      if (when.setting !== undefined) {
+        // A setting of this extension, picked from its options (ADR 2140).
+        const setting = Object.hasOwn(m.settings ?? {}, when.setting)
+          ? m.settings?.[when.setting]
+          : undefined;
+        if (when.via !== undefined || when.field !== undefined || when.is !== undefined) {
+          contract(at, `${key}.when.setting stands with its values (in) alone`);
+        }
+        if (setting?.type !== "select" || !when.in) {
+          contract(`${at}.setting`, `${key}.when.setting must name a select setting, with in`);
+          return;
+        }
+        const values = new Set(
+          (setting.options ?? []).map((o) => (typeof o === "string" ? o : o.value)),
+        );
+        for (const value of when.in) {
+          if (!values.has(value)) {
+            contract(`${at}.in`, `"${value}" is not an option of the setting ${when.setting}`);
+          }
+        }
+        return;
+      }
+      let target = object;
+      let targetName = name;
+      if (when.is !== undefined) {
+        // A tick box of the record itself, or (ADR 2140) of the one a relation points to:
+        // ticked, or not (empty included).
+        const via = when.via === undefined ? undefined : object.fields[when.via];
+        const local =
+          via?.type === "relation" && !via.many && via.to?.startsWith(`${m.id}.`)
+            ? via.to.slice(m.id.length + 1)
+            : null;
+        const on = when.via === undefined ? object : local ? m.objects[local] : undefined;
+        const box = when.field === undefined ? undefined : on?.fields[when.field];
+        if (when.in !== undefined || box?.type !== "boolean") {
+          contract(
+            at,
+            `${key}.when.is names a boolean field of ${name}, or of the record via points to, with no in`,
+          );
+        }
+        return;
+      }
+      if (when.via !== undefined) {
+        const via = object.fields[when.via];
+        const local =
+          via?.type === "relation" && !via.many && via.to?.startsWith(`${m.id}.`)
+            ? via.to.slice(m.id.length + 1)
+            : null;
+        const pointed = local ? m.objects[local] : undefined;
+        if (!pointed || !local) {
+          contract(
+            `${at}.via`,
+            `${key}.when.via must name a relation of ${name} to one record of another of this extension's objects`,
+          );
+          return;
+        }
+        target = pointed;
+        targetName = local;
+      }
+      if (when.field === undefined && when.in === undefined) {
+        // `via` alone (ADR 0689): the record it points to is one the public reads.
+        if (when.via === undefined) {
+          contract(at, `${key}.when needs a field and its values, or a via`);
+        } else if (key !== "public") {
+          contract(
+            `${at}.via`,
+            "via alone is the public's: it reads the record it points to as the public does",
+          );
+        } else if (!target.public) {
+          contract(
+            `${at}.via`,
+            `${targetName} declares no public: via alone means its record is one the public reads`,
+          );
+        } else if (whenConditions(target.public.when).some((c) => c.field === undefined)) {
+          contract(
+            `${at}.via`,
+            `${targetName}'s own public.when uses via alone: one step only, no chains`,
+          );
+        }
+        return;
+      }
+      if (when.field === undefined || when.in === undefined) {
+        contract(at, `${key}.when names a field and its values (in) together`);
+        return;
+      }
+      const field = target.fields[when.field];
+      if (field?.type !== "select") {
+        contract(`${at}.field`, `${key}.when.field must name a select field of ${targetName}`);
+        return;
+      }
+      const values = new Set(
+        (field.options ?? []).map((o) => (typeof o === "string" ? o : o.value)),
+      );
+      for (const value of when.in) {
+        if (!values.has(value)) {
+          contract(`${at}.in`, `"${value}" is not an option of ${targetName}.${when.field}`);
+        }
+      }
+    });
+  }
+
   // What the public may read (ADR 0438): fields of the object's own, and a condition on a
   // state of the record or of one record of this extension it points to.
   // What every signed-in customer may read (ADR 0447) has the same shape and the same checks.
@@ -785,79 +903,19 @@ function validateWhole(
         }
       }
     }
-    if (!p.when) continue;
-    // One condition, or a list of them that must all hold (ADR 0689).
-    const list = Array.isArray(p.when);
-    whenConditions(p.when).forEach((when, i) => {
-      const at = list ? `${path}.when.${i}` : `${path}.when`;
-      let target = object;
-      let targetName = name;
-      if (when.via !== undefined) {
-        const via = object.fields[when.via];
-        const local =
-          via?.type === "relation" && !via.many && via.to?.startsWith(`${m.id}.`)
-            ? via.to.slice(m.id.length + 1)
-            : null;
-        const pointed = local ? m.objects[local] : undefined;
-        if (!pointed || !local) {
-          contract(
-            `${at}.via`,
-            `${key}.when.via must name a relation of ${name} to one record of another of this extension's objects`,
-          );
-          return;
-        }
-        target = pointed;
-        targetName = local;
-      }
-      if (when.is !== undefined) {
-        // A tick box, of the record itself or of the one it points to: ticked, or not (empty
-        // included).
-        const box = when.field === undefined ? undefined : target.fields[when.field];
-        if (when.in !== undefined || box?.type !== "boolean") {
-          contract(at, `${key}.when.is names a boolean field of ${targetName}, with no in`);
-        }
-        return;
-      }
-      if (when.field === undefined && when.in === undefined) {
-        // `via` alone (ADR 0689): the record it points to is one the public reads.
-        if (when.via === undefined) {
-          contract(at, `${key}.when needs a field and its values, or a via`);
-        } else if (key !== "public") {
-          contract(
-            `${at}.via`,
-            "via alone is the public's: it reads the record it points to as the public does",
-          );
-        } else if (!target.public) {
-          contract(
-            `${at}.via`,
-            `${targetName} declares no public: via alone means its record is one the public reads`,
-          );
-        } else if (whenConditions(target.public.when).some((c) => c.field === undefined)) {
-          contract(
-            `${at}.via`,
-            `${targetName}'s own public.when uses via alone: one step only, no chains`,
-          );
-        }
-        return;
-      }
-      if (when.field === undefined || when.in === undefined) {
-        contract(at, `${key}.when names a field and its values (in) together`);
-        return;
-      }
-      const field = target.fields[when.field];
-      if (field?.type !== "select") {
-        contract(`${at}.field`, `${key}.when.field must name a select field of ${targetName}`);
-        return;
-      }
-      const values = new Set(
-        (field.options ?? []).map((o) => (typeof o === "string" ? o : o.value)),
+    if (p.when) checkWhen(name, object, key, path, p.when);
+  }
+  for (const [name, object] of Object.entries(m.objects)) {
+    const guardians = object.customer?.guardians;
+    if (!guardians?.when) continue;
+    const path = `objects.${name}.customer.guardians`;
+    checkWhen(name, object, "customer.guardians", path, guardians.when);
+    if (guardians.write) {
+      contract(
+        `${path}.when`,
+        "guardians.when limits what a guardian reads: it is not declared with write",
       );
-      for (const value of when.in) {
-        if (!values.has(value)) {
-          contract(`${at}.in`, `"${value}" is not an option of ${targetName}.${when.field}`);
-        }
-      }
-    });
+    }
   }
 
   // Versions (ADR 0446): the content a version keeps is fields of the object's own that a person

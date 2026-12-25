@@ -653,6 +653,16 @@ export const roomBlock = defineTool({
       ROOM_BOOKING,
       claims.map((c) => c.id),
     );
+    // Someone who has come is not cancelled on: the time after theirs can be kept.
+    const here = [...held.values()].find((v) => text(v.state) === "attended");
+    if (here) {
+      const who = (await namesOf(ctx, [text(here.person)])).get(text(here.person) ?? "");
+      const zone = await zoneOf(ctx, input.roomId);
+      return noRoom(
+        "taken",
+        `${who ?? "Someone"} is here for it, until ${whenIn(text(here.endsAt) ?? endsAt, zone)}. Pick a time after that.`,
+      );
+    }
     // Only the bookings staff were shown are cancelled: one made since is shown first.
     const shown = new Set(input.cancel);
     if ([...held.keys()].some((bookingId) => !shown.has(bookingId))) {

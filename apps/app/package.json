@@ -33,6 +33,7 @@
     "@composable-os/pack-invoicing": "workspace:*",
     "@composable-os/pack-forms": "workspace:*",
     "@composable-os/pack-knowledge": "workspace:*",
+    "@composable-os/pack-levels": "workspace:*",
     "@composable-os/pack-memberships": "workspace:*",
     "@composable-os/pack-programs": "workspace:*",
     "@composable-os/pack-rostering": "workspace:*",

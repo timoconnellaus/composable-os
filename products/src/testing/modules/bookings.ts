@@ -1,5 +1,5 @@
 import { expect } from "vitest";
-import type { ProductHost } from "../index.ts";
+import type { Customer, ProductHost } from "../index.ts";
 import {
   create,
   dateOf,
@@ -46,13 +46,56 @@ async function limited(host: ProductHost, classType: string, personId: string): 
   await settings({ mostAtOnce: null });
 }
 
+/** Another is found by its label, joined online, and called off with a reason customers read. */
+async function foundAndCalledOff(host: ProductHost, customer: Customer): Promise<void> {
+  const label = await create(host.admin, "bookings.label", { name: "Refresher" });
+  const evening = await create(host.admin, "bookings.classtype", {
+    name: "Evening session",
+    labels: [label.id],
+    online: "also",
+    onlineLink: "https://video.example.com/evening",
+  });
+  const starts = new Date(Date.now() + 24 * HOUR);
+  const other = await create(host.admin, "bookings.class", {
+    classType: evening.id,
+    startsAt: starts.toISOString(),
+    endsAt: new Date(starts.getTime() + HOUR).toISOString(),
+    timezone: ZONE,
+    places: 6,
+  });
+  interface Listed {
+    classes: { id: string; state: string | null; membersReason: string | null }[];
+  }
+  const labelled = () => customer.call<Listed>("x.bookings.timetable", { labels: [label.id] });
+  expect((await labelled()).classes.map((c) => c.id)).toEqual([other.id]);
+  await host.staff.call("x.bookings.bookFor", {
+    classId: other.id,
+    personId: customer.personId,
+    paidAtDesk: true,
+    online: true,
+  });
+  // The link is a day away: when it opens is said, and never what it is.
+  const listed = JSON.stringify([await labelled(), await customer.call("x.bookings.mine")]);
+  expect(listed).not.toContain("video.example.com");
+  await host.admin.call("x.bookings.cancelClass", {
+    classId: other.id,
+    reason: "Double booked with the stocktake",
+    membersReason: "We are closed that evening.",
+  });
+  const off = JSON.stringify(await labelled());
+  expect(off).toContain("We are closed that evening.");
+  expect(off).not.toContain("stocktake");
+}
+
 /**
  * A session goes on the timetable, a customer books it and pays at the desk, and is ticked in. Then
  * their bookings go on hold: refused at the desk, booked anyway with a reason, and free again.
+ * On the way in the door's code shows on their phone, and coming is one visit (stage 169).
  * Then a room is open only while someone is on, and a day the business is closed cancels that
  * day's session once the person has been told how many are booked on it (stage 145). And a room
  * opened to customers by the place is shared up to its most, not past it, and the desk sees who has
- * it (stage 158).
+ * it (stage 158). Last, one is found by its label, joined online and called off (stage
+ * 154).
  */
 export const bookings: Journey = async (host) => {
   const type = await create(host.admin, "bookings.classtype", { name: "Saturday session" });
@@ -77,6 +120,21 @@ export const bookings: Journey = async (host) => {
   await limited(host, type.id, customer.personId);
   const mine = await customer.call("x.bookings.mine");
   expect(JSON.stringify(mine)).toContain(booked.bookingId);
+  // Getting in (stage 169): with one door code, it shows on their phone for what they booked, a few
+  // minutes before it starts. Being ticked on the list after that is the same visit.
+  const getIn = () => customer.call<{ comeIn: boolean; button: boolean }>("me.getIn", {});
+  expect((await getIn()).button).toBe(false);
+  await host.admin.call("door.code.set", { code: "4417#" });
+  await host.admin.call("door.settings.update", { way: "code" });
+  // Nobody has said when someone is on, so nobody is, and their age is not known.
+  expect(await getIn()).toMatchObject({ comeIn: false, reason: { code: "birth_date_needed" } });
+  await host.admin.call("door.settings.update", { aloneAge: null });
+  expect(await getIn()).toMatchObject({ way: "code", button: true, comeIn: true, reason: null });
+  const shown = await customer.call<{ code: string | null }>("me.getIn.code", {});
+  expect(shown.code).toBe("4417#");
+  const visits = () =>
+    host.staff.call<{ total: number }>("visit.list", { personId: customer.personId });
+  expect((await visits()).total).toBe(1);
   const at = { at: startsAt };
   await holding(host, "staffmember").call(
     "x.bookings.markAttended",
@@ -85,6 +143,7 @@ export const bookings: Journey = async (host) => {
   );
   const after = await get(host.admin, "bookings.booking", booked.bookingId);
   expect(after.values.state).toBe("attended");
+  expect((await visits()).total).toBe(1);
 
   // On hold (stage 146, ADR 2060): one rule for whatever the business books.
   const next = await create(host.admin, "bookings.class", {
@@ -206,4 +265,5 @@ export const bookings: Journey = async (host) => {
     rooms: { id: string; items: { name?: string | null }[] }[];
   }>("x.bookings.roomDay", { date: dateOf(new Date(slot.startsAt)), roomId: bay.roomId });
   expect(JSON.stringify(desk.rooms)).toContain("booker");
+  await foundAndCalledOff(host, customer);
 };

@@ -62,6 +62,8 @@ export const gym = defineProduct({
     "feedback",
     "forms",
     "knowledge",
+    // Belts, swim levels and single skills such as an induction (stage 147).
+    "levels",
     "memberships",
     "pipelines",
     "programs",
@@ -81,6 +83,7 @@ export const gym = defineProduct({
           { label: "Today", parts: [{ core: "today" }, { screen: "dailychecks/today" }] },
           { core: "tasks" },
           { core: "approvals", label: "Waiting for you" },
+          { screen: "core/door" },
           { screen: "core/desk" },
         ],
       },
@@ -160,6 +163,8 @@ export const gym = defineProduct({
         icon: "users",
         holds: [
           { core: "people", label: "Everyone" },
+          // Who is at each belt or level, and who is ready to move up (stage 147).
+          { screen: "levels/people" },
           { screen: "pipelines/board" },
           { screen: "pipelines/campaigns" },
           { screen: "memberships/queue" },
@@ -327,9 +332,11 @@ export const gym = defineProduct({
         packs: ["bookings"],
         lists: [
           "bookings.stream",
+          "bookings.label",
           "bookings.classtype",
           "bookings.staffmember",
           "bookings.closure",
+          "levels.set",
         ],
         screens: ["bookings/oneToOneSetup", "bookings/roomSetup"],
       },
@@ -365,6 +372,12 @@ export const gym = defineProduct({
       "rostering.shift",
       "rostering.dutyseries",
       "bookings.class",
+      // Levels and skills are set up whole on their own page (stage 147, ADR 2073), and what a
+      // person reached is on their page and the Levels screens.
+      "levels.level",
+      "levels.skill",
+      "levels.standing",
+      "levels.done",
       // One to ones are set up on their own screen (stage 152); it opens this list's records.
       "bookings.service",
       // And rooms on theirs (stage 158).

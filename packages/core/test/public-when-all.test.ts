@@ -89,7 +89,8 @@ describe("a tick box as a condition (stage 102)", () => {
     const said = (m: ReturnType<typeof kinds>) =>
       validateManifest(m).issues.map((issue) => `${issue.path}: ${issue.message}`);
     expect(said(kinds())).toEqual([]);
-    const wrong = "public.when.is names a boolean field of kind, with no in";
+    const wrong =
+      "public.when.is names a boolean field of kind, or of the record via points to, with no in";
     expect(
       said(kinds({ public: { read: ["name"], when: { field: "range", is: false } } })),
     ).toEqual([`objects.kind.public.when: ${wrong}`]);
@@ -123,7 +124,7 @@ describe("a tick box as a condition (stage 102)", () => {
     };
     const said = (m: ReturnType<typeof kinds>) => validateManifest(m).issues.map((i) => i.message);
     expect(said(shape({ via: "room", field: "name", is: true }))).toEqual([
-      "public.when.is names a boolean field of room, with no in",
+      "public.when.is names a boolean field of length, or of the record via points to, with no in",
     ]);
     const fits = shape({ via: "room", field: "open", is: true });
     expect(said(fits)).toEqual([]);

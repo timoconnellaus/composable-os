@@ -29,6 +29,10 @@ A kind of class (Strength, Yoga, Kids): what a series and its classes are of, wi
 | `name` | `text` | Name | yes |   |   |
 | `order` | `number` | Order |   |   |   |
 | `stream` | `relation` | Stream |   | to `bookings.stream` |   |
+| `labels` | `relation` | Labels |   | to `bookings.label`, many | Your own words for it (Beginner, Low impact): customers filter by them. |
+| `online` | `select` | Where |   | one of `in_person`, `also`, `only` | Whether its classes are joined online too, or only. Empty: here. |
+| `onlineLink` | `url` | Online link |   | a person's to change | The link its classes are joined with. Only customers booked into a class are given it, shortly before the class starts. |
+| `offWebsite` | `boolean` | Hide from the website |   | a person's to change | Visitors to the website do not see its classes. Signed-in customers still do. |
 | `colour` | `text` | Colour |   |   | How its classes show on the timetable, e.g. #2f6fed. |
 | `opensDays` | `number` | Booking opens (days before) |   | min 0; max 365; a person's to change | Customers may book this many days before a class. Empty: the organisation's setting. |
 | `opensMinute` | `number` | Booking opens at |   | min 0; max 1439; a person's to change | The time of day booking opens, in minutes after local midnight (480 is 8:00 am). Empty: the organisation's setting; empty there too, the time the class starts. |
@@ -47,6 +51,7 @@ A kind of class (Strength, Yoga, Kids): what a series and its classes are of, wi
 ### Relations
 
 - `stream` → `bookings.stream`
+- `labels` → `bookings.label` (many)
 
 ### Behaviour declarations
 
@@ -67,14 +72,23 @@ A kind of class (Strength, Yoga, Kids): what a series and its classes are of, wi
       "name",
       "order",
       "stream",
+      "labels",
+      "online",
       "agesFrom",
       "agesTo",
       "agesIn"
     ],
-    "when": {
-      "field": "staffOnly",
-      "is": false
-    }
+    "when": [
+      {
+        "field": "staffOnly",
+        "is": false
+      },
+      {
+        "field": "offWebsite",
+        "is": false,
+        "visitorsOnly": true
+      }
+    ]
   },
   "customerVia": {
     "from": "bookings.booking",
@@ -83,6 +97,8 @@ A kind of class (Strength, Yoga, Kids): what a series and its classes are of, wi
       "name",
       "order",
       "stream",
+      "labels",
+      "online",
       "agesFrom",
       "agesTo",
       "agesIn"
@@ -146,6 +162,54 @@ A group of classes (Strength, Mobility, Gymnastics): its name, and the colour an
       "name",
       "colour",
       "icon"
+    ]
+  }
+}
+```
+
+</details>
+
+## Label (`bookings.label`)
+
+Your own word for a class (Beginner, Low impact, Silent). Customers see it on the class and filter the timetable by it.
+
+|  |  |
+| --- | --- |
+| Plural | Labels |
+| Title field | `name` |
+| Listed in | Settings (a set-up list) |
+| Suggested place | `bookings` |
+| Behaviours | [`byHand`](/reference/behaviours/#byhand), [`unique`](/reference/behaviours/#unique), [`public`](/reference/behaviours/#public) |
+
+### Fields
+
+| Field | Type | Label | Required | Details | Description |
+| --- | --- | --- | --- | --- | --- |
+| `name` | `text` | Name | yes |   |   |
+
+### Behaviour declarations
+
+<details>
+<summary>The declarations as the manifest gives them</summary>
+
+```json
+{
+  "byHand": {
+    "label": "New label",
+    "fields": [
+      "name"
+    ]
+  },
+  "unique": [
+    {
+      "fields": [
+        "name"
+      ]
+    }
+  ],
+  "public": {
+    "read": [
+      "name"
     ]
   }
 }
@@ -381,7 +445,7 @@ A room one person has for a time: who for, how many, and what paid for it.
 | `endsAt` | `datetime` | Ends at | yes |   |   |
 | `timezone` | `timezone` | Time zone |   |   | The time zone its times are read in, set when it is made. |
 | `people` | `number` | People |   | default `1`; min 1; max 1000 |   |
-| `state` | `select` | State |   | one of `booked`, `cancelled`, `cancelled_by_us`, `moved` |   |
+| `state` | `select` | State |   | one of `booked`, `attended`, `cancelled`, `cancelled_by_us`, `moved` |   |
 | `holder` | `text` | Paid from |   |   | The membership whose plan included it (its id). |
 | `roomId` | `text` | Room (for plans) |   | read-only | The room, copied by the host: what a plan's rooms are compared with. |
 | `owes` | `boolean` | Not in a plan |   | read-only | Booked without a plan that includes it: they pay its price. |
@@ -465,6 +529,28 @@ A room one person has for a time: who for, how many, and what paid for it.
           "host"
         ],
         "final": true
+      },
+      {
+        "from": "booked",
+        "to": "attended",
+        "by": [
+          "staff",
+          "host"
+        ],
+        "window": {
+          "from": {
+            "at": "startsAt",
+            "minutesBefore": 15
+          }
+        },
+        "bindsStaff": true
+      },
+      {
+        "from": "attended",
+        "to": "booked",
+        "by": [
+          "staff"
+        ]
       }
     ]
   },
@@ -473,7 +559,8 @@ A room one person has for a time: who for, how many, and what paid for it.
     "starts": "startsAt",
     "ends": "endsAt",
     "live": [
-      "booked"
+      "booked",
+      "attended"
     ],
     "after": {
       "field": "room.keepFree"
@@ -558,7 +645,15 @@ A room one person has for a time: who for, how many, and what paid for it.
       "room"
     ],
     "cancel": "cancelled_by_us",
-    "anyway": "anywayRules"
+    "anyway": "anywayRules",
+    "came": {
+      "state": "attended",
+      "ends": "endsAt",
+      "paid": {
+        "amount": "amount",
+        "at": "paidAt"
+      }
+    }
   },
   "customer": {
     "field": "person",
@@ -603,10 +698,12 @@ A room one person has for a time: who for, how many, and what paid for it.
     "ends": "endsAt",
     "title": "room.name",
     "live": [
-      "booked"
+      "booked",
+      "attended"
     ],
     "zone": "timezone",
     "says": {
+      "attended": "came",
       "cancelled": "cancelled",
       "cancelled_by_us": "called_off"
     }
@@ -841,6 +938,7 @@ One line of the timetable: a class type on chosen weekdays at a local time, from
       "classType": "classType",
       "room": "room",
       "staffMember": "staffMember",
+      "usualStaffMember": "staffMember",
       "places": "places"
     },
     "cancel": "cancelled",
@@ -853,7 +951,10 @@ One line of the timetable: a class type on chosen weekdays at a local time, from
     "closures": {
       "object": "closure",
       "from": "fromDate",
-      "until": "untilDate"
+      "until": "untilDate",
+      "copy": {
+        "membersReason": "membersReason"
+      }
     },
     "horizonDays": 58,
     "horizonAtLeast": {
@@ -899,12 +1000,18 @@ One dated class: made by a series, or a one-off. Customers book its places; its 
 | `endsAt` | `datetime` | Ends | yes |   |   |
 | `timezone` | `timezone` | Time zone | yes |   |   |
 | `room` | `relation` | Room |   | to `bookings.room` |   |
+| `wetPlace` | `text` | If it's wet |   |   | Where it moves in wet weather, for a class held outside. |
 | `staffMember` | `relation` | Staff member |   | to `bookings.staffmember`; a person's to change |   |
+| `usualStaffMember` | `relation` | Usual staff member |   | to `bookings.staffmember`; read-only | Who takes it every week, from its series. When somebody else takes this one, the timetable shows them as standing in. |
 | `places` | `number` | Places | yes | min 0 |   |
+| `online` | `select` | Where |   | one of `in_person`, `also`, `only` | Empty: as its class type. |
+| `onlineLink` | `url` | Online link |   | a person's to change | This class's own link. Empty: its class type's. Only customers booked into it are given it, shortly before it starts. |
+| `labels` | `relation` | Labels |   | to `bookings.label`, many | Labels of this one class, beside its class type's. |
 | `notes` | `longText` | Notes for customers |   |   |   |
 | `state` | `select` | State |   | one of `scheduled`, `cancelled`, `done` |   |
 | `changed` | `boolean` | Changed from its series |   | read-only | Moved, or its state changed, by hand: its series no longer changes it. A field changed by hand alone (another staff member that day) stays this class's own, and later changes to its series still reach the rest. |
-| `cancelledReason` | `longText` | Why it was cancelled |   | read-only | The reason staff gave when they cancelled the class. |
+| `membersReason` | `text` | What customers read about the cancel |   |   | Shown on the timetable and in the email when the class is cancelled: Mia is away today. |
+| `cancelledReason` | `longText` | Why it was cancelled |   | read-only | The reason staff gave when they cancelled the class, for staff alone: customers read the one above. |
 | `closed` | `formula` | Closed to customers |   |   |   |
 
 ### Relations
@@ -913,6 +1020,8 @@ One dated class: made by a series, or a one-off. Customers book its places; its 
 - `classType` → `bookings.classtype`
 - `room` → `bookings.room`
 - `staffMember` → `bookings.staffmember`
+- `usualStaffMember` → `bookings.staffmember`
+- `labels` → `bookings.label` (many)
 
 ### Behaviour declarations
 
@@ -979,7 +1088,9 @@ One dated class: made by a series, or a one-off. Customers book its places; its 
   },
   "capacity": {
     "places": "places",
-    "show": "exact"
+    "show": "exact",
+    "showSetting": "placesLeft",
+    "lowAt": 3
   },
   "public": {
     "read": [
@@ -991,14 +1102,35 @@ One dated class: made by a series, or a one-off. Customers book its places; its 
       "room",
       "staffMember",
       "notes",
-      "state"
+      "state",
+      "membersReason",
+      "usualStaffMember",
+      "wetPlace",
+      "labels",
+      "online"
     ],
-    "when": {
-      "field": "state",
-      "in": [
-        "scheduled"
-      ]
-    }
+    "when": [
+      {
+        "field": "state",
+        "in": [
+          "scheduled",
+          "cancelled"
+        ]
+      },
+      {
+        "via": "classType",
+        "field": "offWebsite",
+        "is": false,
+        "visitorsOnly": true
+      },
+      {
+        "setting": "timetableFor",
+        "in": [
+          "everyone"
+        ],
+        "visitorsOnly": true
+      }
+    ]
   },
   "customerVia": {
     "from": "bookings.booking",
@@ -1013,6 +1145,11 @@ One dated class: made by a series, or a one-off. Customers book its places; its 
       "staffMember",
       "notes",
       "state",
+      "membersReason",
+      "usualStaffMember",
+      "wetPlace",
+      "labels",
+      "online",
       "series"
     ]
   },
@@ -1070,6 +1207,7 @@ Dates the business is closed (holidays): no classes are made on them, and classe
 | `name` | `text` | Reason | yes |   |   |
 | `fromDate` | `date` | From | yes |   |   |
 | `untilDate` | `date` | Until | yes |   |   |
+| `membersReason` | `text` | What customers read |   |   | Shown on the classes it cancels, on the timetable and in the email: Closed for the long weekend. The reason above is for staff. |
 
 ### Behaviour declarations
 
@@ -1084,7 +1222,8 @@ Dates the business is closed (holidays): no classes are made on them, and classe
     "fields": [
       "name",
       "fromDate",
-      "untilDate"
+      "untilDate",
+      "membersReason"
     ]
   }
 }
@@ -1102,7 +1241,7 @@ One person's place in one class.
 | Title field | `title` |
 | Listed in | the menu, in its suggested place |
 | Suggested place | `bookings`, position 32 |
-| Behaviours | [`states`](/reference/behaviours/#states), [`healthNotes`](/reference/behaviours/#healthnotes), [`agesOf`](/reference/behaviours/#agesof), [`agreements`](/reference/behaviours/#agreements), [`personRules`](/reference/behaviours/#personrules), [`claims`](/reference/behaviours/#claims), [`unique`](/reference/behaviours/#unique), [`limits`](/reference/behaviours/#limits), [`sellable`](/reference/behaviours/#sellable), [`allowance`](/reference/behaviours/#allowance), [`customer`](/reference/behaviours/#customer), [`calendarEntry`](/reference/behaviours/#calendarentry) |
+| Behaviours | [`states`](/reference/behaviours/#states), [`healthNotes`](/reference/behaviours/#healthnotes), [`agesOf`](/reference/behaviours/#agesof), [`agreements`](/reference/behaviours/#agreements), [`personRules`](/reference/behaviours/#personrules), [`claims`](/reference/behaviours/#claims), [`unique`](/reference/behaviours/#unique), [`gives`](/reference/behaviours/#gives), [`limits`](/reference/behaviours/#limits), [`sellable`](/reference/behaviours/#sellable), [`allowance`](/reference/behaviours/#allowance), [`customer`](/reference/behaviours/#customer), [`calendarEntry`](/reference/behaviours/#calendarentry) |
 | Indexes | `class, state`; `person, state`; `state` |
 
 ### Fields
@@ -1113,6 +1252,7 @@ One person's place in one class.
 | `class` | `relation` | Class | yes | to `bookings.class` |   |
 | `person` | `relation` | Person |   | to `person` |   |
 | `state` | `select` | State |   | one of `booked`, `pending`, `waiting`, `left`, `cancelled`, `late_cancelled`, `excused`, `attended`, `no_show`, `cancelled_by_us`, `moved`, `expired` |   |
+| `online` | `boolean` | Joins online |   |   | They join by the class's online link, and take no place in the room. |
 | `holder` | `text` | Paid from |   |   | The membership or pass the booking spent a use of (its id). Left empty, the host chooses the one whose use would lapse first. |
 | `classType` | `relation` | Class type |   | to `bookings.classtype`; read-only | The class's type, copied by the host: what a membership's limits read. |
 | `weekday` | `number` | Weekday |   | read-only | The class's local weekday (1 Monday to 7 Sunday), set by the host. |
@@ -1321,7 +1461,8 @@ One person's place in one class.
         "from": "booked",
         "to": "attended",
         "by": [
-          "staff"
+          "staff",
+          "host"
         ],
         "window": {
           "from": {
@@ -1441,7 +1582,12 @@ One person's place in one class.
       "class.classType"
     ],
     "cancel": "cancelled_by_us",
-    "anyway": "anywayRules"
+    "anyway": "anywayRules",
+    "came": {
+      "state": "attended",
+      "ends": "class.endsAt",
+      "at": "markedAt"
+    }
   },
   "claims": {
     "on": "class",
@@ -1453,6 +1599,18 @@ One person's place in one class.
       "attended",
       "no_show"
     ],
+    "unless": {
+      "field": "online",
+      "allowed": {
+        "first": [
+          "class.online",
+          "class.classType.online"
+        ],
+        "in": [
+          "also"
+        ]
+      }
+    },
     "waitlist": {
       "state": "waiting",
       "promote": "booked",
@@ -1483,6 +1641,35 @@ One person's place in one class.
       ]
     }
   ],
+  "gives": {
+    "onlineLink": {
+      "value": [
+        "class.onlineLink",
+        "class.classType.onlineLink"
+      ],
+      "live": [
+        "booked",
+        "attended"
+      ],
+      "when": {
+        "first": [
+          "class.online",
+          "class.classType.online"
+        ],
+        "in": [
+          "also",
+          "only"
+        ]
+      },
+      "opens": {
+        "at": "class.startsAt",
+        "minutesBefore": {
+          "setting": "onlineOpensMinutes"
+        }
+      },
+      "closes": "class.endsAt"
+    }
+  },
   "limits": {
     "person": "person",
     "states": [
@@ -1581,16 +1768,19 @@ One person's place in one class.
       "passedOverReason",
       "paidOtherwise",
       "dropInPrice",
-      "dropInOrder"
+      "dropInOrder",
+      "online"
     ],
     "write": [
       "class",
       "state",
-      "holder"
+      "holder",
+      "online"
     ],
     "createOnly": [
       "class",
-      "holder"
+      "holder",
+      "online"
     ],
     "guardians": {
       "write": true,
@@ -2098,7 +2288,12 @@ One booked one-to-one session: a client, a staff member, a service, a start and 
       "service"
     ],
     "cancel": "cancelled_by_us",
-    "anyway": "anywayRules"
+    "anyway": "anywayRules",
+    "came": {
+      "state": "attended",
+      "ends": "endsAt",
+      "at": "markedAt"
+    }
   },
   "agesOf": {
     "person": "person",

@@ -2601,6 +2601,26 @@ a colour and an icon its classes show in. A class type is in one stream at most,
 set classes up inside their stream on the timetable's Classes view, and members see the stream's
 name with a class. A stream deleted leaves its classes on, in no stream (stage 102, ADR 1350).
 
+**Label** (Bookings)
+The business's own word on a class (Beginner, Low impact, Women only, Silent): `bookings.label`, on a
+class type, on one date of it, or both. Members filter the timetable by labels. A label stops nobody
+booking, and none ship with the pack (stage 154, ADR 2145).
+_Avoid_: tag, category (a stream groups classes)
+
+**Stand-in** (Bookings)
+Whoever takes one class in place of its usual staff member, shown to members as "Sam for Mia". The
+usual one is copied from the weekly class; a one-off has none (stage 154, ADR 2144).
+_Avoid_: substitute, cover, relief (words a business may use of its own)
+
+**Joined online** (Bookings)
+A booking for the class's video call, which holds no place in the room. Its person is given the
+**online link** from some minutes before the class (15 to begin with) until it ends, and nobody else
+is ever given it (stage 154, ADRs 2141 and 2142).
+
+**Members' reason** (Bookings)
+What members read about a cancelled class or a closed day, apart from the reason staff keep for
+themselves (stage 154, ADR 2143).
+
 **Class type** (Bookings)
 A kind of class (Strength, Yoga, Kids): Bookings' own `bookings.classtype` (Programs' until stage
 78, ADR 0980), with its **booking rules** (when booking opens and closes, when a cancel is late,
@@ -2750,6 +2770,18 @@ A person who can't book, or can't come in, or neither, until a day or until staf
 wins. Money owed is the same thing worked out by the host, with no row. A held person can still open
 their account, pay and read messages. Staff may **book anyway**, with a reason kept on the booking.
 _Avoid_: blocked, banned, stopped, suspended, frozen (a membership is paused, which is about money)
+
+**Visit** (stage 169, ADR 2290)
+One record of a Person coming in (`core_visit`): where, when, how (the tablet, the door code shown,
+staff, a door, a class) and the booking they came for, if any. Two signs of the same Person within
+three hours are one visit. Whatever counts how often someone comes counts visits.
+_Avoid_: check-in (one way to make a visit, and Ticketing's word), attendance (a class's)
+
+**Door code** (stage 169, ADR 2292)
+The one code people press on a business's own keypad, one for each location. Kept encrypted, and shown
+only to someone who may come in now, and to an admin who asks. Never in a message, a log or an AI's
+answer. The button that shows it is **Get in**.
+_Avoid_: PIN (a Person's own), access code, tonight's code
 
 **Booking limit** (stage 146)
 What one person can book, when it is not everything their membership covers: only some things, only
@@ -4071,6 +4103,23 @@ by the crew or the office first), the site's address, the dates of its done visi
 of its approved variations, never prices or lines. It sets the job's `signedOffAt`; the office
 moves the stage. A job is signed off once.
 _Avoid_: completion, handover (the page's), acceptance (alone: the job's quote)
+
+**Level** (the Levels pack; stage 147, ADR 2070)
+One of the levels in order of a **set** (`levels.level`): a belt, a swim level, Beginner. It says what
+it takes to reach it (skills, classes and time at the level before) and who moves people up. A
+person's level is the highest one they hold (`levels.standing`). Not an exercise's level in
+Programs, which says how hard an exercise is.
+_Avoid_: rank, tier, step, grade
+
+**Skill** (the Levels pack; stage 147, ADR 2070)
+Something a person can do (`levels.skill`), ticked by staff: one of those a level takes, or the one
+skill of its set (an induction, a licence). It may run out after a number of months, and then stops
+counting on that day.
+_Avoid_: competency, requirement, certificate
+
+**Ready** (the Levels pack; stage 147)
+Said of a person who has done everything their next level takes. Someone is never ready for a level
+that asks for nothing: staff give it.
 
 **Item** (the Equipment pack; stage 59, ADR 0862)
 One thing a business owns and looks after (`equipment.item`): a treadmill, a rack, the sauna, a

@@ -15,7 +15,7 @@ import {
 } from "@composable-os/core";
 import { env } from "@composable-os/db/testing/env";
 import { manifestSchema } from "@composable-os/sdk";
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it, onTestFinished, vi } from "vitest";
 import { handleApi, handleCustomerAuth } from "../src/server/http/api.ts";
 import { boundTestEnv, sentCodes, WEB_ORIGIN } from "./bound-env.ts";
 import { rawSql } from "./database.ts";
@@ -228,6 +228,12 @@ describe("codes to new addresses are limited for the whole host", () => {
   };
 
   it("over it, a new address gets nothing and the same answer; an invited one still gets its code", async () => {
+    // Admins are told once a clock hour, so the clock stands still: a run across the top of an hour
+    // would tell them twice.
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date() });
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
     await asAdmin("customer.settings.update", { startingSubscription: true });
     const first = address("first");
     const second = address("second");

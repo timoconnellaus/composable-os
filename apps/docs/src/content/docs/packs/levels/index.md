@@ -1,0 +1,97 @@
+---
+title: "Levels and skills"
+description: "Levels in order (belts, swim levels, beginner to advanced) or one skill such as an induction or a licence. Staff tick skills and move people up, and each person, or a child's parent, sees where they are and what is left."
+sidebar:
+  label: "Overview"
+  order: 0
+editUrl: false
+---
+
+Levels in order (belts, swim levels, beginner to advanced) or one skill such as an induction or a licence. Staff tick skills and move people up, and each person, or a child's parent, sees where they are and what is left.
+
+
+## What it is for
+
+A business that teaches, or that lets people do something only once they are able to, keeps one list
+of levels and skills. A martial arts gym sets up its belts, a swim school its levels, a climbing
+gym a lead pass, a trades business the licence each worker holds. Staff tick skills as people show
+them and move people up. Each person sees where they are and what is left.
+
+It requires no other pack. Beside Bookings it also counts the classes a person attended.
+
+## Concepts
+
+- **Set** (`levels.set`): one entry of the list. It is levels in order, or one skill on its own. It
+  holds the name, whether its levels are drawn as belts or coloured marks, whether parents see it
+  and, beside Bookings, the class types it is for.
+- **Level** (`levels.level`): one level of a set, with its name, colour and place in the order. What
+  it takes is any of: skills to tick, classes attended at the level before, and time spent at the
+  level before, in weeks or months. It says who moves people up to it: staff at any time, staff at
+  a grading, or nobody, because it happens by itself.
+- **Skill** (`levels.skill`): something a person can do, in a level or as the one skill of its set.
+  It may have a video, may run out after a number of months and, beside Bookings, may be done by
+  itself after a number of classes.
+- **Standing** (`levels.standing`): that a person reached a level, since when and by whom. A
+  person's level is the highest one they hold.
+- **Done** (`levels.done`): that a person has a skill, when, by whom, and the day it runs out.
+- **Ready**: everything the next level takes is done. Someone is never ready for a level that asks
+  for nothing: staff give it.
+
+## How the pieces fit
+
+- **History is kept.** A standing or a tick is made or undone, and is never rewritten. An undone
+  record stays, and so does one replaced after it ran out.
+- **Classes are counted each time they are asked for**, from Bookings' attended marks. A class
+  counts on its own local day, when that is later than the day the person reached their level. A
+  mark taken back stops counting at once.
+- **A skill that runs out** counts up to the day before that date, by the business's calendar.
+- **Who reads what.** Staff with `levels:coach` read everyone. A person reads their own. A parent
+  reads their child's where the set says parents see it, through the family link's
+  [`guardians.when`](/reference/behaviours/). Nobody else's is ever sent.
+- **Who changes what.** `levels:coach` ticks and moves. `levels:setup` sets levels up, and an AI's
+  call to do so waits for a person.
+- **Without Bookings** the part that counts classes is off: its fields, its screen on a class and
+  its automation are not there, and levels are reached by skills and time.
+- **Other packs ask `holds`**: does this person have this level or higher, and no higher than
+  another, or this skill, today?
+
+## Main flows
+
+1. **Set levels up.** In Settings, Levels and skills, start from Belts, Swim levels, Beginner to
+   advanced or One skill. Each opens filled in. Name it, open each level, add its skills and say
+   what else it takes. `save` keeps the whole set at once.
+2. **Tick a skill.** On a class, open Levels beside its list. People are grouped by level, each
+   with what they have towards the next and "Ready" when it is all done. Open one and press a skill
+   to tick it. Undo takes it back.
+3. **Move someone up.** Press Move up. Staff may move someone who is not ready: the screen says
+   what is not done. They may also mark a skill as learned elsewhere.
+4. **Give a first level.** On Levels, press Add a person, find them by name and start them.
+5. **See your own.** In My account, on the website and in the app, a person sees each level they are
+   at, since when, and what is left. A parent sees each child by name.
+
+## What is built
+
+The five objects, the staff screens (set-up, a class's levels, everyone at a level, one person), My
+account's section on the web and in the app with a part for an app's Training tab, the tools `sets`,
+`save`, `remove`, `putBack`, `classLevels`, `people`, `person`, `find`, `tickSkill`, `untick`,
+`move`, `undoMove`, `holds` and `mine`, and the automations that move people by themselves after a
+class and each morning.
+
+Stopping a booking by level, grading days, certificates and telling a parent are later stages.
+
+
+## Reference
+
+Generated from the code:
+
+- [Data model](/packs/levels/data-model/)
+- [Operations and tools](/packs/levels/tools/)
+- [Permissions and roles](/packs/levels/permissions/)
+- [Screens](/packs/levels/screens/)
+- [Messages](/packs/levels/messages/)
+- [Settings](/packs/levels/settings/)
+- [Decisions](/packs/levels/decisions/)
+
+The specification is stage 147's, [147-levels-and-skills.md](https://github.com/timoconnellaus/composable-os/blob/main/docs/stages/147-levels-and-skills.md).
+
+This page is [levels/docs/overview.md](https://github.com/timoconnellaus/composable-os/blob/main/packs/levels/docs/overview.md), written by hand beside the code.

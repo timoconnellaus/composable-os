@@ -5,8 +5,8 @@
 // when a cancel or a move is free (the states' windows).
 import { AGES, ageFields, anywayFields, type FieldSpec, type ObjectSpec } from "@composable-os/sdk";
 
-/** What a booked room's bookings hold it in: booked, and still there once its time has passed. */
-const LIVE = ["booked"];
+/** What a booked room's bookings hold it in: booked, and once they have come. */
+const LIVE = ["booked", "attended"];
 
 const count = (label: string, description: string, min = 1, max = 1_000) =>
   ({ type: "number", label, description, min, max, step: 1, personApproves: true }) as const;
@@ -266,6 +266,7 @@ export const roomObjects = {
         track: "timeline",
         options: [
           { value: "booked", label: "Booked" },
+          { value: "attended", label: "Came" },
           { value: "cancelled", label: "Cancelled" },
           { value: "cancelled_by_us", label: "Cancelled by the {term:business}" },
           { value: "moved", label: "Moved" },
@@ -362,6 +363,15 @@ export const roomObjects = {
           },
         },
         { from: "booked", to: "cancelled_by_us", by: ["staff", "host"], final: true },
+        // They came: the host as they check in, or staff, from when the door opens for it.
+        {
+          from: "booked",
+          to: "attended",
+          by: ["staff", "host"],
+          window: { from: { at: "startsAt", minutesBefore: 15 } },
+          bindsStaff: true,
+        },
+        { from: "attended", to: "booked", by: ["staff"] },
       ],
     },
     // It holds the room as a class, a one to one and a hire do (ADR 0765): whole, or so many of its
@@ -424,6 +434,9 @@ export const roomObjects = {
       what: ["room"],
       cancel: "cancelled_by_us",
       anyway: "anywayRules",
+      // It opens the door for the person it is for, once anything to pay is paid, and checking in
+      // ticks it: a visit (stage 169, ADRs 2290 and 2291).
+      came: { state: "attended", ends: "endsAt", paid: { amount: "amount", at: "paidAt" } },
     },
     customer: {
       field: "person",
@@ -449,9 +462,9 @@ export const roomObjects = {
       starts: "startsAt",
       ends: "endsAt",
       title: "room.name",
-      live: ["booked"],
+      live: LIVE,
       zone: "timezone",
-      says: { cancelled: "cancelled", cancelled_by_us: "called_off" },
+      says: { attended: "came", cancelled: "cancelled", cancelled_by_us: "called_off" },
     },
     timelineLinks: ["person"],
     indexes: [
