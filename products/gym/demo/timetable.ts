@@ -233,7 +233,6 @@ export function timetableSteps(o: DemoOptions): DemoStep[] {
           name: t.name,
           order: i + 1,
           colour: t.colour,
-          opensDays: 14,
           closesMinutes: 30,
           agesFrom: "ages" in t ? t.ages.from : undefined,
           agesTo: "ages" in t ? (t.ages.to ?? undefined) : undefined,

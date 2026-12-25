@@ -18,6 +18,7 @@ import type { FieldTypeName } from "./field-types.ts";
 import type { IntakeSpec } from "./intake.ts";
 import type { JourneySignalSpec } from "./journey-signals.ts";
 import type { KeepsHoursSpec } from "./keeps-hours.ts";
+import type { LimitsSpec } from "./limits.ts";
 import type { AgreeSpec, LocatedSpec } from "./located.ts";
 import type { FieldFormat } from "./manifest.ts";
 import type { MeasureSpec } from "./measures.ts";
@@ -463,6 +464,11 @@ export interface ObjectSpec {
    * per Person per class. Refused by the database for every actor.
    */
   unique?: readonly UniqueSpec[];
+  /**
+   * Limits on how many of these one Person holds at once, in a day, at the same time and in a row
+   * (see LimitsSpec, ADR 2131). Bind customers, in the database; staff and the host are not bound.
+   */
+  limits?: LimitsSpec;
   /**
    * A weekly schedule that generates dated records of another object (see RecurringScheduleSpec,
    * ADR 0500): a timetable's series and its classes.
@@ -2035,6 +2041,12 @@ export interface ScreenSpec {
    */
   onToday?: TodayPartSuggestion;
   /**
+   * The screen is the pack's own settings page (ADR 2132): the pack's part of Settings shows it to
+   * whoever may change the pack's settings, in place of the list of every setting the host draws.
+   * It covers all of them. One of a pack's screens at most.
+   */
+  onSettings?: boolean;
+  /**
    * The tools that decide who may open the screen: this pack's own, every one of which the viewer
    * must be able to call. Name those that decide (the screen's main read and the write its main
    * action makes), not every tool it calls: the host refuses the rest, and the block shows its own
@@ -2081,6 +2093,11 @@ export interface ScreenSpec {
      * the record for.
      */
     order?: number;
+    /**
+     * Fields of the object (one of this pack's) the screen shows and changes itself (ADR 2132):
+     * the page's Details leaves them out for whoever is given the screen, so each is in one place.
+     */
+    covers?: readonly string[];
   };
   /**
    * The screen is the page of this object's records (ADR 1260): a link to one of them, from

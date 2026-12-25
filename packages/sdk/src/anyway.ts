@@ -18,6 +18,12 @@ export const ANYWAY_RULES = [
   { value: "person_on_hold", label: "On hold" },
   { value: "person_limited", label: "Outside what they can book" },
   { value: "who_can", label: "Not who it is for" },
+  { value: "not_open", label: "Booking had not opened" },
+  { value: "closed", label: "Booking had closed" },
+  { value: "overlap", label: "Another class at the same time" },
+  { value: "in_row", label: "Two classes in a row" },
+  { value: "most_in_day", label: "The most in a day" },
+  { value: "most_at_once", label: "The most at once" },
 ] as const;
 
 const RULE_CODES = ANYWAY_RULES.map((rule) => rule.value);
@@ -35,8 +41,10 @@ export const anywaySchema = z
   .strict()
   .describe(
     "Go ahead although a rule says no (their age, no date of birth, on hold, outside what they can " +
-      "book, or not who it is for: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the " +
-      "refusal; kept with the reason.",
+      "book, not who it is for, before booking opens or after it closes, or past a limit on how " +
+      "much one person books: " +
+      "on hold and outside what they can book need a reason). Only a person on the staff, after " +
+      "being shown the rule; kept with the reason.",
   );
 export type Anyway = z.infer<typeof anywaySchema>;
 

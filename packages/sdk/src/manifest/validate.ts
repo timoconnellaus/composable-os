@@ -31,6 +31,7 @@ import { checkObjectIntake } from "../intake.ts";
 import { journeySignalIssues } from "../journey-signals.ts";
 import { checkObjectKeepsHours } from "../keeps-hours.ts";
 import { checkLayouts } from "../layouts.ts";
+import { checkObjectLimits } from "../limits.ts";
 import { checkObjectLocated } from "../located.ts";
 import { measureIssues } from "../measures.ts";
 import { messageBlankIssues } from "../message-blanks.ts";
@@ -622,6 +623,7 @@ function validateWhole(
     checkObjectStates(m, name, object, contract);
     checkObjectClaims(m, name, object, contract);
     checkObjectUnique(m, name, object, contract);
+    checkObjectLimits(m, name, object, contract);
     checkObjectRecurring(m, name, object, contract);
     checkObjectStaffed(m, name, object, contract);
     checkObjectWorkedOn(m, name, object, contract);

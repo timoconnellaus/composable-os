@@ -25,6 +25,7 @@
     ],
     "features": {},
     "setup": {
+      "bookings:settings:overlap": { "kind": "settings", "hash": "pds61q3801t3vrqr" },
       "core:member-app": {
         "kind": "settings",
         "hash": "mpqrksda2bmkh4t9"

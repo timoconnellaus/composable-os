@@ -72,6 +72,8 @@ export interface TimetableViewProps {
   summary2: string;
   closePress?: Partial<ComponentProps<typeof Button>>;
   bookPress?: Partial<ComponentProps<typeof Button>>;
+  /** False when booking is not open for them yet: the class is shown with no Book. */
+  canBook?: boolean;
   className: string;
   joinWaitlistPress?: Partial<ComponentProps<typeof Button>>;
   dialogOnOpenChange?: ComponentProps<typeof Dialog>["onOpenChange"];
@@ -86,6 +88,7 @@ export function TimetableView({
   summary2,
   closePress,
   bookPress,
+  canBook = true,
   className,
   joinWaitlistPress,
   dialogOnOpenChange,
@@ -201,9 +204,11 @@ export function TimetableView({
                         <Button className="h-9" variant="outline" size="default" {...closePress}>
                           {t("gym.timetable.close")}
                         </Button>
-                        <Button className="h-9" variant="default" size="default" {...bookPress}>
-                          {t("gym.app.class.book")}
-                        </Button>
+                        {canBook && (
+                          <Button className="h-9" variant="default" size="default" {...bookPress}>
+                            {t("gym.app.class.book")}
+                          </Button>
+                        )}
                       </>
                     }
                   </DialogFooter>

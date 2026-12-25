@@ -93,6 +93,7 @@ function host(records: Record<string, Row[]> = RECORDS) {
         return { items, nextCursor: null };
       },
       "capacity.get": () => ({ status: "available", available: 14, places: 14 }),
+      "capacity.entry": () => ({ entries: [] }),
       "openingHours.day.get": hoursOf,
     },
   });
@@ -695,6 +696,18 @@ describe("streams (test host)", () => {
       endsAt: "2030-01-08T23:30:00.000Z",
     };
     const ONCE = { ...WEEKLY, id: "cls_o", series: null };
+    /** Priya is in Spin when the class is on at its new time. */
+    const PRIYA = {
+      on: "cls_o",
+      person: { id: "per_priya", name: "Priya Nair" },
+      other: { id: "bk_9", title: "Spin", startsAt: "2030-01-08T23:00:00.000Z", endsAt: null },
+    };
+    const TWICE = {
+      personId: "per_priya",
+      name: "Priya Nair",
+      className: "Spin",
+      startsAt: "2030-01-08T23:00:00.000Z",
+    };
     function moving(bookings: Row[] = []) {
       return createTestHost(bookings_, {
         records: {
@@ -703,6 +716,7 @@ describe("streams (test host)", () => {
           "bookings.booking": bookings,
         },
         operations: {
+          "capacity.clashes": () => ({ clashes: [PRIYA] }),
           "recurring.change": (input) => {
             if (input.preview) {
               throw new ExtensionToolError("conflict", "A preview: nothing was changed.", {
@@ -769,9 +783,19 @@ describe("streams (test host)", () => {
         classes: 1,
         moved: { classes: 1, bookings: 2 },
         cancelled: { classes: 0, bookings: 0 },
+        // Who it puts in two classes at once, before it is moved and after: both stay booked.
+        clashes: [TWICE],
       });
       expect(called(h, "record.update")).toEqual([]);
-      await h.runTool("classMove", { ...input, confirm: 1 }, { caller: STAFF });
+      expect(await h.runTool("classMove", { ...input, confirm: 1 }, { caller: STAFF })).toEqual(
+        expect.objectContaining({ result: "changed", clashes: [TWICE] }),
+      );
+      expect(h.calls.filter((c) => c.operation === "capacity.clashes")[0]?.input).toEqual({
+        object: "bookings.class",
+        ids: ["cls_o"],
+        startsAt: "2030-01-08T23:00:00.000Z",
+        endsAt: "2030-01-09T00:00:00.000Z",
+      });
       expect(called(h, "record.update")).toHaveLength(1);
     });
 

@@ -12,8 +12,18 @@ import { cn } from "../ui-utils/utils.ts";
 import { TriangleAlertIcon } from "lucide-react";
 import { useId, useState } from "react";
 
-/** A rule the host refused with that staff may pass (`ANYWAY_RULES` in the SDK). */
-export type AnywayRule = "ages" | "birth_date_needed" | "person_on_hold" | "person_limited";
+/** A rule staff may let someone past (`ANYWAY_RULES` in the SDK). */
+export type AnywayRule =
+  | "ages"
+  | "birth_date_needed"
+  | "person_on_hold"
+  | "person_limited"
+  | "not_open"
+  | "closed"
+  | "overlap"
+  | "in_row"
+  | "most_in_day"
+  | "most_at_once";
 
 /** What a call carries to go past the rules staff were shown (`anywaySchema` in the SDK). */
 export interface AnywayCall {
@@ -21,21 +31,24 @@ export interface AnywayCall {
   reason?: string;
 }
 
-/** The next call: the rules shown before (`tried`, the call just refused) and the one shown now. */
+/** The next call: the rules shown before (`tried`, the call just refused) and those shown now. */
 export function passAlso(
   tried: AnywayCall | undefined,
-  rule: AnywayRule,
+  shown: AnywayRule | readonly AnywayRule[],
   reason: string,
 ): AnywayCall {
   return {
-    rules: [...new Set([...(tried?.rules ?? []), rule])],
+    rules: [...new Set([...(tried?.rules ?? []), ...[shown].flat()])],
     ...(reason ? { reason } : {}),
   };
 }
 
 /** Whether going past needs a reason: on hold, or outside what they can book (ADR 2060). */
-export function anywayNeedsReason(tried: AnywayCall | undefined, rule: AnywayRule): boolean {
-  return [...(tried?.rules ?? []), rule].some(
+export function anywayNeedsReason(
+  tried: AnywayCall | undefined,
+  shown: AnywayRule | readonly AnywayRule[],
+): boolean {
+  return [...(tried?.rules ?? []), ...[shown].flat()].some(
     (one) => one === "person_on_hold" || one === "person_limited",
   );
 }
