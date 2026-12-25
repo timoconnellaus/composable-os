@@ -24,6 +24,8 @@ export interface PriceForm extends Every, Length {
   /** The key of the price it moves to after its length; null: it keeps going at this one. */
   next: string | null;
   shown: boolean;
+  /** What is typed for each location that has its own amount, by the location (stage 168). */
+  at: Record<string, string>;
 }
 
 export interface PlanForm {
@@ -52,6 +54,9 @@ export interface PlanForm {
   agesFrom: string;
   agesTo: string;
   agesIn: StaffPlan["agesIn"];
+  worksAt: StaffPlan["worksAt"];
+  /** With `chosen`: the locations. */
+  locations: string[];
   prices: PriceForm[];
 }
 
@@ -99,6 +104,7 @@ export function newPrice(before: readonly PriceForm[]): PriceForm {
     ...(first ? { lengthUnit: "months", length: 12 } : { lengthUnit: "none", length: null }),
     next: null,
     shown: first ? before.some((p) => p.shown) : true,
+    at: {},
   };
 }
 
@@ -124,6 +130,8 @@ export const blankPlan = (): PlanForm => ({
   agesFrom: "",
   agesTo: "",
   agesIn: "years",
+  worksAt: "every",
+  locations: [],
   prices: [newPrice([])],
 });
 
@@ -150,6 +158,8 @@ export const formOf = (plan: StaffPlan): PlanForm => ({
   agesFrom: plan.agesFrom === null ? "" : String(plan.agesFrom),
   agesTo: plan.agesTo === null ? "" : String(plan.agesTo),
   agesIn: plan.agesIn,
+  worksAt: plan.worksAt,
+  locations: plan.locations,
   prices: plan.prices.map((p) => ({
     key: p.id,
     id: p.id,
@@ -160,6 +170,7 @@ export const formOf = (plan: StaffPlan): PlanForm => ({
     length: p.length,
     next: p.nextId,
     shown: p.shown,
+    at: Object.fromEntries(p.at.map((a) => [a.location, String(a.amount)])),
   })),
 });
 
@@ -243,6 +254,8 @@ export interface PlanProblems {
   title?: string;
   uses?: string;
   trialDays?: string;
+  /** Chosen locations, and none chosen. */
+  locations?: string;
   /** By a price's key. */
   prices: Record<string, string>;
   /** No price at all. */
@@ -261,6 +274,9 @@ export function problemsOf(form: PlanForm, onSale: boolean): PlanProblems | null
   if (form.trialDays !== "" && (trial === null || trial > 90)) {
     problems.trialDays = t("gym.memberships.plans.trialMissing");
   }
+  if (form.worksAt === "chosen" && !form.locations.length) {
+    problems.locations = t("gym.memberships.plans.locationsMissing");
+  }
   for (const p of form.prices) {
     const amount = amountOf(p.amount);
     if (amount === null && (onSale || p.amount.trim() !== "")) {
@@ -269,6 +285,8 @@ export function problemsOf(form: PlanForm, onSale: boolean): PlanProblems | null
       problems.prices[p.key] = t("gym.memberships.plans.onceAmount");
     } else if (p.lengthUnit !== "none" && !(p.length && p.length >= 1 && p.length <= 520)) {
       problems.prices[p.key] = t("gym.memberships.plans.lengthMissing");
+    } else if (Object.values(p.at).some((typed) => amountOf(typed) === null)) {
+      problems.prices[p.key] = t("gym.memberships.plans.priceAtMissing");
     }
   }
   if (onSale && form.prices.length === 0) {
@@ -277,6 +295,7 @@ export function problemsOf(form: PlanForm, onSale: boolean): PlanProblems | null
   return problems.title ||
     problems.uses ||
     problems.trialDays ||
+    problems.locations ||
     problems.noPrice ||
     Object.keys(problems.prices).length
     ? problems
@@ -313,6 +332,8 @@ export function inputOf(form: PlanForm, status: PlanForm["status"]): PlanInput {
     agesFrom: wholeOf(form.agesFrom),
     agesTo: wholeOf(form.agesTo),
     agesIn: form.agesIn,
+    worksAt: form.worksAt,
+    ...(form.worksAt === "chosen" ? { locations: form.locations } : {}),
     prices: prices.map((p) => ({
       ...(p.id ? { id: p.id } : {}),
       amount: amountOf(p.amount) ?? 0,
@@ -322,6 +343,10 @@ export function inputOf(form: PlanForm, status: PlanForm["status"]): PlanInput {
       length: p.lengthUnit === "none" ? null : p.length,
       next: p.next ? (placeOf.get(p.next) ?? null) : null,
       shown: p.shown,
+      at: Object.entries(p.at).map(([location, typed]) => ({
+        location,
+        amount: amountOf(typed) ?? 0,
+      })),
     })),
   };
 }

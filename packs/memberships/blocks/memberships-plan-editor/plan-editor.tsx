@@ -188,6 +188,7 @@ export function PlanEditor({
   memberships,
   plan,
   currency,
+  locations = [],
   backHref,
   recordHref,
   onBack,
@@ -197,6 +198,8 @@ export function PlanEditor({
   /** The plan open; left out, a new one. */
   plan?: StaffPlan | undefined;
   currency: string | null;
+  /** The business's locations; empty while it has one, and then nothing here names them. */
+  locations?: { id: string; name: string }[];
   backHref?: string | undefined;
   /** The plan's own record: its days, times and pauses. */
   recordHref?: string | undefined;
@@ -411,6 +414,29 @@ export function PlanEditor({
                 />
               </>
             ) : null}
+            {locations.length > 1 ? (
+              <>
+                <Sentence
+                  before={t("gym.memberships.plans.worksAt")}
+                  choices={[
+                    { value: "every", label: t("gym.memberships.plans.worksAtEvery") },
+                    { value: "home", label: t("gym.memberships.plans.worksAtHome") },
+                    { value: "chosen", label: t("gym.memberships.plans.worksAtChosen") },
+                  ]}
+                  value={form.worksAt}
+                  onPick={(value) => set({ worksAt: value as PlanForm["worksAt"] })}
+                />
+                {form.worksAt === "chosen" ? (
+                  <Chips
+                    label={t("gym.memberships.plans.locations")}
+                    choices={locations.map((l) => ({ value: l.id, label: l.name }))}
+                    value={form.locations}
+                    onChange={(value) => set({ locations: value })}
+                  />
+                ) : null}
+                {problems?.locations ? <FieldError>{problems.locations}</FieldError> : null}
+              </>
+            ) : null}
           </Section>
 
           <Section title={t("gym.memberships.plans.price")}>
@@ -422,6 +448,7 @@ export function PlanEditor({
                   price={price}
                   at={at}
                   currency={currency}
+                  locations={locations}
                   problem={problems?.prices[price.key]}
                   onChange={(change) => {
                     setForm((f) => withPrice(f, price.key, change));

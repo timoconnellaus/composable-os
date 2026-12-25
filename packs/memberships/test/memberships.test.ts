@@ -262,6 +262,9 @@ describe("the manifest", () => {
       "allowance.list",
       "person.agesFit",
       "location.values.at",
+      "location.shown",
+      "location.values.list",
+      "location.values.set",
       "order.start",
       "me.family",
     ]);

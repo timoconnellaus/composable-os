@@ -12,6 +12,7 @@
   ],
   "dependsOn": [
     "ui-button",
+    "ui-different-at",
     "ui-empty-state",
     "ui-field",
     "ui-input",

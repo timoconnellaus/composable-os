@@ -262,6 +262,10 @@ export default defineExtension({
       "person.agesFit",
       // What a price or an age is at a location (stage 168).
       "location.values.at",
+      // Where a plan works and what it costs there, for the plan editor (staff).
+      "location.shown",
+      "location.values.list",
+      "location.values.set",
       "order.start",
       // The member's own id and the children staff linked to them (ADR 0540).
       "me.family",

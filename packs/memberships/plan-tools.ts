@@ -320,13 +320,40 @@ const planFields = {
   locations: z.array(id).max(100).optional().describe("With `chosen`: the locations it works at"),
 };
 
+/** A price's own amount at one location, in place of the usual one (stage 168). */
+const amountAt = z.object({
+  location: id,
+  amount: z.number().min(0).max(1_000_000).describe("In the major unit"),
+});
+
 const staffPrice = priceTerms.extend({
   id: z.string(),
+  at: z.array(amountAt).describe("The locations where it is not the usual amount"),
   nextId: z.string().nullable().describe("The plan's price it moves to after its length"),
   shown: z.boolean().describe("Members see it; false: only staff"),
   saleFrom: z.string().nullable(),
   saleTo: z.string().nullable(),
 });
+
+interface AmountsAt {
+  items: {
+    of: { object?: string; id?: string };
+    field: string;
+    location: string;
+    value: unknown;
+  }[];
+}
+/** Each price's own amounts at locations, by the price. */
+async function amountsAt(ctx: ExtensionContext): Promise<Map<string, z.infer<typeof amountAt>[]>> {
+  const { items } = await ctx.ops.call<AmountsAt>("location.values.list", {});
+  const by = new Map<string, z.infer<typeof amountAt>[]>();
+  for (const v of items) {
+    const amount = num(v.value);
+    if (v.of.object !== PRICE || !v.of.id || v.field !== "amount" || amount === null) continue;
+    by.set(v.of.id, [...(by.get(v.of.id) ?? []), { location: v.location, amount }]);
+  }
+  return by;
+}
 
 export const staffPlans = defineTool({
   description:
@@ -364,11 +391,14 @@ export const staffPlans = defineTool({
         prices: z.array(staffPrice),
       }),
     ),
+    locations: z
+      .array(z.object({ id: z.string(), name: z.string() }))
+      .describe("Where a plan can work; empty while the business has one location"),
     currency,
   }),
   risk: "read",
   async handler(_input, ctx) {
-    const [page, prices, groups, settings] = await Promise.all([
+    const [page, prices, groups, settings, shown, own] = await Promise.all([
       ctx.ops.call<ListShape>("record.list", { object: PLAN, limit: PLANS_MAX }),
       pricesByPlan(ctx, "record.list"),
       ctx.ops.call<{ groups: { value: string | null; count: number }[] }>("record.groups", {
@@ -377,6 +407,8 @@ export const staffPlans = defineTool({
         filter: { field: "status", op: "in", value: LIVE },
       }),
       ctx.ops.call<{ currency: string | null }>("order.settings.get", {}),
+      ctx.ops.call<{ items: { id: string; name: string }[] }>("location.shown", {}),
+      amountsAt(ctx),
     ]);
     const members = new Map(groups.groups.map((g) => [g.value, g.count]));
     return {
@@ -410,6 +442,7 @@ export const staffPlans = defineTool({
           prices: (prices.get(plan.id) ?? []).map((p) => ({
             id: p.id,
             ...termsOf(p),
+            at: own.get(p.id) ?? [],
             nextId: text(p.values.next),
             shown: p.values.shown !== "hidden",
             saleFrom: text(p.values.saleFrom),
@@ -417,6 +450,7 @@ export const staffPlans = defineTool({
           })),
         };
       }),
+      locations: shown.items.length > 1 ? shown.items.map((l) => ({ id: l.id, name: l.name })) : [],
       currency: settings.currency,
     };
   },
@@ -458,6 +492,14 @@ export const savePlan = defineTool({
             .default(null)
             .describe("The place in this list (from 0) of the price it moves to; null: none"),
           shown: z.boolean().default(true),
+          at: z
+            .array(amountAt)
+            .max(100)
+            .optional()
+            .describe(
+              "The locations where it is another amount; left out, those stay as they are. " +
+                "People pay the price of their home location",
+            ),
         }),
       )
       .max(PRICES_MAX),
@@ -531,6 +573,7 @@ export const savePlan = defineTool({
         refuse("That price is not one of this plan's", { rule: "not_its_price", price: at });
       }
     });
+    const ownAt = prices.some((price) => price.at) ? await amountsAt(ctx) : new Map();
     // Off sale first, on sale last: nobody can join a plan whose prices are half saved.
     const values = {
       ...fields,
@@ -584,6 +627,19 @@ export const savePlan = defineTool({
           values: { ...row, plan: savedId },
         });
         priceIds[at] = made.id;
+      }
+      if (!price.at) continue;
+      const was: z.infer<typeof amountAt>[] = ownAt.get(price.id ?? "") ?? [];
+      const now = new Map(price.at.map((a) => [a.location, a.amount]));
+      for (const location of new Set([...was.map((a) => a.location), ...now.keys()])) {
+        const amount = now.get(location) ?? null;
+        if (amount === (was.find((a) => a.location === location)?.amount ?? null)) continue;
+        await ctx.ops.call("location.values.set", {
+          of: { object: PRICE, id: priceIds[at] },
+          field: "amount",
+          location,
+          value: amount,
+        });
       }
     }
     for (const gone of held.items) {

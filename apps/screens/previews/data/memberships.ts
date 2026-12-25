@@ -172,6 +172,8 @@ const staffPlan = (
   agesFrom: null,
   agesTo: null,
   agesIn: "years",
+  worksAt: "every",
+  locations: [],
   ...more,
 });
 const staffPrice = (
@@ -189,12 +191,14 @@ const staffPrice = (
   shown: true,
   saleFrom: null,
   saleTo: null,
+  at: [],
   ...more,
 });
 
 /** Every plan as staff see it: one with two prices, a short price that moves, a draft, a hidden one. */
 export const staffPlans: Out<"x.memberships.staffPlans"> = {
   currency: "AUD",
+  locations: [],
   plans: [
     staffPlan("plan_full", "Full Gym", {
       members: 184,

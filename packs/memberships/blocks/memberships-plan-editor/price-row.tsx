@@ -3,6 +3,7 @@
 // to another of the plan's prices.
 import { formatMajor, priceWords } from "@composable-os/client";
 import {
+  amountOf,
   EVERY_CHOICES,
   everyLabel,
   everyOf,
@@ -21,6 +22,7 @@ import { t } from "@composable-os/pack-memberships/messages";
 import { XIcon } from "lucide-react";
 import { useState } from "react";
 import { Button } from "../ui-button/button.tsx";
+import { DifferentAt } from "../ui-different-at/different-at.tsx";
 import { FieldError } from "../ui-field/field.tsx";
 import { Input } from "../ui-input/input.tsx";
 import {
@@ -43,6 +45,7 @@ export function PriceRow({
   price,
   at,
   currency,
+  locations,
   problem,
   onChange,
   onRemove,
@@ -52,6 +55,8 @@ export function PriceRow({
   /** Its place in the plan, from 0. */
   at: number;
   currency: string | null;
+  /** Where it can be another amount; empty while there is one location. */
+  locations: { id: string; name: string }[];
   problem?: string | undefined;
   onChange: (change: Partial<PriceForm>) => void;
   onRemove?: (() => void) | undefined;
@@ -76,24 +81,13 @@ export function PriceRow({
       data-cos="part:memberships.plan.price"
     >
       <div className="flex flex-wrap items-center gap-2">
-        <div className="relative w-28">
-          <span
-            className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-sm text-muted-foreground"
-            aria-hidden
-          >
-            {signOf(currency)}
-          </span>
-          <Input
-            className="pl-7 tabular-nums max-sm:h-11"
-            inputMode="decimal"
-            autoComplete="off"
-            aria-label={t("gym.memberships.plans.amount", { n })}
-            aria-invalid={problem ? true : undefined}
-            aria-describedby={problem ? errorId : undefined}
-            value={price.amount}
-            onChange={(e) => onChange({ amount: e.target.value })}
-          />
-        </div>
+        <Amount
+          currency={currency}
+          label={t("gym.memberships.plans.amount", { n })}
+          problemId={problem ? errorId : undefined}
+          value={price.amount}
+          onChange={(amount) => onChange({ amount })}
+        />
         <Select
           value={everyValue(price)}
           onValueChange={(value) => {
@@ -182,6 +176,23 @@ export function PriceRow({
         // Its line is kept while the price is empty, so typing one does not move the form.
         <span className="min-h-4 text-xs text-muted-foreground">{shownAs}</span>
       )}
+      <DifferentAt
+        locations={locations}
+        label={t("gym.memberships.plans.amount", { n })}
+        value={price.at}
+        start={price.amount}
+        onChange={(at) => onChange({ at })}
+      >
+        {({ value, set, label }) => (
+          <Amount
+            currency={currency}
+            label={label}
+            problemId={problem && amountOf(value) === null ? errorId : undefined}
+            value={value}
+            onChange={set}
+          />
+        )}
+      </DifferentAt>
       {(moves.length > 0 || next) && price.length ? (
         <SettingSentence
           control="pick"
@@ -216,6 +227,43 @@ export function PriceRow({
           <XIcon />
         </Button>
       ) : null}
+    </div>
+  );
+}
+
+/** An amount of money as it is typed, its sign in the box. */
+function Amount({
+  currency,
+  label,
+  problemId,
+  value,
+  onChange,
+}: {
+  currency: string | null;
+  label: string;
+  /** What is wrong with it, by the id of the words. */
+  problemId: string | undefined;
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <div className="relative w-28">
+      <span
+        className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-sm text-muted-foreground"
+        aria-hidden
+      >
+        {signOf(currency)}
+      </span>
+      <Input
+        className="pl-7 tabular-nums max-sm:h-11"
+        inputMode="decimal"
+        autoComplete="off"
+        aria-label={label}
+        aria-invalid={problemId ? true : undefined}
+        aria-describedby={problemId}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+      />
     </div>
   );
 }
