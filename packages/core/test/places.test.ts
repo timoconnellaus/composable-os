@@ -231,6 +231,7 @@ describe("places.mine with the fixture's menu and packs", () => {
     expect(bookings?.label).toBe("Bookings");
     expect(bookings?.entries.map((e) => e.ref)).toEqual([
       "bookings",
+      "bookings/bringSetup",
       "bookings.classtype",
       "bookings.closure",
       "bookings.label",

@@ -93,6 +93,8 @@ const BOOKINGS = [...CLASSES, "bookings/classTypeRules", "bookings/settings"].so
 // What one to ones there are, their lengths and prices (stage 152): whoever may change records,
 // never a coach.
 const ONE_TO_ONE_SETUP = "bookings/oneToOneSetup";
+// House rules, gear and good to know (stage 179): the same people.
+const BRING_SETUP = "bookings/bringSetup";
 const TEAM = [
   "rostering/myCalendar",
   "rostering/myShifts",
@@ -116,6 +118,7 @@ const MEMBER_ELSE = [
   // Core's own: who's in now, and checking someone in (stage 169).
   "core/door",
   ONE_TO_ONE_SETUP,
+  BRING_SETUP,
   "courses/builder",
   "memberships/holdings",
   // The plan editor (stage 151): whoever may write a plan's record, as before it.
@@ -348,7 +351,7 @@ describe("screens.mine (ADR 0660)", () => {
     expect((await mine(admin)).filter((s) => s.startsWith("bookings/"))).toEqual([]);
     await install("bookings");
     expect((await mine(admin)).filter((s) => s.startsWith("bookings/"))).toEqual(
-      [...BOOKINGS, ONE_TO_ONE_SETUP].sort(),
+      [...BOOKINGS, ONE_TO_ONE_SETUP, BRING_SETUP].sort(),
     );
   });
 

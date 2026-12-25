@@ -137,6 +137,9 @@ describe("bookings pack (test host)", () => {
       // Stage 154: the business's own words for a class.
       "label",
       "room",
+      // Stage 179: what people need for a class, and the house rules.
+      "gear",
+      "houserule",
       "staffmember",
       "series",
       "class",
@@ -171,6 +174,9 @@ describe("bookings pack (test host)", () => {
       "agesFrom",
       "agesTo",
       "agesIn",
+      // What to bring (stage 179).
+      "gear",
+      "goodToKnow",
       // Pay only (stage 45 step 6, ADR 0627): set-up and pack-down minutes for the coach.
       "rosterBeforeMinutes",
       "rosterAfterMinutes",
@@ -294,7 +300,8 @@ describe("bookings pack (test host)", () => {
     });
     // A member writes the class, the state (a cancel) and the holder they choose; never what
     // pays for it or whether it spends.
-    expect(booking?.customer?.write).toEqual(["class", "state", "holder", "online"]);
+    // And what they say about the gear it needs (stage 179); the host prices it.
+    expect(booking?.customer?.write).toEqual(["class", "state", "holder", "online", "gear"]);
     // Which class and which holder are set when it is made, never after (ADR 0507).
     expect(booking?.customer?.createOnly).toEqual(["class", "holder", "online"]);
   });
@@ -332,6 +339,9 @@ describe("bookings pack (test host)", () => {
       "outside.classes",
       // A special day (stage 145).
       "openingHours.day.get",
+      // What to bring, and the numbers the business's own words state (stage 179).
+      "bring.options",
+      "wording.numbers",
     ]);
     const rules = m.objects.classtype?.fields ?? {};
     for (const name of [
@@ -391,6 +401,10 @@ describe("bookings pack (test host)", () => {
       ["myOneToOnes", ["customer"], "read"],
       ["cancelOneToOne", ["customer"], "write"],
       ["moveOneToOne", ["customer"], "write"],
+      // What to bring (stage 179): read before booking, by staff at the desk too, and changed after.
+      ["whatToBring", ["staff", "customer", "public"], "read"],
+      ["houseRules", ["customer", "public"], "read"],
+      ["changeGear", ["staff", "customer"], "write"],
       // A paired screen reads today's classes from the timetable file: times, names, coaches.
       ["screenClasses", ["device"], "read"],
     ]);
@@ -1154,6 +1168,9 @@ describe("bookings pack (test host)", () => {
         onHold: false,
         passedOver: null,
         online: false,
+        gear: [],
+        gearDue: 0,
+        gearPaid: null,
       },
     ]);
   });
@@ -1393,6 +1410,7 @@ describe("bookings pack (test host)", () => {
         healthNote: true,
         online: false,
         onHold: false,
+        gear: [],
       },
     ]);
     // A list the host gives no mark for (the assistant reading it): no mark, the list as before.

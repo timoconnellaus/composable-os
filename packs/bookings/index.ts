@@ -701,12 +701,11 @@ export default defineExtension({
       plural: "Gear",
       icon: "shirt",
       titleField: "name",
-      byHand: { label: "New gear", fields: ["name", "must", "borrow", "borrowPrice"] },
       description:
         "A thing people need for a class, a one to one or a room (grip socks, a towel): whether " +
         "they must have it, and whether they can borrow or buy it.",
-      navigation: "settings",
-      place: { key: "bookings" },
+      // Set up on the House rules and gear screen alone, as the rules below are.
+      navigation: "none",
       gear: GEAR,
       fields: {
         name: { type: "text", label: "Name", required: true },
@@ -721,12 +720,10 @@ export default defineExtension({
       plural: "House rules",
       icon: "list-checks",
       titleField: "rule",
-      byHand: { label: "New house rule", fields: ["rule", "more", "room", "classType"] },
       description:
         "One line people keep to (Re-rack your weights), everywhere, in one room or on one class " +
         "type. {Term:customers} read them in Account and on the class.",
-      navigation: "settings",
-      place: { key: "bookings" },
+      navigation: "none",
       fields: {
         rule: { type: "text", label: "Rule", required: true },
         more: {

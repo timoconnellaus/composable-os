@@ -483,6 +483,7 @@ describe("the product check (stage 81 step 2)", () => {
       "places.timetable.holds[4]: names pack deals, which the product does not list",
       "settings.classes: names pack deals, which the product does not list",
       "packs.bookings: screen bookings/oneToOneSetup suggests a place and the product neither holds nor leaves it",
+      "packs.bookings: screen bookings/bringSetup suggests a place and the product neither holds nor leaves it",
       // Taking classes' set-up lists away leaves them unplaced, as it should.
       ...[
         "bookings.classtype",

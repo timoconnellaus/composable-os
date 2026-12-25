@@ -328,7 +328,7 @@ export const gym = defineProduct({
           "bookings.closure",
           "levels.set",
         ],
-        screens: ["bookings/oneToOneSetup"],
+        screens: ["bookings/oneToOneSetup", "bookings/bringSetup"],
       },
       members: { packs: ["memberships"], lists: ["memberships.passtype"] },
       online: { lists: ["courses.plan", "courses.theme", "courses.progress"] },

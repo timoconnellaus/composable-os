@@ -231,6 +231,8 @@ describe("default closed (criterion 1)", () => {
       "subscription.start",
       // Stage 31a step 5 (ADR 0520): a waiter's own place in the queue.
       "waitlist.position",
+      // Stage 179 (ADR 2392): numbers the business states in its own words (free cancel time).
+      "wording.numbers",
     ]);
     // Stage 25: a guest starts, opens and pays an order. Stage 26: places left (ADR 0433).
     expect([...openTo("public")].sort()).toEqual([
@@ -285,6 +287,8 @@ describe("default closed (criterion 1)", () => {
       // Stage 32a (ADR 0485): a guest subscribes on the provider's page.
       "subscription.quote",
       "subscription.start",
+      // Stage 179 (ADR 2392): numbers the business states in its own words (free cancel time).
+      "wording.numbers",
     ]);
     for (const principal of [a.principal, PUBLIC]) {
       const open = openTo(principal.kind);
@@ -568,6 +572,9 @@ describe("the closed handler context (ADR 0413)", () => {
       // Stage 152 (ADR 2122): the counters of what a person holds, before a booking is made; the
       // person is the caller or their child, and the seam decides which holders are shown.
       "allowance.options",
+      // Stage 179 (ADR 2390): what the caller, or their child, said last time and the plans they
+      // hold that make a thing free, for a record the seam shows them.
+      "bring.options",
       // Stage 30 step 5 (ADR 0675): the consent register is a core table, written for the Person
       // the token names only.
       "contact.stop",
@@ -736,6 +743,8 @@ describe("the closed handler context (ADR 0413)", () => {
       "visit.arrive",
       // Stage 31a step 5 (ADR 0520): counts the class's waiters after the seam shows the booking.
       "waitlist.position",
+      // Stage 179 (ADR 2392): the settings a pack lets its business's words state, read as words.
+      "wording.numbers",
     ]);
     expect(listed.find((op) => op.name === "fixture.myUpdate")).toEqual({
       name: "fixture.myUpdate",
