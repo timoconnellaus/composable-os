@@ -31,6 +31,7 @@ export const RESERVED_EXTENSION_IDS = new Set([
   "x",
   "sdk",
   "system",
+  "host",
   "record",
   "extension",
 ]);

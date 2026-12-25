@@ -43897,6 +43897,829 @@
       "invalidates": []
     },
     {
+      "name": "door.code.get",
+      "description": "The door code at a location, for a person on the staff who sets how people get in. Never answered to an AI, MCP, an automation or code. Each time it is read is audited, without it.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "location": {
+            "description": "The location (loc_…); left out, the main one",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        }
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "description": "Null: none is set",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "code"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
+      "name": "door.code.set",
+      "description": "Set the door code at a location, after changing it on the door itself. People who may come in see the new one the next time they look, and a phone showing the old one changes within half a minute. The code is kept encrypted, and is in no audit row. Only a person can do this.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "location": {
+            "description": "The location (loc_…); left out, the main one",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "code": {
+            "type": "string",
+            "pattern": "^[0-9A-D*#]{3,12}$",
+            "description": "What people press on the door's keypad"
+          }
+        },
+        "required": [
+          "code"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "setAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "setAt"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "door.code.get",
+        "door.log",
+        "door.may",
+        "door.settings.get"
+      ]
+    },
+    {
+      "name": "door.log",
+      "description": "What happened at a location's door, newest first, for up to 90 days: each time the door code was shown on someone's phone, and each person who was stopped there or at the check-in tablet, with what stopped them. Never the code, and never why someone is on hold. Read-only.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "location": {
+            "description": "The location (loc_…); left out, the main one",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "personId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The person (per_…)"
+          },
+          "what": {
+            "type": "string",
+            "enum": [
+              "shown",
+              "stopped"
+            ]
+          },
+          "limit": {
+            "default": 50,
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200
+          }
+        }
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "what": {
+                  "type": "string",
+                  "enum": [
+                    "shown",
+                    "stopped"
+                  ]
+                },
+                "personId": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "reason": {
+                  "description": "What stopped them, in a few words",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "tablet": {
+                  "type": "boolean",
+                  "description": "At the check-in tablet, not on their phone"
+                },
+                "at": {
+                  "type": "string"
+                },
+                "until": {
+                  "type": "string",
+                  "description": "The last time, for a screen left open"
+                }
+              },
+              "required": [
+                "id",
+                "what",
+                "personId",
+                "name",
+                "reason",
+                "tablet",
+                "at",
+                "until"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
+      "name": "door.may",
+      "description": "Whether a person may come in at a location right now, and the first thing that stops them: a hold, no plan, closed, outside their plan's times, too young when nobody is on, something to sign, money owed. Also what they are booked into about now. asked code judges it as the door code on their own phone is; desk as staff and the check-in tablet do. Read-only.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "personId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The person (per_…)"
+          },
+          "location": {
+            "description": "The location (loc_…); left out, the main one",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "asked": {
+            "default": "desk",
+            "type": "string",
+            "enum": [
+              "code",
+              "desk"
+            ]
+          }
+        },
+        "required": [
+          "personId"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "comeIn": {
+            "type": "boolean"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "string",
+                    "enum": [
+                      "on_hold",
+                      "paused",
+                      "no_plan",
+                      "not_here",
+                      "closed",
+                      "plan_hours",
+                      "bookings_only",
+                      "staffed_only",
+                      "birth_date_needed",
+                      "too_young",
+                      "sign_alone",
+                      "sign",
+                      "owing"
+                    ]
+                  },
+                  "label": {
+                    "type": "string",
+                    "description": "What stops them, in a few words, for staff"
+                  },
+                  "words": {
+                    "description": "The sentence the person reads; null for an AI",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "step": {
+                    "type": "string",
+                    "enum": [
+                      "message",
+                      "pay",
+                      "sign",
+                      "birth_date",
+                      "book",
+                      "plans",
+                      "wait"
+                    ],
+                    "description": "What puts it right"
+                  },
+                  "from": {
+                    "description": "When it ends by itself, if that is known",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "code",
+                  "label",
+                  "words",
+                  "step",
+                  "from"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "nobodyOn": {
+            "type": "boolean",
+            "description": "Nobody is on now"
+          },
+          "booked": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "object": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "startsAt": {
+                  "type": "string"
+                },
+                "came": {
+                  "type": "boolean",
+                  "description": "Ticked as here already"
+                }
+              },
+              "required": [
+                "object",
+                "id",
+                "title",
+                "startsAt",
+                "came"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "comeIn",
+          "reason",
+          "nobodyOn",
+          "booked"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
+      "name": "door.settings.get",
+      "description": "Read how people get in at a location: staff let them in, or one door code shown in the app; whether a code is set and since when (never the code); who may be there when nobody is on; and when each plan and pass gets in: open (any time it is open), staffed, hours (set times), bookings (only for what they have booked) or never. Read-only.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "location": {
+            "description": "The location (loc_…); left out, the main one",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        }
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "location": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "timezone": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "timezone"
+            ],
+            "additionalProperties": false
+          },
+          "way": {
+            "type": "string",
+            "enum": [
+              "staff",
+              "code"
+            ],
+            "description": "staff: staff let people in; code: one door code, shown in the app to who may come in"
+          },
+          "remindWeeks": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 104
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Admins are reminded to change the code after this many weeks; null: never"
+          },
+          "opensBefore": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 120,
+            "description": "Minutes before a booking that the door opens for it"
+          },
+          "aloneAge": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 99
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When nobody is on, only people of this age or older get in; null: any age"
+          },
+          "owingDays": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 365
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Money owed for more than this many days keeps them out; null: never"
+          },
+          "helpPhone": {
+            "description": "Who to call after hours, shown when nobody is on"
+          },
+          "defibrillator": {
+            "description": "Where it is, shown when nobody is on"
+          },
+          "firstAid": {
+            "description": "Where the kit is, shown when nobody is on"
+          },
+          "code": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "setAt": {
+                    "type": "string"
+                  },
+                  "setBy": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "setAt",
+                  "setBy"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the code was last set, and by whom; null: none is set"
+          },
+          "plans": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "object": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string",
+                  "description": "Its kind's word: Plan, Pass type"
+                },
+                "getsIn": {
+                  "type": "string",
+                  "enum": [
+                    "open",
+                    "staffed",
+                    "hours",
+                    "bookings",
+                    "never"
+                  ]
+                },
+                "hours": {
+                  "anyOf": [
+                    {
+                      "maxItems": 50,
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "from": {
+                            "type": "string",
+                            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+                            "description": "A time on the location's own clock, HH:MM"
+                          },
+                          "to": {
+                            "type": "string",
+                            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+                            "description": "HH:MM. At or before `from`, it runs into the next day; the same as `from` is 24 hours"
+                          },
+                          "days": {
+                            "description": "The weekdays it starts on"
+                          }
+                        },
+                        "required": [
+                          "from",
+                          "to",
+                          "days"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "alone": {
+                  "type": "boolean",
+                  "description": "They may be there when nobody is on"
+                }
+              },
+              "required": [
+                "object",
+                "id",
+                "name",
+                "kind",
+                "getsIn",
+                "hours",
+                "alone"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "hoursSet": {
+            "type": "object",
+            "properties": {
+              "open": {
+                "type": "boolean"
+              },
+              "staffed": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "open",
+              "staffed"
+            ],
+            "additionalProperties": false
+          },
+          "documents": {
+            "type": "object",
+            "properties": {
+              "door": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "What must be signed before getting in"
+              },
+              "alone": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "And before getting in when nobody is on"
+              }
+            },
+            "required": [
+              "door",
+              "alone"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "location",
+          "way",
+          "remindWeeks",
+          "opensBefore",
+          "aloneAge",
+          "owingDays",
+          "helpPhone",
+          "defibrillator",
+          "firstAid",
+          "code",
+          "plans",
+          "hoursSet",
+          "documents"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
+      "name": "door.settings.update",
+      "description": "Change how people get in at a location. Only what is given changes. way code needs a code set first (door.code.set). plans says when one plan or pass gets in: open, staffed, hours with its times (a list of days with a from and a to, several a day), bookings or never, and whether they may be there when nobody is on. It applies to the next person who asks, on their phone and at the check-in tablet. A request from an AI always waits for a person.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "location": {
+            "description": "The location (loc_…); left out, the main one",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "way": {
+            "type": "string",
+            "enum": [
+              "staff",
+              "code"
+            ],
+            "description": "staff: staff let people in; code: one door code, shown in the app to who may come in"
+          },
+          "remindWeeks": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 104
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Admins are reminded to change the code after this many weeks; null: never"
+          },
+          "opensBefore": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 120,
+            "description": "Minutes before a booking that the door opens for it"
+          },
+          "aloneAge": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 99
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When nobody is on, only people of this age or older get in; null: any age"
+          },
+          "owingDays": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 365
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Money owed for more than this many days keeps them out; null: never"
+          },
+          "helpPhone": {
+            "description": "Who to call after hours, shown when nobody is on",
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 40
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "defibrillator": {
+            "description": "Where it is, shown when nobody is on",
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "firstAid": {
+            "description": "Where the kit is, shown when nobody is on",
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "plans": {
+            "maxItems": 100,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "object": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 81
+                },
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                },
+                "getsIn": {
+                  "type": "string",
+                  "enum": [
+                    "open",
+                    "staffed",
+                    "hours",
+                    "bookings",
+                    "never"
+                  ]
+                },
+                "hours": {
+                  "description": "For hours: the times",
+                  "maxItems": 50,
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "from": {
+                        "type": "string",
+                        "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+                        "description": "A time on the location's own clock, HH:MM"
+                      },
+                      "to": {
+                        "type": "string",
+                        "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+                        "description": "HH:MM. At or before `from`, it runs into the next day; the same as `from` is 24 hours"
+                      },
+                      "days": {
+                        "description": "The weekdays it starts on",
+                        "minItems": 1,
+                        "maxItems": 7,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "enum": [
+                            "mon",
+                            "tue",
+                            "wed",
+                            "thu",
+                            "fri",
+                            "sat",
+                            "sun"
+                          ]
+                        }
+                      }
+                    },
+                    "required": [
+                      "from",
+                      "to",
+                      "days"
+                    ]
+                  }
+                },
+                "alone": {
+                  "default": true,
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "object",
+                "id",
+                "getsIn"
+              ]
+            }
+          }
+        }
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "const": true
+          }
+        },
+        "required": [
+          "ok"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "door.code.get",
+        "door.log",
+        "door.may",
+        "door.settings.get"
+      ]
+    },
+    {
       "name": "duplicate.check",
       "description": "Check whether a person or organisation you are about to create already exists, by plain rules (no score). Returns conflicts, which would block the create (a live email or domain already belongs to that record), and warnings, which do not block (people: same name and same organisation, same name and same email domain, same phone number, same name only; organisations: same name, or a website at a domain another organisation holds). Each comes with the existing record's id, name and reasons, at most 5 of each. Pass exceptId when checking an existing record's new values. Read-only.",
       "risk": "read",
@@ -133082,6 +133905,373 @@
         "view.get",
         "view.list",
         "view.recordViews"
+      ]
+    },
+    {
+      "name": "visit.checkIn",
+      "description": "Check a person in: they came, with or without something booked. What they are booked into in the next hour, or are in now, is ticked once its own list is open. Someone the door would stop is refused with what stops them; a person on the staff may let them in anyway, with a reason that is kept. Two check-ins within three hours are one visit. Only a person on the staff can do this.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "personId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The person (per_…)"
+          },
+          "location": {
+            "description": "The location (loc_…); left out, the main one",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "anyway": {
+            "type": "object",
+            "properties": {
+              "rules": {
+                "minItems": 1,
+                "maxItems": 13,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "on_hold",
+                    "paused",
+                    "no_plan",
+                    "not_here",
+                    "closed",
+                    "plan_hours",
+                    "bookings_only",
+                    "staffed_only",
+                    "birth_date_needed",
+                    "too_young",
+                    "sign_alone",
+                    "sign",
+                    "owing"
+                  ]
+                },
+                "description": "The reasons you were shown. Any other still stops them"
+              },
+              "reason": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 300,
+                "description": "Why, in your words"
+              }
+            },
+            "required": [
+              "rules",
+              "reason"
+            ],
+            "additionalProperties": false,
+            "description": "Let them in although something stops them. Kept with the visit."
+          }
+        },
+        "required": [
+          "personId"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "string",
+            "enum": [
+              "checked_in",
+              "already",
+              "refused"
+            ]
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "string",
+                    "enum": [
+                      "on_hold",
+                      "paused",
+                      "no_plan",
+                      "not_here",
+                      "closed",
+                      "plan_hours",
+                      "bookings_only",
+                      "staffed_only",
+                      "birth_date_needed",
+                      "too_young",
+                      "sign_alone",
+                      "sign",
+                      "owing"
+                    ]
+                  },
+                  "label": {
+                    "type": "string",
+                    "description": "What stops them, in a few words, for staff"
+                  },
+                  "words": {
+                    "description": "The sentence the person reads; null for an AI",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "step": {
+                    "type": "string",
+                    "enum": [
+                      "message",
+                      "pay",
+                      "sign",
+                      "birth_date",
+                      "book",
+                      "plans",
+                      "wait"
+                    ],
+                    "description": "What puts it right"
+                  },
+                  "from": {
+                    "description": "When it ends by itself, if that is known",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "code",
+                  "label",
+                  "words",
+                  "step",
+                  "from"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ticked": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "object": {
+                    "type": "string"
+                  },
+                  "id": {
+                    "type": "string"
+                  },
+                  "title": {
+                    "type": "string"
+                  },
+                  "startsAt": {
+                    "type": "string"
+                  },
+                  "came": {
+                    "type": "boolean",
+                    "description": "Ticked as here already"
+                  }
+                },
+                "required": [
+                  "object",
+                  "id",
+                  "title",
+                  "startsAt",
+                  "came"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What was ticked"
+          },
+          "at": {
+            "description": "When they came in",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "result",
+          "reason",
+          "ticked",
+          "at"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "visit.list"
+      ]
+    },
+    {
+      "name": "visit.list",
+      "description": "Visits, newest first: with personId one person's, else everyone who came to a location in the last hours (Who's in now). Each says when, how they got in, what they came for, and what staff let them past. total counts every one that matches. Customers are never told how busy it is. Read-only.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "location": {
+            "description": "The location (loc_…); left out, the main one",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "personId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The person (per_…)"
+          },
+          "hours": {
+            "default": 3,
+            "description": "How far back",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9600
+          },
+          "limit": {
+            "default": 100,
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200
+          }
+        }
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "personId": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "at": {
+                  "type": "string"
+                },
+                "how": {
+                  "type": "string",
+                  "enum": [
+                    "tablet",
+                    "code",
+                    "staff",
+                    "door",
+                    "class"
+                  ]
+                },
+                "title": {
+                  "description": "What they came for, when it was booked",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "by": {
+                  "description": "Who on the staff let them in",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "passed": {
+                  "description": "What staff let them past, in a few words",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "reason": {
+                  "description": "Why, as staff said it; null for an AI",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "personId",
+                "name",
+                "at",
+                "how",
+                "title",
+                "by",
+                "passed",
+                "reason"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "total": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "items",
+          "total"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
+      "name": "visit.undo",
+      "description": "Take back a check-in made by mistake, within a day of it: the visit goes, and counts for nothing. What it ticked stays ticked: untick it on its own list. Only a person can do this.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The visit (vis_…)"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "visit.list"
       ]
     },
     {

@@ -800,6 +800,30 @@
         ]
       },
       {
+        "label": "Getting in",
+        "collapsed": true,
+        "items": [
+          {
+            "slug": "capabilities/getting-in"
+          },
+          {
+            "slug": "capabilities/getting-in/operations"
+          },
+          {
+            "slug": "capabilities/getting-in/permissions"
+          },
+          {
+            "slug": "capabilities/getting-in/behaviours"
+          },
+          {
+            "slug": "capabilities/getting-in/screens"
+          },
+          {
+            "slug": "capabilities/getting-in/decisions"
+          }
+        ]
+      },
+      {
         "label": "Finance",
         "collapsed": true,
         "items": [
@@ -1182,6 +1206,9 @@
             "slug": "reference/operations/discount"
           },
           {
+            "slug": "reference/operations/door"
+          },
+          {
             "slug": "reference/operations/duplicate"
           },
           {
@@ -1414,6 +1441,9 @@
           },
           {
             "slug": "reference/operations/view"
+          },
+          {
+            "slug": "reference/operations/visit"
           },
           {
             "slug": "reference/operations/voice"

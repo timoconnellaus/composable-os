@@ -62,3 +62,8 @@ own: it doesn't stop the parent.
   its answers can reach an AI. Staff read why on the person's page.
 - The door does not ask yet: piece 29 of the gym app plan calls `peopleMay` with what it covers.
 - Migration 2260 only adds tables. The code before it runs beside them.
+
+## Note, 2026-12-25: the door asks (stage 169)
+
+[ADR 2291](2291-may-they-come-in-now.md) asks this question first, for a hold that covers the door,
+then adds the place and the time.

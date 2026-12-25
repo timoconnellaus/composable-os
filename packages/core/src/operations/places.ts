@@ -34,6 +34,7 @@ import { agreementCreate, agreementList } from "./agreement.ts";
 import { approvalList } from "./approval.ts";
 import { checklistList, checklistSave } from "./checklist.ts";
 import { dashboardList } from "./dashboard.ts";
+import { doorSettingsGet, doorSettingsUpdate } from "./door.ts";
 import { duplicateList, duplicateSettings, duplicateUpdateSettings } from "./duplicate.ts";
 import { extensionSettingsUpdate } from "./extension-ui.ts";
 import { inboxList } from "./inbox.ts";
@@ -47,7 +48,7 @@ import { personFind } from "./person-basics.ts";
 import { proofKindSave, proofKinds, proofToCheck } from "./proof.ts";
 import { recordCreate, recordList } from "./record.ts";
 import { routineMailGet, routineMailSettingsUpdate } from "./routine-mail.ts";
-import { myScreens } from "./screens.ts";
+import { hasDoor, myScreens } from "./screens.ts";
 import { settingsGet, settingsUpdate } from "./settings.ts";
 import { subscriptionList } from "./subscription.ts";
 import { suggestedContactList } from "./suggestions.ts";
@@ -188,6 +189,10 @@ const CORE_SETTINGS_GATES: Readonly<Record<string, { reads: AnyOperation; writes
       reads: openingHoursGet as AnyOperation,
       writes: openingHoursSet as AnyOperation,
     },
+    gettingIn: {
+      reads: doorSettingsGet as AnyOperation,
+      writes: doorSettingsUpdate as AnyOperation,
+    },
     routineEmail: {
       reads: routineMailGet as AnyOperation,
       writes: routineMailSettingsUpdate as AnyOperation,
@@ -286,6 +291,7 @@ function offersOf(
   }
   let anyAges = false;
   let anyWho = false;
+  let anyDoor = false;
   for (const row of rows) {
     let manifest: ExtensionManifest;
     try {
@@ -298,6 +304,7 @@ function offersOf(
       const ref = `${row.id}.${name}`;
       if (object.ages) anyAges = true;
       if (object.whoCan) anyWho = true;
+      if (hasDoor(object)) anyDoor = true;
       if (object.navigation === "settings") {
         if (!isPackRole && mayList(ref)) {
           settings.push({
@@ -373,10 +380,17 @@ function offersOf(
     }
   }
   // Ages, and proof for a price, are for a business with something to set them on (ADRs 2041 and
-  // 2301): one that sells nothing by age or by proof has neither page.
+  // 2301), and getting in is for one people come to (ADR 2290): a trades business has none of them.
   if (!anyWho) offers.delete("proofs");
-  const left = new Set([...(anyAges ? [] : ["ages"]), ...(anyWho ? [] : ["proof"])]);
-  return { offers, settings: settings.filter(({ entry }) => !left.has(entry.ref)) };
+  const none = new Set([
+    ...(anyAges ? [] : ["ages"]),
+    ...(anyWho ? [] : ["proof"]),
+    ...(anyDoor ? [] : ["gettingIn"]),
+  ]);
+  return {
+    offers,
+    settings: settings.filter(({ entry }) => entry.kind !== "core" || !none.has(entry.ref)),
+  };
 }
 
 export const placesMine = defineOperation({

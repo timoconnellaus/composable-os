@@ -1198,7 +1198,7 @@ describe("bookings pack (test host)", () => {
     const booking = m.objects.booking?.states;
     const moves = booking?.moves ?? [];
     expect(moves.find((x) => x.from === "booked" && x.to === "attended")).toMatchObject({
-      by: ["staff"],
+      by: ["staff", "host"],
       window: { from: { at: "class.startsAt", minutesBefore: 60 } },
       bindsStaff: true,
     });
