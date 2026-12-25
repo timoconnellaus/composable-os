@@ -77,6 +77,7 @@ export {
   type RunResponse,
   runAutomation,
   runExtension,
+  type Together,
 } from "./runtime.ts";
 export * from "./screen-version.ts";
 export * from "./screens.ts";

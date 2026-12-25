@@ -692,6 +692,15 @@ permissions, and in the sandbox everywhere else. An extension written by a busin
 does.
 _Avoid_: trusted extension, native pack
 
+### Unit
+
+(ADR 2601)
+
+Several operations a pack in the host saves together, with `ctx.together`: all are kept or none is.
+Each still has its own checks and audit row. It is short, because the client's other saves wait for
+it.
+_Avoid_: transaction (in what a pack author reads), batch (one operation's own writes)
+
 ### Sandbox function
 
 (stage 69, ADR 1315)

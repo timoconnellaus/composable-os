@@ -125,6 +125,7 @@ import { ALWAYS_REVIEWED_PUBLISHERS } from "./records/publish.ts";
 import { resolveInputFilter } from "./relative.ts";
 import { type MarkedChange, markStatements, type Standing } from "./routine-mail/marks.ts";
 import { loadApprovalPolicy } from "./settings.ts";
+import { joinsUnit, notInUnit } from "./unit-operations.ts";
 import { SYSTEM_USER } from "./users.ts";
 import { recordAccess } from "./visibility/records.ts";
 
@@ -236,6 +237,8 @@ async function invokeInScope<O extends AnyOperation>(
   // A call for a customer or the public takes its own short path: no role, no queue, no
   // staff capabilities (invokeOutside below). Which path is decided by the context's shape,
   // set by the adapter from the session it verified, never by anything in the input.
+  // No unit is opened for a customer or a device (ADR 2601), so none of their calls joins one.
+  if (isOutside(ctx) && ctx.db.unit) throw notInUnit(op.name);
   if (isOutside(ctx)) return invokeOutside(op, rawInput, ctx);
   if ((ctx as { principal?: unknown }).principal !== undefined || !ctx.user) {
     throw new OperationError("internal", "An invocation is for staff or for a principal, not both");
@@ -275,6 +278,22 @@ async function invokeOnce<O extends AnyOperation>(
     throw new OperationError("internal", "Unknown actor");
   }
   if (!allowsAudience(op, staffPrincipal(ctx.user))) throw new UnknownOperationError(op.name);
+  // In an open unit (ADR 2601), whoever asks: a handler's own nested calls are held to it too.
+  if (ctx.db.unit && !joinsUnit(op.name)) {
+    const error = notInUnit(op.name);
+    await auditAlone({
+      id: newId("audit"),
+      op,
+      ctx,
+      input: rawInput,
+      at: now,
+      pendingActionId: ctx.approval?.actionId ?? null,
+      gate: "deny",
+      outcome: "forbidden",
+      error,
+    });
+    throw error;
+  }
   // A staff-only tool-only operation (ADR 0621) is reached only from a tool's run. One open to
   // customers too is tool-only for them alone (ADR 0414): staff call it directly.
   if (op.toolOnly && !isOpenOutside(op) && !(ctx.actor === "extension" && ctx.extension?.tool)) {
@@ -886,6 +905,17 @@ async function invokeOnce<O extends AnyOperation>(
     throw error;
   }
 
+  // A unit is kept or undone whole, so no part of it can wait for a person (ADR 2601).
+  if (decision === "review" && !ctx.approval && ctx.db.unit) {
+    const error = new GateDeniedError(
+      `${op.name} would wait for approval here, and part of a unit cannot wait, so nothing in it ` +
+        "was saved. Call it on its own, or have the whole tool approved.",
+      { rule: "unit_needs_approval", operation: op.name, source: reviewSource },
+    );
+    await auditAlone({ ...base, gate: "review", outcome: "denied", error });
+    throw error;
+  }
+
   if (decision === "review" && !ctx.approval) {
     let queued: Awaited<ReturnType<typeof prepareQueuedAction>>;
     let notices: Compilable[] = [];
@@ -1147,12 +1177,13 @@ async function invokeOnce<O extends AnyOperation>(
     } catch (error) {
       // A round-robin assignment state moved under this call (ADR 0246): nothing was written,
       // so the call runs again from the start with fresh state.
-      if (isAssignmentConflict(error) && attempt < ASSIGNMENT_RETRIES) {
+      // (Never in an open unit: it holds the client's lock, so nothing moves, and it has ended.)
+      if (isAssignmentConflict(error) && !ctx.db.unit && attempt < ASSIGNMENT_RETRIES) {
         throw new AssignmentRetry();
       }
       // An automatic discount's last use taken a moment before (ADR 0693): priced again once,
       // the order then goes through without it. Nothing of this attempt was written.
-      if (isDealTaken(error) && attempt < 1) throw new AssignmentRetry();
+      if (isDealTaken(error) && !ctx.db.unit && attempt < 1) throw new AssignmentRetry();
       // A race the database decided: the operation may read again and say what happened.
       if (op.explainFailure) {
         const explained = await op
@@ -1168,21 +1199,26 @@ async function invokeOnce<O extends AnyOperation>(
   // Committed: a call an approved action made reports what it made, for that action's bindings.
   ctx.applying?.report(applyingLog);
 
-  if (statements.length && ctx.onCommitted) {
-    try {
-      ctx.onCommitted({
-        operation: op.name,
-        changes: changes.map(({ object, id, action }) => ({ object, id, action })),
-        embeddingsQueued: Boolean(embedding) || SELF_ENQUEUEING.has(op.name),
-        topics,
-      });
-    } catch (error) {
-      console.error("post-commit hook failed", op.name, errorForLog(error));
-    }
+  // In an open unit nothing is committed yet: what others are told waits until it is.
+  const onceKept = (tell: () => void) => (ctx.db.unit ? ctx.db.unit.kept(tell) : tell());
+  const { onCommitted } = ctx;
+  if (statements.length && onCommitted) {
+    onceKept(() => {
+      try {
+        onCommitted({
+          operation: op.name,
+          changes: changes.map(({ object, id, action }) => ({ object, id, action })),
+          embeddingsQueued: Boolean(embedding) || SELF_ENQUEUEING.has(op.name),
+          topics,
+        });
+      } catch (error) {
+        console.error("post-commit hook failed", op.name, errorForLog(error));
+      }
+    });
   }
 
   // Committed: the events' jobs with it.
-  if (events.length) ctx.events?.committed?.(events);
+  if (events.length) onceKept(() => ctx.events?.committed?.(events));
 
   if (deferred) {
     const checked = op.output.safeParse(await runAfterCommit(deferred));

@@ -89,8 +89,11 @@ export async function countRead(
   at: string,
   simulated: boolean,
 ): Promise<void> {
+  const save = ctx.db.unit
+    ? async (statements: Compilable[]) => ctx.db.unit?.apart(statements)
+    : (statements: Compilable[]) => ctx.db.batch(statements);
   try {
-    await ctx.db.batch([
+    await save([
       ctx.db.query
         .insertInto("core_audit_read_counts")
         .values({
@@ -260,7 +263,10 @@ export function auditChangeInserts(
 export async function auditAlone(row: AuditRow): Promise<void> {
   if (row.ctx.simulate) return;
   try {
-    await row.ctx.db.batch([auditInsert(row.ctx.db, row)]);
+    const statement = auditInsert(row.ctx.db, row);
+    // In an open unit it waits for the unit's end, so it is kept when the unit is undone (ADR 2601).
+    if (row.ctx.db.unit) row.ctx.db.unit.apart([statement]);
+    else await row.ctx.db.batch([statement]);
   } catch (error) {
     console.error("failed to write audit row", row.op.name, errorForLog(error));
   }

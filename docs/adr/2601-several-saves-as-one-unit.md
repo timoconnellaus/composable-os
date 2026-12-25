@@ -1,9 +1,10 @@
 # ADR 2601: Several saves as one unit
 
-Status: proposed, 2026-12-25 (issue #1326). Not built; part 2 of the issue builds it and records
-here what changed. Rests on [ADR 2600](2600-proved-packs-run-in-the-host-process.md). It will amend
+Status: accepted and built, 2026-12-25 (issue #1326, part 2). Rests on
+[ADR 2600](2600-proved-packs-run-in-the-host-process.md). Amends
 [0014](0014-kysely-for-core-schema.md) (interactive transactions are refused) and
-[0404](0404-behaviours-are-the-vocabulary.md) (a tool's calls are not one transaction).
+[0404](0404-behaviours-are-the-vocabulary.md) (a tool's calls are not one transaction). No pack uses
+it yet, and nothing changes for one that does not.
 
 ## Context
 
@@ -32,8 +33,10 @@ runs beside it, so nothing has to be held open across a network.
 4. **Every check runs for every call, as it does now.** Permissions, the grant, the policy gate,
    behaviours, and one audit row per call, as `extension:<id>`. A unit is not an operation and
    gives no authority.
-5. **Any failed write fails the whole unit,** even if the pack catches the error. A failed read
-   does not.
+5. **Any failed save undoes the whole unit,** even if the pack catches the error, and so does an
+   operation the unit may not use or one call too many. A read that found nothing, or was refused,
+   does not: the pack may go on. A statement the database refused does, a read's included, because
+   Postgres ends the transaction with it.
 6. **Approvals are all or nothing too.** If any call in the unit would wait for a person, the unit
    fails and says which. Nothing is queued: half a unit cannot wait. A tool whose work may need
    approval has a risk class that sends the whole tool for approval, as today.
@@ -43,23 +46,40 @@ runs beside it, so nothing has to be held open across a network.
    undone.
 8. **What others hear waits for the commit.** Live updates, events and follow-on work of the calls
    in a unit are sent once, after it commits, and not at all if it does not.
-9. **Caches hold only what is committed.** In-process caches are kept per client database, and the
-   unit's handle must be recognised as the same database for them to be read. So while a unit is
-   open its calls do not fill or change a cache that outlives it: a value read inside is used inside
-   and dropped, and what a write would clear is cleared once, after the commit.
+9. **Caches stay right because of what may be called.** In-process caches are kept per client
+   database, and the unit's handle counts as the same database. None of the listed operations
+   (point 11) changes what such a cache holds (the registry of objects, the approval policy, staff
+   rights), so a unit that is undone leaves nothing wrong behind.
 10. **Rate limits are not given back.** They are counted in the process and stop floods, so a call
     in a unit that was undone still counts. Limits held as rows are part of the transaction and
     roll back with it, except where one exists to count failed attempts: that is written apart.
-11. **Refused inside a unit:** another extension's tool, a gatekeeper, a model, an operation with
-   work that can only be done after its own commit, and anything of risk `schema` or `extension`.
-   None of these can be rolled back.
-12. **Dry runs do not open one.** A dry run of a tool runs read operations only, and an automation's
-    test run simulates each call in order.
+11. **A reviewed list of operations** may be called in a unit
+   (`packages/core/src/unit-operations.ts`): making, changing, trashing, restoring and reading
+   records, tasks and activities, and reading a person or an organisation. The pipeline holds every
+   call to it, a handler's own nested calls included. Everything else is refused: another
+   extension's tool, a gatekeeper, a model, a SQL query (it opens a transaction of its own),
+   anything of risk `schema` or `extension`. An operation joins the list when someone has read that
+   it only reads and queues writes.
+12. **While a unit is open the run does nothing else.** `ctx.ops`, storage, models and gatekeepers
+   are refused until it ends (the log is not): a save outside it would wait for the lock it holds,
+   and a call to another service would hold the lock for as long as that took. Its own calls run one
+   at a time, and one the pack did not wait for is still waited for.
+13. **The limits** are 20 calls and 5 seconds, or what is left of the run's time if that is less.
+14. **Not for a customer's call yet.** A tool a customer or a device called is refused a unit: their
+   calls take another path through the pipeline, with its own checks and counts, that has not been
+   read for this. Nor for Code Mode, or a tool declared to read only.
+15. **Dry runs do not open one.** A dry run of a tool runs read operations only, and an automation's
+   test run simulates each call in order.
+16. **No retry inside.** A choice of assignee, and a discount's last use, are tried again when
+   another save got there first. In a unit nothing can: it holds the lock before it reads.
 
 ## Consequences
 
 - Shared rules stay in core. A unit joins operations; it does not let a pack write to a table, and
   it is not a way to hold a rule two packs share. That is still a behaviour.
 - While a unit is open the client's other writes wait for it, which is why it is short.
-- What remains to settle in the build: a choice of assignee that retries on a clash, and SQL
-  queries, which open a transaction of their own.
+- A unit holds one of the process's pooled connections for as long as it is open, and other reads of
+  the run may take a second. With every connection held by units they would wait for each other until
+  the time limit undid them, so a unit stays rare and short.
+- `createTestHost` gives a pack's own tests a unit that puts its records back. `together: false`
+  makes it refuse, as the sandbox does.
