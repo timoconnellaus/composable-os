@@ -389,6 +389,8 @@ const REMAINING: Record<string, [reads: number, why: Why]> = {
   "operations/access-mine.ts": [2, WHY.role],
   // An invoice's state, kind and customer as its order is paid, for the `invoice.paid` signal.
   "orders/orders.ts": [3, WHY.host],
+  // Which lines of an order are plans paid once, upfront (stage 151, ADR 2113).
+  "orders/upfront.ts": [1, WHY.host],
   "people-codes/identify.ts": [3, WHY.codes],
   // What holds a record out of the Trash (ADR 1340): the documents and published versions that
   // name it, whoever the caller is (what they cannot see still holds it); ids and where, and a
@@ -472,7 +474,8 @@ const REMAINING: Record<string, [reads: number, why: Why]> = {
   // and the member's own emails the host is about to rewrite.
   "customers/email-change.ts": [2, WHY.write],
   // The subscription access source's `covers: "all"`: only live ids (stage 32a review, ADR 0488).
-  "subscriptions/access.ts": [1, WHY.access],
+  // And whether a plan paid once, upfront still gives it: the paid order's line (ADR 2113).
+  "subscriptions/access.ts": [3, WHY.access],
   // Continuation offers (stage 32a step 4, ADR 0491): the import matching an address to its one
   // live Person, and the staff report's names (subscriptions:manage); the customer's own offers
   // read only rows of their own account and Person.

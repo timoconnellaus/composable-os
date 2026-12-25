@@ -819,6 +819,7 @@ Price a basket without starting an order: the host's price of each line, the del
 | `lines[].object` | string | yes | min length 1, max length 80 | The object of the record to buy |
 | `lines[].id` | string | yes | min length 1, max length 64 | The record to buy |
 | `lines[].quantity` | integer |   | ≥ 1, ≤ 1000, default `1` |   |
+| `lines[].priceId` | string |   | min length 1, max length 64 | A plan's price that is paid once, upfront: the plan's record is the line, one of it. What a subscription to the plan gives is given from the payment until the price's length is over. Any other plan is subscribed to (subscription.start) |
 | `delivery` | object |   |   | The delivery option chosen, and to post, the address (its country decides whether the option posts there). Left out, the quote says one is needed when there are goods. |
 | `delivery.object` | string | yes | min length 1, max length 80 | The delivery option's object |
 | `delivery.id` | string | yes | min length 1, max length 64 | The delivery option chosen |
@@ -1572,6 +1573,7 @@ Start an order for one or more records that are for sale, as a signed-in custome
 | `lines[].object` | string | yes | min length 1, max length 80 | The object of the record to buy |
 | `lines[].id` | string | yes | min length 1, max length 64 | The record to buy |
 | `lines[].quantity` | integer |   | ≥ 1, ≤ 1000, default `1` |   |
+| `lines[].priceId` | string |   | min length 1, max length 64 | A plan's price that is paid once, upfront: the plan's record is the line, one of it. What a subscription to the plan gives is given from the payment until the price's length is over. Any other plan is subscribed to (subscription.start) |
 | `pay` | `"full"`, `"deposit"` |   | default `"full"` | full: pay the whole price now. deposit: pay the deposit now and the balance by its due date, when every line offers a deposit. |
 | `email` | string |   | max length 320 | The buyer's email address. Required when the caller is not a signed-in customer; a signed-in customer's order uses their account's address and must not pass one. |
 | `agreements` | array of object |   | at most 20 | A visitor without an account only: what they agreed to on the way to paying, one entry per document the host says is due (each document's current version, the name they typed, a signature for a document agreed to by drawing, every answer for a health form). A signed-in customer agrees first (me.agreements.accept); staff never agree for anyone. |
@@ -1837,6 +1839,28 @@ Take a discount off a pending order whose payment page has not opened: the order
 | `personId` | string or null |   |   |   |
 | `email` | string or null |   |   |   |
 | `placedAs` | `"customer"`, `"public"`, `"staff"` |   |   |   |
+
+## order.upfrontSweep
+
+Platform use only: end what plans paid once, upfront, gave when their time is over (the minute cron). Nothing is charged or refunded. Returns how many ended.
+
+|  |  |
+| --- | --- |
+| Permission | `records:write` |
+| Risk | `write` |
+| Audiences | `staff` |
+| Actors | `automation` |
+| Also | a host step: never queued for review when the host itself calls it (`hostStep`); not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+No fields.
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `ended` | number | yes |   |   |
 
 ## order.useCredit
 

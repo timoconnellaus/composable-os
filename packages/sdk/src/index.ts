@@ -22,8 +22,9 @@ export * from "./checklists.ts";
 export * from "./contract.ts";
 export * from "./discount.ts";
 // Calendar dates in a zone, for extension code that stamps "today" on a record: a business's day
-// is its own zone's, never UTC's. (Screens take every display helper from `/display`.)
-export { addDays, dateIn, todayIn } from "./display.ts";
+// is its own zone's, never UTC's. (Screens take every display helper from `/display`.) And a price
+// paid again and again in words, for code that titles or tells one (stage 151).
+export { addDays, dateIn, everyWords, type PaidEvery, priceWords, todayIn } from "./display.ts";
 export * from "./document.ts";
 export * from "./document-rules.ts";
 export * from "./field-types.ts";

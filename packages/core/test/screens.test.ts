@@ -105,6 +105,8 @@ const MEMBER_ELSE = [
   "core/door",
   "courses/builder",
   "memberships/holdings",
+  // The plan editor (stage 151): whoever may write a plan's record, as before it.
+  "memberships/plans",
   // The memberships queue (stage 96).
   "memberships/queue",
   "programs/bank",

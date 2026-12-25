@@ -19,6 +19,11 @@ stage 31: steps 5 to 7 built; step 8 to come). The decisions already made at sta
 42's interview are listed below and are not asked again. Where this spec guesses, it says
 **(guess)**.
 
+> **Amended 2026-12-25 by [stage 151](151-plan-prices.md) (ADRs 2110 to 2113).** A plan has several
+> prices, each paid every week, 2 weeks, 4 weeks, month, 3 months or year, or once upfront, with or
+> without a contract. "Paid every month" and "one price a plan" below are what stage 32 built. A member
+> from before pays the same amount on the same dates.
+
 ## Status
 
 - **Step 1** — built — PR #218 — The gatekeeper's subscription checkout, events, cancel, resume and

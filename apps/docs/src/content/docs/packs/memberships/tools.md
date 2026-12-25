@@ -12,7 +12,7 @@ Each tool is called as `x.memberships.<tool>`. Its description is the one a mode
 
 ### plans
 
-The membership plans on sale: each plan's title, a line on what it gives, description, price per month (in the major unit of `currency`), classes per week or month (null: unlimited), the class types, days and times it allows, and the days of its free trial. Whether a person gets the trial is the host's, when they subscribe (subscription.start): one per person, signed in. Each says who it is for by age, and whether it is for the signed-in customer, or the child of theirs named by personId. Read-only.
+The membership plans on sale, in the business's order: each plan's title, group, a line on what it gives, description, its prices (how much, in the major unit of `currency`, how often it is paid, how long its contract is and the price it moves to after), classes per week or month (null: unlimited), the class types, days and times it allows, and the days of its free trial. Each says who it is for by age, and whether it is for the signed-in customer, or the child of theirs named by personId. A plan with no price here has one only the business can give: say to contact them. What a price comes to for one person, today and after, is subscription.quote's; whether they get the trial is the host's, when they subscribe (subscription.start). Read-only.
 
 |  |  |
 | --- | --- |
@@ -38,10 +38,25 @@ The membership plans on sale: each plan's title, a line on what it gives, descri
 | `plans[].title` | string or null | yes |   |   |
 | `plans[].summary` | string or null | yes |   |   |
 | `plans[].description` | string or null | yes |   |   |
-| `plans[].price` | number or null | yes |   | Per month, in the major unit of `currency` |
+| `plans[].group` | string or null | yes |   | The heading it stands under |
+| `plans[].covers` | array of string | yes |   | classes, sessions; empty: classes |
 | `plans[].uses` | number or null | yes |   | Classes per period; null: unlimited |
 | `plans[].per` | `"week"`, `"month"` or null | yes |   |   |
 | `plans[].trialDays` | number or null | yes |   |   |
+| `plans[].showAs` | `"weeks"`, `"always"`, `"never"` | yes |   | When to show a price as a week's worth |
+| `plans[].prices` | array of object | yes |   | Empty: contact the business for the price |
+| `plans[].prices[].amount` | number | yes |   | In the major unit of `currency` |
+| `plans[].prices[].unit` | `"week"`, `"month"`, `"year"`, `"once"` | yes |   | Paid by the week, month or year; `once`: paid upfront |
+| `plans[].prices[].count` | number | yes |   | Paid every this many of `unit`: 2 with week is every 2 weeks |
+| `plans[].prices[].lengthUnit` | `"none"`, `"weeks"`, `"months"`, `"payments"` | yes |   | What its length is counted in; `none`: no contract |
+| `plans[].prices[].length` | number or null | yes |   | How long it lasts, in `lengthUnit` |
+| `plans[].prices[].id` | string | yes |   |   |
+| `plans[].prices[].next` | object or null | yes |   | The price it moves to by itself after its length; null: it keeps going at this one |
+| `plans[].prices[].next.amount` | number | yes |   | In the major unit of `currency` |
+| `plans[].prices[].next.unit` | `"week"`, `"month"`, `"year"`, `"once"` | yes |   | Paid by the week, month or year; `once`: paid upfront |
+| `plans[].prices[].next.count` | number | yes |   | Paid every this many of `unit`: 2 with week is every 2 weeks |
+| `plans[].prices[].next.lengthUnit` | `"none"`, `"weeks"`, `"months"`, `"payments"` | yes |   | What its length is counted in; `none`: no contract |
+| `plans[].prices[].next.length` | number or null | yes |   | How long it lasts, in `lengthUnit` |
 | `plans[].ages` | string or null | yes |   | Who it is for by age: "Ages 6 to 12", "18 and over"; null when for everyone |
 | `plans[].fits` | boolean or null | yes |   | Whether it is for the person asked about; null when that is not known |
 | `for` | object or null | yes |   | Who `fits` is about; null for a visitor |
@@ -108,6 +123,34 @@ Start an order for one pass (a class pack, a drop-in or an intro offer). A signe
 | `passTypeId` | string | yes | min length 1, max length 64 |   |
 | `email` | string |   | max length 320 | A guest's email address |
 | `agreements` | array of map of any |   | at most 20 | A guest only: their acceptances of what is due, passed on to the host as they are (each { versionId, typedName, signature?, answers? }); the host checks and records them. A signed-in customer agrees first. |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string | yes |   |   |
+| `state` | string | yes |   |   |
+| `currency` | string | yes |   |   |
+| `total` | number | yes |   |   |
+| `token` | string or null | yes |   | A guest's key to this order, shown once |
+
+### buyPlan
+
+Start an order for a membership plan at a price paid once, upfront (a price whose unit is `once`): it gives the membership from today for the price's length and then ends by itself, with nothing charged again. Not for a price paid by the week, month or year: that is subscription.start. A signed-in customer buys as themselves; a guest gives their email address. Nothing is paid here: the buyer then calls order.checkout with the order's id (and a guest's token). Amounts in the minor unit.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `customer`, `public` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `planId` | string | yes | min length 1, max length 64 |   |
+| `priceId` | string | yes | min length 1, max length 64 |   |
+| `email` | string |   | max length 320 | A guest's email address |
+| `agreements` | array of map of any |   | at most 20 | A guest only: their acceptances of what is due, passed on to the host as they are |
 
 #### Output
 
@@ -257,6 +300,113 @@ Void a pass by hand, with the reason: it pays for no more classes; classes alrea
 | `status` | string | yes |   |   |
 | `source` | string | yes |   |   |
 
+### staffPlans
+
+For staff: every membership plan, on sale, draft or no longer sold, in the business's order, with what it includes, its payment day, every price (hidden ones too) and how many people hold it now. Prices are in the major unit of `currency`. Read-only.
+
+|  |  |
+| --- | --- |
+| Risk | `read` |
+| Audiences | `staff` |
+
+#### Input
+
+No fields.
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `plans` | array of object | yes |   |   |
+| `plans[].id` | string | yes |   |   |
+| `plans[].status` | `"draft"`, `"on_sale"`, `"retired"` | yes |   |   |
+| `plans[].members` | number | yes |   | Memberships to it that have not ended |
+| `plans[].title` | string | yes |   |   |
+| `plans[].summary` | string or null | yes |   |   |
+| `plans[].description` | string or null | yes |   |   |
+| `plans[].group` | string or null | yes |   |   |
+| `plans[].covers` | array of string | yes |   |   |
+| `plans[].uses` | number or null | yes |   |   |
+| `plans[].per` | `"week"`, `"month"` | yes |   |   |
+| `plans[].classTypes` | array of string | yes |   |   |
+| `plans[].services` | array of string | yes |   |   |
+| `plans[].includesOnline` | boolean | yes |   |   |
+| `plans[].trialDays` | number or null | yes |   |   |
+| `plans[].payDay` | `"joined"`, `"shared"` or null | yes |   |   |
+| `plans[].payWeekday` | string or null | yes |   |   |
+| `plans[].payDate` | number or null | yes |   |   |
+| `plans[].payFirst` | `"days"`, `"full"` or null | yes |   |   |
+| `plans[].showAs` | `"weeks"`, `"always"`, `"never"` | yes |   |   |
+| `plans[].agesFrom` | number or null | yes |   |   |
+| `plans[].agesTo` | number or null | yes |   |   |
+| `plans[].agesIn` | `"years"`, `"months"` | yes |   |   |
+| `plans[].prices` | array of object | yes |   |   |
+| `plans[].prices[].amount` | number | yes |   | In the major unit of `currency` |
+| `plans[].prices[].unit` | `"week"`, `"month"`, `"year"`, `"once"` | yes |   | Paid by the week, month or year; `once`: paid upfront |
+| `plans[].prices[].count` | number | yes |   | Paid every this many of `unit`: 2 with week is every 2 weeks |
+| `plans[].prices[].lengthUnit` | `"none"`, `"weeks"`, `"months"`, `"payments"` | yes |   | What its length is counted in; `none`: no contract |
+| `plans[].prices[].length` | number or null | yes |   | How long it lasts, in `lengthUnit` |
+| `plans[].prices[].id` | string | yes |   |   |
+| `plans[].prices[].nextId` | string or null | yes |   | The plan's price it moves to after its length |
+| `plans[].prices[].shown` | boolean | yes |   | Members see it; false: only staff |
+| `plans[].prices[].saleFrom` | string or null | yes |   |   |
+| `plans[].prices[].saleTo` | string or null | yes |   |   |
+| `currency` | string or null | yes |   | The currency prices are in (ISO 4217), the deployment's one; null until it is set |
+
+### savePlan
+
+For staff: save a membership plan with all of its prices, a new one or one there is. Give the whole plan: a field left out is emptied, and a price left out is removed. Changing or removing a price changes nothing for people who joined at it: they keep what they agreed to. Each price says how much, how often (every 2 weeks: week and 2; once: paid upfront for its length), its contract (12 months; none), and, by its place in the list, the price it moves to by itself after. `status` on_sale puts the plan on sale, last, once every price is saved; draft keeps it to staff; retired stops selling it. A price that is not shown is sold by staff only, and a plan showing none says to contact the business. For a person with the memberships:plans permission; anyone else's waits for a person to approve. Returns the plan's id.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff` |
+| Permission | `memberships:plans` |
+| Approval | a person approves anyone else's call (`personApproves`) |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `planId` | string |   | min length 1, max length 64 | The plan to change; left out, a new plan |
+| `title` | string | yes | min length 1, max length 200 |   |
+| `summary` | string or null |   | default `null` | What it gives, in a line |
+| `description` | string or null |   | default `null` |   |
+| `group` | string or null |   | default `null` | The heading it stands under |
+| `covers` | array of `"classes"`, `"sessions"` |   | at most 2, default `[]` | What it pays for: classes, one-to-one sessions; empty: classes |
+| `uses` | integer or null |   | default `null` | Classes per period; null: unlimited |
+| `per` | `"week"`, `"month"` |   | default `"week"` |   |
+| `classTypes` | array of string |   | at most 200, default `[]` | Class type ids; empty: every class type |
+| `services` | array of string |   | at most 200, default `[]` | One-to-one services; empty: every one |
+| `includesOnline` | boolean |   | default `false` | Gives every online course too |
+| `trialDays` | integer or null |   | default `null` |   |
+| `payDay` | `"joined"`, `"shared"` or null |   | default `null` | Its own payment day; null: the business's |
+| `payWeekday` | `"1"`, `"2"`, `"3"`, `"4"`, `"5"`, `"6"`, `"7"` or null |   | default `null` | With payDay shared: 1 Monday to 7 Sunday, for prices paid by the week |
+| `payDate` | integer or null |   | default `null` | With payDay shared: the date, for prices paid by the month or year |
+| `payFirst` | `"days"`, `"full"` or null |   | default `null` |   |
+| `showAs` | `"weeks"`, `"always"`, `"never"` |   | default `"weeks"` | When members see a price as a week's worth |
+| `agesFrom` | integer or null |   | default `null` | The youngest it is for; null: no youngest |
+| `agesTo` | integer or null |   | default `null` | The oldest it is for, included; null: no oldest |
+| `agesIn` | `"years"`, `"months"` |   | default `"years"` | What both ages are in; months for little ones |
+| `status` | `"draft"`, `"on_sale"`, `"retired"` |   | default `"draft"` |   |
+| `prices` | array of object | yes | at most 12 |   |
+| `prices[].id` | string |   | min length 1, max length 64 | One of the plan's prices to change; left out, a new price |
+| `prices[].amount` | number | yes | ≥ 0, ≤ 1000000 | In the major unit; 0 is a price |
+| `prices[].unit` | `"week"`, `"month"`, `"year"`, `"once"` | yes |   |   |
+| `prices[].count` | integer |   | ≥ 1, ≤ 52, default `1` |   |
+| `prices[].lengthUnit` | `"none"`, `"weeks"`, `"months"`, `"payments"` |   | default `"none"` |   |
+| `prices[].length` | integer or null |   | default `null` |   |
+| `prices[].next` | integer or null |   | default `null` | The place in this list (from 0) of the price it moves to; null: none |
+| `prices[].shown` | boolean |   | default `true` |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `planId` | string | yes |   |   |
+| `status` | `"draft"`, `"on_sale"`, `"retired"` | yes |   |   |
+| `priceIds` | array of string | yes |   |   |
+
 ## Automations
 
 None.
@@ -272,6 +422,7 @@ None.
 The operations its code may call through `ctx.ops`, as its manifest asks for them.
 
 - [`public.list`](/reference/operations/public/#publiclist)
+- [`order.settings.get`](/reference/operations/order/#ordersettingsget)
 - [`allowance.list`](/reference/operations/allowance/#allowancelist)
 - [`person.agesFit`](/reference/operations/person/#personagesfit)
 - [`order.start`](/reference/operations/order/#orderstart)

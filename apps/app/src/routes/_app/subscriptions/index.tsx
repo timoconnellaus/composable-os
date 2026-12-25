@@ -24,7 +24,7 @@ import { PageLayout } from "#/components/layout/page-layout";
 import { OffersTable } from "#/components/subscriptions/offers-table";
 import { SubscriptionStateBadge } from "#/components/subscriptions/subscription-state-badge";
 import { formatDate } from "#/lib/format";
-import { formatMoney } from "#/lib/money";
+import { formatMoney, paidEvery } from "#/lib/money";
 import { preloadInfiniteOp, useInfiniteOp } from "#/lib/query";
 
 type SubscriptionsView = "all" | "trials" | "failing" | "ending" | "offers";
@@ -172,7 +172,7 @@ function SubscriptionsTable({ view }: { view: ListView }) {
                   <SubscriptionStateBadge state={s.state} />
                 </TableCell>
                 <TableCell className="text-right tabular-nums">
-                  {`${formatMoney(s.amount, s.currency)} / ${s.interval}`}
+                  {`${formatMoney(s.amount, s.currency)} ${paidEvery(s.interval, s.intervalCount)}`}
                 </TableCell>
                 <TableCell>{s.email ?? ""}</TableCell>
                 <TableCell>

@@ -2993,6 +2993,7 @@ export interface CoreOrderGrantTable {
   line_id: string;
   code: ColumnType<string | null, string | null | undefined, string | null>;
   created_at: ColumnType<Instant, Instant | Date, Instant | Date>;
+  ends_at: ColumnType<Instant | null, Instant | Date | null | undefined, Instant | Date | null>;
 }
 
 export interface CoreOrderLineTable {
@@ -3009,6 +3010,13 @@ export interface CoreOrderLineTable {
   tax_amount: ColumnType<number, number | undefined, number>;
   tax_code: ColumnType<string | null, string | null | undefined, string | null>;
   line_discount: ColumnType<number, number | undefined, number>;
+  price_id: ColumnType<string | null, string | null | undefined, string | null>;
+  lasts_unit: ColumnType<
+    "weeks" | "months" | null,
+    "weeks" | "months" | null | undefined,
+    "weeks" | "months" | null
+  >;
+  lasts: ColumnType<number | null, number | null | undefined, number | null>;
 }
 
 export interface CoreOrderPaymentTable {
@@ -4564,12 +4572,28 @@ export interface CoreSubscriptionTable {
   updated_at: ColumnType<Instant, Instant | Date, Instant | Date>;
   version: ColumnType<number, number | undefined, number>;
   failed_in_row: ColumnType<number, number | undefined, number>;
+  interval_count: ColumnType<number, number | undefined, number>;
+  price_id: ColumnType<string | null, string | null | undefined, string | null>;
+  committed_until: ColumnType<
+    Instant | null,
+    Instant | Date | null | undefined,
+    Instant | Date | null
+  >;
+  moves_at: ColumnType<Instant | null, Instant | Date | null | undefined, Instant | Date | null>;
+  then_price_id: ColumnType<string | null, string | null | undefined, string | null>;
+  then_amount: ColumnType<number | null, number | null | undefined, number | null>;
+  then_interval: ColumnType<
+    SubscriptionInterval | null,
+    SubscriptionInterval | null | undefined,
+    SubscriptionInterval | null
+  >;
+  then_interval_count: ColumnType<number | null, number | null | undefined, number | null>;
 }
 
 export interface CoreSubscriptionChangeTable {
   id: string;
   subscription_id: string;
-  kind: "upgrade" | "downgrade" | "pause";
+  kind: "upgrade" | "downgrade" | "pause" | "move";
   state: "requested" | "waiting" | "applied" | "lapsed" | "withdrawn";
   from_plan_id: string;
   from_plan_title: string;
@@ -4604,6 +4628,25 @@ export interface CoreSubscriptionChangeTable {
   requested_at: ColumnType<Instant, Instant | Date, Instant | Date>;
   applied_at: ColumnType<Instant | null, Instant | Date | null | undefined, Instant | Date | null>;
   updated_at: ColumnType<Instant, Instant | Date, Instant | Date>;
+  from_interval: ColumnType<
+    SubscriptionInterval | null,
+    SubscriptionInterval | null | undefined,
+    SubscriptionInterval | null
+  >;
+  from_interval_count: ColumnType<number | null, number | null | undefined, number | null>;
+  to_price_id: ColumnType<string | null, string | null | undefined, string | null>;
+  to_interval: ColumnType<
+    SubscriptionInterval | null,
+    SubscriptionInterval | null | undefined,
+    SubscriptionInterval | null
+  >;
+  to_interval_count: ColumnType<number | null, number | null | undefined, number | null>;
+  to_committed_until: ColumnType<
+    Instant | null,
+    Instant | Date | null | undefined,
+    Instant | Date | null
+  >;
+  part_amount: ColumnType<number | null, number | null | undefined, number | null>;
 }
 
 export interface CoreSubscriptionCheckoutTable {
@@ -4628,6 +4671,29 @@ export interface CoreSubscriptionCheckoutTable {
   offer_id: ColumnType<string | null, string | null | undefined, string | null>;
   erased_at: ColumnType<Instant | null, Instant | Date | null | undefined, Instant | Date | null>;
   cooling_off_days: ColumnType<number | null, number | null | undefined, number | null>;
+  interval_count: ColumnType<number, number | undefined, number>;
+  price_id: ColumnType<string | null, string | null | undefined, string | null>;
+  committed_until: ColumnType<
+    Instant | null,
+    Instant | Date | null | undefined,
+    Instant | Date | null
+  >;
+  moves_after_unit: ColumnType<
+    "weeks" | "months" | "payments" | null,
+    "weeks" | "months" | "payments" | null | undefined,
+    "weeks" | "months" | "payments" | null
+  >;
+  moves_after: ColumnType<number | null, number | null | undefined, number | null>;
+  then_price_id: ColumnType<string | null, string | null | undefined, string | null>;
+  then_amount: ColumnType<number | null, number | null | undefined, number | null>;
+  then_interval: ColumnType<
+    SubscriptionInterval | null,
+    SubscriptionInterval | null | undefined,
+    SubscriptionInterval | null
+  >;
+  then_interval_count: ColumnType<number | null, number | null | undefined, number | null>;
+  first_amount: ColumnType<number | null, number | null | undefined, number | null>;
+  first_until: ColumnType<Instant | null, Instant | Date | null | undefined, Instant | Date | null>;
 }
 
 export interface CoreSubscriptionCoolOffTable {

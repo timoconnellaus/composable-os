@@ -108,6 +108,26 @@ export function assertAmount(value: unknown, name = "amount"): number {
   return value;
 }
 
+/** A price in minor units, which may be nothing: a plan with a $0 price (stage 151). */
+export function assertPrice(value: unknown, name = "amount"): number {
+  return value === 0 ? 0 : assertAmount(value, name);
+}
+
+/** The most intervals between two charges: a year of weeks. */
+export const MAX_INTERVAL_COUNT = 52;
+
+function assertIntervalCount(value: unknown): number {
+  if (
+    typeof value !== "number" ||
+    !Number.isInteger(value) ||
+    value < 1 ||
+    value > MAX_INTERVAL_COUNT
+  ) {
+    throw new TypeError(`intervalCount must be a whole number from 1 to ${MAX_INTERVAL_COUNT}.`);
+  }
+  return value;
+}
+
 /** An ISO 4217 code, returned in upper case. */
 export function assertCurrency(value: unknown): string {
   return matching(value, "currency", CURRENCY, "a three-letter ISO 4217 code").toUpperCase();
@@ -301,12 +321,14 @@ const SUBSCRIPTION_CHECKOUT_KEYS = [
   "amount",
   "currency",
   "interval",
+  "intervalCount",
   "description",
   "returnUrl",
   "customerEmail",
   "customerRef",
   "trialDays",
   "trialEnd",
+  "firstPart",
   "idempotencyKey",
   "tax",
 ] as const;
@@ -322,7 +344,7 @@ export function parseSubscriptionCheckoutInput(
   }
   const parsed: PaymentsSubscriptionCheckoutInput = {
     subscriptionId: assertSubscriptionId(input.subscriptionId),
-    amount: assertAmount(input.amount),
+    amount: assertPrice(input.amount),
     currency: assertCurrency(input.currency),
     interval: input.interval as PaymentsInterval,
     description: singleLine(boundedString(input.description, "description", 200), "description"),
@@ -343,8 +365,33 @@ export function parseSubscriptionCheckoutInput(
   if (input.customerRef !== undefined) {
     parsed.customerRef = assertProviderRef(input.customerRef, "customerRef");
   }
+  if (input.intervalCount !== undefined) {
+    parsed.intervalCount = assertIntervalCount(input.intervalCount);
+  }
   if (input.trialDays !== undefined && input.trialEnd !== undefined) {
     throw new TypeError("Give trialDays or trialEnd, not both.");
+  }
+  if (input.firstPart !== undefined) {
+    if (input.trialDays !== undefined || input.trialEnd !== undefined) {
+      throw new TypeError("Give firstPart or a trial, not both.");
+    }
+    const part = record(input.firstPart, "firstPart");
+    refuseUnknownKeys(part, ["amount", "until", "description"]);
+    const until = moment(part.until, "firstPart.until");
+    if (until < nowMs + MIN_TRIAL_END_MS) {
+      throw new TypeError("firstPart.until must be at least 48 hours ahead.");
+    }
+    if (until > nowMs + MAX_TRIAL_DAYS * 86_400_000) {
+      throw new TypeError(`firstPart.until must be within ${MAX_TRIAL_DAYS} days.`);
+    }
+    parsed.firstPart = {
+      amount: assertPrice(part.amount, "firstPart.amount"),
+      until: new Date(until).toISOString(),
+      description: singleLine(
+        boundedString(part.description, "firstPart.description", 200),
+        "firstPart.description",
+      ),
+    };
   }
   if (input.trialDays !== undefined) {
     const days = input.trialDays;
@@ -424,7 +471,10 @@ function moment(value: unknown, name: string): number {
   return at;
 }
 
-export function parseChangeSubscriptionInput(value: unknown): PaymentsChangeSubscriptionInput {
+export function parseChangeSubscriptionInput(
+  value: unknown,
+  nowMs: number = Date.now(),
+): PaymentsChangeSubscriptionInput {
   const input = record(value, "The plan change input");
   refuseUnknownKeys(input, [
     "subscriptionId",
@@ -433,6 +483,8 @@ export function parseChangeSubscriptionInput(value: unknown): PaymentsChangeSubs
     "amount",
     "currency",
     "interval",
+    "intervalCount",
+    "startsAt",
     "description",
     "when",
     "taxed",
@@ -445,13 +497,29 @@ export function parseChangeSubscriptionInput(value: unknown): PaymentsChangeSubs
     throw new TypeError('interval must be "week", "month" or "year".');
   }
   if (typeof input.taxed !== "boolean") throw new TypeError("taxed must be true or false.");
+  let startsAt: string | undefined;
+  if (input.startsAt !== undefined) {
+    if (input.when !== "next_period") {
+      throw new TypeError("startsAt goes only with a change from the next period.");
+    }
+    const at = moment(input.startsAt, "startsAt");
+    if (at <= nowMs) throw new TypeError("startsAt must be ahead of now.");
+    if (at > nowMs + MAX_TRIAL_DAYS * 86_400_000) {
+      throw new TypeError(`startsAt must be within ${MAX_TRIAL_DAYS} days.`);
+    }
+    startsAt = new Date(at).toISOString();
+  }
   return {
     subscriptionId: assertSubscriptionId(input.subscriptionId),
     subscriptionRef: assertProviderRef(input.subscriptionRef, "subscriptionRef"),
     changeId: assertSubscriptionId(input.changeId),
-    amount: assertAmount(input.amount),
+    amount: assertPrice(input.amount),
     currency: assertCurrency(input.currency),
     interval: input.interval as PaymentsInterval,
+    ...(input.intervalCount !== undefined
+      ? { intervalCount: assertIntervalCount(input.intervalCount) }
+      : {}),
+    ...(startsAt ? { startsAt } : {}),
     description: singleLine(boundedString(input.description, "description", 200), "description"),
     when: input.when,
     taxed: input.taxed,

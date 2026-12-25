@@ -193,7 +193,12 @@ describe("places.mine with the fixture's menu and packs", () => {
     ]);
     expect(tabsOf(answer, "sales")).toEqual(["Leads", "Deals"]);
     // The memberships that need someone (stage 96 step 9) come first, by their pack's place.
-    expect(tabsOf(answer, "members")).toEqual(["To sort", "Memberships", "Passes"]);
+    expect(tabsOf(answer, "members")).toEqual([
+      "To sort",
+      "Plans and passes",
+      "Memberships",
+      "Passes",
+    ]);
     // Routes are today's: links and bookmarks keep working.
     const jobs = answer.places.find((p) => p.key === "jobs");
     // The work orders (stage 96 step 2) first, by the Jobs pack's place.
@@ -241,7 +246,6 @@ describe("places.mine with the fixture's menu and packs", () => {
     );
     expect(answer.settings.find((s) => s.place === "members")?.entries.map((e) => e.ref)).toEqual([
       "memberships",
-      "memberships.plan",
       "memberships.passtype",
     ]);
     // Core's own set-up pages are the business's rules, under the place each is about: the
