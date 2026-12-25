@@ -402,31 +402,6 @@ Draft a course from a brief ("a beginner handstand course in three parts") as a 
 | `programs` | array of string | yes |   |   |
 | `published` | `false` | yes |   |   |
 
-### startSession
-
-For a session lesson: the signed-in student's own Programs session for it, once the program is assigned to them (it is, from the day they first open the course: the dates are a suggested pace). They then log sets with Programs' own tools. `preparing` while the assignment is being made. Not found without access to the course.
-
-|  |  |
-| --- | --- |
-| Risk | `read` |
-| Audiences | `customer` |
-
-#### Input
-
-| Field | Type | Required | Limits | Description |
-| --- | --- | --- | --- | --- |
-| `courseId` | string | yes | min length 1, max length 64 |   |
-| `lessonKey` | string | yes | min length 1, max length 40 |   |
-
-#### Output
-
-| Field | Type | Required | Limits | Description |
-| --- | --- | --- | --- | --- |
-| `preparing` | boolean | yes |   |   |
-| `sessionId` | string or null | yes |   |   |
-| `date` | string or null | yes |   |   |
-| `programId` | string or null | yes |   |   |
-
 ### reviews
 
 For a signed-in customer: whether they may review a published course (they hold it, have done a third of it and have not reviewed it), and their own review if they wrote one, with whether the business shows it yet. The reviews everyone reads come with x.courses.course. Read-only.
@@ -482,6 +457,37 @@ Write the signed-in customer's review of a course: 1 to 5 stars and, if they lik
 
 ## Automations
 
+None.
+
+## Training sessions as lessons
+
+A lesson can be a session of a Programs program, assigned to the student when they first open the course. On only while [programs](/packs/programs/) is installed and on.
+
+### startSession
+
+For a session lesson: the signed-in student's own Programs session for it, once the program is assigned to them (it is, from the day they first open the course: the dates are a suggested pace). They then log sets with Programs' own tools. `preparing` while the assignment is being made. Not found without access to the course.
+
+|  |  |
+| --- | --- |
+| Risk | `read` |
+| Audiences | `customer` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `courseId` | string | yes | min length 1, max length 64 |   |
+| `lessonKey` | string | yes | min length 1, max length 40 |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `preparing` | boolean | yes |   |   |
+| `sessionId` | string or null | yes |   |   |
+| `date` | string or null | yes |   |   |
+| `programId` | string or null | yes |   |   |
+
 ### assignSessions
 
 **Assign a course's sessions.** When a student first opens a course with session lessons, assigns them each Programs program those lessons use, from that day. A program already assigned to them is left as it is.
@@ -490,6 +496,8 @@ Write the signed-in customer's review of a course: 1 to 5 stars and, if they lik
 | --- | --- |
 | Trigger | record on courses.progress (created) |
 | Steps | `findPrograms` Find the course's session programs and the student's assignments; `today` Read today's date where the business is; `assign` Assign each program not yet assigned |
+
+It may also call [`x.programs.assign`](/packs/programs/tools/#assign).
 
 ## Dashboards
 
@@ -511,6 +519,5 @@ The operations its code may call through `ctx.ops`, as its manifest asks for the
 - [`settings.get`](/reference/operations/settings/#settingsget)
 - [`me.get`](/reference/operations/me/#meget)
 - [`content.list`](/reference/operations/content/#contentlist)
-- [`x.programs.assign`](/packs/programs/tools/#assign)
 
 Host modules it asks for: `ops`, `ai`.

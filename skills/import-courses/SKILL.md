@@ -17,9 +17,9 @@ the format. This skill is the order to do it in.
 
 ## The steps
 
-1. **Check the host has what it needs:** the Courses pack and Programs in `product.ts`'s `packs`
-   and installed; Stream configured (`docs/stream-runbook.md`); the published Programs programs that
-   session lessons name; you are staff, with the publish permission to publish.
+1. **Check the host has what it needs:** the Courses pack in `product.ts`'s `packs` and
+   installed; Stream configured (`docs/stream-runbook.md`); if any lesson is a training session, the
+   Programs pack too, with the programs those lessons name published; you are staff, with the publish permission to publish.
 2. **Check the outline against two real programs** with the checklist in
    `docs/stages/42-courses.md` ("Before the first client's import"). List what does not fit (a
    quiz, a live class, nested sections) and get a decision on it before converting.

@@ -19,6 +19,7 @@ import {
 import type { Kysely } from "kysely";
 import { allowanceHostIssues } from "../allowance/check.ts";
 import { automationSyncStatements } from "../automations/registry.ts";
+import { generationWrite } from "../content/cache.ts";
 import { calendarEntryHostIssues } from "../customers/calendar-entry-check.ts";
 import { dashboardSpecSchema } from "../dashboards/spec.ts";
 import { ConfigError, ConflictError, ValidationError } from "../errors.ts";
@@ -31,6 +32,7 @@ import { type RolePack, rolePartProblems } from "../pack-roles.ts";
 import { CORE_PERMISSION_NAMESPACES } from "../principals.ts";
 import { inProductWords } from "../product.ts";
 import { followsHostIssues } from "../records/follows.ts";
+import { republishedMediaWrites } from "../records/publish.ts";
 import { routineMailAvailableNotice } from "../routine-mail/index.ts";
 import { todayItemSqlIssues } from "../today/declaration.ts";
 import { hasAccessSourceKind } from "../visibility/access.ts";
@@ -45,7 +47,7 @@ import {
   type ReconcilePlan,
   type SchemaChange,
 } from "./reconciler.ts";
-import { coreFormulaFields, loadSchemaState, type SchemaState } from "./schema.ts";
+import { buildRegistry, coreFormulaFields, loadSchemaState, type SchemaState } from "./schema.ts";
 
 /** One problem `extension.check` found, in a shape a model can act on. */
 export interface CheckIssue {
@@ -181,8 +183,8 @@ export async function checkManifest(
   // its own customer reads only what customer.read lists, which a field another extension adds
   // never is: each would make every customer read of the object fail, so it is refused here.
   if (manifest) all.push(...readWithIssues(manifest));
-  // The extensions it requires must be installed and on (stage 42, ADR 0478): Courses needs
-  // Programs. A missing one is named, never assumed, and named first: without it, what the
+  // The extensions it requires must be installed and on (stage 42, ADR 0478): Programs
+  // needs Bookings. A missing one is named, never assumed, and named first: without it, what the
   // extension names of it is unknown too.
   const raw = (rawManifest as { requires?: unknown } | null)?.requires;
   const required = Array.isArray(raw)
@@ -1240,6 +1242,10 @@ export async function installExtension(
       now: ctx.now,
     }),
   );
+  if (existing && declared) {
+    const parts = { before: jsonList(existing.parts_on), on };
+    ctx.write(...(await documentKindWrites(ctx, input.id, declared, parts, plan.next)));
+  }
   // A pack that was not installed and on: the parts of others that wait for it turn on now.
   if (existing?.status !== "active") {
     await reconcileWaiting(ctx, {
@@ -1279,13 +1285,21 @@ export async function reconcileWaiting(
     current?: SchemaState;
     /** Objects the change installs, not yet in the registry. */
     knownObjects?: readonly string[];
+    /**
+     * `pack` is being enabled: its own parts are resolved again too, since the packs they need may
+     * have come or gone while it was off and was passed over here.
+     */
+    itself?: boolean;
   },
 ): Promise<void> {
   const rows = await ctx.db
     .selectFrom("core_extensions")
     .select(["id", "source", "commit_oid", "declared", "features", "parts_on"])
-    .where("status", "=", "active")
-    .where("id", "<>", input.pack)
+    .where((eb) =>
+      input.itself
+        ? eb.or([eb("status", "=", "active"), eb("id", "=", input.pack)])
+        : eb.and([eb("status", "=", "active"), eb("id", "<>", input.pack)]),
+    )
     .where("declared", "is not", null)
     .orderBy("id")
     .execute();
@@ -1297,7 +1311,7 @@ export async function reconcileWaiting(
     } catch {
       continue;
     }
-    if (!waitingPacks(declared).includes(input.pack)) continue;
+    if (row.id !== input.pack && !waitingPacks(declared).includes(input.pack)) continue;
     const features = jsonList(row.features);
     const { issues, manifest, on, plan } = await checkManifest(ctx.db, row.id, declared, ctx.now, {
       source: row.source,
@@ -1306,11 +1320,12 @@ export async function reconcileWaiting(
       ...(input.knownObjects ? { knownObjects: input.knownObjects } : {}),
       ...(current ? { current } : { current: await loadSchemaState(ctx.db) }),
     });
-    if (JSON.stringify(on) === JSON.stringify(jsonList(row.parts_on))) continue;
+    const before = jsonList(row.parts_on);
+    if (JSON.stringify(on) === JSON.stringify(before)) continue;
+    const turned = on.filter((p) => !before.includes(p));
     if (issues.length || !manifest || !plan) {
-      const turned = on.filter((p) => !jsonList(row.parts_on).includes(p));
       throw new ValidationError(
-        `${row.id}'s ${turned.length === 1 ? "part" : "parts"} ${turned.join(", ") || "(none)"} ${turned.length === 1 ? "turns" : "turn"} on with ${input.pack} and ${turned.length === 1 ? "does" : "do"} not pass the check${firstIssue(issues)}`,
+        `${row.id}'s ${turned.length === 1 ? "part" : "parts"} ${turned.join(", ") || "(none)"} ${turned.length === 1 ? "turns" : "turn"} on ${row.id === input.pack ? "with it" : `with ${input.pack}`} and ${turned.length === 1 ? "does" : "do"} not pass the check${firstIssue(issues)}`,
         { issues, extension: row.id },
       );
     }
@@ -1331,8 +1346,41 @@ export async function reconcileWaiting(
         now: ctx.now,
       }),
     );
+    ctx.write(...(await documentKindWrites(ctx, row.id, declared, { before, on }, plan.next)));
     current = plan.next;
   }
+}
+
+/**
+ * What follows a part that adds a kind to `id`'s documents (`documentVariants`) as it turns on or
+ * off, `next` being the schema after it. Either way the answers cached for the public are of the
+ * documents as they were, so they are not read again; and once on, what is published already is
+ * read again for the media of that kind.
+ */
+async function documentKindWrites(
+  ctx: HandlerContext,
+  id: string,
+  declared: ExtensionManifest,
+  parts: { before: readonly string[]; on: readonly string[] },
+  next: SchemaState,
+) {
+  const extendedBy = (names: readonly string[]) => [
+    ...new Set(
+      names
+        .flatMap((part) => Object.keys(declared.parts?.[part]?.documentVariants ?? {}))
+        .map((ref) => `${id}.${ref.split(".")[0]}`),
+    ),
+  ];
+  const turnedOn = parts.on.filter((part) => !parts.before.includes(part));
+  const turnedOff = parts.before.filter((part) => !parts.on.includes(part));
+  const changed = extendedBy([...turnedOn, ...turnedOff]);
+  if (!changed.length) return [];
+  const registry = buildRegistry(next);
+  const shown = extendedBy(turnedOn).flatMap((name) => registry.get(name) ?? []);
+  return [
+    ...changed.map((name) => generationWrite(name, ctx.now)),
+    ...(await republishedMediaWrites(ctx.db, shown)),
+  ];
 }
 
 export { CORE_TARGETS };

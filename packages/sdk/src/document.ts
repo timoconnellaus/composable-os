@@ -858,7 +858,8 @@ export function documentMediaReach(
  * true (the reader holds access to the record, ADR 0477), every `holders` object is removed the
  * same way and every `holders` key of an object dropped, unless its `unless` key is true. A value
  * that does not fit the schema is returned as null: an outsider is never shown what was not
- * checked.
+ * checked. An entry of a list whose kind the schema does not have (a variant of a part that is off,
+ * ADR 1130) is left out first, so the rest of the document is still read.
  */
 export function redactDocument(
   schema: DocumentSchema,
@@ -920,9 +921,40 @@ export function redactDocument(
         return { keep: true, value: v };
     }
   };
-  if (!validateDocument(schema, value, { maxBytes: DOCUMENT_MAX_BYTES }).ok) return null;
-  const result = strip(schema.root, value, 0);
+  const known = withoutUnknownKinds(schema, value);
+  if (!validateDocument(schema, known, { maxBytes: DOCUMENT_MAX_BYTES }).ok) return null;
+  const result = strip(schema.root, known, 0);
   return result.keep ? result.value : null;
+}
+
+/** The value with every list entry removed whose kind (its union's tag) the schema has no variant for. */
+function withoutUnknownKinds(schema: DocumentSchema, value: unknown): unknown {
+  const walk = (node: DocumentNode | undefined, v: unknown, depth: number): unknown => {
+    const at = useOf(schema, node);
+    if (!at || depth > DOCUMENT_MAX_DEPTH) return v;
+    if (at.type === "array" && Array.isArray(v)) {
+      const of = useOf(schema, at.of);
+      const kept =
+        of?.type === "union"
+          ? v.filter((item) => {
+              const kind = isObject(item) ? item[of.tag] : undefined;
+              return typeof kind !== "string" || Object.hasOwn(of.variants, kind);
+            })
+          : v;
+      return kept.map((item) => walk(at.of, item, depth + 1));
+    }
+    if ((at.type === "object" || at.type === "union") && isObject(v)) {
+      const kind = at.type === "union" ? String(v[at.tag]) : "";
+      if (at.type === "union" && !Object.hasOwn(at.variants, kind)) return v;
+      const shape = at.type === "object" ? at : at.variants[kind];
+      if (!shape) return v;
+      return Object.fromEntries(
+        Object.entries(v).map(([key, child]) => [key, walk(shape.fields[key], child, depth + 1)]),
+      );
+    }
+    return v;
+  };
+  return walk(schema.root, value, 0);
 }
 
 function visit(

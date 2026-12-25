@@ -717,7 +717,6 @@
     }
   ],
   "requires": {
-    "courses": ["programs", "content"],
     "memberships": ["bookings"],
     "programs": ["bookings"]
   },
@@ -759,6 +758,14 @@
       "today.rows",
       "user.me"
     ]
+  },
+  "parts": {
+    "courses": {
+      "sessionLesson": {
+        "label": "Training sessions as lessons",
+        "needs": ["programs"]
+      }
+    }
   },
   "portal": {
     "bookings": {

@@ -98,7 +98,8 @@ points here.
   not rule on this; the other reading ("what was in it when bought") is a snapshot of refs on the
   enrolment.
 - **Courses requires Programs** (a lesson can be a session). A product without Programs cannot
-  turn Courses on.
+  turn Courses on. (Changed 2026-12-25, stage 78 step 6: Courses requires nothing, and the session
+  lesson is there only with Programs, ADR 0478 as amended.)
 - **Readers see the current published version**, and progress is kept by lesson key.
 - **Prices are the record's**, in the deployment's one currency, read by the host.
 - **Every staff member sees every student's progress** until stage 14a, as Programs has it.
@@ -696,7 +697,8 @@ open (the ADRs have the rest):
   webhook** yet: staff ask (`media.videoRefresh`). **The poster frame** is Stream's, with the token.
 - **A bundle's courses are read from its published version**: a course added to a bundle reaches
   earlier buyers once a person publishes the bundle.
-- **Courses requires Programs** as a declared `requires` the install checks. **Progress needs
+- **Courses requires Programs** as a declared `requires` the install checks (since stage 78 step 6
+  it requires nothing: the session lesson is a part that needs Programs). **Progress needs
   access** (`customer.requireAccess`): the host refuses a student's progress without it, so no
   session program is assigned to someone without access.
 - **The app gets no price and no buy button**: every native block is `noPurchase`, held by the

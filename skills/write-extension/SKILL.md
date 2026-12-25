@@ -710,12 +710,12 @@ extension declares it; it never implements it. Each behaviour the platform has i
   the host makes it when the provider first reports the subscription running and moves it with
   every verified event, its `until` when it stops giving. It is not the `recurring` behaviour
   above. See Memberships' `plan` (ADR 0510).
-- **An extension built on another** declares `requires: ["<id>"]` (Courses requires Programs and
-  Content): the host refuses to install it until that one is installed and on, and `cos deploy`
+- **An extension built on another** declares `requires: ["<id>"]` (Memberships requires
+  Bookings): the host refuses to install it until that one is installed and on, and `cos deploy`
   installs a required pack the product does not list. A general pack requires only general packs
-  (step 3's tier); Courses on Programs is the one dated exception, until stage 78 step 6. Require a pack whose blocks yours need too
-  (Courses' player draws text lessons with Content's rich text, and its block.json `dependsOn`
-  names that block).
+  (step 3's tier). Require a pack whose blocks yours need too, unless the block calls no
+  operation: `cos add` brings such a block with yours whichever packs are listed (Courses' player
+  draws text lessons with Content's rich text, which its block.json `dependsOn` names).
 - **What exists only beside another pack, or when the product switches it on, is a declared part**
   (`parts`, `PartSpec` in `contract.ts`, stage 78 step 5, ADR 1130), never `requires`: requiring a
   pack for one feature makes every business install it. A part is a named group of fields (on the

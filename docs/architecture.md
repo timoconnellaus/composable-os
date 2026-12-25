@@ -3397,9 +3397,9 @@ yet (step 6).
 
 **Courses** (`packs/courses`, stage 42; [ADR 0478](adr/0478-the-courses-pack.md)): themes,
 courses and bundles (publishable, sellable with a tax code, granting an enrolment), enrolments and
-progress, an outline of sections of lessons (video, text, a Programs session, a download) whose
-material is for holders. It requires Programs and Content (`requires`, checked at install; Content
-draws a text lesson, and `cos deploy` installs a required pack product.ts does not list); progress is
+progress, an outline of sections of lessons (video, text, a download) whose
+material is for holders. It requires no other pack; a lesson that is a training session is a part of it
+that needs Programs (`parts.sessionLesson`). Progress is
 written only with access (`customer.requireAccess`); a session lesson's program is assigned on the
 student's first open by an automation calling `x.programs.assign` (a tool's writes start
 automations, and a tool or an automation may call another extension's tool). Its tools ask the
@@ -4272,13 +4272,12 @@ calculates a price, checks a capacity or checks a permission, a block whose `dep
 match the blocks its files import, and a native block whose text or
 spinner takes no colour from `native-base/theme.ts` or that names a colour of its own (ADR 0424,
 amended 2026-11-24): a dark theme is the theme changed. A block may depend on a block of a pack its
-pack requires (the Courses players on Content's rich text); `cos add` and `cos deploy` read each
+pack requires, or on any block that calls no operation (the Courses players on Content's rich text,
+ADR 0708); `cos add` and `cos deploy` read each
 pack's `requires` from the release's `roles.json`. Packs are in two tiers (stage 78,
 [ADR 0980](adr/0980-general-and-domain-packs.md)): a **general** pack, which a business of another
 kind would install unchanged, never requires a **domain** pack, which serves one kind (Programs, a
-gym's training, requires Bookings; Bookings requires nothing). Courses still requires Programs
-until its session lesson is optional (stage 78 step 6), by an explicit, dated exception
-(`TIER_EXCEPTIONS`, `packages/sdk/src/tier.ts`). Each manifest declares its `tier` (stage 78 step 4):
+gym's training, requires Bookings; Bookings requires nothing), with no exception. Each manifest declares its `tier` (stage 78 step 4):
 `pnpm lint` refuses a shipped pack without one (`scripts/check-pack-tiers.mjs`), and `cos ext check`
 and the install check (`tierIssues`, against the installed packs and those beside it) refuse a
 general pack that requires a domain pack or names a domain pack's object outside a part that needs
@@ -4486,7 +4485,7 @@ client's copy of its block exports what the release declares, says which copy is
 | Ticketing | `states`, `capacity`, `sellable`, `customer`, `public`, `customerVia`, a `timezone` field, a pack role, payments | stage 27: objects, tools, check-in and the door role built |
 | Programs | `document`, `publishable` (no public half), `states`, `customer`, `signedIn`, `unique`, `requires: ["bookings"]` (a domain pack on a general one, stage 78, ADR 0980) | stage 41: steps 1 to 6 built (the spine, the dashboard, views and Person tab, hooks and blocks, the draft), and programs saved and read as data (`programSave`, `programGet`; no text form, 2026-12-09); the first client's app is step 7 |
 | Content | `publishable`, rich text, slugs, media | stage 28: steps 1 to 6 built (rich text, `publishable` completed, public reads, media, the editor, the pack: posts and categories, hooks, web and native renderers); the first client's import and blog routes are its own repository's |
-| Courses | `publishable`, `sellable` (grants and a tax code), `access` and holders' parts, `states`, `customer` with `requireAccess`, `requires: ["programs", "content"]`, video media and `media.play` | stage 42: steps 1 to 4, 6, 7 and the draft built ([ADR 0478](adr/0478-the-courses-pack.md)); the import and the first client to come |
+| Courses | `publishable`, `sellable` (grants and a tax code), `access` and holders' parts, `states`, `customer` with `requireAccess`, `parts` (a training session as a lesson, while Programs is on; it requires no other pack, stage 78 step 6), video media and `media.play` | stage 42: steps 1 to 4, 6, 7 and the draft built ([ADR 0478](adr/0478-the-courses-pack.md)); the import and the first client to come |
 | Bookings | `recurring`, `capacity` and `claims` with a waitlist, `unique`, `staffed` (a class is its coach's shift, stage 45), `occupies` (a class takes a room marked "one booking at a time", stage 49 step 2, [ADR 0765](adr/0765-occupies-the-claim-on-a-thing.md)), `states` with windows, staff-only rules and a requested cancel, `allowance` (spender, `waived`), `public`, `customer` with `guardians`, `customerVia`, `bookings.classtype` its own (it requires no other pack, stage 78, ADR 0980) | stage 31a: steps 1 to 6 built (the behaviours, the pack's spine, [ADR 0504](adr/0504-the-bookings-pack.md); spending with the Memberships pack's memberships and passes, and the waitlist with promotion, [ADR 0520](adr/0520-a-waitlist-on-a-claimant.md); parents booking for their children, [ADR 0540](adr/0540-the-family-link.md)); step 7, attendance, moves and cancelling a class; step 8, drop-ins with `sellable.moves`, [ADR 0560](adr/0560-a-paid-line-moves-a-record-that-exists.md)); step 9, messages, the reminder, the dashboard and the coach's app screen, [ADR 0572](adr/0572-bookings-messages-the-dashboard-and-the-coachs-app-screen.md); step 10 to come. Stage 29 step 5: feedback after a class (`bookings.feedback`, a personal link to a Forms form, [ADR 0724](adr/0724-the-receipt-and-the-form-link-slot.md)) |
 | Rostering | `recurring` (duty series, a horizon from its setting), `staffed` (a duty shift is its person's shift), `states`, a pack role (`rostering.team`), grantable and restricted permissions, the roster's rules (`staffing`), the host's tool-only `staffing.*` operations | stage 45: step 4 built (duties, duty series and shifts, the team role, the roster's tools, settings, [ADR 0626](adr/0626-the-rostering-pack-and-bookings-additions.md)); step 6 built (pay periods: `rostering:pay`, restricted and a person's only, who is counted, totals, the not-worked mark, lock, reopen and export, [ADR 0627](adr/0627-pay-periods-the-basis-the-totals-the-lock-and-the-export.md)); step 5 built (each person's private calendar feed: `feed`, `feedRotate`, `feedRevoke`, [ADR 0628](adr/0628-the-staff-calendar-feed-and-the-shared-calendar-writer.md)); step 7 built (the screens as blocks over `@composable-os/pack-rostering/client`, my calendar among them, role clients with grants, `cos rostering import`, [ADR 0629](adr/0629-the-rosters-screens-role-clients-with-grants-and-the-roster-import.md)); checklists (4b) built (a duty's checklist, [ADR 0650](adr/0650-checklists-templates-runs-ticks-and-a-done-run-kept-unchanged.md)) |
 | Daily checklists | no objects: screens and tools over the host's tool-only day-run operations (`checklist.today`, `.day`, `.dayTick`, `.dayDone`, `.days`), tools open to every staff account (`anyStaff`) or held to `checklists:write` (`corePermission`) | built (checklists on their own, [ADR 0651](adr/0651-checklists-on-their-own-a-schedule-a-run-a-day-and-who-may-do-it.md), [ADR 0652](adr/0652-a-tool-for-every-staff-account-and-a-tool-held-to-a-core-permission.md)): Today's checklists (web and the app) and Checklist history; requires nothing |

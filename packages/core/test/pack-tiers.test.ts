@@ -1,8 +1,8 @@
 // Stage 78 step 4 (ADR 0980, ADR 1130 decision 3): a pack's tier, declared and checked. A general
 // pack never requires a domain pack, nor names a domain pack's object outside a part that needs
 // it; the install check refuses both, naming the two packs. Every pack the release carries
-// declares a tier, and passes the rule beside every other (Courses by its dated exception).
-import { TIER_EXCEPTIONS, type TieredPack, tierIssues, toManifest } from "@composable-os/sdk";
+// declares a tier, and passes the rule beside every other.
+import { type TieredPack, tierIssues, toManifest } from "@composable-os/sdk";
 import { beforeAll, describe, expect, it } from "vitest";
 import { checkManifest } from "../src/extensions/install.ts";
 import { extId, manifest } from "./extension-helpers.ts";
@@ -37,24 +37,16 @@ describe("the release's packs", () => {
     for (const m of manifests) expect(tierIssues(m, releasePacks), m.id).toEqual([]);
   });
 
-  it("Courses is the one known breach, by an explicit, dated exception until step 6", () => {
-    expect(Object.keys(TIER_EXCEPTIONS)).toEqual(["courses"]);
-    expect(TIER_EXCEPTIONS.courses).toMatchObject({
-      domain: ["programs"],
-      since: "2026-12-03",
-      until: "stage 78 step 6",
-    });
-    // The same manifest under another id breaks the rule: its requires and its Programs objects.
-    const courses = manifests.find((m) => m.id === "courses");
-    const issues = tierIssues({ ...courses, id: "elsewhere" }, releasePacks);
-    expect(issues[0]).toEqual({
-      path: "requires.0",
-      message:
-        "elsewhere is a general pack and may not require programs, a domain pack (ADR 0980): name what it needs of programs in a part that needs it",
-    });
-    expect(issues.map((i) => i.path)).toContain("permissions.read.1");
-    expect(issues.find((i) => i.path === "permissions.read.1")?.message).toBe(
-      "elsewhere is a general pack and names programs.program, an object of the domain pack programs, outside a part that needs programs (ADR 0980)",
+  it("Courses names Programs only in the part that needs it (stage 78 step 6)", () => {
+    const courses = manifests.find((m) => m.id === "courses") as (typeof manifests)[number];
+    expect(courses.requires).toBeUndefined();
+    const session = { ...courses.parts?.sessionLesson } as Record<string, unknown>;
+    expect(session.needs).toEqual(["programs"]);
+    // The same part without its need breaks the rule, at the first place it names Programs.
+    const { needs: _needs, ...part } = session;
+    const issues = tierIssues({ ...courses, parts: { sessionLesson: part } }, releasePacks);
+    expect(issues[0]?.message).toBe(
+      "courses is a general pack and names programs.program, an object of the domain pack programs, outside a part that needs programs (ADR 0980)",
     );
   });
 });

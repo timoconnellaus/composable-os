@@ -306,30 +306,21 @@ function toolFacts(t) {
   return table(["", ""], rows);
 }
 
-function toolsPage(id, m, ctx) {
-  const parts = [];
-  const tools = Object.entries(m.tools ?? {});
-  parts.push(
-    `Each tool is called as ${code(`x.${id}.<tool>`)}. Its description is the one a model reads. Input and output are the tool's schemas.`,
-  );
-  parts.push("## Tools");
-  if (!tools.length) parts.push("None.");
-  for (const [name, t] of tools) {
-    parts.push(`### ${name}`);
-    parts.push(inline(t.description));
-    parts.push(toolFacts(t));
-    parts.push(`#### Input\n\n${schemaTable(t.input)}`);
-    parts.push(`#### Output\n\n${schemaTable(t.output)}`);
-  }
-  const autos = Object.entries(m.automations ?? {});
-  parts.push("## Automations");
-  if (!autos.length) parts.push("None.");
-  for (const [name, a] of autos) {
+function toolSections(tools, level) {
+  return tools.flatMap(([name, t]) => [
+    `${level} ${name}`,
+    inline(t.description),
+    toolFacts(t),
+    `${level}# Input\n\n${schemaTable(t.input)}`,
+    `${level}# Output\n\n${schemaTable(t.output)}`,
+  ]);
+}
+
+function automationSections(autos, level) {
+  return autos.flatMap(([name, a]) => {
     const trig = a.trigger ?? {};
     const steps = (a.steps ?? []).map((s) => `${code(s.name)} ${cell(s.label ?? "")}`).join("; ");
     const conns = (a.connections ?? []).map((c) => code(c.gatekeeper)).join(", ");
-    parts.push(`### ${name}`);
-    parts.push(`**${inline(a.label ?? name)}.** ${inline(a.description ?? "")}`);
     const rows = [
       [
         "Trigger",
@@ -340,8 +331,45 @@ function toolsPage(id, m, ctx) {
     ];
     if (steps) rows.push(["Steps", steps]);
     if (conns) rows.push(["Gatekeepers", conns]);
-    parts.push(table(["", ""], rows));
-  }
+    return [
+      `${level} ${name}`,
+      `**${inline(a.label ?? name)}.** ${inline(a.description ?? "")}`,
+      table(["", ""], rows),
+    ];
+  });
+}
+
+/** What the pack gains beside another one: its declared parts (ADR 1130). */
+function partSections(m, ctx) {
+  return Object.values(m.parts ?? {}).flatMap((part) => {
+    const needs = list(part.needs).map((p) => `[${p}](/packs/${p}/)`);
+    const operations = list(part.permissions?.operations);
+    return [
+      `## ${inline(part.label)}`,
+      `${inline(part.description ?? "")}${needs.length ? ` On only while ${needs.join(" and ")} ${needs.length === 1 ? "is" : "are"} installed and on.` : ""}${part.switchable ? " Off unless the product turns it on." : ""}`,
+      ...toolSections(Object.entries(part.tools ?? {}), "###"),
+      ...automationSections(Object.entries(part.automations ?? {}), "###"),
+      ...(operations.length
+        ? [`It may also call ${operations.map((o) => operationRef(o, ctx)).join(", ")}.`]
+        : []),
+    ];
+  });
+}
+
+function toolsPage(id, m, ctx) {
+  const parts = [];
+  const tools = Object.entries(m.tools ?? {});
+  parts.push(
+    `Each tool is called as ${code(`x.${id}.<tool>`)}. Its description is the one a model reads. Input and output are the tool's schemas.`,
+  );
+  parts.push("## Tools");
+  if (!tools.length) parts.push("None.");
+  parts.push(...toolSections(tools, "###"));
+  const autos = Object.entries(m.automations ?? {});
+  parts.push("## Automations");
+  if (!autos.length) parts.push("None.");
+  parts.push(...automationSections(autos, "###"));
+  parts.push(...partSections(m, ctx));
   const boards = Object.entries(m.dashboards ?? {});
   if (boards.length) {
     parts.push(

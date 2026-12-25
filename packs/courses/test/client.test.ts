@@ -11,6 +11,7 @@ import {
   createCoursesHooks,
   hostMediaUrl,
   isLive,
+  lessonKindsOf,
   mediaPath,
   newKey,
   noTrialWords,
@@ -22,6 +23,7 @@ import {
   subscriptionStatus,
 } from "../client/index.ts";
 import { lessonsOf, OUTLINE_SCHEMA, type Outline } from "../outline.ts";
+import { OUTLINE_BESIDE_PROGRAMS } from "./outline-schema.ts";
 import { outline } from "./seam.ts";
 
 const sub = (over: Partial<CourseSubscription>): CourseSubscription => ({
@@ -41,6 +43,18 @@ const sub = (over: Partial<CourseSubscription>): CourseSubscription => ({
   actionUrl: null,
   createdAt: "2026-12-15T00:00:00Z",
   ...over,
+});
+
+describe("the kinds of lesson the builder offers", () => {
+  const has = (schema: unknown) => ({
+    objects: [{ fields: [{ name: "outline", options: { document: { schema } } }] }],
+  });
+
+  it("are the host's own schema's: a training session only while Programs is on", () => {
+    expect(lessonKindsOf(has(OUTLINE_BESIDE_PROGRAMS))).toContain("session");
+    expect(lessonKindsOf(has(OUTLINE_SCHEMA))).toEqual(["video", "text", "download"]);
+    expect(lessonKindsOf({ objects: [] })).toBeNull();
+  });
 });
 
 describe("what a member is told about their subscription", () => {
@@ -256,7 +270,7 @@ describe("the course builder's edits", () => {
       video: { media: "med_wrists", poster: "med_poster" },
       duration: 8,
     });
-    expect(validateDocument(OUTLINE_SCHEMA, across).ok).toBe(true);
+    expect(validateDocument(OUTLINE_BESIDE_PROGRAMS, across).ok).toBe(true);
   });
 
   it("puts a lesson dropped past the end at the end, and before the start at the start", () => {

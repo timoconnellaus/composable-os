@@ -1647,8 +1647,8 @@ export interface ExtensionSpec {
    */
   tier?: PackTier;
   /**
-   * Extensions this one needs installed first, by id (stage 42, ADR 0478): Courses requires
-   * Programs. The host refuses to install it while one is missing, and installs shipped ones in
+   * Extensions this one needs installed first, by id (stage 42, ADR 0478): Memberships requires
+   * Bookings. The host refuses to install it while one is missing, and installs shipped ones in
    * that order.
    */
   requires?: readonly string[];

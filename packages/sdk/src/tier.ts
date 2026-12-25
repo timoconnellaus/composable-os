@@ -17,21 +17,6 @@ export interface TieredPack {
   objects: readonly string[];
 }
 
-/**
- * Known breaches, each explicit and dated, each removed by the step that ends it. Keyed by the
- * general pack; the value names the domain packs it may still require and name, and why.
- */
-export const TIER_EXCEPTIONS: Readonly<
-  Record<string, { domain: readonly string[]; since: string; until: string; why: string }>
-> = Object.freeze({
-  courses: {
-    domain: ["programs"],
-    since: "2026-12-03",
-    until: "stage 78 step 6",
-    why: "A session lesson is a Programs session; it becomes a part that needs Programs when declared parts exist (step 5)",
-  },
-});
-
 export interface TierIssue {
   path: string;
   message: string;
@@ -114,10 +99,9 @@ function namedOutsideParts(
 export function tierIssues(manifest: unknown, others: readonly TieredPack[]): TierIssue[] {
   const m = manifest as TierManifest | null;
   if (!m || tierOf(m) !== "general") return [];
-  const excepted = new Set(TIER_EXCEPTIONS[m.id]?.domain ?? []);
   const domain = new Map<string, TieredPack>();
   for (const pack of others) {
-    if (pack.id !== m.id && pack.tier === "domain" && !excepted.has(pack.id)) {
+    if (pack.id !== m.id && pack.tier === "domain") {
       domain.set(pack.id, pack);
     }
   }

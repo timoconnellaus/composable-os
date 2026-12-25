@@ -138,7 +138,7 @@ buttons, fields, lists, sheets, or a pack's screens. Blocks ship inside the plat
    `formPageRoute`, which `src/server.ts` calls, serves the host's page on the site (in an adopted
    site, call it from the site's own Worker before its pages). The Courses
    players (`courses-player`, `courses-native-player`) bring Content's rich text block with them
-   (Courses requires Content): pass `renderText` drawing the lesson's value with it: `RichText` on
+   (Content need not be listed): pass `renderText` drawing the lesson's value with it: `RichText` on
    the web, `RichTextView` with `mediaUrl` and `openUrl` in the app. Knowledge's blocks take
    `knowledge`: `createKnowledgeHooks({ useQuery, useMutation }, api)` from
    `@composable-os/pack-knowledge/client`. The help centre (`knowledge-help-centre`'s `HelpCentre`,

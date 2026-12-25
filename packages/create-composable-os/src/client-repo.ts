@@ -1438,7 +1438,7 @@ export async function deploy(flags: Flags, deps: Deps): Promise<number> {
   const source = releaseSource(hostFlags, scoped, release);
   const { bundle } = await verified(source, product.platform.version, scoped);
   const manifest = bundle.manifest;
-  // A listed pack brings the packs it requires (Courses: Programs, Bookings and Content): the host
+  // A listed pack brings the packs it requires (Memberships and Programs: Bookings): the host
   // installs them too, as the pack cannot install without them.
   const { inRelease, brought, refusal } = releasePacks(
     release.label,
@@ -1739,8 +1739,7 @@ export function kitPacks(kit: ClientKit): Set<string> {
 
 /**
  * The packs a product's packs require and it does not list, from the release's roles.json (each
- * pack's `requires`, ADR 0478), followed to the end: Courses brings Programs, Bookings (which
- * Programs requires) and Content. A kit older than the list brings none.
+ * pack's `requires`, ADR 0478), followed to the end: Memberships brings Bookings. A kit older than the list brings none.
  */
 export function requiredPacks(kit: ClientKit, packs: readonly string[]): string[] {
   const file = kit.get(`${KIT.contract}roles.json`);

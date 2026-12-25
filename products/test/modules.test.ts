@@ -3,7 +3,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { JOURNEYS } from "../src/testing/modules/index.ts";
-import { DOMAIN_PACKS, EVERY_PACK, wordFaults } from "../src/testing/modules.ts";
+import { DOMAIN_PACKS, packsTried, wordFaults } from "../src/testing/modules.ts";
 
 const packs = new URL("../../packs/", import.meta.url);
 const byTier = (tier: string) =>
@@ -20,9 +20,12 @@ describe("the shared modules' test", () => {
     expect(Object.keys(JOURNEYS).sort()).toEqual(byTier("general"));
   });
 
-  it("installs every pack of the release", () => {
+  it("installs every general pack, and a domain pack only where the product lists it", () => {
     expect([...DOMAIN_PACKS].sort()).toEqual(byTier("domain"));
-    expect(EVERY_PACK).toHaveLength(byTier("general").length + byTier("domain").length);
+    expect(packsTried({ packs: [] })).toEqual(byTier("general"));
+    expect(packsTried({ packs: ["programs", "bookings"] })).toEqual(
+      [...byTier("general"), "programs"].sort(),
+    );
   });
 
   it("finds a term left unfilled and another trade's word, and leaves keys and descriptions", () => {

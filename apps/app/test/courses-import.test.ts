@@ -26,7 +26,7 @@ import {
   setVideoHost,
 } from "@composable-os/core";
 import { env } from "@composable-os/db/testing/env";
-import { toManifest } from "@composable-os/sdk";
+import { toManifest, withAllParts } from "@composable-os/sdk";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   runCoursesImport,
@@ -253,9 +253,12 @@ beforeAll(async () => {
   setVideoHost(stream);
   const user = await signUp(hostEnv as never, "admin");
   admin = { id: user.id, email: user.email, name: "Admin", role: "admin" };
-  // Bookings before Programs, which requires it (stage 78, ADR 0980).
+  // Bookings before Programs, which requires it (stage 78, ADR 0980). Every part is on, as the
+  // installer has it with all three here: Courses' session lesson is a part that needs Programs.
   for (const m of [bookings, programs, courses]) {
-    const plan = await planReconcile(db.query, toManifest(m), { now: new Date().toISOString() });
+    const plan = await planReconcile(db.query, withAllParts(toManifest(m)), {
+      now: new Date().toISOString(),
+    });
     await applyPlan((statements) => db.batch(statements), plan);
     await refreshSchemaRegistry(db.query);
   }

@@ -117,73 +117,73 @@
     "skin": "web",
     "width": 880,
     "height": 1577,
-    "fingerprint": "c53a746b5b5b7f6d"
+    "fingerprint": "fe6a17014e45d198"
   },
   "courses-catalogue": {
     "skin": "web",
     "width": 1024,
     "height": 1927,
-    "fingerprint": "e927aa789aea0c89"
+    "fingerprint": "a00e6fdcf5de3d8d"
   },
   "courses-course": {
     "skin": "web",
     "width": 800,
     "height": 1078,
-    "fingerprint": "9cb9e9afbf95dba5"
+    "fingerprint": "6aa581afef40cfd9"
   },
   "courses-my-courses": {
     "skin": "web",
     "width": 720,
     "height": 1002,
-    "fingerprint": "dce7d0b766e89e99"
+    "fingerprint": "7947bc574067c767"
   },
   "courses-native-catalogue": {
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "53e0a6de225280c3"
+    "fingerprint": "d199b6989fbb9d02"
   },
   "courses-native-course": {
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "1e764c1416cc2dc6"
+    "fingerprint": "9555c53ace80fae0"
   },
   "courses-native-my-courses": {
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "75703ad60ea211d6"
+    "fingerprint": "15f477a76e5cffce"
   },
   "courses-native-player": {
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "0e8d6e2bf0d12e57"
+    "fingerprint": "34fbb4060a7e9a32"
   },
   "courses-native-subscription": {
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "aa04c327ce71b06b"
+    "fingerprint": "b8d33a7c58d3683e"
   },
   "courses-player": {
     "skin": "web",
     "width": 800,
     "height": 831,
-    "fingerprint": "3a474a08a949dbb4"
+    "fingerprint": "cdffbf711455dfeb"
   },
   "courses-subscribe": {
     "skin": "web",
     "width": 720,
     "height": 540,
-    "fingerprint": "5757f5e2718e06e1"
+    "fingerprint": "7fc8637c647ec143"
   },
   "courses-subscription": {
     "skin": "web",
     "width": 640,
     "height": 238,
-    "fingerprint": "b3901df69c704de5"
+    "fingerprint": "5e8d3933b7abdf3c"
   },
   "dailychecks-history": {
     "skin": "web",

@@ -219,6 +219,28 @@ describe("the schema language (ADR 0445)", () => {
     expect(redactDocument(schema(), { nonsense: true })).toBeNull();
   });
 
+  it("leaves out a list's entries of a kind the schema no longer has, and only those (ADR 1130)", () => {
+    const text = { type: "object", fields: { kind: { type: "text" }, body: { type: "text" } } };
+    const steps = {
+      root: {
+        type: "object",
+        fields: {
+          steps: {
+            type: "array",
+            of: { type: "union", tag: "kind", variants: { read: text, watch: text } },
+          },
+        },
+      },
+    } as unknown as DocumentSchema;
+    const read = { kind: "read", body: "One" };
+    const known = (list: unknown[]) => redactDocument(steps, { steps: list });
+    expect(known([read, { kind: "train", program: "rec_1" }])).toEqual({ steps: [read] });
+    expect(known([read, { kind: "constructor" }])).toEqual({ steps: [read] });
+    // Any other fault is still no answer: a known kind with a wrong value, an entry of no kind.
+    expect(known([read, { kind: "watch", body: 1 }])).toBeNull();
+    expect(known([read, { body: "No kind" }])).toBeNull();
+  });
+
   it("checks a declared schema and a manifest's document field, with paths", () => {
     expect(
       checkDocumentSchema({

@@ -499,14 +499,14 @@ describe("the product check (stage 81 step 2)", () => {
 
   it("refuses a pack whose requirements the product does not list", () => {
     const p = copy(gym);
-    p.packs = p.packs.filter((pack) => pack !== "content");
+    p.packs = p.packs.filter((pack) => pack !== "bookings");
     const got = messages(p);
     expect(got).toContain(
-      "packs.courses: pack courses requires content, which the product does not list",
+      "packs.memberships: pack memberships requires bookings, which the product does not list",
     );
-    // And the menu still names Content's lists, so it says so too.
-    expect(got).toContain(
-      "places.website.holds[0]: names pack content, which the product does not list",
+    // And the menu still names Bookings' lists, so it says so too.
+    expect(got).toContainEqual(
+      expect.stringContaining("names pack bookings, which the product does not list"),
     );
   });
 });
@@ -556,10 +556,9 @@ describe("a release changing a product (stage 81 step 4)", () => {
       "retired.bookings: pack bookings is both listed and retired",
     ]);
     const q = copy(crm);
-    q.retired = ["courses"];
+    q.retired = ["programs"];
     expect(messages(q)).toEqual([
-      "retired.courses: retired pack courses requires programs, which the product neither lists nor retires",
-      "retired.courses: retired pack courses requires content, which the product neither lists nor retires",
+      "retired.programs: retired pack programs requires bookings, which the product neither lists nor retires",
     ]);
   });
 

@@ -12,7 +12,7 @@ A pack is a shipped extension with its headless client hooks and its blocks, rel
 | --- | --- | --- | --- |
 | [Bookings](/packs/bookings/) | A timetable of classes made from weekly series, rooms and staff members, and the bookings customers make and cancel within the business's rules, by class type. | general |   |
 | [Content](/packs/content/) | Blog posts and their categories: staff write and schedule them, a person publishes them, and the public reads what was published, on the web and in the app. | general |   |
-| [Courses](/packs/courses/) | Video courses sold one at a time or in bundles, watched lesson by lesson, with progress. | general | [programs](/packs/programs/), [content](/packs/content/) |
+| [Courses](/packs/courses/) | Video courses sold one at a time or in bundles, watched lesson by lesson, with progress. | general |   |
 | [Daily checklists](/packs/dailychecks/) | Checklists done on their own: opening, closing and cleaning, due on set days by a set time, ticked off by whoever may do them, with how each day went for those who manage them. | general |   |
 | [Deals](/packs/deals/) | Deals moving through pipelines of stages, with stage rules, probabilities, stage history and the people involved. | general |   |
 | [Equipment](/packs/equipment/) | A register of what the business owns and looks after, with tags, suppliers, costs and warranties; faults reported by staff; items taken out of service by any staff member and put back by a manager. | general |   |

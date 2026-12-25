@@ -396,16 +396,22 @@ describe("cos deploy", () => {
     );
   });
 
-  it("installs the packs a listed pack requires with it (Courses: Programs, Bookings and Content)", async () => {
+  it("installs the packs a listed pack requires with it (Memberships and Programs: Bookings)", async () => {
     await publish("1.0.0");
     const dir = await created();
+    // Courses requires nothing (stage 78 step 6): alone, it brings nothing and nothing is said.
     setPacks(dir, ["courses"]);
+    const alone = await cos("deploy", "--skip-build", "--no-typecheck");
+    expect(alone.code, alone.output).toBe(0);
+    expect(alone.output).not.toContain("too: a pack product.ts lists requires");
+    expect(world.cf.liveBinding("shop-runner", "COS_PACKS")?.text).toBe("courses");
+    // Two that require the same one bring it once.
+    setPacks(dir, ["courses", "memberships", "programs"]);
     const deployed = await cos("deploy", "--skip-build", "--no-typecheck");
     expect(deployed.code, deployed.output).toBe(0);
-    // Followed to the end: Programs requires Bookings (stage 78, ADR 0980).
-    expect(deployed.output).toContain("Installing programs, bookings, content too");
+    expect(deployed.output).toContain("Installing bookings too");
     expect(world.cf.liveBinding("shop-runner", "COS_PACKS")?.text).toBe(
-      "courses,programs,bookings,content",
+      "courses,memberships,programs,bookings",
     );
     // Listed already, nothing is brought or said.
     setPacks(dir, ["content", "bookings", "programs", "courses"]);
@@ -1914,9 +1920,9 @@ describe("blocks (criterion 10)", () => {
       expect.arrayContaining(["web-account", "bookings-timetable", "memberships-mine"]),
     );
 
-    // Courses added to product.ts: the next cos add copies its section and writes it in, and
-    // Programs' (Courses brings Programs).
-    setPacks(dir, ["bookings", "memberships", "courses"]);
+    // Courses and Programs added to product.ts: the next cos add copies their sections and writes
+    // them in.
+    setPacks(dir, ["bookings", "memberships", "courses", "programs"]);
     const again = await cos("add", "web-account");
     expect(again.code, again.output).toBe(0);
     expect(existsSync(join(blocks, "courses-my-courses", "my-courses.tsx"))).toBe(true);
@@ -2081,7 +2087,7 @@ describe("blocks (criterion 10)", () => {
   it("copies Content's rich text with the Courses player, which a text lesson needs", async () => {
     await publish("1.0.0");
     const dir = await created();
-    // Only Courses listed: it requires Content, so the host installs it and its block may come.
+    // Only Courses listed: the block calls no operation, so it comes without Content (ADR 0708).
     setPacks(dir, ["courses"]);
     writeFileSync(
       join(dir, "product.ts"),
@@ -2474,15 +2480,15 @@ describe("product.ts's packs against the release (COS-25)", () => {
 
   it("generate refuses a listed pack whose required pack the release lacks, saying a listed pack requires it", async () => {
     await publish("1.0.0", (files) => {
-      files["packs.json"] = '["courses","programs","content"]\n';
+      files["packs.json"] = '["content","programs"]\n';
     });
     const dir = await created();
-    setPacks(dir, ["courses"]);
+    setPacks(dir, ["programs"]);
     const before = snapshot(dir);
     const generated = await cos("client", "generate");
     expect(generated.code, generated.output).toBe(1);
     expect(generated.output).toContain(
-      "Demo 1.0.0 does not carry the pack bookings that a pack product.ts lists requires (it carries content, courses, programs)",
+      "Demo 1.0.0 does not carry the pack bookings that a pack product.ts lists requires (it carries content, programs)",
     );
     expect(snapshot(dir)).toEqual(before);
   });
@@ -2517,10 +2523,10 @@ describe("product.ts's packs against the release (COS-25)", () => {
 
   it("deploy and generate print the same refusal for the same product.ts and release", async () => {
     await publish("1.0.0", (files) => {
-      files["packs.json"] = '["courses","programs","content","deals"]\n';
+      files["packs.json"] = '["programs","content","deals"]\n';
     });
     const dir = await created();
-    setPacks(dir, ["courses", "bookigns"]);
+    setPacks(dir, ["programs", "bookigns"]);
     world.cf.calls.length = 0;
     const deployed = await cos("deploy", "--skip-build", "--no-typecheck");
     const generated = await cos("client", "generate");
@@ -2554,10 +2560,10 @@ describe("product.ts's packs against the release (COS-25)", () => {
   it("upgrade to a version missing a listed pack's required pack is refused too", async () => {
     await publish("1.0.0");
     await publish("1.1.0", (files) => {
-      files["packs.json"] = '["courses","programs","content"]\n';
+      files["packs.json"] = '["content","programs"]\n';
     });
     const dir = await created();
-    setPacks(dir, ["courses"]);
+    setPacks(dir, ["programs"]);
     const before = snapshot(dir);
     const upgraded = await cos("upgrade", "--version", "1.1.0");
     expect(upgraded.code, upgraded.output).toBe(1);

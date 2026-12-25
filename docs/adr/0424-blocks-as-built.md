@@ -127,6 +127,8 @@ Found while putting the first client's app on the platform.
   lesson with Content's rich text, so `courses-player` depends on `content-rich-text` and
   `courses-native-player` on `content-native-rich-text`, and Courses requires Content (ADR 0478,
   amended the same day). `cos add` counts a pack as listed when a listed pack requires it.
+  (Amended 2026-12-25: Courses no longer requires Content. Its rich text blocks call no operation,
+  so `cos add` brings them whichever packs are listed, ADR 0708.)
 
 Tests: `scripts/check-blocks.test.mjs` (the `native-dark` fixture and the rule's cases; every
 shipped block passes), `packages/client/test/client.test.ts` (each failure's words, from the
