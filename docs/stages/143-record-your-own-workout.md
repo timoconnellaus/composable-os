@@ -79,10 +79,10 @@ pack's.
 
 ## Status
 
-- **Step 1** — in progress — branch `claude/project-thread-5sr9qc` — Private records and a pack's settings in a customer's call
+- **Step 1** — built — PR #1298 — Private records and a pack's settings in a customer's call
 
-- **Step 2** — in progress — branch `claude/project-thread-5sr9qc` — The pack's fields, objects, settings and tools
+- **Step 2** — built — PR #1298 — The pack's fields, objects, settings and tools
 
-- **Step 3** — in progress — branch `claude/project-thread-5sr9qc` — The phone's screens
+- **Step 3** — built — PR #1298 — The phone's screens
 
-- **Step 4** — in progress — branch `claude/project-thread-5sr9qc` — The web's history, progress and coach's view, and the docs
+- **Step 4** — built — PR #1298 — The web's history, progress and coach's view, and the docs

@@ -288,7 +288,7 @@ interface OpensOutside {
         read: string[];
         write: string[];
         guardians?: { write?: boolean; madeBy?: string };
-        delete?: boolean;
+        delete?: boolean | "private";
       };
       public?: { read: string[]; when?: ReadWhen | ReadWhen[] };
       signedIn?: { read: string[]; when?: ReadWhen | ReadWhen[] };
@@ -388,7 +388,11 @@ export function outsideSummary(manifest: OpensOutside | null | undefined): strin
       `  customers see ${manifest.id}.${name} where ${c.field} ${whose}: ` +
         `read ${c.read.join(", ") || "nothing"}; write ${c.write.join(", ") || "nothing"}` +
         // A customer's own records they may put in the Trash (ADR 0414, amended).
-        (c.delete ? "; may put their own in the Trash (my.delete)" : ""),
+        (c.delete === "private"
+          ? "; may put only the ones kept private to them in the Trash (my.delete)"
+          : c.delete
+            ? "; may put their own in the Trash (my.delete)"
+            : ""),
     );
   }
   for (const [name, tool] of Object.entries(manifest.tools)) {
