@@ -396,7 +396,7 @@ interface OpenUse {
   zone: string;
 }
 
-async function openUse(ctx: HandlerContext, spender: RecordRef): Promise<OpenUse | null> {
+export async function openUse(ctx: HandlerContext, spender: RecordRef): Promise<OpenUse | null> {
   const row = await ctx.db
     .selectFrom("core_allowance_use")
     .select(["id", "object_type", "record_id", "period", "zone"])

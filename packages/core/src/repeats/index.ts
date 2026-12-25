@@ -253,6 +253,22 @@ export async function alreadyOn(
   return new Set(rows.map((r) => r.on_id));
 }
 
+/** The ids of the Person's records on one class, the newest first. */
+export async function madeOn(
+  db: Kysely<CoreDatabase>,
+  t: RepeatTarget,
+  person: string,
+  on: string,
+): Promise<string[]> {
+  const { rows } = await db.executeQuery<{ id: string }>(
+    CompiledQuery.raw(
+      `SELECT b.id FROM ${ident(t.makes.source)} b WHERE b.${columnOf(t.makes, t.def.person)} = ? AND b.${columnOf(t.makes, t.on)} = ? ORDER BY b.id DESC`,
+      [person, on],
+    ),
+  );
+  return rows.map((row) => row.id);
+}
+
 /** The record a repeat makes on a class: what the host writes, and what its window is judged by. */
 export function madeValues(t: RepeatTarget, repeat: Repeat, on: string, state?: string): Values {
   const { def, makes } = t;
@@ -314,7 +330,7 @@ async function seriesLives(
   );
   if (!rows[0]) return false;
   const ended = series.recurring?.ended;
-  return !ended || !ended.in.includes(String(valuesFrom(series, rows[0])[ended.field] ?? ""));
+  return !ended?.in.includes(String(valuesFrom(series, rows[0])[ended.field] ?? ""));
 }
 
 /** The days classes were made for, before anyone moved them (core_recurrence_occurrence). */

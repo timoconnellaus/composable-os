@@ -346,6 +346,8 @@ export default defineExtension({
       "capacity.clashes",
       // Whether someone may repeat a class every week (stage 166, ADR 2260).
       "repeat.may",
+      // How many are left on the pack that paid for the last one, for the message.
+      "repeat.left",
       "duplicate.check",
       "waitlist.position",
       "me.family",

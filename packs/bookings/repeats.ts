@@ -922,6 +922,7 @@ function changeRefused(
   const { rule } = details;
   // The move of the booking they have, not the making of the new one, was refused.
   const leaving =
+    !to ||
     (details.state as { id?: string } | null | undefined)?.id === "moved" ||
     rule === "state_request_refused";
   if (error instanceof OpsCallError && error.code === "not_found" && !to) {

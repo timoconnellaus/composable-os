@@ -15,6 +15,7 @@ import { REPEAT_ALLOWED } from "@composable-os/sdk";
 import { z } from "zod";
 import { enforceEntry } from "../agreements/enforce.ts";
 import { heldTerms } from "../allowance/held.ts";
+import { openUse } from "../allowance/records.ts";
 import type { EventSink } from "../automations/types.ts";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "../errors.ts";
 import { getObject } from "../fields/index.ts";
@@ -29,6 +30,7 @@ import {
   type Coming,
   comingOf,
   lookAgainStatement,
+  madeOn,
   madeValues,
   matchesOf,
   planRepeat,
@@ -44,6 +46,7 @@ import {
 import { onRepeatMade } from "../repeats/made.ts";
 import { SYSTEM_USER } from "../users.ts";
 import { orgReader } from "../visibility/index.ts";
+import { readAllowance } from "./allowance.ts";
 import { createRecord, loadRecord, updateRecord } from "./record.ts";
 
 const objectName = z.string().min(1).max(81);
@@ -290,6 +293,35 @@ export const repeatMay = defineOperation({
   },
 });
 
+export const repeatLeft = defineOperation({
+  name: "repeat.left",
+  description:
+    "How many uses are left, in all, on what paid for the last one a repeat booked (a pack of " +
+    "10): null when it was not booked, or is paid from something that is unlimited or starts " +
+    "again each week or month. For the message that a pack is nearly used up. Read-only.",
+  input: z.object({ object: objectName, id: recordId }),
+  output: z.object({ left: z.number().int().nullable() }),
+  permission: "records:read",
+  risk: "read",
+  mcp: { expose: false },
+  async handler(input, ctx) {
+    const t = requireRepeats(input.object);
+    const { values } = await ctx.records.get(t.object.name, input.id).catch(() => {
+      throw new NotFoundError(t.object.name, input.id);
+    });
+    const person = textOf(values[t.def.person]);
+    const on = textOf(values[t.def.last.on]);
+    const made = person && on ? await madeOn(ctx.db, t, person, on) : [];
+    for (const id of made) {
+      const use = await openUse(ctx, { object: t.makes.name, id });
+      if (!use) continue;
+      const view = await readAllowance(ctx, use.object, use.record, ctx.now, { asHost: true });
+      return { left: view.per === "total" ? view.period.left : null };
+    }
+    return { left: null };
+  },
+});
+
 /** The Person asked about: staff's choice, or the customer or a live dependant of theirs. */
 async function askedFor(ctx: HandlerContext, person: string | undefined): Promise<string> {
   const caller = ctx.principal;
@@ -305,7 +337,13 @@ async function askedFor(ctx: HandlerContext, person: string | undefined): Promis
   return person;
 }
 
-export const repeatOperations = [repeatTake, repeatSettle, repeatAsk, repeatMay] as const;
+export const repeatOperations = [
+  repeatTake,
+  repeatSettle,
+  repeatAsk,
+  repeatMay,
+  repeatLeft,
+] as const;
 
 /**
  * A repeat being made, by anyone (operations/record-create.ts): of a class that is on at that time,
