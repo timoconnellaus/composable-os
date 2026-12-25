@@ -454,6 +454,7 @@ core_allowance_use	spent_by	TEXT	text	kysely-text
 core_allowance_use	returned_at	TEXT	timestamptz	name-instant	
 core_allowance_use	returned_by	TEXT	text	kysely-text	
 core_allowance_use	moved_from	TEXT	text	judgment	the id of the use this one took over (0533)
+core_allowance_use	units	-	bigint	judgment	migration 2320 (stage 152): no SQLite column
 core_assignment_fallback	object_type	TEXT	text	kysely-text	
 core_assignment_fallback	user_id	TEXT	text	kysely-text	
 core_assignment_fallback	updated_at	TEXT	timestamptz	name-instant	

@@ -42,6 +42,11 @@ import type { ExtensionManifest, FieldManifest, ObjectManifest } from "./manifes
  *   less time off, their claims with margins, taken rooms, closures and the client's own shifts,
  *   on the kind's step; and staff writes are warned `outside_hours` and `client_busy`.
  *   - `length`: `kind.field`, the minutes a shift of the kind lasts (a service's length).
+ *     With `choice` (stage 152, ADR 2120) a kind may last more than one length: `by` is a relation
+ *     field (one record) of this object to another of this extension's objects, a length of a kind;
+ *     `field` its minutes and `of` its relation to the kind it is a length of. A shift naming one
+ *     lasts that long; one naming none, the kind's own length. The host refuses, for every writer,
+ *     a shift naming another kind's length.
  *   - `step` (optional): `kind.field`, the minutes between start times (15, 30 or 60; 30 when
  *     empty), counted from the organisation's local midnight.
  *   - `rooms` (optional): `kind.field`, a relation (many) of the kind to the things this object
@@ -89,7 +94,7 @@ export interface StaffedSpec {
 
 /** A shift booked at free times (ADRs 0762 and 0763): see `StaffedSpec.open`. */
 export interface StaffedOpenSpec {
-  length: { field: string };
+  length: { field: string; choice?: { by: string; field: string; of: string } };
   step?: { field: string };
   rooms?: { field: string };
   client?: string;
@@ -118,7 +123,15 @@ export const staffedManifestSchema = z
     private: z.boolean().optional(),
     open: z
       .object({
-        length: z.object({ field: path }).strict(),
+        length: z
+          .object({
+            field: path,
+            choice: z
+              .object({ by: fieldName, field: fieldName, of: fieldName })
+              .strict()
+              .optional(),
+          })
+          .strict(),
         step: z.object({ field: path }).strict().optional(),
         rooms: z.object({ field: path }).strict().optional(),
         client: fieldName.optional(),
@@ -322,6 +335,34 @@ export function checkObjectStaffed(
           `${at}.open.${key}.field`,
           `"${open[key]?.field}" must be a number field of ${kindTarget as string}`,
         );
+      }
+    }
+    if (open.length.choice) {
+      const { by, field, of } = open.length.choice;
+      const link = own(object, by);
+      const target = link?.type === "relation" && !link.many ? link.to : undefined;
+      const local = target?.startsWith(`${m.id}.`) ? target.slice(m.id.length + 1) : undefined;
+      const lengths =
+        local && local !== name && Object.hasOwn(m.objects, local) ? m.objects[local] : undefined;
+      if (!lengths) {
+        contract(
+          `${at}.open.length.choice.by`,
+          `"${by}" must be a relation field (one record) of ${name} to another of this extension's objects`,
+        );
+      } else {
+        if (!single(own(lengths, field), ["number"])) {
+          contract(
+            `${at}.open.length.choice.field`,
+            `"${field}" must be a number field of ${target as string}`,
+          );
+        }
+        const kindOf = own(lengths, of);
+        if (kindOf?.type !== "relation" || kindOf.many || kindOf.to !== kindTarget) {
+          contract(
+            `${at}.open.length.choice.of`,
+            `"${of}" must be a relation field (one record) of ${target as string} to ${kindTarget as string}`,
+          );
+        }
       }
     }
     const rooms = kindField("rooms");

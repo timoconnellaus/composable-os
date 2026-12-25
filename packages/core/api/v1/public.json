@@ -5973,7 +5973,12 @@
           }
         ]
       },
-      "invalidates": ["x.bookings.classGet", "x.bookings.timetable"],
+      "invalidates": [
+        "x.bookings.classGet",
+        "x.bookings.oneToOneTimes",
+        "x.bookings.oneToOnes",
+        "x.bookings.timetable"
+      ],
       "pack": "bookings"
     },
     {
@@ -6191,6 +6196,242 @@
           }
         },
         "required": ["class"],
+        "additionalProperties": false
+      },
+      "invalidates": [],
+      "pack": "bookings"
+    },
+    {
+      "name": "x.bookings.oneToOneTimes",
+      "description": "When a one to one can be booked: its free start times for the next 28 days (or from a time), by day in the business's time zone, each with who is free, and who gives it with what they cost on top. The host works them out from open hours, time off, everything else each person is on, rooms and closures, for the length chosen; nothing outside the booking window and nothing over the customer's own. Days without a time are left out, so the first day after one asked for is the next that has one. Read-only. (Extension tool from Bookings 0.1.0.)",
+      "risk": "read",
+      "audiences": ["public"],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "serviceId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "lengthId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "Which of its other lengths (lengths[].id); left out, its first length"
+          },
+          "staffMemberId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "Only this person's; left out, anyone's"
+          },
+          "from": {
+            "type": "string",
+            "allOf": [
+              {
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+              },
+              {
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+              }
+            ],
+            "description": "From this time (ISO 8601). Default: now"
+          },
+          "personId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "A child of theirs (see family); left out, themselves"
+          },
+          "appointmentId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "One of theirs being moved: times as long as it was booked for (lengthId is not read)"
+          }
+        },
+        "required": ["serviceId"],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "timeZone": {
+            "type": "string"
+          },
+          "staffMembers": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": ["string", "null"]
+                },
+                "photo": {
+                  "type": ["string", "null"]
+                },
+                "extra": {
+                  "type": "number",
+                  "description": "On top of the price with them, in the major unit; 0 for none"
+                }
+              },
+              "required": ["id", "name", "photo", "extra"],
+              "additionalProperties": false
+            },
+            "description": "Who has a time, by name"
+          },
+          "days": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "date": {
+                  "type": "string"
+                },
+                "times": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "startsAt": {
+                        "type": "string"
+                      },
+                      "endsAt": {
+                        "type": "string"
+                      },
+                      "staffMemberIds": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        },
+                        "description": "Who is free then"
+                      }
+                    },
+                    "required": ["startsAt", "endsAt", "staffMemberIds"],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": ["date", "times"],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": ["timeZone", "staffMembers", "days"],
+        "additionalProperties": false
+      },
+      "invalidates": [],
+      "pack": "bookings"
+    },
+    {
+      "name": "x.bookings.oneToOnes",
+      "description": "The one to ones a customer can book themselves (personal training, an assessment, a massage): each with its words, photo, lengths and prices, whether it is by video and whether it can be paid for at the business. Only those a person has opened to customers. Who gives one, and when, is oneToOneTimes. Read-only. (Extension tool from Bookings 0.1.0.)",
+      "risk": "read",
+      "audiences": ["public"],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "currency": {
+            "description": "The currency prices are in (ISO 4217); null until the business has set it",
+            "type": ["string", "null"]
+          },
+          "services": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "description": {
+                  "type": ["string", "null"]
+                },
+                "photo": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "media": {
+                          "type": "string"
+                        }
+                      },
+                      "required": ["media"],
+                      "additionalProperties": {}
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Its photo, as the host gives it"
+                },
+                "video": {
+                  "type": "boolean",
+                  "description": "Held over a video call"
+                },
+                "membersOnly": {
+                  "type": "boolean",
+                  "description": "Only a pass or membership that covers it pays"
+                },
+                "payThere": {
+                  "type": "boolean",
+                  "description": "Can be booked now and paid for at the business"
+                },
+                "lengths": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "description": "Pass it as lengthId; null is the first length",
+                        "type": ["string", "null"]
+                      },
+                      "minutes": {
+                        "type": "number"
+                      },
+                      "price": {
+                        "description": "Paid on its own, in the major unit of `currency`; null: not sold alone",
+                        "type": ["number", "null"]
+                      },
+                      "uses": {
+                        "type": "number",
+                        "description": "How many sessions of a pass or membership it uses"
+                      }
+                    },
+                    "required": ["id", "minutes", "price", "uses"],
+                    "additionalProperties": false
+                  },
+                  "description": "Shortest first"
+                }
+              },
+              "required": [
+                "id",
+                "title",
+                "description",
+                "photo",
+                "video",
+                "membersOnly",
+                "payThere",
+                "lengths"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": ["currency", "services"],
         "additionalProperties": false
       },
       "invalidates": [],

@@ -111,16 +111,50 @@ describe("one amount for the next payment", () => {
         currency: "aud",
         description: "Late cancel (Spin, Tue 2 Feb)",
         "metadata[cos_charge]": "pch_1",
+        "metadata[cos_subscription]": "sub_1",
       },
     });
   });
 
   it("asked again after a lost answer, adds nothing", async () => {
     const { stripe, sent } = provider(() => ({
-      body: { data: [{ id: "ii_7", metadata: { cos_charge: "pch_1" } }] },
+      body: {
+        data: [{ id: "ii_7", metadata: { cos_charge: "pch_1", cos_subscription: "sub_1" } }],
+      },
     }));
     expect(await stripe.addCharge(parseAddChargeInput(charge))).toEqual({ ref: "ii_7" });
     expect(sent).toEqual([]);
+  });
+
+  it("left on a subscription that ended, it moves to the one that is paid next", async () => {
+    const old = { id: "ii_7", metadata: { cos_charge: "pch_1", cos_subscription: "sub_0" } };
+    const calls: string[] = [];
+    const free = provider((path, method) => {
+      calls.push(`${method} ${path}`);
+      if (method === "GET") return { body: { data: [old] } };
+      return { body: method === "DELETE" ? { id: "ii_7", deleted: true } : { id: "ii_8" } };
+    });
+    expect(await free.stripe.addCharge(parseAddChargeInput(charge))).toEqual({ ref: "ii_8" });
+    expect(calls).toEqual([
+      "GET /v1/invoiceitems",
+      "DELETE /v1/invoiceitems/ii_7",
+      "POST /v1/invoiceitems",
+    ]);
+
+    // On a payment there already: it is that payment's, and nothing is added.
+    const taken = provider((path, method) => {
+      if (method === "DELETE") {
+        return {
+          status: 400,
+          body: { error: { type: "invalid_request_error", message: "On an invoice." } },
+        };
+      }
+      return {
+        body: path === "/v1/invoiceitems" ? { data: [old] } : { ...old, invoice: "in_1" },
+      };
+    });
+    expect(await taken.stripe.addCharge(parseAddChargeInput(charge))).toEqual({ ref: "ii_7" });
+    expect(taken.sent.filter((call) => call.path === "/v1/invoiceitems")).toEqual([]);
   });
 
   it("comes off until it is on a payment, and says when it is", async () => {

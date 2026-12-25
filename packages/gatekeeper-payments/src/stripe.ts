@@ -406,9 +406,16 @@ export class StripeProvider implements PaymentProvider {
       STRIPE_BILLING_VERSION,
     );
     const items = Array.isArray(made.body.data) ? made.body.data.map(metadataOf) : [];
-    const known = items.find((item) => metadataOf(item.metadata).cos_charge === input.chargeId);
-    const knownRef = stringOrNull(known?.id);
-    if (knownRef) return { ref: knownRef };
+    for (const item of items) {
+      const mark = metadataOf(item.metadata);
+      const ref = stringOrNull(item.id);
+      if (!ref || mark.cos_charge !== input.chargeId) continue;
+      if (mark.cos_subscription === input.subscriptionRef) return { ref };
+      // Made for a subscription that has ended since, which will never take it: off there, and on
+      // here. One already on an invoice is on that payment, so it is not asked for twice.
+      const { removed } = await this.removeCharge({ chargeId: input.chargeId, ref });
+      if (!removed) return { ref };
+    }
     const form = new URLSearchParams();
     form.set("customer", input.customerRef);
     form.set("subscription", input.subscriptionRef);
@@ -417,6 +424,7 @@ export class StripeProvider implements PaymentProvider {
     form.set("description", input.description);
     form.set("discountable", "false");
     form.set("metadata[cos_charge]", input.chargeId);
+    form.set("metadata[cos_subscription]", input.subscriptionRef);
     if (input.tax) {
       form.set("tax_behavior", "inclusive");
       form.set("tax_code", input.tax.taxCode);

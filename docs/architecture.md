@@ -2478,6 +2478,17 @@ Set, changed and removed by the person or a rosterer through the tool-only `staf
 `.clear` and `.list`; an AI's change waits for a person; at most 50 entries a person;
 `user.deactivate` removes a leaver's.
 
+**A customer's one to one** (stage 152, ADRs
+[2120](adr/2120-lengths-uses-and-paying-at-the-business.md) to
+[2123](adr/2123-one-to-ones-in-bookings.md)): `staffed.open.length.choice` lets a shift name another
+length of its kind; `allowance.spends.units` has it spend more than one use, kept on the record
+(`core_allowance_use.units`, migration 2320); `allowance.spends.owed` books it to be paid on the
+day where the business's field allows; `states.moves.customerWindow` gives a customer's own move its
+window; and the tool-only `allowance.options` says what would pay for a record not made yet, judged as
+its create would be. Bookings' tools (`packs/bookings/one-to-ones.ts`, `one-to-ones-setup.ts`) compose
+these for members, a coach's own day and the set-up screen, which a product files under a place's
+settings (`menu.settings.<place>.screens`).
+
 **Free times and the customer's check** (stage 49 step 4, ADRs
 [0762](adr/0762-open-hours-and-free-times.md) and
 [0763](adr/0763-the-customers-check-on-a-free-time.md), `packages/core/src/staffing/free.ts`,
