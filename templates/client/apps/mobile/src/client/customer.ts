@@ -772,6 +772,14 @@ export type Operations = {
     input: { object: string; id: string };
     output: { position: (number) | (null); waiting: (number) | (null) };
   };
+  /**
+   * The numbers this business's own words may state and what each says now: {free cancel time} in a house rule, a "Good to know" line or a paper people sign is always the number in its settings. With `texts`, those texts with the numbers put in; with `of`, one record's own numbers first (a class type with its own free cancel time). Read-only.
+   */
+  "wording.numbers": {
+    kind: "query";
+    input: { texts?: string[]; of?: { object: string; id: string } };
+    output: { numbers: { name: string; words: string; label: string }[]; texts: string[] };
+  };
 };
 
 /** What the runtime needs: each operation's kind, and what a mutation makes stale. */
@@ -872,6 +880,7 @@ export const operations = {
   "subscription.resume": { kind: "mutation", invalidates: ["subscription.coolingOff","subscription.get","subscription.list","subscription.offer.mine","subscription.payments","subscription.portal","subscription.quote"] },
   "subscription.start": { kind: "mutation", invalidates: ["subscription.coolingOff","subscription.get","subscription.list","subscription.offer.mine","subscription.payments","subscription.portal","subscription.quote"] },
   "waitlist.position": { kind: "query", invalidates: [] },
+  "wording.numbers": { kind: "query", invalidates: [] },
 } as const;
 
 export const API_VERSION = "v1";
