@@ -427,7 +427,7 @@ export default defineExtension({
       label: "Where buyers see their tickets",
       description:
         "The page on your site or app where a signed-in buyer sees their tickets. Linked from the " +
-        "tickets email, with ?order=<id>, when it is on your site (Settings → Routine email).",
+        "tickets email, with ?order=<id>, when it is on your site (Settings → Messages).",
       // The link in every buyer's email: a person's to change.
       personApproves: true,
     },
@@ -436,7 +436,7 @@ export default defineExtension({
       label: "Where buyers pay a balance",
       description:
         "The page where a signed-in buyer pays what is owed on an order. Linked from the balance " +
-        "reminders, with ?order=<id>, when it is on your site (Settings → Routine email).",
+        "reminders, with ?order=<id>, when it is on your site (Settings → Messages).",
       personApproves: true,
     },
   },

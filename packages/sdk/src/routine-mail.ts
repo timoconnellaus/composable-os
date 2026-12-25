@@ -114,7 +114,7 @@ export type RoutineSlotSpec =
   | { flag: true }
   /**
    * A link to one of this extension's text settings, used only when it is on the business's own
-   * site (Settings → Routine email); otherwise its optional part is left out. `withId` adds the
+   * site (Settings → Messages); otherwise its optional part is left out. `withId` adds the
    * record's id as that query parameter.
    */
   | { link: string; withId?: string }
@@ -131,7 +131,7 @@ export type RoutineSlotSpec =
    */
   | { formLink: { object: string; setting: string; days?: number; once?: number } }
   /**
-   * The business's name (ADR 0724), which the host fills from Settings → Routine email (the name
+   * The business's name (ADR 0724), which the host fills from Settings → Messages (the name
    * a human admin gave, the one texts begin with): never anything a pack or a sender wrote. Left
    * unset there, the email is held for a person.
    */

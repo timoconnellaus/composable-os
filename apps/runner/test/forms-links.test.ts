@@ -536,7 +536,7 @@ describe("the receipt (criterion 15)", { timeout: 90_000 }, () => {
     for (const s of submissions) await finished("forms.receipt", s.id);
     const mails = await mailsOnce(who.email, 3);
     for (const mail of mails) {
-      // The business's name, from Settings → Routine email; the form's title; nothing typed.
+      // The business's name, from Settings → Messages; the form's title; nothing typed.
       expect(mail.subject).toBe("Gym Co: we got your answers");
       expect(mail.text).toContain("Gym Co got your answers to");
       expect(mail.text).not.toContain(typed);

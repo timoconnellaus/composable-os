@@ -172,7 +172,7 @@ export async function prepareRows(db: Db, p: Prepare): Promise<PreparedRoutineMa
     } else if ("each" in slot) {
       fill.values[name] = await eachSlot(db, records, p.extensionId, name, slot, p.record, fill);
     } else if ("business" in slot) {
-      // The business's name (ADR 0724): the one a human admin gave in Settings → Routine email
+      // The business's name (ADR 0724): the one a human admin gave in Settings → Messages
       // (routineMail.settings.update, human only), never the general settings others may change.
       const business = settings.senderName?.trim() || null;
       fill.values[name] = business;
@@ -180,7 +180,7 @@ export async function prepareRows(db: Db, p: Prepare): Promise<PreparedRoutineMa
       if (!business) {
         fill.problems.push({
           slot: name,
-          why: "the business's name is not set (Settings → Routine email)",
+          why: "the business's name is not set (Settings → Messages)",
         });
       } else if (why) fill.problems.push({ slot: name, why: `${name} holds ${why}` });
     }
@@ -526,6 +526,22 @@ export async function prepareRows(db: Db, p: Prepare): Promise<PreparedRoutineMa
   // or for follow-ups on email. Only on the business's site; without one it has no link.
   const stopScope = stopScopeOf(p.kindId, spec);
 
+  /** Whether a push or text switched on can reach a recipient: never an order's own address. */
+  const goesByPhone = async (recipient: Recipient): Promise<boolean> => {
+    if (recipient.rule === "order" || !recipient.personId) return false;
+    const version: Version | undefined = recipient.self ? message : message.guardian;
+    if (!version) return false;
+    for (const [channel, words] of [
+      ["push", version.push],
+      ["text", version.textMessage],
+    ] as const) {
+      if (!switches[channel] || !words) continue;
+      const reached = await p.reach[channel](db, recipient.personId);
+      if ("to" in reached) return true;
+    }
+    return false;
+  };
+
   const rows: Insertable<CoreDatabase["core_routine_mail"]>[] = [];
   const keys: string[] = [];
   const common = (recipient: Recipient) => ({
@@ -550,6 +566,8 @@ export async function prepareRows(db: Db, p: Prepare): Promise<PreparedRoutineMa
     const guardian = !recipient.self && message.guardian !== undefined;
     const template = guardian ? message.guardian : message;
     if (!template) continue;
+    // Email switched off for this kind (ADR 2082): only for whom its push or text can reach.
+    if (phoneOn && !switches.email && (await goesByPhone(recipient))) continue;
     const values = guardian ? guardianValues : selfValues;
     const subject = renderTemplate(parseTemplate(template.subject), values).slice(0, 300);
     // May it go to them by email at all (their choices, the suppression list)?
@@ -656,7 +674,7 @@ export async function prepareRows(db: Db, p: Prepare): Promise<PreparedRoutineMa
             ? reasons.join("; ").slice(0, 1000)
             : null,
       // An address the host cannot send to is kept, failed with the reason, in the log staff
-      // read (Settings → Routine email), never dropped in silence (the fourth review).
+      // read (Settings → Messages), never dropped in silence (the fourth review).
       // One the person stopped (or whose address is suppressed) is `stopped`: kept in the log,
       // never sent and never held (ADR 0675).
       status: !on
@@ -733,9 +751,9 @@ export async function prepareRows(db: Db, p: Prepare): Promise<PreparedRoutineMa
         let tooLong: string | null = null;
         // Not set up: no zone for quiet hours, or (a text) no name to begin with.
         const unset = !zone
-          ? "set the time zone quiet hours are read in (Settings → Routine email)"
+          ? "set the time zone quiet hours are read in (Settings → Messages)"
           : channel === "text" && !sender
-            ? "set the name texts begin with (Settings → Routine email)"
+            ? "set the name texts begin with (Settings → Messages)"
             : null;
         if (channel === "push") {
           subject = renderTemplate(parseTemplate(words[0] as string), values);

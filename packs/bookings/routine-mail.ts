@@ -4,7 +4,7 @@
 // (ADR 0560), never anyone the pack names. The words are these: the host fills each slot from the
 // booking and its class, checks every value it puts in (a class title or a member's name that
 // holds a link, an address or markup is held for a person), and links only to the gym's own site
-// (Settings → Routine email). The automations (automations.ts) say which kind and message, about
+// (Settings → Messages). The automations (automations.ts) say which kind and message, about
 // which booking, and pass only the choices, moments and flags declared here. An admin can turn
 // any kind off.
 //

@@ -278,7 +278,7 @@ export async function claimRoutineMail(
             title: "Receipts reached today's limit",
             body:
               `${settings.receiptDailyCap} receipts went out in the last day, so the rest are not ` +
-              "sent (Settings → Routine email sets the limit). If this is not a busy day, it may be spam.",
+              "sent (Settings → Messages sets the limit). If this is not a busy day, it may be spam.",
             dedupeKey: `routine-mail.receipt-cap:${now.slice(0, 10)}`,
             source: { actor: "system" },
           },
@@ -316,7 +316,7 @@ export async function claimRoutineMail(
             title: "Routine email reached today's limit",
             body:
               `${settings.orgDailyCap} routine emails went out in the last day. The rest wait in ` +
-              "Approvals until a person approves them (Settings → Routine email sets the limit).",
+              "Approvals until a person approves them (Settings → Messages sets the limit).",
             dedupeKey: `routine-mail.org-cap:${now.slice(0, 10)}`,
             source: { actor: "system" },
           },
@@ -461,7 +461,7 @@ async function personalLinkAtSend(
   if (!site || !plan.sentTo) {
     return {
       unsent: "failed",
-      why: "a personal link is on the business's site: set it in Settings → Routine email",
+      why: "a personal link is on the business's site: set it in Settings → Messages",
     };
   }
   const problem = await linkFormNow(db, now, plan.formObject, plan.formId);

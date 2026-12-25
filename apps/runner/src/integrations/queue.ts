@@ -99,7 +99,7 @@ export type QueueCaller =
         extensionId: string;
         siteOrigin: string | null;
         /**
-         * The business's own reply address (Settings → Routine email, a human admin's; stage 66
+         * The business's own reply address (Settings → Messages, a human admin's; stage 66
          * step 9): the only Reply-To routine email may carry and keep its routine kind.
          */
         replyTo?: string | null;

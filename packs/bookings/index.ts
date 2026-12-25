@@ -2018,7 +2018,7 @@ export default defineExtension({
       label: "Where {term:customers} see their bookings",
       description:
         "The page on your site where a signed-in {term:customer} sees their bookings (https), linked from " +
-        "every booking email, when it is on your site (Settings → Routine email). Empty: the emails " +
+        "every booking email, when it is on your site (Settings → Messages). Empty: the emails " +
         "say to sign in.",
       // The link every member email carries: a person's to change, as the booking rules are.
       personApproves: true,

@@ -20,6 +20,7 @@ import { z } from "zod";
 import { ValidationError } from "../errors.ts";
 import { evaluateGate } from "../gate.ts";
 import { defineOperation } from "../operation.ts";
+import { pushTarget } from "../push/devices.ts";
 import {
   bookingPageOf,
   loadRoutineMailSettings,
@@ -110,6 +111,9 @@ const settingsOutput = z.object({
     .string()
     .nullable()
     .describe("The business's own reply address: routine email's Reply-To; none, no Reply-To"),
+  alertsReady: z
+    .boolean()
+    .describe("Alerts to phones are set up on this deployment; without it a push goes to no one"),
   textOnlyWithoutApp: z
     .boolean()
     .describe("A customer reached by a push on the business's app is not also texted"),
@@ -205,7 +209,7 @@ export const routineMailGet = defineOperation({
           host: k.host,
           channels: channelsOf(k.spec).map((channel) => ({
             channel,
-            on: channel === "email" ? k.on : k.on && k.channels[channel],
+            on: k.on && k.channels[channel],
           })),
           essential: essentialOf(k.spec),
           purpose: k.spec.purpose ?? "account",
@@ -221,6 +225,7 @@ export const routineMailGet = defineOperation({
       siteOrigin: settings.siteOrigin,
       bookingPage: settings.bookingPage,
       replyTo: settings.replyTo,
+      alertsReady: Boolean(await pushTarget(ctx.db)),
       textOnlyWithoutApp: settings.textOnlyWithoutApp,
       quietHours: settings.quietHours,
       quietZone: settings.quietZone,
@@ -378,7 +383,7 @@ export const routineMailSettingsUpdate = defineOperation({
     "null: none), the business's own reply " +
     "address routine email carries as its Reply-To (replyTo; null: none), the organisation's daily " +
     "limit (orgDailyCap), the receipts' own daily limit (receiptDailyCap) or how long the log is kept (retentionMonths). Switch a kind's text or push " +
-    "on (channels: { 'bookings.reminder': { push: true } }, only channels the kind declares), " +
+    "on (channels: { 'bookings.reminder': { push: true } }, only channels the kind declares; email: false, for an optional kind, sends no email of it to anyone its text or push can reach), " +
     "whether a customer reached by push is also texted (textOnlyWithoutApp), or quiet hours, when " +
     "texts and pushes wait (quietHours: { start: '21:00', end: '07:00' }; the same start and end: " +
     "none) and the time zone they are read in (quietZone, e.g. 'Europe/London'), or the name every " +
@@ -401,7 +406,13 @@ export const routineMailSettingsUpdate = defineOperation({
     channels: z
       .record(
         z.string().max(80),
-        z.object({ text: z.boolean().optional(), push: z.boolean().optional() }).strict(),
+        z
+          .object({
+            email: z.boolean().optional(),
+            text: z.boolean().optional(),
+            push: z.boolean().optional(),
+          })
+          .strict(),
       )
       .optional(),
     textOnlyWithoutApp: z.boolean().optional(),
@@ -464,6 +475,12 @@ export const routineMailSettingsUpdate = defineOperation({
         if (switches[channel] !== undefined && !has.has(channel)) {
           throw new ValidationError(`${id} does not go by ${channel}`, { kind: id, channel });
         }
+      }
+      if (switches.email === false && essentialOf(kind.spec)) {
+        throw new ValidationError(
+          `${kind.spec.label} is always emailed while it is on: it is about something booked or paid for`,
+          { kind: id, channel: "email" },
+        );
       }
     }
     let siteOrigin: string | null | undefined;
@@ -574,7 +591,7 @@ export const messagesTextSpend = defineOperation({
   name: "messages.textSpend",
   description:
     "This month's spend on texts (ADR 0672): the segments sent, the estimate the limit is " +
-    "counted with (segments times the price per segment set in Settings → Routine email), what " +
+    "counted with (segments times the price per segment set in Settings → Messages), what " +
     "the text provider reported, and the month's limit. Amounts in minor units of the business's " +
     "currency. Admins only. Read-only.",
   input: z.object({}),

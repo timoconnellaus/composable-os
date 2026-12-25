@@ -116,7 +116,7 @@ export const CORE_SETTINGS: Readonly<
     route: "/settings/general",
     suggests: null,
   },
-  routineEmail: { label: "Routine email", route: "/settings/routine-email", suggests: null },
+  routineEmail: { label: "Messages", route: "/settings/routine-email", suggests: null },
   agreements: { label: "Agreements", route: "/settings/agreements", suggests: "people" },
   notes: { label: "Notes", route: "/settings/notes", suggests: "people" },
   duplicates: { label: "Duplicate settings", route: "/settings/duplicates", suggests: "people" },
