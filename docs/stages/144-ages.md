@@ -64,4 +64,4 @@ happens at a birthday (piece 23), and ages by location (piece 28).
 
 ## Status
 
-- **Step 1** — built — PR pending — migration 2240, ADRs 2040 and 2041.
+- **Step 1** — built — PR #1325 — migration 2240, ADRs 2040 and 2041.
