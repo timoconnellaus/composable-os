@@ -5096,7 +5096,7 @@
     },
     {
       "name": "me.getIn.code",
-      "description": "The door code, as a signed-in customer who may come in right now; otherwise the first reason why not. Judged afresh on every call: show the code only for showFor seconds, ask again, and hide it if the answer changes. Each showing is recorded, and counts as coming in. first is true the first time, to say what sharing it leads to.",
+      "description": "The door code, as a signed-in customer who may come in right now; otherwise the first reason why not. Judged afresh on every call: show the code only for showFor seconds, ask again, and hide it if the answer changes. Each showing is recorded, and counts as coming in. warning is said the first time: what bringing someone in leads to.",
       "risk": "write",
       "audiences": ["customer"],
       "kind": "mutation",
@@ -5121,8 +5121,8 @@
             "description": "Seconds",
             "type": ["number", "null"]
           },
-          "first": {
-            "type": "boolean"
+          "warning": {
+            "type": ["string", "null"]
           },
           "reason": {
             "anyOf": [
@@ -5174,7 +5174,7 @@
             ]
           }
         },
-        "required": ["code", "showFor", "first", "reason"],
+        "required": ["code", "showFor", "warning", "reason"],
         "additionalProperties": false
       },
       "invalidates": [

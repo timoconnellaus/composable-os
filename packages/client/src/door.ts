@@ -47,8 +47,8 @@ export interface DoorCode {
   code: string | null;
   /** How many seconds it may stay on the screen without asking again. */
   showFor: number | null;
-  /** The first time this person has seen it. */
-  first: boolean;
+  /** Said the first time this person sees it: what bringing someone in leads to. */
+  warning: string | null;
   reason: DoorReason | null;
 }
 

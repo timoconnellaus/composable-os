@@ -11,7 +11,7 @@ and [146](146-on-hold.md), ADRs [0783](../adr/0783-a-persons-code-the-rotating-a
 **Spec agreed (owner, 2026-12-25).** Piece 29 of the gym app plan. Numbers: migrations 2490 to 2499,
 ADRs 2290 to 2299.
 
-- **All steps** — built — PR #PRNUM — Getting in: visits, may they come in now, the door code, the Get in button, the check-in tablet, Settings and Who's in now; migration 2490, ADRs 2290-2293
+- **All steps** — built — PR #1330 — Getting in: visits, may they come in now, the door code, the Get in button, the check-in tablet, Settings and Who's in now; migration 2490, ADRs 2290-2293
 
 ## Goal
 

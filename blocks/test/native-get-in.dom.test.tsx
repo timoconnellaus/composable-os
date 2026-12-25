@@ -69,7 +69,10 @@ describe("the door code", () => {
   });
 
   it("the first time says what bringing someone in leads to", async () => {
-    ask.mockResolvedValue({ ...doorCode, first: true });
+    ask.mockResolvedValue({
+      ...doorCode,
+      warning: "Coming in with someone who isn't a member counts as a warning.",
+    });
     const el = await screen({ ...getInNow, help: null, nobodyOn: false });
     expect(el.textContent).toContain(
       "Coming in with someone who isn't a member counts as a warning.",
@@ -83,7 +86,7 @@ describe("the door code", () => {
     ask.mockResolvedValue({
       code: null,
       showFor: null,
-      first: false,
+      warning: null,
       reason: { ...owes, code: "on_hold", step: "message", words: "You can't come in just now." },
     });
     await pass(20_000);
@@ -132,7 +135,7 @@ describe("the door won't open yet", () => {
     ask.mockResolvedValue({
       code: null,
       showFor: null,
-      first: false,
+      warning: null,
       reason: { ...owes, step },
     });
 

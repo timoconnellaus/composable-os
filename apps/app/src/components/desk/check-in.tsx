@@ -141,11 +141,7 @@ function Answer({ arrival }: { arrival: Arrival }) {
 }
 
 function Notice({ children }: { children: string | null }) {
-  return children ? (
-    <p role="alert" className="text-xl text-destructive">
-      {children}
-    </p>
-  ) : null;
+  return children ? <FieldError className="text-xl">{children}</FieldError> : null;
 }
 
 function Ready({

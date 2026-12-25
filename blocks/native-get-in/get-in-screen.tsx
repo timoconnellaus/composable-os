@@ -122,7 +122,7 @@ export function GetInScreen(props: GetInScreenProps) {
       ) : (
         <>
           {shown.answer?.code ? (
-            <Code place={data.location.name} code={shown.answer.code} first={shown.first} />
+            <Code place={data.location.name} code={shown.answer.code} warning={shown.warning} />
           ) : (
             <>
               <PlaceNow now={data} />
@@ -158,7 +158,7 @@ function useDoorCode(door: DoorHooks, on: boolean) {
   const [answer, setAnswer] = useState<{ code: string | null; reason: DoorReason | null } | null>(
     null,
   );
-  const [first, setFirst] = useState(false);
+  const [warning, setWarning] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
   const asked = useRef(0);
   const goes = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -178,7 +178,7 @@ function useDoorCode(door: DoorHooks, on: boolean) {
         clearTimeout(goes.current);
         setFailed(false);
         setAnswer({ code: said.code, reason: said.reason });
-        if (said.first) setFirst(true);
+        if (said.warning) setWarning(said.warning);
         if (said.code) {
           const left = (said.showFor ?? 0) * 1000 - (Date.now() - from);
           goes.current = setTimeout(() => setAnswer(null), Math.max(left, 0));
@@ -204,11 +204,11 @@ function useDoorCode(door: DoorHooks, on: boolean) {
       hide();
     };
   }, [on, ask, hide]);
-  return { answer, first, failed, ask };
+  return { answer, warning, failed, ask };
 }
 
 /** The code, in figures to read from a step away. */
-function Code({ place, code, first }: { place: string; code: string; first: boolean }) {
+function Code({ place, code, warning }: { place: string; code: string; warning: string | null }) {
   return (
     <>
       <View
@@ -223,11 +223,9 @@ function Code({ place, code, first }: { place: string; code: string; first: bool
         </Text>
         <Text style={styles.quiet}>Don't pass it on</Text>
       </View>
-      {first ? (
+      {warning ? (
         <View style={styles.warning} accessibilityRole="alert">
-          <Text style={styles.words}>
-            Coming in with someone who isn't a member counts as a warning.
-          </Text>
+          <Text style={styles.words}>{warning}</Text>
         </View>
       ) : null}
     </>

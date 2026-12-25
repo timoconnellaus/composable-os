@@ -21,7 +21,7 @@ export const getInNow: GetIn = {
   },
 };
 
-export const doorCode: DoorCode = { code: "4417#", showFor: 30, first: false, reason: null };
+export const doorCode: DoorCode = { code: "4417#", showFor: 30, warning: null, reason: null };
 
 export const owes: DoorReason = {
   code: "owing",

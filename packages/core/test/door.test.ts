@@ -482,7 +482,10 @@ describe("each reason stops the code with its own sentence", () => {
   it("someone put on hold a minute ago loses a code already on the screen", async () => {
     const who = await onPlan();
     const shown = await own(who, "me.getIn.code");
-    expect(shown).toMatchObject({ code: CODE, first: true });
+    expect(shown).toMatchObject({
+      code: CODE,
+      warning: "Coming in with someone who isn't a customer counts as a warning.",
+    });
     expect(shown.showFor).toBe(30);
     const next = minutes(AT_10, 1);
     await staff(
@@ -592,7 +595,7 @@ describe("the code", () => {
     const who = await onPlan();
     await own(who, "me.getIn.code");
     await own(who, "me.getIn.code", {}, minutes(AT_10, 1));
-    expect((await own(who, "me.getIn.code", {}, minutes(AT_10, 30))).first).toBe(false);
+    expect((await own(who, "me.getIn.code", {}, minutes(AT_10, 30))).warning).toBeNull();
     const { items } = await staff("door.log", { personId: who.principal.personId });
     expect(items.map((i: Any) => [i.what, i.at, i.until])).toEqual([
       ["shown", minutes(AT_10, 30), minutes(AT_10, 30)],

@@ -964,7 +964,7 @@ Whether you, a signed-in customer, may come in right now, and if not the first r
 
 ## me.getIn.code
 
-The door code, as a signed-in customer who may come in right now; otherwise the first reason why not. Judged afresh on every call: show the code only for showFor seconds, ask again, and hide it if the answer changes. Each showing is recorded, and counts as coming in. first is true the first time, to say what sharing it leads to.
+The door code, as a signed-in customer who may come in right now; otherwise the first reason why not. Judged afresh on every call: show the code only for showFor seconds, ask again, and hide it if the answer changes. Each showing is recorded, and counts as coming in. warning is said the first time: what bringing someone in leads to.
 
 |  |  |
 | --- | --- |
@@ -985,7 +985,7 @@ The door code, as a signed-in customer who may come in right now; otherwise the 
 | --- | --- | --- | --- | --- |
 | `code` | string or null | yes |   |   |
 | `showFor` | number or null | yes |   | Seconds |
-| `first` | boolean | yes |   |   |
+| `warning` | string or null | yes |   |   |
 | `reason` | object or null | yes |   |   |
 | `reason.code` | `"on_hold"`, `"paused"`, `"no_plan"`, `"not_here"`, `"closed"`, `"plan_hours"`, `"bookings_only"`, `"staffed_only"`, `"birth_date_needed"`, `"too_young"`, `"sign_alone"`, `"sign"`, `"owing"` | yes |   |   |
 | `reason.words` | string | yes |   |   |

@@ -59,6 +59,7 @@ import { hostView } from "../orders/moves.ts";
 import { CHECKIN_ROLE } from "../pack-roles.ts";
 import { identifyPerson } from "../people-codes/identify.ts";
 import { holdsPermission } from "../principals.ts";
+import { inProductWords } from "../product.ts";
 import { jsonList } from "../records/common.ts";
 import { loadGeneralSettings } from "../settings.ts";
 import { orgReader, visibleSource } from "../visibility/index.ts";
@@ -939,13 +940,13 @@ export const meGetInCode = defineOperation({
   description:
     "The door code, as a signed-in customer who may come in right now; otherwise the first reason " +
     "why not. Judged afresh on every call: show the code only for showFor seconds, ask again, and " +
-    "hide it if the answer changes. Each showing is recorded, and counts as coming in. first is " +
-    "true the first time, to say what sharing it leads to.",
+    "hide it if the answer changes. Each showing is recorded, and counts as coming in. warning is " +
+    "said the first time: what bringing someone in leads to.",
   input: z.object({ location: locationId }),
   output: z.object({
     code: z.string().nullable(),
     showFor: z.number().nullable().describe("Seconds"),
-    first: z.boolean(),
+    warning: z.string().nullable(),
     reason: myReason.nullable(),
   }),
   permission: "records:read",
@@ -968,7 +969,7 @@ export const meGetInCode = defineOperation({
     const { reason } = await mayComeIn(ctx, me, here, { asked: "code", why: true });
     if (reason) {
       await queueDoorEvent(ctx, { location, personId: me, what: "stopped", reason: reason.code });
-      return { code: null, showFor: null, first: false, reason: mine(reason) };
+      return { code: null, showFor: null, warning: null, reason: mine(reason) };
     }
     const code = await readCode(ctx, location);
     const seen = await ctx.db
@@ -983,7 +984,9 @@ export const meGetInCode = defineOperation({
     return {
       code,
       showFor: SHOWN_SECONDS,
-      first: !seen,
+      warning: seen
+        ? null
+        : inProductWords("Coming in with someone who isn't a customer counts as a warning."),
       reason: null,
     };
   },
