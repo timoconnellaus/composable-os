@@ -3,7 +3,7 @@
 Read first: [`AGENTS.md`](../../AGENTS.md), [`skills/product-gym/SKILL.md`](../../skills/product-gym/SKILL.md),
 ADR [1790](../adr/1790-one-phone-app-shell-a-product-gives-its-tabs.md) (the phone app's shell), ADR
 [2010](../adr/2010-five-tabs-and-the-parts-packs-put-on-them.md) (this stage's shape), ADR
-[1041](../adr/1041-a-clients-brand-and-the-pages-it-hosts-for-buyers.md) (a client's brand); the
+[2011](../adr/2011-light-or-dark-is-the-gyms-choice.md) (light or dark); the
 drawings in [`.kim/mockups/gym/five-tabs/`](../../.kim/mockups/gym/five-tabs/); code:
 `blocks/native-app/app-shell.tsx`, `blocks/native-base/`,
 `packs/bookings/blocks/bookings-native-member-app/`.
