@@ -273,6 +273,7 @@ export function useOneToOneBooking(
   async function confirm(): Promise<void> {
     if (!told || !pay || !startsAt || book.isPending) return;
     setProblem(null);
+    if (!bring.ready()) return;
     const there = pay === "there" ? told.there : null;
     let outcome: AgreementsOutcome<Out<"x.bookings.bookOneToOne">>;
     try {

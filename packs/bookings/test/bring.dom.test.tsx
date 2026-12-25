@@ -121,11 +121,13 @@ describe("a class that needs something, on the phone", () => {
 
   it("does not book while a must-have is not said, and says which", async () => {
     const sent = await open({ "x.bookings.whatToBring": neverSaid });
-    says("Say how you have this first: grip socks.");
+    saysNo("Choose an option");
     await press("Book class");
     expect(sent).toEqual([]);
+    says("Choose an option for grip socks first.");
+    says("Choose an option.");
     await press("Buy$15.00");
-    saysNo("Say how you have this first");
+    saysNo("Choose an option");
     await press("Book class · $15.00");
     expect(sent).toMatchObject([{ gear: [{ item: "gear_socks", way: "buy" }] }]);
   });
@@ -146,6 +148,20 @@ function Mine({ bookings }: { bookings: BookingsHooks }) {
     <>
       <WhatToBring bring={bring} />
       <p>{bring.line}</p>
+    </>
+  );
+}
+
+function Asking({ bookings }: { bookings: BookingsHooks }) {
+  const bring = useBring({ useState }, bookings, { classId: "c_1" });
+  const [on, setOn] = useState(false);
+  return (
+    <>
+      <WhatToBring bring={bring} />
+      <button type="button" onClick={() => bring.ready() && setOn(true)}>
+        Go on
+      </button>
+      {on ? "Went on" : null}
     </>
   );
 }
@@ -173,6 +189,19 @@ describe("a booking there is, on the website", () => {
     expect(sent).toEqual([{ bookingId: "b_1", gear: [{ item: "gear_socks", way: "own" }] }]);
     says("It is too late to change it.");
     expect(on()).toBe(1);
+  });
+
+  it("goes to the thing not said when somebody presses to book", async () => {
+    const bookings = bringHooks({ "x.bookings.whatToBring": neverSaid });
+    await draw(<Asking bookings={bookings} />);
+    await press("Go on");
+    says("Choose an option.");
+    const own = document.querySelector<HTMLElement>("[role=radio]");
+    expect(document.activeElement).toBe(own);
+    await act(async () => own?.click());
+    saysNo("Choose an option");
+    await press("Go on");
+    says("Went on");
   });
 
   it("cannot be changed once it is paid for", async () => {

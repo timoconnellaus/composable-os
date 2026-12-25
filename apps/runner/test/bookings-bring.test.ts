@@ -245,7 +245,7 @@ describe("booking with gear", { timeout: 60_000 }, () => {
     expect(await book(who, id)).toMatchObject({
       result: "refused",
       reason: "gear",
-      message: "Say how you have this first: grip socks.",
+      message: "Choose an option for grip socks first.",
     });
     const mine = await book(who, id, { gear: [{ item: socks, way: "own" }] });
     expect(mine.result).toBe("booked");

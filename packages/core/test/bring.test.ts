@@ -163,7 +163,7 @@ describe("what a class needs", () => {
     const { call } = await someone("Priya");
     const nothing = await refusal(call("my.create", { object: BOOKING, values: { klass } }));
     expect(nothing).toMatchObject({ code: "invalid_input", details: { rule: "gear" } });
-    expect(nothing.message).toBe("Say how you have this first: grip socks.");
+    expect(nothing.message).toBe("Choose an option for grip socks first.");
     const sent = {
       items: [{ item: socks, way: "borrow", price: 0, name: "Mine", must: false }],
     };

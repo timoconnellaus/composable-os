@@ -262,7 +262,7 @@ function PayForm({
 
   async function submit(e: FormEvent) {
     e.preventDefault();
-    await pay();
+    if (bring.ready()) await pay();
   }
 
   if (paying && credit) {
@@ -358,7 +358,7 @@ function PayForm({
         <p className="text-muted-foreground text-sm">{bring.missing ?? bring.added}</p>
       ) : null}
       <div className="flex flex-wrap gap-2">
-        <Button type="submit" disabled={busy || Boolean(bring.missing)}>
+        <Button type="submit" disabled={busy}>
           {busy ? "Opening the payment page…" : "Pay"}
         </Button>
         <Button

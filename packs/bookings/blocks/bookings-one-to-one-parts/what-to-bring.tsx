@@ -5,7 +5,7 @@
 // it follows the phone's (.kim/mockups/gym/community/, "class").
 import type { Bring } from "@composable-os/pack-bookings/client";
 import { t } from "@composable-os/pack-bookings/messages";
-import { type ReactNode, useId } from "react";
+import { type ReactNode, useEffect, useId, useRef } from "react";
 import { Field, FieldError, FieldLabel, FieldTitle } from "../ui-field/field.tsx";
 import { RadioGroup, RadioGroupItem } from "../ui-radio-group/radio-group.tsx";
 
@@ -35,14 +35,21 @@ export function BringLines({
 
 function Ask({ ask, pick }: { ask: Bring["asks"][number]; pick: Bring["pick"] }) {
   const id = useId();
+  const group = useRef<HTMLDivElement>(null);
+  // Pressed to book with this not said: the page goes to it.
+  useEffect(() => {
+    if (ask.goTo) group.current?.querySelector<HTMLElement>("[role=radio]")?.focus();
+  }, [ask.goTo]);
   return (
-    <div className="grid gap-2">
+    <div ref={group} className="grid gap-2">
       <div className="flex flex-wrap justify-between gap-x-4">
         <FieldTitle id={id}>{ask.heading}</FieldTitle>
         {ask.note ? <span className="text-muted-foreground text-sm">{ask.note}</span> : null}
       </div>
       <RadioGroup
         aria-labelledby={id}
+        aria-describedby={ask.problem ? `${id}-problem` : undefined}
+        aria-invalid={ask.problem ? true : undefined}
         value={ask.choices.find((c) => c.on)?.way ?? ""}
         disabled={!pick}
         onValueChange={(way) => {
@@ -69,6 +76,7 @@ function Ask({ ask, pick }: { ask: Bring["asks"][number]; pick: Bring["pick"] })
           </Field>
         ))}
       </RadioGroup>
+      {ask.problem ? <FieldError id={`${id}-problem`}>{ask.problem}</FieldError> : null}
     </div>
   );
 }

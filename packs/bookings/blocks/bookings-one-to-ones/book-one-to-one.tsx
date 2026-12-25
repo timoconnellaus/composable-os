@@ -390,7 +390,7 @@ function CheckAndBook({ run, service }: { run: OneToOneBooking; service: OneToOn
             type="button"
             size="touch"
             className="justify-self-start"
-            disabled={run.booking || Boolean(run.bring.missing)}
+            disabled={run.booking}
             onClick={() => void run.confirm()}
           >
             {run.bring.withPrice(t("gym.oneToOne.book"))}

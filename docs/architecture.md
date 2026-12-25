@@ -3442,7 +3442,12 @@ waitlist; [ADRs 0504](adr/0504-the-bookings-pack.md) and [0520](adr/0520-a-waitl
 rooms, coaches, series (`recurring`, making classes in local time, the horizon at least the
 longest window a class type opens), classes (places shown as the business chose, public while
 scheduled or cancelled unless its class type is off the website or the timetable is for members, ADRs
-2140 and 2143), labels (the business's own words on a class type or a class, ADR 2145), closures, and
+2140 and 2143), labels (the business's own words on a class type or a class, ADR 2145), what to bring (`gear`,
+`bring` and `bringOf`: the host asks how somebody has each thing, prices it from the gear, the shop
+and their plan, and refuses a member's booking with a must-have unsaid, `packages/core/src/bring/`,
+[ADR 2390](adr/2390-a-business-says-what-to-bring-and-the-host-asks.md); the reminder says what is
+still needed, ADR 2391; a setting's number stated by name in the business's words, ADR 2392), house
+rules, closures, and
 bookings: a claimant on its class, one live per Person per class, windows on its
 create and its cancels worked out from the class type's own rule (its own `bookings.classtype`,
 Programs' until stage 78, ADR 0980) or the organisation's setting, a staff-only rule (the class type's, or a

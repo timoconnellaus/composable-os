@@ -296,6 +296,14 @@ The reasons are written elsewhere; read them, do not copy them here.
   for Mia"; a class can be joined online with a link only people booked are given, from 15 minutes
   before. The gym chooses how places left are shown, whether the timetable is for everyone or for
   members, and whether people booked are told of a change of coach. The demo gym has one of each.
+- [Stage 179](../../docs/stages/179-house-rules-gear-and-good-to-know.md) (ADRs 2390 to 2392): the gym
+  writes its house rules, its gear and what is good to know on one screen (House rules and gear, in
+  Class settings); a class page asks "Got grip socks?" with I have some, Borrow or Buy; a must-have
+  not said stops a member's booking and never staff's; what is owed is paid with a drop-in or at the
+  desk; the class list says "3 to borrow, 1 to buy"; the reminder says only what is still needed. A
+  number written `{free cancel time}` follows its setting, except in a signed paper, which staff are
+  told needs a new version. The demo gym asks for grip socks and offers a towel in Mobility. Not
+  built: counting what is borrowed, gear on event tickets, putting desk money for gear through the till.
 - [ADR 1350](../../docs/adr/1350-streams-group-classes.md): a stream groups classes ("Strength",
   "Mobility") and gives them a colour and icon; a class type is in one at most; members see the
   stream's name with a class; a class is added inside its stream, a weekly class for each time;

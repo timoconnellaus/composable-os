@@ -76,6 +76,11 @@ function Ask({ ask, pick }: { ask: BringAsk; pick: Bring["pick"] }) {
           />
         ))}
       </View>
+      {ask.problem ? (
+        <Text accessibilityRole="alert" style={styles.problem}>
+          {ask.problem}
+        </Text>
+      ) : null}
     </Section>
   );
 }
@@ -156,6 +161,12 @@ const styles = StyleSheet.create({
   },
   on: { fontWeight: "600" },
   price: { fontWeight: "600", fontVariant: ["tabular-nums"] },
+  problem: {
+    fontFamily: theme.font.family,
+    fontSize: theme.font.small,
+    lineHeight: 18,
+    color: theme.color.dangerText,
+  },
   small: {
     fontFamily: theme.font.family,
     fontSize: theme.font.small,

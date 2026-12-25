@@ -728,10 +728,11 @@ export function TimetableScreen({
       : [];
     const bookClass: ClassViewAction = {
       label: bring.withPrice(t(also ? "gym.classes.bookHere" : "gym.app.class.bookClass")),
-      disabled: Boolean(bring.missing),
       // Until the member's own bookings are read, a class of theirs would look unbooked.
       busy: book.isPending || mine.isPending,
-      onPress: () => void bookIt(klass, "book", forPerson),
+      onPress: () => {
+        if (bring.ready()) void bookIt(klass, "book", forPerson);
+      },
     };
     if (waiting) {
       return {

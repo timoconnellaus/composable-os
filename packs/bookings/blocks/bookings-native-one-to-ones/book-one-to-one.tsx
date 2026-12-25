@@ -385,7 +385,6 @@ function CheckAndBook({ run, service }: { run: OneToOneBooking; service: OneToOn
             size="large"
             label={run.bring.withPrice(t("gym.oneToOne.book"))}
             busy={run.booking}
-            disabled={Boolean(run.bring.missing)}
             onPress={() => void run.confirm()}
           />
         ) : null

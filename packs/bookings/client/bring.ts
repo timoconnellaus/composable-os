@@ -49,6 +49,10 @@ export interface BringAsk {
   /** "Same as last time", "Nice to have", or nothing. */
   note: string | null;
   choices: BringChoice[];
+  /** "Choose an option.", once a press to book found it not said. */
+  problem: string | null;
+  /** Counts the presses that stopped at this one, for a page to go to it; 0 for none. */
+  goTo: number;
 }
 
 const many = (name: string) => /s$/i.test(name.trim()) && !/ss$/i.test(name.trim());
@@ -66,7 +70,12 @@ const pickedOf = (gear: Gear, picks: Picks): GearWay | null => {
   return way && gear.ways.some((w) => w.way === way) ? way : null;
 };
 
-function askOf(gear: Gear, picks: Picks, currency: string | null, booked: boolean): BringAsk {
+function askOf(
+  gear: Gear,
+  picks: Picks,
+  currency: string | null,
+  booked: boolean,
+): Omit<BringAsk, "problem" | "goTo"> {
   const picked = booked ? (picks[gear.id] ?? gear.said) : pickedOf(gear, picks);
   const same = !booked && gear.last && picked === gear.start;
   const labels: Record<GearWay, string> = {
@@ -117,7 +126,9 @@ export interface Bring {
   added: string | null;
   /** What could not be changed, in the host's words. */
   problem: string | null;
-  /** What must still be answered, in words: "Say how you have this first: grip socks." */
+  /** Pressed to book: false while a must-have is not said, and the page then shows which. */
+  ready: () => boolean;
+  /** What stopped that press: "Choose an option for grip socks first." */
   missing: string | null;
 }
 
@@ -133,6 +144,8 @@ export function useBring(
   const key = JSON.stringify(of);
   const [picked, setPicked] = useState<{ key: string; picks: Picks }>({ key, picks: {} });
   const [problem, setProblem] = useState<{ key: string; words: string } | null>(null);
+  const [stopped, setStopped] = useState<{ key: string; presses: number }>({ key, presses: 0 });
+  const presses = stopped.key === key ? stopped.presses : 0;
   const picks = picked.key === key ? picked.picks : {};
   const booked = Boolean(of?.bookingId ?? of?.appointmentId);
   const data = of ? read.data : undefined;
@@ -147,7 +160,7 @@ export function useBring(
     0,
   );
   const price = gearPrice(due, data?.currency ?? null);
-  const open = gear.filter((one) => one.must && !wayOf(one)).map((one) => inSentence(one.name));
+  const open = gear.filter((one) => one.must && !wayOf(one));
 
   async function save(id: string, way: GearWay) {
     if (!of || change.isPending) return;
@@ -176,7 +189,11 @@ export function useBring(
   const closed = locked || data?.paid != null;
   return {
     data,
-    asks: gear.map((one) => askOf(one, picks, data?.currency ?? null, booked)),
+    asks: gear.map((one) => ({
+      ...askOf(one, picks, data?.currency ?? null, booked),
+      problem: presses && open.includes(one) ? t("gym.bring.choose") : null,
+      goTo: one === open[0] ? presses : 0,
+    })),
     know: data?.know ?? [],
     rules: data?.rules ?? [],
     empty: !gear.length && !data?.know.length && !data?.rules.length,
@@ -196,9 +213,17 @@ export function useBring(
           : t("gym.bring.atDesk", { price }),
     added: due > 0 ? t("gym.bring.added", { price }) : null,
     problem: problem?.key === key ? problem.words : null,
-    missing: open.length
-      ? t(open.length > 1 ? "gym.bring.sayThese" : "gym.bring.sayThis", { names: listWords(open) })
-      : null,
+    ready: () => {
+      if (!open.length) return true;
+      setStopped({ key, presses: presses + 1 });
+      return false;
+    },
+    missing:
+      presses && open.length
+        ? t("gym.bring.chooseFirst", {
+            names: listWords(open.map((one) => inSentence(one.name))),
+          })
+        : null,
   };
 }
 

@@ -55,7 +55,7 @@ function judge(
   const open = asked.filter((a) => a.must && !said.get(a.id));
   if (mustAnswer && open.length) {
     throw new ValidationError(
-      `Say how you have ${open.length > 1 ? "these" : "this"} first: ${listWords(open.map((a) => inSentence(a.name)))}.`,
+      `Choose an option for ${listWords(open.map((a) => inSentence(a.name)))} first.`,
       { rule: "gear", items: open.map((a) => a.id), names: open.map((a) => a.name) },
     );
   }

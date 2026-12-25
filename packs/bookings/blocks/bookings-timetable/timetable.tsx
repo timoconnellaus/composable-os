@@ -288,7 +288,7 @@ export function openedClass(
   };
 }
 
-/** An opened class with what its gear costs, or what must be answered before it is booked. */
+/** An opened class with what its gear costs, and a press that first asks what is not said. */
 function withGear(page: TimetableViewClass, bring: Bring): TimetableViewClass {
   const books = (key: string) => key === "book" || key === "pay";
   if (!page.actions.some((a) => books(a.key))) {
@@ -303,7 +303,9 @@ function withGear(page: TimetableViewClass, bring: Bring): TimetableViewClass {
         ? {
             ...a,
             label: a.key === "book" ? bring.withPrice(a.label) : a.label,
-            disabled: a.disabled || Boolean(bring.missing),
+            onPress: () => {
+              if (bring.ready()) a.onPress?.();
+            },
           }
         : a,
     ),
