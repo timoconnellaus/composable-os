@@ -35,7 +35,7 @@ import Runner from "../src/runner.ts";
 import { setPreset } from "./automation-fixture.ts";
 import { rawSql } from "./database.ts";
 import { executionContext } from "./execution-context.ts";
-import { createAdmin, db, newCustomer, run, unique } from "./helpers.ts";
+import { createAdmin, createMonthlyPlan, db, newCustomer, run, unique } from "./helpers.ts";
 import { waitDelivered } from "./jobs.ts";
 import { gymHost as shippedHost } from "./pack-files.ts";
 
@@ -229,7 +229,7 @@ beforeAll(async () => {
 
 describe("spending (step 4)", () => {
   it("3 a week, off-peak, one class type: counted in the class's week, the fourth refused, the last use once", async () => {
-    const plan = await create("memberships.plan", {
+    const plan = await createMonthlyPlan(staff(), {
       title: unique("Three a week "),
       price: 45,
       uses: 3,
@@ -305,7 +305,7 @@ describe("spending (step 4)", () => {
   });
 
   it("an unlimited membership is spent first and writes a use; a named pass is spent; a pass ending first cannot pay", async () => {
-    const plan = await create("memberships.plan", {
+    const plan = await createMonthlyPlan(staff(), {
       title: unique("Unlimited "),
       price: 80,
       per: "week",

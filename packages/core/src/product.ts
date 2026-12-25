@@ -144,6 +144,8 @@ function isSetupScreen(value: unknown): boolean {
     if (!isRecord(opens)) return false;
     return (
       (typeof opens.list === "string" && /^[a-z][a-z0-9]*\.[a-z][a-z0-9]*$/.test(opens.list)) ||
+      (typeof opens.screen === "string" &&
+        /^[a-z][a-z0-9]*\/[a-zA-Z][a-zA-Z0-9]*$/.test(opens.screen)) ||
       opens.import === "person" ||
       opens.import === "organisation"
     );

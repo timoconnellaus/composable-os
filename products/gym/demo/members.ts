@@ -16,6 +16,7 @@ import { SERIES } from "./timetable.ts";
 
 export const MEMBER_COUNT = 180;
 
+/** The plans, each with what a week of it costs. */
 export const PLANS = [
   {
     key: "unlimited",
@@ -189,7 +190,6 @@ export function memberSteps(o: DemoOptions, r: Random, list: Member[]): DemoStep
         values: defined({
           title: p.title,
           summary: p.summary,
-          price: p.price,
           uses: p.uses ?? undefined,
           per: p.per,
           covers: ["classes"],
@@ -199,6 +199,30 @@ export function memberSteps(o: DemoOptions, r: Random, list: Member[]): DemoStep
           status: "on_sale",
         }),
       })),
+      { at: opened },
+    ),
+    // Paid every 2 weeks with no contract, as the plan editor starts one; Unlimited is less a week
+    // on a 12 month contract.
+    ...imports(
+      "memberships.price",
+      [
+        ...PLANS.map((p) => ({
+          key: `price:${p.key}`,
+          values: { plan: ref(`plan:${p.key}`), amount: p.price * 2, unit: "week", count: 2 },
+        })),
+        {
+          key: "price:unlimited:year",
+          values: {
+            plan: ref("plan:unlimited"),
+            amount: 118,
+            unit: "week",
+            count: 2,
+            lengthUnit: "months",
+            length: 12,
+            position: 1,
+          },
+        },
+      ],
       { at: opened },
     ),
     ...imports(

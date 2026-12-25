@@ -41,6 +41,7 @@ export function paymentSteps(r: Random, list: Member[]): DemoStep[] {
       op: "subscription.start",
       input: {
         plan: { object: "memberships.plan", id: ref(`plan:${plan.key}`) },
+        priceId: ref(`price:${plan.key}`),
         returnUrl: DEMO_RETURN,
         email: m.email,
       },

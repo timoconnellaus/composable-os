@@ -13,7 +13,7 @@
   "composableOs": {
     "optional": true,
     "label": "Memberships",
-    "description": "Membership plans paid every month and class passes bought once, with what each allows and what is left. Requires Bookings."
+    "description": "Membership plans, each with one or more prices paid by the week, month or year or once upfront, and class passes bought once, with what each allows and what is left. Requires Bookings."
   },
   "scripts": {
     "typecheck": "tsgo --noEmit && tsgo --noEmit -p blocks/tsconfig.web.json && tsgo --noEmit -p blocks/tsconfig.native.json",
