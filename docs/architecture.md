@@ -566,6 +566,17 @@ host process's door, with a token for that run alone. The runner's products and 
 test suites still run packs under Worker Loader, bound as `SANDBOX` in `wrangler.test.jsonc`, until
 stage 97 step 4.
 
+**Proved packs in the host process** ([ADR 2600](adr/2600-proved-packs-run-in-the-host-process.md)).
+A deployment may run a shipped pack in the host process instead: it names the pack in
+`COS_IN_HOST_PACKS` (empty by default), the release lists the pack as proved
+(`apps/runner/scripts/in-host-packs.mjs`; Deals so far), and the installed version's source is the
+release's by hash. What runs is the module compiled into the runner
+(`apps/runner/src/executor/in-host.ts`), through the same `RunHost`, so permissions, the principal,
+approvals, audit, run history, the time limit and quarantine are the same. Everything else runs in
+the sandbox as below: runtime extensions, an organisation's own, an ejected or edited pack, one on
+an earlier release's version, drafts, Code Mode, saved producers, and every build and type check.
+Taking the name out puts the pack back.
+
 **The sandbox's security statement** ([ADR 1315](adr/1315-pack-and-extension-code-in-lambda-as-built.md),
 stage 69):
 
@@ -873,7 +884,8 @@ How stage 3b added authoring ([ADR 0041](adr/0041-extension-authoring-and-propos
   the checks in a job process group killed at its five-minute deadline, and posts the answer there
   (`POST /checks`). The host gives up at the deadline and a minute's margin, ending the token.
   The tests run in Node vitest under `defineExtensionTestConfig` (no workerd), with none of the
-  function's environment; an extension's code never runs in a host process. `build.extension` and
+  function's environment; an extension's code never runs in a host process (a proved pack's own
+  tools and automations may, ADR 2600; its tests do not). `build.extension` and
   Publish run it, and its issues join the draft's checks. The release builds the image for
   linux/arm64, proves it as Lambda runs it, pushes it to GHCR and names it in the manifest
   (`checks`); the AWS engine copies it into the fleet's ECR repository and publishes the function
@@ -4796,7 +4808,8 @@ checkout of the repository (`pnpm cos ext ...`); how a client repo gets it is st
 | --- | --- | --- |
 | Platform | The host's processes on the fleet's box | Everything, by release only |
 | Shipped extension (pack) | The client's sandbox function, a new process per run, called by the runner, as `extension:<id>` | What its manifest's permissions grant, through the door |
-| Runtime extension | The same | The same, after approval as a diff |
+| Shipped extension the deployment names in `COS_IN_HOST_PACKS`, proved by the release (ADR 2600) | The host process, from the release's own code, as `extension:<id>` | What its manifest's permissions grant, by its review and the same checks; nothing walls it off |
+| Runtime extension | The client's sandbox function, a new process per run | The same as a pack there, after approval as a diff |
 | A business's extension tests | The fleet's checks function, one invocation per run | Nothing but its run's door |
 | Client app, server side | The client's Worker | Call operations as the signed-in customer, or the public, over the `ClientApp` binding; never as staff |
 | Client app, on a device | Phone, browser, TV | The same, with the user's session |

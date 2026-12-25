@@ -682,6 +682,16 @@ with a token for that run alone; the local sandbox runs the same entry in child 
 developer's machine, allowed only in development and tests and never a boundary. Every run of
 client code is a fresh process, so no run sees what another left.
 
+### Proved pack
+
+and **in the host** (ADR 2600)
+
+A shipped pack the release lists as safe to run in the host process, from the code compiled into the
+release. It runs **in the host** where the deployment names it in `COS_IN_HOST_PACKS`, under the same
+permissions, and in the sandbox everywhere else. An extension written by a business or its AI never
+does.
+_Avoid_: trusted extension, native pack
+
 ### Sandbox function
 
 (stage 69, ADR 1315)
