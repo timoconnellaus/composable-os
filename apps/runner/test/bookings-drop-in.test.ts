@@ -147,12 +147,18 @@ const waitForBooked = (bookingId: string) =>
   });
 
 /** The minute cron's sweep until `orderId` is expired, as if 16 minutes had passed. */
-async function expire(orderId: string) {
+/**
+ * The minute's sweep, so many minutes from now. At 16 the open payment page is closed first (stage
+ * 171, ADR 2311); at UNHEARD the provider could not be asked for half an hour, and the page is as
+ * it was: the only way a payment still comes after the place has gone back.
+ */
+const UNHEARD = 50;
+async function expire(orderId: string, minutes = 16) {
   for (let batch = 0; batch < 20; batch += 1) {
     const swept = await run<{ expired: string[] }>(
       "order.expireDue",
       {},
-      staff({ actor: "automation", clock: () => new Date(Date.now() + 16 * 60_000) }),
+      staff({ actor: "automation", clock: () => new Date(Date.now() + minutes * 60_000) }),
     );
     if (swept.expired.includes(orderId) || !swept.expired.length) break;
   }
@@ -310,6 +316,27 @@ describe("a visitor pays for one class (criterion 8)", () => {
 });
 
 describe("the place and the clock", () => {
+  it("the payment page is closed before the place goes back: it cannot be paid any more", async () => {
+    const id = await klass(yoga, 5 * HOUR, 1);
+    const bought = await buyAsGuest(id);
+    const checkout = await run<{ url: string }>(
+      "order.checkout",
+      { id: bought.orderId, token: bought.token, returnUrl: RETURN },
+      guest,
+    );
+    await expire(bought.orderId);
+    const paid = await runner.gatekeeperFetch(
+      "payments",
+      new Request(checkout.url, {
+        method: "POST",
+        body: new URLSearchParams({ outcome: "pay" }),
+        redirect: "manual",
+      }),
+    );
+    expect(paid.status).toBe(404);
+    expect(await places(id)).toEqual({ held: 0, taken: 0, available: 1 });
+  });
+
   it("an order left unpaid expires and the place goes back; a payment after that is owed back, never honoured", async () => {
     const id = await klass(yoga, 5 * HOUR, 1);
     const bought = await buyAsGuest(id);
@@ -319,7 +346,7 @@ describe("the place and the clock", () => {
       guest,
     );
     expect(await places(id)).toMatchObject({ held: 1, available: 0 });
-    await expire(bought.orderId);
+    await expire(bought.orderId, UNHEARD);
     expect((await get(BOOKING, bought.bookingId)).state).toBe("expired");
     expect(await places(id)).toEqual({ held: 0, taken: 0, available: 1 });
     // Someone else takes the place meanwhile.
@@ -1080,7 +1107,7 @@ describe("round two (review)", () => {
     const bought = await buyAsGuest(id);
     const first = await openCheckout(bought, RETURN);
     const second = await openCheckout(bought, "https://gym.test/again");
-    await expire(bought.orderId);
+    await expire(bought.orderId, UNHEARD);
     await payPage(first.url);
     await payPage(second.url);
     await waitDelivered(async () => expect(await owedRows(bought.orderId)).toHaveLength(2), {
