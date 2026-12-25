@@ -8,12 +8,13 @@
 // (the program builder's open program, so the browser's back and the place's tab work); the
 // block, and the host behind it, decide what that record shows.
 import { useSuspenseQuery } from "@tanstack/react-query";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useLayoutEffect, useRef, useState } from "react";
 import { PageLayout } from "#/components/layout/page-layout";
 import {
   drawsOwnHeader,
   isBuiltScreen,
+  type MyScreen,
   myScreensQuery,
   NotFoundPage,
   preloadScreen,
@@ -76,6 +77,7 @@ function ScreenPage() {
     // The screen's width is its own (its pack's manifest says it), not the route's: one route
     // draws every pack's screens.
     <PageLayout title={found.label} width={screenWidth(pack, screen)} header={!ownHeader}>
+      {record && <SameRecord mine={mine.data.screens} open={found} record={record} />}
       <div ref={held} className="contents">
         {/* Keyed by the screen and its record: moving between them closes one and opens the other. */}
         <ScreenView
@@ -85,5 +87,49 @@ function ScreenPage() {
         />
       </div>
     </PageLayout>
+  );
+}
+
+/**
+ * The screens on this kind of record, each a link to it on this one (ADR 2071): a class's list and
+ * its levels. Nothing with one, so a pack alone on its record reads as it did.
+ */
+function SameRecord({
+  mine,
+  open,
+  record,
+}: {
+  mine: readonly MyScreen[];
+  open: MyScreen;
+  record: string;
+}) {
+  if (!open.record) return null;
+  const { object } = open.record;
+  const screens = mine.filter(
+    (s) => s.record?.object === object && s.record.at !== "header" && isBuiltScreen(s.pack, s.key),
+  );
+  if (screens.length < 2) return null;
+  return (
+    <nav aria-label="Views" className="mb-4">
+      <ul className="flex flex-wrap gap-1 border-b">
+        {screens.map((s) => {
+          const here = s === open;
+          return (
+            <li key={`${s.pack}/${s.key}`}>
+              <Link
+                to="/s/$pack/$screen"
+                params={{ pack: s.pack, screen: s.key }}
+                search={{ record }}
+                replace
+                aria-current={here ? "page" : undefined}
+                className="-mb-px flex min-h-11 items-center border-b-2 border-transparent px-3 text-sm font-medium text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none aria-[current=page]:border-primary aria-[current=page]:text-foreground"
+              >
+                {s.label}
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    </nav>
   );
 }

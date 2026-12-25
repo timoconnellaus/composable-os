@@ -1,0 +1,257 @@
+// Reads the pack's records for staff, automations and customers. A customer's reads go through
+// `my.list`, so the host decides whose records come back (their own, and a child's where the set
+// says parents see it); staff's go through `record.list`. Both give the same shapes to `rules.ts`.
+import { dateIn, type ExtensionContext, OpsCallError } from "@composable-os/sdk";
+import type { Day, Done, Level, LevelSet, Mark, Records, Skill, Standing } from "./rules.ts";
+
+export const SET = "levels.set";
+export const LEVEL = "levels.level";
+export const SKILL = "levels.skill";
+export const STANDING = "levels.standing";
+export const DONE = "levels.done";
+export const CLASS = "bookings.class";
+export const CLASS_TYPE = "bookings.classtype";
+export const BOOKING = "bookings.booking";
+
+export type Ctx = Pick<ExtensionContext, "ops">;
+
+export interface HostRecord {
+  id: string;
+  values: Record<string, unknown>;
+}
+interface Page {
+  items: HostRecord[];
+  nextCursor: string | null;
+}
+
+export const text = (value: unknown) => (typeof value === "string" && value ? value : null);
+export const num = (value: unknown) => (typeof value === "number" ? value : null);
+const texts = (value: unknown) =>
+  Array.isArray(value) ? value.filter((v): v is string => typeof v === "string") : [];
+export const codeOf = (error: unknown) => (error instanceof OpsCallError ? error.code : null);
+
+const PAGE = 200;
+/** The most marks one screen counts: a class of 30 people with 30 classes each. */
+const MOST_MARKS = 1000;
+const MOST = 2000;
+
+/** Which list a caller reads with. */
+export type List = "record.list" | "my.list";
+
+/** Every record of `object` matching, up to `most`. */
+async function all(
+  ctx: Ctx,
+  op: List,
+  object: string,
+  query: { filter?: unknown; sort?: unknown },
+  most = MOST,
+): Promise<HostRecord[]> {
+  const out: HostRecord[] = [];
+  let cursor: string | null = null;
+  do {
+    const page: Page = await ctx.ops.call<Page>(op, {
+      object,
+      ...query,
+      limit: PAGE,
+      ...(cursor ? { cursor } : {}),
+    });
+    out.push(...page.items);
+    cursor = page.nextCursor;
+  } while (cursor && out.length < most);
+  return out;
+}
+
+const is = (field: string, value: unknown) => ({ field, op: "eq", value });
+const among = (field: string, value: readonly string[]) => ({ field, op: "in", value });
+
+function skillOf(record: HostRecord): Skill {
+  const v = record.values;
+  return {
+    id: record.id,
+    setId: text(v.set) ?? "",
+    levelId: text(v.level),
+    name: text(v.name) ?? "",
+    video: text(v.video),
+    order: num(v.order) ?? 0,
+    runsOutAfter: num(v.runsOutAfter),
+    autoClasses: num(v.autoClasses),
+    autoTypes: texts(v.autoTypes),
+  };
+}
+
+function levelOf(record: HostRecord): Level {
+  const v = record.values;
+  return {
+    id: record.id,
+    setId: text(v.set) ?? "",
+    name: text(v.name) ?? "",
+    color: text(v.color) ?? "#8a8f98",
+    stripes: num(v.stripes) ?? 0,
+    order: num(v.order) ?? 0,
+    classesNeeded: num(v.classesNeeded) || null,
+    classTypes: texts(v.classTypes),
+    timeCount: num(v.timeCount) || null,
+    timeUnit: v.timeUnit === "weeks" ? "weeks" : "months",
+    movedBy: v.movedBy === "grading" || v.movedBy === "itself" ? v.movedBy : "coach",
+  };
+}
+
+/** The sets with their levels and skills, in the list's order: all of them, or the ones named. */
+export async function setsOf(
+  ctx: Ctx,
+  op: List = "record.list",
+  ids?: readonly string[],
+): Promise<LevelSet[]> {
+  if (ids && !ids.length) return [];
+  const [sets, levels, skills] = await Promise.all([
+    all(ctx, op, SET, ids ? { filter: among("id", ids) } : {}),
+    all(ctx, op, LEVEL, ids ? { filter: among("set", ids) } : {}),
+    all(ctx, op, SKILL, ids ? { filter: among("set", ids) } : {}),
+  ]);
+  const inOrder = <T extends { order: number; name: string }>(a: T, b: T) =>
+    a.order - b.order || a.name.localeCompare(b.name);
+  const allLevels = levels.map(levelOf).sort(inOrder);
+  const allSkills = skills.map(skillOf).sort(inOrder);
+  return sets
+    .map((record): LevelSet => {
+      const v = record.values;
+      return {
+        id: record.id,
+        name: text(v.name) ?? "",
+        kind: v.kind === "skill" ? "skill" : "levels",
+        style: v.style === "belt" ? "belt" : "mark",
+        order: num(v.order) ?? 0,
+        parentsSee: v.parentsSee !== "no",
+        classTypes: texts(v.classTypes),
+        levels: allLevels.filter((level) => level.setId === record.id),
+        skills: allSkills.filter((skill) => skill.setId === record.id),
+      };
+    })
+    .sort(inOrder);
+}
+
+/** The live records of these people (everyone the caller reads, when none are named). */
+export async function recordsOf(
+  ctx: Ctx,
+  op: List,
+  who: { people?: readonly string[]; sets?: readonly string[] },
+): Promise<Pick<Records, "standings" | "done">> {
+  const only = [
+    ...(who.people ? [among("person", who.people)] : []),
+    ...(who.sets ? [among("set", who.sets)] : []),
+  ];
+  const [standings, done] = await Promise.all([
+    all(ctx, op, STANDING, { filter: { and: [...only, is("state", "given")] } }),
+    all(ctx, op, DONE, { filter: { and: [...only, is("state", "done")] } }),
+  ]);
+  return {
+    standings: standings.map(
+      (r): Standing => ({
+        id: r.id,
+        personId: text(r.values.person) ?? "",
+        levelId: text(r.values.level) ?? "",
+        since: text(r.values.since) ?? "",
+      }),
+    ),
+    done: done.map(
+      (r): Done => ({
+        id: r.id,
+        personId: text(r.values.person) ?? "",
+        skillId: text(r.values.skill) ?? "",
+        on: text(r.values.on) ?? "",
+        runsOut: text(r.values.runsOut),
+      }),
+    ),
+  };
+}
+
+/** What Bookings answers, or null where it is not there to ask. */
+export async function withBookings<T>(read: () => Promise<T>): Promise<T | null> {
+  try {
+    return await read();
+  } catch (error) {
+    const code = codeOf(error);
+    if (code === "forbidden" || code === "not_found" || code === "invalid_input") return null;
+    throw error;
+  }
+}
+
+/**
+ * The classes these people attended on days after `after`, each on its own local day. Counted live
+ * from Bookings' attended marks, so a mark taken back is gone at once.
+ */
+export async function marksOf(
+  ctx: Ctx,
+  op: List,
+  people: readonly string[],
+  after: Day | null,
+): Promise<Mark[] | null> {
+  if (!people.length) return [];
+  return withBookings(async () => {
+    const bookings = await all(
+      ctx,
+      op,
+      BOOKING,
+      {
+        filter: { and: [among("person", people), is("state", "attended")] },
+        sort: { field: op === "my.list" ? "id" : "createdAt", direction: "desc" },
+      },
+      MOST_MARKS,
+    );
+    const classes = [...new Set(bookings.map((b) => text(b.values.class)).filter((c) => c !== null))];
+    const days = new Map<string, Day>();
+    for (let at = 0; at < classes.length; at += PAGE) {
+      const found = await all(ctx, op, CLASS, {
+        filter: among("id", classes.slice(at, at + PAGE)),
+      });
+      for (const record of found) {
+        const startsAt = text(record.values.startsAt);
+        if (startsAt) days.set(record.id, dateIn(startsAt, text(record.values.timezone) ?? "UTC"));
+      }
+    }
+    return bookings.flatMap((booking): Mark[] => {
+      const day = days.get(text(booking.values.class) ?? "");
+      const personId = text(booking.values.person);
+      if (!day || !personId || (after !== null && day <= after)) return [];
+      return [{ personId, day, classType: text(booking.values.classType) }];
+    });
+  });
+}
+
+/** Everything `rules.ts` needs about these people in these sets. */
+export async function everythingOf(
+  ctx: Ctx,
+  op: List,
+  sets: readonly LevelSet[],
+  people?: readonly string[],
+): Promise<Records> {
+  const records = await recordsOf(ctx, op, {
+    ...(people ? { people } : {}),
+    sets: sets.map((set) => set.id),
+  });
+  const countsClasses = sets.some((set) => set.levels.some((level) => level.classesNeeded));
+  if (!countsClasses) return { ...records, marks: null };
+  const who = [...new Set(records.standings.map((s) => s.personId))];
+  const after = records.standings.map((s) => s.since).sort()[0] ?? null;
+  return { ...records, marks: await marksOf(ctx, op, who, after) };
+}
+
+/** Today in the business's own zone. */
+export async function todayOf(ctx: Ctx, now = new Date()): Promise<Day> {
+  const { timezone } = await ctx.ops.call<{ timezone: string }>("settings.timezone", {});
+  return dateIn(now, timezone);
+}
+
+/** People's names by id, for staff. */
+export async function namesOf(ctx: Ctx, ids: readonly string[]): Promise<Map<string, string>> {
+  const out = new Map<string, string>();
+  const people = [...new Set(ids)];
+  for (let at = 0; at < people.length; at += PAGE) {
+    const page = await ctx.ops.call<{ items: { id: string; displayName?: string | null }[] }>(
+      "person.list",
+      { filter: among("id", people.slice(at, at + PAGE)), limit: PAGE },
+    );
+    for (const person of page.items) out.set(person.id, person.displayName ?? "");
+  }
+  return out;
+}

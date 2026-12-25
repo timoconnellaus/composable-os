@@ -1,0 +1,43 @@
+{
+  "name": "@composable-os/pack-levels",
+  "version": "0.1.0",
+  "license": "FSL-1.1-ALv2",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./index.ts",
+    "./client": "./client/index.ts",
+    "./messages": "./messages/en.ts"
+  },
+  "description": "Levels and skills (stage 147): levels in order (belts, swim levels, beginner to advanced) or one skill (an induction, a licence), what each takes, who is at which, and what is left for the next. Requires nothing; beside Bookings it counts classes attended. Bundled as source into cos-runner.",
+  "composableOs": {
+    "optional": true,
+    "label": "Levels and skills",
+    "description": "Set up levels in order, or one skill. Staff tick skills and move people up, and each person sees where they are and what is left."
+  },
+  "scripts": {
+    "typecheck": "tsgo --noEmit && tsgo --noEmit -p blocks/tsconfig.web.json && tsgo --noEmit -p blocks/tsconfig.native.json && tsgo --noEmit -p test/tsconfig.json",
+    "test": "vitest run && vitest run -c test/vitest.dom.config.ts"
+  },
+  "dependencies": {
+    "@composable-os/client": "workspace:*",
+    "@composable-os/sdk": "workspace:*"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "5.20261104.1",
+    "@composable-os/config": "workspace:*",
+    "@types/node": "24.19.2",
+    "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0",
+    "class-variance-authority": "0.7.1",
+    "clsx": "2.1.1",
+    "happy-dom": "21.0.4",
+    "radix-ui": "1.8.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "react-native": "0.88.1",
+    "tailwind-merge": "3.7.0",
+    "typescript": "6.0.3",
+    "vitest": "5.1.0"
+  }
+}
