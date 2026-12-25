@@ -39,6 +39,7 @@ import {
   leavingNow,
   leftWords,
   lengthWords,
+  noticeSays,
   subscriptionStatus,
 } from "@composable-os/pack-memberships/client";
 import { t } from "@composable-os/pack-memberships/messages";
@@ -188,6 +189,7 @@ export function MyMemberships({
     const now = leavingNow(item, sub.currency);
     const declined = declinedWords(item);
     const left = now ? null : contractLeftWords(item);
+    const notice = now ? null : noticeSays(item);
     return (
       <>
         {now ? (
@@ -200,6 +202,7 @@ export function MyMemberships({
         ) : null}
         {declined ? <p>{declined}</p> : null}
         {left ? <p data-cos="part:memberships.contract.left">{left}</p> : null}
+        {notice ? <p data-cos="part:memberships.notice">{notice}</p> : null}
         {cooling ? <p data-testid="cooling-off">{cooling}</p> : null}
         {agreedWords(sub) ? (
           <p data-cos="part:memberships.subscription.agreed">{agreedWords(sub)}</p>

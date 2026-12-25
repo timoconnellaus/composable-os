@@ -6,7 +6,7 @@
 // and take their place by `order` (a pack's come first).
 //
 // Money in the app is the website's (ADR 0490, ADR 0714): the app shows orders and subscriptions,
-// and the card, cancelling and changing plan open the business's website account page in the
+// and the card and changing plan open the business's website account page in the
 // browser (`websiteUrl`). No block here calls a billing operation.
 //
 // Which sections this customer has, in what order, and whether Payment method shows is the host's

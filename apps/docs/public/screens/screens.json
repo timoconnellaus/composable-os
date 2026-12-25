@@ -434,20 +434,20 @@
   "memberships-mine": {
     "skin": "web",
     "width": 720,
-    "height": 832,
-    "fingerprint": "40b9ebb3cad922e3"
+    "height": 868,
+    "fingerprint": "a704573a8f7e7fb6"
   },
   "memberships-native-mine": {
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "36ce515c9c51990f"
+    "fingerprint": "7dabf1cfec64a6a2"
   },
   "memberships-native-plans": {
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "f7622991767ed364"
+    "fingerprint": "4079fea3bb3924b2"
   },
   "memberships-passes": {
     "skin": "web",
@@ -458,20 +458,20 @@
   "memberships-plan-editor": {
     "skin": "web",
     "width": 1280,
-    "height": 1447,
-    "fingerprint": "7040cfeb31e090c9"
+    "height": 1847,
+    "fingerprint": "3db253efe31d9b64"
   },
   "memberships-plans": {
     "skin": "web",
     "width": 720,
-    "height": 798,
-    "fingerprint": "5f29f8309879678f"
+    "height": 947,
+    "fingerprint": "d38caccd67758941"
   },
   "memberships-queue": {
     "skin": "web",
     "width": 1024,
-    "height": 644,
-    "fingerprint": "044273d9bbe2cd28"
+    "height": 817,
+    "fingerprint": "0f43e2be395bfdcb"
   },
   "memberships-staff-holdings": {
     "skin": "web",
@@ -483,7 +483,7 @@
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "39eb8940d822b7b2"
+    "fingerprint": "dcfe73190ee9581f"
   },
   "native-account-attention": {
     "skin": "native",
@@ -549,7 +549,7 @@
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "b140b51f978ec8c6"
+    "fingerprint": "78c8bb860cc0b6f6"
   },
   "native-agree": {
     "skin": "native",
@@ -1461,7 +1461,7 @@
     "skin": "web",
     "width": 1024,
     "height": 8063,
-    "fingerprint": "7190b436ef47e4e5"
+    "fingerprint": "fb12acf2b31c3cbd"
   },
   "web-account-attention": {
     "skin": "web",

@@ -5,6 +5,7 @@
 import { createTestHost, type TestHost } from "@composable-os/sdk/testing";
 import { describe, expect, it } from "vitest";
 import type { PlanInput, StaffPlan } from "../client/index.ts";
+import { cancelWords } from "../client/leaving.ts";
 import {
   agesOfForm,
   amountOf,
@@ -438,6 +439,13 @@ describe("how a price reads", () => {
     expect(lengthWords(like(64, { lengthUnit: "months", length: 12 }))).toBe("12 months");
     expect(lengthWords(like(64, { lengthUnit: "payments", length: 1 }))).toBe("1 payment");
     expect(afterWords(like(64), null, "AUD")).toBe("Cancel any time");
+    // Where the plan asks for notice, the row under the price says it (stage 161).
+    const asks = (notice: { unit: "weeks" | "payments"; count: number } | null) =>
+      afterWords(like(64), null, "AUD", cancelWords({ notice, early: null, reasons: [] }));
+    expect(asks(null)).toBe("Cancel any time");
+    expect(asks({ unit: "weeks", count: 2 })).toBe("Cancel with 2 weeks' notice");
+    expect(asks({ unit: "weeks", count: 1 })).toBe("Cancel with 1 week's notice");
+    expect(asks({ unit: "payments", count: 1 })).toBe("Cancel after 1 more payment");
     expect(afterWords(like(54, { lengthUnit: "months", length: 12 }), null, "AUD")).toBe(
       "Then keeps going at the same price",
     );

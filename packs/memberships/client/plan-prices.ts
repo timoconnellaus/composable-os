@@ -74,8 +74,16 @@ export function lengthWords(price: Pick<PriceLike, "lengthUnit" | "length">): st
   return `${price.length} ${unit}`;
 }
 
-/** What happens when its length is over, or that there is none. */
-export function afterWords(price: PriceLike, next: PriceLike | null, currency: Currency): string {
+/**
+ * What happens when its length is over, or how to cancel one that has none. `cancel`: those words
+ * (`cancelWords`), where the plan may ask for notice.
+ */
+export function afterWords(
+  price: PriceLike,
+  next: PriceLike | null,
+  currency: Currency,
+  cancel: string = t("gym.memberships.plans.cancelAnyTime"),
+): string {
   if (price.unit === "once") return t("gym.memberships.plans.endsByItself");
   if (next) {
     return t("gym.memberships.plans.thenPrice", {
@@ -83,9 +91,7 @@ export function afterWords(price: PriceLike, next: PriceLike | null, currency: C
     });
   }
   if (price.stops) return t("gym.memberships.plans.thenStops");
-  return price.lengthUnit === "none"
-    ? t("gym.memberships.plans.cancelAnyTime")
-    : t("gym.memberships.plans.keepsGoing");
+  return price.lengthUnit === "none" ? cancel : t("gym.memberships.plans.keepsGoing");
 }
 
 const WEEKS = { weeks: 1, months: 146_097 / 4800 / 7, payments: 0 } as const;

@@ -49,12 +49,14 @@ import type {
 import {
   afterWords,
   allowsWords,
+  cancelWords,
   everyOf,
   feeRows,
   joinRows,
   leadPrice,
   leadPriceWords,
   lengthWords,
+  openPrice,
   PLAN,
   paymentRows,
   shownPrice,
@@ -294,11 +296,14 @@ function PriceChoice({
   plan,
   currency,
   chosen,
+  cancel,
 }: {
   price: PlanPrice;
   plan: Plan;
   currency: string | null;
   chosen: boolean;
+  /** How to cancel a price with no length. */
+  cancel: string;
 }) {
   const shown = shownPrice(price, currency, plan.showAs);
   return (
@@ -311,7 +316,7 @@ function PriceChoice({
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="font-medium">{lengthWords(price)}</span>
         <span className="text-sm text-muted-foreground">
-          {afterWords(price, price.next, currency)}
+          {afterWords(price, price.next, currency, cancel)}
         </span>
       </span>
       <span className="flex shrink-0 flex-col items-end">
@@ -414,6 +419,8 @@ function PlanPage({
     price ? { id: price.id, once } : null,
     startsOn ?? undefined,
   );
+  // The notice is the plan's: the price with no length says it, whichever price is chosen.
+  const open = memberships.useQuote(plan.id, openPrice(plan.prices));
   // The days they may start on are said by the quote for today, which stays while another loads.
   const choice =
     memberships.useQuote(plan.id, price ? { id: price.id, once } : null).data?.startChoice ?? null;
@@ -673,6 +680,7 @@ function PlanPage({
                 plan={plan}
                 currency={currency}
                 chosen={p.id === price.id}
+                cancel={open.data ? cancelWords(open.data.leaving) : ""}
               />
             ))}
           </RadioGroup>

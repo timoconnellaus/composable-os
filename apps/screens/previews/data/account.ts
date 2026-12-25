@@ -22,6 +22,7 @@ import {
   type MembershipsOperations,
 } from "@composable-os/pack-memberships/client";
 import { at, dayAfter, fakeClient, react } from "../../src/fake.ts";
+import { leavingItem } from "./memberships.ts";
 
 type Out<N extends keyof AccountOperations> = AccountOperations[N]["output"];
 type AgreementsOut<N extends keyof AgreementsOperations> = AgreementsOperations[N]["output"];
@@ -594,6 +595,8 @@ export const memberships: {
             count: 1,
             lengthUnit: "none",
             length: null,
+            contract: false,
+            stops: false,
             next: null,
           },
         ],
@@ -623,6 +626,8 @@ export const memberships: {
             count: 1,
             lengthUnit: "none",
             length: null,
+            contract: false,
+            stops: false,
             next: null,
           },
         ],
@@ -652,6 +657,7 @@ export const memberships: {
         until: "2025-10-12",
         endsAt: null,
         refund: 0,
+        kept: 0,
         currency: "GBP",
         coolOff: null,
       },
@@ -840,6 +846,27 @@ export const membershipsClient = fakeClient<MembershipsOperations>(MEMBERSHIPS_H
   "me.family": family,
   "subscription.list": memberships.subscriptions,
   "subscription.coolingOff": memberships.coolingOff,
+  // No notice asked for: the last day is the end of what is paid.
+  "subscription.leaving": {
+    items: [
+      {
+        ...leavingItem,
+        id: "sub_unlimited",
+        terms: null,
+        options: [
+          {
+            how: "notice",
+            lastDay: "2026-03-28",
+            endsAt: at("23:59", "2026-03-28"),
+            payments: [],
+            fee: 0,
+            total: 0,
+            needsStaff: false,
+          },
+        ],
+      },
+    ],
+  },
 });
 
 /** The app's sign-in, never asked for in a picture: the host answered without `sign_in_again`. */

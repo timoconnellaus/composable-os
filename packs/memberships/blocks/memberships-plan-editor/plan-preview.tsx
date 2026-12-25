@@ -91,7 +91,7 @@ export function PlanPreview({
                   <span className="flex min-w-0 flex-col">
                     <span className="text-sm font-medium">{lengthWords(price)}</span>
                     <span className="text-xs text-muted-foreground">
-                      {afterFormWords(form, p, currency)}
+                      {afterFormWords(form, p, currency, leavingOn)}
                     </span>
                   </span>
                   <span className="flex shrink-0 flex-col items-end">

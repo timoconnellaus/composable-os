@@ -212,6 +212,17 @@ export function memberSteps(o: DemoOptions, r: Random, list: Member[]): DemoStep
           agesFrom: "ages" in p ? p.ages.from : undefined,
           agesTo: "ages" in p ? p.ages.to : undefined,
           agesIn: "ages" in p ? "years" : undefined,
+          // What leaving takes (stage 161). It counts for people who join once the gym turns
+          // notice and leaving fees on, which the demo does not.
+          noticeUnit: "weeks",
+          noticeCount: 2,
+          ...(p.key === "unlimited"
+            ? {
+                leaveEarly: "amount",
+                leaveAmount: 200,
+                leaveReasons: "Injury or illness, Moving away",
+              }
+            : {}),
           status: "on_sale",
         }),
       })),
@@ -235,6 +246,7 @@ export function memberSteps(o: DemoOptions, r: Random, list: Member[]): DemoStep
             count: 2,
             lengthUnit: "months",
             length: 12,
+            contract: true,
             position: 1,
           },
         },

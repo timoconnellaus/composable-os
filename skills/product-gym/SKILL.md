@@ -300,8 +300,14 @@ The reasons are written elsewhere; read them, do not copy them here.
   several prices, each paid every week, 2 weeks, 4 weeks, month, 3 months or year, or once upfront,
   with a contract or none; what a member agreed stays on their membership; one payment day for all;
   a hidden price reads "Contact us". The plan editor (mock-ups in `.kim/mockups/gym/plan-prices/`)
-  is the only way to make a plan, and it owns the page: ages and joining fees are in it, and notice, pausing
+  is the only way to make a plan, and it owns the page: ages, joining fees and leaving are in it, and pausing
   and locations are parts to add. Saving a plan needs `memberships:plans`. Not run against a real Stripe account yet.
+- [ADRs 2210 to 2215](../../docs/adr/2210-what-leaving-takes-is-kept-on-the-subscription.md) (stage 161):
+  a plan's notice, contract and leaving fee, kept on the member's subscription as they were when they
+  joined. Members cancel on the website and in the phone app, and read the last day, every payment and the
+  fee first; staff answer the ones who ask ("To sort") and end one on a day they choose
+  (Subscriptions). Notice and leaving fees are off (`leavingOn`) until a lawyer has read them:
+  leave them off, and keep the warning on the setting. Not run against a real Stripe account yet.
 - [ADR 1290](../../docs/adr/1290-class-programs-follow-the-timetable.md): a class program's
   sessions are numbered 1, 2, 3 (no weekday); each class in the timetable runs one of them, set on
   its series, and a class type runs a queue of programs from a start week. Amended 2026-12-22

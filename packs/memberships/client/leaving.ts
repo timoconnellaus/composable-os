@@ -131,6 +131,47 @@ export function noticeFromToday(terms: LeavingTerms | null): string | null {
   });
 }
 
+/** "2 weeks' notice", "1 more payment"; null with none. */
+export function noticeWords(terms: LeavingTerms | null | undefined): string | null {
+  const { notice } = terms ?? {};
+  if (!notice) return null;
+  if (notice.unit === "payments") return counted(notice.count, "payments");
+  const mark = notice.count === 1 ? "'s" : "'";
+  return t("gym.memberships.leaving.noticeOf", {
+    notice: `${counted(notice.count, notice.unit)}${mark}`,
+  });
+}
+
+/** Under a price with no length: "Cancel with 2 weeks' notice", "Cancel any time". */
+export function cancelWords(terms: LeavingTerms | null): string {
+  const notice = noticeWords(terms);
+  if (!notice) return t("gym.memberships.plans.cancelAnyTime");
+  return terms?.notice?.unit === "payments"
+    ? t("gym.memberships.plans.cancelAfter", { notice })
+    : t("gym.memberships.plans.cancelWith", { notice });
+}
+
+/**
+ * The plan's price with no length, whose quote says the plan's notice: what its row says under it,
+ * whichever price is chosen. Null: every price has a length.
+ */
+export function openPrice<P extends { id: string; unit: string; lengthUnit: string }>(
+  prices: readonly P[],
+): { id: string; once: boolean } | null {
+  const open = prices.find((p) => p.lengthUnit === "none" && p.unit !== "once");
+  return open ? { id: open.id, once: false } : null;
+}
+
+/** What the member's own page says beside Cancel: "To cancel, you give 2 weeks' notice." */
+export function noticeSays(item: SubscriptionLeaving | undefined): string | null {
+  if (!item?.options.length) return null;
+  const notice = noticeWords(item.terms);
+  if (!notice) return null;
+  return item.terms?.notice?.unit === "payments"
+    ? t("gym.memberships.leaving.noticeSaysPayments", { notice })
+    : t("gym.memberships.leaving.noticeSays", { notice });
+}
+
 /** What leaving during the contract takes: "$200.00", "Half of what's left"; null when nothing. */
 export function earlyTerm(terms: LeavingTerms | null, currency: string): string | null {
   const { early } = terms ?? {};

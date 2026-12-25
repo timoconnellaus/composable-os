@@ -7,12 +7,14 @@ import type { MembershipsHooks, Plan } from "@composable-os/pack-memberships/cli
 import {
   afterWords,
   allowsWords,
+  cancelWords,
   everyOf,
   feeRows,
   joinRows,
   leadPrice,
   leadPriceWords,
   lengthWords,
+  openPrice,
   paymentRows,
   shownPrice,
   thenWords,
@@ -139,6 +141,8 @@ function PlanPage({
     plan.id,
     price ? { id: price.id, once: price.unit === "once" } : null,
   );
+  // The notice is the plan's: the price with no length says it, whichever price is chosen.
+  const open = memberships.useQuote(plan.id, openPrice(plan.prices));
   const comes = quote.data && quote.data.priceId === price?.id ? quote.data : null;
   const rows = comes ? paymentRows(comes) : [];
   const then = comes ? thenWords(comes) : null;
@@ -161,7 +165,12 @@ function PlanPage({
                   key={p.id}
                   selected={p.id === price.id}
                   title={`${lengthWords(p)}, ${shown.amount} ${shown.per}`}
-                  detail={afterWords(p, p.next, currency)}
+                  detail={afterWords(
+                    p,
+                    p.next,
+                    currency,
+                    open.data ? cancelWords(open.data.leaving) : "",
+                  )}
                   onPress={() => setPriceId(p.id)}
                 />
               );

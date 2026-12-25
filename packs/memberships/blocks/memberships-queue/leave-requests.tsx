@@ -58,10 +58,14 @@ export function LeaveRequests({
               .filter(Boolean)
               .join(" ")}
             fact1={request.planTitle}
-            hasFact2={request.fee > 0}
-            fact2={t("gym.memberships.requests.feeOf", {
-              amount: formatMinor(request.fee, request.currency),
-            })}
+            hasFact2
+            fact2={
+              request.fee > 0
+                ? t("gym.memberships.requests.feeOf", {
+                    amount: formatMinor(request.fee, request.currency),
+                  })
+                : t("gym.memberships.leaving.noFee")
+            }
             hasFact3={false}
             hasAction
             action={

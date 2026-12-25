@@ -29,6 +29,7 @@ import {
   leavingNow,
   leftWords,
   localDay,
+  noticeSays,
   subscriptionStatus,
 } from "@composable-os/pack-memberships/client";
 import { t } from "@composable-os/pack-memberships/messages";
@@ -94,7 +95,10 @@ export function MyMembershipsScreen({
   const below = (sub: MembershipSubscription) => {
     const item = leavingOf(sub.id);
     const now = leavingNow(item, sub.currency);
-    const said = [declinedWords(item), now ? null : contractLeftWords(item)].filter(Boolean);
+    const said = [
+      declinedWords(item),
+      ...(now ? [] : [contractLeftWords(item), noticeSays(item)]),
+    ].filter(Boolean);
     return (
       <>
         {now ? (

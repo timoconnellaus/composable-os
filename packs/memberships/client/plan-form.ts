@@ -4,6 +4,7 @@
 import { ageWords, formatRate, weeksWorth } from "@composable-os/client";
 import { t } from "../messages/en.ts";
 import type { PlanInput, StaffPlan } from "./index.ts";
+import { cancelWords } from "./leaving.ts";
 import {
   afterWords,
   everyOf,
@@ -521,9 +522,23 @@ export function shownAsWords(price: PriceForm, as: ShowAs, currency: string | nu
   return t("gym.memberships.plans.shownAs", { price: `${week} a week` });
 }
 
-/** What the preview says under a price's length. */
-export function afterFormWords(form: PlanForm, price: PriceForm, currency: string | null): string {
+/** What the preview says under a price's length. `leavingOn`: members are asked for the notice. */
+export function afterFormWords(
+  form: PlanForm,
+  price: PriceForm,
+  currency: string | null,
+  leavingOn = false,
+): string {
   const typed = priceOf(price);
   const next = form.prices.find((p) => p.key === price.next);
-  return typed ? afterWords(typed, next ? priceOf(next) : null, currency) : "";
+  const count = leavingOn ? Number(form.noticeCount) : 0;
+  const notice = count > 0 ? { unit: form.noticeUnit, count } : null;
+  return typed
+    ? afterWords(
+        typed,
+        next ? priceOf(next) : null,
+        currency,
+        cancelWords({ notice, early: null, reasons: [] }),
+      )
+    : "";
 }
