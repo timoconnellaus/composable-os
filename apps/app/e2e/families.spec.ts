@@ -148,7 +148,7 @@ test("a parent adds their child, signs, joins them and books, and another parent
   // What the gym allows is a choice of its own, in its settings.
   await open(page, "/settings/ages");
   const adding = page.getByRole("switch", { name: /Parents can add/ });
-  const signs = page.getByRole("switch", { name: /until it's signed/ });
+  const signs = page.getByRole("switch", { name: /signs before a child joins/ });
   if (!(await adding.isChecked())) await adding.click();
   await expect(adding).toBeChecked();
   await expect(page.getByText(/Ask a lawyer before you turn this on/)).toBeVisible();
