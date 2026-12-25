@@ -438,6 +438,9 @@ function PackScreenView({
   // records it has open (`?record=`, the builder's program), as `recordId`.
   if (recordId) props[screen.record?.as ?? "recordId"] = recordId;
   props.viewer = reader;
+  // A fixed-role account reads a person's basics only (stage 79 step 12): a screen does not ask
+  // for more about them, such as their ages, which the host would refuse.
+  props.basicsOnly = Boolean(context.packRole);
   props.links = links;
   // Every screen is given the texts hooks (stage 98, ADR 1320), for the conversation block a
   // pack places: the host decides each call, whatever the screen.
