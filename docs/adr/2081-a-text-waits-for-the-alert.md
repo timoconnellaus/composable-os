@@ -14,7 +14,8 @@ the phone's owner turned alerts off, the platform was down. That person heard no
 
 - With the setting on, a text whose message also has a push is written `waiting`, with the push's row
   in `after_push_id`. Nothing sends it while the push is undecided.
-- **Taken by at least one phone**: the text is not sent (`no_channel`, "reached by push").
+- **Taken by at least one phone**: the text is not sent (`no_channel`, "reached by push"), also when
+  another of their phones could not be reached in the ten minutes.
 - **Anything else** (no phone left, refused, failed, denied, turned off): the text is asked the one
   question again, `contactDecision`, and goes now, waits for quiet hours, or is dropped with why.
 - A person past their twenty alerts in a day gets no text instead: they have heard plenty.

@@ -113,14 +113,17 @@ function KindsCard() {
     text: textsReady,
   };
 
+  // Never a guess: until the business's own zone is known, a way that needs it can't be turned on.
+  const zoneKnown = Boolean(quietZone ?? settings.data?.timezone);
+
   async function toggle(kind: MessageKind, way: MessageWay, on: boolean) {
     const change = wayChange(kind, way, on);
     try {
       await update.mutateAsync({
         ...change,
         // Quiet hours are read in a zone an admin set: the first tick sets the business's own.
-        ...(on && way !== "email" && !quietZone
-          ? { quietZone: settings.data?.timezone ?? "UTC" }
+        ...(on && way !== "email" && !quietZone && settings.data
+          ? { quietZone: settings.data.timezone }
           : {}),
       });
       const off = change.kinds?.[kind.id] === false;
@@ -193,7 +196,10 @@ function KindsCard() {
                               className="after:absolute after:inset-0"
                               checked={on}
                               // One already on can be turned off, whatever is set up.
-                              disabled={update.isPending || (!on && !ready[way])}
+                              disabled={
+                                update.isPending ||
+                                (!on && (!ready[way] || (way !== "email" && !zoneKnown)))
+                              }
                               onCheckedChange={(v) => void toggle(kind, way, v === true)}
                               aria-label={`${kind.label} by ${label.toLowerCase()}`}
                             />
@@ -236,7 +242,7 @@ function QuietHoursCard() {
     try {
       await update.mutateAsync({
         quietHours: { start: String(form.get("start")), end: String(form.get("end")) },
-        quietZone: zone ?? "UTC",
+        quietZone: zone,
       });
       toast.success("Quiet hours saved");
     } catch (error) {
@@ -255,7 +261,7 @@ function QuietHoursCard() {
         </CardDescription>
       </CardHeader>
       <CardContent>
-        {!quiet ? (
+        {!quiet || !zone ? (
           <Skeleton className="h-10" />
         ) : (
           <Form

@@ -17,7 +17,12 @@ at 9:30 pm for the next evening was heard of at 7 am.
   messages: Bookings says it of a cancelled class and of a place on the waiting list. **A text keeps
   ADR 0676's rule**: it makes a sound on every phone, where an alert follows what its owner set.
 - **Email may be ticked off for an optional kind** (a reminder), kept as `email: false` beside its text
-  and push. Whoever the app or a text cannot reach still gets the email. The host refuses it for a kind
+  and push. It is decided for each person, from what the app and the text will do for them: only an
+  alert or a text on its way (going now, or waiting for morning) replaces the email. Someone who
+  turned app alerts off, has no phone signed in, or whose alert is held or could not be made still gets
+  the email. **An alert the phone platform refuses afterwards has no email behind it**: with a text
+  ticked the text goes, without one the log says it failed. These are the kinds a person can do
+  without, and a business that wants them sure keeps Email ticked. The host refuses it for a kind
   about something booked or paid for: that always goes by email while it is on.
 - **A kind with no way left is off.** Settings, Messages shows ticks only; there is no second switch.
 - **The app starts ticked, once, for a new business.** When an admin first lets a pack send without

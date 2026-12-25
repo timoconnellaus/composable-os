@@ -178,7 +178,8 @@ test("Google's phone: one access token, then one call per phone", async () => {
 
 test.each([
   [{ status: 410, reason: "Unregistered" }, "dead"],
-  [{ status: 400, reason: "BadDeviceToken" }, "dead"],
+  // Apple says this of every phone when the app and the service don't match: none is forgotten.
+  [{ status: 400, reason: "BadDeviceToken" }, "refused"],
   [{ status: 400, reason: "PayloadTooLarge" }, "refused"],
   [{ status: 429, reason: "TooManyRequests" }, "later"],
   [{ status: 503 }, "later"],
@@ -191,6 +192,8 @@ test.each([
 
 test.each([
   [{ status: 404, code: "UNREGISTERED" }, "dead"],
+  // The wrong project: says nothing of the phone.
+  [{ status: 404 }, "refused"],
   [{ status: 400, code: "INVALID_ARGUMENT" }, "refused"],
   [{ status: 429, code: "QUOTA_EXCEEDED" }, "later"],
   [{ status: 503, code: "UNAVAILABLE" }, "later"],

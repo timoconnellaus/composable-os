@@ -32,7 +32,8 @@ host keeps about a phone.
 - **Once per phone.** The gatekeeper marks each phone under the host's key before it calls the
   platform. A phone that was told is skipped on a retry. One whose call was cut off may have been told,
   so it is not tried again. A platform that could not take the alert is tried each minute for ten
-  minutes. A token the platform calls dead is deleted.
+  minutes. A token is deleted
+  only when the platform says that the app is gone, not for an answer that a wrong setting also gives.
 - **Nothing private leaves.** The token is taken in and never given back: not in an answer, the audit,
   an export, a log or an error. Alert words are never logged and leave the row once it settles. The words
   themselves are fixed by the pack, with no slot marked private (ADR 0670), since anyone can read a

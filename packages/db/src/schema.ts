@@ -3606,10 +3606,6 @@ export interface CoreBlobDeletionTable {
 }
 
 /**
- * Migration 0172: one external delivery (email / Slack), keyed for exactly-once sending. Migration
- * 0210 (ADR 0206) adds `inApp` for a daily digest that went to the app only.
- */
-/**
  * Migration 2280 (stage 148, ADR 2080): a phone the business's app is signed in on, one per device
  * session, which says whose it is. The token never leaves the host but to the push gatekeeper.
  */
@@ -3624,6 +3620,10 @@ export interface CorePushDeviceTable {
   seen_at: string;
 }
 
+/**
+ * Migration 0172: one external delivery (email / Slack), keyed for exactly-once sending. Migration
+ * 0210 (ADR 0206) adds `inApp` for a daily digest that went to the app only.
+ */
 export interface CoreNotificationDeliveryTable {
   key: string;
   kind: "notification" | "escalation" | "digest" | "route";

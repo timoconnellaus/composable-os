@@ -7,7 +7,8 @@
 //   platform could not take is tried again each minute for ten minutes under the same key, so the
 //   phones that were told are not told twice.
 // - A push whose words nobody stands behind is `held`, and stays so: an alert that waited for a
-//   person's approval would be old news. Its email waits for them instead.
+//   person's approval would be old news. Its email waits for them instead, also where the business
+//   ticked email off (rows.ts).
 // - "Text only without the app": the text waits (`after_push_id`) until the push is taken or not.
 //   Taken, it is not sent; anything else and the text is decided on its own, now.
 import { type CoreDatabase, flag } from "@composable-os/db";
@@ -46,6 +47,8 @@ interface ClaimedPush {
   open: { screen: string; object: string; id: string } | null;
   expiresAt: string | null;
   phones: Phone[];
+  /** When one of their phones took it, while another is still tried; null until one has. */
+  told: string | null;
   /** When it could first go: it is tried again for `PUSH_RETRY_MS` after. */
   due: string;
 }
@@ -100,7 +103,9 @@ async function claim(
   const stale = new Date(Date.parse(now) - STALE_SENDING_MS).toISOString();
   if (row.status !== "ready" && !(row.status === "sending" && row.updated_at <= stale)) return null;
   const done = async (status: Settled, error: string | null) => {
-    await settle(db, id, status, error, now);
+    // One phone has it already, and only another was still being tried: it was sent.
+    if (row.delivered_at !== null) await settle(db, id, "sent", null, now);
+    else await settle(db, id, status, error, now);
     return null;
   };
   if (row.until_at !== null && row.until_at <= now) return done("expired", null);
@@ -156,6 +161,7 @@ async function claim(
     open: screen ? { screen, object: row.record_object, id: row.record_id } : null,
     expiresAt: row.until_at,
     phones,
+    told: row.delivered_at,
     due: row.wait_until && row.wait_until > row.created_at ? row.wait_until : row.created_at,
   };
 }
@@ -171,14 +177,25 @@ async function record(
     await settle(db, row.id, "sent", null, now);
     return "sent";
   }
+  const told = row.told !== null || (answer.status === "later" && answer.told === true);
   if (answer.status === "later" && Date.parse(now) < Date.parse(row.due) + PUSH_RETRY_MS) {
     await db
       .updateTable("core_routine_mail")
-      .set({ status: "ready", error: answer.why, updated_at: now })
+      .set({
+        status: "ready",
+        error: answer.why,
+        updated_at: now,
+        // One phone has it: the message counts as taken, whatever becomes of the others.
+        ...(told ? { delivered_at: row.told ?? now } : {}),
+      })
       .where("id", "=", row.id)
       .where("status", "=", "sending")
       .execute();
     return null;
+  }
+  if (told) {
+    await settle(db, row.id, "sent", null, now);
+    return "sent";
   }
   const status =
     answer.status === "gone" ? "no_channel" : answer.status === "denied" ? "denied" : "failed";

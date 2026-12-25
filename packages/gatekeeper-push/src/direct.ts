@@ -178,7 +178,11 @@ function requestApple(
   });
 }
 
-const DEAD_APPLE = new Set(["BadDeviceToken", "Unregistered", "ExpiredToken"]);
+/**
+ * Apple's words for a phone whose app is gone. Not `BadDeviceToken`, which Apple also answers for
+ * every phone when the app was built for its other service (`PUSH_APPLE_SANDBOX`).
+ */
+const DEAD_APPLE = new Set(["Unregistered", "ExpiredToken"]);
 
 async function sendApple(env: PushEnv, alert: PhoneAlert, address: string): Promise<Sent> {
   const key = appleKey(env);
@@ -205,7 +209,7 @@ async function sendApple(env: PushEnv, alert: PhoneAlert, address: string): Prom
   if (answer === "cut off") return { outcome: "unknown", why: "the call to Apple was cut off" };
   const { status, reason } = answer;
   if (status === 200) return { outcome: "sent" };
-  if (status === 410 || DEAD_APPLE.has(reason)) return { outcome: "dead", why: "the app is gone" };
+  if (DEAD_APPLE.has(reason)) return { outcome: "dead", why: "the app is gone" };
   const why = `Apple answered ${status}`;
   if (status === 403 && /ProviderToken/.test(reason)) {
     // The signed token is stale or the key is wrong: a fresh one is made for the next try.
@@ -295,7 +299,8 @@ async function sendGoogle(env: PushEnv, alert: PhoneAlert, at: Endpoints): Promi
   }
   const body = await answer.json().catch(() => null);
   if (answer.ok) return { outcome: "sent" };
-  if (answer.status === 404 || googleCode(body) === "UNREGISTERED") {
+  // Only Google's own word for it: a 404 alone may be the wrong project, which says nothing of phones.
+  if (googleCode(body) === "UNREGISTERED") {
     return { outcome: "dead", why: "the app is gone" };
   }
   const why = `Google answered ${answer.status}`;

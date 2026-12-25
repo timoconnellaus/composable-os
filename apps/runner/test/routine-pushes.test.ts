@@ -591,6 +591,26 @@ describe("text only without the app (ADR 2081)", { timeout: 60_000 }, () => {
     expect(await texts()).toBe(before + 1);
   });
 
+  it("taken by one phone and never by the other: it was sent, and no text goes", async () => {
+    const who = await member("half", { mobile: true });
+    const [good, off] = [await phone(who), await phone(who)];
+    ledger.answer(off.token, "later");
+    const id = await booking(who);
+    const noon = local(0, "12:00");
+    const { rows, runId } = await prepare("confirmation", id);
+    await send(rows.push, noon);
+    expect((await rowsOf(id, runId)).push.status).toBe("ready");
+    // Its row was made just now, whatever time the test says: past its ten minutes.
+    const over = new Date(Math.max(Date.now(), Date.parse(noon)) + 11 * 60_000).toISOString();
+    await send(rows.push, over);
+    expect((await rowsOf(id, runId)).push.status).toBe("sent");
+    expect(shownOn(good)).toHaveLength(1);
+    const before = await texts();
+    await sendReadyTexts(deps, { ids: [rows.text.id], now: over });
+    expect((await rowsOf(id, runId)).text.status).toBe("no_channel");
+    expect(await texts()).toBe(before);
+  });
+
   it("a text released at night by an alert that failed waits for 7 am", async () => {
     const who = await member("late-text", { mobile: true });
     const mine = await phone(who);
@@ -638,6 +658,34 @@ describe("the ways a kind goes (ADR 2082)", { timeout: 60_000 }, () => {
     const mail = await prepare("reminder", await booking(without));
     expect(mail.rows.push).toMatchObject({ status: "no_channel" });
     expect(mail.rows.email).toMatchObject({ status: "ready" });
+    // Signed in on the app, but its alerts are turned off for reminders: the email goes.
+    const optedOut = await member("optedout");
+    await phone(optedOut);
+    await run(
+      "me.contact.setChoices",
+      { choices: [{ scope: "bookings.reminder", channel: "push", value: "off" }] },
+      as(optedOut),
+    );
+    const off = await prepare("reminder", await booking(optedOut));
+    expect(off.rows.push).toMatchObject({ status: "stopped" });
+    expect(off.rows.email).toMatchObject({ status: "ready" });
+    // Words nobody stands behind: no alert goes, and the email is there for a person to decide.
+    const heldFor = await member("heldfor");
+    await phone(heldFor);
+    const heldId = await booking(heldFor);
+    const { values } = await run<{ values: { class: string } }>(
+      "record.get",
+      { object: "bookings.booking", id: heldId },
+      staff(),
+    );
+    await run(
+      "record.update",
+      { object: "bookings.class", id: values.class, values: { title: "See www.example.com" } },
+      staff(),
+    );
+    const held = await prepare("reminder", heldId);
+    expect(held.rows.push).toMatchObject({ status: "held" });
+    expect(held.rows.email).toBeDefined();
     await settings({ channels: { "bookings.reminder": { email: true, text: true } } });
   });
 

@@ -538,24 +538,8 @@ export async function prepareRows(db: Db, p: Prepare): Promise<PreparedRoutineMa
   // or for follow-ups on email. Only on the business's site; without one it has no link.
   const stopScope = stopScopeOf(p.kindId, spec);
 
-  /** Whether a push or text switched on can reach a recipient: never an order's own address. */
-  const goesByPhone = async (recipient: Recipient): Promise<boolean> => {
-    if (recipient.rule === "order" || !recipient.personId) return false;
-    const version: Version | undefined = recipient.self ? message : message.guardian;
-    if (!version) return false;
-    for (const [channel, words] of [
-      ["push", version.push],
-      ["text", version.textMessage],
-    ] as const) {
-      if (!switches[channel] || !words) continue;
-      const reached = await p.reach[channel](db, recipient.personId);
-      if ("to" in reached) return true;
-    }
-    return false;
-  };
-
-  const rows: Insertable<CoreDatabase["core_routine_mail"]>[] = [];
-  const keys: string[] = [];
+  let rows: Insertable<CoreDatabase["core_routine_mail"]>[] = [];
+  let keys: string[] = [];
   const common = (recipient: Recipient) => ({
     kind: p.kindId,
     message: p.messageName,
@@ -578,8 +562,6 @@ export async function prepareRows(db: Db, p: Prepare): Promise<PreparedRoutineMa
     const guardian = !recipient.self && message.guardian !== undefined;
     const template = guardian ? message.guardian : message;
     if (!template) continue;
-    // Email switched off for this kind (ADR 2082): only for whom its push or text can reach.
-    if (phoneOn && !switches.email && (await goesByPhone(recipient))) continue;
     const values = guardian ? guardianValues : selfValues;
     const subject = renderTemplate(parseTemplate(template.subject), values).slice(0, 300);
     // May it go to them by email at all (their choices, the suppression list)?
@@ -875,6 +857,22 @@ export async function prepareRows(db: Db, p: Prepare): Promise<PreparedRoutineMa
         });
       }
     }
+  }
+
+  // Email switched off for this kind (ADR 2082): only for whoever its push or text is on its way
+  // to. One they turned off, one that failed and one held for a person all leave them the email.
+  if (phoneOn && !switches.email) {
+    const told = new Set(
+      rows.flatMap((r) =>
+        r.channel !== "email" && r.routine && (r.status === "ready" || r.status === "waiting")
+          ? [r.recipient_person_id]
+          : [],
+      ),
+    );
+    rows = rows.filter(
+      (r) => r.channel !== "email" || !r.recipient_person_id || !told.has(r.recipient_person_id),
+    );
+    keys = rows.map((r) => r.idempotency_key);
   }
 
   for (const row of rows) {

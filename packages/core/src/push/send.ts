@@ -14,12 +14,14 @@ export interface PushOpen {
 }
 
 /**
- * `sent`: at least one phone's platform took it. `later`: none is certain and one is worth another
- * try with the same key. `gone`: no phone has the app any more. `failed`: not sent, or not known.
+ * `sent`: at least one phone's platform took it. `later`: one is worth another try with the same
+ * key, whether or not another was told. `gone`: no phone has the app any more. `failed`: not sent, or not known.
  */
 export type PushAnswer =
   | { status: "sent" }
-  | { status: "later" | "gone" | "failed" | "denied"; why: string };
+  /** `told`: another of their phones has it already. */
+  | { status: "later"; why: string; told?: boolean }
+  | { status: "gone" | "failed" | "denied"; why: string };
 
 /** A push asked for by host code and not taken is tried again for this long. */
 export const PUSH_RETRY_MS = 10 * 60_000;
@@ -73,7 +75,7 @@ export async function sendPush(
     input.phones.filter((p) => dead.has(p.id)),
   );
   const why = typeof answer?.why === "string" ? answer.why.slice(0, 300) : "no phone was reached";
-  if (had("later").length) return { status: "later", why };
+  if (had("later").length) return { status: "later", why, told: had("sent").length > 0 };
   if (had("sent").length) return { status: "sent" };
   if (phones.length && dead.size === phones.length) return { status: "gone", why };
   return { status: "failed", why };
