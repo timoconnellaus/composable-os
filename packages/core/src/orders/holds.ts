@@ -14,8 +14,8 @@
 //                                             declares `releaseOnRefund: false` or `stock`
 //
 // Stock (stage 37, ADR 0680) holds and confirms through the same claims. When they are confirmed
-// the order's stock lines write their `sold` movements in the paid batch (one statement before
-// the confirm); confirmed stock is never given back by an order's move (a refund, or a cancel
+// the order's stock lines write their `sold` movements in the paid batch (before the
+// confirm); confirmed stock is never given back by an order's move (a refund, or a cancel
 // after a deposit): only a return puts goods back on the shelf.
 //
 // A hold has no clock of its own (ADR 0432): nothing here reads a time. A part-paid order keeps
@@ -25,7 +25,7 @@ import { queueClaim } from "../capacity/records.ts";
 import { getObject } from "../fields/index.ts";
 import type { HandlerContext } from "../operation.ts";
 import { type MoveHook, onRecordMove } from "../records/lifecycle.ts";
-import { soldStatement } from "../stock/index.ts";
+import { soldStatements } from "../stock/index.ts";
 
 export const ORDER_CLAIM_TYPE = "order";
 
@@ -67,21 +67,16 @@ export async function claimOrderPlaces(
 }
 
 /**
- * Confirms the order's held claims, writing the `sold` movements of its stock lines first (one
- * statement, ADR 0680): what was held is sold.
+ * Confirms the order's held claims, writing the `sold` movements of its stock lines first
+ * (ADR 0680): what was held is sold.
  */
 function confirmOrder(
   ctx: HandlerContext,
   orderId: string,
   lines: readonly { object_type: string }[],
 ): void {
-  const sold = soldStatement(
-    ctx.db,
-    orderId,
-    lines.map((l) => l.object_type),
-    ctx.now,
-  );
-  if (sold) ctx.write(sold);
+  const objects = lines.map((l) => l.object_type);
+  ctx.write(...soldStatements(ctx.db, orderId, objects, ctx.now));
   ctx.write(...confirmStatements({ for: { type: ORDER_CLAIM_TYPE, id: orderId } }, ctx.now));
 }
 

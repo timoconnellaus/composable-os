@@ -15,10 +15,11 @@
 // quantity, then the ledger row. Taking places below what is held and sold is refused by
 // migration 0440's trigger with the numbers, so a correction can never make held stock vanish. A
 // sale is capacity's claim (orders/holds.ts) and writes its `sold` row in the paid batch, before
-// the claim is confirmed (`soldStatement`).
+// the claim is confirmed (`soldStatements`).
 //
-// Every movement is at the one default place in this stage (STOCK_PLACE); stock in several places
-// is designed in the spec and built later, without rewriting the ledger.
+// A movement is at the one default place (STOCK_PLACE), or at a place's record for a thing kept in
+// several (ADR 1387). A thing sold may be counted as one of those (counted-as.ts, ADR 1930): its
+// sales and its numbers are then that record's.
 import {
   type CoreDatabase,
   type CrmDb,
@@ -31,10 +32,11 @@ import { CompiledQuery, type Kysely, sql } from "kysely";
 import { setStockLookup, ValidationError } from "../errors.ts";
 import { getObject } from "../fields/index.ts";
 import { newId } from "../ids.ts";
+import { countedJoin } from "./counted-as.ts";
 
 setStockLookup((object) => Boolean(getObject(object)?.stock));
 
-/** The place every movement is at until stock is kept in several places (ADR 0680). */
+/** The place of every movement of a thing kept in one place (ADR 0680). */
 export const STOCK_PLACE = "default";
 
 /** Statements per movement other than a sale: the counter made if missing, moved, the ledger row. */
@@ -117,23 +119,69 @@ export function movementStatements(
   };
 }
 
+/** Statements a paid order's sale adds, whatever the number of lines: the counters locked, the rows. */
+export const SOLD_STATEMENTS = 2;
+
 /**
- * The one statement that writes a paid order's `sold` movements: one per held claim of the order
- * on a stock record, named after the claim (stm_ + its ULID) and sourced to its order line, with
- * no read before it. Queue it before the order's claims are confirmed, in the paid batch; a claim
- * already confirmed writes nothing again. Null when none of `objects` has stock.
+ * The statements that write a paid order's `sold` movements, sourced to its order lines, with no
+ * read before them. Queue them before the order's claims are confirmed, in the paid batch; a claim
+ * already confirmed writes nothing again. None when none of `objects` has stock.
+ *
+ * A held claim on a stock record writes one row named after it (stm_ + its ULID), at the one
+ * default place. A claim on a record counted as another (ADR 1930) is written on that one: off the
+ * place its sales come off first, then off those that hold most, a row for each place it takes. The
+ * first statement locks those counters, which every movement of the record moves first, so what the
+ * places hold cannot change between the read here and the rows. The records sold are locked before
+ * what they are counted as, as a claim locks them.
  */
-export function soldStatement(
+export function soldStatements(
   db: Kysely<CoreDatabase>,
   orderId: string,
   objects: readonly string[],
   now: string,
-): CompiledQuery | null {
+): CompiledQuery[] {
   const stocked = [...new Set(objects)].filter((o) => getObject(o)?.stock);
-  if (!stocked.length) return null;
-  return sql`INSERT INTO core_stock_movement (id, object_type, record_id, place, quantity, kind, source_type, source_id, by_user, at, note, unit_cost) SELECT 'stm_' || substr(c.id, 5), c.object_type, c.record_id, CAST(${STOCK_PLACE} AS text), -c.quantity, 'sold', 'order_line', l.id, NULL, ${typed(db, now, "timestamptz")}, NULL, NULL FROM core_capacity_claim c JOIN core_order_line l ON l.order_id = c.for_id AND l.object_type = c.object_type AND l.record_id = c.record_id WHERE c.for_type = 'order' AND c.for_id = ${orderId} AND c.state = 'held' AND c.object_type IN ${jsonList(stocked)}`.compile(
-    db,
-  );
+  if (!stocked.length) return [];
+  const held = sql`c.for_type = 'order' AND c.for_id = ${orderId} AND c.state = 'held' AND c.object_type IN ${jsonList(stocked)}`;
+  return [
+    sql`SELECT 1 FROM core_capacity k WHERE (k.object_type, k.record_id) IN (SELECT c.object_type, c.record_id FROM core_capacity_claim c WHERE ${held} AND c.pool_record_id IS NOT NULL UNION SELECT c.pool_object_type, c.pool_record_id FROM core_capacity_claim c WHERE ${held} AND c.pool_record_id IS NOT NULL) ORDER BY k.sold_from IS NULL, k.object_type, k.record_id FOR UPDATE`.compile(
+      db,
+    ),
+    // `due`: what each claim takes, and where it stands among the claims on the same record.
+    // `kept`: what each place gives, in the order they give it; the last has no end, and is all a
+    // record with its own count has. A claim takes from a place where the two overlap.
+    sql`WITH due AS (
+      SELECT c.id, l.id AS line, c.quantity, s.sold_from,
+        coalesce(c.pool_object_type, c.object_type) AS object_type,
+        coalesce(c.pool_record_id, c.record_id) AS record_id,
+        sum(c.quantity) OVER (PARTITION BY coalesce(c.pool_object_type, c.object_type), coalesce(c.pool_record_id, c.record_id) ORDER BY c.id) AS upto
+      FROM core_capacity_claim c
+      JOIN core_order_line l ON l.order_id = c.for_id AND l.object_type = c.object_type AND l.record_id = c.record_id
+      JOIN core_capacity s ON s.object_type = c.object_type AND s.record_id = c.record_id
+      WHERE ${held}
+    ), places AS (
+      SELECT v.object_type, v.record_id, v.place, v.on_hand,
+        sum(v.on_hand) OVER (PARTITION BY v.object_type, v.record_id ORDER BY EXISTS (SELECT 1 FROM due d WHERE d.object_type = v.object_type AND d.record_id = v.record_id AND d.sold_from = v.place) DESC, v.on_hand DESC, v.place) AS upto
+      FROM core_stock_level v
+      WHERE v.on_hand > 0 AND (v.object_type, v.record_id) IN (SELECT d.object_type, d.record_id FROM due d WHERE d.sold_from IS NOT NULL)
+    ), kept AS (
+      SELECT object_type, record_id, place, upto - on_hand AS since, upto FROM places
+      UNION ALL
+      SELECT d.object_type, d.record_id, CAST(${STOCK_PLACE} AS text), coalesce((SELECT sum(p.on_hand) FROM places p WHERE p.object_type = d.object_type AND p.record_id = d.record_id), 0), NULL
+      FROM (SELECT DISTINCT object_type, record_id FROM due) d
+    ), taken AS (
+      SELECT d.id, d.line, d.object_type, d.record_id, k.place,
+        least(d.upto, k.upto) - greatest(d.upto - d.quantity, k.since) AS quantity,
+        row_number() OVER (PARTITION BY d.id ORDER BY k.since, k.upto) AS piece
+      FROM due d
+      JOIN kept k ON k.object_type = d.object_type AND k.record_id = d.record_id
+        AND k.since < d.upto AND (k.upto IS NULL OR k.upto > d.upto - d.quantity)
+    )
+    INSERT INTO core_stock_movement (id, object_type, record_id, place, quantity, kind, source_type, source_id, by_user, at, note, unit_cost)
+    SELECT 'stm_' || CASE WHEN t.piece = 1 THEN substr(t.id, 5) ELSE substr(t.id, 5, 10) || upper(substr(md5(t.id || ' ' || t.piece), 1, 16)) END,
+      t.object_type, t.record_id, t.place, -t.quantity, 'sold', 'order_line', t.line, NULL, ${typed(db, now, "timestamptz")}, NULL, NULL
+    FROM taken t`.compile(db),
+  ];
 }
 
 /** The statement that gives a new record of a stock object its counter, with nothing on hand. */
@@ -206,18 +254,34 @@ export interface StockNumbers {
   available: number;
 }
 
+/**
+ * The numbers of an object's records, by id: each from the counter its stock is on, its own or
+ * that of the record it is counted as (ADR 1930). A record with no counter has none of anything.
+ */
+export async function readStockNumbersOf(
+  db: Kysely<CoreDatabase>,
+  records: readonly { object: string; id: string }[],
+): Promise<(object: string, id: string) => StockNumbers> {
+  const { rows } = records.length
+    ? await sql<{ o: string; r: string; places: unknown; held: unknown; taken: unknown }>`
+        SELECT own.object_type AS o, own.record_id AS r, c.places, c.held, c.taken
+        FROM core_capacity own ${sql.raw(countedJoin("own", "c"))}
+        WHERE (own.object_type, own.record_id) IN (${sql.join(
+          records.map((record) => sql`(${record.object}, ${record.id})`),
+        )})`.execute(db)
+    : { rows: [] };
+  return (object, id) => {
+    const row = rows.find((r) => r.o === object && r.r === id);
+    const onHand = Number(row?.places ?? 0) - Number(row?.taken ?? 0);
+    const held = Number(row?.held ?? 0);
+    return { onHand, held, available: Math.max(onHand - held, 0) };
+  };
+}
+
 export async function readStockNumbers(
   db: Kysely<CoreDatabase>,
   object: string,
   record: string,
 ): Promise<StockNumbers> {
-  const row = await db
-    .selectFrom("core_capacity")
-    .select(["places", "held", "taken"])
-    .where("object_type", "=", object)
-    .where("record_id", "=", record)
-    .executeTakeFirst();
-  const onHand = Number(row?.places ?? 0) - Number(row?.taken ?? 0);
-  const held = Number(row?.held ?? 0);
-  return { onHand, held, available: Math.max(onHand - held, 0) };
+  return (await readStockNumbersOf(db, [{ object, id: record }]))(object, record);
 }

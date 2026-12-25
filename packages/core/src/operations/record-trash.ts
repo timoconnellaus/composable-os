@@ -15,6 +15,7 @@ import { assertTrashLeavesState } from "../records/trash-states.ts";
 import { guardStatement } from "../recurring/bookkeeping.ts";
 import { claimedOn, seriesChanged } from "../recurring/index.ts";
 import { assertHolderTrashable, staffedReleased } from "../staffing/index.ts";
+import { assertNothingCountedAs } from "../stock/counted-as.ts";
 import { loadRecord, snapshot } from "./record-shape.ts";
 
 /**
@@ -163,6 +164,8 @@ export async function trashRecord(ctx: HandlerContext, object: ObjectDefinition,
   // Places people have paid for keep their record out of Trash (ADR 0431), and so does a use
   // a spender holds (ADR 0493).
   await assertNoConfirmedClaims(ctx, object, id);
+  // Nor a record something sold is counted as (ADR 1930).
+  await assertNothingCountedAs(ctx, object, id);
   await assertSpenderDeletable(ctx, object, id);
   // A holder that can be spent, or that its grant still moves, is voided or ended first.
   if (object.states) {

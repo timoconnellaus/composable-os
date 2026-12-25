@@ -678,17 +678,25 @@ function capacityView(object: string): { joins: string[]; columns: string[] } {
 
 /**
  * The stock values of an object's view (stage 37, ADR 0680): from its counter on core_capacity,
- * on hand is places - taken (what came in less what was sold) and available is on hand - held.
+ * on hand is places - taken (what came in less what was sold) and available is on hand - held. A
+ * record counted as another (ADR 1930) has that record's: its counter names it as its pool.
  */
 function stockView(object: string): { joins: string[]; columns: string[] } {
   const name = `'${object.replaceAll("'", "''")}'`;
   const max = "greatest";
+  const counted = (column: string) =>
+    `coalesce(CASE WHEN stk.pool_record_id IS NULL THEN stk.${column} ELSE stkp.${column} END, 0)`;
+  const onHand = `(${counted("places")} - ${counted("taken")})`;
+  const held = counted("held");
   return {
-    joins: [`LEFT JOIN core_capacity stk ON stk.object_type = ${name} AND stk.record_id = t.id`],
+    joins: [
+      `LEFT JOIN core_capacity stk ON stk.object_type = ${name} AND stk.record_id = t.id`,
+      "LEFT JOIN core_capacity stkp ON stkp.object_type = stk.pool_object_type AND stkp.record_id = stk.pool_record_id",
+    ],
     columns: [
-      `coalesce(stk.places, 0) - coalesce(stk.taken, 0) AS ${STOCK_COLUMNS.onHand}`,
-      `coalesce(stk.held, 0) AS ${STOCK_COLUMNS.held}`,
-      `${max}(coalesce(stk.places, 0) - coalesce(stk.taken, 0) - coalesce(stk.held, 0), 0) AS ${STOCK_COLUMNS.available}`,
+      `${onHand} AS ${STOCK_COLUMNS.onHand}`,
+      `${held} AS ${STOCK_COLUMNS.held}`,
+      `${max}(${onHand} - ${held}, 0) AS ${STOCK_COLUMNS.available}`,
     ],
   };
 }

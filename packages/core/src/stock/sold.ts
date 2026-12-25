@@ -18,7 +18,7 @@ onRecordMove("order", async (ctx, move) => {
     .execute();
   const byObject = new Map<string, string[]>();
   for (const line of lines) {
-    if (!getObject(line.object_type)?.stock?.reorderAt) continue;
+    if (!getObject(line.object_type)?.stock) continue;
     byObject.set(line.object_type, [...(byObject.get(line.object_type) ?? []), line.record_id]);
   }
   for (const [object, records] of byObject) watchLow(ctx, object, records);

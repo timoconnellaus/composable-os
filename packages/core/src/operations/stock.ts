@@ -7,7 +7,7 @@
 //
 // Opening stock and a correction need `stock:adjust` (admins by default, grantable). An AI's call
 // always waits for a person who holds it too (approval.ts), so stock is never changed by an AI
-// alone.
+// alone. So does counting a thing sold as a record kept at places (stock.countAs, ADR 1930).
 import { sql } from "kysely";
 import { z } from "zod";
 import { ConflictError, NotFoundError, ValidationError } from "../errors.ts";
@@ -15,10 +15,21 @@ import { getObject } from "../fields/index.ts";
 import type { ObjectDefinition } from "../fields/types.ts";
 import { defineOperation, type HandlerContext } from "../operation.ts";
 import {
+  assertCountedHere,
+  type CountedAs,
+  countedGuard,
+  readCountedAs,
+  soldFromStatement,
+  tieStatement,
+  untieStatement,
+} from "../stock/counted-as.ts";
+import {
+  type MovementInput,
   movementStatements,
   readStockLevels,
   readStockNumbers,
   STOCK_PLACE,
+  stockCounterInsert,
 } from "../stock/index.ts";
 import { watchLow } from "../stock/low.ts";
 import "../stock/sold.ts";
@@ -67,6 +78,13 @@ export const stockViewSchema = z.object({
     )
     .optional()
     .describe("Staff only: the last five movements, newest first; the rest is stock.movements"),
+  countedAs: z
+    .object({ object: z.string(), id: z.string(), soldFrom: z.string() })
+    .optional()
+    .describe(
+      "Staff only, for a thing sold that is counted as another record (stock.countAs): that " +
+        "record, whose numbers, places and movements these are, and the place sales come off first",
+    ),
 });
 
 const movementSchema = z.object({
@@ -227,7 +245,8 @@ export const stockGet = defineOperation({
   description:
     "How many of a thing in stock there are (a variant of an item in a shop). Staff get on " +
     "hand (sold ones gone), held (by orders being paid for), available (on hand less held) and " +
-    "the reorder level, and the last five movements. Customers and the public get only what the object shows: in stock or " +
+    "the reorder level, and the last five movements. A thing counted as another record (stock.countAs) has that record's " +
+    "numbers, and countedAs names it. Customers and the public get only what the object shows: in stock or " +
     "sold out, a low-stock warning, or the number available. Read-only; holds nothing.",
   input: z.object(target),
   output: stockViewSchema,
@@ -247,7 +266,8 @@ export const stockMovements = defineOperation({
     "received, sold, returned, written_off, counted, adjusted, used, moved_out, moved_in), " +
     "signed quantity, place, " +
     "what made it (an order line, a record or a person), who and when. With place, only that " +
-    "place's movements. Movements are never changed or deleted. Staff only.",
+    "place's movements. Movements are never changed or deleted. A thing counted as another record " +
+    "(stock.countAs) keeps only those from before: read that record's for the rest. Staff only.",
   input: z.object({
     ...target,
     place: z.string().min(1).max(63).optional().describe("Only the movements at this place"),
@@ -404,7 +424,9 @@ export const stockOpening = defineOperation({
   actors: ["human", "assistant", "mcp"],
   alwaysReview: ["assistant", "mcp"],
   async handler(input, ctx) {
-    const place = await placeOf(ctx, await stockRecord(ctx, input.object, input.id), input.place);
+    const object = await stockRecord(ctx, input.object, input.id);
+    const place = await placeOf(ctx, object, input.place);
+    await assertCountedHere(ctx, object, input.id);
     const opened = await ctx.db
       .selectFrom("core_stock_movement")
       .select("id")
@@ -484,7 +506,9 @@ export const stockAdjust = defineOperation({
   actors: ["human", "assistant", "mcp"],
   alwaysReview: ["assistant", "mcp"],
   async handler(input, ctx) {
-    const place = await placeOf(ctx, await stockRecord(ctx, input.object, input.id), input.place);
+    const object = await stockRecord(ctx, input.object, input.id);
+    const place = await placeOf(ctx, object, input.place);
+    await assertCountedHere(ctx, object, input.id);
     const now = await judgeNow(ctx, input.object, input.id, input.quantity);
     await judgePlace(ctx, input.object, input.id, place, input.quantity);
     await holdToExpected(ctx, input.object, input.id, place, input.expected);
@@ -525,10 +549,195 @@ export const stockAdjust = defineOperation({
   },
 });
 
+/** The record to count for itself again: in the Trash too, so what it was counted as may go. */
+async function countedRecord(ctx: HandlerContext, name: string, id: string) {
+  const object = getObject(name);
+  if (!object?.stock) throw unknownObject(name);
+  const row = await orgReader(ctx.db)
+    .db.selectFrom(visibleTable(orgReader(ctx.db), object, "t"))
+    .select("t.id")
+    .where("t.id", "=", id)
+    .executeTakeFirst();
+  if (!row) throw new NotFoundError(name, id);
+  return object;
+}
+
+/** Whether a record's own counter has any held by unpaid orders, and what is on hand there. */
+async function ownCounter(ctx: HandlerContext, object: string, id: string) {
+  const row = await ctx.db
+    .selectFrom("core_capacity")
+    .select(["places", "held", "taken"])
+    .where("object_type", "=", object)
+    .where("record_id", "=", id)
+    .executeTakeFirst();
+  return {
+    held: Number(row?.held ?? 0),
+    onHand: Number(row?.places ?? 0) - Number(row?.taken ?? 0),
+  };
+}
+
+export const stockCountAs = defineOperation({
+  name: "stock.countAs",
+  description:
+    "Counts a thing sold as a record kept in several places, so there is one number for both: a " +
+    "shop's variant that is also a part in the store and on the vans. Its sales then come off " +
+    "that record, first at the place named, then wherever most is held, and buyers are told of " +
+    "the total. What it has on hand moves there, to the place named. Its own opening stock and " +
+    "corrections are refused from then on: they are made on that record. Several things may be " +
+    "counted as one record. Called again with another place, only the place sales come off " +
+    "first changes. With `as: null` it is counted by itself again, starting at none: what was " +
+    "there stays with the other record. Refused while an unpaid order holds any. Needs " +
+    "stock:adjust. An assistant's or MCP client's call always waits for a person who holds it too.",
+  input: z.object({
+    ...target,
+    as: z
+      .object({
+        object: z.string().min(1).max(80).describe("An object whose stock is kept in places"),
+        id: z.string().min(1).max(63),
+      })
+      .nullable()
+      .describe("The record it is counted as; null to count it by itself again"),
+    place: z
+      .string()
+      .min(1)
+      .max(63)
+      .optional()
+      .describe(
+        "The id of the place's record its sales come off first (the shop's own shelf), and where " +
+          "what it has on hand goes. Needed with `as`",
+      ),
+  }),
+  output: z.object({
+    object: z.string(),
+    id: z.string(),
+    countedAs: z
+      .object({ object: z.string(), id: z.string(), soldFrom: z.string() })
+      .nullable()
+      .describe("What it is counted as now"),
+    moved: z.number().describe("How many moved to the record it is counted as"),
+  }),
+  permission: "stock:adjust",
+  risk: "write",
+  actors: ["human", "assistant", "mcp"],
+  alwaysReview: ["assistant", "mcp"],
+  async handler(input, ctx) {
+    const { object: name, id } = input;
+    const object = input.as ? await stockRecord(ctx, name, id) : await countedRecord(ctx, name, id);
+    const before = await readCountedAs(ctx.db, name, id);
+    const own = await ownCounter(ctx, name, id);
+    const done = (countedAs: CountedAs | null, moved = 0) => ({
+      object: name,
+      id,
+      countedAs,
+      moved,
+    });
+    const record = (after: CountedAs | null) =>
+      ctx.recordChange({
+        object: name,
+        id,
+        action: "update",
+        before: { countedAs: before?.id ?? null, soldFrom: before?.soldFrom ?? null },
+        after: { countedAs: after?.id ?? null, soldFrom: after?.soldFrom ?? null },
+      });
+    const assertNoneHeld = () => {
+      if (!own.held) return;
+      throw new ConflictError(
+        `Unpaid orders hold ${own.held}: try again once they are paid or have run out`,
+        { rule: "stock", reason: "held", object: name, record: id, held: own.held },
+      );
+    };
+
+    if (!input.as) {
+      if (input.place !== undefined) {
+        throw new ValidationError("Counted by itself, it is in one place: name no place", {
+          rule: "stock",
+          field: "place",
+        });
+      }
+      if (!before) return done(null);
+      assertNoneHeld();
+      ctx.write(untieStatement(name, id, ctx.now), countedGuard(ctx.db, name, id, null));
+      watchLow(ctx, name, [id]);
+      record(null);
+      return done(null);
+    }
+
+    if (object.stock?.places) {
+      throw new ValidationError(
+        `${object.label} is kept in several places itself: it cannot be counted as another record`,
+        { rule: "stock", field: "object" },
+      );
+    }
+    const part = await stockRecord(ctx, input.as.object, input.as.id);
+    if (!part.stock?.places) {
+      throw new ValidationError(
+        `${part.label} is kept in one place: only what is kept in several can be shared`,
+        { rule: "stock", field: "as" },
+      );
+    }
+    const place = await placeOf(ctx, part, input.place);
+    const as: CountedAs = { ...input.as, soldFrom: place };
+    if (before && (before.object !== as.object || before.id !== as.id)) {
+      throw new ConflictError(
+        "It is already counted as another record: count it by itself first (as: null)",
+        { rule: "stock", reason: "counted_as", object: name, record: id, countedAs: before },
+      );
+    }
+    if (before) {
+      if (before.soldFrom === place) return done(as);
+      ctx.write(soldFromStatement(name, id, as, ctx.now), countedGuard(ctx.db, name, id, as));
+      record(as);
+      return done(as);
+    }
+
+    assertNoneHeld();
+    const move = (to: Pick<MovementInput, "object" | "record" | "place">, quantity: number) => {
+      const movement = movementStatements(
+        {
+          ...to,
+          quantity,
+          kind: quantity < 0 ? "moved_out" : "moved_in",
+          source: { type: name, id },
+          by: ctx.user.id,
+        },
+        ctx.now,
+      );
+      ctx.write(...movement.statements);
+      ctx.recordChange({
+        object: "stock_movement",
+        id: movement.id,
+        action: "create",
+        after: {
+          object: to.object,
+          record: to.record,
+          place: to.place ?? STOCK_PLACE,
+          kind: quantity < 0 ? "moved_out" : "moved_in",
+          quantity,
+        },
+      });
+    };
+    if (own.onHand > 0) {
+      move({ object: name, record: id }, -own.onHand);
+      move({ object: as.object, record: as.id, place }, own.onHand);
+    } else {
+      ctx.write(
+        stockCounterInsert(name, id, ctx.now),
+        stockCounterInsert(as.object, as.id, ctx.now),
+      );
+    }
+    ctx.write(tieStatement(name, id, as, ctx.now), countedGuard(ctx.db, name, id, as));
+    watchLow(ctx, name, [id]);
+    watchLow(ctx, as.object, [as.id]);
+    record(as);
+    return done(as, Math.max(own.onHand, 0));
+  },
+});
+
 export const stockOperations = [
   stockGet,
   stockMovements,
   stockLevels,
   stockOpening,
   stockAdjust,
+  stockCountAs,
 ] as const;

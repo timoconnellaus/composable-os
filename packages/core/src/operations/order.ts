@@ -124,6 +124,7 @@ import { taxCodeOf } from "../orders/tax.ts";
 import { placedAs } from "../principals.ts";
 import { callerMover } from "../records/lifecycle.ts";
 import { callerOf } from "../records/transitions.ts";
+import { readStockNumbersOf } from "../stock/index.ts";
 import type { VisibleRecord } from "../visibility/records.ts";
 import { outsideStockView, stockStatus } from "../visibility/stock.ts";
 
@@ -667,29 +668,17 @@ export const orderQuote = defineOperation({
     const things = outcome.lines.filter((line) => line !== deliveryLine && !line.delivery);
     // Stock, read once for every counted line: what an order would hold now. Nothing is held.
     const counted = things.filter((line) => getObject(line.object)?.stock);
-    const counters = counted.length
-      ? await ctx.db
-          .selectFrom("core_capacity")
-          .select(["object_type", "record_id", "places", "held", "taken"])
-          .where(
-            "record_id",
-            "in",
-            counted.map((line) => line.recordId),
-          )
-          .execute()
-      : [];
+    const numbersOf = await readStockNumbersOf(
+      ctx.db,
+      counted.map((line) => ({ object: line.object, id: line.recordId })),
+    );
     const problems: z.infer<typeof quoteProblemSchema>[] = [...outcome.problems];
     const staff = isStaff(ctx);
     const lines = things.map((line) => {
       const object = getObject(line.object);
       let availability: z.infer<typeof availabilitySchema> | null = null;
       if (object?.stock) {
-        const row = counters.find(
-          (c) => c.object_type === line.object && c.record_id === line.recordId,
-        );
-        const onHand = Number(row?.places ?? 0) - Number(row?.taken ?? 0);
-        const held = Number(row?.held ?? 0);
-        const available = Math.max(onHand - held, 0);
+        const { onHand, held, available } = numbersOf(line.object, line.recordId);
         const withStock = object as ObjectDefinition & { stock: StockDefinition };
         const view = staff
           ? { status: stockStatus(withStock.stock, available), available, onHand, held }

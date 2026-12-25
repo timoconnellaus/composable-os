@@ -25,6 +25,7 @@ import type { ObjectDefinition } from "../fields/types.ts";
 import { newId } from "../ids.ts";
 import type { HandlerContext } from "../operation.ts";
 import { packRoleKey, parseGrants } from "../pack-roles.ts";
+import { countedJoin, mayShareStock, sharingStock } from "./counted-as.ts";
 
 /** Statements a low-stock check queues per object it touched (at most). */
 export const LOW_STATEMENTS = 4;
@@ -33,11 +34,13 @@ const gatheredBy = new WeakMap<object, Map<string, Set<string>>>();
 
 /**
  * Notes that this call may have changed the on hand of `records` of `object`, for the low-stock
- * check at the end of its batch. Nothing for an object without a reorder level, or a simulated
- * call (nothing it writes commits).
+ * check at the end of its batch. Nothing for a simulated call (nothing it writes commits), or an
+ * object without a reorder level, unless its records may share their stock with others that have
+ * one (ADR 1930): then those are checked too.
  */
 export function watchLow(ctx: HandlerContext, object: string, records: Iterable<string>): void {
-  if (!getObject(object)?.stock?.reorderAt) return;
+  const stock = getObject(object)?.stock;
+  if (!stock || (!stock.reorderAt && !mayShareStock())) return;
   let gathered = gatheredBy.get(ctx.write);
   if (!gathered) {
     if (!ctx.beforeCommit) return;
@@ -45,7 +48,7 @@ export function watchLow(ctx: HandlerContext, object: string, records: Iterable<
     gathered = fresh;
     gatheredBy.set(ctx.write, fresh);
     ctx.beforeCommit(async () => {
-      for (const [name, ids] of fresh) {
+      for (const [name, ids] of mayShareStock() ? await withSharing(ctx.db, fresh) : fresh) {
         ctx.write(...(await lowStatements(ctx.db, name, [...ids], ctx.now, ctx.actor)));
       }
     });
@@ -53,6 +56,20 @@ export function watchLow(ctx: HandlerContext, object: string, records: Iterable<
   const ids = gathered.get(object) ?? new Set<string>();
   for (const id of records) ids.add(id);
   gathered.set(object, ids);
+}
+
+/** The records gathered, and those whose number moves with theirs. */
+async function withSharing(
+  db: Kysely<CoreDatabase>,
+  gathered: ReadonlyMap<string, ReadonlySet<string>>,
+): Promise<Map<string, Set<string>>> {
+  const all = new Map([...gathered].map(([object, ids]) => [object, new Set(ids)]));
+  const touched = [...gathered].flatMap(([object, ids]) => [...ids].map((id) => ({ object, id })));
+  for (const { object, id } of await sharingStock(db, touched)) {
+    const ids = all.get(object) ?? new Set<string>();
+    all.set(object, ids.add(id));
+  }
+  return all;
 }
 
 /** The columns of a record's view a check reads: its title, its level and its reorder quantity. */
@@ -84,7 +101,9 @@ export async function lowStatements(
   // A number field is stored as REAL: 5, not 5.0.
   const shown = (column: string) =>
     sql`CASE WHEN ${ref(column)} = CAST(${ref(column)} AS INTEGER) THEN CAST(CAST(${ref(column)} AS INTEGER) AS TEXT) ELSE CAST(${ref(column)} AS TEXT) END`;
+  // From the counter the record's stock is on (ADR 1930).
   const onHand = "coalesce(c.places, 0) - c.taken";
+  const counted = sql.raw(countedJoin("own", "c"));
   const unique = [...new Set(records)];
   // A list of text as rows named `alias` with the column `value`.
   const textRows = (values: readonly string[], alias: string) =>
@@ -95,7 +114,7 @@ export async function lowStatements(
   const view = sql.table(definition.source);
   // A record at or below its level, as the batch leaves it.
   const low = (record: string) =>
-    sql`SELECT 1 FROM core_capacity c JOIN ${view} t ON t.id = c.record_id WHERE c.object_type = ${object} AND c.record_id = ${sql.raw(record)} AND ${ref(level)} IS NOT NULL AND ${sql.raw(onHand)} <= ${ref(level)}`;
+    sql`SELECT 1 FROM core_capacity own ${counted} JOIN ${view} t ON t.id = own.record_id WHERE own.object_type = ${object} AND own.record_id = ${sql.raw(record)} AND ${ref(level)} IS NOT NULL AND ${sql.raw(onHand)} <= ${ref(level)}`;
   const statements = [
     sql`DELETE FROM core_stock_low WHERE object_type = ${object} AND record_id IN ${jsonList(unique)} AND NOT EXISTS (${low("core_stock_low.record_id")})`,
     sql`INSERT INTO core_stock_low (object_type, record_id, crossing, since) SELECT CAST(${object} AS text), j.value, ${idStem("stockLow")} || ${randomHex}, ${at} FROM ${textRows(unique, "j")} WHERE EXISTS (${low("j.value")}) ON CONFLICT (object_type, record_id) DO NOTHING`,
@@ -109,7 +128,7 @@ export async function lowStatements(
       ? sql`CASE WHEN ${ref(quantity)} IS NULL THEN '' ELSE ' Reorder quantity: ' || ${shown(quantity)} || '.' END`
       : sql`''`;
     statements.push(
-      sql`INSERT INTO core_notifications (id, user_id, type, title, body, link, source, dedupe_key, human_only, read_at, created_at) SELECT ${idStem("notification")} || ${randomHex}, u.value, 'system.message', substr(${name} || ' is low: ' || (${sql.raw(onHand)}) || ' on hand', 1, 200), 'At or below its reorder level of ' || ${shown(level)} || '.' || ${reorder}, '{"kind":"record","object":"' || l.object_type || '","id":"' || l.record_id || '"}', ${typed(db, JSON.stringify({ actor }), "jsonb")}, 'stock_low:' || l.crossing, false, NULL, ${at} FROM core_stock_low l JOIN core_capacity c ON c.object_type = l.object_type AND c.record_id = l.record_id JOIN ${view} t ON t.id = l.record_id CROSS JOIN ${textRows(keepers, "u")} WHERE l.object_type = ${object} AND l.told_at IS NULL AND l.record_id IN ${jsonList(unique)} ON CONFLICT DO NOTHING`,
+      sql`INSERT INTO core_notifications (id, user_id, type, title, body, link, source, dedupe_key, human_only, read_at, created_at) SELECT ${idStem("notification")} || ${randomHex}, u.value, 'system.message', substr(${name} || ' is low: ' || (${sql.raw(onHand)}) || ' on hand', 1, 200), 'At or below its reorder level of ' || ${shown(level)} || '.' || ${reorder}, '{"kind":"record","object":"' || l.object_type || '","id":"' || l.record_id || '"}', ${typed(db, JSON.stringify({ actor }), "jsonb")}, 'stock_low:' || l.crossing, false, NULL, ${at} FROM core_stock_low l JOIN core_capacity own ON own.object_type = l.object_type AND own.record_id = l.record_id ${counted} JOIN ${view} t ON t.id = l.record_id CROSS JOIN ${textRows(keepers, "u")} WHERE l.object_type = ${object} AND l.told_at IS NULL AND l.record_id IN ${jsonList(unique)} ON CONFLICT DO NOTHING`,
     );
   }
   // Each crossing is told once, whoever was a keeper then: kept on the crossing itself, so it
