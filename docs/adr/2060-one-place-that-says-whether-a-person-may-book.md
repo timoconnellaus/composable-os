@@ -36,12 +36,12 @@ them.
    ([ADR 2041](2041-ages-checked-wherever-someone-books-or-buys.md)), agreements, then what this one
    person can book ([ADR 2063](2063-what-one-person-can-book.md)).
 6. **Book anyway.** A person on the staff may book someone the answer refuses, with a reason:
-   `anyway: { reason }` on the pack's tool, the shape ages defined (ADR 2041). Its two rules here,
+   `anyway: { rules, reason }` on the pack's tool, the shape ages defined (ADR 2041). Its two rules here,
    `person_on_hold` and `person_limited`, need a reason; ages do not. The reason and the rules passed
    are kept on the record (`anywayReason`, `anywayRules`), in the same two fields as ages. Never a customer, an AI, an automation, or a tool a person only
    approved. It is about that Person: a record given to someone else is asked about them afresh, and
-   the reason is cleared. One "Book anyway" passes every rule staff may pass, so someone on hold who
-   is also too young is booked in one go; the record names both rules.
+   the reason is cleared. It passes only the rules staff were shown (`rules`): someone on hold who is
+   also too young is refused for the hold, then for the age, and booked once staff pass both.
 7. **Who may see what.** `people:hold` is a new permission: admins hold it, and others by a grant.
    Setting, ending and listing holds is for a person holding it (`actors: ["human"]`, not on MCP).
    `person.hold.list` is the only operation that answers with the note. `person.may` tells other

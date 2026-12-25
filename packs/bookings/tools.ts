@@ -13,6 +13,7 @@ import {
   defineTool,
   type ExtensionContext,
   OpsCallError,
+  PERSON_RULES,
   throughAnyway,
   z,
 } from "@composable-os/sdk";
@@ -272,7 +273,7 @@ const refusalReason = z
       "birth_date_needed: the class has ages and no date of birth is held (see ages): the customer " +
       "gives it once, staff add it to the person, then try again. " +
       "on_hold: the person's bookings are on hold (until when, in message). limited: it is outside " +
-      "what this one person can book. Staff may book them anyway when anyway is true. " +
+      "what this one person can book. Staff may book them anyway when anyway names a code. " +
       "no_drop_in: the class cannot be paid for online (no drop-in price). ask_desk: the address " +
       "given cannot be used. try_later: too many places are held for payment just now. " +
       "waitlist_closed: the class is full and it is too close to the start to wait for a place " +
@@ -299,9 +300,13 @@ const refused = z.object({
   closesAt: z.string().nullable(),
   until: z.string().nullable().optional().describe("For on_hold and limited: until when, if known"),
   anyway: z
-    .boolean()
+    .enum(PERSON_RULES)
+    .nullable()
     .optional()
-    .describe("For on_hold and limited: the caller may ask again with anyway and a reason"),
+    .describe(
+      "For on_hold and limited: the code to name in anyway.rules to ask again, with a reason; " +
+        "null when the caller may not",
+    ),
   people: z
     .array(z.object({ id: z.string(), name: z.string(), reasons: z.array(z.string()) }))
     .optional()
@@ -322,18 +327,13 @@ function detailsOf(error: unknown): Record<string, unknown> {
 /** A rule about the person that refused, with the host's own sentence; null for any other. */
 function personRuleOf(error: OpsCallError) {
   const details = detailsOf(error);
-  const reason =
-    details.rule === "person_on_hold"
-      ? ("on_hold" as const)
-      : details.rule === "person_limited"
-        ? ("limited" as const)
-        : null;
+  const rule = PERSON_RULES.find((one) => one === details.rule);
   return (
-    reason && {
-      reason,
+    rule && {
+      reason: rule === "person_on_hold" ? ("on_hold" as const) : ("limited" as const),
       message: error.message,
       until: text(details.until),
-      anyway: details.anyway === true,
+      anyway: details.anyway === true ? rule : null,
     }
   );
 }
@@ -3247,9 +3247,13 @@ const appointmentRefused = z.object({
   state: z.string().nullable().describe("What the appointment is now, when that is the reason"),
   until: z.string().nullable().optional().describe("For on_hold and limited: until when, if known"),
   anyway: z
-    .boolean()
+    .enum(PERSON_RULES)
+    .nullable()
     .optional()
-    .describe("For on_hold and limited: the caller may ask again with anyway and a reason"),
+    .describe(
+      "For on_hold and limited: the code to name in anyway.rules to ask again, with a reason; " +
+        "null when the caller may not",
+    ),
   ages: agesRefusal.optional(),
 });
 type AppointmentRefused = z.infer<typeof appointmentRefused>;

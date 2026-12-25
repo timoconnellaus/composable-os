@@ -6,7 +6,13 @@
 // automation (the tools are human only), and staff without the memberships:passes permission.
 // A pass may be for some ages (stage 144): the host's refusal is shown in orange, and staff add the
 // date of birth or give it anyway.
-import { type AgeRefusal, ageRefusal, birthDateErrorWords } from "@composable-os/client";
+import {
+  type AgeRefusal,
+  type AnywayCall,
+  ageRefusal,
+  birthDateErrorWords,
+  passAlso,
+} from "@composable-os/client";
 import type { MembershipsHooks } from "@composable-os/pack-memberships/client";
 import {
   allowsWords,
@@ -109,7 +115,7 @@ export function PersonHoldings({
     }
   }
 
-  async function givePass(passTypeId: string, anyway?: { reason?: string }) {
+  async function givePass(passTypeId: string, anyway?: AnywayCall) {
     setProblem(null);
     setAgeProblem(null);
     setSaid(null);
@@ -311,7 +317,9 @@ export function PersonHoldings({
           }
           problem={ageProblem}
           busy={give.isPending || addBirthDate.isPending}
-          onLetPast={(why) => void givePass(aged.passTypeId, why ? { reason: why } : {})}
+          onLetPast={(why) =>
+            void givePass(aged.passTypeId, passAlso(undefined, aged.refusal.rule, why))
+          }
         />
       ) : null}
       {said ? <p role="status">{said}</p> : null}

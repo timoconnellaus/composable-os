@@ -61,7 +61,9 @@ export const bookings: Journey = async (host) => {
   const refused = await bookNext();
   expect(refused).toMatchObject({ result: "refused", reason: "on_hold" });
   expect(JSON.stringify(refused)).not.toContain("Spoke on the phone");
-  const passed = await bookNext({ anyway: { reason: "Agreed with the manager" } });
+  const passed = await bookNext({
+    anyway: { rules: ["person_on_hold"], reason: "Agreed with the manager" },
+  });
   expect(passed.result).toBe("booked");
   await host.admin.call("person.hold.end", { id: hold.id });
   const may = await host.staff.call<{ items: { book: boolean }[] }>("person.may", {

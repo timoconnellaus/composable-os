@@ -16,12 +16,16 @@
 // does it, as before), who came to a done class ("13 of 14 came"), the gym's closed weeks.
 import type { ScreenLinks } from "@composable-os/client";
 import {
+  type AnywayCall,
+  type AnywayRule,
   addDays,
   ageRefusal,
+  anywayNeedsReason,
   asksBirthDate,
   birthDateErrorWords,
   clockIn,
   formatDay,
+  passAlso,
   plural,
   say,
   todayIn,
@@ -483,10 +487,11 @@ interface Aged {
   /** Whose date of birth is missing; null when it is held. */
   personId: string | null;
   name: string | null;
-  /** On hold or limited: letting them past needs a reason. */
-  reasonNeeded: boolean;
+  /** The rule in the way now, and the call it refused: with the rules staff already passed. */
+  rule: AnywayRule;
+  tried: AnywayCall | undefined;
   action: string;
-  again: (anyway?: { reason?: string }) => void;
+  again: (anyway?: AnywayCall) => void;
 }
 
 /** The week with a class's sheet open over it (the desk): the class's list, read from the host. */
@@ -555,24 +560,24 @@ function WeekWithSheet({
   };
   // What the host said, then the list as it is now.
   const done = async (
-    answer: Promise<{ result: string; message?: string; anyway?: boolean }>,
+    answer: Promise<{ result: string; message?: string; anyway?: AnywayRule | null }>,
     said: string,
     /** For what staff may do anyway: the dialog's title and button, and the call again. */
-    past?: Pick<Aged, "title" | "action" | "again">,
+    past?: Pick<Aged, "title" | "action" | "again" | "tried">,
   ) => {
     setAgeProblem(null);
     try {
       const out = await answer;
       const refusal = ageRefusal(out);
-      const reasonNeeded = out.result === "refused" && out.anyway === true;
-      if ((refusal || reasonNeeded) && past) {
+      const rule = refusal?.rule ?? out.anyway;
+      if (rule && past) {
         setSheet({ dialog: null });
         setAged({
           ...past,
           message: refusal?.message ?? out.message ?? "",
           personId: refusal && asksBirthDate(refusal) ? refusal.personId : null,
           name: refusal?.name ?? null,
-          reasonNeeded,
+          rule,
         });
         return;
       }
@@ -584,23 +589,25 @@ function WeekWithSheet({
     }
     await list.refetch?.();
   };
-  const moveIt = (b: Booking, toClassId: string, anyway?: { reason?: string }): void =>
+  const moveIt = (b: Booking, toClassId: string, anyway?: AnywayCall): void =>
     void done(
       move.mutateAsync({ bookingId: b.id, toClassId, ...(anyway ? { anyway } : {}) }),
       `${nameOf(b)} is moved.`,
       {
         title: `Move ${nameOf(b)}`,
         action: "Move anyway",
+        tried: anyway,
         again: (past) => moveIt(b, toClassId, past),
       },
     );
-  const addToWaitlist = (personId: string, anyway?: { reason?: string }): void =>
+  const addToWaitlist = (personId: string, anyway?: AnywayCall): void =>
     void done(
       bookFor.mutateAsync({ classId, personId, waitlist: true, ...(anyway ? { anyway } : {}) }),
       "On the waitlist.",
       {
         title: "Add to the waitlist",
         action: "Add anyway",
+        tried: anyway,
         again: (past) => addToWaitlist(personId, past),
       },
     );
@@ -613,7 +620,7 @@ function WeekWithSheet({
       setAgeProblem(birthDateErrorWords(error));
       return;
     }
-    who.again();
+    who.again(who.tried);
   };
   const busy = cancelFor.isPending || move.isPending || bookFor.isPending || cancelClass.isPending;
   const others = classesThisWeek.filter(
@@ -684,7 +691,6 @@ function WeekWithSheet({
               <DialogTitle>{aged.title}</DialogTitle>
             </DialogHeader>
             <LetPast
-              key={aged.message}
               message={aged.message}
               action={aged.action}
               birthDate={
@@ -696,10 +702,10 @@ function WeekWithSheet({
                     }
                   : null
               }
-              reasonNeeded={aged.reasonNeeded}
+              reasonNeeded={anywayNeedsReason(aged.tried, aged.rule)}
               problem={ageProblem}
               busy={busy || addBirthDate.isPending}
-              onLetPast={(reason) => aged.again(reason ? { reason } : {})}
+              onLetPast={(reason) => aged.again(passAlso(aged.tried, aged.rule, reason))}
             />
           </DialogContent>
         </Dialog>

@@ -27,7 +27,7 @@ export function assertPersonLetsPast(ctx: HandlerContext): void {
   if (!isStaffPersonsCall(ctx)) throw personOnly();
 }
 
-/** The rules `anyway` lets past here: `rules` for a person on the staff, none when it is not given. */
+/** The rules of `rules` that `anyway` names, for a person on the staff; none when it is not given. */
 export function letPast<R extends string>(
   ctx: Pick<HandlerContext, "principal" | "actor">,
   anyway: Anyway | undefined,
@@ -37,7 +37,7 @@ export function letPast<R extends string>(
   if (ctx.principal.kind !== "staff" || ctx.actor !== "human") {
     throw personOnly();
   }
-  return rules;
+  return rules.filter((rule) => anyway.rules.some((shown) => shown === rule));
 }
 
 /** The rules a record says someone was let past (`anywayRules`), as read or as written. */

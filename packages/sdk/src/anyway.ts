@@ -1,25 +1,12 @@
 // "Book anyway" (stage 144, ADR 2041): a person on the staff lets one person past a rule that
-// refused them. One shape for every such rule: a tool takes `anyway`, tries without it, and asks
-// again naming only the rules that refused; the record keeps which were passed and the reason. The
+// refused them. One shape for every such rule: `anyway` names the rules staff were shown, a tool
+// tries without it, and asks again with those that refused; a rule they were not shown refuses; the record keeps which were passed and the reason. The
 // host takes it from nobody but a person (packages/core/src/records/anyway.ts).
 import { z } from "zod";
 import type { FieldSpec } from "./contract.ts";
 import { OpsCallError } from "./runtime.ts";
 
 export const ANYWAY_REASON_MAX = 300;
-
-/** The input a tool or operation takes for it. */
-export const anywaySchema = z
-  .object({
-    reason: z.string().trim().max(ANYWAY_REASON_MAX).optional().describe("Why, in your words"),
-  })
-  .strict()
-  .describe(
-    "Go ahead although a rule says no (their age, no date of birth, on hold, or outside what they " +
-      "can book: the last two need a reason). Only a person on the staff, after being shown the " +
-      "refusal; kept with the reason.",
-  );
-export type Anyway = z.infer<typeof anywaySchema>;
 
 /** The two rules about one person (stage 146): letting someone past either needs a reason. */
 export const PERSON_RULES = ["person_on_hold", "person_limited"] as const;
@@ -31,6 +18,26 @@ export const ANYWAY_RULES = [
   { value: "person_on_hold", label: "On hold" },
   { value: "person_limited", label: "Outside what they can book" },
 ] as const;
+
+const RULE_CODES = ANYWAY_RULES.map((rule) => rule.value);
+
+/** The input a tool or operation takes for it. */
+export const anywaySchema = z
+  .object({
+    rules: z
+      .array(z.enum(RULE_CODES))
+      .min(1)
+      .max(RULE_CODES.length)
+      .describe("The rules you were shown: each refusal's code. Any other rule still refuses"),
+    reason: z.string().trim().max(ANYWAY_REASON_MAX).optional().describe("Why, in your words"),
+  })
+  .strict()
+  .describe(
+    "Go ahead although a rule says no (their age, no date of birth, on hold, or outside what they " +
+      "can book: the last two need a reason). Only a person on the staff, after being shown the " +
+      "refusal; kept with the reason.",
+  );
+export type Anyway = z.infer<typeof anywaySchema>;
 
 /**
  * The two fields of a record someone may be let past a rule on, spread into its `fields`: which
@@ -63,8 +70,9 @@ export function refusedRule(error: unknown): string | null {
 }
 
 /**
- * Makes something, and where `anyway` is given and a rule staff may pass refuses it, makes it again
- * with that rule let past. So what the record keeps is what was in the way, never a blanket yes.
+ * Makes something, and where a rule that `anyway` names refuses it, makes it again with that rule let
+ * past. A rule staff were not shown refuses as ever, so they see it before they pass it, and what
+ * the record keeps is what was in the way, never a blanket yes.
  * `make` takes the values to add to the record's own.
  */
 export async function throughAnyway<T>(
@@ -81,8 +89,8 @@ export async function throughAnyway<T>(
       );
     } catch (error) {
       const rule = refusedRule(error);
-      const known = rule !== null && ANYWAY_RULES.some((one) => one.value === rule);
-      if (!anyway || !known || passed.includes(rule)) throw error;
+      const shown = rule !== null && anyway?.rules.some((one) => one === rule) === true;
+      if (!shown || passed.includes(rule)) throw error;
       passed.push(rule);
     }
   }

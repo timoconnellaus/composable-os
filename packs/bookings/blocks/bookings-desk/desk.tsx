@@ -8,7 +8,13 @@
 // the first press (stage 144; agreed mock-up: .kim/mockups/gym/ages/gym.html, "Book someone in"):
 // the host's sentence is shown in orange, and staff add the date or book them anyway. Someone on
 // hold, or booked into what they are limited from, the same way, with a reason (stage 146).
-import { birthDateErrorWords } from "@composable-os/client";
+import {
+  type AnywayCall,
+  type AnywayRule,
+  anywayNeedsReason,
+  birthDateErrorWords,
+  passAlso,
+} from "@composable-os/client";
 import type { BookForResult, BookingsHooks } from "@composable-os/pack-bookings/client";
 import { agedLabel, classTime, todayIn, viewerTimeZone } from "@composable-os/pack-bookings/client";
 import { useState } from "react";
@@ -84,9 +90,9 @@ export function Desk({
   const [aged, setAged] = useState<{
     message: string;
     ages: Refused["ages"] | null;
-    /** On hold, or limited in what they can book: letting them past needs a reason. */
-    reasonNeeded: boolean;
-    noDate: boolean;
+    /** The rule in the way now, and the call it refused: with the rules staff already passed. */
+    rule: AnywayRule;
+    tried: AnywayCall | undefined;
     confirmNew: boolean;
     chosen: string | null;
   } | null>(null);
@@ -104,7 +110,7 @@ export function Desk({
     // A missing date is only worth saying where the class has ages.
     return age === null && !klass?.ages ? "" : agedLabel(age);
   };
-  const submit = async (confirmNew = false, chosen = personId, anyway?: { reason?: string }) => {
+  const submit = async (confirmNew = false, chosen = personId, anyway?: AnywayCall) => {
     setMessage(null);
     setAgeProblem(null);
     try {
@@ -131,13 +137,15 @@ export function Desk({
         return;
       }
       setMatches(done.people ?? []);
-      if (done.ages || done.anyway) {
-        const noDate = done.reason === "birth_date_needed";
+      const aged =
+        done.reason === "ages" || done.reason === "birth_date_needed" ? done.reason : null;
+      const rule = done.anyway ?? aged;
+      if (rule) {
         setAged({
           message: done.message,
           ages: done.ages ?? null,
-          reasonNeeded: done.anyway === true,
-          noDate,
+          rule,
+          tried: anyway,
           confirmNew,
           chosen,
         });
@@ -159,7 +167,7 @@ export function Desk({
       return;
     }
     ages.refetch?.();
-    await submit(who.confirmNew, who.chosen);
+    await submit(who.confirmNew, who.chosen, who.tried);
   };
   return (
     <section className="grid gap-4" aria-label="Front desk">
@@ -309,10 +317,9 @@ export function Desk({
       </Form>
       {aged ? (
         <LetPast
-          key={aged.message}
           message={aged.message}
           birthDate={
-            aged.noDate && aged.ages?.personId
+            aged.rule === "birth_date_needed" && aged.ages?.personId
               ? {
                   name: aged.ages.name,
                   action: "Add and book",
@@ -320,11 +327,11 @@ export function Desk({
                 }
               : null
           }
-          reasonNeeded={aged.reasonNeeded}
+          reasonNeeded={anywayNeedsReason(aged.tried, aged.rule)}
           problem={ageProblem}
           busy={bookFor.isPending || addBirthDate.isPending}
           onLetPast={(reason) =>
-            void submit(aged.confirmNew, aged.chosen, reason ? { reason } : {})
+            void submit(aged.confirmNew, aged.chosen, passAlso(aged.tried, aged.rule, reason))
           }
         />
       ) : null}

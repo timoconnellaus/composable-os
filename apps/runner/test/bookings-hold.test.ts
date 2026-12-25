@@ -86,7 +86,7 @@ interface Out {
   reason?: string;
   message?: string;
   until?: string | null;
-  anyway?: boolean;
+  anyway?: string | null;
 }
 const book = (who: CustomerPrincipal, classId: string, extra: Record<string, unknown> = {}) =>
   run<Out>("x.bookings.book", { classId, ...extra }, as(who));
@@ -148,7 +148,7 @@ describe("a member on hold", () => {
     // The desk reads that they are on hold, and that it may go past it. A pack never learns why:
     // that is on the person's page, for who may see it.
     const desk = await bookFor(who.personId, id);
-    expect(desk).toMatchObject({ result: "refused", reason: "on_hold", anyway: true });
+    expect(desk).toMatchObject({ result: "refused", reason: "on_hold", anyway: "person_on_hold" });
     expect(message.startsWith(String(desk.message))).toBe(true);
     expect(desk.message).not.toContain(WHY);
     // Nor does the audit keep it, which an admin's AI may read.
@@ -165,15 +165,22 @@ describe("a member on hold", () => {
     const id = await klass();
     const ai = staff({ actor: "mcp", origin: { surface: "mcp" } });
     const told = await bookFor(who.personId, id, {}, ai);
-    expect(told).toMatchObject({ result: "refused", reason: "on_hold", anyway: false });
+    expect(told).toMatchObject({ result: "refused", reason: "on_hold", anyway: null });
     expect(told.message).not.toContain(WHY);
     await expect(
-      bookFor(who.personId, id, { anyway: { reason: "They asked" } }, ai),
+      bookFor(
+        who.personId,
+        id,
+        { anyway: { rules: ["person_on_hold"], reason: "They asked" } },
+        ai,
+      ),
     ).rejects.toThrow("Only a person on the staff may go ahead anyway");
-    await expect(bookFor(who.personId, id, { anyway: {} })).rejects.toThrow(
-      "Say why you are booking them anyway",
-    );
-    const made = await bookFor(who.personId, id, { anyway: { reason: "Agreed at the desk" } });
+    await expect(
+      bookFor(who.personId, id, { anyway: { rules: ["person_on_hold"] } }),
+    ).rejects.toThrow("Say why you are booking them anyway");
+    const made = await bookFor(who.personId, id, {
+      anyway: { rules: ["person_on_hold"], reason: "Agreed at the desk" },
+    });
     expect(made.result).toBe("booked");
     expect(await get(BOOKING, made.bookingId as string)).toMatchObject({
       anywayReason: "Agreed at the desk",
@@ -186,11 +193,15 @@ describe("a member on hold", () => {
       { bookingId: made.bookingId, toClassId: other },
       staff(),
     );
-    expect(moved).toMatchObject({ result: "refused", reason: "on_hold", anyway: true });
+    expect(moved).toMatchObject({ result: "refused", reason: "on_hold", anyway: "person_on_hold" });
     expect(
       await run<Out>(
         "x.bookings.move",
-        { bookingId: made.bookingId, toClassId: other, anyway: { reason: "Still agreed" } },
+        {
+          bookingId: made.bookingId,
+          toClassId: other,
+          anyway: { rules: ["person_on_hold"], reason: "Still agreed" },
+        },
         staff(),
       ),
     ).toMatchObject({ result: "moved" });
@@ -214,11 +225,11 @@ describe("a member on hold", () => {
     expect(await run<Out>("x.bookings.bookAppointment", input, staff())).toMatchObject({
       result: "refused",
       reason: "on_hold",
-      anyway: true,
+      anyway: "person_on_hold",
     });
     const made = await run<Out>(
       "x.bookings.bookAppointment",
-      { ...input, anyway: { reason: "A last session" } },
+      { ...input, anyway: { rules: ["person_on_hold"], reason: "A last session" } },
       staff(),
     );
     expect(made.result).toBe("booked");
@@ -322,9 +333,41 @@ describe("what one person can book", () => {
       reason: "limited",
       message: "Talk to the desk before you book this one.",
     });
-    expect(await bookFor(who.personId, box)).toMatchObject({ reason: "limited", anyway: true });
-    expect(await bookFor(who.personId, box, { anyway: { reason: "A trial" } })).toMatchObject({
+    expect(await bookFor(who.personId, box)).toMatchObject({
+      reason: "limited",
+      anyway: "person_limited",
+    });
+    expect(
+      await bookFor(who.personId, box, {
+        anyway: { rules: ["person_limited"], reason: "A trial" },
+      }),
+    ).toMatchObject({
       result: "booked",
+    });
+  });
+
+  it("on hold and under age: staff pass only the rule they were shown, one at a time", async () => {
+    const who = await member("both");
+    const born = `${new Date().getUTCFullYear() - 10}-01-01`;
+    await run("person.birthDate.set", { personId: who.personId, birthDate: born }, staff());
+    const adults = await create("bookings.classtype", { name: unique("Adults"), ageFrom: 16 });
+    const id = await klass({ classType: adults });
+    await hold(who.personId);
+    const first = await bookFor(who.personId, id);
+    expect(first).toMatchObject({ reason: "on_hold", anyway: "person_on_hold" });
+    // Past the hold, the age is said, and nobody is booked yet.
+    const reason = "Agreed at the desk";
+    const second = await bookFor(who.personId, id, {
+      anyway: { rules: ["person_on_hold"], reason },
+    });
+    expect(second).toMatchObject({ result: "refused", reason: "ages" });
+    const made = await bookFor(who.personId, id, {
+      anyway: { rules: ["person_on_hold", "ages"], reason },
+    });
+    expect(await get(BOOKING, made.bookingId as string)).toMatchObject({
+      state: "booked",
+      anywayRules: ["person_on_hold", "ages"],
+      anywayReason: reason,
     });
   });
 });
