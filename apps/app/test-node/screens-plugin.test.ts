@@ -97,6 +97,7 @@ describe("the screens registry (ADR 0660)", () => {
   it("is read from the shipped packs' declarations, and every screen resolves", async () => {
     const screens = await resolveScreens(ROOT);
     expect(screens.map((s) => `${s.pack}/${s.key}`)).toEqual([
+      "bookings/asks",
       "bookings/classList",
       "bookings/classTypeRules",
       "bookings/desk",
@@ -130,6 +131,7 @@ describe("the screens registry (ADR 0660)", () => {
       "levels/person",
       "levels/setup",
       "memberships/holdings",
+      "memberships/passTypeNeeds",
       "memberships/plans",
       "memberships/queue",
       "pipelines/board",
