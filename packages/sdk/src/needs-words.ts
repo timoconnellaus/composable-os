@@ -70,3 +70,14 @@ export function needsWords(needs: Pick<Needs, "match" | "under">, names: readonl
   const list = needsList(names, needs.match);
   return needs.under === null ? `Needs ${list}` : `Under ${needs.under} needs ${list}`;
 }
+
+/** What a `needs` field is written with: its document, with no age when it is for everyone. */
+export function needsStored(needs: Needs | null): Record<string, unknown> | null {
+  if (!needs?.items.length) return null;
+  const { match, under, items } = needs;
+  return {
+    match,
+    ...(under === null ? {} : { under }),
+    items: items.map(({ of, id, upTo }) => ({ of, id, ...(upTo ? { upTo } : {}) })),
+  };
+}

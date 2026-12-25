@@ -92,7 +92,8 @@ async function askable(ctx: HandlerContext, ids: readonly string[]): Promise<str
     .select(["id"])
     .where("id", "in", wanted)
     .execute();
-  return rows.map((row) => row.id);
+  const seen = new Set(rows.map((row) => row.id));
+  return wanted.filter((id) => seen.has(id));
 }
 
 export const needsCheck = defineOperation({

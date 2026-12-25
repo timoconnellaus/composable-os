@@ -9,8 +9,8 @@ import {
   type ActingUser,
   type CustomerPrincipal,
   invoke,
+  invokeByName,
   type OutsideInvocationContext,
-  PUBLIC_PRINCIPAL,
   runWaitlistDue,
 } from "../src/index.ts";
 import { rawSql } from "./database.ts";
@@ -124,7 +124,6 @@ const classes = (id: string) =>
         needs: NEEDS,
         capacity: { places: "places" },
         public: { read: ["name"] },
-        signedIn: { read: ["name"] },
       },
       booking: {
         label: "Booking",
@@ -156,7 +155,7 @@ const classes = (id: string) =>
         customer: {
           field: "person",
           read: ["name", "klass", "person", "state"],
-          write: ["klass", "person"],
+          write: ["klass"],
           guardians: { write: true },
         },
         agesOf: { person: "person", of: "klass", on: "klass.startsAt", enter: ["booked", "waiting"] },
@@ -193,7 +192,18 @@ let intro: string;
 beforeAll(async () => {
   admin = await createUser("admin");
   await reconcile(levels(lv));
-  await reconcile(classes(bk));
+  const booked = classes(bk);
+  await reconcile(booked);
+  // The pack as a shipped one, its tool open to customers.
+  const book = { description: "Book", risk: "write", audiences: ["customer"] };
+  await rawSql.run(
+    "INSERT INTO core_extensions (id, source, status, version, commit_oid, manifest, user_id, installed_at, updated_at) VALUES (?, 'shipped', 'active', '1.0.0', 'c1', ?, ?, ?, ?)",
+    bk,
+    JSON.stringify({ ...booked, tools: { book } }),
+    admin.id,
+    NOW,
+    NOW,
+  );
 }, 60_000);
 
 beforeEach(async () => {
@@ -235,6 +245,12 @@ async function member(givenName: string, birthDate?: string) {
     personId,
     call: (name: string, input: unknown) =>
       invoke(name as never, input as never, ctx) as Promise<Record<string, unknown>>,
+    /** As the runner calls for a customer who opened one of the pack's tools. */
+    asTool: (name: string, input: unknown) =>
+      invokeByName(name, input, {
+        ...ctx,
+        tool: { extension: bk, tool: "book" },
+      } as OutsideInvocationContext),
   };
 }
 
@@ -253,7 +269,7 @@ const klass = (items: object[], over: Record<string, unknown> = {}, name = "Refo
     name,
     places: 9,
     startsAt: "2026-03-10T08:00:00.000Z",
-    needs: { match: "all", under: null, items, ...over },
+    needs: { match: "all", items, ...over },
   });
 const book = (k: string, who: string, state = "booked", now = NOW) =>
   staff("record.create", { object: BOOKING, values: { klass: k, person: who, state } }, now);
@@ -357,10 +373,11 @@ describe("who asks", () => {
     const k = await klass([level("Green")], {}, "Sparring");
     await at_(priya.personId, "Yellow");
     await at_(leo, "Yellow");
-    const own = (who?: string) =>
-      priya.call("my.create", {
+    const own = (forPersonId?: string) =>
+      priya.asTool("my.create", {
         object: BOOKING,
-        values: { klass: k, ...(who ? { person: who } : {}) },
+        values: { klass: k },
+        ...(forPersonId ? { forPersonId } : {}),
       });
     expect((await refusal(own())).message).toBe(
       "Sparring needs Green belt first. You are at Yellow belt. Ask us how to get it.",
@@ -440,7 +457,7 @@ describe("the operations", () => {
     expect((await refusal(priya.call("needs.check", input))).code).toBe("not_found");
     const visitor = (personIds: string[]) =>
       invoke("needs.check", { ...input, personIds } as never, {
-        principal: PUBLIC_PRINCIPAL,
+        principal: { kind: "public" },
         db,
         origin: { surface: "client" },
         clock: () => new Date(NOW),
