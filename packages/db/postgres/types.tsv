@@ -2793,6 +2793,10 @@ core_subscription	then_price_id	TEXT	text	kysely-text
 core_subscription	then_amount	INTEGER	bigint	kysely-number	
 core_subscription	then_interval	TEXT	text	kysely-text	
 core_subscription	then_interval_count	INTEGER	bigint	kysely-number	
+core_subscription	leave_terms	-	jsonb	judgment	migration 2410 (stage 161): no SQLite column
+core_subscription	starts_at	-	timestamptz	judgment	migration 2410 (stage 161): no SQLite column
+core_subscription	stops_at	-	timestamptz	judgment	migration 2410 (stage 161): no SQLite column
+core_subscription	contract_told	-	timestamptz	judgment	migration 2410 (stage 161): no SQLite column
 core_subscription_change	id	TEXT	text	kysely-text	
 core_subscription_change	subscription_id	TEXT	text	kysely-text	
 core_subscription_change	kind	TEXT	text	kysely-text	
@@ -2825,6 +2829,8 @@ core_subscription_change	to_interval	TEXT	text	kysely-text
 core_subscription_change	to_interval_count	INTEGER	bigint	kysely-number	
 core_subscription_change	to_committed_until	TEXT	timestamptz	kysely-instant	
 core_subscription_change	part_amount	INTEGER	bigint	kysely-number	
+core_subscription_change	to_leave_terms	-	jsonb	judgment	migration 2410 (stage 161): no SQLite column
+core_subscription_change	to_stops_at	-	timestamptz	judgment	migration 2410 (stage 161): no SQLite column
 core_subscription_checkout	id	TEXT	text	kysely-text	
 core_subscription_checkout	provider	TEXT	text	kysely-text	
 core_subscription_checkout	ref	TEXT	text	kysely-text	
@@ -2858,6 +2864,9 @@ core_subscription_checkout	then_interval_count	INTEGER	bigint	kysely-number
 core_subscription_checkout	first_amount	INTEGER	bigint	kysely-number	
 core_subscription_checkout	first_until	TEXT	timestamptz	kysely-instant	
 core_subscription_checkout	fees	-	jsonb	judgment	migration 2400 (stage 160): no SQLite column
+core_subscription_checkout	leave_terms	-	jsonb	judgment	migration 2410 (stage 161): no SQLite column
+core_subscription_checkout	starts_at	-	timestamptz	judgment	migration 2410 (stage 161): no SQLite column
+core_subscription_checkout	stops_at	-	timestamptz	judgment	migration 2410 (stage 161): no SQLite column
 core_subscription_cool_off	subscription_id	TEXT	text	kysely-text	
 core_subscription_cool_off	holder_person_id	TEXT	text	kysely-text	
 core_subscription_cool_off	asked_by	TEXT	text	kysely-text	
@@ -2894,6 +2903,43 @@ core_subscription_grant	subscription_id	TEXT	text	kysely-text
 core_subscription_grant	object_type	TEXT	text	kysely-text	
 core_subscription_grant	record_id	TEXT	text	kysely-text	
 core_subscription_grant	created_at	TEXT	timestamptz	kysely-instant	
+core_subscription_leaving	id	-	text	judgment	migration 2410 (stage 161): no SQLite column
+core_subscription_leaving	subscription_id	-	text	judgment	migration 2410 (stage 161): no SQLite column
+core_subscription_leaving	person_id	-	text	judgment	migration 2410 (stage 161): no SQLite column
+core_subscription_leaving	state	-	text	judgment	migration 2410 (stage 161): no SQLite column
+core_subscription_leaving	how	-	text	judgment	migration 2410 (stage 161): no SQLite column
+core_subscription_leaving	asked_at	-	timestamptz	judgment	migration 2410 (stage 161): no SQLite column
+core_subscription_leaving	asked_by	-	text	judgment	migration 2410 (stage 161): no SQLite column
+core_subscription_leaving	why	-	text	judgment	migration 2410 (stage 161): no SQLite column
+core_subscription_leaving	free_reason	-	text	judgment	migration 2410 (stage 161): no SQLite column
+core_subscription_leaving	proof_file	-	text	judgment	migration 2410 (stage 161): no SQLite column
+core_subscription_leaving	ends_at	-	timestamptz	judgment	migration 2410 (stage 161): no SQLite column
+core_subscription_leaving	fee	-	bigint	judgment	migration 2410 (stage 161): no SQLite column
+core_subscription_leaving	fee_charge_id	-	text	judgment	migration 2410 (stage 161): no SQLite column
+core_subscription_leaving	decided_by	-	text	judgment	migration 2410 (stage 161): no SQLite column
+core_subscription_leaving	decided_at	-	timestamptz	judgment	migration 2410 (stage 161): no SQLite column
+core_subscription_leaving	answer	-	text	judgment	migration 2410 (stage 161): no SQLite column
+core_subscription_leaving	call_outcome	-	text	judgment	migration 2410 (stage 161): no SQLite column
+core_subscription_leaving	call_error	-	text	judgment	migration 2410 (stage 161): no SQLite column
+core_subscription_leaving	called_at	-	timestamptz	judgment	migration 2410 (stage 161): no SQLite column
+core_subscription_leaving	closed_at	-	timestamptz	judgment	migration 2410 (stage 161): no SQLite column
+core_subscription_leaving	created_at	-	timestamptz	judgment	migration 2410 (stage 161): no SQLite column
+core_subscription_leaving	updated_at	-	timestamptz	judgment	migration 2410 (stage 161): no SQLite column
+core_subscription_mail	id	-	text	judgment	migration 2410 (stage 161): no SQLite column
+core_subscription_mail	subscription_id	-	text	judgment	migration 2410 (stage 161): no SQLite column
+core_subscription_mail	person_id	-	text	judgment	migration 2410 (stage 161): no SQLite column
+core_subscription_mail	what	-	text	judgment	migration 2410 (stage 161): no SQLite column
+core_subscription_mail	about	-	text	judgment	migration 2410 (stage 161): no SQLite column
+core_subscription_mail	to_address	-	text	judgment	migration 2410 (stage 161): no SQLite column
+core_subscription_mail	state	-	text	judgment	migration 2410 (stage 161): no SQLite column
+core_subscription_mail	send_key	-	text	judgment	migration 2410 (stage 161): no SQLite column
+core_subscription_mail	attempts	-	bigint	judgment	migration 2410 (stage 161): no SQLite column
+core_subscription_mail	next_at	-	timestamptz	judgment	migration 2410 (stage 161): no SQLite column
+core_subscription_mail	claimed_at	-	timestamptz	judgment	migration 2410 (stage 161): no SQLite column
+core_subscription_mail	sent_at	-	timestamptz	judgment	migration 2410 (stage 161): no SQLite column
+core_subscription_mail	pending_action_id	-	text	judgment	migration 2410 (stage 161): no SQLite column
+core_subscription_mail	error	-	text	judgment	migration 2410 (stage 161): no SQLite column
+core_subscription_mail	created_at	-	timestamptz	judgment	migration 2410 (stage 161): no SQLite column
 core_subscription_offer	id	TEXT	text	kysely-text	
 core_subscription_offer	plan_object	TEXT	text	kysely-text	
 core_subscription_offer	plan_id	TEXT	text	kysely-text	

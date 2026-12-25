@@ -505,9 +505,12 @@ function assertChargeId(value: unknown): string {
 
 export function parseCancelSubscriptionInput(value: unknown): PaymentsCancelSubscriptionInput {
   const input = record(value, "The cancel input");
-  refuseUnknownKeys(input, ["subscriptionId", "subscriptionRef", "when", "reason", "askKey"]);
-  if (input.when !== "period_end" && input.when !== "now") {
-    throw new TypeError('when must be "period_end" or "now".');
+  refuseUnknownKeys(input, ["subscriptionId", "subscriptionRef", "when", "at", "reason", "askKey"]);
+  if (input.when !== "period_end" && input.when !== "now" && input.when !== "at") {
+    throw new TypeError('when must be "period_end", "now" or "at".');
+  }
+  if ((input.when === "at") !== (input.at !== undefined)) {
+    throw new TypeError('at is given with when "at", and only then.');
   }
   if (
     input.askKey !== undefined &&
@@ -519,6 +522,7 @@ export function parseCancelSubscriptionInput(value: unknown): PaymentsCancelSubs
     subscriptionId: assertSubscriptionId(input.subscriptionId),
     subscriptionRef: assertProviderRef(input.subscriptionRef, "subscriptionRef"),
     when: input.when,
+    ...(input.at !== undefined ? { at: new Date(moment(input.at, "at")).toISOString() } : {}),
     reason: boundedString(input.reason, "reason", 500),
     ...(typeof input.askKey === "string" ? { askKey: input.askKey } : {}),
   };
@@ -526,10 +530,14 @@ export function parseCancelSubscriptionInput(value: unknown): PaymentsCancelSubs
 
 export function parseResumeSubscriptionInput(value: unknown): PaymentsResumeSubscriptionInput {
   const input = record(value, "The resume input");
-  refuseUnknownKeys(input, ["subscriptionId", "subscriptionRef"]);
+  refuseUnknownKeys(input, ["subscriptionId", "subscriptionRef", "dated"]);
+  if (input.dated !== undefined && typeof input.dated !== "boolean") {
+    throw new TypeError("dated must be true or false.");
+  }
   return {
     subscriptionId: assertSubscriptionId(input.subscriptionId),
     subscriptionRef: assertProviderRef(input.subscriptionRef, "subscriptionRef"),
+    ...(input.dated ? { dated: true } : {}),
   };
 }
 

@@ -530,7 +530,15 @@ export class StripeProvider implements PaymentProvider {
       return;
     }
     const form = new URLSearchParams();
-    form.set("cancel_at_period_end", "true");
+    if (input.when === "at" && input.at) {
+      // Set once, however many periods ahead (ADR 2210): Stripe charges as usual until the period
+      // it falls in, whose invoice is for the time up to it (docs.stripe.com/billing/subscriptions/
+      // cancel, read 2026-12-25). A schedule left by a pause that is over refuses a new end.
+      await this.#releaseFinishedSchedule(input.subscriptionRef, `cancel-${Date.now()}`);
+      form.set("cancel_at", String(Math.floor(Date.parse(input.at) / 1000)));
+    } else {
+      form.set("cancel_at_period_end", "true");
+    }
     form.set("cancellation_details[comment]", input.reason.slice(0, MAX_METADATA_VALUE));
     // A fresh key per press: a cancel undone and asked again is a new request to Stripe.
     await this.#change("POST", path, form, `${key}-${Date.now()}`);
@@ -538,7 +546,13 @@ export class StripeProvider implements PaymentProvider {
 
   async resumeSubscription(input: PaymentsResumeSubscriptionInput): Promise<void> {
     const form = new URLSearchParams();
-    form.set("cancel_at_period_end", "false");
+    if (input.dated) {
+      // In a last period cut short, the rest of it is charged now rather than with the next one.
+      form.set("cancel_at", "");
+      form.set("proration_behavior", "always_invoice");
+    } else {
+      form.set("cancel_at_period_end", "false");
+    }
     await this.#change(
       "POST",
       `/v1/subscriptions/${encodeURIComponent(input.subscriptionRef)}`,

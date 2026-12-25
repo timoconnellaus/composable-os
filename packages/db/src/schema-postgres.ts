@@ -4640,6 +4640,15 @@ export interface CoreSubscriptionTable {
     SubscriptionInterval | null
   >;
   then_interval_count: ColumnType<number | null, number | null | undefined, number | null>;
+  /** Migration 2410 (stage 161): what leaving takes, a later start and a stop. */
+  leave_terms: ColumnType<JsonValue | null, JsonInput | null | undefined, JsonInput | null>;
+  starts_at: ColumnType<Instant | null, Instant | Date | null | undefined, Instant | Date | null>;
+  stops_at: ColumnType<Instant | null, Instant | Date | null | undefined, Instant | Date | null>;
+  contract_told: ColumnType<
+    Instant | null,
+    Instant | Date | null | undefined,
+    Instant | Date | null
+  >;
 }
 
 export interface CoreSubscriptionChangeTable {
@@ -4699,6 +4708,9 @@ export interface CoreSubscriptionChangeTable {
     Instant | Date | null
   >;
   part_amount: ColumnType<number | null, number | null | undefined, number | null>;
+  /** Migration 2410 (stage 161): what leaving takes, a later start and a stop. */
+  to_leave_terms: ColumnType<JsonValue | null, JsonInput | null | undefined, JsonInput | null>;
+  to_stops_at: ColumnType<Instant | null, Instant | Date | null | undefined, Instant | Date | null>;
 }
 
 /** Migration 2400 (ADR 2201): one amount for one person's next payment. */
@@ -4828,6 +4840,59 @@ export interface CoreSubscriptionCheckoutTable {
   first_until: ColumnType<Instant | null, Instant | Date | null | undefined, Instant | Date | null>;
   /** Migration 2400 (stage 160): the joining fees agreed. Null: none. */
   fees: ColumnType<JsonValue | null, JsonInput | null | undefined, JsonInput | null>;
+  /** Migration 2410 (stage 161): what leaving takes, a later start and a stop. */
+  leave_terms: ColumnType<JsonValue | null, JsonInput | null | undefined, JsonInput | null>;
+  starts_at: ColumnType<Instant | null, Instant | Date | null | undefined, Instant | Date | null>;
+  stops_at: ColumnType<Instant | null, Instant | Date | null | undefined, Instant | Date | null>;
+}
+
+/** Migration 2410 (stage 161, ADR 2211): somebody leaving a subscription, from the day they said so. */
+export interface CoreSubscriptionLeavingTable {
+  id: string;
+  subscription_id: string;
+  person_id: ColumnType<string | null, string | null | undefined, string | null>;
+  state: "asked" | "leaving" | "left" | "kept" | "declined" | "withdrawn";
+  how: "notice" | "contract" | "date" | "stops";
+  asked_at: ColumnType<Instant, Instant | Date, Instant | Date>;
+  asked_by: string;
+  why: ColumnType<string | null, string | null | undefined, string | null>;
+  free_reason: ColumnType<string | null, string | null | undefined, string | null>;
+  proof_file: ColumnType<string | null, string | null | undefined, string | null>;
+  ends_at: ColumnType<Instant | null, Instant | Date | null | undefined, Instant | Date | null>;
+  fee: Generated<number>;
+  fee_charge_id: ColumnType<string | null, string | null | undefined, string | null>;
+  decided_by: ColumnType<string | null, string | null | undefined, string | null>;
+  decided_at: ColumnType<Instant | null, Instant | Date | null | undefined, Instant | Date | null>;
+  answer: ColumnType<string | null, string | null | undefined, string | null>;
+  call_outcome: ColumnType<
+    "sent" | "pending" | "unknown" | "refused" | null,
+    "sent" | "pending" | "unknown" | "refused" | null | undefined,
+    "sent" | "pending" | "unknown" | "refused" | null
+  >;
+  call_error: ColumnType<string | null, string | null | undefined, string | null>;
+  called_at: ColumnType<Instant | null, Instant | Date | null | undefined, Instant | Date | null>;
+  closed_at: ColumnType<Instant | null, Instant | Date | null | undefined, Instant | Date | null>;
+  created_at: ColumnType<Instant, Instant | Date, Instant | Date>;
+  updated_at: ColumnType<Instant, Instant | Date, Instant | Date>;
+}
+
+/** Migration 2410 (stage 161): the host's emails about a subscription's terms. */
+export interface CoreSubscriptionMailTable {
+  id: string;
+  subscription_id: string;
+  person_id: ColumnType<string | null, string | null | undefined, string | null>;
+  what: "joined" | "contract_ends" | "leaving" | "declined";
+  about: string;
+  to_address: string;
+  state: "queued" | "sending" | "sent" | "waiting" | "failed" | "cancelled";
+  send_key: string;
+  attempts: Generated<number>;
+  next_at: ColumnType<Instant | null, Instant | Date | null | undefined, Instant | Date | null>;
+  claimed_at: ColumnType<Instant | null, Instant | Date | null | undefined, Instant | Date | null>;
+  sent_at: ColumnType<Instant | null, Instant | Date | null | undefined, Instant | Date | null>;
+  pending_action_id: ColumnType<string | null, string | null | undefined, string | null>;
+  error: ColumnType<string | null, string | null | undefined, string | null>;
+  created_at: ColumnType<Instant, Instant | Date, Instant | Date>;
 }
 
 export interface CoreSubscriptionCoolOffTable {
@@ -5655,6 +5720,8 @@ export interface PostgresCoreDatabase {
   core_storage_stats: CoreStorageStatsTable;
   core_subscription: CoreSubscriptionTable;
   core_subscription_change: CoreSubscriptionChangeTable;
+  core_subscription_leaving: CoreSubscriptionLeavingTable;
+  core_subscription_mail: CoreSubscriptionMailTable;
   core_owed_payment: CoreOwedPaymentTable;
   core_owing_mail: CoreOwingMailTable;
   core_pending_charge: CorePendingChargeTable;
