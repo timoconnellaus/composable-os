@@ -14,7 +14,8 @@
     "me.agreements.accept",
     "order.toPay",
     "order.applyGiftCard",
-    "order.removeGiftCard"
+    "order.removeGiftCard",
+    "me.birthDate.set"
   ],
   "files": [
     "timetable.tsx",
@@ -26,6 +27,7 @@
   "dependsOn": [
     "ui-button",
     "web-agree",
+    "web-birth-date",
     "ui-select",
     "ui-field",
     "ui-empty-state",

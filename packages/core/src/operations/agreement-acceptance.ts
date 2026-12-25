@@ -285,7 +285,7 @@ async function standings(
 
 /** Every acceptance that counts now for any of these People. */
 async function countingOf(ctx: HandlerContext, personIds: readonly string[]): Promise<Set<string>> {
-  const all = await standings(ctx, await peopleFacts(ctx.db, personIds));
+  const all = await standings(ctx, await peopleFacts(ctx.db, personIds, ctx.now));
   return new Set([...all.values()].flatMap((one) => [...one.counting]));
 }
 
@@ -300,7 +300,7 @@ async function healthYes(ctx: HandlerContext, personIds: string[]): Promise<Set<
     personIds,
     health.map((d) => d.id),
   );
-  const facts = await peopleFacts(ctx.db, personIds);
+  const facts = await peopleFacts(ctx.db, personIds, ctx.now);
   const counting: string[] = [];
   for (const personId of personIds) {
     for (const doc of health) {
@@ -349,7 +349,7 @@ async function userNames(ctx: HandlerContext, ids: string[]): Promise<Map<string
 
 /** A live, out-of-the-Trash Person, or not found. */
 async function requirePerson(ctx: HandlerContext, personId: string): Promise<PersonFacts> {
-  const facts = await personFacts(ctx.db, personId);
+  const facts = await personFacts(ctx.db, personId, ctx.now);
   if (!facts.exists || facts.inTrash) throw new NotFoundError("person", personId);
   return facts;
 }
@@ -419,7 +419,7 @@ export const meAgreementsDue = defineOperation({
     const people = await myPeople(ctx);
     const out = [];
     for (const person of people) {
-      const facts = await personFacts(ctx.db, person.personId);
+      const facts = await personFacts(ctx.db, person.personId, ctx.now);
       const { documents } = await standing(ctx, person.personId, facts);
       const due = documents.filter((d) => d.status === "due");
       const versions = await versionsById(
@@ -542,7 +542,7 @@ export const meAgreementsGet = defineOperation({
     }
     const version = (await versionsById(ctx, [row.version_id])).get(row.version_id);
     if (!version) throw new NotFoundError("agreement version", row.version_id);
-    const facts = await personFacts(ctx.db, row.person_id);
+    const facts = await personFacts(ctx.db, row.person_id, ctx.now);
     const { counting } = await standing(ctx, row.person_id, facts);
     const [signature, answers] = await Promise.all([
       ctx.db
@@ -630,7 +630,7 @@ export const meAgreementsAccept = defineOperation({
       .select("document_id")
       .where("id", "=", input.versionId)
       .executeTakeFirst();
-    const facts = await personFacts(ctx.db, forPerson);
+    const facts = await personFacts(ctx.db, forPerson, ctx.now);
     const { documents } = await standing(ctx, forPerson, facts);
     if (!asked || !documents.some((d) => d.documentId === asked.document_id)) {
       throw new ValidationError("This document is not asked of you.", {
@@ -813,6 +813,11 @@ export const agreementPerson = defineOperation({
     minor: z.object({
       marked: z.boolean().describe("Staff marked them a minor (agreement.setMinor)"),
       dependant: z.boolean().describe("A child of a live family link"),
+      child: z
+        .boolean()
+        .describe(
+          "Under the age a parent signs until, by their date of birth; with none held, a dependant",
+        ),
       markedBy: z.string().nullable(),
       markedAt: z.string().nullable(),
     }),
@@ -839,7 +844,7 @@ export const agreementPerson = defineOperation({
   risk: "read",
   mcp: { idempotent: true },
   async handler(input, ctx) {
-    const facts = await personFacts(ctx.db, input.personId);
+    const facts = await personFacts(ctx.db, input.personId, ctx.now);
     if (!facts.exists) throw new NotFoundError("person", input.personId);
     const { documents, counting } = await standing(ctx, input.personId, facts);
     const rows = (await acceptanceRows(ctx)
@@ -873,6 +878,7 @@ export const agreementPerson = defineOperation({
       minor: {
         marked: facts.marked,
         dependant: facts.dependant,
+        child: facts.child,
         markedBy: mark ? ((await userNames(ctx, [mark.set_by])).get(mark.set_by) ?? null) : null,
         markedAt: mark?.set_at ?? null,
       },
@@ -1072,6 +1078,7 @@ export const agreementDueList = defineOperation({
     const people = await peopleFacts(
       ctx.db,
       rows.map((r) => r.id),
+      ctx.now,
     );
     const items = [];
     let more = false;
@@ -1301,7 +1308,8 @@ export const agreementAcceptanceGet = defineOperation({
     await requireVisible(ctx, row.erased_at ? null : row.person_id);
     const freeText = holdsPermission(ctx.user, ctx.permissionGrants, "agreements:manage");
     const counting = row.person_id
-      ? (await standing(ctx, row.person_id, await personFacts(ctx.db, row.person_id))).counting
+      ? (await standing(ctx, row.person_id, await personFacts(ctx.db, row.person_id, ctx.now)))
+          .counting
       : new Set<string>();
     const [version, people, users, signature, answers, copy] = await Promise.all([
       versionsById(ctx, [row.version_id]),

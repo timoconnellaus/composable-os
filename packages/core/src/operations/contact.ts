@@ -45,7 +45,7 @@ import type { CustomerPrincipal } from "../principals.ts";
 import { type RoutineKind, routineKinds } from "../routine-mail/index.ts";
 import {
   familyOf,
-  hasLiveGuardian,
+  isChild,
   isLiveDependant,
   livePersonAfterMerges,
 } from "../visibility/guardians.ts";
@@ -190,7 +190,7 @@ interface Written {
 async function writeChoices(ctx: HandlerContext, w: Written): Promise<number> {
   const kinds = new Map((await routineKinds(ctx.db)).map((k) => [k.id, k]));
   const inForce = (await choicesInForce(ctx.db, [w.personId])).get(w.personId);
-  const child = await hasLiveGuardian(ctx.db, w.personId);
+  const child = await isChild(ctx.db, w.personId);
   let written = 0;
   const seen = new Set<string>();
   for (const c of w.choices) {
@@ -368,7 +368,7 @@ export const meContactChoices = defineOperation({
         ctx.db,
         everyone.map((p) => p.personId),
       ),
-      hasLiveGuardian(ctx.db, self.personId),
+      isChild(ctx.db, self.personId),
     ]);
     const people = everyone.map((p) => {
       const isSelf = p.personId === self.personId;
@@ -505,7 +505,7 @@ export const contactForPerson = defineOperation({
       routineKinds(ctx.db),
       choicesInForce(ctx.db, [input.personId]),
       choiceHistory(ctx.db, input.personId, 100),
-      hasLiveGuardian(ctx.db, input.personId),
+      isChild(ctx.db, input.personId),
     ]);
     return {
       child,

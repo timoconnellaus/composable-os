@@ -49,6 +49,14 @@ export interface AccountBirthday {
   month: number;
 }
 
+/** A date of birth, the caller's or a dependant's (`me.birthDate.get`, stage 144). */
+export interface AccountBirthDate {
+  /** YYYY-MM-DD; null when none is held. */
+  birthDate: string | null;
+  /** Age today, in whole years. */
+  age: number | null;
+}
+
 /** One place the customer is signed in (`me.sessions.list`). */
 export interface AccountSession {
   id: string;
@@ -317,6 +325,16 @@ export type AccountOperations = {
     kind: "mutation";
     input: { birthday: AccountBirthday | null };
     output: { birthday: AccountBirthday | null };
+  };
+  "me.birthDate.get": {
+    kind: "query";
+    input: { personId?: string | undefined };
+    output: AccountBirthDate;
+  };
+  "me.birthDate.set": {
+    kind: "mutation";
+    input: { birthDate: string; personId?: string | undefined };
+    output: AccountBirthDate;
   };
   "me.sessions.list": {
     kind: "query";

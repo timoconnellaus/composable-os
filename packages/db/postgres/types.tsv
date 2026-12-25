@@ -2085,6 +2085,11 @@ core_person_answer	value	TEXT	text	judgment	an answer to any question, as text; 
 core_person_answer	form_object	TEXT	text	kysely-text	
 core_person_answer	form_id	TEXT	text	kysely-text	
 core_person_answer	at	TEXT	timestamptz	name-instant	
+core_person_birth_date	person_id	-	text	judgment	migration 2240 (ADR 2040): no SQLite column
+core_person_birth_date	birth_date	-	date	judgment	migration 2240 (ADR 2040): no SQLite column
+core_person_birth_date	given_by	-	text	judgment	migration 2240 (ADR 2040): no SQLite column
+core_person_birth_date	set_by	-	text	judgment	migration 2240 (ADR 2040): no SQLite column
+core_person_birth_date	set_at	-	timestamptz	judgment	migration 2240 (ADR 2040): no SQLite column
 core_person_carer	id	TEXT	text	kysely-text	
 core_person_carer	person_id	TEXT	text	kysely-text	
 core_person_carer	user_id	TEXT	text	kysely-text	

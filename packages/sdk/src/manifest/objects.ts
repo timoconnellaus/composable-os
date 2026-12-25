@@ -6,6 +6,7 @@ import {
   ACKNOWLEDGE_NOTICE_TITLE_MAX,
   ACKNOWLEDGE_REMINDER_MAX_DAYS,
 } from "../acknowledge.ts";
+import { agesManifestSchema, agesOfManifestSchema } from "../ages.ts";
 import { agreementsManifestSchema, healthNotesManifestSchema } from "../agreements.ts";
 import { allowanceManifestSchema } from "../allowance.ts";
 import { billableManifestSchema } from "../billable.ts";
@@ -180,6 +181,8 @@ export const objectManifestSchema = z.object({
   allowance: allowanceManifestSchema.optional(),
   discount: discountManifestSchema.optional(),
   agreements: agreementsManifestSchema.optional(),
+  ages: agesManifestSchema.optional(),
+  agesOf: agesOfManifestSchema.optional(),
   healthNotes: healthNotesManifestSchema.optional(),
   states: statesManifestSchema.optional(),
   claims: claimsManifestSchema.optional(),

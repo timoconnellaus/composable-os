@@ -2,6 +2,7 @@
 // model can act on. Part of the extension manifest (`../manifest.ts`).
 
 import { MUST_READ_SCHEMA } from "../acknowledge.ts";
+import { checkObjectAges } from "../ages.ts";
 import { checkObjectAgreements, checkObjectHealthNotes } from "../agreements.ts";
 import { checkObjectAllowance } from "../allowance.ts";
 import { checkArchetypeMark } from "../archetypes/mark.ts";
@@ -612,6 +613,7 @@ function validateWhole(
     checkObjectAllowance(m, name, object, contract);
     checkObjectDiscount(m, name, object, contract);
     checkObjectAgreements(m, name, object, contract);
+    checkObjectAges(m, name, object, contract);
     checkObjectHealthNotes(m, name, object, contract);
     checkObjectStates(m, name, object, contract);
     checkObjectClaims(m, name, object, contract);

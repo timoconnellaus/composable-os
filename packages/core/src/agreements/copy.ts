@@ -47,7 +47,7 @@ import { mayReadAnswers } from "./answers.ts";
 import type { Signature } from "./capture.ts";
 import { deskEvidence, deskWords } from "./desk.ts";
 import { type Question, versionIntact } from "./documents.ts";
-import { isMinor, personFacts } from "./due.ts";
+import { isMinor, personFacts, wasChildOn } from "./due.ts";
 
 type Db = Kysely<CoreDatabase>;
 
@@ -281,7 +281,10 @@ export async function acceptanceDocument(
   // see it (after the review of PR #283).
   const agreedBy = a.by === "guardian" ? a.agent_person_id : a.person_id;
   const paperForMinor =
-    a.by === "paper" && a.person_id !== null && isMinor(await personFacts(db, a.person_id));
+    a.by === "paper" &&
+    a.person_id !== null &&
+    (isMinor(await personFacts(db, a.person_id)) ||
+      (a.signed_on !== null && (await wasChildOn(db, a.person_id, a.signed_on))));
   const theirs =
     view.kind === "staff" || (view.me !== null && view.me === agreedBy && !paperForMinor);
   const record: { label: string; value: string }[] = [];

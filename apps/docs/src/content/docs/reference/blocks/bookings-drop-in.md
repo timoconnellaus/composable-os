@@ -16,7 +16,7 @@ Drawn with dummy data.
 | Pack | [bookings](/packs/bookings/screens/) |
 | Add it | `cos add bookings-drop-in` |
 | Files | `drop-in.tsx`, `LICENSE` |
-| Depends on | [ui-button](/reference/blocks/ui-button/), [ui-empty-state](/reference/blocks/ui-empty-state/), [ui-field](/reference/blocks/ui-field/), [ui-hooks](/reference/blocks/ui-hooks/), [ui-input](/reference/blocks/ui-input/), [web-agree](/reference/blocks/web-agree/), [web-pay](/reference/blocks/web-pay/) |
+| Depends on | [ui-button](/reference/blocks/ui-button/), [ui-empty-state](/reference/blocks/ui-empty-state/), [ui-field](/reference/blocks/ui-field/), [ui-hooks](/reference/blocks/ui-hooks/), [ui-input](/reference/blocks/ui-input/), [web-agree](/reference/blocks/web-agree/), [web-pay](/reference/blocks/web-pay/), [web-birth-date](/reference/blocks/web-birth-date/) |
 | Packages | `@composable-os/client`, `@composable-os/pack-bookings` |
 
 ## Operations it calls
@@ -32,5 +32,6 @@ Through its hooks; the host decides what each caller may do.
 - [`order.toPay`](/reference/operations/order/#ordertopay)
 - [`order.applyGiftCard`](/reference/operations/order/#orderapplygiftcard)
 - [`order.removeGiftCard`](/reference/operations/order/#orderremovegiftcard)
+- [`me.birthDate.set`](/reference/operations/me/#mebirthdateset)
 
 Source: [packs/bookings/blocks/bookings-drop-in](https://github.com/timoconnellaus/composable-os/tree/main/packs/bookings/blocks/bookings-drop-in).

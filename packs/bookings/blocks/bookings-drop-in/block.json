@@ -11,7 +11,8 @@
     "agreement.guestVersions",
     "order.toPay",
     "order.applyGiftCard",
-    "order.removeGiftCard"
+    "order.removeGiftCard",
+    "me.birthDate.set"
   ],
   "files": ["drop-in.tsx", "LICENSE"],
   "dependsOn": [
@@ -21,7 +22,8 @@
     "ui-hooks",
     "ui-input",
     "web-agree",
-    "web-pay"
+    "web-pay",
+    "web-birth-date"
   ],
   "packages": {
     "@composable-os/client": "*",

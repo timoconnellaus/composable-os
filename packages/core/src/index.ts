@@ -48,6 +48,7 @@ export * from "./adjudicator/agreement.ts";
 export * from "./adjudicator/review.ts";
 export * from "./adjudicator/reviewers.ts";
 export * from "./adjudicator/run.ts";
+export * from "./ages/index.ts";
 export { askAbout, sendAgreementAskMail } from "./agreements/ask.ts";
 export {
   type AgreementDocument,
@@ -423,6 +424,7 @@ export {
 export * from "./public-limits.ts";
 export { runTrashPurge, type TrashPurgeOptions } from "./purge.ts";
 export * from "./rate-limit.ts";
+export * from "./records/anyway.ts";
 export { BATCH_MAX, jsonList, purgeCutoff, restorableUntil } from "./records/common.ts";
 export {
   BLOB_MAX_ATTEMPTS,

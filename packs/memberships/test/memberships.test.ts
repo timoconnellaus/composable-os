@@ -252,6 +252,7 @@ describe("the manifest", () => {
     expect(permissions.operations).toEqual([
       "public.list",
       "allowance.list",
+      "person.agesFit",
       "order.start",
       "me.family",
     ]);

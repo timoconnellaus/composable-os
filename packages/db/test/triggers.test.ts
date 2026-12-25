@@ -40,11 +40,14 @@ const REPLACED: Record<string, string> = {
 /**
  * What migrations added after the switch, which SQLite never had: each trigger function, view and
  * rule code, listed here so that nothing else slips in. Migration 1960 (stage 105): a stock
- * level kept by the ledger, and refused to anything else. Migration 2350 (stage 155): credit and
- * gift cards, whose balance only their ledger moves.
+ * level kept by the ledger, and refused to anything else. Migration 2240 (stage 144): a date of
+ * birth or the signing age moves the agreements revision, and nobody agrees for an adult. Migration
+ * 2350 (stage 155): credit and gift cards, whose balance only their ledger moves.
  */
 const ADDED = {
   functions: [
+    "core_agreement_rev_birth_date",
+    "core_agreement_rev_signing_age",
     "core_stock_level_guard",
     "core_stock_level_move",
     "core_stored_value_balance",
@@ -56,6 +59,7 @@ const ADDED = {
   sharing: ["core_stored_value_entry_kept"],
   views: ["rec_stored_value", "rec_stored_value_entry"],
   codes: [
+    "core_agreement_not_a_minor",
     "core_stock_level_derived",
     "core_stock_place_short",
     "core_stored_value_fixed",

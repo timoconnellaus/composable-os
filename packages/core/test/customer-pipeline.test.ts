@@ -126,6 +126,9 @@ describe("default closed (criterion 1)", () => {
       "me.agreements.pdf",
       // Stage 48 step 4 (ADR 0711): what needs their attention, worked out in core.
       "me.attention",
+      // Stage 144 (ADR 2040): their own date of birth, and their live dependants'.
+      "me.birthDate.get",
+      "me.birthDate.set",
       // Stage 53 step 7 (ADR 0803): their own birthday.
       "me.birthday.get",
       "me.birthday.set",
@@ -184,6 +187,8 @@ describe("default closed (criterion 1)", () => {
       // Stage 155 (ADR 2151): what a checkout would charge, before it opens.
       "order.toPay",
       "order.view",
+      // Stage 144 (ADR 2041): which plans and classes fit the caller, or a live dependant.
+      "person.agesFit",
       // Stage 35 step 6 (ADR 0736): the quote's customer accepts or declines it by its link.
       "quote.accept",
       "quote.decline",
@@ -602,6 +607,9 @@ describe("the closed handler context (ADR 0413)", () => {
       "me.agreements.pdf",
       // Stage 48 step 4 (ADR 0711): it reads the host's subscription, order and allowance rows.
       "me.attention",
+      // Stage 144 (ADR 2040): a date of birth is a core table: the caller's own or a dependant's.
+      "me.birthDate.get",
+      "me.birthDate.set",
       // Stage 53 step 7 (ADR 0803): a birthday is in no view the seam reads; the caller's own.
       "me.birthday.get",
       "me.birthday.set",
@@ -657,6 +665,8 @@ describe("the closed handler context (ADR 0413)", () => {
       // Stage 155 (ADR 2151): what a checkout would charge, before it opens.
       "order.toPay",
       "order.view",
+      // Stage 144 (ADR 2041): which plans and classes fit the caller, or a live dependant.
+      "person.agesFit",
       // Stage 43 step 3 (ADR 0581): a practitioner's own account row, read by the principal's id.
       "practitioner.me",
       // Stage 35 step 6 (ADR 0736): the quote read by its token's hash, its acceptance and deposit

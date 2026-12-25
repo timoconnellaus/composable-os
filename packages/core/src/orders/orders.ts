@@ -13,8 +13,10 @@
 //     only platform code passes `by: "host"`, and no operation takes the mover from its input.
 
 import { type CoreDatabase, type CoreOrderTable, flag } from "@composable-os/db";
+import type { AgeRule } from "@composable-os/sdk";
 import { formatMinor } from "@composable-os/sdk/display";
 import { type Kysely, type Selectable, sql } from "kysely";
+import { enforceAgesPurchase } from "../ages/enforce.ts";
 import {
   enforcePurchase,
   type GuestAcceptance,
@@ -518,6 +520,8 @@ export interface NewOrder {
   participantId?: string | null;
   /** A visitor's acceptances, carried in the buying call (only `placedAs: "public"`). */
   agreements?: readonly GuestAcceptance[] | undefined;
+  /** The age rules a person on the staff let the buyer past (ADR 2041). */
+  agesPast?: readonly AgeRule[] | undefined;
   /**
    * How an order with goods gets to the buyer (ADR 0682): a delivery option and, for post, the
    * address. Priced by the host; the channel follows from it.
@@ -675,6 +679,15 @@ export async function createOrder(ctx: HandlerContext, input: NewOrder): Promise
   }
 
   const id = input.id ?? newId("order");
+  const participant = input.participantId === undefined ? input.personId : input.participantId;
+  // Nobody buys what is not for their age (stage 144, ADR 2041), before anything they must agree
+  // to. A visitor is nobody the host knows, whoever the address matches: they sign in first.
+  await enforceAgesPurchase(
+    ctx,
+    lines.map((line) => ({ object: line.object, id: line.recordId })),
+    input.placedAs === "public" ? null : participant,
+    input.agesPast,
+  );
   // Nobody pays without the agreements they need (stage 44 step 3, ADR 0644): asked at the points
   // the bought objects declare, before anything is written, with the guard in this batch. A
   // visitor's acceptances in the call are checked now and recorded after the order (below).
@@ -683,7 +696,7 @@ export async function createOrder(ctx: HandlerContext, input: NewOrder): Promise
     pointsOfObjects(lines.map((line) => line.object)),
     {
       guest: input.placedAs === "public",
-      participant: input.participantId === undefined ? input.personId : input.participantId,
+      participant,
       payer: input.personId,
     },
     input.agreements,

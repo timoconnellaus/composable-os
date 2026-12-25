@@ -39,6 +39,8 @@
 // and changes the order for a caller outside the org, so they keep the database. They touch only
 // the order they made or the one the caller proved is theirs (their own Person through the seam,
 // or the order's token), and answer only with what a customer may read of an order.
+
+import { AGE_RULES, anywaySchema } from "@composable-os/sdk";
 import { z } from "zod";
 import { isMinor, personFacts } from "../agreements/due.ts";
 import { enforcePurchase, guestAcceptancesSchema, pointsOfObjects } from "../agreements/enforce.ts";
@@ -146,6 +148,7 @@ import {
 } from "../orders/staff-discounts.ts";
 import { taxCodeOf } from "../orders/tax.ts";
 import { holdsPermission, placedAs } from "../principals.ts";
+import { letPast } from "../records/anyway.ts";
 import { callerMover } from "../records/lifecycle.ts";
 import { callerOf } from "../records/transitions.ts";
 import { readStockNumbersOf } from "../stock/index.ts";
@@ -471,6 +474,7 @@ export const orderStartInput = z.object({
         "signed-in customer's order uses their account's address and must not pass one.",
     ),
   agreements: guestAcceptancesSchema.optional(),
+  anyway: anywaySchema.optional(),
   code: codeSchema.optional(),
   delivery: deliveryRequestSchema
     .optional()
@@ -515,6 +519,7 @@ export const orderStart = defineOperation({
   // Per caller, with order.startHeld: one count for both (ADR 0940). Each start holds stock and
   // places until it expires. A guest names no order yet: counted per address at the flood level.
   publicLimit: { tier: "write", perCaller: {}, group: "order.start", guesses: "code" },
+  staffInput: ["anyway"],
   hostInternal: true,
   mcp: { expose: false },
   // What a visitor typed, drew and answered never reaches the audit log.
@@ -560,6 +565,7 @@ export const orderStart = defineOperation({
       pay: input.pay,
       accessHash: token ? await hashOrderToken(token) : null,
       agreements: input.agreements,
+      agesPast: letPast(ctx, input.anyway, AGE_RULES),
       delivery: input.delivery,
       code: input.code,
     });
@@ -1059,7 +1065,7 @@ export const orderSetPerson = defineOperation({
     }
     // A minor is the order's only once nothing is due for them (a guest's acceptances never count
     // for a minor): a parent, a guardian or a paper form agrees first, or the order is refunded.
-    if (isMinor(await personFacts(ctx.db, input.personId))) {
+    if (isMinor(await personFacts(ctx.db, input.personId, ctx.now))) {
       const lines = await ctx.db
         .selectFrom("core_order_line")
         .select("object_type")

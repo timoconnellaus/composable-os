@@ -41,5 +41,7 @@ The decisions this pack rests on, as recorded in the repository's ADRs.
 | [ADR 0765](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/0765-occupies-the-claim-on-a-thing.md) | `occupies`, the claim on a thing |
 | [ADR 0980](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/0980-general-and-domain-packs.md) | General and domain packs, and the class type in Bookings |
 | [ADR 1350](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/1350-streams-group-classes.md) | Streams group classes |
+| [ADR 2040](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2040-a-date-of-birth-and-who-is-a-child.md) | A date of birth, and who is a child |
+| [ADR 2041](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2041-ages-checked-wherever-someone-books-or-buys.md) | Ages, checked wherever someone books or buys |
 
 The specification is stage 31's, [31-bookings.md](https://github.com/timoconnellaus/composable-os/blob/main/docs/stages/31-bookings.md).

@@ -9,14 +9,19 @@
 // again) is the host's answer too: when "Book" or "Pay" is refused with it, the documents are shown
 // inline in the class's row (the web-agree block's step), then it is tried again. A child's are
 // agreed to by the parent booking for them; a member a parent agrees for is told so.
+// A class for some ages says so (stage 144), and needs a date of birth: with none held, it is asked
+// for here, once, and the booking goes on.
 // A class's row opens its dialog (26969: Book), or for a full class the waitlist's (26648: Join
 // the waitlist, the host's book with its waitlist).
 // What the designs do not draw yet keeps the old screen's way (stage 96 step 8, "not designed
 // yet" in its Status): the Booking-for choice, the host's answer after a press, the agreements step,
 // and the cancel's question are shown around the view until the design editor draws them.
 import {
+  type AgeRefusal,
   type AgreementsHooks,
   type AgreementsOutcome,
+  ageRefusal,
+  asksBirthDate,
   forgetAfter,
   type PayingOrder,
   purchaseErrorWords,
@@ -55,6 +60,7 @@ import {
   SelectValue,
 } from "../ui-select/select.tsx";
 import { MemberAgreementStep } from "../web-agree/agreement-step.tsx";
+import { BirthDateStep } from "../web-birth-date/birth-date-step.tsx";
 import { type PayHooks, PayOrder } from "../web-pay/pay.tsx";
 import {
   TimetableView,
@@ -68,7 +74,13 @@ export type TimetableAgreements = Pick<AgreementsHooks, "useDue" | "useAccept">;
 
 type Hooks = Pick<
   BookingsHooks,
-  "useTimetable" | "useMyBookings" | "useBook" | "useCancel" | "useFamily" | "useBuy"
+  | "useTimetable"
+  | "useMyBookings"
+  | "useBook"
+  | "useCancel"
+  | "useFamily"
+  | "useBuy"
+  | "useGiveBirthDate"
 >;
 
 /** A cancel the host has answered "in time" or "late" for, waiting for the member to confirm. */
@@ -120,7 +132,7 @@ export function timetableProps(
     summary2: opened
       ? full
         ? `${said}. ${waitingNow ? `${waitingNow} waiting. ` : ""}A place that comes free ${closes ? `before ${closes}` : "in time"} is booked for you, and you get an email.`
-        : [said, placesOfLabel(opened.places), cancelFreeLabel(opened)]
+        : [said, opened.ages, placesOfLabel(opened.places), cancelFreeLabel(opened)]
             .filter(Boolean)
             .map((s) => `${s}.`)
             .join(" ")
@@ -201,7 +213,12 @@ function timetableGroup(
       id: klass.id,
       divider: i > 0,
       title: timeAndTitle(klass),
-      lengthAndCoach: lengthAndCoach(klass, klass.staffMember?.name, klass.stream?.name),
+      lengthAndCoach: [
+        lengthAndCoach(klass, klass.staffMember?.name, klass.stream?.name),
+        klass.ages,
+      ]
+        .filter(Boolean)
+        .join(" · "),
       status: booked
         ? "Booked"
         : waiting
@@ -266,6 +283,12 @@ export function Timetable({
   } | null>(null);
   // The order started, when credit or a gift card may pay some of it first.
   const [paying, setPaying] = useState<PayingOrder | null>(null);
+  // Whose date of birth the host needs first, for which class, and whether booking or paying.
+  const [needs, setNeeds] = useState<{
+    klass: TimetableClass;
+    asked: AgeRefusal & { personId: string };
+    then: "book" | "pay";
+  } | null>(null);
   if (paying && credit && payReturnUrl) {
     return (
       <PayOrder
@@ -310,6 +333,15 @@ export function Timetable({
     return false;
   }
 
+  /** A refusal for want of a date of birth: asked for here. */
+  function birthDateAsked(klass: TimetableClass, result: unknown, then: "book" | "pay"): boolean {
+    const asked = ageRefusal(result);
+    if (!asksBirthDate(asked)) return false;
+    setMessage(null);
+    setNeeds({ klass, asked, then });
+    return true;
+  }
+
   /** Books; `said` is what agreeing just now told them (where the copy went), said first. */
   async function bookIt(klass: TimetableClass, said: string | null = null) {
     const name = klass.title ?? "Class";
@@ -325,6 +357,7 @@ export function Timetable({
     }
     if (agreementsRefused(klass, outcome, "book") || outcome.kind !== "done") return;
     const result = outcome.value;
+    if (birthDateAsked(klass, result, "book")) return;
     const noUse = result.result === "refused" && result.reason === "no_use";
     setPayable((was) => {
       const next = new Set(was);
@@ -358,6 +391,7 @@ export function Timetable({
     }
     if (agreementsRefused(klass, outcome, "pay") || outcome.kind !== "done") return;
     const held = outcome.value;
+    if (birthDateAsked(klass, held, "pay")) return;
     if (held.result === "refused") {
       done(refusalMessage(held, klass.timeZone));
       return;
@@ -431,6 +465,7 @@ export function Timetable({
             onValueChange={(value) => {
               setPersonId(value || null);
               setMessage(null);
+              setNeeds(null);
               // A cancel asked for one person is never confirmed for another.
               setPreview(null);
             }}
@@ -464,6 +499,19 @@ export function Timetable({
             const { klass, then } = due;
             setDue(null);
             void (then === "pay" ? pay(klass, said) : bookIt(klass, said));
+          }}
+        />
+      ) : null}
+      {needs ? (
+        <BirthDateStep
+          key={`${needs.klass.id}:${needs.asked.personId}`}
+          asked={needs.asked}
+          hooks={bookings}
+          onCancel={() => setNeeds(null)}
+          onGiven={() => {
+            const { klass, then } = needs;
+            setNeeds(null);
+            void (then === "pay" ? pay(klass) : bookIt(klass));
           }}
         />
       ) : null}

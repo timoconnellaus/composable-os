@@ -11,6 +11,7 @@ import {
   WEEKDAY_KEYS,
   weekday,
 } from "@composable-os/demo-data";
+import { bornFor } from "./ages.ts";
 import { classRef, HISTORY_DAYS, type PlannedClass, type SeriesPlan } from "./timetable.ts";
 
 const PARENT = "family:priya";
@@ -49,10 +50,14 @@ export function familySteps(o: DemoOptions, classes: PlannedClass[]): DemoStep[]
           key: "classtype:juniors",
           values: {
             name: "Junior Movers",
-            order: 6,
+            order: 7,
             colour: "#7c3aed",
             opensDays: 14,
             closesMinutes: 30,
+            // Who it is for (stage 144): the children below are 9 and 6.
+            agesFrom: 6,
+            agesTo: 12,
+            agesIn: "years",
           },
         },
       ],
@@ -92,10 +97,10 @@ export function familySteps(o: DemoOptions, classes: PlannedClass[]): DemoStep[]
 
   // The three of them, joined up at the desk seven weeks ago.
   const joined = at(-49, "09:00");
-  for (const [key, givenName, email] of [
-    [PARENT, "Priya", "priya.nair@example.com"],
-    [LEO, "Leo", null],
-    [AVA, "Ava", null],
+  for (const [key, givenName, age, email] of [
+    [PARENT, "Priya", 38, "priya.nair@example.com"],
+    [LEO, "Leo", 9, null],
+    [AVA, "Ava", 6, null],
   ] as const) {
     steps.push({
       key,
@@ -103,6 +108,12 @@ export function familySteps(o: DemoOptions, classes: PlannedClass[]): DemoStep[]
       input: { givenName, familyName: "Nair", ...(email ? { emails: [{ email }] } : {}) },
       at: joined,
       makes: { object: "person" },
+    });
+    steps.push({
+      key: `${key}:born`,
+      op: "person.birthDate.set",
+      input: { personId: ref(key), birthDate: bornFor(o.anchor, age, 60 + age) },
+      at: joined,
     });
   }
   for (const child of [LEO, AVA]) {

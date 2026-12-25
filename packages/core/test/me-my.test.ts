@@ -56,6 +56,9 @@ const OPENED = [
   "me.agreements.pdf",
   // Stage 48 step 4 (ADR 0711): what needs the caller's attention.
   "me.attention",
+  // Stage 144 (ADR 2040): the caller's own date of birth, or a dependant's.
+  "me.birthDate.get",
+  "me.birthDate.set",
   // Stage 53 step 7 (ADR 0803): the caller's own birthday.
   "me.birthday.get",
   "me.birthday.set",
@@ -120,6 +123,8 @@ describe("what this step opens", () => {
           "me.agreements.list",
           "me.agreements.pdf",
           "me.attention",
+          "me.birthDate.get",
+          "me.birthDate.set",
           "me.birthday.get",
           "me.birthday.set",
           "me.calendar",

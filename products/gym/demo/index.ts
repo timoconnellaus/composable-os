@@ -7,6 +7,7 @@ import {
   type DemoStep,
   random,
 } from "@composable-os/demo-data";
+import { agedSteps } from "./ages.ts";
 import { attendanceSteps, waitlistSteps } from "./attendance.ts";
 import {
   appointmentSteps,
@@ -35,6 +36,7 @@ function steps(o: DemoOptions): DemoStep[] {
     ...memberSteps(o, r, people),
     ...attendanceSteps(r, people, classes),
     ...waitlistSteps(people, classes),
+    ...agedSteps(o),
     ...trainingSteps(o, r, people),
     ...courseSteps(o, people),
     ...eventSteps(o),

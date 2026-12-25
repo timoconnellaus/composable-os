@@ -5,11 +5,14 @@ import {
 } from "@composable-os/pack-memberships/client";
 import { Plans } from "../../../packs/memberships/blocks/memberships-plans/plans.tsx";
 import { fakeClient, react } from "../src/fake.ts";
-import { plans } from "./data/memberships.ts";
+import { family, plans } from "./data/memberships.ts";
 
 const memberships = createMembershipsHooks(
   react,
-  fakeClient<MembershipsOperations>(MEMBERSHIPS_HOOKS_CALL, { "x.memberships.plans": plans }),
+  fakeClient<MembershipsOperations>(MEMBERSHIPS_HOOKS_CALL, {
+    "me.family": family,
+    "x.memberships.plans": plans,
+  }),
 );
 
 export const width = 720;

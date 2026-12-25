@@ -1323,6 +1323,14 @@ const REFUSALS: Refusal[] = [
     refuse: () =>
       new ForbiddenError("A parent or guardian agrees for you.", { rule: "agreement_minor" }),
   },
+  // A parent agreeing for a dependant whose date of birth says they are grown (migration 2240).
+  {
+    rules: ["core_agreement_not_a_minor"],
+    refuse: () =>
+      new ForbiddenError("They are old enough to agree for themselves.", {
+        rule: "agreement_not_a_minor",
+      }),
+  },
   // An agreement's copy (migration 0854, ADR 0645): where it goes is the host's records', and
   // never changes once written. The message names the rule, never the address.
   {

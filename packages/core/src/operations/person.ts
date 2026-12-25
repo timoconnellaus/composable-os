@@ -5,6 +5,7 @@
 import { type CoreDatabase, flag, jsonColumn } from "@composable-os/db";
 import type { Kysely, Selectable } from "kysely";
 import { z } from "zod";
+import { assertBirthdayMatchesDate, birthdayFrom, planMergeBirthDate } from "../ages/store.ts";
 import {
   agreementAddresses,
   mergeMovesAgreements,
@@ -1196,6 +1197,10 @@ export const personMerge = defineOperation({
     // A birthday: the survivor's, unless it has none (stage 53, ADR 0803).
     await assertMergeKeepsMemberBirthday(ctx, survivor, merged);
     after.birthday = mergedBirthday(survivor.birthday, merged.birthday);
+    // The date of birth goes the same way (ADR 2040), and the day and month follow it.
+    const birthDate = await planMergeBirthDate(ctx, survivor.id, merged.id);
+    if (birthDate.birthDate) after.birthday = birthdayFrom(birthDate.birthDate);
+    birthDate.queue(ctx.write);
     const birthdayMoved = after.birthday !== survivor.birthday;
     // Both birthdays as read: one set meanwhile fails the merge (a conflict), never lost.
     ctx.write(
@@ -1473,6 +1478,7 @@ export const personSetBirthday = defineOperation({
   async handler(input, ctx) {
     const person = await requirePerson(ctx, input.id);
     await assertMayChangeBirthday(ctx, person.id, person.birthday);
+    await assertBirthdayMatchesDate(ctx.db, person.id, input.birthday);
     queueSetBirthday(ctx, (c) => ctx.recordChange(c), person.id, person.birthday, input.birthday);
     return ctx.afterCommit(() => requirePerson(ctx, input.id));
   },
@@ -1496,7 +1502,7 @@ export const personErase = defineOperation({
     "them are deleted or redacted, and their addresses are added to the erased-address list so " +
     "mail sync does not collect them again. Their customer account, its sessions and sign-in " +
     "codes, invites for their addresses and their erase requests are deleted (an open request " +
-    "is closed as erased). Their birthday, health answers and minor mark are deleted; what they agreed to is " +
+    "is closed as erased). Their birthday, date of birth, health answers and minor mark are deleted; what they agreed to is " +
     "kept, no longer theirs, as the business's evidence until the retention period ends " +
     "(agreement.retention, counted from the erase), then deleted: agreementsKept says how many " +
     "and until when. Every subscription they pay for or hold that still runs is asked at the " +

@@ -237,6 +237,15 @@ const BEFORE: Record<string, Record<string, unknown>> = {
     titleField: "title",
   },
   "bookings.appointment": {
+    // Since stage 144: the ages of its service, and what staff let someone past.
+    agesOf: {
+      anyway: "anywayRules",
+      enter: ["booked"],
+      of: "service",
+      on: "startsAt",
+      person: "person",
+      zone: "timezone",
+    },
     agreements: {
       enter: ["booked"],
       inlineStep: true,
@@ -451,6 +460,15 @@ const BEFORE: Record<string, Record<string, unknown>> = {
         label: "Staff note",
         type: "longText",
       },
+      anywayRules: {
+        options: [
+          { value: "ages", label: "Outside the ages" },
+          { value: "birth_date_needed", label: "No date of birth" },
+        ],
+        readOnly: true,
+        type: "multiSelect",
+      },
+      anywayReason: { readOnly: true, type: "text" },
       markedAt: {
         description: "When it was marked attended or not come.",
         label: "Attendance marked",

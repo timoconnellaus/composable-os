@@ -3,6 +3,7 @@
 // The product's words (ADR 1400): the generated client tells the app them, and a block says them.
 export { type Glossary, glossaryInForce, say, setGlossary } from "@composable-os/sdk/messages";
 export * from "./account.ts";
+export * from "./ages.ts";
 export * from "./agreements.ts";
 export * from "./binding.ts";
 export * from "./calendar.ts";
