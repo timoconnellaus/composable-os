@@ -44,8 +44,10 @@ import {
   ITEM,
   installShop,
   type call as invokeCall,
+  KIT,
   LOG,
   ORDER,
+  OUTING,
   type Outcome,
   outside,
   POST,
@@ -57,6 +59,7 @@ import {
   snapshot,
   TICKET,
   TIER,
+  TRIP,
   VISIT,
 } from "./customer-fixtures.ts";
 import { rawSql } from "./database.ts";
@@ -159,6 +162,10 @@ export function isolationSuite(how: string, call: CallFn): void {
     GRADE,
     BADGE,
     BAND,
+    // What a booking needs, and what somebody said of it (ADR 2390).
+    OUTING,
+    TRIP,
+    KIT,
     "person",
     "organisation",
     "activity",
@@ -408,6 +415,8 @@ export function isolationSuite(how: string, call: CallFn): void {
           HOLDING,
           GRADE,
           BADGE,
+          OUTING,
+          TRIP,
         ]) {
           const page = await call("fixture.myList", { object }, outside(customer.principal));
           expect(page.ok, JSON.stringify(page)).toBe(true);

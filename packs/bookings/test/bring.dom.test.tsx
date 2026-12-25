@@ -158,9 +158,7 @@ function Asking({ bookings }: { bookings: BookingsHooks }) {
   return (
     <>
       <WhatToBring bring={bring} />
-      <button type="button" onClick={() => bring.ready() && setOn(true)}>
-        Go on
-      </button>
+      <button type="button" aria-label="Go on" onClick={() => bring.ready() && setOn(true)} />
       {on ? "Went on" : null}
     </>
   );
@@ -297,11 +295,15 @@ describe("house rules", () => {
 
 describe("the question", () => {
   it("fits the name of the thing", () => {
-    expect(["Grip socks", "Towel", "Compass", "GPS"].map(gotIt)).toEqual([
+    expect(["Grip socks", "Towel", "Compass", "GPS"].map((name) => gotIt(name))).toEqual([
       "Got grip socks?",
       "Got your towel?",
       "Got your compass?",
       "Got GPS?",
+    ]);
+    expect(["Grip socks", "Towel"].map((name) => gotIt(name, "Leo"))).toEqual([
+      "Has Leo got grip socks?",
+      "Has Leo got their towel?",
     ]);
   });
 });

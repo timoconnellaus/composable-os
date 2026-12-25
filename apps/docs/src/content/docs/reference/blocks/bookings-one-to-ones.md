@@ -27,6 +27,8 @@ Through its hooks; the host decides what each caller may do.
 - [`x.bookings.oneToOneTimes`](/packs/bookings/tools/#onetoonetimes)
 - [`x.bookings.oneToOneCheck`](/packs/bookings/tools/#onetoonecheck)
 - [`x.bookings.bookOneToOne`](/packs/bookings/tools/#bookonetoone)
+- [`x.bookings.whatToBring`](/packs/bookings/tools/#whattobring)
+- [`x.bookings.changeGear`](/packs/bookings/tools/#changegear)
 - [`x.bookings.myOneToOnes`](/packs/bookings/tools/#myonetoones)
 - [`x.bookings.cancelOneToOne`](/packs/bookings/tools/#cancelonetoone)
 - [`x.bookings.moveOneToOne`](/packs/bookings/tools/#moveonetoone)

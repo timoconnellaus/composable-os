@@ -605,7 +605,7 @@ export function TimetableScreen({
         ? { bookingId: place.id }
         : { classId: opened.id, ...(forPerson ? { forPersonId: forPerson.id } : {}) }
       : null,
-    { locked: Boolean(opened?.running) },
+    { locked: Boolean(opened?.running), who: forPerson?.name ?? null },
   );
   // A class that has started or ended since it was read: the host says what is on now.
   const passed = classes.some(

@@ -34,7 +34,8 @@ and `gym-screens.html#gear`; `.kim/mockups/gym/classes/index.html#class`.
    gym picks.
 4. **The question while booking**: "Got grip socks?" with I have some, Borrow $3.00, Buy $15.00.
    What was said last time is picked, marked "Same as last time". It is added to the payment, or owed
-   at the desk. A must-have with nothing picked stops the booking.
+   at the desk. A must-have with nothing picked stops the booking: Book always works, and goes to what
+   was missed. Answered for a child, the question names them: "Has Leo got grip socks?"
 5. **The class list** says who needs what: "3 to borrow, 1 to buy". The desk marks what is paid.
 6. **Written once**: `{free cancel time}` in a rule, a line or a paper is the setting's number. Signed
    papers keep the words they were signed with, and staff are told a paper needs a new version.

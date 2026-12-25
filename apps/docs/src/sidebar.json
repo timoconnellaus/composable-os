@@ -1146,6 +1146,9 @@
             "slug": "reference/operations/automation"
           },
           {
+            "slug": "reference/operations/bring"
+          },
+          {
             "slug": "reference/operations/build"
           },
           {
@@ -1456,6 +1459,9 @@
           },
           {
             "slug": "reference/operations/widget"
+          },
+          {
+            "slug": "reference/operations/wording"
           }
         ]
       },

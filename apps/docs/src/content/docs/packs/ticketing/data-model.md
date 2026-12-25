@@ -20,7 +20,7 @@ Something tickets are sold for: a camp, a workshop, a night.
 | Title field | `name` |
 | Listed in | the menu, in its suggested place |
 | Suggested place | `events`, position 10 |
-| Behaviours | [`byHand`](/reference/behaviours/#byhand), [`states`](/reference/behaviours/#states), [`capacity`](/reference/behaviours/#capacity), [`public`](/reference/behaviours/#public), [`customerVia`](/reference/behaviours/#customervia) |
+| Behaviours | [`byHand`](/reference/behaviours/#byhand), [`bring`](/reference/behaviours/#bring), [`states`](/reference/behaviours/#states), [`capacity`](/reference/behaviours/#capacity), [`public`](/reference/behaviours/#public), [`customerVia`](/reference/behaviours/#customervia) |
 | Indexes | `status, startsAt`; `startsAt` |
 
 ### Fields
@@ -41,6 +41,7 @@ Something tickets are sold for: a camp, a workshop, a night.
 | `image` | `url` | Image |   |   |   |
 | `status` | `select` | Status |   | one of `draft`, `on_sale`, `ended`, `cancelled` |   |
 | `places` | `number` | Places |   |   | How many people the event holds across all its ticket types. Empty: no limit beyond each ticket type's own. |
+| `goodToKnow` | `document` | Good to know |   |   | Short lines people read before they book and in their reminder. A line may have a time: No shaving in the 12 hours before, Arrive 10 minutes early. |
 
 ### Behaviour declarations
 
@@ -58,6 +59,9 @@ Something tickets are sold for: a camp, a workshop, a night.
       "endsAt",
       "venue"
     ]
+  },
+  "bring": {
+    "know": "goodToKnow"
   },
   "states": {
     "field": "status",
@@ -110,7 +114,8 @@ Something tickets are sold for: a camp, a workshop, a night.
       "venue",
       "description",
       "image",
-      "status"
+      "status",
+      "goodToKnow"
     ],
     "when": {
       "field": "status",
@@ -128,7 +133,8 @@ Something tickets are sold for: a camp, a workshop, a night.
       "endsAt",
       "timezone",
       "venue",
-      "status"
+      "status",
+      "goodToKnow"
     ]
   }
 }

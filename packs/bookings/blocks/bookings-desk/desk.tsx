@@ -125,6 +125,11 @@ export function Desk({
     { useState },
     bookings,
     classId ? { classId, ...(personId ? { forPersonId: personId } : {}) } : null,
+    {
+      who:
+        (personId ? found.data?.people.find((p) => p.id === personId)?.name : givenName.trim()) ||
+        null,
+    },
   );
   if (day.isPending) return <p aria-busy="true">Loading the day…</p>;
   if (day.error || !day.data) return <FieldError>We could not load the day.</FieldError>;

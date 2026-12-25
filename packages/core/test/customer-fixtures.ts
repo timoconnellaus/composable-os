@@ -1,3 +1,4 @@
+import { GEAR, GEAR_CHOICES, gearChoiceFields, gearFields, knowField } from "@composable-os/sdk";
 import { CompiledQuery, sql } from "kysely";
 import { z } from "zod";
 import { fieldStorage, objectTableOf } from "../src/extensions/schema.ts";
@@ -90,6 +91,13 @@ export const DAY = `${SHOP}.day`;
 export const BAND = `${SHOP}.band`;
 export const GRADE = `${SHOP}.grade`;
 export const BADGE = `${SHOP}.badge`;
+/**
+ * Stage 179 (ADR 2390): an outing (as a booking is), what its trip needs (as a class does), and the
+ * gear somebody said they would borrow for it.
+ */
+export const KIT = `${SHOP}.kit`;
+export const TRIP = `${SHOP}.trip`;
+export const OUTING = `${SHOP}.outing`;
 
 const PLAN_SCHEMA = {
   root: {
@@ -356,6 +364,67 @@ export async function installShop(): Promise<void> {
             read: ["person", "label", "badge"],
             write: [],
             guardians: { when: { via: "band", field: "see", in: ["yes"] } },
+          },
+        },
+        kit: {
+          label: "Kit",
+          plural: "Kits",
+          titleField: "name",
+          fields: { name: { type: "text", label: "Name", required: true }, ...gearFields() },
+          gear: GEAR,
+        },
+        trip: {
+          label: "Trip",
+          plural: "Trips",
+          titleField: "name",
+          fields: {
+            name: { type: "text", label: "Name", required: true },
+            startsAt: { type: "datetime", label: "Starts at" },
+            kit: { type: "relation", label: "Kit", to: `${SHOP}.kit`, many: true },
+            know: knowField(),
+            staffNote: { type: "text", label: "Staff note" },
+          },
+          bring: { gear: "kit", know: "know" },
+          customerVia: { from: `${SHOP}.outing`, field: "trip", read: ["name", "startsAt"] },
+        },
+        outing: {
+          label: "Outing",
+          plural: "Outings",
+          titleField: "note",
+          fields: {
+            note: { type: "text", label: "Note" },
+            person: { type: "relation", label: "Person", to: "person" },
+            madeBy: { type: "relation", label: "Made by", to: "person", readOnly: true },
+            trip: { type: "relation", label: "Trip", to: `${SHOP}.trip` },
+            state: {
+              type: "select",
+              label: "State",
+              options: [
+                { value: "going", label: "Going" },
+                { value: "off", label: "Off" },
+              ],
+            },
+            staffNote: { type: "text", label: "Staff note" },
+            ...gearChoiceFields(),
+          },
+          states: {
+            field: "state",
+            initial: "going",
+            moves: [{ from: "going", to: "off", by: ["customer", "staff"] }],
+          },
+          customer: {
+            field: "person",
+            read: ["person", "note", "trip", "state", "gear", "gearDue", "gearPaid"],
+            write: ["note", "trip", "gear"],
+            createOnly: ["trip"],
+            guardians: { write: true, madeBy: "madeBy" },
+          },
+          bringOf: {
+            person: "person",
+            of: ["trip"],
+            at: "trip.startsAt",
+            ...GEAR_CHOICES,
+            enter: ["going"],
           },
         },
         supplier: {
@@ -704,6 +773,32 @@ async function giveFamily(
       `VisitStaff${who}-${tag}`,
       `Holding${who}-${tag}`,
       `HoldingStaff${who}-${tag}`,
+    );
+    // An outing, and the kit for its trip that they said they would borrow.
+    const kit = await make(KIT, {
+      name: `Kit${who}-${tag}`,
+      must: true,
+      borrow: true,
+      borrowPrice: 3,
+    });
+    const trip = await make(TRIP, {
+      name: `Trip${who}-${tag}`,
+      startsAt: new Date(Date.now() + 86_400_000).toISOString(),
+      kit: [kit],
+      know: { lines: [{ text: `Know${who}-${tag}` }] },
+      staffNote: `TripStaff${who}-${tag}`,
+    });
+    await make(OUTING, {
+      note: `Outing${who}-${tag}`,
+      person: owner,
+      trip,
+      gear: { items: [{ item: kit, way: "borrow" }] },
+      staffNote: `OutingStaff${who}-${tag}`,
+    });
+    customer.secrets.push(
+      ...["Kit", "Know", "Trip", "TripStaff", "Outing", "OutingStaff"].map(
+        (word) => `${word}${who}-${tag}`,
+      ),
     );
     // A grade in a band guardians see, and one in a band they do not.
     for (const see of ["yes", "no"]) {

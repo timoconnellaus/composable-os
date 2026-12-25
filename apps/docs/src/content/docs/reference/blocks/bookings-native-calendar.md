@@ -16,7 +16,7 @@ Drawn with dummy data.
 | Pack | [bookings](/packs/bookings/screens/) |
 | Add it | `cos add bookings-native-calendar` |
 | Files | `calendar-tab.tsx`, `booking-page.tsx`, `LICENSE` |
-| Depends on | [bookings-native-timetable](/reference/blocks/bookings-native-timetable/), [native-calendar](/reference/blocks/native-calendar/) |
+| Depends on | [bookings-native-parts](/reference/blocks/bookings-native-parts/), [bookings-native-timetable](/reference/blocks/bookings-native-timetable/), [native-calendar](/reference/blocks/native-calendar/) |
 | Packages | `@composable-os/client`, `@composable-os/pack-bookings` |
 
 ## Operations it calls
@@ -29,5 +29,7 @@ Through its hooks; the host decides what each caller may do.
 - [`x.bookings.cancel`](/packs/bookings/tools/#cancel)
 - [`x.bookings.leaveWaitlist`](/packs/bookings/tools/#leavewaitlist)
 - [`x.bookings.joinLink`](/packs/bookings/tools/#joinlink)
+- [`x.bookings.whatToBring`](/packs/bookings/tools/#whattobring)
+- [`x.bookings.changeGear`](/packs/bookings/tools/#changegear)
 
 Source: [packs/bookings/blocks/bookings-native-calendar](https://github.com/timoconnellaus/composable-os/tree/main/packs/bookings/blocks/bookings-native-calendar).

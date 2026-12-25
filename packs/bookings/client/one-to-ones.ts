@@ -260,6 +260,7 @@ export function useOneToOneBooking(
     step === "pick"
       ? null
       : { serviceId: service.id, ...(child ? { forPersonId: child.personId } : {}) },
+    { who: child?.name ?? null },
   );
 
   /** Back to the times as they are now, with what happened said over them. */

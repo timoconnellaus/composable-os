@@ -92,7 +92,10 @@ export function BookingPage({
     { useState },
     bookings,
     booking && !cancelledClass ? { bookingId: booking.id } : null,
-    { locked: Date.parse(booking?.startsAt ?? "") <= now },
+    {
+      locked: Date.parse(booking?.startsAt ?? "") <= now,
+      who: entry && !entry.person.self ? entry.person.name : null,
+    },
   );
   const cancelling = useBookingCancel({
     bookings,

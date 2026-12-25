@@ -26,6 +26,7 @@ Every operation in the core registry, grouped by the first part of its name. Any
 - [`assignment`](/reference/operations/assignment/)
 - [`audit`](/reference/operations/audit/)
 - [`automation`](/reference/operations/automation/)
+- [`bring`](/reference/operations/bring/)
 - [`build`](/reference/operations/build/)
 - [`campaign`](/reference/operations/campaign/)
 - [`capacity`](/reference/operations/capacity/)
@@ -130,3 +131,4 @@ Every operation in the core registry, grouped by the first part of its name. Any
 - [`voice`](/reference/operations/voice/)
 - [`waitlist`](/reference/operations/waitlist/)
 - [`widget`](/reference/operations/widget/)
+- [`wording`](/reference/operations/wording/)

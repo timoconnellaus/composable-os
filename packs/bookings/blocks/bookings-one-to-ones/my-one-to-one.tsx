@@ -63,7 +63,7 @@ export function MyOneToOnePage({
     { useState },
     bookings,
     one.state === "booked" ? { appointmentId: one.id } : null,
-    { locked: Date.parse(one.startsAt ?? "") <= Date.now() },
+    { locked: Date.parse(one.startsAt ?? "") <= Date.now(), who: forName ?? null },
   );
   const title = one.title ?? t("gym.oneToOne.one");
   const { birth } = run;

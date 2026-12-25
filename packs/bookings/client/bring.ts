@@ -57,9 +57,11 @@ export interface BringAsk {
 
 const many = (name: string) => /s$/i.test(name.trim()) && !/ss$/i.test(name.trim());
 
-/** "Got grip socks?", "Got your towel?" */
-export const gotIt = (name: string) =>
-  t(many(name) ? "gym.bring.got" : "gym.bring.gotYour", { name: inSentence(name) });
+/** "Got grip socks?", "Got your towel?"; answered for somebody else, "Has Leo got grip socks?" */
+export const gotIt = (name: string, who: string | null = null) =>
+  who
+    ? t(many(name) ? "gym.bring.gotFor" : "gym.bring.gotTheir", { who, name: inSentence(name) })
+    : t(many(name) ? "gym.bring.got" : "gym.bring.gotYour", { name: inSentence(name) });
 
 /** A price of gear, in the currency's major unit as the host gives it: "$3.00". */
 export const gearPrice = (amount: number, currency: string | null) =>
@@ -75,19 +77,22 @@ function askOf(
   picks: Picks,
   currency: string | null,
   booked: boolean,
+  who: string | null,
 ): Omit<BringAsk, "problem" | "goTo"> {
   const picked = booked ? (picks[gear.id] ?? gear.said) : pickedOf(gear, picks);
   const same = !booked && gear.last && picked === gear.start;
   const labels: Record<GearWay, string> = {
-    own: t(many(gear.name) ? "gym.bring.own" : "gym.bring.ownOne"),
+    own: who
+      ? t(many(gear.name) ? "gym.bring.ownFor" : "gym.bring.ownTheir", { who })
+      : t(many(gear.name) ? "gym.bring.own" : "gym.bring.ownOne"),
     borrow: t("gym.bring.borrow"),
     buy: t("gym.bring.buy"),
-    none: t("gym.bring.none"),
+    none: who ? t("gym.bring.noneFor", { who }) : t("gym.bring.none"),
   };
   return {
     id: gear.id,
     name: gear.name,
-    heading: gotIt(gear.name),
+    heading: gotIt(gear.name, who),
     note: same ? t("gym.bring.last") : gear.must ? null : t("gym.bring.niceToHave"),
     choices: gear.ways.map((w) => ({
       way: w.way,
@@ -137,7 +142,8 @@ export function useBring(
   { useState }: ReactState,
   bookings: Pick<BookingsHooks, "useWhatToBring" | "useChangeGear">,
   of: BringOf | null,
-  { locked = false }: { locked?: boolean } = {},
+  /** `who`: the name of the person it is for, when somebody else answers for them. */
+  { locked = false, who = null }: { locked?: boolean; who?: string | null } = {},
 ): Bring {
   const read = bookings.useWhatToBring(of);
   const change = bookings.useChangeGear();
@@ -190,7 +196,7 @@ export function useBring(
   return {
     data,
     asks: gear.map((one) => ({
-      ...askOf(one, picks, data?.currency ?? null, booked),
+      ...askOf(one, picks, data?.currency ?? null, booked, who),
       problem: presses && open.includes(one) ? t("gym.bring.choose") : null,
       goTo: one === open[0] ? presses : 0,
     })),

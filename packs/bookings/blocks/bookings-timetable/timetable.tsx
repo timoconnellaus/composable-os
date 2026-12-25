@@ -394,7 +394,7 @@ export function Timetable({
         ? { bookingId: place.id }
         : { classId: opened.id, ...(chosen ? { forPersonId: chosen.personId } : {}) }
       : null,
-    { locked: Boolean(opened?.running) },
+    { locked: Boolean(opened?.running), who: chosen?.name ?? null },
   );
   // What they picked on the class's page, kept while something else is asked first.
   const [said, setSaid] = useState<{ classId: string; gear: Bring["gear"] } | null>(null);

@@ -195,6 +195,8 @@ export const WORDS: Record<string, string> = {
   "gym.bring.gearSays":
     "What people need for a class, and whether they can borrow or buy it. They are asked as they book.",
   "gym.bring.got": "Got {name}?",
+  "gym.bring.gotFor": "Has {who} got {name}?",
+  "gym.bring.gotTheir": "Has {who} got their {name}?",
   "gym.bring.gotYour": "Got your {name}?",
   "gym.bring.houseRules": "House rules",
   "gym.bring.houseRulesSays":
@@ -219,6 +221,7 @@ export const WORDS: Record<string, string> = {
   "gym.bring.noGearYet": "Add what people need first, under Gear.",
   "gym.bring.noTime": "No time",
   "gym.bring.none": "I'll go without",
+  "gym.bring.noneFor": "{who} will go without",
   "gym.bring.notRead": "We could not load your house rules and gear. Try again.",
   "gym.bring.notSaid": "{name}: not asked yet",
   "gym.bring.notSaved": "That was not saved. Check the connection and try again.",
@@ -227,7 +230,9 @@ export const WORDS: Record<string, string> = {
   "gym.bring.numbersSay":
     "Put in a number from your settings, and it changes when the setting does.",
   "gym.bring.own": "I have some",
+  "gym.bring.ownFor": "{who} has some",
   "gym.bring.ownOne": "I have my own",
+  "gym.bring.ownTheir": "{who} has their own",
   "gym.bring.paid": "{price} paid.",
   "gym.bring.paidDone": "Paid",
   "gym.bring.places": "What each one needs",

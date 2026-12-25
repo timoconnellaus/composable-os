@@ -433,6 +433,9 @@ Book the signed-in customer into a class with what they already hold (a membersh
 | `holderId` | string |   | min length 1, max length 64 | A membership or pass of theirs to spend, when they hold several |
 | `waitlist` | boolean |   | default `true` | When the class is full, join its waitlist (default) rather than be refused |
 | `online` | boolean |   | default `false` | Join online, taking no place in the room: only for a class that is here or online (its online, not only). Everyone in an online-only class joins online, with it or without. |
+| `gear` | array of object |   | at most 20 | How they have each thing it needs (see whatToBring). Nobody books themselves without saying so for each must-have; `own` is always enough. |
+| `gear[].item` | string | yes | min length 1, max length 64 | The thing's id (see whatToBring) |
+| `gear[].way` | `"own"`, `"borrow"`, `"buy"`, `"none"` | yes |   | own (they have some), borrow, buy, or none (go without, only for nice to have) |
 
 #### Output
 
@@ -440,7 +443,7 @@ No fields.
 
 ### buy
 
-Pay for one class (a drop-in), on the website: for a visitor, or a customer with nothing to spend on it. The host makes the booking held while it is paid for (a place kept), prices it from the class's drop-in price, and starts its order; nothing is paid here. The buyer then calls order.checkout with the order's id (and a guest's token) to pay on the provider's page: the verified payment books them; an order left unpaid expires after a few minutes and the place goes back. The same rules as booking hold (when booking opens and closes, booked by the business only, one booking per person per class); a full class is refused (only customers with a membership or pass wait for a place). A signed-in customer buys as themselves, or for a child the business linked to them (forPersonId; they pay, it is the child's booking); a guest gives their email address. Cancelled in time, or by the business, the money goes back to the card once a member of staff approves the refund; cancelled late, it is kept. Amounts in the currency's minor unit.
+Pay for one class (a drop-in), on the website: for a visitor, or a customer with nothing to spend on it. The host makes the booking held while it is paid for (a place kept), prices it from the class's drop-in price, and starts its order; nothing is paid here. The buyer then calls order.checkout with the order's id (and a guest's token) to pay on the provider's page: the verified payment books them; an order left unpaid expires after a few minutes and the place goes back. The same rules as booking hold (when booking opens and closes, booked by the business only, one booking per person per class); a full class is refused (only customers with a membership or pass wait for a place). A signed-in customer buys as themselves, or for a child the business linked to them (forPersonId; they pay, it is the child's booking); a guest gives their email address. Cancelled in time, or by the business, the money goes back to the card once a member of staff approves the refund; cancelled late, it is kept. What they borrow or buy for it (gear) is added to the one price. Amounts in the currency's minor unit.
 
 |  |  |
 | --- | --- |
@@ -456,6 +459,9 @@ Pay for one class (a drop-in), on the website: for a visitor, or a customer with
 | `email` | string |   | max length 320 | A guest's email address |
 | `agreements` | array of map of any |   | at most 20 | A guest only: their acceptances of what is due, passed on to the host as they are (each { versionId, typedName, signature?, answers? }); the host checks and records them. A signed-in customer agrees first. |
 | `online` | boolean |   | default `false` | Join online, taking no place in the room: only for a class that is here or online (its online, not only). Everyone in an online-only class joins online, with it or without. |
+| `gear` | array of object |   | at most 20 | How they have each thing it needs (see whatToBring). Nobody books themselves without saying so for each must-have; `own` is always enough. |
+| `gear[].item` | string | yes | min length 1, max length 64 | The thing's id (see whatToBring) |
+| `gear[].way` | `"own"`, `"borrow"`, `"buy"`, `"none"` | yes |   | own (they have some), borrow, buy, or none (go without, only for nice to have) |
 
 #### Output
 
@@ -625,6 +631,9 @@ Staff book a person into a class: someone on file (`personId`; look them up with
 | `anyway.rules` | array of `"ages"`, `"birth_date_needed"`, `"person_on_hold"`, `"person_limited"`, `"not_open"`, `"closed"`, `"overlap"`, `"in_row"`, `"most_in_day"`, `"most_at_once"` | yes | at least 1, at most 10 | The rules you were shown: each refusal's code. Any other rule still refuses |
 | `anyway.reason` | string |   | max length 300 | Why, in your words |
 | `online` | boolean |   | default `false` | Join online, taking no place in the room: only for a class that is here or online (its online, not only). Everyone in an online-only class joins online, with it or without. |
+| `gear` | array of object |   | at most 20 | How they have each thing it needs (see whatToBring). Nobody books themselves without saying so for each must-have; `own` is always enough. |
+| `gear[].item` | string | yes | min length 1, max length 64 | The thing's id (see whatToBring) |
+| `gear[].way` | `"own"`, `"borrow"`, `"buy"`, `"none"` | yes |   | own (they have some), borrow, buy, or none (go without, only for nice to have) |
 
 #### Output
 
@@ -809,6 +818,15 @@ A class's list for staff: the class (as on the day view) and every booking of it
 | `bookings[].onHold` | boolean or null | yes |   | They are on hold: a mark only, never why. Null when not shown. |
 | `bookings[].passedOver` | string or null | yes |   | While waiting: why a free place could not be theirs (what they hold) |
 | `bookings[].online` | boolean | yes |   | They join online, and take no place in the room |
+| `bookings[].gear` | array of object | yes |   |   |
+| `bookings[].gear[].item` | string | yes |   |   |
+| `bookings[].gear[].name` | string | yes |   |   |
+| `bookings[].gear[].must` | boolean | yes |   |   |
+| `bookings[].gear[].way` | `"own"`, `"borrow"`, `"buy"`, `"none"` or null | yes |   | Null: they have not said |
+| `bookings[].gear[].price` | number | yes |   |   |
+| `bookings[].gearDue` | number | yes |   | What the gear comes to, in the currency's major unit |
+| `bookings[].gearPaid` | `"with_booking"`, `"at_desk"` or null | yes |   |   |
+| `gearLine` | string or null | yes |   | What the class needs handed over: 3 to borrow, 1 to buy. Null: nothing |
 
 ### roster
 
@@ -876,6 +894,13 @@ A class's list for its staff member: the class (as on the day view) and every bo
 | `bookings[].healthNote` | boolean or null | yes |   | A yes on their current health form: a mark only (staff who may read health answers open it from the Person page). Null when not shown. |
 | `bookings[].online` | boolean | yes |   | They join online, and take no place in the room |
 | `bookings[].onHold` | boolean or null | yes |   | They are on hold: a mark only, never why. Null when not shown. |
+| `bookings[].gear` | array of object | yes |   |   |
+| `bookings[].gear[].item` | string | yes |   |   |
+| `bookings[].gear[].name` | string | yes |   |   |
+| `bookings[].gear[].must` | boolean | yes |   |   |
+| `bookings[].gear[].way` | `"own"`, `"borrow"`, `"buy"`, `"none"` or null | yes |   | Null: they have not said |
+| `bookings[].gear[].price` | number | yes |   |   |
+| `gearLine` | string or null | yes |   | What the class needs handed over: 3 to borrow, 1 to buy. Null: nothing |
 
 ### markAttended
 
@@ -1355,6 +1380,9 @@ Book a one to one for the signed-in customer, or a child the business linked to 
 | `holderId` | string |   | min length 1, max length 64 | A pass or membership of theirs (oneToOneCheck's holders) |
 | `payThere` | boolean |   | default `false` | Pay at the business when they come |
 | `amount` | number |   | ≥ 0 | With payThere: what they were told it costs; refused when it has changed |
+| `gear` | array of object |   | at most 20 | How they have each thing it needs (see whatToBring). Nobody books themselves without saying so for each must-have; `own` is always enough. |
+| `gear[].item` | string | yes | min length 1, max length 64 | The thing's id (see whatToBring) |
+| `gear[].way` | `"own"`, `"borrow"`, `"buy"`, `"none"` | yes |   | own (they have some), borrow, buy, or none (go without, only for nice to have) |
 
 #### Output
 
@@ -1688,6 +1716,281 @@ Save a one to one from its set-up screen, or make a new one (no serviceId): its 
 | `online` | boolean | yes |   |   |
 | `lengthIds` | array of string or null | yes |   | Each length's id, in the order given: null for the first, the service's own |
 
+### whatToBring
+
+What a class or a one to one needs, before it is booked (classId or serviceId) or once it is (bookingId or appointmentId): the gear, must-haves first, each with the ways to have it (their own, borrow, buy), what each costs this person, free with a plan they hold included, and what they said, or said last time; what is good to know; and the house rules for that room or class type. Prices are in the major unit of `currency`. A customer asks for themselves or a child the business linked to them (forPersonId). Read-only.
+
+|  |  |
+| --- | --- |
+| Risk | `read` |
+| Audiences | `staff`, `customer`, `public` |
+| Permission | `bookings:desk`, `bookings:staffmember` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `classId` | string |   | min length 1, max length 64 |   |
+| `serviceId` | string |   | min length 1, max length 64 |   |
+| `bookingId` | string |   | min length 1, max length 64 |   |
+| `appointmentId` | string |   | min length 1, max length 64 |   |
+| `forPersonId` | string |   | min length 1, max length 64 | A child of theirs (see family); left out, themselves |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `gear` | array of object | yes |   |   |
+| `gear[].id` | string | yes |   |   |
+| `gear[].name` | string | yes |   |   |
+| `gear[].must` | boolean | yes |   |   |
+| `gear[].ways` | array of object | yes |   |   |
+| `gear[].ways[].way` | `"own"`, `"borrow"`, `"buy"`, `"none"` | yes |   | own (they have some), borrow, buy, or none (go without, only for nice to have) |
+| `gear[].ways[].price` | number | yes |   |   |
+| `gear[].ways[].free` | boolean | yes |   |   |
+| `gear[].said` | `"own"`, `"borrow"`, `"buy"`, `"none"` or null | yes |   |   |
+| `gear[].start` | `"own"`, `"borrow"`, `"buy"`, `"none"` or null | yes |   |   |
+| `gear[].last` | boolean | yes |   | The start is what they said last time |
+| `know` | array of string | yes |   |   |
+| `rules` | array of object | yes |   |   |
+| `rules[].id` | string | yes |   |   |
+| `rules[].rule` | string | yes |   |   |
+| `rules[].more` | string or null | yes |   | A sentence more |
+| `currency` | string or null | yes |   |   |
+| `due` | number | yes |   |   |
+| `paid` | `"with_booking"`, `"at_desk"` or null | yes |   |   |
+
+### houseRules
+
+The business's house rules, as its customers read them in Account: the ones for everywhere, then the ones for one room and for one class type, each under its name. The numbers in them are the business's settings now. Read-only.
+
+|  |  |
+| --- | --- |
+| Risk | `read` |
+| Audiences | `customer`, `public` |
+
+#### Input
+
+No fields.
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `groups` | array of object | yes |   |   |
+| `groups[].where` | string or null | yes |   | The room or class type; null: everywhere |
+| `groups[].rules` | array of object | yes |   |   |
+| `groups[].rules[].id` | string | yes |   |   |
+| `groups[].rules[].rule` | string | yes |   |   |
+| `groups[].rules[].more` | string or null | yes |   | A sentence more |
+
+### changeGear
+
+Change how somebody has the things their booking needs: their own, borrow or buy (see whatToBring). A customer changes their own booking, or a child's the business linked to them, until it starts and while nothing is paid; staff change anyone's. The host prices it. No money moves.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff`, `customer` |
+| Permission | `bookings:desk`, `bookings:staffmember` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `bookingId` | string |   | min length 1, max length 64 | A booking of a class |
+| `appointmentId` | string |   | min length 1, max length 64 | Or a one to one |
+| `gear` | array of object | yes | at most 20 |   |
+| `gear[].item` | string | yes | min length 1, max length 64 | The thing's id (see whatToBring) |
+| `gear[].way` | `"own"`, `"borrow"`, `"buy"`, `"none"` | yes |   | own (they have some), borrow, buy, or none (go without, only for nice to have) |
+
+#### Output
+
+No fields.
+
+### gearPaid
+
+The desk takes the money for the gear somebody borrows or buys with a booking, or, with paid false, puts that right. It records that it was paid; it charges nothing itself. Gear paid for with the booking online is refused.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff` |
+| Permission | `bookings:desk` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `bookingId` | string |   | min length 1, max length 64 | A booking of a class |
+| `appointmentId` | string |   | min length 1, max length 64 | Or a one to one |
+| `paid` | boolean |   | default `true` |   |
+
+#### Output
+
+No fields.
+
+### bringSetup
+
+Everything the House rules and gear screen shows: the house rules and where each shows; the gear, whether it is a must-have, and how it can be borrowed or bought; what each class type, one to one and room needs and what is good to know before it; the shop products and plans gear can be tied to (null where that pack is not installed); and the numbers of the business's settings its words may state, each as {name}. Read-only.
+
+|  |  |
+| --- | --- |
+| Risk | `read` |
+| Audiences | `staff` |
+
+#### Input
+
+No fields.
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `rules` | array of object | yes |   |   |
+| `rules[].id` | string | yes |   |   |
+| `rules[].rule` | string | yes |   |   |
+| `rules[].more` | string or null | yes |   |   |
+| `rules[].roomId` | string or null | yes |   |   |
+| `rules[].classTypeId` | string or null | yes |   |   |
+| `gear` | array of object | yes |   |   |
+| `gear[].id` | string | yes |   |   |
+| `gear[].name` | string | yes |   |   |
+| `gear[].must` | boolean | yes |   |   |
+| `gear[].borrow` | boolean | yes |   |   |
+| `gear[].borrowPrice` | number or null | yes |   | Null: free |
+| `gear[].start` | `"none"`, `"borrow"`, `"buy"` | yes |   | What everybody starts on until they say |
+| `gear[].buyId` | string or null | yes |   | The shop product they can buy |
+| `gear[].freeWith` | array of string | yes |   | The plans it is free with |
+| `places` | array of object | yes |   |   |
+| `places[].kind` | `"classType"`, `"service"`, `"room"` | yes |   |   |
+| `places[].id` | string | yes |   |   |
+| `places[].name` | string | yes |   |   |
+| `places[].gearIds` | array of string | yes |   |   |
+| `places[].know` | array of object | yes |   |   |
+| `places[].know[].text` | string | yes |   |   |
+| `places[].know[].when` | `"before"`, `"early"` |   |   |   |
+| `places[].know[].amount` | number |   |   |   |
+| `places[].know[].unit` | `"minutes"`, `"hours"`, `"days"`, `"weeks"` |   |   |   |
+| `products` | array of object or null | yes |   |   |
+| `products.id` | string | yes |   |   |
+| `products.name` | string | yes |   |   |
+| `products.price` | number or null | yes |   |   |
+| `plans` | array of object or null | yes |   |   |
+| `plans.id` | string | yes |   |   |
+| `plans.name` | string | yes |   |   |
+| `numbers` | array of object | yes |   |   |
+| `numbers[].name` | string | yes |   |   |
+| `numbers[].words` | string | yes |   |   |
+| `numbers[].label` | string | yes |   |   |
+
+### houseRulesSave
+
+Save house rules: new ones (no id) and changed ones. Each is one line, with a sentence more when it needs one, shown everywhere, or only in one room (roomId) or on one class type (classTypeId). A number of the business's settings is written as its name in braces (see bringSetup's numbers), so it changes with the setting. Customers read them at once.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `rules` | array of object | yes | at least 1, at most 40 |   |
+| `rules[].id` | string |   | min length 1, max length 64 |   |
+| `rules[].rule` | string | yes | min length 1, max length 140 |   |
+| `rules[].more` | string or null |   | default `null` |   |
+| `rules[].roomId` | string or null |   | default `null` |   |
+| `rules[].classTypeId` | string or null |   | default `null` |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `ids` | array of string | yes |   | Each rule's id, in the order given |
+
+### gearSave
+
+Save a thing people need (grip socks), or make a new one (no gearId): whether they must have it, whether it can be borrowed and for how much, what they can buy from the shop, the plans it is free with, and what everybody starts on until they say. What is already booked keeps the price it was booked at. A person only: prices are never set by the assistant.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff` |
+| Permission | `bookings:gear` |
+| Who may call it | a person only (`humanOnly`) |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `name` | string | yes | min length 1, max length 60 |   |
+| `must` | boolean | yes |   |   |
+| `borrow` | boolean | yes |   |   |
+| `borrowPrice` | number or null |   | default `null` |   |
+| `start` | `"none"`, `"borrow"`, `"buy"` |   | default `"none"` |   |
+| `buyId` | string or null |   | default `null` |   |
+| `freeWith` | array of string |   | at most 50, default `[]` |   |
+| `gearId` | string |   | min length 1, max length 64 |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `gearId` | string | yes |   |   |
+
+### bringSave
+
+Save what a class type, a one to one or a room needs (gearIds, in the order asked) and what is good to know before it: short lines, some with a time ('No shaving', before, 12 hours; 'Arrive', early, 10 minutes). People read them before they book, on their booking and in the reminder.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `kind` | `"classType"`, `"service"`, `"room"` | yes |   |   |
+| `id` | string | yes | min length 1, max length 64 |   |
+| `gearIds` | array of string | yes | at most 20 |   |
+| `know` | object | yes |   | Good to know, as it is kept: whole, in order |
+| `know.lines` | array of object | yes | at most 20 |   |
+| `know.lines[].text` | string | yes | min length 1, max length 140 |   |
+| `know.lines[].when` | `"before"`, `"early"` |   |   | before: 'in the 12 hours before'. early: '10 minutes early' |
+| `know.lines[].amount` | integer |   | ≥ 1, ≤ 999 |   |
+| `know.lines[].unit` | `"minutes"`, `"hours"`, `"days"`, `"weeks"` |   |   |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `result` | `"saved"` | yes |   |   |
+
+### bringRemove
+
+Remove a house rule (ruleId), or a thing people need (gearId): nobody is asked for it any more. What is already booked keeps what was said. It goes to Trash.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `ruleId` | string |   | min length 1, max length 64 |   |
+| `gearId` | string |   | min length 1, max length 64 |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `result` | `"removed"` | yes |   |   |
+
 ### screenClasses
 
 Today's classes on a screen on the wall, from the booking system's timetable as last loaded from a file (the outside connection, not this pack's classes): each one's start and end, its name, its type, its location and its staff member's first name. Never who is booked, nor places left. Called by a screen showing it.
@@ -1858,6 +2161,14 @@ No fields.
 | Steps | `compose` Check a feedback form is chosen and they came; `send` Email the customer (or their guardians) the form's link |
 | Gatekeepers | `email-send` |
 
+## Gear from the shop
+
+Gear a class needs can be bought with the booking, at the shop's price. On only while [shop](/packs/shop/) is installed and on.
+
+## Gear that comes with a plan
+
+Gear is free to borrow or buy for whoever holds one of the plans chosen. On only while [memberships](/packs/memberships/) is installed and on.
+
 ## Dashboards
 
 | Dashboard | Label | Widgets |
@@ -1891,5 +2202,7 @@ The operations its code may call through `ctx.ops`, as its manifest asks for the
 - [`staffing.hours.list`](/reference/operations/staffing/#staffinghourslist)
 - [`outside.classes`](/reference/operations/outside/#outsideclasses)
 - [`openingHours.day.get`](/reference/operations/openinghours/#openinghoursdayget)
+- [`bring.options`](/reference/operations/bring/#bringoptions)
+- [`wording.numbers`](/reference/operations/wording/#wordingnumbers)
 
 Host modules it asks for: `ops`, `routine-mail`, `email-send`, `storage`.
