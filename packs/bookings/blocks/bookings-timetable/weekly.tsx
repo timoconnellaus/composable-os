@@ -120,7 +120,7 @@ export function WeeklyBookings({
               buttonPress={{
                 onClick,
                 disabled: steps.busy,
-                className: "max-md:h-11",
+                className: "max-md:h-11 max-md:w-full",
                 "aria-label": `${label}, ${name}`,
               }}
             />
@@ -132,13 +132,13 @@ export function WeeklyBookings({
               state="default"
               divider={i > 0}
               title={[dayAndClock(repeat), name].join(" · ")}
-              fact1={nextLine(repeat)}
+              line={nextLine(repeat)}
               hasAction
               hasAttention={false}
-              hasFact1
+              hasFact1={false}
               hasFact2={false}
               hasFact3={false}
-              hasLine={false}
+              hasLine
               hasName={false}
               action={
                 <>

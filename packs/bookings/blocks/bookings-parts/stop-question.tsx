@@ -34,7 +34,7 @@ export function StopQuestion({
           <DialogTitle>{t("gym.repeat.stopAsk", { day })}</DialogTitle>
           <DialogDescription>{t("gym.repeat.stopLine")}</DialogDescription>
         </DialogHeader>
-        <DialogFooter className="sm:flex-col">
+        <DialogFooter className="flex-col items-stretch sm:flex-col">
           {held !== 0 ? (
             <>
               <Button className="max-md:h-11" disabled={busy} onClick={() => onStop(true)}>

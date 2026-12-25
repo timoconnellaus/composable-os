@@ -647,7 +647,8 @@ One person's place in one class.
 | `dropInOrder` | `text` | Drop-in order |   | read-only | The order that pays for this drop-in, set by the host. |
 | `bookedBy` | `user` | Booked by |   | read-only | The staff account that booked it. Empty when the customer booked. |
 | `madeBy` | `relation` | Booked by (customer) |   | to `person`; read-only | The customer who made it, set by the host: the person themselves, or the parent or guardian who booked for them. Empty when staff booked. Nobody edits it. |
-| `movedFrom` | `relation` | Moved from |   | to `bookings.booking`; read-only | The booking this one replaced when staff moved it to this class. |
+| `movedFrom` | `relation` | Moved from |   | to `bookings.booking`; read-only | The booking this one replaced when it was moved to this class. |
+| `repeat` | `relation` | Booked every week by |   | to `bookings.repeat`; read-only | The weekly booking that made this one. Empty when it was booked by hand. |
 | `note` | `longText` | Staff note |   |   |   |
 | `anywayRules` | `multiSelect` | Let past |   | one of `ages`, `birth_date_needed`, `person_on_hold`, `person_limited`, `not_open`, `closed`, `overlap`, `in_row`, `most_in_day`, `most_at_once`; read-only | What staff let them past when they were booked. |
 | `anywayReason` | `text` | Why they were let past |   | read-only | The reason given, if any. |
@@ -665,6 +666,7 @@ One person's place in one class.
 - `classType` → `bookings.classtype`
 - `madeBy` → `person`
 - `movedFrom` → `bookings.booking`
+- `repeat` → `bookings.repeat`
 
 ### Behaviour declarations
 
@@ -733,6 +735,9 @@ One person's place in one class.
       "cancel": [
         "cancelled",
         "late_cancelled"
+      ],
+      "change": [
+        "moved"
       ]
     },
     "moves": [
@@ -901,13 +906,24 @@ One person's place in one class.
         "from": "booked",
         "to": "moved",
         "by": [
-          "staff"
+          "staff",
+          "customer"
         ],
         "final": true,
         "window": {
           "until": "class.startsAt"
         },
-        "bindsStaff": true
+        "bindsStaff": true,
+        "customerWindow": {
+          "until": {
+            "at": "class.startsAt",
+            "minutesBefore": {
+              "field": "class.classType.lateMinutes",
+              "setting": "lateMinutes"
+            }
+          }
+        },
+        "customerIf": "changeAllowed"
       }
     ],
     "after": [
@@ -1106,7 +1122,8 @@ One person's place in one class.
       "passedOverReason",
       "paidOtherwise",
       "dropInPrice",
-      "dropInOrder"
+      "dropInOrder",
+      "repeat"
     ],
     "write": [
       "class",
@@ -1142,6 +1159,183 @@ One person's place in one class.
       "late_cancelled": "cancelled",
       "excused": "cancelled",
       "cancelled_by_us": "called_off"
+    }
+  }
+}
+```
+
+</details>
+
+## Weekly booking (`bookings.repeat`)
+
+A customer's class every week at one day and time, which books itself as booking opens for them.
+
+|  |  |
+| --- | --- |
+| Plural | Weekly bookings |
+| Title field | `title` |
+| Listed in | the menu, in its suggested place |
+| Suggested place | `bookings`, position 33 |
+| Behaviours | [`states`](/reference/behaviours/#states), [`repeats`](/reference/behaviours/#repeats), [`unique`](/reference/behaviours/#unique), [`customer`](/reference/behaviours/#customer) |
+| Indexes | `person, state`; `state`; `classType, state` |
+
+### Fields
+
+| Field | Type | Label | Required | Details | Description |
+| --- | --- | --- | --- | --- | --- |
+| `title` | `text` | Title |   |   |   |
+| `person` | `relation` | Person | yes | to `person` |   |
+| `classType` | `relation` | Class type | yes | to `bookings.classtype` |   |
+| `weekday` | `number` | Weekday | yes | min 1; max 7 |   |
+| `minute` | `number` | Starts at | yes | min 0; max 1439 | By the class's own clock, in minutes after midnight. |
+| `from` | `date` | From |   |   | Empty: from when it was set. |
+| `until` | `date` | Until |   |   | Empty: until it is stopped. |
+| `waits` | `boolean` | Joins the waitlist when full |   | default `true` |   |
+| `skips` | `longText` | Weeks skipped |   |   | The dates left out (2027-02-09), separated by spaces. |
+| `state` | `select` | State |   | one of `active`, `asking`, `ended` |   |
+| `setAt` | `datetime` | Set |   | read-only | When it was set: the host books them in this order. |
+| `setBy` | `user` | Set by |   | read-only | The staff account that set it. Empty when the customer did. |
+| `madeBy` | `relation` | Set by (customer) |   | to `person`; read-only | The customer who set it: the person, or their parent or guardian. |
+| `series` | `relation` | Weekly class |   | to `bookings.series`; read-only | The weekly class it was set on, by which the host sees that it moved. |
+| `newWeekday` | `number` | Moved to weekday |   | read-only |   |
+| `newMinute` | `number` | Moved to time |   | read-only |   |
+| `through` | `datetime` | Booked up to |   | read-only |   |
+| `nextAt` | `datetime` | Looked at next |   | read-only |   |
+| `lastClass` | `relation` | Last class |   | to `bookings.class`; read-only |   |
+| `lastReason` | `text` | Why the last was not booked |   | read-only |   |
+| `lastAt` | `datetime` | Last looked at |   | read-only |   |
+
+### Relations
+
+- `person` → `person`
+- `classType` → `bookings.classtype`
+- `madeBy` → `person`
+- `series` → `bookings.series`
+- `lastClass` → `bookings.class`
+
+### Behaviour declarations
+
+<details>
+<summary>The declarations as the manifest gives them</summary>
+
+```json
+{
+  "states": {
+    "field": "state",
+    "initial": "active",
+    "moves": [
+      {
+        "from": "active",
+        "to": "asking",
+        "by": [
+          "host"
+        ]
+      },
+      {
+        "from": [
+          "active",
+          "asking"
+        ],
+        "to": "ended",
+        "by": [
+          "staff",
+          "customer"
+        ],
+        "final": true
+      }
+    ]
+  },
+  "repeats": {
+    "makes": "booking",
+    "link": "repeat",
+    "person": "person",
+    "madeBy": "madeBy",
+    "of": "classType",
+    "weekday": "weekday",
+    "minute": "minute",
+    "on": {
+      "starts": "startsAt",
+      "zone": "timezone",
+      "of": "classType",
+      "series": "series"
+    },
+    "from": "from",
+    "until": "until",
+    "skips": "skips",
+    "waits": "waits",
+    "setAt": "setAt",
+    "series": "series",
+    "suggests": {
+      "weekday": "newWeekday",
+      "minute": "newMinute"
+    },
+    "state": "active",
+    "asks": "asking",
+    "through": "through",
+    "nextAt": "nextAt",
+    "last": {
+      "on": "lastClass",
+      "reason": "lastReason",
+      "at": "lastAt"
+    },
+    "kept": "repeatPlaces",
+    "allowed": {
+      "setting": "repeatAllowed",
+      "held": "repeats"
+    }
+  },
+  "unique": [
+    {
+      "fields": [
+        "person",
+        "classType",
+        "weekday",
+        "minute"
+      ],
+      "states": [
+        "active",
+        "asking"
+      ]
+    }
+  ],
+  "customer": {
+    "field": "person",
+    "read": [
+      "person",
+      "classType",
+      "weekday",
+      "minute",
+      "from",
+      "until",
+      "waits",
+      "skips",
+      "state",
+      "setAt",
+      "newWeekday",
+      "newMinute",
+      "lastClass",
+      "lastReason",
+      "lastAt"
+    ],
+    "write": [
+      "classType",
+      "weekday",
+      "minute",
+      "from",
+      "until",
+      "waits",
+      "skips",
+      "state"
+    ],
+    "createOnly": [
+      "classType",
+      "weekday",
+      "minute",
+      "from"
+    ],
+    "guardians": {
+      "write": true,
+      "madeBy": "madeBy"
     }
   }
 }

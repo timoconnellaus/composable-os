@@ -80,13 +80,13 @@ function Weekly({
               state="default"
               divider={i > 0}
               title={title}
-              fact1={facts.join(" · ")}
+              line={facts.join(" · ")}
               hasAction
               hasAttention={false}
-              hasFact1={facts.length > 0}
+              hasFact1={false}
               hasFact2={false}
               hasFact3={false}
-              hasLine={false}
+              hasLine={facts.length > 0}
               hasName={false}
               action={
                 <RowAction

@@ -50,5 +50,7 @@ The decisions this pack rests on, as recorded in the repository's ADRs.
 | [ADR 2121](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2121-a-customer-picks-the-time-and-moves-their-own.md) | A customer picks a free time, and moves their own booking until it would be late |
 | [ADR 2122](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2122-what-pays-is-told-before-booking.md) | What pays, and what cancelling costs, are told before the press |
 | [ADR 2123](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2123-one-to-ones-in-bookings.md) | One to ones are Bookings' appointments, set up on one screen |
+| [ADR 2260](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2260-a-class-every-week-is-a-record-the-host-books-from.md) | A class every week is a record, and the host books from it as booking opens |
+| [ADR 2262](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2262-a-customer-changes-a-booking-to-another-time.md) | A customer changes a booking to another time, for what they paid |
 
 The specification is stage 31's, [31-bookings.md](https://github.com/timoconnellaus/composable-os/blob/main/docs/stages/31-bookings.md).
