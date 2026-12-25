@@ -87399,6 +87399,802 @@
       ]
     },
     {
+      "name": "photo.checkUpload",
+      "description": "Whether a photo or private file of this size may be added now: whose it is, whether you may share pictures, 30 a day and 500 MB for each member, and the business's storage. The upload route asks it before reading the file. Read-only.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "use": {
+            "type": "string",
+            "enum": [
+              "shared",
+              "private",
+              "profile"
+            ],
+            "description": "`shared`: for a record others read (a post, a chat). `private`: for the person it belongs to and the staff named, never shared. `profile`: the person's own picture, a square"
+          },
+          "person": {
+            "description": "Whose it is, when it is not yours: a child linked to you",
+            "type": "string",
+            "maxLength": 64,
+            "format": "starts_with",
+            "pattern": "^per_.*"
+          },
+          "bytes": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "The size the upload says it is"
+          }
+        },
+        "required": [
+          "use",
+          "bytes"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "const": true
+          }
+        },
+        "required": [
+          "ok"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
+      "name": "photo.open",
+      "description": "The addresses of photos and private files you may see now (at most 50): for you alone, and only for a few minutes. One you may not see, one taken down and one that does not exist are left out, all the same. Read-only.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "ids": {
+            "minItems": 1,
+            "maxItems": 50,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 64,
+              "format": "starts_with",
+              "pattern": "^mfl_.*",
+              "description": "The photo or file (mfl_…)"
+            }
+          }
+        },
+        "required": [
+          "ids"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "type": {
+                  "type": "string",
+                  "enum": [
+                    "image/jpeg",
+                    "application/pdf"
+                  ]
+                },
+                "width": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "height": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "url": {
+                  "type": "string",
+                  "description": "Its address on the host, for you alone and only until `until`"
+                },
+                "smallUrl": {
+                  "description": "The small size's, at most 400 wide; null for a PDF",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "until": {
+                  "type": "string",
+                  "description": "When the addresses stop working: ask again for new ones"
+                }
+              },
+              "required": [
+                "id",
+                "type",
+                "width",
+                "height",
+                "url",
+                "smallUrl",
+                "until"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
+      "name": "photo.profile.get",
+      "description": "The profile pictures of these people (at most 50), as addresses for you alone: your own and a linked child's, or, for staff, anyone's they may read. Someone with none, or whose picture you may not see, is left out. Without people, your own. Read-only.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "people": {
+            "minItems": 1,
+            "maxItems": 50,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 64,
+              "format": "starts_with",
+              "pattern": "^per_.*"
+            }
+          }
+        }
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "type": {
+                  "type": "string",
+                  "enum": [
+                    "image/jpeg",
+                    "application/pdf"
+                  ]
+                },
+                "width": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "height": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "url": {
+                  "type": "string",
+                  "description": "Its address on the host, for you alone and only until `until`"
+                },
+                "smallUrl": {
+                  "description": "The small size's, at most 400 wide; null for a PDF",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "until": {
+                  "type": "string",
+                  "description": "When the addresses stop working: ask again for new ones"
+                },
+                "person": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "type",
+                "width",
+                "height",
+                "url",
+                "smallUrl",
+                "until",
+                "person"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
+      "name": "photo.profile.remove",
+      "description": "Delete a profile picture for good, both its sizes: your own or a linked child's, or, for staff, one of a person they may read. Returns whose it was.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "person": {
+            "description": "Whose, when it is not yours",
+            "type": "string",
+            "maxLength": 64,
+            "format": "starts_with",
+            "pattern": "^per_.*"
+          }
+        }
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "person": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "person"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "photo.checkUpload",
+        "photo.open",
+        "photo.profile.get",
+        "photo.serve",
+        "photo.settings.get",
+        "photo.toCheck"
+      ]
+    },
+    {
+      "name": "photo.putBack",
+      "description": "Show a photo again that someone asked to be taken down, once you have looked at it. A later ask is listed to be checked but no longer hides it. A person only. Returns its id.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 64,
+            "format": "starts_with",
+            "pattern": "^mfl_.*",
+            "description": "The photo or file (mfl_…)"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "photo.checkUpload",
+        "photo.open",
+        "photo.profile.get",
+        "photo.serve",
+        "photo.settings.get",
+        "photo.toCheck"
+      ]
+    },
+    {
+      "name": "photo.remove",
+      "description": "Delete a shared photo for good, both its sizes: one someone asked to be taken down, or any other that should not be there. What it was on stays, without it. It does not go to the Trash. A person only. Returns its id.",
+      "risk": "destructive",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 64,
+            "format": "starts_with",
+            "pattern": "^mfl_.*",
+            "description": "The photo or file (mfl_…)"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "photo.checkUpload",
+        "photo.open",
+        "photo.profile.get",
+        "photo.serve",
+        "photo.settings.get",
+        "photo.toCheck"
+      ]
+    },
+    {
+      "name": "photo.serve",
+      "description": "Whether you may be sent one photo or private file now, from an address photo.open gave you: the address is yours and has not lapsed, and you may still see the record it is on. Anything else is not found. Every opening of a private file is recorded. The photo route (`/api/v1/photos/<id>`) streams it. Read-only.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 64,
+            "format": "starts_with",
+            "pattern": "^mfl_.*",
+            "description": "The photo or file (mfl_…)"
+          },
+          "size": {
+            "type": "string",
+            "enum": [
+              "large",
+              "small"
+            ]
+          },
+          "until": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "signature": {
+            "type": "string",
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "id",
+          "size",
+          "until",
+          "signature"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "image/jpeg",
+              "application/pdf"
+            ]
+          }
+        },
+        "required": [
+          "key",
+          "type"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
+      "name": "photo.settings.get",
+      "description": "Whether children's accounts may share photos (off until a person turns it on), and the warning shown beside the switch. Read-only.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "childrenMayShare": {
+            "type": "boolean",
+            "description": "Whether a child's own account may share photos in posts and chats"
+          },
+          "warning": {
+            "type": "string",
+            "description": "Shown beside the switch, always"
+          }
+        },
+        "required": [
+          "childrenMayShare",
+          "warning"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
+      "name": "photo.settings.set",
+      "description": "Turn on or off whether children's accounts may share photos in posts and chats. Off until a human admin turns it on: ask a lawyer first. A child's private files and profile picture, which only their parent and staff see, are not changed by it.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "childrenMayShare": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "childrenMayShare"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "childrenMayShare": {
+            "type": "boolean",
+            "description": "Whether a child's own account may share photos in posts and chats"
+          },
+          "warning": {
+            "type": "string",
+            "description": "Shown beside the switch, always"
+          }
+        },
+        "required": [
+          "childrenMayShare",
+          "warning"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "photo.checkUpload",
+        "photo.open",
+        "photo.profile.get",
+        "photo.serve",
+        "photo.settings.get",
+        "photo.toCheck"
+      ]
+    },
+    {
+      "name": "photo.takeDown",
+      "description": "Say you are in a shared photo you can see and want it taken down. It is hidden from everyone at once, addresses already given out included, and staff are asked to check it. If staff have already checked it and put it back, it is listed to be checked again and stays up until they have. Nobody is told who asked, but the staff who check it.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 64,
+            "format": "starts_with",
+            "pattern": "^mfl_.*",
+            "description": "The photo or file (mfl_…)"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "hidden": {
+            "type": "boolean",
+            "description": "Whether it is hidden now"
+          }
+        },
+        "required": [
+          "id",
+          "hidden"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "photo.checkUpload",
+        "photo.open",
+        "photo.profile.get",
+        "photo.serve",
+        "photo.settings.get",
+        "photo.toCheck"
+      ]
+    },
+    {
+      "name": "photo.toCheck",
+      "description": "The photos someone in them asked to be taken down and nobody has checked yet, the oldest first (at most 50): which record each is on, when and by whom it was asked, whether it is hidden, and addresses to look at it by. Read-only.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "type": {
+                  "type": "string",
+                  "enum": [
+                    "image/jpeg",
+                    "application/pdf"
+                  ]
+                },
+                "width": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "height": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "url": {
+                  "type": "string",
+                  "description": "Its address on the host, for you alone and only until `until`"
+                },
+                "smallUrl": {
+                  "description": "The small size's, at most 400 wide; null for a PDF",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "until": {
+                  "type": "string",
+                  "description": "When the addresses stop working: ask again for new ones"
+                },
+                "object": {
+                  "type": "string"
+                },
+                "record": {
+                  "type": "string"
+                },
+                "askedAt": {
+                  "type": "string"
+                },
+                "askedBy": {
+                  "description": "Who asked: a person (per_…) or a staff account",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "hidden": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "id",
+                "type",
+                "width",
+                "height",
+                "url",
+                "smallUrl",
+                "until",
+                "object",
+                "record",
+                "askedAt",
+                "askedBy",
+                "hidden"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
+      "name": "photo.upload",
+      "description": "Add a photo from a phone (JPEG, PNG, WebP or HEIC, at most 15 MB) or, for a private file, a PDF (at most 10 MB). A photo is made again in two sizes from its pixels, so the place, the camera and everything else in it are gone before it is kept. A shared or private one waits for the record whose file field is then set to its id, and is deleted if nothing takes it within a day; a profile picture takes the place of the last one at once. The file comes from the upload route (POST /api/v1/photos), not from this input. A person only.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "use": {
+            "type": "string",
+            "enum": [
+              "shared",
+              "private",
+              "profile"
+            ],
+            "description": "`shared`: for a record others read (a post, a chat). `private`: for the person it belongs to and the staff named, never shared. `profile`: the person's own picture, a square"
+          },
+          "person": {
+            "description": "Whose it is, when it is not yours: a child linked to you",
+            "type": "string",
+            "maxLength": 64,
+            "format": "starts_with",
+            "pattern": "^per_.*"
+          }
+        },
+        "required": [
+          "use"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "use": {
+            "type": "string",
+            "enum": [
+              "shared",
+              "private",
+              "profile"
+            ]
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "image/jpeg",
+              "application/pdf"
+            ]
+          },
+          "width": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "height": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "use",
+          "type",
+          "width",
+          "height"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "photo.checkUpload",
+        "photo.open",
+        "photo.profile.get",
+        "photo.serve",
+        "photo.settings.get",
+        "photo.toCheck"
+      ]
+    },
+    {
       "name": "places.mine",
       "description": "The signed-in person's menu in the admin: the places their role sees, in the business's order and words, each with its tabs (a pack screen, a list or a core page, with its route), how they group into the business's slices (the links across the top: each slice's places, its settings link and its packs; the landing place; the places across every slice), Settings → Your business grouped by the same places, and for an admin the pages of Settings → Platform the product shows, with the addresses of the host's own pages the product leaves out. Only what is installed and the person may open is listed. Empty for anyone but a person. Read-only.",
       "risk": "read",
