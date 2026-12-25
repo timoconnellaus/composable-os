@@ -641,3 +641,8 @@ between them, which staff work at both, and whether one plan should cover every 
   tests cover both clock changes in both zones.
 - **Migration:** the fill is one batch per object and idempotent; a real client's host is checked
   after the upgrade.
+
+## Note (2026-12-25, stage 145)
+
+Opening hours, staffed hours and special days are kept for each location (ADR 2050). Settings sets
+the main location's until a switcher between locations is built.

@@ -15,6 +15,7 @@ import { checklistsManifestSchema } from "../checklists.ts";
 import { STAGE_TYPES } from "../contract.ts";
 import { discountManifestSchema } from "../discount.ts";
 import { intakeManifestSchema } from "../intake.ts";
+import { keepsHoursManifestSchema } from "../keeps-hours.ts";
 import { agreeManifestSchema, locatedManifestSchema } from "../located.ts";
 import { occupiesManifestSchema } from "../occupies.ts";
 import { partiesManifestSchema } from "../parties.ts";
@@ -190,6 +191,7 @@ export const objectManifestSchema = z.object({
   quoted: quotedManifestSchema.optional(),
   team: teamManifestSchema.optional(),
   occupies: occupiesManifestSchema.optional(),
+  keepsHours: keepsHoursManifestSchema.optional(),
   located: locatedManifestSchema.optional(),
   agree: agreeManifestSchema.optional(),
   calendarEntry: calendarEntryManifestSchema.optional(),

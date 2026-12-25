@@ -38,6 +38,7 @@ import { extensionSettingsUpdate } from "./extension-ui.ts";
 import { inboxList } from "./inbox.ts";
 import { inboxSettingsGet, inboxSettingsUpdate } from "./inbox-settings.ts";
 import { noteKindsList, noteKindsSave } from "./note-kind.ts";
+import { openingHoursGet, openingHoursSet } from "./opening-hours.ts";
 import { orderList, orderSettingsGet, orderSettingsUpdate } from "./order.ts";
 import { organisationList } from "./organisation.ts";
 import { personList } from "./person.ts";
@@ -180,6 +181,10 @@ const CORE_PAGE_GATES: Readonly<Record<CorePageId, AnyOperation | "staff" | null
 const CORE_SETTINGS_GATES: Readonly<Record<string, { reads: AnyOperation; writes: AnyOperation }>> =
   {
     general: { reads: settingsGet as AnyOperation, writes: settingsUpdate as AnyOperation },
+    openingHours: {
+      reads: openingHoursGet as AnyOperation,
+      writes: openingHoursSet as AnyOperation,
+    },
     routineEmail: {
       reads: routineMailGet as AnyOperation,
       writes: routineMailSettingsUpdate as AnyOperation,

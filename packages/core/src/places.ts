@@ -116,6 +116,7 @@ export const CORE_SETTINGS: Readonly<
     route: "/settings/general",
     suggests: null,
   },
+  openingHours: { label: "Opening hours", route: "/settings/opening-hours", suggests: null },
   routineEmail: { label: "Routine email", route: "/settings/routine-email", suggests: null },
   agreements: { label: "Agreements", route: "/settings/agreements", suggests: "people" },
   notes: { label: "Notes", route: "/settings/notes", suggests: "people" },

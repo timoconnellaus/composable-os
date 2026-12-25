@@ -2326,6 +2326,16 @@ stale or orphaned records. A tick makes at most 100 records, 25 per series run, 
 booking window; a series in Trash is handled as ended. The wall-clock helper is shared with
 subscriptions' `paidUpMoment` and stage 32b's allowances.
 
+**`keepsHours` and opening hours** ([ADR 2050](adr/2050-opening-hours-and-special-days.md),
+[ADR 2051](adr/2051-a-thing-that-keeps-hours.md), `packages/core/src/opening/`; stage 145). A
+location has weekly opening hours, weekly staffed hours and special days in core tables, and an
+object that declares `keepsHours: { field }` (Bookings' `room`) is open the same as the location,
+only while it is staffed, or at its own hours. `openingHours.now` answers what is open and staffed
+and when each next changes, to staff, customers and the public. Public holidays ship as data
+([ADR 2052](adr/2052-public-holidays-ship-as-data.md)). A special day that stops classes is a
+closure of the `recurring` behaviour above
+([ADR 2053](adr/2053-a-closure-and-a-special-day-are-one-thing.md)).
+
 **`staffed`** ([ADR 0621](adr/0621-the-staffed-behaviour-and-the-time-claim.md),
 [ADR 0622](adr/0622-warnings-in-a-writes-answer.md), `packages/core/src/staffing/`; stage 45
 step 2). A record that declares `staffed: { who, starts, ends, zone?, kind, live, … }` is a

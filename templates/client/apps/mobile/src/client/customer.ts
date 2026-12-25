@@ -421,6 +421,14 @@ export type Operations = {
     output: { items: { object: string; id: string; values: Record<string, unknown> }[]; nextCursor: (string) | (null); currency?: (string) | (null) };
   };
   /**
+   * Whether a location is open at this moment, whether someone is on, whether each room is open, and when each next changes; the usual week; and the special days coming up. null means the business has not said. A room that is shut says why: staffed (it is open only while someone is on) or closed. Open to customers and the public. Read-only.
+   */
+  "openingHours.now": {
+    kind: "query";
+    input: { location?: string };
+    output: { location: { id: string; name: string; timezone: string }; at: string; today: { date: string; name: (string) | (null); open: ({ from: string; to: string }[]) | (null); staffed: ({ from: string; to: string }[]) | (null) }; open: { now: (boolean) | (null); changesAt: (string) | (null); always: boolean }; staffed: { now: (boolean) | (null); changesAt: (string) | (null); always: boolean }; week: { open: ({ from: string; to: string; days: unknown }[]) | (null); staffed: ({ from: string; to: string; days: unknown }[]) | (null) }; things: ({ object: string; id: string; name: string; label: string; plural: string; as: ("business") | ("staffed") | ("own"); own: ({ from: string; to: string; days: unknown }[]) | (null); now: (boolean) | (null); changesAt: (string) | (null); why: (("staffed") | ("closed")) | (null) })[]; comingUp: ({ date: string; until: string; name: (string) | (null); open: { as: ("usual") | ("hours") | ("closed"); hours: { from: string; to: string }[] }; staffed: { as: ("usual") | ("hours") | ("closed"); hours: { from: string; to: string }[] }; classes: boolean })[] };
+  };
+  /**
    * Put a promo code on a pending order whose payment page has not opened. The host works out what it takes off from the discount it names, for the order's own buyer and lines: the better for the buyer of the code and any price that applies by itself (a membership's) is the deal, and only one deal is on an order (a staff discount may be added on top). A code that does not apply is refused with one answer, rule code_not_valid, whatever the reason (unknown, ended, used up, not for this buyer or these items), and nothing changes. A code never makes an order free. A signed-in customer changes their own orders; a guest passes the order's token. Returns the order, its deal and whether the code is it.
    */
   "order.applyCode": {
@@ -692,6 +700,7 @@ export const operations = {
   "media.serve": { kind: "query", invalidates: [] },
   "my.get": { kind: "query", invalidates: [] },
   "my.list": { kind: "query", invalidates: [] },
+  "openingHours.now": { kind: "query", invalidates: [] },
   "order.applyCode": { kind: "mutation", invalidates: ["order.delivery.get","order.get","order.quote","order.view"] },
   "order.cancel": { kind: "mutation", invalidates: ["order.delivery.get","order.get","order.quote","order.view"] },
   "order.checkout": { kind: "mutation", invalidates: ["order.delivery.get","order.get","order.quote","order.view"] },
