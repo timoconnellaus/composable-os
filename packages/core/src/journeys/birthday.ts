@@ -12,6 +12,7 @@ import type { Kysely } from "kysely";
 import { z } from "zod";
 import { ForbiddenError } from "../errors.ts";
 import type { HandlerContext } from "../operation.ts";
+import { inProductWords } from "../product.ts";
 import { valueHash } from "../routine-mail/marks.ts";
 import { localParts } from "../time/local.ts";
 import { orgReader, visibleTable } from "../visibility/index.ts";
@@ -117,9 +118,12 @@ async function memberGave(
 }
 
 const memberBirthday = (what: string) =>
-  new ForbiddenError(`The member gave this birthday: only a person may ${what}`, {
-    rule: "member_birthday",
-  });
+  new ForbiddenError(
+    inProductWords(`The {term:customer} gave this birthday: only a person may ${what}`),
+    {
+      rule: "member_birthday",
+    },
+  );
 
 /**
  * Refuses an AI's change of a birthday the member gave (stage 53: the assistant may not change a

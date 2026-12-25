@@ -506,7 +506,7 @@ Before starting a desk signing session for a Person: the titles of what they hav
 
 ## agreement.desk.start
 
-Start a desk signing session: the named Person signs what they have due on the enrolled tablet chosen, and for a parent, for the live children listed. Answers an 8-character code, single use, good for 2 minutes, to type on that tablet. Refused for a Person in the Trash, a minor for themselves (start it for their parent or guardian), a signer with no email address (the copy goes there every time), a child not linked to them now, and a revoked device. Records no acceptance: the member signs. A person on the staff with agreements:desk.
+Start a desk signing session: the named Person signs what they have due on the enrolled tablet chosen, and for a parent, for the live children listed. Answers an 8-character code, single use, good for 2 minutes, to type on that tablet. Refused for a Person in the Trash, a minor for themselves (start it for their parent or guardian), a signer with no email address (the copy goes there every time), a child not linked to them now, and a revoked device. Records no acceptance: the signer signs. A person on the staff with agreements:desk.
 
 |  |  |
 | --- | --- |
@@ -932,7 +932,7 @@ Hold a kept acceptance (one kept after its person was erased) for a dispute or a
 
 ## agreement.list
 
-List the business's agreement documents (terms, waivers, health forms, a parent's consent): each with its kind, state (draft, live or retired), the version in effect now and any scheduled one, and the agreement points it is attached to. Titles and the business's own text only: nothing here names a member. Read-only.
+List the business's agreement documents (terms, waivers, health forms, a parent's consent): each with its kind, state (draft, live or retired), the version in effect now and any scheduled one, and the agreement points it is attached to. Titles and the business's own text only: nothing here names a customer. Read-only.
 
 |  |  |
 | --- | --- |

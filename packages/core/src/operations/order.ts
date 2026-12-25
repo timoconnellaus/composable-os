@@ -149,7 +149,7 @@ export const codeSchema = z
   .max(CODE_MAX_LENGTH)
   .describe(
     "A promo code the buyer typed. The host decides what it takes off, from the discount it " +
-      "names: the better for the buyer of it and any member's price applies. One answer for a " +
+      "names: the better for the buyer of it and any membership's price applies. One answer for a " +
       "code that does not apply, whatever the reason.",
   );
 
@@ -158,7 +158,7 @@ export const dealSchema = z
   .object({
     kind: z
       .enum(["code", "automatic"])
-      .describe("code: a promo code; automatic: e.g. a member's price"),
+      .describe("code: a promo code; automatic: e.g. a membership's price"),
     title: z.string().describe("The discount's name"),
     amount: z.number().describe("What it takes off the order, in the currency's minor unit"),
   })
@@ -172,7 +172,7 @@ const codeAppliedSchema = z
   .boolean()
   .nullable()
   .describe(
-    "Whether the code given is the deal: false when a better one applied instead (a member's " +
+    "Whether the code given is the deal: false when a better one applied instead (a membership's " +
       "price); null when no code was given",
   );
 const when = z.string().nullable();
@@ -463,7 +463,7 @@ export const orderStart = defineOperation({
     "collected or taken now) need a `delivery`: the host adds it as the last line, priced by " +
     "the host, and refuses goods not sold that way (rule not_sold_here), a post delivery with " +
     "no address or one outside the option's countries, and what is sold out. order.quote gives " +
-    "the same prices without starting anything. Money off is the host's: a member's price " +
+    "the same prices without starting anything. Money off is the host's: a membership's price " +
     "applies by itself, and `code` is a promo code the buyer typed; the one that takes more off " +
     "applies (rule code_not_valid, one answer whatever the reason, when the code does not). " +
     "Returns the order with its lines and amounts " +
@@ -568,7 +568,7 @@ export const orderQuote = defineOperation({
     "sale, not sold that way, an address outside the option's countries) and reports, in " +
     "`problems`, what the buyer still has to do (choose a delivery, give an address) and what " +
     "is sold out or short; `ready` is true when none is left. Money off is worked out as " +
-    "order.start would: a member's price by itself, and `code` (the better of the two), without " +
+    "order.start would: a membership's price by itself, and `code` (the better of the two), without " +
     "holding a use of it; a code that does not apply is reported as code_not_valid. Amounts are " +
     "in the currency's minor unit. Read-only.",
   input: z.object({
@@ -1753,7 +1753,7 @@ export const orderApplyCode = defineOperation({
   description:
     "Put a promo code on a pending order whose payment page has not opened. The host works out " +
     "what it takes off from the discount it names, for the order's own buyer and lines: the " +
-    "better for the buyer of the code and any price that applies by itself (a member's) is the " +
+    "better for the buyer of the code and any price that applies by itself (a membership's) is the " +
     "deal, and only one deal is on an order (a staff discount may be added on top). A code that " +
     "does not apply is refused with one answer, rule code_not_valid, whatever the reason " +
     "(unknown, ended, used up, not for this buyer or these items), and nothing changes. A code " +
@@ -1787,7 +1787,7 @@ export const orderRemoveCode = defineOperation({
   name: "order.removeCode",
   description:
     "Take the promo code off a pending order whose payment page has not opened: the order is " +
-    "priced again without it (a price that applies by itself, such as a member's, still does). " +
+    "priced again without it (a price that applies by itself, such as a membership's, still does). " +
     "Refused (rule no_code) when the order has no code. A signed-in customer changes their own " +
     "orders; a guest passes the order's token. Returns the order and its deal.",
   input: z.object({
@@ -2033,7 +2033,7 @@ export const orderStartHeld = defineOperation({
     "or with forPersonId a child staff linked to them. A guest gives their email address and is " +
     "matched to no one until the payment is verified (the answer is the same whatever it matches). The " +
     "record's own rules apply as for the caller's own booking (when booking opens and closes, " +
-    "booked by staff only, places left, one per person). A member's price applies by itself, and " +
+    "booked by staff only, places left, one per person). A membership's price applies by itself, and " +
     "`code` is a promo code the buyer typed (the better of the two). Returns the order; a guest " +
     "also gets `token`, shown once.",
   input: z.object({
@@ -2114,7 +2114,7 @@ export const orderRefundDue = defineOperation({
   name: "order.refundDue",
   description:
     "Platform use only (the minute cron): ask for a refund the host owes, recorded when a record " +
-    "bought with its order (a drop-in booking) was cancelled in time or by the gym. Asks as " +
+    "bought with its order (a drop-in booking) was cancelled in time or by the business. Asks as " +
     "order.refund does: nothing is sent; each refund waits in the Approvals inbox for a person " +
     "with the refund permission (an AI can never approve one).",
   input: z.object({ id: z.string().min(1).max(64) }),

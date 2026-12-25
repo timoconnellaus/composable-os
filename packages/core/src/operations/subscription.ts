@@ -420,7 +420,7 @@ export const subscriptionChange = defineOperation({
     "unlimited). A dearer plan is an upgrade: it takes effect now, and the payment provider " +
     "charges the rest of the current period at once, prorated; the new plan applies only once " +
     "that charge is paid, so nothing is given that was not paid for. A cheaper (or same-priced) " +
-    "plan is a downgrade: nothing is refunded or prorated, the member keeps the current plan until " +
+    "plan is a downgrade: nothing is refunded or prorated, the customer keeps the current plan until " +
     "its period ends, and the new price is charged from the next period. What the subscription " +
     "grants (a membership's classes) follows the plan when it takes effect. Only an active " +
     "subscription not set to end, with no other change waiting. A signed-in customer changes " +
@@ -481,7 +481,7 @@ export const subscriptionPause = defineOperation({
     "classes, no access); on the end date the provider resumes it and charges a new period, less " +
     "the unused time of the period it was paused in. Only an active subscription not set to end, " +
     "on a plan that allows pauses, with no other change waiting. Staff only, with " +
-    "subscriptions:manage; a member asks staff. Asked of the payment provider: the subscription " +
+    "subscriptions:manage; a customer asks staff. Asked of the payment provider: the subscription " +
     "shows it paused once the provider confirms. A person decides, not an AI assistant.",
   input: z.object({
     id: subscriptionId,
@@ -617,7 +617,7 @@ const coolOffSchema = z
     askAgain: z
       .boolean()
       .describe(
-        "The caller may ask the provider again now (the member inside the period, staff before " +
+        "The caller may ask the provider again now (the customer inside the period, staff before " +
           "the deadline), or (staff) finish a lapsed one",
       ),
     open: z.boolean().describe("Open, before its deadline: the ordinary cancel waits"),
@@ -646,8 +646,8 @@ const coolingOffStatusSchema = z.object({
     .nullable()
     .describe(
       "Why not: not_covered (the plan has no cooling off), off (the business set none), " +
-        "continuation (not started here as a new member), ended, window_passed, used (once per " +
-        "member), nothing_paid (a free trial: an ordinary cancel ends it at no charge)",
+        "continuation (not started here as a new one), ended, window_passed, used (once per " +
+        "person), nothing_paid (a free trial: an ordinary cancel ends it at no charge)",
     ),
   days: z.number().describe("The cooling-off days that apply; 0 when none"),
   until: z
@@ -667,8 +667,8 @@ export const subscriptionCoolingOff = defineOperation({
   description:
     "Whether each subscription may be ended in its cooling-off period for a full refund: the " +
     "business's setting (whole days, 0 off), counted from when the payment provider confirmed " +
-    "it to the end of the last day in the business's time zone, for a new member's membership " +
-    "only (not a pass, not one moved over with a continuation offer), once per member. Also " +
+    "it to the end of the last day in the business's time zone, for a membership started as new " +
+    "only (not a pass, not one moved over with a continuation offer), once per person. Also " +
     "says how far a cooling off asked for has got and where its refunds are. The host decides; " +
     "an app shows the button only when `offered`. A signed-in customer asks about the " +
     "subscriptions they pay for only; another's is not found. Read-only.",
@@ -742,7 +742,7 @@ export const subscriptionCoolOff = defineOperation({
     "Then each order paid up to the end of the period, and between the ask and the end, is owed " +
     "back in full, whatever was used; each waits for a person with orders:refund to approve it. " +
     "The bookings ahead the membership paid for are cancelled as the business's. Refused for a " +
-    "plan with no cooling off, a membership moved over with a continuation offer, a member who " +
+    "plan with no cooling off, a membership moved over with a continuation offer, a customer who " +
     "has cooled off before, while nothing has been paid (a free trial: cancel instead), and " +
     "after the period unless one was asked in it. An ask inside the period opens it for 7 days; " +
     "any end in that time is the cooling off's, and at its deadline it lapses (the ordinary " +

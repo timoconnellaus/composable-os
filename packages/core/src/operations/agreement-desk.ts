@@ -323,7 +323,7 @@ export const agreementDeskStart = defineOperation({
     "single use, good for 2 minutes, to type on that tablet. Refused for a Person in the Trash, a " +
     "minor for themselves (start it for their parent or guardian), a signer with no email " +
     "address (the copy goes there every time), a child not linked to them now, and a revoked " +
-    "device. Records no acceptance: the member signs. A person on the staff with agreements:desk.",
+    "device. Records no acceptance: the signer signs. A person on the staff with agreements:desk.",
   input: z
     .object({
       personId: id("Who signs (per_…)"),

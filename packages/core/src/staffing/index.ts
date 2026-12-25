@@ -1099,7 +1099,7 @@ async function holderOffersCancelled(
   t: StaffedTables,
   holderId: string,
 ): Promise<void> {
-  const why = "The shift's coach profile was given to another account, so the offer was cancelled.";
+  const why = "The shift's staff profile was given to another account, so the offer was cancelled.";
   const shifts = `SELECT r.id FROM ${t.table} r WHERE r.${t.who} = ${literal(holderId)}`;
   ctx.write(
     CompiledQuery.raw(

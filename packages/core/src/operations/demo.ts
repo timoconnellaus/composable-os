@@ -574,7 +574,7 @@ async function offered(ctx: HandlerContext): Promise<string[]> {
 export const demoStatus = defineOperation({
   name: "demo.status",
   description:
-    "The demo dataset this client can load (its product's demo, such as the demo gym; none for " +
+    "The demo dataset this client can load (its product's demo business; none for " +
     "a product without one) and how far it has got: none, loading (steps done of the total) or " +
     "loaded, with how many records it made, and any other product's demo still loaded here " +
     "(to clear). Also whether " +
@@ -618,7 +618,7 @@ export const demoStatus = defineOperation({
 export const demoStep = defineOperation({
   name: "demo.step",
   description:
-    "Load this client's product's demo dataset (the demo gym for a gym) a part at a time, on " +
+    "Load this client's product's demo dataset (its demo business) a part at a time, on " +
     "top of the product's setup: runs its next steps through the host's own operations, as " +
     "you, for up to about 15 seconds, and says how far it has got; " +
     "call again until it says loaded. Every record it makes is kept so Clear removes exactly " +

@@ -89,7 +89,7 @@ export const CATALOGUE: readonly CatalogueEntry[] = [
     vendor: "text",
     title: "Text messages",
     description:
-      "Send members' routine texts and checking codes from the business's own number, through " +
+      "Send routine texts and checking codes from the business's own number, through " +
       "its own text provider account. Keys stay in the gatekeeper; nothing but the host's " +
       "routine messages can send a text.",
     connect: "auto",

@@ -107,7 +107,7 @@ export const personLinkAdd = defineOperation({
   name: "person.link.add",
   description:
     "Link a guardian (a parent) to a dependant (a child) they may act for: while the link is " +
-    "live the guardian, signed in on the gym's site or app, books, cancels and joins waitlists " +
+    "live the guardian, signed in on the business's site or app, books, cancels and joins waitlists " +
     "for the dependant, and reads the dependant's bookings and what their memberships and passes " +
     "have left, and nothing else of theirs. The dependant may have no email and no account. A " +
     "dependant may have several guardians, a guardian several dependants. Refused when the two " +
@@ -344,9 +344,9 @@ const familyMember = z.object({ personId: z.string(), name: z.string() });
 export const meFamily = defineOperation({
   name: "me.family",
   description:
-    "Your family, as a signed-in customer: yourself, the dependants (children) the gym has " +
+    "Your family, as a signed-in customer: yourself, the dependants (children) the business has " +
     "linked to you, whom you may book for, and the guardians linked to you, each with their " +
-    "name and id. Only live links; the gym's staff make and end them. Read-only.",
+    "name and id. Only live links; the business's staff make and end them. Read-only.",
   input: z.object({}),
   output: z.object({
     self: familyMember,

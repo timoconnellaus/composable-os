@@ -165,7 +165,7 @@ export const allowanceGet = defineOperation({
 export const allowanceList = defineOperation({
   name: "allowance.list",
   description:
-    "allowance.get for up to 50 holders of one object at once (a member's passes): each one's " +
+    "allowance.get for up to 50 holders of one object at once (a customer's passes): each one's " +
     "numbers in the period containing `at` (default now), and whether it can pay then. Staff any; " +
     "a signed-in customer their own only: an id they cannot see is left out. Read-only.",
   input: z.object({

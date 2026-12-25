@@ -59,6 +59,7 @@ import { rejectOnFacets } from "../operations/approval.ts";
 import { updateRecordAsHost } from "../operations/record.ts";
 import { callSubscriptionGatekeeper, paymentsTarget, sendHostEmail } from "../orders/gateway.ts";
 import { formatMoney } from "../orders/orders.ts";
+import { inProductWords } from "../product.ts";
 import { viewColumnOf } from "../records/columns.ts";
 import { chunk } from "../records/common.ts";
 import { extensionSettingValues } from "../records/windows.ts";
@@ -512,13 +513,17 @@ function notOfferedWords(why: NotOffered, until: string | null): string {
     case "off":
       return "This business has no cooling-off period.";
     case "continuation":
-      return "Cooling off is for new members: this membership was not started as a new one here.";
+      return inProductWords(
+        "Cooling off is for new {term:customers}: this membership was not started as a new one here.",
+      );
     case "ended":
       return "This membership has ended.";
     case "window_passed":
       return `The cooling-off period ended${until ? ` at the end of ${until}` : ""}.`;
     case "used":
-      return "Cooling off has been used for this member before: it is once per member.";
+      return inProductWords(
+        "Cooling off has been used for this {term:customer} before: it is once per {term:customer}.",
+      );
     case "nothing_paid":
       return "Nothing has been paid on this membership yet: cancel it, and it ends with its free time at no charge.";
   }
@@ -815,7 +820,7 @@ async function tellAdmins(
   const what: Record<StuckKind, [string, string]> = {
     refused: [
       "A cooling off was refused by the payment provider",
-      "and the payment provider refused to end it. The member may ask again inside the period; staff may ask again (Cooling off) until it lapses.",
+      "and the payment provider refused to end it. The {term:customer} may ask again inside the period; staff may ask again (Cooling off) until it lapses.",
     ],
     unknown: [
       "A cooling off was not confirmed by the payment provider",
@@ -827,11 +832,11 @@ async function tellAdmins(
     ],
     lapsed: [
       "A cooling off lapsed",
-      "and the membership did not end before its deadline (or the waiting cancel was turned down, or it ended before the ask, or the payment provider shows it ended but its event did not arrive within a day of the deadline). Nothing is owed as cooled off. To refund what was paid in the period, finish it on the subscription's page (Cooling off): it then counts as the member's one. Do not refund it by hand from the orders. The membership can now be cancelled as usual.",
+      "and the membership did not end before its deadline (or the waiting cancel was turned down, or it ended before the ask, or the payment provider shows it ended but its event did not arrive within a day of the deadline). Nothing is owed as cooled off. To refund what was paid in the period, finish it on the subscription's page (Cooling off): it then counts as the {term:customer}'s one. Do not refund it by hand from the orders. The membership can now be cancelled as usual.",
     ],
     used: [
-      "A cooling off did not count: the member had used theirs",
-      "but the member has since cooled off another membership (once per member), so this one does not count. Nothing is owed as cooled off, any cancel of it waiting for approval was turned down, and the membership can be cancelled as usual.",
+      "A cooling off did not count: the {term:customer} had used theirs",
+      "but the {term:customer} has since cooled off another membership (once per {term:customer}), so this one does not count. Nothing is owed as cooled off, any cancel of it waiting for approval was turned down, and the membership can be cancelled as usual.",
     ],
     finish: [
       "Finishing a cooling off could not be done",
@@ -839,14 +844,14 @@ async function tellAdmins(
     ],
     release: [
       "Bookings ahead of a cooled-off membership were not all cancelled",
-      "and the host could not cancel all of the bookings ahead it paid for. Cancel the rest from the member's bookings.",
+      "and the host could not cancel all of the bookings ahead it paid for. Cancel the rest from the {term:customer}'s bookings.",
     ],
     mail: [
       "A cooling off's summary email could not be sent",
-      "and the member's email saying their membership ended and its bookings ahead were cancelled could not be sent. Tell the member.",
+      "and the {term:customer}'s email saying their membership ended and its bookings ahead were cancelled could not be sent. Tell the {term:customer}.",
     ],
   };
-  const [title, tail] = what[kind];
+  const [title, tail] = inProductWords(what[kind]);
   const plan = await notifyStatements(
     db,
     {
@@ -1133,10 +1138,13 @@ export async function followCoolOff(ctx: HandlerContext, row: SubscriptionRow): 
       );
       await tell(
         "used",
-        "A cooling off did not count: the member had used theirs",
+        inProductWords("A cooling off did not count: the {term:customer} had used theirs"),
         `Subscription ${row.id} (${row.plan_title}) has ended, but its lapsed cooling off ` +
-          "cannot be finished: the member has already cooled off another membership (once " +
-          "per member). Nothing is owed as cooled off; the end is recorded as any end.",
+          inProductWords(
+            "cannot be finished: the {term:customer} has already cooled off another membership " +
+              "(once per {term:customer}). Nothing is owed as cooled off; the end is recorded as " +
+              "any end.",
+          ),
       );
       return;
     }
@@ -1183,7 +1191,7 @@ export async function followCoolOff(ctx: HandlerContext, row: SubscriptionRow): 
       `Subscription ${row.id} (${row.plan_title}) ended outside its cooling off (before the ask or ` +
         "after its deadline). Nothing is owed as cooled off. To refund what was paid in the " +
         "period, finish it on the subscription's page (Cooling off): it then counts as the " +
-        "member's one. Do not refund it by hand from the orders.",
+        inProductWords("{term:customer}'s one. Do not refund it by hand from the orders."),
     );
     return;
   }
@@ -1191,10 +1199,12 @@ export async function followCoolOff(ctx: HandlerContext, row: SubscriptionRow): 
     lapse("used");
     await tell(
       "used",
-      "A cooling off did not count: the member had used theirs",
+      inProductWords("A cooling off did not count: the {term:customer} had used theirs"),
       `Subscription ${row.id} (${row.plan_title}) ended while a cooling off was open on it, and the ` +
-        "member has already cooled off another membership (once per member). Nothing is owed as " +
-        "cooled off; the end is recorded as any end.",
+        inProductWords(
+          "{term:customer} has already cooled off another membership (once per {term:customer}). " +
+            "Nothing is owed as cooled off; the end is recorded as any end.",
+        ),
     );
     return;
   }
@@ -1676,7 +1686,9 @@ async function lapseOpen(
         status: "rejected",
         status_reason:
           because === "used"
-            ? "Rejected: the member has used their cooling off on another membership"
+            ? inProductWords(
+                "Rejected: the {term:customer} has used their cooling off on another membership",
+              )
             : "Rejected: its cooling off lapsed",
         decided_at: ctx.now,
         decided_by: ctx.user.id,

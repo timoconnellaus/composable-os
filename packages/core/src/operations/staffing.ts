@@ -1221,7 +1221,9 @@ const rosterShiftSchema = z.object({
   uncovered: z.boolean().describe("Nobody is on it"),
   noAccount: z
     .boolean()
-    .describe("Its person has no staff account (a visiting coach): covered, on nobody's roster"),
+    .describe(
+      "Its person has no staff account (someone from outside): covered, on nobody's roster",
+    ),
   account: z.string().nullable(),
   name: z.string().nullable(),
   mine: z.boolean().describe("Its person is the reader"),
@@ -1255,7 +1257,7 @@ export const staffingWeek = defineOperation({
     "your own shifts, `account` one person's. Someone who rosters also gets each shift's " +
     "warnings. A shift whose title may name a client (an appointment) shows its kind as its " +
     "title, except to its own person and those who roster. Never a class's bookings, places or " +
-    "list, nor any member. Read-only.",
+    "list, nor any customer. Read-only.",
   input: z.object({
     from: localDate,
     to: localDate,

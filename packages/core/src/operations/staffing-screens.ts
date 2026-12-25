@@ -432,7 +432,7 @@ const patternSchema = z.object({
   zone: z.string(),
   account: z.string().nullable(),
   name: z.string().nullable(),
-  noAccount: z.boolean().describe("Its person has no staff account (a visiting coach)"),
+  noAccount: z.boolean().describe("Its person has no staff account (someone from outside)"),
 });
 
 export const staffingPatterns = defineOperation({
@@ -579,7 +579,7 @@ export const staffingSetPattern = defineOperation({
   name: "staffing.setPattern",
   description:
     "Tool-only (a shipped pack's tool): change a weekly pattern's regular person (a class " +
-    "series' coach, a duty series' person), or nobody (null), from a local date (today when left " +
+    "series' staff member, a duty series' person), or nobody (null), from a local date (today when left " +
     "out). Someone who rosters; an AI's request waits for a person. The shifts from that date " +
     "follow, except those that keep their own person; refused whole when it would put the person " +
     "on two shifts at once on any date (double_booked, naming the dates). Returns the series.",

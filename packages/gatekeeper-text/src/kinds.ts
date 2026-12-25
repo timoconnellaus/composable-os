@@ -12,7 +12,7 @@ export const SENDER_URL = "text://sender";
 /** `text.routine`: applied by the host's decision (ADR 0590), never by an admin's switch. */
 export const ROUTINE_KIND: ActionKind = {
   tag: "text.routine",
-  label: "Send members' routine texts",
+  label: "Send routine texts",
 };
 /** `text.send`: a held routine text, which a person reviews. */
 export const SEND_KIND: ActionKind = { tag: "text.send", label: "Send a text" };

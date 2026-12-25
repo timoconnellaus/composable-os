@@ -244,7 +244,7 @@ No fields.
 
 ## user.packRoles
 
-List the fixed staff roles the installed packs declare that an admin can give to a staff account (for example Ticketing's door role: check tickets in and read events, ticket types and tickets, nothing else), with what each holds. A role several packs declare (the coach: Bookings' class list and Programs' clients) is listed once, with every pack giving it. Read-only.
+List the fixed staff roles the installed packs declare that an admin can give to a staff account (for example Ticketing's door role: check tickets in and read events, ticket types and tickets, nothing else), with what each holds. A role several packs declare (such as Bookings' class list and Programs' clients) is listed once, with every pack giving it. Read-only.
 
 |  |  |
 | --- | --- |
@@ -382,7 +382,7 @@ Give a staff account one fixed role a pack declares (user.packRoles lists them),
 
 ## user.setPermissions
 
-Set the permissions a staff account is granted one by one, on top of its role (user.grantablePermissions lists them; an empty list takes them all away). A member granted records:publish publishes programs; one granted orders:refund approves refunds. A grant never lets an AI assistant or MCP client do what only a person may. An account with a pack's fixed role may be granted the packs' permissions (a coach given the Bookings desk) and agreements:desk only, which add up with the role. Admins only, and only a human can call it. Returns the user.
+Set the permissions a staff account is granted one by one, on top of its role (user.grantablePermissions lists them; an empty list takes them all away). A member granted records:publish publishes programs; one granted orders:refund approves refunds. A grant never lets an AI assistant or MCP client do what only a person may. An account with a pack's fixed role may be granted the packs' permissions (someone on Bookings' role given its desk) and agreements:desk only, which add up with the role. Admins only, and only a human can call it. Returns the user.
 
 |  |  |
 | --- | --- |

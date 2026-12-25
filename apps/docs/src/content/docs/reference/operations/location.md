@@ -8,7 +8,7 @@ editUrl: false
 
 ## location.close
 
-Close a location: it takes no new classes, appointments or shifts. Classes already made there are not cancelled (cancel them with the closure or cancel tools, which tell members). The last open location cannot be closed. A person only, never an AI. Returns the location.
+Close a location: it takes no new classes, appointments or shifts. Classes already made there are not cancelled (cancel them with the closure or cancel tools, which tell customers). The last open location cannot be closed. A person only, never an AI. Returns the location.
 
 |  |  |
 | --- | --- |

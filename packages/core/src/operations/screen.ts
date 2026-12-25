@@ -485,7 +485,12 @@ export const screenPair = defineOperation({
   input: z
     .object({
       code: z.string().min(1).max(20).describe("The code the TV shows"),
-      name: z.string().trim().min(1).max(80).describe('What the screen is called ("Gym floor TV")'),
+      name: z
+        .string()
+        .trim()
+        .min(1)
+        .max(80)
+        .describe('What the screen is called ("Front desk TV")'),
     })
     .strict(),
   output: z.object({

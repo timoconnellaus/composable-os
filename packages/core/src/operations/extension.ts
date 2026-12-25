@@ -407,8 +407,8 @@ export const extensionInstall = defineOperation({
     "extension's bundled source) to the extension workspace, checks it, reconciles its schema " +
     "(x_* tables and rec_* views) and makes the commit the live version, all or nothing. " +
     "Fails with the check's issues if it does not pass. Installing the current version again " +
-    "changes nothing. A shipped pack that adds its part to a role accounts already hold (the " +
-    "coach: ADR 0990) is refused (conflict, details.rule role_join, details.joins) until it is " +
+    "changes nothing. A shipped pack that adds its part to a role accounts already hold (staff " +
+    "who take classes: ADR 0990) is refused (conflict, details.rule role_join, details.joins) until it is " +
     "called again with those roles' keys in `joins`: their holders get the pack's part at once.",
   input: z.union([
     z.object({

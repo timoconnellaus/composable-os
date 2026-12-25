@@ -1107,10 +1107,10 @@ const REFUSALS: Refusal[] = [
   {
     rules: ["core_cool_off_used"],
     refuse: () =>
-      new ConflictError(
-        "Cooling off has been used for this member before: it is once per member.",
-        { rule: "cooling_off", reason: "used" },
-      ),
+      new ConflictError("Cooling off has been used before: it is once per person.", {
+        rule: "cooling_off",
+        reason: "used",
+      }),
   },
   {
     rules: ["core_cool_off_exists"],

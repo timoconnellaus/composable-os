@@ -787,7 +787,7 @@ export const connectionUnbindResource = defineOperation({
 export const connectionConfigure = defineOperation({
   name: "connection.configure",
   description:
-    "Resource picker plumbing: call a method of the gatekeeper's resource configurator " +
+    "For the resource picker: call a method of the gatekeeper's resource configurator " +
     "capability for a resource type, one that may save something (a connection's keys, an " +
     "endpoint's signing secret). Never waits for approval: where it would, it is refused. " +
     "People only, from Settings → Integrations.",
@@ -832,7 +832,7 @@ export const connectionConfigure = defineOperation({
 export const connectionConfigureRead = defineOperation({
   name: "connection.configureRead",
   description:
-    "Resource picker plumbing: call a method of the gatekeeper's resource configurator " +
+    "For the resource picker: call a method of the gatekeeper's resource configurator " +
     "capability that only reads (listing calendars, drives, labels, channels …) for a resource " +
     "type. A method that saves something is refused: that is connection.configure. People only, " +
     "from Settings → Integrations.",

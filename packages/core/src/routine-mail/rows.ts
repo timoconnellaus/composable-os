@@ -28,6 +28,7 @@ import { mailboxKey } from "../customers/limits.ts";
 import { getObject } from "../fields/index.ts";
 import { newId } from "../ids.ts";
 import { staffPrincipal } from "../principals.ts";
+import { inProductWords } from "../product.ts";
 import { viewColumnOf } from "../records/columns.ts";
 import { isTimezone } from "../settings.ts";
 import { hasLiveGuardian } from "../visibility/guardians.ts";
@@ -204,7 +205,9 @@ export async function prepareRows(db: Db, p: Prepare): Promise<PreparedRoutineMa
   };
   const selfValues = { ...fill.values, ...(await packValues(false)) };
   const member: Record<string, string | null> = { [ROUTINE_MEMBER_SLOT]: memberName };
-  const memberProblem = memberName ? unroutineText(memberName, 80) : "the member has no name";
+  const memberProblem = memberName
+    ? unroutineText(memberName, 80)
+    : inProductWords("the {term:customer} has no name");
   const guardianValues = { ...fill.values, ...(await packValues(true)), ...member };
 
   records.context = CALENDAR;
@@ -417,7 +420,7 @@ export async function prepareRows(db: Db, p: Prepare): Promise<PreparedRoutineMa
         "displayName",
         memberName,
         paid ? ["person", "customer", "public", "default"] : ["person", "customer", "default"],
-        "the member's name",
+        inProductWords("the {term:customer}'s name"),
       );
     }
   } catch (error) {
@@ -507,7 +510,7 @@ export async function prepareRows(db: Db, p: Prepare): Promise<PreparedRoutineMa
     const reasons = [...held, ...fill.problems.filter((f) => used.has(f.slot)).map((f) => f.why)];
     if (unmarked.length) reasons.push(`no person stands behind ${unmarked.join(", ")}`);
     if (guardian && memberProblem && used.has(ROUTINE_MEMBER_SLOT)) {
-      reasons.push(`the member's name holds ${memberProblem}`);
+      reasons.push(`${inProductWords("the {term:customer}'s name")} holds ${memberProblem}`);
     }
     return { reasons, shown };
   };

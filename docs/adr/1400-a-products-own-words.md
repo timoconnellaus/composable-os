@@ -130,6 +130,14 @@ The first three points above are built (stage 78 step 10).
 
 Still left: `build.setWords`, and other languages.
 
+**Amended 2026-12-25 (stage 78 step 22): core's words too.** What core writes for a person to read
+(a notice's title, a routine email's sample, a refusal) goes through `inProductWords` where it is
+written, inside the function, as a pack's label does. An operation's description keeps the
+platform's words, since the assistant is told the product's. `errors.ts` stays free of the registry,
+so its refusals are worded without a term. `scripts/check-industry-words.mjs` holds core, the
+runner and every gatekeeper to it; the booking system's file format (stage 65) keeps its own words,
+each file named in `scripts/industry-words.mjs` with why.
+
 ## Consequences
 
 - `Product.words` is gone; nothing read it.

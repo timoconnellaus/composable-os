@@ -76,7 +76,7 @@ Give a discount on a pending order whose payment page has not opened: a percenta
 
 ## order.applyCode
 
-Put a promo code on a pending order whose payment page has not opened. The host works out what it takes off from the discount it names, for the order's own buyer and lines: the better for the buyer of the code and any price that applies by itself (a member's) is the deal, and only one deal is on an order (a staff discount may be added on top). A code that does not apply is refused with one answer, rule code_not_valid, whatever the reason (unknown, ended, used up, not for this buyer or these items), and nothing changes. A code never makes an order free. A signed-in customer changes their own orders; a guest passes the order's token. Returns the order, its deal and whether the code is it.
+Put a promo code on a pending order whose payment page has not opened. The host works out what it takes off from the discount it names, for the order's own buyer and lines: the better for the buyer of the code and any price that applies by itself (a membership's) is the deal, and only one deal is on an order (a staff discount may be added on top). A code that does not apply is refused with one answer, rule code_not_valid, whatever the reason (unknown, ended, used up, not for this buyer or these items), and nothing changes. A code never makes an order free. A signed-in customer changes their own orders; a guest passes the order's token. Returns the order, its deal and whether the code is it.
 
 |  |  |
 | --- | --- |
@@ -91,7 +91,7 @@ Put a promo code on a pending order whose payment page has not opened. The host 
 | --- | --- | --- | --- | --- |
 | `id` | string | yes | min length 1, max length 64 | Order id (ord_…) |
 | `token` | string |   | min length 1, max length 128 | A guest's token for the order |
-| `code` | string | yes | min length 1, max length 64 | A promo code the buyer typed. The host decides what it takes off, from the discount it names: the better for the buyer of it and any member's price applies. One answer for a code that does not apply, whatever the reason. |
+| `code` | string | yes | min length 1, max length 64 | A promo code the buyer typed. The host decides what it takes off, from the discount it names: the better for the buyer of it and any membership's price applies. One answer for a code that does not apply, whatever the reason. |
 
 ### Output
 
@@ -139,10 +139,10 @@ Put a promo code on a pending order whose payment page has not opened. The host 
 | `email` | string or null |   |   |   |
 | `placedAs` | `"customer"`, `"public"`, `"staff"` |   |   |   |
 | `deal` | object or null | yes |   | The order's one deal: a promo code or a price that applied by itself; null: none |
-| `deal.kind` | `"code"`, `"automatic"` | yes |   | code: a promo code; automatic: e.g. a member's price |
+| `deal.kind` | `"code"`, `"automatic"` | yes |   | code: a promo code; automatic: e.g. a membership's price |
 | `deal.title` | string | yes |   | The discount's name |
 | `deal.amount` | number | yes |   | What it takes off the order, in the currency's minor unit |
-| `codeApplied` | boolean or null | yes |   | Whether the code given is the deal: false when a better one applied instead (a member's price); null when no code was given |
+| `codeApplied` | boolean or null | yes |   | Whether the code given is the deal: false when a better one applied instead (a membership's price); null when no code was given |
 
 ## order.applyPaymentEvent
 
@@ -725,7 +725,7 @@ An order's money in detail, for staff: each checkout opened, each payment (the p
 
 ## order.quote
 
-Price a basket without starting an order: the host's price of each line, the delivery (its postage, nothing when the goods reach the option's free-over amount), the total and what is available, exactly as order.start would charge. Holds nothing and writes nothing: stock is held only once an order is started. Refuses what order.start refuses (not for sale, not sold that way, an address outside the option's countries) and reports, in `problems`, what the buyer still has to do (choose a delivery, give an address) and what is sold out or short; `ready` is true when none is left. Money off is worked out as order.start would: a member's price by itself, and `code` (the better of the two), without holding a use of it; a code that does not apply is reported as code_not_valid. Amounts are in the currency's minor unit. Read-only.
+Price a basket without starting an order: the host's price of each line, the delivery (its postage, nothing when the goods reach the option's free-over amount), the total and what is available, exactly as order.start would charge. Holds nothing and writes nothing: stock is held only once an order is started. Refuses what order.start refuses (not for sale, not sold that way, an address outside the option's countries) and reports, in `problems`, what the buyer still has to do (choose a delivery, give an address) and what is sold out or short; `ready` is true when none is left. Money off is worked out as order.start would: a membership's price by itself, and `code` (the better of the two), without holding a use of it; a code that does not apply is reported as code_not_valid. Amounts are in the currency's minor unit. Read-only.
 
 |  |  |
 | --- | --- |
@@ -753,7 +753,7 @@ Price a basket without starting an order: the host's price of each line, the del
 | `delivery.address.region` | string |   | max length 100 | State, county or province |
 | `delivery.address.postcode` | string |   | max length 20 |   |
 | `delivery.address.country` | string | yes | pattern `^[A-Za-z]{2}$` |   |
-| `code` | string |   | min length 1, max length 64 | A promo code the buyer typed. The host decides what it takes off, from the discount it names: the better for the buyer of it and any member's price applies. One answer for a code that does not apply, whatever the reason. |
+| `code` | string |   | min length 1, max length 64 | A promo code the buyer typed. The host decides what it takes off, from the discount it names: the better for the buyer of it and any membership's price applies. One answer for a code that does not apply, whatever the reason. |
 
 ### Output
 
@@ -788,10 +788,10 @@ Price a basket without starting an order: the host's price of each line, the del
 | `goodsTotal` | number | yes |   | What the goods cost, before the delivery and after the deal (free over counts it) |
 | `discount` | number | yes |   | What the deal takes off |
 | `deal` | object or null | yes |   | The order's one deal: a promo code or a price that applied by itself; null: none |
-| `deal.kind` | `"code"`, `"automatic"` | yes |   | code: a promo code; automatic: e.g. a member's price |
+| `deal.kind` | `"code"`, `"automatic"` | yes |   | code: a promo code; automatic: e.g. a membership's price |
 | `deal.title` | string | yes |   | The discount's name |
 | `deal.amount` | number | yes |   | What it takes off the order, in the currency's minor unit |
-| `codeApplied` | boolean or null | yes |   | Whether the code given is the deal: false when a better one applied instead (a member's price); null when no code was given |
+| `codeApplied` | boolean or null | yes |   | Whether the code given is the deal: false when a better one applied instead (a membership's price); null when no code was given |
 | `total` | number | yes |   | What order.start would charge for this basket |
 | `ready` | boolean | yes |   | Nothing in `problems`: the order can be started as it is |
 | `problems` | array of object | yes |   |   |
@@ -973,7 +973,7 @@ Ask for a refund of an order's payments: all that can be refunded, or `amount` (
 
 ## order.refundDue
 
-Platform use only (the minute cron): ask for a refund the host owes, recorded when a record bought with its order (a drop-in booking) was cancelled in time or by the gym. Asks as order.refund does: nothing is sent; each refund waits in the Approvals inbox for a person with the refund permission (an AI can never approve one).
+Platform use only (the minute cron): ask for a refund the host owes, recorded when a record bought with its order (a drop-in booking) was cancelled in time or by the business. Asks as order.refund does: nothing is sent; each refund waits in the Approvals inbox for a person with the refund permission (an AI can never approve one).
 
 |  |  |
 | --- | --- |
@@ -1028,7 +1028,7 @@ Platform use only (the minute cron): release one paid guest drop-in still held f
 
 ## order.removeCode
 
-Take the promo code off a pending order whose payment page has not opened: the order is priced again without it (a price that applies by itself, such as a member's, still does). Refused (rule no_code) when the order has no code. A signed-in customer changes their own orders; a guest passes the order's token. Returns the order and its deal.
+Take the promo code off a pending order whose payment page has not opened: the order is priced again without it (a price that applies by itself, such as a membership's, still does). Refused (rule no_code) when the order has no code. A signed-in customer changes their own orders; a guest passes the order's token. Returns the order and its deal.
 
 |  |  |
 | --- | --- |
@@ -1090,10 +1090,10 @@ Take the promo code off a pending order whose payment page has not opened: the o
 | `email` | string or null |   |   |   |
 | `placedAs` | `"customer"`, `"public"`, `"staff"` |   |   |   |
 | `deal` | object or null | yes |   | The order's one deal: a promo code or a price that applied by itself; null: none |
-| `deal.kind` | `"code"`, `"automatic"` | yes |   | code: a promo code; automatic: e.g. a member's price |
+| `deal.kind` | `"code"`, `"automatic"` | yes |   | code: a promo code; automatic: e.g. a membership's price |
 | `deal.title` | string | yes |   | The discount's name |
 | `deal.amount` | number | yes |   | What it takes off the order, in the currency's minor unit |
-| `codeApplied` | boolean or null | yes |   | Whether the code given is the deal: false when a better one applied instead (a member's price); null when no code was given |
+| `codeApplied` | boolean or null | yes |   | Whether the code given is the deal: false when a better one applied instead (a membership's price); null when no code was given |
 
 ## order.reversePayment
 
@@ -1319,7 +1319,7 @@ Change the order settings: the currency every order is in, the minutes an unpaid
 
 ## order.start
 
-Start an order for one or more records that are for sale, as a signed-in customer, a guest (with an email address) or staff. The host prices it from the records: a caller never sends a price or a total. The order starts pending and is not paid: paying happens on the payment provider's page (order.checkout), and only the provider's confirmation marks it paid. An unpaid order expires after a few minutes. Nobody buys without the agreements the business needs for what is bought: refused with rule agreements_due and the documents while any is due (a guest passes their acceptances in `agreements`; a signed-in customer agrees first; staff send a link, sign at the desk or record paper). Goods (things posted, collected or taken now) need a `delivery`: the host adds it as the last line, priced by the host, and refuses goods not sold that way (rule not_sold_here), a post delivery with no address or one outside the option's countries, and what is sold out. order.quote gives the same prices without starting anything. Money off is the host's: a member's price applies by itself, and `code` is a promo code the buyer typed; the one that takes more off applies (rule code_not_valid, one answer whatever the reason, when the code does not). Returns the order with its lines and amounts in the currency's minor unit; a guest also gets `token`, shown once, which is the only way back to the order (order.view).
+Start an order for one or more records that are for sale, as a signed-in customer, a guest (with an email address) or staff. The host prices it from the records: a caller never sends a price or a total. The order starts pending and is not paid: paying happens on the payment provider's page (order.checkout), and only the provider's confirmation marks it paid. An unpaid order expires after a few minutes. Nobody buys without the agreements the business needs for what is bought: refused with rule agreements_due and the documents while any is due (a guest passes their acceptances in `agreements`; a signed-in customer agrees first; staff send a link, sign at the desk or record paper). Goods (things posted, collected or taken now) need a `delivery`: the host adds it as the last line, priced by the host, and refuses goods not sold that way (rule not_sold_here), a post delivery with no address or one outside the option's countries, and what is sold out. order.quote gives the same prices without starting anything. Money off is the host's: a membership's price applies by itself, and `code` is a promo code the buyer typed; the one that takes more off applies (rule code_not_valid, one answer whatever the reason, when the code does not). Returns the order with its lines and amounts in the currency's minor unit; a guest also gets `token`, shown once, which is the only way back to the order (order.view).
 
 |  |  |
 | --- | --- |
@@ -1349,7 +1349,7 @@ Start an order for one or more records that are for sale, as a signed-in custome
 | `agreements[].answers[].key` | string | yes | min length 1, max length 40 |   |
 | `agreements[].answers[].yes` | boolean | yes |   |   |
 | `agreements[].answers[].note` | string |   | max length 1000 |   |
-| `code` | string |   | min length 1, max length 64 | A promo code the buyer typed. The host decides what it takes off, from the discount it names: the better for the buyer of it and any member's price applies. One answer for a code that does not apply, whatever the reason. |
+| `code` | string |   | min length 1, max length 64 | A promo code the buyer typed. The host decides what it takes off, from the discount it names: the better for the buyer of it and any membership's price applies. One answer for a code that does not apply, whatever the reason. |
 | `delivery` | object |   |   | How the goods get to the buyer, when the order has goods (records sold as goods): one delivery option (posted, collected, or taken now in person) and, to post, the address. Required with goods, refused without. The host prices it (free over an amount when the option says so) and works out from it whether the order is online or in person; each goods line must be sold there. |
 | `delivery.object` | string | yes | min length 1, max length 80 | The delivery option's object |
 | `delivery.id` | string | yes | min length 1, max length 64 | The delivery option chosen |
@@ -1409,14 +1409,14 @@ Start an order for one or more records that are for sale, as a signed-in custome
 | `placedAs` | `"customer"`, `"public"`, `"staff"` |   |   |   |
 | `token` | string or null | yes |   | A guest's key to this order. Null for everyone else. |
 | `deal` | object or null | yes |   | The order's one deal: a promo code or a price that applied by itself; null: none |
-| `deal.kind` | `"code"`, `"automatic"` | yes |   | code: a promo code; automatic: e.g. a member's price |
+| `deal.kind` | `"code"`, `"automatic"` | yes |   | code: a promo code; automatic: e.g. a membership's price |
 | `deal.title` | string | yes |   | The discount's name |
 | `deal.amount` | number | yes |   | What it takes off the order, in the currency's minor unit |
-| `codeApplied` | boolean or null | yes |   | Whether the code given is the deal: false when a better one applied instead (a member's price); null when no code was given |
+| `codeApplied` | boolean or null | yes |   | Whether the code given is the deal: false when a better one applied instead (a membership's price); null when no code was given |
 
 ## order.startHeld
 
-From a pack's tool: make a record that is bought when it is made (a drop-in booking for a class) and start its order, in one step. The record is held for the order (a place in the class) while it is unpaid, and the host prices it: a caller never sends a price. Paying on the provider's page (order.checkout) moves it on; the order expiring unpaid releases it. `values` are the record's fields a customer may set (its class); whose it is is the caller, or with forPersonId a child staff linked to them. A guest gives their email address and is matched to no one until the payment is verified (the answer is the same whatever it matches). The record's own rules apply as for the caller's own booking (when booking opens and closes, booked by staff only, places left, one per person). A member's price applies by itself, and `code` is a promo code the buyer typed (the better of the two). Returns the order; a guest also gets `token`, shown once.
+From a pack's tool: make a record that is bought when it is made (a drop-in booking for a class) and start its order, in one step. The record is held for the order (a place in the class) while it is unpaid, and the host prices it: a caller never sends a price. Paying on the provider's page (order.checkout) moves it on; the order expiring unpaid releases it. `values` are the record's fields a customer may set (its class); whose it is is the caller, or with forPersonId a child staff linked to them. A guest gives their email address and is matched to no one until the payment is verified (the answer is the same whatever it matches). The record's own rules apply as for the caller's own booking (when booking opens and closes, booked by staff only, places left, one per person). A membership's price applies by itself, and `code` is a promo code the buyer typed (the better of the two). Returns the order; a guest also gets `token`, shown once.
 
 |  |  |
 | --- | --- |
@@ -1444,7 +1444,7 @@ From a pack's tool: make a record that is bought when it is made (a drop-in book
 | `agreements[].answers[].key` | string | yes | min length 1, max length 40 |   |
 | `agreements[].answers[].yes` | boolean | yes |   |   |
 | `agreements[].answers[].note` | string |   | max length 1000 |   |
-| `code` | string |   | min length 1, max length 64 | A promo code the buyer typed. The host decides what it takes off, from the discount it names: the better for the buyer of it and any member's price applies. One answer for a code that does not apply, whatever the reason. |
+| `code` | string |   | min length 1, max length 64 | A promo code the buyer typed. The host decides what it takes off, from the discount it names: the better for the buyer of it and any membership's price applies. One answer for a code that does not apply, whatever the reason. |
 
 ### Output
 
@@ -1494,10 +1494,10 @@ From a pack's tool: make a record that is bought when it is made (a drop-in book
 | `recordId` | string | yes |   | The record made and held for the order |
 | `token` | string or null | yes |   | A guest's key to this order. Null for everyone else. |
 | `deal` | object or null | yes |   | The order's one deal: a promo code or a price that applied by itself; null: none |
-| `deal.kind` | `"code"`, `"automatic"` | yes |   | code: a promo code; automatic: e.g. a member's price |
+| `deal.kind` | `"code"`, `"automatic"` | yes |   | code: a promo code; automatic: e.g. a membership's price |
 | `deal.title` | string | yes |   | The discount's name |
 | `deal.amount` | number | yes |   | What it takes off the order, in the currency's minor unit |
-| `codeApplied` | boolean or null | yes |   | Whether the code given is the deal: false when a better one applied instead (a member's price); null when no code was given |
+| `codeApplied` | boolean or null | yes |   | Whether the code given is the deal: false when a better one applied instead (a membership's price); null when no code was given |
 
 ## order.unadjust
 

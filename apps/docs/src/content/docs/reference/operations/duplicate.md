@@ -82,7 +82,7 @@ Mark suggested duplicates as not duplicates: every open pair among the given rec
 
 ## duplicate.list
 
-List likely duplicate people or organisations found by the scan, for review, grouped (A, B and C sharing a name and organisation are one group). Each group has its members side by side, the rules matched with a plain reason per pair, the proposed survivor (more linked activities, then the older record) and the fields that differ. Groups that share only a name come last (kind nameOnly) and are never pre-selected. Filter by rule. Dismissed pairs are not listed. Merge with duplicate.mergeMany. Read-only.
+List likely duplicate people or organisations found by the scan, for review, grouped (A, B and C sharing a name and organisation are one group). Each group has its records side by side, the rules matched with a plain reason per pair, the proposed survivor (more linked activities, then the older record) and the fields that differ. Groups that share only a name come last (kind nameOnly) and are never pre-selected. Filter by rule. Dismissed pairs are not listed. Merge with duplicate.mergeMany. Read-only.
 
 |  |  |
 | --- | --- |
@@ -104,7 +104,7 @@ List likely duplicate people or organisations found by the scan, for review, gro
 | Field | Type | Required | Limits | Description |
 | --- | --- | --- | --- | --- |
 | `groups` | array of object | yes |   |   |
-| `groups[].id` | string | yes |   | Stable for these members: the kind and the first member id |
+| `groups[].id` | string | yes |   | Stable for these records: the kind and the first record's id |
 | `groups[].kind` | `"likely"`, `"nameOnly"` | yes |   | nameOnly groups share only a name; they are listed separately |
 | `groups[].members` | array of object | yes |   |   |
 | `groups[].members[].id` | string | yes |   |   |
@@ -124,7 +124,7 @@ List likely duplicate people or organisations found by the scan, for review, gro
 | `groups[].reasons` | array of string | yes |   |   |
 | `groups[].survivorId` | string | yes |   | Proposed survivor: more linked activities, then the older |
 | `groups[].survivorReason` | string | yes |   |   |
-| `groups[].differingFields` | array of string | yes |   | Fields whose values differ between members |
+| `groups[].differingFields` | array of string | yes |   | Fields whose values differ between the records |
 | `groups[].preselected` | boolean | yes |   | Pre-selected for bulk merge (never for name only) |
 | `total` | number | yes |   | Groups matching, before the limit |
 | `truncated` | boolean | yes |   | More than 2000 open pairs: narrow by rule to see the rest |

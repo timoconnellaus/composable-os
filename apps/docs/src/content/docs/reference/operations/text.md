@@ -347,7 +347,7 @@ Sends one text to one person from the business's number, as the staff member cal
 
 ## text.thread
 
-Every text to and from one person, oldest first: the business's texts (each with what sent it: a staff member, a campaign, a follow-up or an automatic message) and the person's replies, with where each stands (scheduled, sent, delivered, failed and why). Returns the latest page; pass earlierCursor back as cursor for the texts before it. People only. An account with a pack role (a coach) reads only the people it looks after, and never writes one (writer is null). Read-only.
+Every text to and from one person, oldest first: the business's texts (each with what sent it: a staff member, a campaign, a follow-up or an automatic message) and the person's replies, with where each stands (scheduled, sent, delivered, failed and why). Returns the latest page; pass earlierCursor back as cursor for the texts before it. People only. An account with a pack role reads only the people it looks after, and never writes one (writer is null). Read-only.
 
 |  |  |
 | --- | --- |

@@ -43,8 +43,8 @@ export const personFind = defineOperation({
   name: "person.find",
   description:
     "Look people on file up by name or email: at most 20 live People whose name or an email " +
-    "contains the text, with their name and email only. For a coach finding a member under " +
-    "Members, or booking someone in. Read-only.",
+    "contains the text, with their name and email only. For a staff member finding a " +
+    "customer, or booking someone in. Read-only.",
   input: z.object({ query: z.string().trim().min(2).max(100) }),
   output: z.object({ items: z.array(found) }),
   permission: "records:read",
@@ -251,7 +251,7 @@ async function notesOf(ctx: HandlerContext, id: string): Promise<z.infer<typeof 
 export const personBasics = defineOperation({
   name: "person.basics",
   description:
-    "One person's basics, as a coach sees them under Members: their name, email and primary " +
+    "One person's basics, as the staff who look after customers see them: their name, email and primary " +
     "phone, what they " +
     "hold (each pass or membership with its state and the uses left, never a price), and their " +
     "bookings coming up and in the last month. Notes about them come only for the people the " +

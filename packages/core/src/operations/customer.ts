@@ -137,7 +137,7 @@ export const customerList = defineOperation({
   description:
     "List the org's customer accounts (people outside the org who can sign in to a client app), " +
     "newest first: address, linked Person, status, when they last signed in, how many " +
-    "sessions are open, a change of the sign-in address waiting for the member's code (the new " +
+    "sessions are open, a change of the sign-in address waiting for the customer's code (the new " +
     "address shown only in part) and an open erase request. Filter by personId (a Person's " +
     "account) or status. Admins only. Read-only.",
   input: z.object({
@@ -311,13 +311,13 @@ export const customerRevokeSessions = defineOperation({
 export const customerChangeEmail = defineOperation({
   name: "customer.changeEmail",
   description:
-    "Start changing a customer account's sign-in address, for a member who asks (by phone, at " +
-    "the desk). A code is emailed to the new address; nothing changes until the member, signed " +
+    "Start changing a customer account's sign-in address, for a customer who asks (by phone, at " +
+    "the desk). A code is emailed to the new address; nothing changes until the customer, signed " +
     `in to their account within the last 15 minutes, enters it on the website or in the app within ${EMAIL_CHANGE_CODE_MINUTES} ` +
     "minutes. You never see the code. Replaces a change already waiting. Admins only, humans only.",
   input: z.object({
     id: customerId,
-    email: z.string().trim().min(3).max(320).describe("The member's new sign-in address"),
+    email: z.string().trim().min(3).max(320).describe("The customer's new sign-in address"),
   }),
   output: z.object({ id: z.string(), newEmail: z.string(), expiresAt: z.string() }),
   permission: "users:manage",
@@ -340,7 +340,7 @@ export const customerChangeEmail = defineOperation({
 export const customerCancelEmailChange = defineOperation({
   name: "customer.cancelEmailChange",
   description:
-    "Cancel a change of a customer account's sign-in address that waits for the member's code: " +
+    "Cancel a change of a customer account's sign-in address that waits for the customer's code: " +
     "the code stops working and the address stays as it is. Admins only, humans only.",
   input: z.object({ id: customerId }),
   output: z.object({ id: z.string(), cancelled: z.boolean() }),

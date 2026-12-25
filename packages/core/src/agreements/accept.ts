@@ -14,6 +14,7 @@ import { sha256Hex } from "../digest.ts";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "../errors.ts";
 import { newId } from "../ids.ts";
 import { notifyStatements } from "../notifications/send.ts";
+import { inProductWords } from "../product.ts";
 import { isLiveDependant, linkGuardStatement } from "../visibility/guardians.ts";
 import { type Answer, AnswersError, checkAnswers, type Signature } from "./capture.ts";
 import { canonicalJson, type Question, readRev, versionIntact } from "./documents.ts";
@@ -115,7 +116,7 @@ export async function healthYesNotice(
     {
       to: readers.map((userId) => ({ userId })),
       type: "system.message",
-      title: "A member's health form needs a look",
+      title: inProductWords("A {term:customer}'s health form needs a look"),
       body: "Someone answered yes to a health question. Open Settings, Agreements, Health forms.",
       link: null,
       // Not shown by notification.list; one notice per acceptance.

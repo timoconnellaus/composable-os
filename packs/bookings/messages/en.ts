@@ -100,7 +100,7 @@ export const WORDS: Record<string, string> = {
   "gym.door.bookIntoAndCheckIn": "Book into {className} and check in",
   "gym.door.bookings": "Bookings",
   "gym.door.checkIn": "Check in",
-  "gym.door.checkInForOpenGym": "Check in for open gym",
+  "gym.door.checkInForOpenGym": "Check in for open {term:business}",
   "gym.door.checkInIsNotWorking": "Check-in is not working",
   "gym.door.checkInNamed": "Check in {name}",
   "gym.door.checkInPin": "Check-in PIN",

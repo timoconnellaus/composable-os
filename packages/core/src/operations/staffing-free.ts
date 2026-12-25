@@ -38,7 +38,7 @@ export const staffingFree = defineOperation({
     "Tool-only (a shipped pack's tool): the free start times of one kind of booked work (a " +
     "service's appointments, an object declaring staffed.open) between from and to (ISO " +
     "instants; default the next 7 days, at most 31), soonest first, each with who is free then " +
-    "(the shift's person values, a coach profile) and the first free room. Free means within " +
+    "(the shift's person values, a staff profile) and the first free room. Free means within " +
     "open hours, not away, no other shift (buffers included), a room free, no closure, not over " +
     "the client's own; for a customer or a visitor also inside the booking window. providers " +
     "limits it to some (at most 20); client is whose own bookings to leave out (a customer: " +
@@ -109,7 +109,7 @@ export const staffingFree = defineOperation({
       client,
       customerRules: outside,
     });
-    // Who is free is named by the shift's person value: a coach profile. Where the person is a
+    // Who is free is named by the shift's person value: a staff profile. Where the person is a
     // staff account itself (a user field), a customer or visitor is told the times only, never
     // an account id (the review of PR #430).
     const named = !outside || object.staffed.who.account !== undefined;
