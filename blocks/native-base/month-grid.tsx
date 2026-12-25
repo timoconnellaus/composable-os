@@ -205,8 +205,9 @@ const styles = StyleSheet.create({
     paddingVertical: theme.space.xs,
   },
   legendMark: { width: 8, height: 8, borderRadius: 4 },
-  meaning: { flexDirection: "row", alignItems: "center", gap: 6 },
+  meaning: { flexDirection: "row", alignItems: "center", gap: 6, flexShrink: 1, minWidth: 0 },
   meaningLabel: {
+    flexShrink: 1,
     fontFamily: theme.font.family,
     fontSize: theme.font.small,
     lineHeight: 16,

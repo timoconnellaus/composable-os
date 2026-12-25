@@ -396,7 +396,7 @@ export function cancelByLabel(
 
 /**
  * Until when a booking may be changed for free, on its own page, where the class's day is already
- * said: "Until 2:00 pm that day"; another day as `cancelByLabel` says it.
+ * said: "Until 2:00 pm that day", "No longer"; another day as `cancelByLabel` says it.
  */
 export function freeToChangeLabel(
   booking: Pick<MyBooking, "state" | "cancelBy" | "timeZone" | "startsAt">,
@@ -404,7 +404,9 @@ export function freeToChangeLabel(
 ): string {
   const zone = booking.timeZone;
   const by = booking.cancelBy;
-  if (booking.state !== "booked" || !by || !booking.startsAt) return cancelByLabel(booking, locale);
+  if (booking.state !== "booked") return "";
+  if (!by) return t("gym.app.booking.freeToChangeNoLonger");
+  if (!booking.startsAt) return cancelByLabel(booking, locale);
   const day = dateIn(by, zone);
   return day === dateIn(booking.startsAt, zone) && day !== todayIn(zone)
     ? t("gym.app.booking.freeToChangeThatDay", { time: formatClock(by, zone) })

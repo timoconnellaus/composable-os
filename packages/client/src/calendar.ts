@@ -216,6 +216,43 @@ export function daySaid(day: string, today: string, marks: DayMarks | undefined)
     .join(", ");
 }
 
+/** One day of the month as a grid draws it. */
+export interface CalendarCell {
+  key: string;
+  number: string;
+  /** What a screen reader says of it. */
+  said: string;
+  mine: boolean;
+  child: boolean;
+  today: boolean;
+  past: boolean;
+  picked: boolean;
+}
+
+/** The month's grid: its weeks, each day with its dots, today and the day picked. */
+export function monthCells(
+  entries: readonly CalendarEntry[],
+  { month, today, day }: { month: string; today: string; day?: string | null },
+): (CalendarCell | null)[][] {
+  const marks = monthMarks(entries, month);
+  return monthWeeks(month).map((week) =>
+    week.map((date) => {
+      if (!date) return null;
+      const on = marks.get(date);
+      return {
+        key: date,
+        number: String(Number(date.slice(8))),
+        said: daySaid(date, today, on),
+        mine: on?.mine ?? false,
+        child: on?.child ?? false,
+        today: date === today,
+        past: date < today,
+        picked: date === day,
+      };
+    }),
+  );
+}
+
 /** Who the second dot is for, under the grid: "Leo and Ava". Null with no children. */
 export function childrenKey(children: CalendarAnswer["children"]): string | null {
   return children.length ? namesInWords(children.map((c) => c.name)) : null;

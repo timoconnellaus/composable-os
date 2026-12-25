@@ -23,6 +23,12 @@
     "height": 700,
     "fingerprint": "befed1ee565d9812"
   },
+  "bookings-native-calendar": {
+    "skin": "native",
+    "width": 390,
+    "height": 844,
+    "fingerprint": "f4d2c847857de98f"
+  },
   "bookings-native-check-in": {
     "skin": "native",
     "width": 390,
@@ -442,6 +448,12 @@
     "width": 390,
     "height": 844,
     "fingerprint": "2ec0e489b80427cc"
+  },
+  "native-calendar": {
+    "skin": "native",
+    "width": 390,
+    "height": 844,
+    "fingerprint": "6f27aee9f274bfa0"
   },
   "native-my-agreements": {
     "skin": "native",

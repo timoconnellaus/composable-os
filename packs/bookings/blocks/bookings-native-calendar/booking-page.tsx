@@ -16,11 +16,7 @@ import {
 import { t } from "@composable-os/pack-bookings/messages";
 import { useEffect } from "react";
 import { useBookingCancel } from "../bookings-native-timetable/cancel-booking.ts";
-import {
-  entryFacts,
-  type OpenedEntry,
-  useAddToPhone,
-} from "../native-calendar/calendar-screen.tsx";
+import { type OpenedEntry, useAddToPhone } from "../native-calendar/calendar-screen.tsx";
 import { type EntryFact, EntryPage } from "../native-calendar/entry-page.tsx";
 
 export type BookingPageHooks = Pick<

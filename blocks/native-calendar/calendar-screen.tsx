@@ -22,40 +22,26 @@ import {
   calendarDays,
   calendarRange,
   childrenKey,
-  daySaid,
   entryDetail,
   entryState,
   entryTitle,
   entryWhen,
   keptWords,
   monthAfter,
-  monthMarks,
+  monthCells,
   monthStart,
   monthTitle,
-  monthWeeks,
   nothingOn,
   todayIn,
 } from "@composable-os/client";
-import { Fragment, type ReactNode, useEffect, useRef, useState } from "react";
-import { StyleSheet, View } from "react-native";
-import { Button } from "../native-base/button.tsx";
-import { GroupHeading } from "../native-base/group-heading.tsx";
-import { ItemRow } from "../native-base/item-row.tsx";
-import { List } from "../native-base/list.tsx";
-import { MonthGrid } from "../native-base/month-grid.tsx";
-import { Banner, Notice, NoticeBar } from "../native-base/notice.tsx";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Screen } from "../native-base/screen.tsx";
 import { Text } from "../native-base/text.tsx";
-import { theme } from "../native-base/theme.ts";
 import { useWholeScreen } from "../native-base/whole-screen.ts";
+import { type CalendarNotice, CalendarView } from "./calendar-view.tsx";
 import { type EntryFact, EntryPage } from "./entry-page.tsx";
 
-/** What just happened, at the foot of the calendar, with one press to take it back. */
-export interface CalendarNotice {
-  message: string;
-  action?: string;
-  onAction?: () => void;
-}
+export type { CalendarNotice } from "./calendar-view.tsx";
 
 /** Saves one entry to the phone's own calendar: true once saved, false when they thought better. */
 export type AddToPhone = (entry: CalendarEntry) => Promise<boolean>;
@@ -125,6 +111,16 @@ export function CalendarScreen({
     return () => clearTimeout(timer);
   }, [notice]);
 
+  // A link's booking is a child's or the member's own: which, the list says.
+  if (opened && !entry && read.isPending) {
+    return (
+      <Screen title={title}>
+        <Text tone="muted" size="body" accessibilityRole="progressbar">
+          {CALENDAR_SAYS.loading}
+        </Text>
+      </Screen>
+    );
+  }
   if (opened) {
     const onBack = () => setOpened(null);
     const page: OpenedEntry = {
@@ -150,143 +146,62 @@ export function CalendarScreen({
     setDay(null);
   };
   const entries = read.data?.entries ?? [];
-  const marks = monthMarks(entries, month);
   const days = calendarDays(entries, { month, today, day });
   const names = childrenKey((read.data ?? last.current)?.children ?? []);
 
   return (
-    <View style={styles.root}>
-      <View style={styles.page}>
-        <Screen title={title}>
-          {read.data?.keptAt ? <Banner message={keptWords(read.data.keptAt)} /> : null}
-          <MonthGrid
-            title={monthTitle(month, today)}
-            previous={{ label: CALENDAR_SAYS.previous, onPress: () => step(-1) }}
-            next={{ label: CALENDAR_SAYS.next, onPress: () => step(1) }}
-            legend={names ? { mine: CALENDAR_SAYS.you, child: names } : null}
-            onDay={(pressed) => setDay(pressed === day ? null : pressed)}
-            weeks={monthWeeks(month).map((week) =>
-              week.map((date) => {
-                if (!date) return null;
-                const on = marks.get(date);
-                return {
-                  key: date,
-                  number: String(Number(date.slice(8))),
-                  said: daySaid(date, today, on),
-                  mine: on?.mine ?? false,
-                  child: on?.child ?? false,
-                  today: date === today,
-                  past: date < today,
-                  picked: date === day,
-                };
-              }),
-            )}
-          />
-          {!read.data ? (
-            read.error ? (
-              <>
-                <Text tone="danger" accessibilityRole="alert">
-                  {CALENDAR_SAYS.failed}
-                </Text>
-                {read.refetch ? (
-                  <Button quiet label={CALENDAR_SAYS.again} onPress={() => read.refetch?.()} />
-                ) : null}
-              </>
-            ) : (
-              <Text tone="muted" accessibilityRole="progressbar">
-                {CALENDAR_SAYS.loading}
-              </Text>
-            )
-          ) : days.length ? (
-            days.map((group) => (
-              <Fragment key={group.day}>
-                <GroupHeading label={group.title} hasCount={false} />
-                <List>
-                  {group.entries.map((entry, i) => (
-                    <EntryRow
-                      key={`${entry.kind}:${entry.id}`}
-                      entry={entry}
-                      divider={i > 0}
-                      onPress={() => {
-                        setNotice(null);
-                        setOpened({ kind: entry.kind, id: entry.id });
-                      }}
-                    />
-                  ))}
-                </List>
-              </Fragment>
-            ))
-          ) : (
-            <NothingOn
-              words={nothingOn({ month, today, day })}
+    <CalendarView
+      title={title}
+      kept={read.data?.keptAt ? keptWords(read.data.keptAt) : null}
+      month={{
+        title: monthTitle(month, today),
+        previous: { label: CALENDAR_SAYS.previous, onPress: () => step(-1) },
+        next: { label: CALENDAR_SAYS.next, onPress: () => step(1) },
+        legend: names ? { mine: CALENDAR_SAYS.you, child: names } : null,
+        onDay: (pressed) => setDay(pressed === day ? null : pressed),
+        weeks: monthCells(entries, { month, today, day }),
+      }}
+      loading={!read.data && !read.error}
+      failed={
+        !read.data && read.error
+          ? { onAgain: read.refetch ? () => read.refetch?.() : undefined }
+          : null
+      }
+      days={days.map((group) => ({
+        key: group.day,
+        title: group.title,
+        rows: group.entries.map((one) => ({
+          key: `${one.kind}:${one.id}`,
+          title: entryTitle(one),
+          detail: entryDetail(one),
+          whose: one.person.self ? undefined : (one.person.name ?? undefined),
+          state: entryState(one) ?? undefined,
+          onPress: () => {
+            setNotice(null);
+            setOpened({ kind: one.kind, id: one.id });
+          },
+        })),
+      }))}
+      nothing={
+        read.data && !days.length
+          ? {
+              words: nothingOn({ month, today, day }),
               // A day or a month gone by has nothing left to book.
-              book={(day ?? calendarRange(month, today).until) >= today ? book : undefined}
-            />
-          )}
-          {read.data?.more ? <Text tone="muted">{CALENDAR_SAYS.more}</Text> : null}
-        </Screen>
-      </View>
-      {notice?.action ? (
-        <NoticeBar
-          message={notice.message}
-          action={notice.action}
-          noticeOnAction={() => {
+              book: (day ?? calendarRange(month, today).until) >= today ? book : undefined,
+            }
+          : null
+      }
+      more={read.data?.more}
+      notice={
+        notice && {
+          ...notice,
+          onAction: () => {
             setNotice(null);
             notice.onAction?.();
-          }}
-        />
-      ) : notice ? (
-        <View style={styles.foot} accessibilityLiveRegion="polite">
-          <Notice message={notice.message} hasAction={false} />
-        </View>
-      ) : null}
-    </View>
-  );
-}
-
-function EntryRow({
-  entry,
-  divider,
-  onPress,
-}: {
-  entry: CalendarEntry;
-  divider: boolean;
-  onPress: () => void;
-}) {
-  const state = entryState(entry);
-  return (
-    <ItemRow
-      title={entryTitle(entry)}
-      hasDetail
-      detail={entryDetail(entry)}
-      whose={entry.person.self ? undefined : (entry.person.name ?? undefined)}
-      hasStatus={state !== null}
-      status={state ?? undefined}
-      divider={divider}
-      onPress={onPress}
+          },
+        }
+      }
     />
-  );
-}
-
-function NothingOn({
-  words,
-  book,
-}: {
-  words: string;
-  book: { label: string; onPress: () => void } | undefined;
-}) {
-  if (!book) return <Text tone="muted">{words}</Text>;
-  return (
-    <List>
-      <ItemRow
-        title={words}
-        hasDetail={false}
-        hasStatus={false}
-        strongStatus
-        status={book.label}
-        onPress={book.onPress}
-      />
-    </List>
   );
 }
 
@@ -352,14 +267,3 @@ function PlainEntry({
     />
   );
 }
-
-const styles = StyleSheet.create({
-  root: { flexDirection: "column", alignItems: "stretch", flex: 1, overflow: "hidden" },
-  page: { flex: 1, minHeight: 0 },
-  foot: {
-    paddingHorizontal: theme.space.md,
-    paddingTop: theme.space.sm,
-    paddingBottom: 12,
-    backgroundColor: theme.color.background,
-  },
-});

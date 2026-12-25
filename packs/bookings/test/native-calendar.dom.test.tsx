@@ -107,6 +107,8 @@ async function open({
     ),
   );
   await settle();
+  // A link's booking is read once the calendar has said whose it is.
+  if (at) await settle();
   return { opened };
 }
 
@@ -220,6 +222,11 @@ describe("the member's calendar", () => {
   it("opens the booking a link names, and the calendar when it is over", async () => {
     await open({ at: "bk_strength" });
     expect(words()).toContain("Cancel booking");
+    act(() => root.unmount());
+    root = createRoot(el);
+    // A child's, which their own bookings do not hold.
+    await open({ at: "bk_junior" });
+    expect(words()).toContain("Until 8:00 am that day");
     act(() => root.unmount());
     root = createRoot(el);
     await open({ at: "bk_gone" });

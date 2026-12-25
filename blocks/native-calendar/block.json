@@ -8,7 +8,13 @@
     "me.calendarFeed.rotate",
     "me.calendarFeed.revoke"
   ],
-  "files": ["calendar-screen.tsx", "entry-page.tsx", "calendar-link.tsx", "LICENSE"],
+  "files": [
+    "calendar-screen.tsx",
+    "calendar-view.tsx",
+    "entry-page.tsx",
+    "calendar-link.tsx",
+    "LICENSE"
+  ],
   "dependsOn": ["native-base"],
   "packages": {
     "@composable-os/client": "*"
