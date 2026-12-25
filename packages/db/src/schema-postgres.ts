@@ -3376,6 +3376,14 @@ export interface CorePersonAnswerTable {
   at: ColumnType<Instant, Instant | Date, Instant | Date>;
 }
 
+export interface CorePersonBirthDateTable {
+  person_id: string;
+  birth_date: ColumnType<CalendarDate, CalendarDate, CalendarDate>;
+  given_by: "person" | "guardian" | "staff";
+  set_by: string | null;
+  set_at: ColumnType<Instant, Instant | Date, Instant | Date>;
+}
+
 export interface CorePersonCarerTable {
   id: string;
   person_id: string;
@@ -5133,6 +5141,7 @@ export interface PostgresCoreDatabase {
   core_pending_action_records: CorePendingActionRecordsTable;
   core_person: CorePersonTable;
   core_person_answer: CorePersonAnswerTable;
+  core_person_birth_date: CorePersonBirthDateTable;
   core_person_carer: CorePersonCarerTable;
   core_person_code: CorePersonCodeTable;
   core_person_emails: CorePersonEmailsTable;

@@ -6,7 +6,7 @@
 import type { CoreDatabase } from "@composable-os/db";
 import type { Kysely } from "kysely";
 import { ValidationError } from "../errors.ts";
-import { hasLiveGuardian } from "../visibility/guardians.ts";
+import { isChild } from "../visibility/guardians.ts";
 import { appendChoice, type ContactChannel } from "./register.ts";
 
 export {
@@ -108,7 +108,7 @@ export async function recordFromForm(
   if (!wording || wording.length > 1000) {
     throw new ValidationError("A consent answer keeps the words the person was shown");
   }
-  if (answer.yes && (await hasLiveGuardian(db, answer.personId))) {
+  if (answer.yes && (await isChild(db, answer.personId))) {
     throw new ValidationError("News and offers never go to a child");
   }
   return appendChoice(db, {

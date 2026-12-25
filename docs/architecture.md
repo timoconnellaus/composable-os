@@ -2705,6 +2705,19 @@ rule (`birthdayPeople`) reads the People whose birthday is today in the business
 February kept on the 28th in other years) through one indexed statement per page of 500, for step
 4's daily scan. My account's Your details blocks show it where the client holds `me.birthday.*`.
 
+**Date of birth and ages** (stage 144, ADRs [2040](adr/2040-a-date-of-birth-and-who-is-a-child.md)
+and [2041](adr/2041-ages-checked-wherever-someone-books-or-buys.md), `packages/core/src/ages/`,
+migration 2240): `core_person_birth_date` holds a Person's full date, in no `rec_*` view. Staff read
+and set it with `person.birthDate.*` (a person only) and lists with `person.ages` (today's whole
+years); a customer gives it once with `me.birthDate.set`, for themselves or a dependant. It sets the
+birthday's day and month. `core_person_child` says who is a child, by the date against the setting
+`age_signing` (18, or 16), else by a live family link; `personFacts`, `visibility/guardians.ts` and
+the agreement triggers all read it. An object declares `ages` (class type, one to one, plan, pass
+type) and a record someone is on declares `agesOf`; `enforceAgesEntry` (beside `enforceEntry`) and
+`enforceAgesPurchase` (beside `enforcePurchase`) check them for every caller, a class on its own day
+and in its own zone. The setting `age_join_from` is the youngest age where a thing gives none. A
+person on the staff may let one person past with `anyway` (`records/anyway.ts`), kept on the record.
+
 `sellable.moves` ([ADR 0560](adr/0560-a-paid-line-moves-a-record-that-exists.md),
 `packages/core/src/orders/moves.ts` and `refund-due.ts`) is a paid line that moves a record that
 already exists: `order.startHeld` (a tool's only) makes the record in its `held` state (a drop-in

@@ -253,6 +253,17 @@ export interface ObjectDefinition {
    * Extension objects: an agreement point (stage 44, ADR 0641), as declared (it names no field the
    * registry renames; `person` and `enter` are local names, read only from step 3 on).
    */
+  /** Extension objects: who it is for by age (stage 144, ADR 2041), local field names. */
+  ages?: { from: string; to: string; in: string };
+  /** Extension objects: what a record is checked against by age (ADR 2041), as declared. */
+  agesOf?: {
+    person: string;
+    of: string;
+    on?: string;
+    zone?: string;
+    enter: readonly string[];
+    anyway?: string;
+  };
   /** Extension objects: a health-note list (stage 44, ADR 0643), local field names. */
   healthNotes?: { list: string; person: string };
   /**

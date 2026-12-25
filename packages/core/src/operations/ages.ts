@@ -1,0 +1,374 @@
+// Dates of birth and ages (stage 144, ADRs 2040 and 2041).
+//
+//   person.birthDate.get   staff (records:read), a person only: one Person's date of birth
+//   person.birthDate.set   staff (records:write), a person only: record, change or remove it
+//   person.ages            staff (records:read), a person only: today's ages of a page of People
+//   person.agesFit         staff and customers: which of some records' ages fit a Person
+//   ages.settings          staff: the youngest who may join, and under what age a parent signs
+//   ages.updateSettings    admins, a person only: change them
+//   me.birthDate.get/set   a signed-in customer's own, or their dependant's: given once
+//
+// Whoever reads a date of birth here is the person, someone who acts for them, or a member of staff
+// who may see them. An AI, an automation, extension code and an import are refused all of it: the
+// platform tells them a refusal's words ("Zoe is 15"), never a date. `person.ages` answers for today
+// only: an age on any day asked for would let the date be searched out a day at a time.
+import type { AgeRange } from "@composable-os/sdk";
+import { ageWords, withinAges } from "@composable-os/sdk";
+import { z } from "zod";
+import { ageOn, birthDateSchema } from "../ages/dates.ts";
+import { agesInForce, agesOfRecords } from "../ages/enforce.ts";
+import {
+  joinFromSchema,
+  loadAgeSettings,
+  queueAgeSettings,
+  signingAgeSchema,
+} from "../ages/settings.ts";
+import { birthDateOf, birthDatesOf, businessDayAt, queueSetBirthDate } from "../ages/store.ts";
+import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "../errors.ts";
+import { getObject } from "../fields/index.ts";
+import { birthdayOf } from "../journeys/birthday.ts";
+import { defineOperation, type HandlerContext, recordHostChange } from "../operation.ts";
+import { rowUserId } from "../users.ts";
+import { isChild, isLiveDependant } from "../visibility/guardians.ts";
+import { visibleSource } from "../visibility/index.ts";
+
+const personId = z.string().min(1).max(64).describe("The Person (per_…)");
+
+const heldSchema = z.object({
+  personId: z.string(),
+  birthDate: z.string().nullable().describe("YYYY-MM-DD; null when none is held"),
+  age: z.number().int().nullable().describe("Their age today, in whole years"),
+  givenBy: z.enum(["person", "guardian", "staff"]).nullable().describe("Who gave the date"),
+});
+
+/** People as the caller sees them, by id: name and birthday. */
+async function peopleOf(ctx: HandlerContext, ids: readonly string[]) {
+  const rows = await ctx.db
+    .selectFrom(visibleSource(ctx, "person"))
+    .select(["id", "display_name", "given_name"])
+    .where("id", "in", [...new Set(ids)])
+    .execute();
+  return new Map(rows.map((row) => [row.id, row.given_name?.trim() || row.display_name || ""]));
+}
+
+async function requireSeen(ctx: HandlerContext, id: string): Promise<void> {
+  if (!(await peopleOf(ctx, [id])).has(id)) throw new NotFoundError("person", id);
+}
+
+/** A live Person's day and month, for the date that sets them. */
+async function birthdayNow(ctx: HandlerContext, id: string) {
+  const row = await ctx.db
+    .selectFrom("core_person")
+    .select(["birth_day", "birth_month"])
+    .where("id", "=", id)
+    .where("deleted_at", "is", null)
+    .where("merged_into_id", "is", null)
+    .executeTakeFirst();
+  if (!row) throw new NotFoundError("person", id);
+  return birthdayOf(row);
+}
+
+async function heldOf(ctx: HandlerContext, id: string): Promise<z.infer<typeof heldSchema>> {
+  const held = await birthDateOf(ctx.db, id);
+  return {
+    personId: id,
+    birthDate: held?.birthDate ?? null,
+    age: held ? ageOn(held.birthDate, await businessDayAt(ctx.db, ctx.now)) : null,
+    givenBy: held?.givenBy ?? null,
+  };
+}
+
+export const personBirthDateGet = defineOperation({
+  name: "person.birthDate.get",
+  description:
+    "A person's date of birth, their age today and who gave the date. Only for a person on the " +
+    "staff in the app: never the assistant, an MCP client, an automation or code. Read-only.",
+  input: z.object({ personId }),
+  output: heldSchema,
+  permission: "records:read",
+  risk: "read",
+  actors: ["human"],
+  mcp: { expose: false },
+  async handler(input, ctx) {
+    await requireSeen(ctx, input.personId);
+    return heldOf(ctx, input.personId);
+  },
+});
+
+export const personBirthDateSet = defineOperation({
+  name: "person.birthDate.set",
+  description:
+    "Record or change a person's date of birth (null removes it). It decides their age for " +
+    "anything with ages, and whether a parent or guardian agrees for them. Their birthday's day " +
+    "and month follow it. The audit log says it changed, never the date. Only a person on the " +
+    "staff: never the assistant, an MCP client, an automation or code.",
+  input: z.object({ personId, birthDate: birthDateSchema.nullable() }),
+  output: heldSchema,
+  permission: "records:write",
+  risk: "write",
+  actors: ["human"],
+  mcp: { expose: false },
+  redact: ["birthDate"],
+  async handler(input, ctx) {
+    await requireSeen(ctx, input.personId);
+    const birthday = await birthdayNow(ctx, input.personId);
+    await queueSetBirthDate(ctx, (c) => ctx.recordChange(c), {
+      personId: input.personId,
+      before: await birthDateOf(ctx.db, input.personId),
+      after: input.birthDate,
+      birthday,
+      givenBy: "staff",
+      setBy: rowUserId(ctx.user),
+    });
+    return ctx.afterCommit(() => heldOf(ctx, input.personId));
+  },
+});
+
+export const personAges = defineOperation({
+  name: "person.ages",
+  description:
+    "Today's ages of up to 200 people, in whole years, for a list staff read; null for someone " +
+    "with no date of birth. Never a date. Only for a person on the staff in the app. Read-only.",
+  input: z.object({ personIds: z.array(z.string().min(1).max(64)).max(200) }),
+  output: z.object({
+    ages: z.array(z.object({ personId: z.string(), age: z.number().int().nullable() })),
+  }),
+  permission: "records:read",
+  risk: "read",
+  actors: ["human"],
+  mcp: { expose: false },
+  async handler(input, ctx) {
+    const ids = [...new Set(input.personIds)];
+    if (!ids.length) return { ages: [] };
+    const seen = await peopleOf(ctx, ids);
+    const held = await birthDatesOf(ctx.db, [...seen.keys()]);
+    const today = await businessDayAt(ctx.db, ctx.now);
+    return {
+      ages: ids
+        .filter((id) => seen.has(id))
+        .map((id) => {
+          const date = held.get(id)?.birthDate;
+          return { personId: id, age: date ? ageOn(date, today) : null };
+        }),
+    };
+  },
+});
+
+/**
+ * Whom a customer's call is about: themselves, or a live dependant of theirs. Anyone else is not
+ * found, as if they were not there (ADR 0540).
+ */
+async function ownOrDependant(
+  ctx: HandlerContext,
+  id: string | undefined,
+): Promise<{ personId: string; self: boolean }> {
+  const { principal } = ctx;
+  if (principal.kind !== "customer") throw new ForbiddenError("This is for a signed-in customer");
+  if (!id || id === principal.personId) return { personId: principal.personId, self: true };
+  if (!(await isLiveDependant(ctx.db, principal.personId, id)))
+    throw new NotFoundError("person", id);
+  return { personId: id, self: false };
+}
+
+export const personAgesFit = defineOperation({
+  name: "person.agesFit",
+  description:
+    "Which of some records with ages (plans, passes, class types) fit a person today. fits is " +
+    "true, false, or null when it has ages and the person has no date of birth. words says the " +
+    "ages in force, null when anyone may. Staff ask about anyone they see; a customer about " +
+    "themselves or someone they act for. Read-only.",
+  input: z.object({
+    object: z.string().min(1).max(81).describe("The object, e.g. x.memberships.plan"),
+    ids: z.array(z.string().min(1).max(64)).min(1).max(200),
+    personId: personId.optional().describe("Who; a customer may leave it out for themselves"),
+  }),
+  output: z.object({
+    person: z.object({
+      id: z.string(),
+      name: z.string(),
+      self: z.boolean(),
+      age: z.number().int().nullable().describe("Today, in whole years"),
+    }),
+    items: z.array(
+      z.object({ id: z.string(), words: z.string().nullable(), fits: z.boolean().nullable() }),
+    ),
+  }),
+  permission: "records:read",
+  risk: "read",
+  audiences: ["staff", "customer"],
+  hostInternal: true,
+  mcp: { idempotent: true },
+  async handler(input, ctx) {
+    const object = getObject(input.object);
+    if (!object?.ages) {
+      throw new ValidationError(`${input.object} has no ages`, { object: input.object });
+    }
+    const customer = ctx.principal.kind === "customer";
+    let who: { personId: string; self: boolean };
+    if (customer) {
+      who = await ownOrDependant(ctx, input.personId);
+    } else {
+      if (!input.personId) throw new ValidationError("personId is required", { field: "personId" });
+      await requireSeen(ctx, input.personId);
+      who = { personId: input.personId, self: false };
+    }
+    const names = await ctx.db
+      .selectFrom("core_person")
+      .select(["given_name", "display_name"])
+      .where("id", "=", who.personId)
+      .executeTakeFirst();
+    const held = await birthDateOf(ctx.db, who.personId);
+    const today = await businessDayAt(ctx.db, ctx.now);
+    const ageIn = (unit: AgeRange["in"]) => (held ? ageOn(held.birthDate, today, unit) : null);
+    const { joinFrom } = await loadAgeSettings(ctx.db);
+    const found = await agesOfRecords(ctx.db, object, input.ids);
+    return {
+      person: {
+        id: who.personId,
+        name: names?.given_name?.trim() || names?.display_name || "",
+        self: who.self,
+        age: ageIn("years"),
+      },
+      items: [...new Set(input.ids)].flatMap((id) => {
+        const item = found.get(id);
+        if (!item) return [];
+        const range = agesInForce(item.own, joinFrom)?.range ?? null;
+        if (!range) return [{ id, words: null, fits: true }];
+        const age = ageIn(range.in);
+        return [{ id, words: ageWords(range), fits: age === null ? null : withinAges(range, age) }];
+      }),
+    };
+  },
+});
+
+// --- Settings ----------------------------------------------------------------------------------
+
+const ageSettingsSchema = z.object({ joinFrom: joinFromSchema, signingAge: signingAgeSchema });
+
+export const agesSettings = defineOperation({
+  name: "ages.settings",
+  description:
+    "The business's two choices about ages: the youngest who may join (null for any age), and " +
+    "the age under which a parent or guardian signs first (16 or 18). Read-only.",
+  input: z.object({}),
+  output: ageSettingsSchema,
+  permission: "records:read",
+  risk: "read",
+  mcp: { idempotent: true },
+  async handler(_input, ctx) {
+    return loadAgeSettings(ctx.db);
+  },
+});
+
+export const agesUpdateSettings = defineOperation({
+  name: "ages.updateSettings",
+  description:
+    "Change the youngest age people can join from (null for any age), or the age under which a " +
+    "parent or guardian signs first (16 or 18). It holds from the next booking, purchase or " +
+    "signature. Admins, and only a person: never the assistant, an MCP client or code.",
+  input: ageSettingsSchema.partial().strict(),
+  output: ageSettingsSchema,
+  permission: "settings:manage",
+  risk: "write",
+  actors: ["human"],
+  mcp: { expose: false },
+  async handler(input, ctx) {
+    const before = await loadAgeSettings(ctx.db);
+    const after = {
+      joinFrom: input.joinFrom === undefined ? before.joinFrom : input.joinFrom,
+      signingAge: input.signingAge ?? before.signingAge,
+    };
+    queueAgeSettings(ctx, before, after);
+    return after;
+  },
+});
+
+// --- A customer's own --------------------------------------------------------------------------
+
+const forPerson = z
+  .string()
+  .min(1)
+  .max(64)
+  .optional()
+  .describe("Someone you act for (per_…); leave out for yourself");
+
+const mineSchema = z.object({
+  birthDate: z.string().nullable().describe("YYYY-MM-DD; null when none is held"),
+  age: z.number().int().nullable().describe("Age today, in whole years"),
+});
+
+export const meBirthDateGet = defineOperation({
+  name: "me.birthDate.get",
+  description:
+    "Your own date of birth as the business has it, or that of someone you act for, as a " +
+    "signed-in customer. Null when none is held. Read-only.",
+  input: z.object({ personId: forPerson }).strict(),
+  output: mineSchema,
+  permission: "records:read",
+  risk: "read",
+  actors: ["human"],
+  audiences: ["customer"],
+  hostInternal: true,
+  mcp: { expose: false },
+  async handler(input, ctx) {
+    const { birthDate, age } = await heldOf(
+      ctx,
+      (await ownOrDependant(ctx, input.personId)).personId,
+    );
+    return { birthDate, age };
+  },
+});
+
+export const meBirthDateSet = defineOperation({
+  name: "me.birthDate.set",
+  description:
+    "Give your date of birth, or that of someone you act for, as a signed-in customer. Given " +
+    "once: the business changes it after that. Your birthday's day and month follow it.",
+  input: z.object({ birthDate: birthDateSchema, personId: forPerson }).strict(),
+  output: mineSchema,
+  permission: "records:write",
+  risk: "write",
+  actors: ["human"],
+  audiences: ["customer"],
+  hostInternal: true,
+  mcp: { expose: false },
+  redact: ["birthDate"],
+  async handler(input, ctx) {
+    const { personId: id, self } = await ownOrDependant(ctx, input.personId);
+    const before = await birthDateOf(ctx.db, id);
+    if (before && before.birthDate !== input.birthDate) {
+      throw new ConflictError("We already have a date of birth. Ask us to change it.", {
+        rule: "birth_date_held",
+      });
+    }
+    // Someone a parent acts for cannot make themselves an adult: the parent, or staff, gives it.
+    if (!before && self && (await isChild(ctx.db, id))) {
+      throw new ForbiddenError("Your parent or guardian gives your date of birth.", {
+        rule: "birth_date_guardian",
+      });
+    }
+    await queueSetBirthDate(ctx, (c) => recordHostChange(ctx, c), {
+      personId: id,
+      before,
+      after: input.birthDate,
+      birthday: await birthdayNow(ctx, id),
+      givenBy: self ? "person" : "guardian",
+      setBy: null,
+    });
+    return ctx.afterCommit(async () => {
+      const { birthDate, age } = await heldOf(ctx, id);
+      return { birthDate, age };
+    });
+  },
+});
+
+export const agesOperations = [
+  personBirthDateGet,
+  personBirthDateSet,
+  personAges,
+  personAgesFit,
+  agesSettings,
+  agesUpdateSettings,
+  meBirthDateGet,
+  meBirthDateSet,
+] as const;

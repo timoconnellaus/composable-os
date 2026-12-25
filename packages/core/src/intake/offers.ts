@@ -25,7 +25,7 @@ import { mailboxKey } from "../customers/limits.ts";
 import { followUpsOnNo, followUpsOnYes } from "../follow-ups/index.ts";
 import type { HandlerContext } from "../operation.ts";
 import { peopleHoldingMobile } from "../texts/history.ts";
-import { hasLiveGuardian, peopleAtAddresses } from "../visibility/guardians.ts";
+import { isChild, peopleAtAddresses } from "../visibility/guardians.ts";
 import type { PersonAnswers, Submitter } from "./person.ts";
 
 /** The answer to the form's offers question, with the words the person was shown. */
@@ -154,7 +154,7 @@ export async function offersFromForm(ctx: HandlerContext, form: OffersFromForm):
 
   if (!offers?.yes || form.spam || form.guarded || !submitter.personId) return;
   if (unconfirmed && onFile.size) return;
-  if (!submitter.created && (await hasLiveGuardian(ctx.db, submitter.personId))) return;
+  if (!submitter.created && (await isChild(ctx.db, submitter.personId))) return;
   if (form.asker === "staff") {
     const now = (await choicesInForce(ctx.db, [submitter.personId]))
       .get(submitter.personId)

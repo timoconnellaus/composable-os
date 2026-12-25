@@ -21,6 +21,7 @@
 // Changing the sign-in address and deleting the account (its preview too) need a
 // sign-in within the last 15 minutes (`sign_in_again` otherwise, stage 48, ADR 0712).
 import { z } from "zod";
+import { assertBirthdayMatchesDate } from "../ages/store.ts";
 import {
   applyDeletePreview,
   deletePreview,
@@ -205,6 +206,7 @@ export const meBirthdaySet = defineOperation({
   async handler(input, ctx) {
     const { personId } = customerOf(ctx);
     const before = await myBirthday(ctx);
+    await assertBirthdayMatchesDate(ctx.db, personId, input.birthday);
     // The host writes the caller's own Person, named by the principal: not judged against the
     // seam's customer fields, which hold no birthday (it is in no view).
     queueSetBirthday(ctx, (c) => recordHostChange(ctx, c), personId, before, input.birthday);

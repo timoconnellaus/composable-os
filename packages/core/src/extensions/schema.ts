@@ -3,6 +3,8 @@
 import { type CoreDatabase, catalogue, jsonColumn } from "@composable-os/db";
 import {
   type AcknowledgeNotices,
+  type AgesManifest,
+  type AgesOfManifest,
   type AgreeManifest,
   type AgreementsManifest,
   type AllowanceManifest,
@@ -116,6 +118,9 @@ export interface ObjectDefinitionJson {
   discount?: DiscountManifest;
   /** An agreement point (stage 44, ADR 0641), as declared. */
   agreements?: AgreementsManifest;
+  /** Who it is for by age, and what a record is checked against (stage 144, ADR 2041). */
+  ages?: AgesManifest;
+  agesOf?: AgesOfManifest;
   /** A health-note list (stage 44, ADR 0643), as declared. */
   healthNotes?: { list: string; person: string };
   states?: StatesManifest;
@@ -1708,6 +1713,8 @@ export function buildRegistry(state: SchemaState): Map<string, ObjectDefinition>
       ...(allowance ? { allowance } : {}),
       ...(discount ? { discount } : {}),
       ...(object.definition.agreements ? { agreements: object.definition.agreements } : {}),
+      ...(object.definition.ages ? { ages: object.definition.ages } : {}),
+      ...(object.definition.agesOf ? { agesOf: object.definition.agesOf } : {}),
       ...(object.definition.healthNotes ? { healthNotes: object.definition.healthNotes } : {}),
       ...(restricted.length ? { restricted } : {}),
       ...(object.definition.states ? { states: object.definition.states } : {}),

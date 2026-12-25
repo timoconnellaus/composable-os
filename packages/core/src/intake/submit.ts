@@ -22,7 +22,7 @@ import { notifyStatements } from "../notifications/send.ts";
 import { type HandlerContext, type RecordChange, recordHostChange } from "../operation.ts";
 import { createRecord } from "../operations/record.ts";
 import { extensionSettingValues } from "../records/windows.ts";
-import { hasLiveGuardian, isLiveDependant } from "../visibility/guardians.ts";
+import { isChild, isLiveDependant } from "../visibility/guardians.ts";
 import { orgReader } from "../visibility/index.ts";
 import { type Asker, type OpenForm, openForm } from "./forms.ts";
 import {
@@ -436,7 +436,7 @@ export async function submitIntake(
   const view = hostView(ctx, form.anonymous);
   // A link for a child (a Person with a live guardian) is answered by someone else: what they
   // type fills none of the child's fields, and no "keep me updated" yes is kept for the child.
-  const guarded = link ? await hasLiveGuardian(ctx.db, link.personId) : false;
+  const guarded = link ? await isChild(ctx.db, link.personId) : false;
   const given = form.anonymous ? {} : personAnswers(form.questions, answers);
   const typed =
     given.email && asker !== "customer" && !link ? await usableAddress(ctx, given.email) : null;

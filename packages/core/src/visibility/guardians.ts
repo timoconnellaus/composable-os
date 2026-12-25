@@ -242,25 +242,23 @@ export async function sharedEmailWarning(
 }
 
 /**
- * Whether `personId` is a live dependant of anyone (a child, for consent to be contacted: news
- * and offers never go to them, ADR 0675). One statement.
+ * Whether `personId` is a child now, for consent to be contacted: news and offers never go to one
+ * (ADR 0675). By their date of birth, under the age the business says a parent signs until (ADR
+ * 2040); with no date held, a live dependant of anyone. The database's own rule
+ * (`core_person_child`), so a linked child stops being one on their birthday with no write. Someone
+ * staff marked a minor is `isMinor`'s (agreements/due.ts). One statement.
  */
-export async function hasLiveGuardian(
-  db: Kysely<CoreDatabase>,
-  personId: string,
-): Promise<boolean> {
+export async function isChild(db: Kysely<CoreDatabase>, personId: string): Promise<boolean> {
   const { rows } = await sql<{
-    one: number;
-  }>`SELECT 1 AS one FROM core_person_link l JOIN core_person g ON g.id = l.guardian_id AND g.deleted_at IS NULL WHERE l.dependant_id = ${personId} AND l.kind = ${GUARDIAN_LINK} AND l.ended_at IS NULL LIMIT 1`.execute(
-    db,
-  );
-  return rows.length > 0;
+    child: boolean | number;
+  }>`SELECT core_person_child(${personId}, now()) AS child`.execute(db);
+  return Boolean(rows[0]?.child);
 }
 
 /** Addresses per statement in `peopleAtAddresses`: at most 100 bound values. */
 const ADDRESSES_PER_STATEMENT = 90;
 
-/** A live Person who holds an address, and whether they are a live dependant (a child). */
+/** A live Person who holds an address, and whether they are a child (`isChild`). */
 export interface AddressHolder {
   id: string;
   child: boolean;
@@ -284,7 +282,7 @@ export function mailboxSql(column: string) {
 /**
  * Who an address a message is sent to belongs to, for consent to be contacted (ADR 0678): by the
  * mailbox each reaches (`mailboxKey`, the key the suppression list uses), the live People with a
- * live address reaching it, and whether each has a live guardian. One statement per 90
+ * live address reaching it, and whether each is a child. One statement per 90
  * addresses, whatever the batch: the host asks it once for every recipient of a send.
  */
 export async function peopleAtAddresses(
@@ -333,9 +331,9 @@ export async function peopleAtNumbers(
   return out;
 }
 
-/** Whether the row's Person `p` has a live guardian. */
+/** Whether the row's Person `p` is a child now (`isChild`). */
 function childSql() {
-  return sql`EXISTS (SELECT 1 FROM core_person_link l JOIN core_person g ON g.id = l.guardian_id AND g.deleted_at IS NULL WHERE l.dependant_id = p.id AND l.kind = ${GUARDIAN_LINK} AND l.ended_at IS NULL)`;
+  return sql`core_person_child(p.id, now())`;
 }
 
 function collectHolders(

@@ -204,7 +204,7 @@ export async function planAcceptance(
   } else if (request.personId === null) {
     throw new NotFoundError("person", "");
   }
-  const facts = request.personId === null ? null : await personFacts(db, request.personId);
+  const facts = request.personId === null ? null : await personFacts(db, request.personId, now);
   if (facts && (!facts.exists || facts.inTrash)) {
     throw new NotFoundError("person", request.personId ?? "");
   }
@@ -214,12 +214,18 @@ export async function planAcceptance(
   if (request.by === "guardian") {
     const guardian = request.agentPersonId ?? "";
     // A minor never agrees for anyone (review of PR #274, 7a).
-    if (isMinor(await personFacts(db, guardian))) {
+    if (isMinor(await personFacts(db, guardian, now))) {
       throw new ForbiddenError("A parent or guardian agrees for you.", { rule: "agreement_minor" });
     }
     if (!request.personId || !(await isLiveDependant(db, guardian, request.personId))) {
       // As if the Person were not there: a link is shown only to its own people (ADR 0540).
       throw new NotFoundError("person", request.personId ?? "");
+    }
+    // A dependant whose date of birth says they are grown agrees for themselves (ADR 2040).
+    if (facts && !isMinor(facts)) {
+      throw new ForbiddenError("They are old enough to agree for themselves.", {
+        rule: "agreement_not_a_minor",
+      });
     }
   }
 

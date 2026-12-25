@@ -14,6 +14,7 @@
 // with another record than one the cron read as waiting.
 import type { CrmDb } from "@composable-os/db";
 import { z } from "zod";
+import { AGE_RULES } from "../ages/enforce.ts";
 import type { EventSink } from "../automations/types.ts";
 import {
   beforeCutoff,
@@ -390,6 +391,11 @@ export async function runWaitlistDue(
         if (r.rule === "allowance") {
           // Nothing they hold can pay for it now: passed over, still waiting (decision 7).
           await passOver(id, r.reason ?? "no_holder");
+          continue;
+        }
+        if (AGE_RULES.some((rule) => rule === r.rule)) {
+          // Their age was asked when they joined the list; a date or a rule changed since.
+          await passOver(id, r.rule ?? "ages");
           continue;
         }
         if (r.rule === "capacity" && (await holdsOn(db.query, t, on)) === 0) {

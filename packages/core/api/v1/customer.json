@@ -1742,6 +1742,7 @@
         "me.agreements.list",
         "me.agreements.pdf",
         "me.attention",
+        "me.birthDate.get",
         "me.birthday.get",
         "me.calendarFeed.status",
         "me.contact.choices",
@@ -1935,6 +1936,7 @@
         "me.agreements.list",
         "me.agreements.pdf",
         "me.attention",
+        "me.birthDate.get",
         "me.birthday.get",
         "me.calendarFeed.status",
         "me.contact.choices",
@@ -2097,6 +2099,7 @@
         "me.agreements.list",
         "me.agreements.pdf",
         "me.attention",
+        "me.birthDate.get",
         "me.birthday.get",
         "me.calendarFeed.status",
         "me.contact.choices",
@@ -3032,6 +3035,118 @@
       "invalidates": []
     },
     {
+      "name": "me.birthDate.get",
+      "description": "Your own date of birth as the business has it, or that of someone you act for, as a signed-in customer. Null when none is held. Read-only.",
+      "risk": "read",
+      "audiences": ["customer"],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "personId": {
+            "description": "Someone you act for (per_…); leave out for yourself",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "birthDate": {
+            "description": "YYYY-MM-DD; null when none is held",
+            "type": ["string", "null"]
+          },
+          "age": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Age today, in whole years"
+          }
+        },
+        "required": ["birthDate", "age"],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
+      "name": "me.birthDate.set",
+      "description": "Give your date of birth, or that of someone you act for, as a signed-in customer. Given once: the business changes it after that. Your birthday's day and month follow it.",
+      "risk": "write",
+      "audiences": ["customer"],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "birthDate": {
+            "type": "string",
+            "description": "A date of birth, YYYY-MM-DD"
+          },
+          "personId": {
+            "description": "Someone you act for (per_…); leave out for yourself",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": ["birthDate"],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "birthDate": {
+            "description": "YYYY-MM-DD; null when none is held",
+            "type": ["string", "null"]
+          },
+          "age": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Age today, in whole years"
+          }
+        },
+        "required": ["birthDate", "age"],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "me.agreements.asked",
+        "me.agreements.due",
+        "me.agreements.get",
+        "me.agreements.list",
+        "me.agreements.pdf",
+        "me.attention",
+        "me.birthDate.get",
+        "me.birthday.get",
+        "me.calendarFeed.status",
+        "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
+        "me.family",
+        "me.get",
+        "me.portal",
+        "me.sessions.list",
+        "my.get",
+        "my.list"
+      ]
+    },
+    {
       "name": "me.birthday.get",
       "description": "Your birthday as the business has it, as a signed-in customer: day and month only, or null when none is recorded. Read-only.",
       "risk": "read",
@@ -3162,6 +3277,7 @@
         "me.agreements.list",
         "me.agreements.pdf",
         "me.attention",
+        "me.birthDate.get",
         "me.birthday.get",
         "me.calendarFeed.status",
         "me.contact.choices",
@@ -3202,6 +3318,7 @@
         "me.agreements.list",
         "me.agreements.pdf",
         "me.attention",
+        "me.birthDate.get",
         "me.birthday.get",
         "me.calendarFeed.status",
         "me.contact.choices",
@@ -3246,6 +3363,7 @@
         "me.agreements.list",
         "me.agreements.pdf",
         "me.attention",
+        "me.birthDate.get",
         "me.birthday.get",
         "me.calendarFeed.status",
         "me.contact.choices",
@@ -3357,6 +3475,7 @@
         "me.agreements.list",
         "me.agreements.pdf",
         "me.attention",
+        "me.birthDate.get",
         "me.birthday.get",
         "me.calendarFeed.status",
         "me.contact.choices",
@@ -3549,6 +3668,7 @@
         "me.agreements.list",
         "me.agreements.pdf",
         "me.attention",
+        "me.birthDate.get",
         "me.birthday.get",
         "me.calendarFeed.status",
         "me.contact.choices",
@@ -3804,6 +3924,7 @@
         "me.agreements.list",
         "me.agreements.pdf",
         "me.attention",
+        "me.birthDate.get",
         "me.birthday.get",
         "me.calendarFeed.status",
         "me.contact.choices",
@@ -4140,6 +4261,7 @@
         "me.agreements.list",
         "me.agreements.pdf",
         "me.attention",
+        "me.birthDate.get",
         "me.birthday.get",
         "me.calendarFeed.status",
         "me.contact.choices",
@@ -4194,6 +4316,7 @@
         "me.agreements.list",
         "me.agreements.pdf",
         "me.attention",
+        "me.birthDate.get",
         "me.birthday.get",
         "me.calendarFeed.status",
         "me.contact.choices",
@@ -4365,6 +4488,7 @@
         "me.agreements.list",
         "me.agreements.pdf",
         "me.attention",
+        "me.birthDate.get",
         "me.birthday.get",
         "me.calendarFeed.status",
         "me.contact.choices",
@@ -4425,6 +4549,7 @@
         "me.agreements.list",
         "me.agreements.pdf",
         "me.attention",
+        "me.birthDate.get",
         "me.birthday.get",
         "me.calendarFeed.status",
         "me.contact.choices",
@@ -4466,6 +4591,7 @@
         "me.agreements.list",
         "me.agreements.pdf",
         "me.attention",
+        "me.birthDate.get",
         "me.birthday.get",
         "me.calendarFeed.status",
         "me.contact.choices",
@@ -4515,6 +4641,7 @@
         "me.agreements.list",
         "me.agreements.pdf",
         "me.attention",
+        "me.birthDate.get",
         "me.birthday.get",
         "me.calendarFeed.status",
         "me.contact.choices",
@@ -4716,6 +4843,7 @@
         "me.agreements.list",
         "me.agreements.pdf",
         "me.attention",
+        "me.birthDate.get",
         "me.birthday.get",
         "me.calendarFeed.status",
         "me.contact.choices",
@@ -4756,6 +4884,7 @@
         "me.agreements.list",
         "me.agreements.pdf",
         "me.attention",
+        "me.birthDate.get",
         "me.birthday.get",
         "me.calendarFeed.status",
         "me.contact.choices",
@@ -4858,6 +4987,7 @@
         "me.agreements.list",
         "me.agreements.pdf",
         "me.attention",
+        "me.birthDate.get",
         "me.birthday.get",
         "me.calendarFeed.status",
         "me.contact.choices",
@@ -7423,6 +7553,97 @@
       "invalidates": []
     },
     {
+      "name": "person.agesFit",
+      "description": "Which of some records with ages (plans, passes, class types) fit a person today. fits is true, false, or null when it has ages and the person has no date of birth. words says the ages in force, null when anyone may. Staff ask about anyone they see; a customer about themselves or someone they act for. Read-only.",
+      "risk": "read",
+      "audiences": ["customer"],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 81,
+            "description": "The object, e.g. x.memberships.plan"
+          },
+          "ids": {
+            "minItems": 1,
+            "maxItems": 200,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
+          },
+          "personId": {
+            "description": "Who; a customer may leave it out for themselves",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": ["object", "ids"]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "person": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "self": {
+                "type": "boolean"
+              },
+              "age": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Today, in whole years"
+              }
+            },
+            "required": ["id", "name", "self", "age"],
+            "additionalProperties": false
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "words": {
+                  "type": ["string", "null"]
+                },
+                "fits": {
+                  "type": ["boolean", "null"]
+                }
+              },
+              "required": ["id", "words", "fits"],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": ["person", "items"],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
       "name": "quote.accept",
       "description": "Accept a quote from its link, as its customer: give the quote's id and the link's token, the version of the business's quote terms you read, the name you type, and a signature when the terms are agreed to by drawing. Recorded for good as the customer's acceptance of the terms, with the quote as it was shown; a copy is emailed. A quote that asks for a deposit has its deposit invoice issued at once and emailed with its PDF. A quote past its valid-until cannot be accepted.",
       "risk": "write",
@@ -9851,6 +10072,7 @@
         "me.agreements.list",
         "me.agreements.pdf",
         "me.attention",
+        "me.birthDate.get",
         "me.birthday.get",
         "me.calendarFeed.status",
         "me.contact.choices",
@@ -10034,6 +10256,7 @@
         "me.agreements.list",
         "me.agreements.pdf",
         "me.attention",
+        "me.birthDate.get",
         "me.birthday.get",
         "me.calendarFeed.status",
         "me.contact.choices",
@@ -10185,6 +10408,7 @@
         "me.agreements.list",
         "me.agreements.pdf",
         "me.attention",
+        "me.birthDate.get",
         "me.birthday.get",
         "me.calendarFeed.status",
         "me.contact.choices",
@@ -10565,6 +10789,7 @@
         "me.agreements.list",
         "me.agreements.pdf",
         "me.attention",
+        "me.birthDate.get",
         "me.birthday.get",
         "me.calendarFeed.status",
         "me.contact.choices",
@@ -11102,6 +11327,7 @@
         "me.agreements.list",
         "me.agreements.pdf",
         "me.attention",
+        "me.birthDate.get",
         "me.birthday.get",
         "me.calendarFeed.status",
         "me.contact.choices",
@@ -11989,6 +12215,7 @@
         "me.agreements.list",
         "me.agreements.pdf",
         "me.attention",
+        "me.birthDate.get",
         "me.birthday.get",
         "me.calendarFeed.status",
         "me.contact.choices",
@@ -12064,6 +12291,7 @@
         "me.agreements.list",
         "me.agreements.pdf",
         "me.attention",
+        "me.birthDate.get",
         "me.birthday.get",
         "me.calendarFeed.status",
         "me.contact.choices",
@@ -12257,6 +12485,7 @@
         "me.agreements.list",
         "me.agreements.pdf",
         "me.attention",
+        "me.birthDate.get",
         "me.birthday.get",
         "me.calendarFeed.status",
         "me.contact.choices",
@@ -12522,6 +12751,7 @@
         "me.agreements.list",
         "me.agreements.pdf",
         "me.attention",
+        "me.birthDate.get",
         "me.birthday.get",
         "me.calendarFeed.status",
         "me.contact.choices",
@@ -12603,6 +12833,7 @@
         "me.agreements.list",
         "me.agreements.pdf",
         "me.attention",
+        "me.birthDate.get",
         "me.birthday.get",
         "me.calendarFeed.status",
         "me.contact.choices",
@@ -12738,6 +12969,7 @@
         "me.agreements.list",
         "me.agreements.pdf",
         "me.attention",
+        "me.birthDate.get",
         "me.birthday.get",
         "me.calendarFeed.status",
         "me.contact.choices",
@@ -13541,6 +13773,7 @@
         "me.agreements.list",
         "me.agreements.pdf",
         "me.attention",
+        "me.birthDate.get",
         "me.birthday.get",
         "me.calendarFeed.status",
         "me.contact.choices",
@@ -13635,6 +13868,7 @@
         "me.agreements.list",
         "me.agreements.pdf",
         "me.attention",
+        "me.birthDate.get",
         "me.birthday.get",
         "me.calendarFeed.status",
         "me.contact.choices",
@@ -13730,6 +13964,7 @@
         "me.agreements.list",
         "me.agreements.pdf",
         "me.attention",
+        "me.birthDate.get",
         "me.birthday.get",
         "me.calendarFeed.status",
         "me.contact.choices",
@@ -14060,6 +14295,7 @@
         "me.agreements.list",
         "me.agreements.pdf",
         "me.attention",
+        "me.birthDate.get",
         "me.birthday.get",
         "me.calendarFeed.status",
         "me.contact.choices",
@@ -14150,6 +14386,7 @@
         "me.agreements.list",
         "me.agreements.pdf",
         "me.attention",
+        "me.birthDate.get",
         "me.birthday.get",
         "me.calendarFeed.status",
         "me.contact.choices",
@@ -14328,6 +14565,7 @@
         "me.agreements.list",
         "me.agreements.pdf",
         "me.attention",
+        "me.birthDate.get",
         "me.birthday.get",
         "me.calendarFeed.status",
         "me.contact.choices",
@@ -14605,6 +14843,7 @@
         "me.agreements.list",
         "me.agreements.pdf",
         "me.attention",
+        "me.birthDate.get",
         "me.birthday.get",
         "me.calendarFeed.status",
         "me.contact.choices",
@@ -15302,6 +15541,7 @@
         "me.agreements.list",
         "me.agreements.pdf",
         "me.attention",
+        "me.birthDate.get",
         "me.birthday.get",
         "me.calendarFeed.status",
         "me.contact.choices",
@@ -16038,6 +16278,7 @@
         "me.agreements.list",
         "me.agreements.pdf",
         "me.attention",
+        "me.birthDate.get",
         "me.birthday.get",
         "me.calendarFeed.status",
         "me.contact.choices",

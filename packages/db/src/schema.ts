@@ -1933,6 +1933,20 @@ export interface CoreRestrictedValueTable {
   written_at: string;
 }
 
+/**
+ * Migration 2240 (stage 144, ADR 2040): a person's full date of birth, in a table of its own that
+ * no rec_* view, export, search or query reads. `packages/core/src/ages` is the one reader. The day
+ * and month are core_person's too (ADR 0803) and are set with it.
+ */
+export interface CorePersonBirthDateTable {
+  person_id: string;
+  /** YYYY-MM-DD. */
+  birth_date: string;
+  given_by: "person" | "guardian" | "staff";
+  set_by: string | null;
+  set_at: string;
+}
+
 /** Migration 0851 (ADR 0642): a Person staff marked as a minor. */
 export interface CoreAgreementMinorTable {
   person_id: string;
@@ -5716,6 +5730,7 @@ export interface CoreDatabase {
   core_stock_level: CoreStockLevelTable;
   core_stock_low: CoreStockLowTable;
   core_person_link: CorePersonLinkTable;
+  core_person_birth_date: CorePersonBirthDateTable;
   core_person_carer: CorePersonCarerTable;
   core_note_kind: CoreNoteKindTable;
   core_note_share_seen: CoreNoteShareSeenTable;
