@@ -114,7 +114,8 @@ async function compute(db: Kysely<CoreDatabase>, now: string): Promise<PlanOnSal
     // biome-ignore lint/suspicious/noExplicitAny: the source is a registry-driven view, not a key of the typed schema.
     let query = (db as any).selectFrom(source).select("id");
     const price = columnOf(sellable.price);
-    if (price) query = query.where(sql.ref(price), ">", 0);
+    // A plan with prices of its own records is priced by those (ADR 2110).
+    if (price && !sellable.recurring.prices) query = query.where(sql.ref(price), ">", 0);
     // A date compares as its day: a window that ends today is still open (priceLines decides).
     const day = now.slice(0, 10);
     const from = columnOf(sellable.saleWindow?.from);
@@ -153,21 +154,27 @@ async function priced(
   id: string,
   currency: string,
   now: string,
+  priceId?: string,
 ): Promise<PlanOnSaleRef | null> {
   try {
     const [line] = await priceLines(
       db,
-      [{ object: object.name, id, quantity: 1 }],
+      [{ object: object.name, id, quantity: 1, priceId }],
       currency,
       now,
       PUBLIC,
       { plans: true },
     );
-    return line?.recurring && line.unitPrice > 0
+    return line?.recurring && (line.unitPrice > 0 || line.price)
       ? { object: object.name, id, title: line.title }
       : null;
   } catch (error) {
-    if (error instanceof ValidationError) return null;
+    if (error instanceof ValidationError) {
+      // Several prices to choose from: any one of them is on sale.
+      const { rule, prices } = (error.details ?? {}) as { rule?: string; prices?: string[] };
+      const [first] = rule === "choose_price" ? (prices ?? []) : [];
+      return first && !priceId ? priced(db, object, id, currency, now, first) : null;
+    }
     throw error;
   }
 }

@@ -394,7 +394,12 @@ One person's ticket, granted by the host when its order was paid, with a code th
     "live": [
       "valid",
       "used"
-    ]
+    ],
+    "zone": "event.timezone",
+    "says": {
+      "used": "came",
+      "void": "called_off"
+    }
   }
 }
 ```

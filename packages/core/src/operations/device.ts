@@ -515,13 +515,14 @@ export const deviceClaim = defineOperation({
 export const deskStatus = defineOperation({
   name: "desk.status",
   description:
-    "On the desk origin: whether this browser is an enrolled device, and if so its name and use, " +
-    "so the tablet shows Enter code or Enrol. Reads nothing else. Read-only.",
+    "On the desk origin: whether this browser is an enrolled device, and if so its name, use and " +
+    "role, so the tablet shows Enter code, Check in or Enrol. Reads nothing else. Read-only.",
   input: z.object({}).strict(),
   output: z.object({
     enrolled: z.boolean(),
     name: z.string().nullable(),
     use: z.enum(DEVICE_USES).nullable(),
+    role: z.string().nullable(),
   }),
   permission: "records:read",
   risk: "read",
@@ -531,7 +532,7 @@ export const deskStatus = defineOperation({
   mcp: { expose: false },
   async handler(_input, ctx) {
     const { desk, request } = deskRequestOf(ctx.desk);
-    const none = { enrolled: false, name: null, use: null };
+    const none = { enrolled: false, name: null, use: null, role: null };
     if (!request.credential || request.credential.length > 200) return none;
     const hash = await secretHash(desk.secret, "credential", request.credential);
     const row = await ctx.db
@@ -539,6 +540,7 @@ export const deskStatus = defineOperation({
       .select([
         "name",
         "use",
+        "role",
         "rotated_at",
         "credential_hash",
         "pending_credential_hash",
@@ -566,7 +568,7 @@ export const deskStatus = defineOperation({
     ) {
       return none;
     }
-    return { enrolled: true, name: row.name, use: row.use };
+    return { enrolled: true, name: row.name, use: row.use, role: row.role };
   },
 });
 

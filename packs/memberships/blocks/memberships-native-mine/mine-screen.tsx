@@ -12,6 +12,7 @@
 import { say } from "@composable-os/client";
 import type { Holding, MembershipsHooks } from "@composable-os/pack-memberships/client";
 import {
+  agreedWords,
   allowsWords,
   changeWords,
   coolingOffClosedWords,
@@ -72,7 +73,7 @@ export function MyMembershipsScreen({
                 { day: localDay(status.until) },
               )
             : (coolOffProgressWords(status, { amounts: false }) ?? coolingOffClosedWords(status));
-          return [changeWords(sub), words].filter(Boolean).join(" ") || null;
+          return [agreedWords(sub), changeWords(sub), words].filter(Boolean).join(" ") || null;
         }}
       />
       {cooledOff.map((sub) => (

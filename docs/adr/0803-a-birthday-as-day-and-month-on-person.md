@@ -76,3 +76,9 @@ member said.
   lets the AI rule above live in one place.
 - **A table of its own.** Two nullable columns on the Person, erased with the row, are simpler and
   need no merge code beyond the rule.
+
+## Amended 2026-12-25: a full date of birth may be held (stage 144, [ADR 2040](2040-a-date-of-birth-and-who-is-a-child.md))
+"Day and month, nothing else" stays true of the birthday. A person may now also have a full date of
+birth, in a table of its own that no view, list, export or assistant reads. Setting it sets the
+birthday's day and month, and while one is held they change only with it (`birth_date_held`). It is
+the date, not the birthday, that says how old someone is and whether they are a child.

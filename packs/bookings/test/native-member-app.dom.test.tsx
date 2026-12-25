@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 // The gym's phone app as a member presses it (bookings-native-member-app on the shared shell):
-// the four tabs, a class opened over them, "See classes" from Bookings, Account's rows with the
+// the five tabs, Home and its news, a class opened over them, what other packs put on a tab, Account's rows with the
 // check-in code and PIN, and signing out. The host's answers are the screen previews' made-up
 // gym; React Native is drawn with plain elements (blocks/test/react-native-shim.tsx).
 import {
@@ -8,9 +8,15 @@ import {
   type AgreementsOperations,
   type AskedState,
   createAgreementsHooks,
+  createDoorHooks,
+  createOpeningHoursHooks,
+  DOOR_HOOKS_CALL,
+  type DoorOperations,
+  OPENING_HOURS_HOOKS_CALL,
+  type OpeningHoursOperations,
 } from "@composable-os/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act } from "react";
+import { act, type ComponentProps } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -22,12 +28,23 @@ import {
   signIn,
 } from "../../../apps/screens/previews/data/account.ts";
 import { justMe, myWeek, week } from "../../../apps/screens/previews/data/bookings.ts";
+import { doorCode, getInNow } from "../../../apps/screens/previews/data/getting-in.ts";
+import { hoursNow } from "../../../apps/screens/previews/data/opening-hours.ts";
 import { type Answers, fakeClient, NOW, react } from "../../../apps/screens/src/fake.ts";
 import { wearWords } from "../../../apps/screens/src/words.ts";
 import { AppShell } from "../../../blocks/native-app/app-shell.tsx";
+import { Button } from "../../../blocks/native-base/button.tsx";
+import { Screen } from "../../../blocks/native-base/screen.tsx";
+import { TabParts } from "../../../blocks/native-base/tab-parts.tsx";
 import { Text } from "../../../blocks/native-base/text.tsx";
 import { inputs, Platform, phoneBack } from "../../../blocks/test/react-native-shim.tsx";
-import { memberTabs } from "../blocks/bookings-native-member-app/member-app.tsx";
+import { newsPart } from "../../content/blocks/content-native-news/news-part.tsx";
+import {
+  CONTENT_HOOKS_CALL,
+  type ContentOperations,
+  createContentHooks,
+} from "../../content/client/index.ts";
+import { type MemberTab, memberTabs } from "../blocks/bookings-native-member-app/member-app.tsx";
 import {
   BOOKINGS_HOOKS_CALL,
   type BookingsOperations,
@@ -88,10 +105,17 @@ const countAsked = () => {
 };
 const pin = { set: [] as unknown[], refuse: true };
 
+type TabProps = Parameters<typeof memberTabs>[0];
+type ShellProps = ComponentProps<typeof AppShell<MemberTab>>;
+
 async function open(
   answers: Answers<BookingsOperations> = {},
   signOut = async () => {},
   agreements = agreementsHooks(),
+  parts: Partial<
+    Pick<TabProps, "home" | "book" | "calendar" | "training" | "trainingParts" | "door">
+  > = {},
+  shell: Partial<Pick<ShellProps, "link" | "headerRight">> = {},
 ) {
   const bookings = createBookingsHooks(
     react,
@@ -104,6 +128,12 @@ async function open(
   );
   let signedIn = true;
   const tabs = memberTabs({
+    hours: createOpeningHoursHooks(
+      react,
+      fakeClient<OpeningHoursOperations>(OPENING_HOURS_HOOKS_CALL, {
+        "openingHours.now": hoursNow,
+      }),
+    ),
     training: <Text>Lower body</Text>,
     bookings: {
       ...bookings,
@@ -160,50 +190,327 @@ async function open(
       signedIn = false;
     },
     onDeleted: () => {},
+    ...parts,
   });
-  await act(async () =>
-    root.render(
-      <QueryClientProvider
-        client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
-      >
-        <AppShell
-          session={{
-            signedIn: async () => signedIn,
-            requestCode: async () => true,
-            signIn: async () => true,
-            signOut: async () => {
-              await signOut();
-              signedIn = false;
-            },
-          }}
-          onSignedOut={() => {}}
-          tabs={tabs}
-        />
-      </QueryClientProvider>,
-    ),
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const session = {
+    signedIn: async () => signedIn,
+    requestCode: async () => true,
+    signIn: async () => true,
+    signOut: async () => {
+      await signOut();
+      signedIn = false;
+    },
+  };
+  const onSignedOut = () => {};
+  follow = async (link) => {
+    await act(async () =>
+      root.render(
+        <QueryClientProvider client={client}>
+          <AppShell
+            session={session}
+            onSignedOut={onSignedOut}
+            tabs={tabs}
+            {...shell}
+            {...(link ? { link } : {})}
+          />
+        </QueryClientProvider>,
+      ),
+    );
+    await settle();
+  };
+  await follow();
+}
+
+/** Draws the app again as a link into it arrives; `open` sets it. */
+let follow: (link?: ShellProps["link"]) => Promise<void> = async () => {};
+
+const TABS = ["Home", "Book", "Calendar", "Training", "Account"];
+const roles = (role: string) => [...el.querySelectorAll<HTMLElement>(`[data-role="${role}"]`)];
+const names = (nodes: HTMLElement[]) => nodes.map((node) => node.textContent ?? "");
+/** The tabs along the foot, and the switch at the top of Book when it is there. */
+const bars = () => roles("tablist").map((bar) => [...bar.querySelectorAll<HTMLElement>("*")]);
+const tabsOf = (bar: HTMLElement[] | undefined) =>
+  (bar ?? []).filter((node) => node.dataset.role === "tab");
+const tabNames = () => names(tabsOf(bars().at(-1)));
+const segments = () => (bars().length > 1 ? names(tabsOf(bars()[0])) : []);
+const selectedTab = () =>
+  tabsOf(bars().at(-1)).find((node) => node.dataset.selected === "true")?.textContent;
+const pressable = () => names([...el.querySelectorAll<HTMLElement>("rn-pressable")]);
+/** Whether a screen is open over the tab. */
+const behind = () => Boolean(el.querySelector("[data-hidden=true]"));
+
+/** The Content pack's posts, as the host answers them. */
+const sauna = {
+  object: "content.post",
+  id: "post_sauna",
+  values: {
+    title: "The sauna is open",
+    slug: "the-sauna-is-open",
+    excerpt: "Book it from Book, then Rooms.",
+    body: {
+      blocks: [
+        {
+          type: "paragraph" as const,
+          content: [{ type: "text" as const, text: "Two hours at a time." }],
+        },
+      ],
+    },
+    publishedAt: "2026-03-01T00:00:00.000Z",
+  },
+};
+const movedPost = {
+  ...sauna,
+  id: "post_moved",
+  values: { title: "Old address", slug: "old-address" },
+};
+const asked = { posts: undefined as unknown };
+function news({ posts }: { posts: (typeof sauna | typeof movedPost)[] }) {
+  const content = createContentHooks(
+    react,
+    fakeClient<ContentOperations>(CONTENT_HOOKS_CALL, {
+      "x.content.categories": { categories: [{ id: "cat_news", name: "News", slug: "news" }] },
+      "content.list": (input) => {
+        asked.posts = input;
+        return { items: posts, nextCursor: null };
+      },
+      "content.get": (input) =>
+        input.slug === "old-address"
+          ? { kind: "redirect", object: "content.post", slug: "the-sauna-is-open" }
+          : { kind: "record", ...sauna },
+    }),
   );
-  await settle();
+  return newsPart({ content, openUrl: () => {}, mediaUrl: () => "", zone: "Australia/Sydney" });
 }
 
 describe("the gym's phone app", () => {
-  it("opens on Training, with the four tabs in order", async () => {
+  it("opens on Home, with the five tabs in order", async () => {
     await open();
-    says("Lower body");
-    expect(el.textContent).toMatch(/Training.*Classes.*Bookings.*Account/);
+    says("Morning HIIT");
+    expect(tabNames()).toEqual(["Home", "Book", "Calendar", "Training", "Account"]);
   });
 
-  it("a class opens over the tabs, and Android's back closes it, then goes to Training", async () => {
+  it("Home has the next booking, pressed to open it under Calendar", async () => {
     await open();
-    await press("Classes");
+    says("Next");
+    says("Tomorrow 6:30 am · Sam Rivera");
+    await press("Morning HIIT");
+    says("Cancel booking");
+    saysNo("Training");
+    expect(await back()).toBe(true);
+    says("Calendar");
+    saysNo("Cancel booking");
+    expect(selectedTab()).toBe("Calendar");
+    expect(await back()).toBe(true);
+    says("Next");
+    expect(await back()).toBe(false);
+  });
+
+  it("nothing booked and no news: Home has one clear next step", async () => {
+    await open({ "x.bookings.mine": { bookings: [] } }, undefined, undefined, {
+      home: [news({ posts: [] })],
+    });
+    says("Nothing booked");
+    saysNo("News");
+    expect(pressable().filter((words) => !TABS.includes(words))).toEqual(["Book a class"]);
+    await press("Book a class");
+    says("Evening Spin");
+  });
+
+  it("a place on the waitlist, or in a class the gym cancelled, is not the next booking", async () => {
+    const [first] = myWeek.bookings;
+    if (!first) throw new Error("no booking");
+    await open({
+      "x.bookings.mine": {
+        bookings: [
+          { ...first, id: "a", title: "Waited for", state: "waiting", position: 2 },
+          { ...first, id: "b", title: "Called off", classState: "cancelled" },
+          { ...first, id: "c", title: "Held" },
+        ],
+      },
+    });
+    says("Held");
+    saysNo("Waited for");
+    saysNo("Called off");
+  });
+
+  it("marked as come to a class on now, it is still the next booking: its link is there", async () => {
+    const [first] = myWeek.bookings;
+    if (!first) throw new Error("no booking");
+    await open({
+      "x.bookings.mine": { bookings: [{ ...first, title: "On now", state: "attended" }] },
+    });
+    says("On now");
+    await press("On now");
+    saysNo("Cancel booking");
+  });
+
+  it("the bookings did not load: Home says so and tries again", async () => {
+    let fails = true;
+    await open({
+      "x.bookings.mine": () => {
+        if (fails) throw new Error("no signal");
+        return myWeek;
+      },
+    });
+    says("We could not load your bookings.");
+    saysNo("Nothing booked");
+    fails = false;
+    await press("Try again");
+    says("Morning HIIT");
+  });
+
+  it("the news on Home: up to three posts of the gym's News category, each opened to read", async () => {
+    await open({}, undefined, undefined, { home: [news({ posts: [sauna, movedPost] })] });
+    says("News");
+    says("The sauna is open");
+    says("Book it from Book, then Rooms.");
+    expect(asked.posts).toEqual({
+      object: "content.post",
+      limit: 3,
+      filter: { field: "category", op: "eq", value: "cat_news" },
+    });
+    await press("The sauna is open");
+    says("Two hours at a time.");
+    expect(behind()).toBe(true);
+    expect(await back()).toBe(true);
+    expect(behind()).toBe(false);
+    says("Morning HIIT");
+    // An address that changed is followed to the post's own.
+    await press("Old address");
+    says("Two hours at a time.");
+    await press("Home");
+    expect(behind()).toBe(false);
+  });
+
+  it("a link opens a booking under Calendar, also once the app is open", async () => {
+    const id = myWeek.bookings[0]?.id ?? "";
+    await open({}, undefined, undefined, {}, { link: { tab: "calendar", at: id } });
+    says("Cancel booking");
+    saysNo("Training");
+    await follow({ tab: "account" });
+    says("Your details");
+    await follow({ tab: "calendar", at: id });
+    says("Cancel booking");
+    // Someone else's booking, or one that is over, opens the list.
+    await follow({ tab: "calendar", at: "bk_gone" });
+    saysNo("Cancel booking");
+    says("Morning HIIT");
+  });
+
+  describe("what other packs put on the tabs", () => {
+    const rooms = {
+      key: "rooms",
+      label: "Rooms",
+      render: ({ from }: { from: string }) => (
+        <Screen title={from}>
+          <Text>The sauna</Text>
+        </Screen>
+      ),
+    };
+
+    it("Book has no switch with classes alone, and one between the parts it is given", async () => {
+      await open();
+      await press("Book");
+      saysNo("Rooms");
+      act(() => root.unmount());
+      root = createRoot(el);
+      await open({}, undefined, undefined, { book: [rooms] });
+      await press("Book");
+      expect(segments()).toEqual(["Classes", "Rooms"]);
+      await press("Rooms");
+      says("The sauna");
+      saysNo("Evening Spin");
+      expect(segments()).toEqual(["Classes", "Rooms"]);
+      await press("Classes");
+      await press("Evening Spin");
+      says("Book class");
+      expect(segments()).toEqual([]);
+    });
+
+    it("Book opens at a part by its key", async () => {
+      const card = {
+        key: "sauna",
+        render: ({ open }: { open: (tab: string, at?: string) => void }) => (
+          <Button label="Book the sauna" onPress={() => open("book", "rooms")} />
+        ),
+      };
+      await open({}, undefined, undefined, { home: [card], book: [rooms] });
+      await press("Book the sauna");
+      says("The sauna");
+      expect(selectedTab()).toBe("Book");
+    });
+
+    it("Calendar's screen can be the app's own", async () => {
+      await open({}, undefined, undefined, { calendar: () => <Text>The whole family</Text> });
+      await press("Calendar");
+      says("The whole family");
+      saysNo("Morning HIIT");
+    });
+
+    it("the training screen draws the parts put on it", async () => {
+      await open({}, undefined, undefined, {
+        training: <TabParts />,
+        trainingParts: [{ key: "level", render: () => <Text>Green belt</Text> }],
+      });
+      saysNo("Green belt");
+      await press("Training");
+      says("Green belt");
+    });
+
+    it("Get in is on every tab while the host says so, and opens the door code", async () => {
+      const door = createDoorHooks(
+        react,
+        fakeClient<DoorOperations>(DOOR_HOOKS_CALL, {
+          "me.getIn": getInNow,
+          "me.getIn.code": doorCode,
+        }),
+      );
+      await open({}, undefined, undefined, { door });
+      for (const tab of ["Book", "Calendar", "Account", "Home"]) {
+        await press(tab);
+        says("Get in");
+      }
+      await press("Get in");
+      says("4417#");
+      expect(await back()).toBe(true);
+      saysNo("4417#");
+    });
+
+    it("Get in is across from a tab's title, and on no screen opened from it", async () => {
+      await open(
+        {},
+        undefined,
+        undefined,
+        {},
+        {
+          headerRight: (tab) => (tab === "account" ? null : <Button quiet label="Get in" />),
+        },
+      );
+      says("Get in");
+      await press("Book");
+      says("Get in");
+      await press("Evening Spin");
+      saysNo("Get in");
+      await back();
+      says("Get in");
+      await press("Account");
+      saysNo("Get in");
+    });
+  });
+
+  it("a class opens over the tabs, and Android's back closes it, then goes to Home, then out", async () => {
+    await open();
+    await press("Book");
     says("Evening Spin");
     await press("Evening Spin");
     says("Book class");
     saysNo("Training");
     expect(await back()).toBe(true);
     says("Training");
-    says("Morning HIIT");
+    says("Evening Spin");
     expect(await back()).toBe(true);
-    says("Lower body");
+    says("Next");
     expect(await back()).toBe(false);
   });
 
@@ -213,7 +520,7 @@ describe("the gym's phone app", () => {
       answer = done;
     });
     await open({ "x.bookings.mine": () => mine as unknown as typeof myWeek });
-    await press("Classes");
+    await press("Book");
     saysNo("Morning HIIT");
     await act(async () => answer(myWeek));
     await settle();
@@ -221,11 +528,22 @@ describe("the gym's phone app", () => {
     says("Booked");
   });
 
-  it("nothing booked: See classes opens the Classes tab", async () => {
+  it('nothing booked: Calendar offers "Book a class", which opens Book', async () => {
     await open({ "x.bookings.mine": { bookings: [] } });
-    await press("Bookings");
-    await press("See classes");
+    await press("Calendar");
+    await press("Book a class");
     says("Evening Spin");
+  });
+
+  it("Account opens the gym's hours, and goes back to the list", async () => {
+    await open();
+    await press("Account");
+    await press("Opening hours");
+    says("Staffed until 12:00 pm");
+    says("Boxing area");
+    act(() => void phoneBack());
+    await settle();
+    says("Check-in code");
   });
 
   it("Account has the member's sections and their check-in code, and a refused PIN says why", async () => {
@@ -258,7 +576,7 @@ describe("the gym's phone app", () => {
         throw new Error("no signal");
       },
     });
-    await press("Classes");
+    await press("Book");
     await press("Evening Spin");
     says("We could not load your bookings.");
     says("Try again");
@@ -402,7 +720,7 @@ describe("the gym's phone app", () => {
     }
     async function toClass(host: ReturnType<typeof gym>) {
       await open(host.answers, undefined, host.agreements);
-      await press("Classes");
+      await press("Book");
       await press(spin);
       await press("Book class");
     }
@@ -445,7 +763,7 @@ describe("the gym's phone app", () => {
         return book(input);
       }) as never;
       await open(answers, undefined, host.agreements);
-      await press("Classes");
+      await press("Book");
       await press(spin);
       await press("Book class");
       expect(await back()).toBe(true);
@@ -558,6 +876,66 @@ describe("the gym's phone app", () => {
       says("This class is now full");
       says("Your agreements are saved.");
       says("Join the waitlist");
+    });
+  });
+
+  describe("a class for some ages (stage 144)", () => {
+    const spin = "Evening Spin";
+    /** The host: no date of birth held until one is given; then it goes by the age. */
+    function gym(refusedAt?: string) {
+      const given: unknown[] = [];
+      const ages = { personId: "p_10", name: "Rachel", self: true, signIn: false };
+      const answers: Answers<BookingsOperations> = {
+        "x.bookings.mine": { bookings: [] },
+        "me.birthDate.set": ((input: unknown) => {
+          given.push(input);
+          return {};
+        }) as never,
+        "x.bookings.book": (() => {
+          const about = { ...ages, title: spin, words: "16 and over" };
+          if (!given.length)
+            return {
+              result: "refused",
+              reason: "birth_date_needed",
+              message: `${spin} is for 16 and over. Add your date of birth to book.`,
+              ages: about,
+            };
+          if (refusedAt)
+            return { result: "refused", reason: "ages", message: refusedAt, ages: about };
+          return { result: "booked", bookingId: "bk_new" };
+        }) as never,
+      };
+      return { given, answers };
+    }
+    async function giveDate() {
+      await press("Book");
+      await press(spin);
+      await press("Book class");
+      says("Your date of birth");
+      says(`${spin} is for 16 and over. We only ask once.`);
+      // Nothing is sent without a date.
+      await press("Continue");
+      says("Choose the day, month and year");
+      await press("Not set");
+      await press("Save");
+      await press("Continue");
+    }
+
+    it("asks for the member's date of birth once, then books the class", async () => {
+      const host = gym();
+      await open(host.answers);
+      await giveDate();
+      expect(host.given).toEqual([{ birthDate: "1996-01-01" }]);
+      says(`Booked: ${spin}`);
+    });
+
+    it("someone too young is told the ages, and is not booked", async () => {
+      const refused = `You are 15. ${spin} is for 16 and over.`;
+      const host = gym(refused);
+      await open(host.answers);
+      await giveDate();
+      says(refused);
+      saysNo(`Booked: ${spin}`);
     });
   });
 });

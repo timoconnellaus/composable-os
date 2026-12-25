@@ -442,6 +442,38 @@ const REFUSALS: Refusal[] = [
         { rule: "checkout_open" },
       ),
   },
+  // An amount waiting for a next payment (migration 2400, ADR 2201): it was taken, taken off or
+  // given to the payment provider a moment before.
+  {
+    rules: ["core_pending_charge_settled"],
+    refuse: () =>
+      new ConflictError("This changed a moment ago, so nothing was done. Look again in a minute.", {
+        rule: "charge_changed",
+      }),
+  },
+  // Credit and gift cards (migration 2350, ADR 2150): spent somewhere else a moment before, or
+  // given a moment before by the same person.
+  {
+    rules: ["core_stored_value_short"],
+    refuse: () =>
+      new ConflictError("There is not that much left: some of it was just used. Look again.", {
+        rule: "credit_short",
+      }),
+  },
+  {
+    rules: ["core_stored_value_ledger", "core_stored_value_kept", "core_stored_value_fixed"],
+    refuse: () =>
+      new ConflictError("This credit changed a moment ago, so nothing was done. Look again.", {
+        rule: "credit_changed",
+      }),
+  },
+  {
+    rules: ["core_stored_value_given"],
+    refuse: () =>
+      new ConflictError("You gave other credit a moment ago, so this was not given. Try again.", {
+        rule: "credit_limit",
+      }),
+  },
   {
     rules: ["core_order_checkout_stale"],
     refuse: () =>
@@ -668,6 +700,15 @@ const REFUSALS: Refusal[] = [
         rule: "room_taken",
       }),
   },
+  // A thing taken by the place with no places left for this many at some moment of it (migration
+  // 2380, ADR 2180).
+  {
+    rules: ["core_thing_full"],
+    refuse: () =>
+      new ConflictError("There is no room left for that many then, so nothing was changed.", {
+        rule: "room_full",
+      }),
+  },
   // One client's booked shift over another of theirs that a batch committed meanwhile (migration
   // 1092, ADR 0763): the read before the write saw it free.
   {
@@ -675,6 +716,43 @@ const REFUSALS: Refusal[] = [
     refuse: () =>
       new ConflictError("That time is not free. Nothing was changed: choose another free time.", {
         rule: "not_free_time",
+      }),
+  },
+  // One Person past a limit on how much they book (migration 2330, ADR 2131): another of their
+  // bookings committed after the read before this write.
+  {
+    rules: ["core_limit_overlap"],
+    refuse: () =>
+      new ConflictError("They have another at the same time, so nothing was changed.", {
+        rule: "limit_overlap",
+      }),
+  },
+  {
+    rules: ["core_limit_in_row"],
+    refuse: () =>
+      new ConflictError("Two in a row are not allowed, so nothing was changed.", {
+        rule: "limit_in_row",
+      }),
+  },
+  {
+    rules: ["core_limit_in_day"],
+    refuse: () =>
+      new ConflictError("They have the most allowed in a day, so nothing was changed.", {
+        rule: "limit_in_day",
+      }),
+  },
+  {
+    rules: ["core_limit_in_week"],
+    refuse: () =>
+      new ConflictError("They have the most allowed in a week, so nothing was changed.", {
+        rule: "limit_in_week",
+      }),
+  },
+  {
+    rules: ["core_limit_at_once"],
+    refuse: () =>
+      new ConflictError("They have the most allowed at once, so nothing was changed.", {
+        rule: "limit_at_once",
       }),
   },
   // A personal link used, or expired, while these answers were being kept (migration 1010, ADR
@@ -750,6 +828,28 @@ const REFUSALS: Refusal[] = [
         "A file to attach was attached or deleted a moment before, so nothing was saved. Try again.",
         { rule: "file_changed" },
       ),
+  },
+  // A member's daily pictures and their storage (migration 2300, ADR 2100), held at commit.
+  {
+    rules: ["core_member_file_day_full"],
+    refuse: () =>
+      new ValidationError("You've added 30 photos today. You can add more tomorrow.", {
+        rule: "member_file",
+        reason: "day_full",
+      }),
+  },
+  {
+    rules: ["core_member_file_person_full"],
+    refuse: () =>
+      new ValidationError("Your photos are using all their space. Delete some to add more.", {
+        rule: "member_file",
+        reason: "person_full",
+      }),
+  },
+  {
+    rules: ["core_member_file_fixed"],
+    refuse: () =>
+      new ConflictError("A file stays with the record it was added to", { rule: "file_fixed" }),
   },
   {
     rules: ["core_record_file_fixed"],
@@ -1299,6 +1399,14 @@ const REFUSALS: Refusal[] = [
     rules: ["core_agreement_minor_self"],
     refuse: () =>
       new ForbiddenError("A parent or guardian agrees for you.", { rule: "agreement_minor" }),
+  },
+  // A parent agreeing for a dependant whose date of birth says they are grown (migration 2240).
+  {
+    rules: ["core_agreement_not_a_minor"],
+    refuse: () =>
+      new ForbiddenError("They are old enough to agree for themselves.", {
+        rule: "agreement_not_a_minor",
+      }),
   },
   // An agreement's copy (migration 0854, ADR 0645): where it goes is the host's records', and
   // never changes once written. The message names the rule, never the address.

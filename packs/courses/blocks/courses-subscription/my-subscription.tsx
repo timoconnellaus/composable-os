@@ -6,6 +6,7 @@
 // (`subscription.*`), on the member's own subscription only; the host refuses what does not apply,
 // and the record changes once the provider confirms. Web only: the app shows the subscription and
 // does nothing to it.
+import { everyWords } from "@composable-os/client";
 import type { CoursesHooks } from "@composable-os/pack-courses/client";
 import { formatMinor, subscriptionStatus } from "@composable-os/pack-courses/client";
 import { MySubscriptions } from "../web-account-subscriptions/subscriptions.tsx";
@@ -39,7 +40,7 @@ export function MySubscription({
           resume: "Keep my subscription",
           confirmCancel: "Cancel? You keep every course until the period ends.",
           description: (sub) =>
-            `${formatMinor(sub.amount, sub.currency)} a ${sub.interval} · every course`,
+            `${formatMinor(sub.amount, sub.currency)} ${everyWords({ interval: sub.interval, count: sub.intervalCount })} · every course`,
         }}
       />
     </section>

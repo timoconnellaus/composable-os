@@ -12,6 +12,7 @@ import { type ActingUser, checkManifest, invokeByName, runStaffingDue } from "..
 import { rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { context, createUser, db, refusal } from "./helpers.ts";
+import { racingDatabase } from "./racing-database.ts";
 import { upsertSql } from "./replace-shapes.ts";
 
 const ext = extId("sttime");
@@ -346,6 +347,27 @@ describe("starting and finishing", () => {
     const first = await time("clockIn", { key }, who);
     const second = await time("clockIn", { key }, who, plus(NOW, 1));
     expect(second).toMatchObject({ id: first.id, replayed: true });
+    expect(await rows(who.id)).toHaveLength(1);
+  });
+
+  it("a start that lands while another is being made is told it has already started", async () => {
+    const who = await createUser("member");
+    // The other start commits just after this one has looked for an open entry and found none.
+    const racing = racingDatabase(db, {
+      afterRead: {
+        matches: (sql) => sql.includes("core_time_entry") && sql.includes('"ends" is null'),
+        run: () => time("clockIn", {}, who),
+      },
+    });
+    const refused = await refusal(
+      invokeByName("staffing.time.clockIn", {}, { ...tool(who), db: racing.db }),
+    );
+    expect(racing.fired).toBe(true);
+    const [entry] = await rows(who.id);
+    expect(refused).toMatchObject({
+      code: "conflict",
+      details: { rule: "time_open", entry: entry?.id },
+    });
     expect(await rows(who.id)).toHaveLength(1);
   });
 

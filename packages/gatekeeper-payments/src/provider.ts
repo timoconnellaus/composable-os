@@ -3,6 +3,7 @@
 // connections process holds them, sealed in the client's schema (stage 73 step 4).
 
 import type {
+  PaymentsAddChargeInput,
   PaymentsCancelSubscriptionInput,
   PaymentsChangeSubscriptionInput,
   PaymentsCheckoutInput,
@@ -21,6 +22,7 @@ import type {
   PaymentsReader,
   PaymentsRefundInput,
   PaymentsRegisterReaderInput,
+  PaymentsRemoveChargeInput,
   PaymentsRemoveReaderInput,
   PaymentsResumeSubscriptionInput,
   PaymentsSubscription,
@@ -70,6 +72,8 @@ export interface PaymentProvider {
   getSubscription(ref: string): Promise<PaymentsSubscription>;
   /** Whether a subscription checkout's page is still open, was submitted, or has expired. */
   getSubscriptionCheckout(ref: string): Promise<"open" | "complete" | "expired">;
+  /** Closes an open page, so it can never be completed, and says what it is now (stage 151). */
+  expireSubscriptionCheckout(ref: string): Promise<"open" | "complete" | "expired">;
   /**
    * Ends a subscription at its period's end or now. Throws `ActionApplyError` when the provider
    * refused before changing anything, `ActionOutcomeUnknownError` when it may have changed it.
@@ -88,6 +92,13 @@ export interface PaymentProvider {
   unpauseSubscription(input: PaymentsUnpauseSubscriptionInput): Promise<void>;
   /** Cancels an upgrade's pending update (voids its open invoice). Refused when none is pending. */
   voidPendingUpdate(input: PaymentsVoidUpdateInput): Promise<void>;
+  /**
+   * Puts one amount on the subscription's next invoice, once per `chargeId` (stage 160). Throws
+   * when the provider refused or did not answer: the same call again is safe.
+   */
+  addCharge(input: PaymentsAddChargeInput): Promise<{ ref: string }>;
+  /** Takes it off again; `removed: false` when it is already on a payment. */
+  removeCharge(input: PaymentsRemoveChargeInput): Promise<{ removed: boolean }>;
   /** Opens the customer portal for one customer: card, billing details and invoices only. */
   openPortal(input: PaymentsPortalInput): Promise<{ url: string }>;
   /**

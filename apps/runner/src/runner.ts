@@ -15,6 +15,7 @@ import {
   type ExtensionHost,
   type ExtensionVersion,
   errorForLog,
+  hostMailWaiting,
   type IntegrationRuntime,
   installShippedExtensions,
   jobsEventSink,
@@ -33,6 +34,7 @@ import {
   runDuplicateCron,
   runFollowUpsDue,
   runOutsideListsDue,
+  runOwingDue,
   runPayoutsDue,
   runProductSetup,
   runPublishDue,
@@ -48,6 +50,7 @@ import {
   type StartRunInput,
   sendAgreementAskMail,
   sendAgreementCopies,
+  sendPersonStopMail,
   sendReadyTexts,
   sendScheduledTexts,
   setDeployedProduct,
@@ -80,6 +83,7 @@ import { answerCallback } from "./connections/callback-door.ts";
 import { connectionsOf, passInbound } from "./connections/client.ts";
 import { connectionsClient, startConnections } from "./connections/node.ts";
 import { Executor, type ExecutorOptions } from "./executor/executor.ts";
+import { inHostProblem } from "./executor/in-host.ts";
 import { packsProblem } from "./extensions/shipped-list.ts";
 import { recordInstall, stampedInstall } from "./extensions/shipped-stamp.ts";
 import { extensionWorkspace } from "./extensions/workspace.ts";
@@ -122,6 +126,11 @@ export function startRunner(workerEnv: Env): void {
     workerEnv,
   );
   if (problem) console.error(`cos-runner: ${problem}`);
+  // Said once, and nothing worse: a pack not proved in the host runs in the sandbox (ADR 2600).
+  const inHost = inHostProblem(
+    (workerEnv as unknown as Record<string, string | undefined>).COS_IN_HOST_PACKS,
+  );
+  if (inHost) console.warn(`cos-runner: ${inHost}`);
 }
 
 export {
@@ -584,6 +593,8 @@ export async function minuteTick(env: Env, at: Date) {
       agreements: null,
       agreementCopies: null,
       agreementAsks: null,
+      personStopMail: null,
+      owing: null,
       quotes: null,
       customerSignup: null,
       deferredRuns: null,
@@ -698,14 +709,34 @@ export async function minuteTick(env: Env, at: Date) {
       clock: () => at,
     }),
   );
+  // The host's own mail about people (asks of a parent, holds): one read says which has something to
+  // do. If it fails, each step reads for itself.
+  const hostMail = await minuteStep("host mail", () =>
+    hostMailWaiting(env.DB.query, at.toISOString()),
+  );
   // Children asking a parent or guardian to agree (stage 44, ADR 1900): asks that are done, and the
   // emails not sent when they were made.
   const agreementAsks = await minuteStep("agreement asks", () =>
-    sendAgreementAskMail({
-      db: env.DB.query,
-      integrations: integrationRuntime(env),
-      clock: () => at,
-    }),
+    sendAgreementAskMail(
+      { db: env.DB.query, integrations: integrationRuntime(env), clock: () => at },
+      { waiting: hostMail?.asks },
+    ),
+  );
+  // The emails of a hold (stage 146, ADR 2062): when one starts, and when it is over. A hold ends
+  // by the clock whether or not this runs.
+  const personStopMail = await minuteStep("hold emails", () =>
+    sendPersonStopMail(
+      { db: env.DB.query, integrations: integrationRuntime(env), clock: () => at },
+      { waiting: hostMail?.holds },
+    ),
+  );
+  // Money owed (stage 160, ADRs 2201 and 2202): emails about it, and amounts to give the payment
+  // provider for someone's next payment.
+  const owing = await minuteStep("money owed", () =>
+    runOwingDue(
+      { crm: env.DB, integrations: integrationRuntime(env), clock: () => at },
+      { waiting: hostMail?.owing },
+    ),
   );
   // Quotes (stage 35 step 6, ADR 0736): sent quotes past their valid-until expire. A quiet minute
   // is one indexed read.
@@ -783,6 +814,8 @@ export async function minuteTick(env: Env, at: Date) {
     agreements,
     agreementCopies,
     agreementAsks,
+    personStopMail,
+    owing,
     quotes,
     customerSignup,
 

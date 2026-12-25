@@ -13,6 +13,7 @@ import { ItemRow } from "../native-base/item-row.tsx";
 import { List } from "../native-base/list.tsx";
 import { NumberTile, NumberTiles } from "../native-base/number-tile.tsx";
 import { Screen } from "../native-base/screen.tsx";
+import { TabParts } from "../native-base/tab-parts.tsx";
 
 export interface TrainingViewItemRow {
   id: string;
@@ -88,6 +89,7 @@ export function TrainingView({
             title={t("gym.training.noSessionsThisWeek")}
             line={t("gym.training.noProgram", { coachName })}
           />
+          <TabParts />
         </Screen>
       </View>
     );
@@ -166,6 +168,7 @@ export function TrainingView({
             </List>
           </>
         ) : null}
+        <TabParts />
         <GroupHeading tone="default" label={t("gym.training.before")} hasCount={false} />
         <List>
           <ItemRow

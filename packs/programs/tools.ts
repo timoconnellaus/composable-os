@@ -248,7 +248,12 @@ async function memberSeriesOn(
   const ids = page.items
     .filter((c) => {
       const starts = text(c.values.startsAt);
-      return starts !== null && dateInZone(new Date(starts), zone) === day;
+      // A member reads a cancelled class too (stage 154), and it runs no session.
+      return (
+        text(c.values.state) !== "cancelled" &&
+        starts !== null &&
+        dateInZone(new Date(starts), zone) === day
+      );
     })
     .map((c) => text(c.values.series))
     .filter((id): id is string => Boolean(id));

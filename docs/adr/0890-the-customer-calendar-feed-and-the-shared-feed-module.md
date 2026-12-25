@@ -88,3 +88,7 @@ the check against another pack, statement counts); `apps/app/test/customer-feed.
 route: the file, the one 404 for every failure and for the other feed's tokens, headers, limits,
 no log, not through the binding); `apps/app/test/staffing-feed.test.ts` (unchanged, on the shared
 module); `apps/app/test-node/access-layout.test.ts`.
+
+## Amended 2026-12-25 (stage 142, ADR 2020)
+A customer has a screen to make the link from: "Keep my phone calendar up to date" in My account, on the
+web and in the app. It shows the address once, as it is made, and can replace it or turn it off.

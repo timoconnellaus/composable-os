@@ -398,6 +398,16 @@ environment reads a picture whose field allows it (`file.read`).
 _Avoid_: attachment (an email's), media (the library's), document (a customer's Documents section
 lists shared notes and their files)
 
+**Member's file**
+A photo or a private file somebody adds from the member's app (stage 150, ADR 2100): `mfl_…`, in a
+store of its own beside the **record files**. It is *shared* (whoever may read its record), *private*
+(the person, their guardian and the staff its field names, every opening recorded) or a *profile*
+picture (the person, their guardian and staff), chosen when it is sent and never changed. A picture is
+made again from its pixels in two sizes, and nothing that arrived is kept (ADR 2101). Its **address**
+is one person's, for five minutes, and works only with their session (ADR 2102). A shared one that
+somebody asks to have **taken down** is hidden from everyone until staff check it.
+_Avoid_: attachment, media (the library's), upload (the act, not the thing), record file (staff's)
+
 **Looks after**
 A staff account that looks after a Person (stage 56, ADR 0831): it reads their `carers` notes
 while the row is live. Set on the Person's page with `carer.set` by a person with `people:link`,
@@ -551,6 +561,13 @@ Worker Loader's shape: code by a stable key, throwaway code, and the type checke
 with a token for that run alone; the local sandbox runs the same entry in child processes on a
 developer's machine, allowed only in development and tests and never a boundary. Every run of
 client code is a fresh process, so no run sees what another left.
+
+**Proved pack** and **in the host** (ADR 2600)
+A shipped pack the release lists as safe to run in the host process, from the code compiled into the
+release. It runs **in the host** where the deployment names it in `COS_IN_HOST_PACKS`, under the same
+permissions, and in the sandbox everywhere else. An extension written by a business or its AI never
+does.
+_Avoid_: trusted extension, native pack
 
 **Sandbox function** (stage 69, ADR 1315)
 A client's own Lambda function on a fleet, `<functionPrefix>-<client>`, where its pack code,
@@ -1342,6 +1359,20 @@ price, and `open` or `closed` (a person closes one; the last open one never). Ne
 public reads a public open location's name, short name, address and zone (ADR 0916).
 _Avoid_: site (a site is a client app), branch (except in trades), the location hint
 
+**Opening hours** (stage 145, ADR 2050)
+When a location is open: the weekly times people may be there. **Staffed hours** are the weekly
+times someone is on. Both are kept for each location and answered by the host
+(`openingHours.now`), with when each next changes. Not set says nothing; an empty list is never.
+_Avoid_: open hours (when one member of staff takes appointments), usual hours (Rostering's word),
+business hours
+
+**Special day** (stage 145, ADRs 2050 and 2053)
+A date on which a location's opening hours or staffed hours differ: other hours, closed, or the
+usual ones. The next 12 months' public holidays are listed as special days on the usual hours. One
+that stops the day's classes is the same thing as a **closure** on the timetable: making either
+shows in both.
+_Avoid_: exception (a person's day in Rostering), holiday (say public holiday)
+
 **Area** (stage 99, planned)
 A part of a location where things happen or stand: a gym's floor or studio room, a depot's yard. A
 base record (`area`) inside one location, with a name and a capacity that is only a guide. Bookings'
@@ -1522,12 +1553,20 @@ own secret (`CALLBACK_STATE_SECRET`, ADR 1600); the name routes and authorises n
 
 **Fleet's domain** (stage 66; ADRs 0618, 0619)
 The domain a fleet deployment's own hostnames are under (`composableos.app` for live): each
-client's staff hostname (`<id>-admin.<domain>`, unless it has one on its own domain), its desk
-hostname (`<id>-desk.<domain>`), its preview hostname (`<id>-preview.<domain>`) and the callback
+client's staff hostname (`<id>-admin.<domain>`, unless it has one on its own domain or its
+product's), its desk hostname (`<id>-desk.<domain>`), its preview hostname (`<id>-preview.<domain>`) and the callback
 address. Only our code is served under its registrable domain: it is not on the Public Suffix
 List, so a client's web code never is (the owner's rule of 2026-11-27). One wildcard DNS record
 (DNS only, on Cloudflare) and one wildcard certificate on the fleet's CloudFront distribution
 serve them all, so nothing is attached per client.
+
+**Product's domain** (stage 133; ADR 1820)
+A domain we hold for one product (`gymproduct.example`), shared by that product's clients: each at
+`<id>.<domain>`, with its TV at `<id>-desk.<domain>`, and nothing else there. Recorded in the
+registry by `cos fleet product-domain set`; a product has one current domain, and keeps older ones
+until its clients have moved off them. Every rule of the fleet's domain holds under it. A request
+there is still matched to its client by the whole hostname, never by the id read out of it.
+_Avoid_: tenant domain, shared domain
 
 **Client's own domain** (stage 66 step 8; ADR 0619; on AWS, stage 70 step 7)
 A client's web hostname, on a domain whose DNS the client holds (`www.gym-a.example`): a
@@ -2107,7 +2146,7 @@ name of the manifest key and the operation (`portal`, `me.portal`).
 _Avoid_: customer portal, dashboard
 
 **Account section**
-One part of My account: a base one (orders, agreements, family, payment method, details, contact
+One part of My account: a base one (calendar and its phone link, orders, agreements, family, payment method, details, contact
 preferences, sign-in and devices, delete my account) or a shipped pack's, declared under `portal` in its manifest with its web and native
 blocks and `has`, the objects whose records mean the customer has something there (ADR 0710). The
 host lists the sections a customer has (`me.portal`): a pack's only when they, or a child linked
@@ -2455,9 +2494,28 @@ _Avoid_: profile field, persona
 **Birthday**
 A Person's day and month of birth, never a year: optional, given by the member in My account or
 recorded by staff, and the day a birthday journey starts on, in the business's time zone. It says
-nothing of age; a minor is still what the family link or the Minor mark says. In no view or export,
+nothing of age: that is the **date of birth**, which the birthday follows while one is held. In no view or export,
 gone with an erase; a merge keeps the survivor's unless it has none (stage 53, ADR 0803).
-_Avoid_: date of birth, DOB, age
+_Avoid_: DOB, age
+
+**Date of birth** (stage 144, ADR 2040)
+A Person's full date of birth, optional, kept apart from the Person: read by them, someone they are
+linked to as a child, and a person on the staff; never in a list, search, export, dashboard or an
+assistant's answer. Everything else is told an **age**, worked out on a day in the business's time
+zone. It decides who is a **child**: under the business's signing age (18, or 16).
+_Avoid_: DOB, birthday (the day and month only)
+
+**Ages** (stage 144, ADR 2041)
+Who a class type, a one to one, a plan or a pass is for by age: a youngest, an oldest or both, in
+years, or months for little ones; empty for everyone. The host checks them wherever someone books
+or buys. Shown as "Ages 6 to 12", "16 and over".
+_Avoid_: age restriction, age gate
+
+**Book anyway** (stage 144, ADR 2041)
+A person on the staff letting one person past a rule they were shown (an age, a hold, a booking
+window or limit), with a reason or none, kept
+on the booking with the rules passed. Never an assistant's.
+_Avoid_: override, force
 
 **Headless entry**
 A pack's functions and hooks over the typed client, with no markup (`<package>/headless`); the
@@ -2576,12 +2634,33 @@ a colour and an icon its classes show in. A class type is in one stream at most,
 set classes up inside their stream on the timetable's Classes view, and members see the stream's
 name with a class. A stream deleted leaves its classes on, in no stream (stage 102, ADR 1350).
 
+**Label** (Bookings)
+The business's own word on a class (Beginner, Low impact, Women only, Silent): `bookings.label`, on a
+class type, on one date of it, or both. Members filter the timetable by labels. A label stops nobody
+booking, and none ship with the pack (stage 154, ADR 2145).
+_Avoid_: tag, category (a stream groups classes)
+
+**Stand-in** (Bookings)
+Whoever takes one class in place of its usual staff member, shown to members as "Sam for Mia". The
+usual one is copied from the weekly class; a one-off has none (stage 154, ADR 2144).
+_Avoid_: substitute, cover, relief (words a business may use of its own)
+
+**Joined online** (Bookings)
+A booking for the class's video call, which holds no place in the room. Its person is given the
+**online link** from some minutes before the class (15 to begin with) until it ends, and nobody else
+is ever given it (stage 154, ADRs 2141 and 2142).
+
+**Members' reason** (Bookings)
+What members read about a cancelled class or a closed day, apart from the reason staff keep for
+themselves (stage 154, ADR 2143).
+
 **Class type** (Bookings)
 A kind of class (Strength, Yoga, Kids): Bookings' own `bookings.classtype` (Programs' until stage
 78, ADR 0980), with its **booking rules** (when booking opens and closes, when a cancel is late,
 when the waitlist stops, the reminder, and whether only staff book it). Each rule left empty is the
 organisation's setting (Settings → Your business → Classes in the gym preset): 7 days, at the start, 60 minutes, 120
-minutes, 180 minutes, off (stage 31, ADRs 0504 and 0505). Programs assigns class programs to it
+minutes, 180 minutes, off (stage 31, ADRs 0504 and 0505). Its page shows only the rules that differ
+from **Class settings**, the page of the usual ones (ADR 2132). Programs assigns class programs to it
 (a queue of programs, each from a start week, ADR 1290).
 
 **Class** (Bookings)
@@ -2602,6 +2681,19 @@ book anyone, into any class, and mark a walk-in **paid at the desk** (it spends 
 (stage 31, ADRs 0503 to 0506). A class the gym cancels cancels its live bookings with it, their
 uses given back (**cancelled by the gym**, ADR 0507).
 _Avoid_: reservation, appointment (31b's one-to-one), ticket
+
+**Booking window** (Bookings)
+From when booking opens until it closes, for one person on one class: the usual days, their plan's
+or pass's own days, or the days set for people paying per class. The longest of what they hold wins
+(stage 153, ADR 2130). Staff are not bound by it.
+_Avoid_: booking period, release time
+
+**Booking limit** (Bookings)
+The most one person may hold: classes at once, classes in a day, two at the same time, two in a row.
+Off until a gym sets it, except that a new gym starts with two at the same time not allowed.
+Waitlist places count. Staff read the rule and may **book anyway**, with a reason; the booking keeps
+both (stage 153, ADR 2131).
+_Avoid_: quota, cap; allowance (what a membership pays for)
 
 **Waitlist** (Bookings)
 The bookings of a full class that are `waiting`: they hold no place and spend nothing. A member
@@ -2703,6 +2795,31 @@ nothing on other objects. A dependant may have several guardians and no email or
 link stops it at once; a merge re-points links, an erase deletes them. Decided at the visibility
 seam alone.
 _Avoid_: parent account, family account, sub-account, linked member
+
+**On hold** (stage 146)
+A person who can't book, or can't come in, or neither, until a day or until staff end it. A **hold**
+(`core_person_stop`, ADR 2060) has the words the person reads, a private note only staff with
+`people:hold` read, what it covers, and who set and ended it. Several can be live, and the latest end
+wins. Money owed is the same thing worked out by the host, with no row. A held person can still open
+their account, pay and read messages. Staff may **book anyway**, with a reason kept on the booking.
+_Avoid_: blocked, banned, stopped, suspended, frozen (a membership is paused, which is about money)
+
+**Visit** (stage 169, ADR 2290)
+One record of a Person coming in (`core_visit`): where, when, how (the tablet, the door code shown,
+staff, a door, a class) and the booking they came for, if any. Two signs of the same Person within
+three hours are one visit. Whatever counts how often someone comes counts visits.
+_Avoid_: check-in (one way to make a visit, and Ticketing's word), attendance (a class's)
+
+**Door code** (stage 169, ADR 2292)
+The one code people press on a business's own keypad, one for each location. Kept encrypted, and shown
+only to someone who may come in now, and to an admin who asks. Never in a message, a log or an AI's
+answer. The button that shows it is **Get in**.
+_Avoid_: PIN (a Person's own), access code, tonight's code
+
+**Booking limit** (stage 146)
+What one person can book, when it is not everything their membership covers: only some things, only
+some hours, until a day (`core_person_limit`, ADR 2063). Set on their page as "What they can book".
+_Avoid_: restriction (a practitioner's, below), quota, cap
 
 **Practitioner** (stage 43, proposed)
 An outside person the business invited (a physiotherapist, a dietitian), with a **discipline** (a
@@ -2865,8 +2982,8 @@ the host's answers.
 _Avoid_: checkout gate, consent screen
 
 **Minor** (for agreements; stage 44, built in step 2)
-A Person who is a dependant of a live family link, or whom staff have marked as a minor (the host
-holds no date of birth; `agreement.setMinor`, a person with `people:link`). Only a guardian's
+A Person who is a **child** (by their date of birth where one is held, ADR 2040; else a dependant of
+a live family link), or whom staff have marked as a minor (`agreement.setMinor`, a person with `people:link`). Only a guardian's
 acceptance or a paper form counts for them, never their own, and the database refuses their own.
 
 **Ask** (a parent or guardian to agree; stage 44, ADR 1900)
@@ -2986,10 +3103,19 @@ A **thing** is what a record takes for its time: a room, a chair, a hall. A reco
 `occupies` takes its thing while it is live, and the database refuses a second live record on the
 same thing at an overlapping time, whatever kind of record (a class and, later, an appointment in
 one private room): the room is **taken** (`room_taken`), and the refusal never says by what. Only
-things marked **one booking at a time** (Bookings' room's `exclusive`) are claimed; a shared floor
-never is. A **buffer** (minutes kept free before or after) enters the claim. One occupant at a
-time: not a capacity.
+things marked **one booking at a time** (Bookings' room's `exclusive`) or open to customers
+(`bookable`) are claimed; a shared floor never is. A **buffer** (minutes kept free before or after)
+enters the claim. One occupant at a time, but for a room booked **by the place**.
 _Avoid_: reservation, slot
+
+**Room booking**, **by the place** and **share** (Bookings; stage 158, ADRs 2180 to 2183)
+A **room booking** is a room one person has for a time, booked by them or at the desk: a sauna, a court.
+A room is booked **whole**, or **by the place**: people who booked separately are in it together, each
+booking taking a **share** (so many people) of the most it fits, counted at every moment. Customers book
+it on its **free times**, inside its hours and its own limits (days ahead, so many a day and a week, two
+in a row or not); staff are asked first and may pass them. A plan may include it, counted apart from
+classes; anything else is paid at the business. A **blocked time** is one staff keep for something else.
+_Avoid_: hire (an outsider's, stage 57), reservation, spot
 
 **Room calendar** and **provisional** (stage 57, built in step 1: ADR 0844)
 The **room calendar** is every claim on the business's rooms in a range, whatever takes them (a
@@ -3099,8 +3225,21 @@ once. Booked, it spends a session of a pass or membership that **pays for sessio
 the service (a class pass never does), or it is **paid at the desk**; a cancel before **late from**
 (24 hours by default) gives the session back; a **late cancel** and a **no-show** keep it, with no
 fee, until a person **excuses** it. The business cancelling it (**cancelled by us**) gives it back.
-Staff book, move, mark and reassign appointments today; members booking their own is step 6.
+Staff book, move, mark and reassign any of them. A gym's words for one are a **one to one**: members
+book, move and cancel their own once a person has opened that service to them (stage 152, ADR 2123).
 _Avoid_: slot, reservation, class (a group's), a bare "session" where Programs' is meant
+
+**Length** (of a service, stage 152, ADR 2120)
+One of the ways a service may be booked: minutes, a price and how many sessions of a pass it uses. A
+service's own length is the first; each other one is a record (`bookings.servicelength`). A booking
+keeps the minutes, price and sessions it was made with.
+_Avoid_: duration, option, variant
+
+**Owed** (a spender's, stage 152, ADR 2120)
+Booked now and paid on the day: it spends nothing and keeps the host's price as what is owed. Allowed
+only where the business says that service may be (**pay at the gym**, off until it is turned on).
+Unlike **paid another way**, a customer may ask for it.
+_Avoid_: unpaid, on account, invoice
 
 **Offer** and **Take** (stage 45, built in step 3: ADR 0623)
 A shift's person **offers** it (or a rosterer offers an uncovered one), to everyone eligible or to
@@ -3116,7 +3255,7 @@ A private address, made of a revocable token, that a staff member's phone calend
 their own shifts only (each its kind of work, place and times), nothing of members or other staff.
 The address is a secret shown once to the person who makes it, and kept only as a hash; it stops
 working when they rotate or revoke it, an admin revokes it, they are deactivated, or they lose the
-pack's permission. The format is the **calendar writer** (`@composable-os/calendar-file`), which
+pack's permission. The format is the **calendar writer** (`@composable-os/calendar-file`, its code in the SDK), which
 the booking email's calendar file shares.
 _Avoid_: calendar sync, invite (the booking email's calendar file)
 
@@ -3130,8 +3269,12 @@ keep their tokens apart. Which records appear is a pack's **calendar entry** (`c
 object with a customer): its start, end, title and place as paths the customer may read, and the
 states in which a record shows; shipped packs only. Bookings declares it on a class booking (the
 class type's name, the room) and Ticketing on a ticket (the event's name, the venue), since stage
-62 step 2. The business may turn the names off (`calendarNames` in the customer settings): every
+62 step 2, and Bookings on an appointment since stage 142. The business may turn the names off (`calendarNames` in the customer settings): every
 event is then "Booking at" the business, with its time and place.
+**The customer's calendar** (stage 142, ADR 2020) is the same entries in their own app and account,
+from one read (`me.calendar`): every pack's, theirs and their children's, in time order, each with a word
+for where it stands (booked, waiting, to pay, came, missed, cancelled, called off). It also holds what the
+feed leaves out: a place waited for, a booking to pay and the past.
 _Avoid_: calendar sync (nothing is written into anyone's calendar), subscription (a paid plan)
 
 **Counted for pay** and **Pay period** (stage 45, built in step 6: ADR 0627)
@@ -3357,6 +3500,43 @@ an optional trial): subscribed to, never put on an order (stage 32a, ADR 0485). 
 _Avoid_: plan alone (a hosted plan), product; "recurring" for it alone (the `recurring` behaviour
 is a timetable's rule, ADRs 0500 and 0860)
 
+**Plan price**
+One way to pay for a subscription plan (stage 151, ADR 2110): a record with an amount (0 allowed),
+how often it is paid (every so many weeks, months or years, or **once, upfront**), how long it
+lasts (no contract, or a number of weeks, months or payments), and sometimes the price it moves to
+afterwards. A plan has one or several. What someone agreed at the start is kept on their
+subscription, so a changed price changes nothing for them (ADR 2111). A hidden price is staff's to
+sell; members read "Contact us".
+_Avoid_: tier, rate, option (a product's size or colour)
+
+**Contract** (of a plan price)
+The length someone agrees to when they join, kept as the subscription's last committed moment.
+_Avoid_: term, lock-in, agreement (a document someone signs, stage 44)
+
+**Payment day**
+The day a plan is charged: the day each person joined, or one day shared by everybody (a weekday,
+or a date from 1 to 28), the days until the first one charged by the day or as a full payment
+(ADR 2112).
+_Avoid_: billing anchor, billing cycle (the provider's words)
+
+**Joining fee** (stage 160)
+An amount charged once, with the first payment on a subscription plan, as its own line: a joining fee,
+a key fee (`memberships.fee`, ADR 2200). It belongs to a plan or to one of its prices. Moving between
+plans without a break charges none.
+_Avoid_: sign-up fee, setup fee, deposit (money that comes back)
+
+**Waiting charge** (stage 160)
+An amount for someone that waits for their next payment, added by a rule or by staff, seen by them
+before it is taken, and removable until then (`core_pending_charge`, ADR 2201). With no payment coming
+it is an order to pay.
+_Avoid_: penalty, surcharge, balance; pending payment (one being made now)
+
+**Owed** (stage 160)
+Money the business asked for and has not had: a plan's payment that failed (`core_owed_payment`) or an
+order nobody has paid that is owed. "Owes money" lists it, and after the days a business sets it puts
+bookings **on hold** (ADR 2202).
+_Avoid_: debt, arrears, overdue (an invoice past its due date), delinquent
+
 **Free trial** (of a subscription plan)
 The free first days of a subscription, the card taken at the start and charged when it ends
 unless cancelled. One per Person (the holder) per plan object, and only for a holder who proved
@@ -3403,7 +3583,8 @@ Moving a subscription to another plan of the same object (stage 32b, ADR 0530): 
 **upgrade**, which takes effect at once, the rest of the period charged prorated and the new plan
 applied only once that is paid; the same or cheaper is a **downgrade**, from the next period, with
 nothing refunded. The host asks the provider and follows its verified reads; what the subscription
-grants follows the plan when the change takes effect. One open change at a time.
+grants follows the plan when the change takes effect. One open change at a time. A change to a price
+paid at another time waits until what is paid runs out (stage 151).
 _Avoid_: switch, swap, migration
 
 **Pause**
@@ -3609,7 +3790,20 @@ Money sent back to the buyer on one of an order's payments, the way it came. On 
 payment: staff with the refund permission ask; a person approves it in the Approvals inbox (never
 an AI); the order shows it once the provider confirms (ADR 0429). On a recorded payment: a person
 with the refund permission pays it back and records how (`order.recordRefund`); nothing is sent
-(ADR 0694).
+(ADR 0694). What credit or a gift card paid goes back onto it at once, and money a card paid can go
+back as credit instead when the buyer agreed (ADR 2153).
+
+**Credit**
+Money a person has with the business and can spend there: from a refund, a gift, a prize or a gift
+card. One balance for each person and currency, used first at any checkout that is not a plan. It
+cannot be swapped for cash. The Gym product says "Gym credit" (the glossary's word for the business,
+then "credit"). Its entries are the ledger `core_stored_value_entry` (stage 155, ADR 2150).
+_Avoid_: wallet, account balance (what someone owes), points, credits (a pass's uses)
+
+**Gift card**
+An amount bought for someone and emailed to them with a code on a chosen day. The code adds the money
+to a person's credit, or pays towards one order (stage 155, ADR 2152).
+_Avoid_: voucher (a promise of a named thing, stage 34 step 7), promo code (a discount)
 
 **Event** (Ticketing)
 Something tickets are sold for: a camp, a workshop, a night, with its times, its own time zone,
@@ -3960,6 +4154,23 @@ by the crew or the office first), the site's address, the dates of its done visi
 of its approved variations, never prices or lines. It sets the job's `signedOffAt`; the office
 moves the stage. A job is signed off once.
 _Avoid_: completion, handover (the page's), acceptance (alone: the job's quote)
+
+**Level** (the Levels pack; stage 147, ADR 2070)
+One of the levels in order of a **set** (`levels.level`): a belt, a swim level, Beginner. It says what
+it takes to reach it (skills, classes and time at the level before) and who moves people up. A
+person's level is the highest one they hold (`levels.standing`). Not an exercise's level in
+Programs, which says how hard an exercise is.
+_Avoid_: rank, tier, step, grade
+
+**Skill** (the Levels pack; stage 147, ADR 2070)
+Something a person can do (`levels.skill`), ticked by staff: one of those a level takes, or the one
+skill of its set (an induction, a licence). It may run out after a number of months, and then stops
+counting on that day.
+_Avoid_: competency, requirement, certificate
+
+**Ready** (the Levels pack; stage 147)
+Said of a person who has done everything their next level takes. Someone is never ready for a level
+that asks for nothing: staff give it.
 
 **Item** (the Equipment pack; stage 59, ADR 0862)
 One thing a business owns and looks after (`equipment.item`): a treadmill, a rack, the sauna, a
@@ -4338,7 +4549,7 @@ database refuses a use past it (ADRs 0493 and 0494). Unused uses do not carry ov
 _Avoid_: entitlement (a hosted plan's limits, ADR 0211), credit (account credit is money)
 
 **Use** (of an allowance)
-One spend by a spender from a holder, counted in the holder's period containing the spender's own
+One or more spent by a spender from a holder (as many as the spender says, ADR 2120), counted in the holder's period containing the spender's own
 time (a class's start), and given back when the spender enters a state its object declares (a
 cancel in time). A late cancel or a no-show keeps it. An unlimited holder still writes one, so
 attendance counts. Only the spender's own Person's holder pays; a payer who is not the holder

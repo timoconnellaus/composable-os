@@ -7,6 +7,7 @@ import { currencyDigits } from "@composable-os/sdk/display";
 import type { Kysely } from "kysely";
 import { z } from "zod";
 import { ConflictError } from "../errors.ts";
+import { rowUserId } from "../users.ts";
 
 export const ORDER_CURRENCY_SETTING = "order_currency";
 export const ORDER_EXPIRY_SETTING = "order_expiry_minutes";
@@ -54,6 +55,21 @@ export async function loadSetting<T>(
   schema: z.ZodType<T>,
 ): Promise<T | null> {
   return load(db, key, schema);
+}
+
+/** The statement that keeps one setting of core_settings, or with null takes it away. */
+export function saveSetting(
+  ctx: { db: Kysely<CoreDatabase>; now: string; user: { id: string } },
+  key: string,
+  value: unknown,
+) {
+  if (value === null) return ctx.db.deleteFrom("core_settings").where("key", "=", key);
+  const json = JSON.stringify(value);
+  const by = { value: json, updated_at: ctx.now, updated_by: rowUserId(ctx.user) };
+  return ctx.db
+    .insertInto("core_settings")
+    .values({ key, ...by })
+    .onConflict((oc) => oc.column("key").doUpdateSet(by));
 }
 
 async function load<T>(
@@ -232,4 +248,51 @@ export const recordedPaymentNoticeSchema = z.number().int().min(0).max(100_000_0
 
 export async function loadRecordedPaymentNotice(db: Kysely<CoreDatabase>): Promise<number> {
   return (await load(db, ORDER_RECORDED_NOTICE_SETTING, recordedPaymentNoticeSchema)) ?? 0;
+}
+
+// --- Credit and gift cards (stage 155, ADRs 2150 to 2153) ------------------------------------------
+
+/** Months until credit put on a person runs out. Null (until an admin sets it): never. */
+export const CREDIT_MONTHS_SETTING = "credit_months";
+export const creditMonthsSchema = z.number().int().min(1).max(120).nullable();
+
+/** The fixed amounts a gift card is sold for, in minor units. None: gift cards are off. */
+export const GIFT_CARD_AMOUNTS_SETTING = "gift_card_amounts";
+export const GIFT_CARD_AMOUNTS_MAX = 8;
+export const giftCardAmountsSchema = z
+  .array(z.number().int().min(100).max(1_000_000))
+  .max(GIFT_CARD_AMOUNTS_MAX)
+  .transform((amounts) => [...new Set(amounts)].sort((a, b) => a - b));
+
+/**
+ * Years a gift card lasts from the day it is paid for. Never fewer than three: the Australian
+ * Consumer Law's minimum (Competition and Consumer Act 2010, Schedule 2, section 99B).
+ */
+export const GIFT_CARD_YEARS_SETTING = "gift_card_years";
+export const MIN_GIFT_CARD_YEARS = 3;
+export const giftCardYearsSchema = z.number().int().min(MIN_GIFT_CARD_YEARS).max(20);
+
+/**
+ * How much credit one member of staff may give by hand in CREDIT_LIMIT_DAYS days without an
+ * admin's approval, in minor units.
+ */
+export const CREDIT_LIMIT_SETTING = "credit_limit";
+export const DEFAULT_CREDIT_LIMIT = 5000;
+export const CREDIT_LIMIT_DAYS = 30;
+export const creditLimitSchema = z.number().int().min(0).max(100_000_000);
+
+export async function loadCreditMonths(db: Kysely<CoreDatabase>): Promise<number | null> {
+  return load(db, CREDIT_MONTHS_SETTING, creditMonthsSchema);
+}
+
+export async function loadGiftCardAmounts(db: Kysely<CoreDatabase>): Promise<number[]> {
+  return (await load(db, GIFT_CARD_AMOUNTS_SETTING, giftCardAmountsSchema)) ?? [];
+}
+
+export async function loadGiftCardYears(db: Kysely<CoreDatabase>): Promise<number> {
+  return (await load(db, GIFT_CARD_YEARS_SETTING, giftCardYearsSchema)) ?? MIN_GIFT_CARD_YEARS;
+}
+
+export async function loadCreditLimit(db: Kysely<CoreDatabase>): Promise<number> {
+  return (await load(db, CREDIT_LIMIT_SETTING, creditLimitSchema)) ?? DEFAULT_CREDIT_LIMIT;
 }

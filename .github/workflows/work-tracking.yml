@@ -1,0 +1,63 @@
+# Every piece of work has an issue (ADR 1950; scripts/work-tracking.mjs).
+#
+# - On a pull request: its description names the issue it closes or is part of. Kept apart from
+#   ci.yml so that editing a description runs this and not the tests. A pull request opened before
+#   the check began passes. Branch protection does not require it.
+# - Once a day: one issue labelled `tracking` lists the pull requests with no issue and the work
+#   that has gone quiet, and closes when there is none. Run it by hand from the Actions tab.
+name: Work tracking
+
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize, labeled, unlabeled]
+  schedule:
+    # 20:00 UTC: 07:00 in Sydney under daylight saving, 06:00 outside it.
+    - cron: "0 20 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: work-tracking-${{ github.event.pull_request.number || 'daily' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  issue:
+    name: Names its issue
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - run: node scripts/work-tracking.mjs --pr
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+
+  daily:
+    name: Untracked and quiet work
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - run: node scripts/work-tracking.mjs --daily
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}

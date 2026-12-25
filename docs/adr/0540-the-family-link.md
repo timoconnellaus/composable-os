@@ -148,3 +148,8 @@ Bookings' `useFamily` hook, which its timetable blocks use to pick whom a member
 the host's own `me.family` and gives it in the `family` tool's shape. The `family` tool stays and
 answers as before, for the API contract; no block calls it. The Memberships section reads
 `me.family` too, to show a linked child's memberships and passes under the child's name.
+
+## Amended 2026-12-25: a condition on what a guardian reads (stage 147, [ADR 2072](2072-what-a-guardian-reads-can-have-a-condition.md))
+
+`customer.guardians.when` limits which of a dependant's records their guardian reads. Left out,
+every one, as before.

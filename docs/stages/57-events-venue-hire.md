@@ -556,3 +556,15 @@ rooms at all (a fact, not a design question; decision 1).
 - **Needs real things:** a real provider account in test mode for deposits and balances; a real
   venue's rooms and rates; a phone for the run sheet; a real hirer to try the enquiry, price and
   pay flow.
+
+## Note, 2026-12-25: members book rooms (stage 158)
+
+Rooms members book for themselves were built first ([stage 158](158-rooms-members-book.md),
+[ADR 2183](../adr/2183-rooms-members-book-in-bookings.md)). One room record serves both. What this stage plans
+changes as follows; the rest stands and is not built.
+
+- A hire is a booking of its own on `bookings.room`, beside `bookings.roombooking`, and takes the whole room
+  (`occupies`), so a hire, a class and a member's booking cannot clash.
+- A time kept free with a reason is built (`bookings.roomblock`). A hire does not need another.
+- The day of the rooms at the desk is built (`bookings/roomDay`). Hires are added to it.
+- A room's prices for members and everyone else are for booking it in the app. A hire keeps its own rates.

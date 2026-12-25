@@ -47,3 +47,10 @@ A screen is also given the words a product sets for each pack it names (`pipelin
   it.
 - A product that places a screen which names a pack it does not install gets no such place. The
   product check does not say so yet.
+
+## Amended 2026-12-25: packs a screen can do without (stage 158, [ADR 2182](2182-a-plan-counts-room-bookings-apart.md))
+
+`usesIfInstalled` names packs whose hooks a screen is given only where they are installed. `screens.mine`
+answers which of them are (`with`). Room settings uses it for Memberships: a business without plans
+has the same screen with nothing about plans in it. Every pack screen is also given `mediaUrl`, the
+address of one of the business's pictures at a width.

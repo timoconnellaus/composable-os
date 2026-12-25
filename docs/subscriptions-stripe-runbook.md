@@ -14,7 +14,8 @@ runs the schedule),
 the staff side), [0491](adr/0491-continuation-offers.md) and
 [0492](adr/0492-a-continuation-replaces-the-trial.md) (continuation offers). The gatekeeper:
 [`packages/gatekeeper-payments/README.md`](../packages/gatekeeper-payments/README.md),
-"Subscriptions". One-off payments and tax at checkout have their own run:
+"Subscriptions". Plan prices: ADRs [2110](adr/2110-a-plans-prices-are-records.md) to
+[2113](adr/2113-a-plan-paid-once-upfront-is-an-order.md), part 9. One-off payments and tax at checkout have their own run:
 [`payments-stripe-runbook.md`](payments-stripe-runbook.md); do its parts 1 to 3 first.
 
 Take a screenshot at each numbered check into `docs/stages/assets/stage-32a-stripe/`. Write down
@@ -60,7 +61,9 @@ can set or read. Open each and set it; screenshot each.
 3. **Customer emails** (Settings → Billing → Subscriptions and emails → Customer emails): **send
    emails when card payments fail**, **send reminders when cards are about to expire**, and
    **send a link to a Stripe-hosted page when a payment needs to be confirmed (3D Secure)** on;
-   the trial reminder (7 days before a trial ends) is the company's choice. **Check 4:** each is
+   the trial reminder (7 days before a trial ends) is the company's choice, but **off for a
+   business with a shared payment day**: Stripe holds the first charge as a trial, so it would tell a
+   member who has paid that a free trial is ending (part 9). **Check 4:** each is
    on. If they are off, nobody tells the member their payment failed: the host tells staff only
    (decision 6).
 4. **Nobody pauses collection.** Stripe's "Pause payment collection" (`pause_collection`) keeps a
@@ -241,6 +244,69 @@ Use a membership plan of 30.00 and two more (70.00, 15.00), with `pauseMinDays` 
    member holds the new plan from that period.
 7. **Nobody pauses collection.** **Check 36:** the dashboard's "pause payment collection" is not
    used: it keeps a subscription active, and the host keeps giving access.
+
+## 9. Prices paid every 2 weeks, once, or on one day (stage 151, ADRs 2110 to 2113)
+**No plan with these prices goes on sale at a real business until this part has been run.** Use the
+Memberships pack, a plan with the prices each step names, a new customer for each step, and a
+[test clock](https://docs.stripe.com/billing/testing/test-clocks) for each to move time.
+
+1. **How often.** Join at $54 every 2 weeks, at $50 every 3 months and at $500 every year. **Check
+   46:** each subscription's price in Stripe shows the same interval **and count** (2 weeks, 3 months,
+   1 year); the host shows the same words; nothing is flagged. Advance two periods: one invoice and one
+   order a period.
+2. **The count changed by hand.** In the Dashboard, change the 3 month one to $50 every month.
+   **Check 47:** staff are told the terms changed at the provider and the membership does not move.
+3. **Shared day, by the day.** Set the payment day to a date about 12 days ahead and join at $60 every
+   month. **Check 48:** Stripe's page shows one line for the days until then, charged today, and the
+   first $60 on the shared day. Checkout accepts a one-off line together with
+   `subscription_data[trial_end]`. The subscription is `trialing` until the day, and the host shows it
+   as running, not as a free trial. Its first order is the part, for the days it covers, not flagged.
+   Record what words Stripe's page uses for the days ("free trial" is Stripe's wording and cannot be
+   changed).
+4. **Shared day, in full.** The same with the first payment set to full. **Check 49:** $60 is charged
+   today and $60 again on the day.
+5. **Shared day under 49 hours away.** Join the day before the shared day. **Check 50:** the first
+   payment covers the days until the shared day after it.
+6. **Trial and shared day.** A plan with 7 free days. **Check 51:** nothing is charged today, and the
+   first charge is on the first shared day after the 7 days.
+7. **A short price that moves.** $14 every 2 weeks for 7 weeks, then $50 every 2 weeks. Advance the
+   clock to days 15, 29, 43, 50 and 64, waiting each time for the host's minute cron, whose own clock
+   must match: use dates close to today for this step, or run it over real days. **Check 52:** three
+   payments of $14, $7 on day 43, $50 on day 50 and on day 64; no flag; the price change for the part
+   makes no invoice of its own (`proration_behavior=none`); the change to the new price on day 50
+   starts a new cycle (`trial_end` on an active subscription is accepted with the new
+   `price_data`).
+8. **A price of $0.** **Check 53:** Checkout still asks for a card (`payment_method_collection`
+   `always`), the subscription is `active`, and its invoices of 0 make no order.
+9. **Changing to a price paid at another time.** From $54 every 2 weeks to $110 every month. **Check
+   54:** nothing is charged until what is paid runs out; then $110, monthly from that day.
+10. **Once, upfront.** Buy a year at $500. **Check 55:** Checkout is a payment, not a subscription;
+    the membership runs a year from the payment; the order shows the year as its period. Refund it in
+    full: the membership ends at once.
+11. **A page left open.** Open a plan's payment page, change the price as staff, then pay the open
+    page. **Check 56:** the member pays and keeps what the page said.
+
+## 10. Joining fees, amounts on the next payment and failed payments (stage 160, ADRs 2200 to 2202)
+**No plan with a joining fee goes on sale, and no fee is switched on, at a real business until this part
+has been run.** Set the business to charge tax first, and use a test clock for each customer.
+
+1. **A joining fee.** Join at $62 every 2 weeks with a $75 joining fee. **Check 57:** Stripe's page shows
+   both lines and takes $137; the host's order has a line for each, with tax on both, adding up to $137.
+   Advance one period: $62, one order, nothing flagged.
+2. **With a free trial.** **Check 58:** $75 is taken today and the first $62 when the trial ends.
+3. **With a shared payment day.** **Check 59:** the page takes the fee and the days until the day.
+4. **An amount on the next payment.** Add $10 to that member in the host. **Check 60:** within two
+   minutes the customer's upcoming invoice in Stripe shows the plan and "$10.00", with the row's id in
+   its metadata. Advance the clock: one invoice of $72, one order with both lines, tax on both. Send
+   `invoice.paid` again from the Dashboard: no second order and no second $10.
+5. **Taken off.** Add $10, wait until Stripe shows it, take it off in the host. **Check 61:** it is gone
+   from the upcoming invoice and the next payment is $62.
+6. **A payment that fails.** Change the card to one that is refused and advance the clock. **Check 62:**
+   the host shows $62.00 owed with the day of the next try; the email arrives once; the link in it opens
+   Stripe's page for that invoice, and paying there clears it in the host within a minute.
+7. **Leaving with an amount waiting.** Add $10 and cancel at the period's end. **Check 63:** Stripe makes
+   a last invoice of $10 when the subscription ends, or none. Record which: the host moves an amount no
+   invoice took to an order.
 
 ## Afterwards
 Cancel the test subscriptions, delete the test clock if you made one, set customer sign-up back to

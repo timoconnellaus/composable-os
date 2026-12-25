@@ -82,7 +82,34 @@ One of your own records (or one that a record of yours points to, such as your t
 | `object` | string | yes |   |   |
 | `id` | string | yes |   |   |
 | `values` | map of any | yes |   |   |
-| `currency` | string or null |   |   | For an object that is for sale: the currency every price of it is in (the deployment's one currency), or null until one is set. Absent for any other object. |
+| `currency` | string or null |   |   | For an object that is for sale or shows a price: the currency every price of it is in (the deployment's one currency), or null until one is set. Absent for any other object. |
+
+## my.given
+
+What you are given for one of your own records (a booked class's online link), as a signed-in customer: the value from the moment it opens until it closes, by the host's clock, and both moments; the value is null before, after and when the business has filled in none. Not found for a record that is not yours or no longer gives it (a cancelled booking). Read-only.
+
+|  |  |
+| --- | --- |
+| Permission | `records:read` |
+| Risk | `read` |
+| Audiences | `customer` |
+| Also | not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `object` | string | yes | min length 1, max length 80 | The object, e.g. `person` or an extension object such as `shop.order` |
+| `id` | string | yes | min length 1, max length 64 |   |
+| `key` | string | yes | min length 1, max length 40 | What is given, as the object declares it |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `value` | string or null | yes |   |   |
+| `opensAt` | string or null | yes |   |   |
+| `closesAt` | string or null | yes |   |   |
 
 ## my.list
 
@@ -116,7 +143,7 @@ A page of your own records of an object, as a signed-in customer (and the record
 | `items[].id` | string | yes |   |   |
 | `items[].values` | map of any | yes |   |   |
 | `nextCursor` | string or null | yes |   |   |
-| `currency` | string or null |   |   | For an object that is for sale: the currency every price of it is in (the deployment's one currency), or null until one is set. Absent for any other object. |
+| `currency` | string or null |   |   | For an object that is for sale or shows a price: the currency every price of it is in (the deployment's one currency), or null until one is set. Absent for any other object. |
 
 ## my.update
 

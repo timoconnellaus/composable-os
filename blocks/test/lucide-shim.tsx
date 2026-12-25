@@ -20,6 +20,7 @@ export const MapPin = (_: IconProps) => createElement("rn-icon", { "data-icon": 
 export const CalendarDays = (_: IconProps) =>
   createElement("rn-icon", { "data-icon": "calendar-days" });
 export const Truck = (_: IconProps) => createElement("rn-icon", { "data-icon": "truck" });
+export const KeyRound = (_: IconProps) => createElement("rn-icon", { "data-icon": "key-round" });
 export const UserRound = (_: IconProps) => createElement("rn-icon", { "data-icon": "user-round" });
 export const Image = (_: IconProps) => createElement("rn-icon", { "data-icon": "image" });
 export const Bookmark = (_: IconProps) => createElement("rn-icon", { "data-icon": "bookmark" });
@@ -33,3 +34,7 @@ export const MessageCircle = (_: IconProps) =>
   createElement("rn-icon", { "data-icon": "message-circle" });
 export const SquarePen = (_: IconProps) => createElement("rn-icon", { "data-icon": "square-pen" });
 export const Users = (_: IconProps) => createElement("rn-icon", { "data-icon": "users" });
+export const Download = (_: IconProps) => createElement("rn-icon", { "data-icon": "download" });
+export const FileText = (_: IconProps) => createElement("rn-icon", { "data-icon": "file-text" });
+export const ImageOff = (_: IconProps) => createElement("rn-icon", { "data-icon": "image-off" });
+export const User = (_: IconProps) => createElement("rn-icon", { "data-icon": "user" });

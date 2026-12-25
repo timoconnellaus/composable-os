@@ -61,3 +61,10 @@ the client's own Lambda function, in subnets with no route out and no name resol
 path is the door of the host process that invoked it, with a token for that run alone. Every run
 is a new process, so no run sees what another left. Code Mode needs a per-user lease row in
 Postgres where it needed a `CodeModeGate` Durable Object.
+
+## Amended 2026-12-25 ([ADR 2600](2600-proved-packs-run-in-the-host-process.md)): a fast path for proved packs
+"There is no static fast path" no longer holds for every pack. A shipped pack that the release
+lists as proved, and that the deployment names in `COS_IN_HOST_PACKS`, runs in the host process
+from the code compiled into the release. The permission model is the same for it: the principal,
+the declared permissions and modules, the gate, approvals, run history and quarantine. Every other
+pack, every runtime extension and Code Mode run in the sandbox as before.

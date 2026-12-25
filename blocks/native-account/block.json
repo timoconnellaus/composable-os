@@ -20,20 +20,27 @@
     "me.agreements.due",
     "me.agreements.list",
     "me.agreements.get",
-    "me.agreements.accept"
+    "me.agreements.accept",
+    "me.calendarFeed.status",
+    "me.calendarFeed.rotate",
+    "me.calendarFeed.revoke",
+    "credit.mine",
+    "giftCard.add"
   ],
   "files": ["account-screen.tsx", "LICENSE"],
   "dependsOn": [
+    "native-calendar",
     "native-account-attention",
-    "native-account-delete",
     "native-account-contact",
+    "native-account-credit",
+    "native-account-delete",
     "native-account-details",
     "native-account-devices",
     "native-account-family",
     "native-account-orders",
     "native-account-payment",
-    "native-my-agreements",
-    "native-base"
+    "native-base",
+    "native-my-agreements"
   ],
   "packages": {
     "@composable-os/client": "*"

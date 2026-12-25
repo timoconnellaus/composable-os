@@ -413,6 +413,12 @@ export function checkProduct(product: Product, catalog: Catalog): ProductIssue[]
       if (why) issue(at, why);
       holdOnce(`list ${list}`, `list ${list}`, at);
     }
+    for (const screen of held.screens ?? []) {
+      unlisted(screen.split("/")[0] ?? null, at);
+      const why = missing({ screen }, catalog);
+      if (why) issue(at, why);
+      holdOnce(`screen ${screen}`, `screen ${screen}`, at);
+    }
   }
 
   // Settings → Platform: known pages, each once (ADR 1430).
@@ -513,6 +519,10 @@ export function checkProduct(product: Product, catalog: Catalog): ProductIssue[]
         const why = missing({ list: item.opens.list }, catalog);
         if (why) issue(at, why);
         else unlisted(splitList(item.opens.list)?.[0] ?? null, at);
+      } else if ("screen" in item.opens) {
+        const why = missing({ screen: item.opens.screen }, catalog);
+        if (why) issue(at, why);
+        else unlisted(item.opens.screen.split("/")[0] ?? null, at);
       } else if (item.opens.import !== "person" && item.opens.import !== "organisation") {
         issue(at, "an import is of person or organisation");
       }

@@ -1045,6 +1045,7 @@ A Person's agreements, as the Person page shows them: each document attached any
 | `minor` | object | yes |   |   |
 | `minor.marked` | boolean | yes |   | Staff marked them a minor (agreement.setMinor) |
 | `minor.dependant` | boolean | yes |   | A child of a live family link |
+| `minor.child` | boolean | yes |   | Under the age a parent signs until, by their date of birth; with none held, a dependant |
 | `minor.markedBy` | string or null | yes |   |   |
 | `minor.markedAt` | string or null | yes |   |   |
 | `documents` | array of object | yes |   |   |

@@ -80,6 +80,8 @@ export interface CustomerScope {
    */
   readonly dependants: boolean;
   readonly dependantsWrite: boolean;
+  /** Which of a dependant's records are read (`guardians.when`, ADR 2072). Null: every one. */
+  readonly dependantsWhen: readonly Condition[] | null;
   /**
    * Records every signed-in customer reads beside their own (the object's `signedIn`, ADR
    * 0447): the condition they meet (null: every live record) and the view columns shown of
@@ -117,6 +119,11 @@ export function customerScope(object: ObjectDefinition, personId: string): Custo
     declaration: declared,
     dependants: declared.guardians !== undefined,
     dependantsWrite: declared.guardians?.write === true,
+    dependantsWhen: declared.guardians
+      ? (resolveCondition(object, declared.guardians, "customer.guardians") as
+          | readonly Condition[]
+          | null)
+      : null,
     ...(shared ? { shared } : {}),
     ...(object.circle && "read" in object.circle && object.circle.read ? { circle: true } : {}),
   };

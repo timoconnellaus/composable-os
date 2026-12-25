@@ -2,9 +2,15 @@
   "name": "web-account-orders",
   "pack": null,
   "skin": "web",
-  "operations": ["my.list", "order.checkout"],
+  "operations": [
+    "my.list",
+    "order.checkout",
+    "order.toPay",
+    "order.applyGiftCard",
+    "order.removeGiftCard"
+  ],
   "files": ["orders.tsx", "LICENSE"],
-  "dependsOn": ["ui-button", "ui-field"],
+  "dependsOn": ["ui-button", "ui-field", "web-pay"],
   "packages": {
     "@composable-os/client": "*"
   }

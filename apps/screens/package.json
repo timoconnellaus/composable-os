@@ -23,6 +23,7 @@
     "@composable-os/pack-forms": "workspace:*",
     "@composable-os/pack-jobs": "workspace:*",
     "@composable-os/pack-knowledge": "workspace:*",
+    "@composable-os/pack-levels": "workspace:*",
     "@composable-os/pack-memberships": "workspace:*",
     "@composable-os/pack-pipelines": "workspace:*",
     "@composable-os/pack-programs": "workspace:*",

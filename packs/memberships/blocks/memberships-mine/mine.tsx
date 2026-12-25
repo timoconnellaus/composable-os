@@ -12,7 +12,7 @@
 // worked out here. A membership ended that way stays shown, with where its refund is.
 // Every action is the host's operation, on their own subscription only. Web only: the app shows
 // the same and does nothing to it.
-import { say } from "@composable-os/client";
+import { type AgeRefusal, ageRefusal, asksBirthDate, priceWords, say } from "@composable-os/client";
 import type {
   CoolingOffStatus,
   Holding,
@@ -20,6 +20,7 @@ import type {
   MembershipsHooks,
 } from "@composable-os/pack-memberships/client";
 import {
+  agreedWords,
   allowsWords,
   canChangePlan,
   changeRefusalWords,
@@ -29,10 +30,11 @@ import {
   coolOffProgressWords,
   coolOffRefusalWords,
   day,
+  everyOf,
   formatMinor,
-  formatPrice,
   isLive,
   leftWords,
+  lengthWords,
   subscriptionStatus,
 } from "@composable-os/pack-memberships/client";
 import { useState } from "react";
@@ -47,6 +49,7 @@ import {
   SelectValue,
 } from "../ui-select/select.tsx";
 import { MySubscriptions } from "../web-account-subscriptions/subscriptions.tsx";
+import { BirthDateStep } from "../web-birth-date/birth-date-step.tsx";
 
 type Hooks = Pick<
   MembershipsHooks,
@@ -59,7 +62,7 @@ type Hooks = Pick<
   | "useCoolingOff"
   | "useCoolOff"
 > &
-  Partial<Pick<MembershipsHooks, "useFamily">>;
+  Partial<Pick<MembershipsHooks, "useFamily" | "useGiveBirthDate">>;
 
 export function MyMemberships({
   memberships,
@@ -77,9 +80,15 @@ export function MyMemberships({
   // The host's answer for each: offered or not, and a cooling off asked for.
   const cooling = memberships.useCoolingOff(all.map((sub) => sub.id));
   const [choosing, setChoosing] = useState<string | null>(null);
-  const [planId, setPlanId] = useState("");
+  // The price chosen to move to; each belongs to one plan.
+  const [priceId, setPriceId] = useState("");
   const [said, setSaid] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
+  // Whose date of birth the host needs before a plan with ages (stage 144), and for which change.
+  const [needs, setNeeds] = useState<{
+    sub: MembershipSubscription;
+    asked: AgeRefusal & { personId: string };
+  } | null>(null);
   if (mine.isPending) return <p aria-busy="true">Loading your memberships…</p>;
   if (mine.error || !mine.data) return <FieldError>We could not load your memberships.</FieldError>;
   const statusOf = (id: string): CoolingOffStatus | undefined =>
@@ -87,6 +96,16 @@ export function MyMemberships({
   // One ended in its cooling-off period stays shown, with where its refund is.
   const cooledOff = all.filter(
     (sub) => !isLive(sub) && statusOf(sub.id)?.coolOff?.state === "ended",
+  );
+  // Every price another plan, or this one, is sold at now. One paid upfront is bought, not moved to.
+  const choices = (plans.data?.plans ?? []).flatMap((plan) =>
+    plan.prices
+      .filter((price) => price.unit !== "once")
+      .map((price) => ({
+        plan,
+        price,
+        words: `${plan.title ?? ""}: ${priceWords(price.amount, plans.data?.currency, everyOf(price))}, ${lengthWords(price).toLowerCase()}`,
+      })),
   );
   const busy = change.isPending || coolOff.isPending;
 
@@ -118,10 +137,13 @@ export function MyMemberships({
   async function onChange(sub: MembershipSubscription) {
     setProblem(null);
     setSaid(null);
+    const to = choices.find((c) => c.price.id === priceId);
+    if (!to) return;
     try {
       const asked = await change.mutateAsync({
         id: sub.id,
-        planId,
+        planId: to.plan.id,
+        priceId,
         reason: say("Changed by the {term:customer}"),
       });
       setChoosing(null);
@@ -133,8 +155,13 @@ export function MyMemberships({
             : `Your plan changes on ${day(asked.effectiveAt)}, when this period ends. Nothing is refunded; the new price is charged from then.`,
       );
     } catch (e) {
+      const age = ageRefusal(e);
+      if (asksBirthDate(age) && memberships.useGiveBirthDate) {
+        setNeeds({ sub, asked: age });
+        return;
+      }
       const details = (e as { details?: { rule?: unknown } }).details;
-      setProblem(changeRefusalWords(details));
+      setProblem(age ? age.message : changeRefusalWords(details));
     }
   }
 
@@ -146,6 +173,9 @@ export function MyMemberships({
     return (
       <>
         {cooling ? <p data-testid="cooling-off">{cooling}</p> : null}
+        {agreedWords(sub) ? (
+          <p data-cos="part:memberships.subscription.agreed">{agreedWords(sub)}</p>
+        ) : null}
         {changeWords(sub) ? <p data-testid="subscription-change">{changeWords(sub)}</p> : null}
         {sub.change?.actionUrl && sub.change.state === "requested" ? (
           <div>
@@ -164,24 +194,24 @@ export function MyMemberships({
           >
             <Field need="required" missing="Choose a plan" className="gap-2">
               <FieldLabel htmlFor={`change-plan-${sub.id}`}>Move to</FieldLabel>
-              <Select value={planId} onValueChange={setPlanId}>
+              <Select value={priceId} onValueChange={setPriceId}>
                 <SelectTrigger id={`change-plan-${sub.id}`}>
                   <SelectValue placeholder="Choose a plan" />
                 </SelectTrigger>
                 <SelectContent>
-                  {(plans.data?.plans ?? [])
-                    .filter((p) => p.id !== sub.planId)
-                    .map((p) => (
-                      <SelectItem key={p.id} value={p.id}>
-                        {`${p.title ?? ""}: ${formatPrice(p.price, plans.data?.currency)} a month`}
+                  {choices
+                    .filter((c) => c.price.id !== sub.priceId)
+                    .map((c) => (
+                      <SelectItem key={c.price.id} value={c.price.id}>
+                        {c.words}
                       </SelectItem>
                     ))}
                 </SelectContent>
               </Select>
             </Field>
             <p className="text-sm">
-              A dearer plan starts now and the rest of this month is charged to your card; a cheaper
-              one starts when this month ends.
+              A dearer plan paid as often as yours starts now, and the rest of this period is
+              charged to your card. Any other starts when what you have paid for ends.
             </p>
             <div className="flex gap-2">
               <Button type="submit" disabled={busy}>
@@ -216,7 +246,7 @@ export function MyMemberships({
             variant="outline"
             disabled={busy}
             onClick={() => {
-              setPlanId("");
+              setPriceId("");
               setChoosing(sub.id);
             }}
           >
@@ -226,6 +256,20 @@ export function MyMemberships({
       </>
     );
   };
+
+  if (needs && memberships.useGiveBirthDate) {
+    return (
+      <BirthDateStep
+        asked={needs.asked}
+        hooks={{ useGiveBirthDate: memberships.useGiveBirthDate }}
+        onCancel={() => setNeeds(null)}
+        onGiven={() => {
+          setNeeds(null);
+          void onChange(needs.sub);
+        }}
+      />
+    );
+  }
 
   return (
     <section className="grid gap-4" aria-label="My memberships">

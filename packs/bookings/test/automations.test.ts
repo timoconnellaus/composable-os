@@ -77,20 +77,37 @@ describe("the manifest", () => {
       "classCancelled",
       "classChanged",
       "classReminder",
+      // Stage 154: somebody else takes the class, told only where the business chose to.
+      "coachChanged",
       "dropInOrder",
       // Stage 29 step 5: feedback after a class, by a personal link to a Forms form.
       "feedbackAfterClass",
       "noAttendanceTaken",
+      // Stage 152: one to ones.
+      "oneToOneBooked",
+      "oneToOneCancelled",
+      "oneToOneChanged",
+      "oneToOneReminder",
       "placeFree",
+      // Stage 158: rooms.
+      "roomBooked",
+      "roomCancelled",
       "waitlistPassedOver",
     ]);
     expect(Object.keys(bookings.routineMail ?? {}).sort()).toEqual([
       "cancellation",
       "change",
+      "coachChange",
       "confirmation",
       "dropIn",
       "feedback",
+      "oneToOneCancellation",
+      "oneToOneChange",
+      "oneToOneConfirmation",
+      "oneToOneReminder",
       "reminder",
+      "roomCancellation",
+      "roomConfirmation",
       "waitingList",
     ]);
     expect(bookings.permissions?.modules).toContain("routine-mail");
@@ -317,7 +334,44 @@ describe("a change or a cancellation by the gym", () => {
     ]);
   });
 
-  it("sends nothing for a coach swap (decision 16)", async () => {
+  // Stage 154, amending stage 31's decision 16.
+  const swap = (before: string, after: string) => ({
+    record: { object: "bookings.class", id: "cls_1" },
+    change: { action: "updated" as const, diff: { staffMember: { before, after } } },
+  });
+  const telling = (on: boolean) => ({
+    "extensionSettings.list": () => ({
+      items: [{ extension: "bookings", values: { tellCoachChange: on } }],
+    }),
+  });
+  const taken = { "bookings.class": [{ ...CLASS, staffMember: "coach_2" }] };
+
+  it("a stand-in: those booked are told, never the waiting, where the business chose to", async () => {
+    const h = host({ ...records, ...taken }, telling(true));
+    const run = await h.runAutomation("coachChanged", swap("coach_1", "coach_2"));
+    expect(run.undeclared).toEqual([]);
+    expect(asked(h)).toMatchObject([{ kind: "coachChange", record: "bkg_1", message: "changed" }]);
+    expect(asked(h)).toHaveLength(1);
+  });
+
+  it("a stand-in: nobody is told to begin with, nor of one changed back or a class called off", async () => {
+    const quiet = async (
+      classes: Record<string, unknown>,
+      on: boolean,
+      event = swap("coach_1", "coach_2"),
+    ) => {
+      const h = host({ ...records, "bookings.class": [{ ...CLASS, ...classes }] }, telling(on));
+      await h.runAutomation("coachChanged", event);
+      expect(h.routineSends).toEqual([]);
+    };
+    await quiet({ staffMember: "coach_2" }, false);
+    await quiet({ staffMember: "coach_1" }, true);
+    await quiet({ staffMember: null }, true);
+    await quiet({ staffMember: "coach_2", state: "cancelled" }, true);
+    expect(bookings.settings?.tellCoachChange?.default).toBe(false);
+  });
+
+  it("a time or room change's email is not sent for a coach swap (decision 16)", async () => {
     const h = host(records);
     const run = await h.runAutomation("classChanged", {
       record: { object: "bookings.class", id: "cls_1" },
@@ -725,5 +779,82 @@ describe("feedbackAfterClass (stage 29 step 5)", () => {
       field: "markedAt",
       minutesAfter: { setting: "feedbackMinutes" },
     });
+  });
+});
+
+describe("one to ones (stage 152)", () => {
+  const appointment = (values: Record<string, unknown> = {}) => ({
+    id: "apt_1",
+    service: "svc_1",
+    person: "per_ann",
+    staffMember: "coach_1",
+    startsAt: inHours(30),
+    endsAt: inHours(31),
+    timezone: "Australia/Sydney",
+    state: "booked",
+    ...values,
+  });
+  const told = async (
+    automation: "oneToOneBooked" | "oneToOneChanged" | "oneToOneCancelled" | "oneToOneReminder",
+    values: Record<string, unknown>,
+    service: Record<string, unknown> = {},
+  ) => {
+    const h = host({
+      "bookings.service": [{ id: "svc_1", title: "Personal training", ...service }],
+      "bookings.appointment": [appointment(values)],
+    });
+    const run = await h.runAutomation(automation, {
+      record: { object: "bookings.appointment", id: "apt_1" },
+    });
+    expect(run.undeclared).toEqual([]);
+    return asked(h).map(({ kind, message, values: sent }) => ({ kind, message, ...sent }));
+  };
+
+  it("says it is booked, or moved when it came from another time", async () => {
+    expect(await told("oneToOneBooked", {})).toEqual([
+      { kind: "oneToOneConfirmation", message: "booked", video: false },
+    ]);
+    expect(await told("oneToOneBooked", { movedFrom: "apt_0" }, { video: true })).toEqual([
+      { kind: "oneToOneConfirmation", message: "moved", video: true },
+    ]);
+  });
+
+  it("says what comes back when the gym cancels: a session, nothing to pay, or money", async () => {
+    const cancelled = (values: Record<string, unknown>) =>
+      told("oneToOneCancelled", { state: "cancelled_by_us", ...values });
+    expect(await cancelled({ holder: "pass_1" })).toMatchObject([{ money: "returned" }]);
+    expect(await cancelled({ owes: true, amount: 55 })).toMatchObject([{ money: "unpaid" }]);
+    expect(await cancelled({ owes: true, paidAt: inHours(-1) })).toMatchObject([{ money: "paid" }]);
+  });
+
+  it("tells of a change of coach and reminds, and says nothing of one that has been", async () => {
+    expect(await told("oneToOneChanged", {})).toMatchObject([{ message: "changed" }]);
+    expect(await told("oneToOneReminder", {})).toMatchObject([{ message: "reminder" }]);
+    const past = { startsAt: inHours(-2), endsAt: inHours(-1) };
+    expect(await told("oneToOneBooked", past)).toEqual([]);
+    expect(await told("oneToOneChanged", past)).toEqual([]);
+  });
+
+  it("reads plainly, with or without a coach, a room and a video call", () => {
+    const { booked, moved } = bookingsRoutineMail.oneToOneConfirmation.messages;
+    const values = {
+      session: "Personal training",
+      when: "Thursday 4 February at 06:30",
+      coach: "Tess",
+      room: null,
+      video: null,
+      link: null,
+      oldWhen: "Tuesday 2 February at 07:00",
+    };
+    const words = (template: string, over: Record<string, string | null> = {}) =>
+      renderTemplate(parseTemplate(template), { ...values, ...over });
+    expect(words(booked.text).split("\n")[0]).toBe(
+      "You are booked for Personal training with Tess on Thursday 4 February at 06:30.",
+    );
+    expect(words(booked.text)).not.toContain("video");
+    expect(words(booked.text, { video: "" })).toContain("It is by video.");
+    expect(words(moved.text).split("\n")[0]).toBe(
+      "Personal training has moved from Tuesday 2 February at 07:00 to Thursday 4 February at 06:30, with Tess.",
+    );
   });
 });

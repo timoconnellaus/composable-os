@@ -44,6 +44,7 @@ export const host = defineHost({
     "invoicing",
     "jobs",
     "knowledge",
+    "levels",
     "leads",
     "lifecycle",
     "memberships",

@@ -44,11 +44,19 @@ import {
   spendStatements,
   termsSyncStatements,
 } from "./index.ts";
-import { type AllowancePer, type AllowancePeriod, boundOf, periodOf } from "./periods.ts";
+import { keptByMove } from "./moved.ts";
+import {
+  type AllowancePer,
+  type AllowancePeriod,
+  apartPeriod,
+  boundOf,
+  isApart,
+  periodOf,
+} from "./periods.ts";
 
 type HolderDefinition = Extract<AllowanceDefinition, { kind: "holder" }>;
 type SpenderDefinition = Extract<AllowanceDefinition, { kind: "spender" }>;
-type Values = Record<string, unknown>;
+export type Values = Record<string, unknown>;
 
 const PERIODS: readonly AllowancePer[] = ["total", "week", "month"];
 
@@ -103,6 +111,9 @@ export function setAllowanceRecordUpdate(update: RecordUpdate): void {
   recordUpdate = update;
 }
 
+/** What a read as the host needs of its caller: the database. */
+export type DbContext = Pick<HandlerContext, "db">;
+
 // --- Reading records as the host -----------------------------------------------------------------
 
 function fieldValue(object: ObjectDefinition, row: Values | undefined, name: string): unknown {
@@ -115,13 +126,13 @@ function fieldValue(object: ObjectDefinition, row: Values | undefined, name: str
   return type && FIELD_TYPE_REGISTRY[type] ? FIELD_TYPE_REGISTRY[type].fromStorage(raw) : raw;
 }
 
-function rowValues(object: ObjectDefinition, row: Values): Values {
+export function rowValues(object: ObjectDefinition, row: Values): Values {
   return Object.fromEntries(object.fields.map((f) => [f.name, fieldValue(object, row, f.name)]));
 }
 
 /** A record's values, read org-wide from its object's view (live records only). */
-async function readValues(
-  ctx: HandlerContext,
+export async function readValues(
+  ctx: DbContext,
   object: ObjectDefinition,
   id: string,
 ): Promise<Values | undefined> {
@@ -133,7 +144,7 @@ async function readValues(
 
 /** The organisation's zone, read once per call. */
 const zones = new WeakMap<object, Promise<string>>();
-function orgZone(ctx: HandlerContext): Promise<string> {
+function orgZone(ctx: DbContext): Promise<string> {
   let zone = zones.get(ctx);
   if (!zone) {
     zone = loadGeneralSettings(ctx.db).then((s) => s.timezone || "UTC");
@@ -320,18 +331,20 @@ export async function holderWrite(
   statements.push(keyingChangeStatement(holder, current, appliesFrom, ctx.now));
   const open = await ctx.db
     .selectFrom("core_allowance_use")
-    .select(["id", "period", "zone", "at"])
+    .select(["id", "period", "zone", "at", "units"])
     .where("object_type", "=", object.name)
     .where("record_id", "=", id)
     .where("returned_at", "is", null)
     .where("at", ">=", appliesFrom)
     .execute();
   for (const use of open) {
+    // Counted on its own, whatever the holder's own uses are counted over (ADR 2182).
+    if (isApart(use.period)) continue;
     const to = periodOf(use.at, per, nextZone);
     if (to.key === use.period && nextZone === use.zone) continue;
     statements.push(
       ...rekeyStatements(
-        { id: use.id, holder, period: use.period, zone: use.zone },
+        { id: use.id, holder, period: use.period, zone: use.zone, units: Number(use.units) },
         { period: to, zone: nextZone },
         ctx.now,
       ),
@@ -355,9 +368,10 @@ export function holderTerms(object: ObjectDefinition): ReadonlySet<string> {
   for (const target of def.spendsOn) {
     for (const clause of target.when) {
       for (const v of [clause.in, clause.atLeast, clause.below]) {
-        if (typeof v === "string") out.add(v);
+        if (typeof v === "string") out.add(v.split(".")[0] as string);
       }
     }
+    if (target.apart) out.add(target.apart.uses.split(".")[0] as string);
   }
   return out;
 }
@@ -391,12 +405,13 @@ interface OpenUse {
   record: string;
   period: string;
   zone: string;
+  units: number;
 }
 
 async function openUse(ctx: HandlerContext, spender: RecordRef): Promise<OpenUse | null> {
   const row = await ctx.db
     .selectFrom("core_allowance_use")
-    .select(["id", "object_type", "record_id", "period", "zone"])
+    .select(["id", "object_type", "record_id", "period", "zone", "units"])
     .where("spender_type", "=", spender.object)
     .where("spender_id", "=", spender.id)
     .where("returned_at", "is", null)
@@ -408,6 +423,7 @@ async function openUse(ctx: HandlerContext, spender: RecordRef): Promise<OpenUse
         record: row.record_id,
         period: row.period,
         zone: row.zone,
+        units: Number(row.units),
       }
     : null;
 }
@@ -448,7 +464,7 @@ function refusal(details: AllowanceRefusalDetails): ValidationError {
 }
 
 /** A holder that could pay for a spender, as read for choosing. */
-interface Candidate {
+export interface Candidate {
   object: ObjectDefinition;
   def: HolderDefinition;
   id: string;
@@ -461,8 +477,8 @@ interface Candidate {
  * and object), then each holder's record by id for its conditions. Any state: the reasons are
  * wanted.
  */
-async function holdersOf(
-  ctx: HandlerContext,
+export async function holdersOf(
+  ctx: DbContext,
   spender: ObjectDefinition,
   personId: string,
 ): Promise<Candidate[]> {
@@ -486,13 +502,41 @@ async function holdersOf(
     const object = objects.find((o) => o.name === row.object_type) as ObjectDefinition;
     const values = row.trashed ? {} : await readValues(ctx, object, row.record_id);
     if (!values) continue;
+    const def = holderOf(object) as HolderDefinition;
+    const on = def.spendsOn.filter((s) => s.object === spender.name);
     out.push({
       object,
-      def: holderOf(object) as HolderDefinition,
+      def,
       id: row.record_id,
-      values,
+      values: { ...values, ...(await relatedTerms(ctx, object, on, values)) },
       terms: fromTermsRow(row),
     });
+  }
+  return out;
+}
+
+/** The holder's terms read through its relations (`plan.rooms`, ADR 2182), by their paths. */
+async function relatedTerms(
+  ctx: DbContext,
+  object: ObjectDefinition,
+  on: HolderDefinition["spendsOn"],
+  values: Values,
+): Promise<Values> {
+  const paths = on
+    .flatMap((s) => [...s.when.map((clause) => clause.in), s.apart?.uses])
+    .filter((p): p is string => typeof p === "string" && p.includes("."));
+  const out: Values = {};
+  const read = new Map<string, Values | undefined>();
+  for (const path of paths) {
+    const [rel, field] = path.split(".") as [string, string];
+    if (!read.has(rel)) {
+      const to = object.fields.find((f) => f.name === rel)?.options?.to;
+      const related = to ? getObject(to) : undefined;
+      const id = values[rel];
+      const found = related && typeof id === "string" && id;
+      read.set(rel, found ? await readValues(ctx, related, id) : undefined);
+    }
+    out[path] = read.get(rel)?.[field] ?? null;
   }
   return out;
 }
@@ -528,7 +572,7 @@ function meets(
 }
 
 /** Why a holder cannot pay for this spender at `at`, or null when it can (uses aside). */
-function cannotPay(
+export function cannotPay(
   candidate: Candidate,
   spender: ObjectDefinition,
   values: Values,
@@ -546,10 +590,28 @@ function cannotPay(
   ) {
     return "ended";
   }
-  const covers = candidate.def.spendsOn
+  return coveringOf(candidate, spender, values) ? null : "not_covered";
+}
+
+/** The first of the holder's declarations that covers the record. */
+const coveringOf = (candidate: Candidate, spender: ObjectDefinition, values: Values) =>
+  candidate.def.spendsOn
     .filter((s) => s.object === spender.name)
-    .some((s) => s.when.every((clause) => meets(clause, values, candidate.values)));
-  return covers ? null : "not_covered";
+    .find((s) => s.when.every((clause) => meets(clause, values, candidate.values)));
+
+/** What the record is counted against when the holder counts its kind on its own (ADR 2182). */
+interface Apart {
+  spender: string;
+  per: AllowancePer;
+  uses: number | null;
+}
+
+function apartOf(candidate: Candidate, spender: ObjectDefinition, values: Values): Apart | null {
+  const apart = coveringOf(candidate, spender, values)?.apart;
+  if (!apart) return null;
+  const raw = candidate.values[apart.uses];
+  const uses = present(raw) ? Math.max(0, Math.trunc(Number(raw))) : null;
+  return { spender: spender.name, per: apart.per, uses };
 }
 
 /** A holder's period for `at`: its key, zone and numbers (stored plus what this call queued). */
@@ -561,9 +623,16 @@ interface Room {
   uses: number | null;
 }
 
-async function roomAt(ctx: HandlerContext, candidate: Candidate, at: string): Promise<Room> {
+async function roomAt(
+  ctx: HandlerContext,
+  candidate: Candidate,
+  at: string,
+  apart: Apart | null,
+): Promise<Room> {
   const keying = keyingAt(candidate.terms, at);
-  const period = periodOf(at, keying.per, keying.zone);
+  const period = apart
+    ? apartPeriod(periodOf(at, apart.per, keying.zone), apart.spender)
+    : periodOf(at, keying.per, keying.zone);
   const row = await ctx.db
     .selectFrom("core_allowance_period")
     .select(["used", "uses"])
@@ -577,11 +646,17 @@ async function roomAt(ctx: HandlerContext, candidate: Candidate, at: string): Pr
     period,
     zone: keying.zone,
     used: (row?.used ?? 0) + pendingOf(ctx, key),
-    uses: row ? row.uses : candidate.terms.uses,
+    uses: apart ? apart.uses : row ? row.uses : candidate.terms.uses,
   };
 }
 
-const hasRoom = (room: Room) => room.uses === null || room.used < room.uses;
+const hasRoom = (room: Room, units: number) => room.uses === null || room.used + units <= room.uses;
+
+/** How many uses a spender's record spends: what the host kept on it, one when nothing says. */
+function unitsOf(def: SpenderDefinition, values: Values): number {
+  const n = def.units ? Math.trunc(Number(values[def.units.field] ?? 1)) : 1;
+  return Number.isFinite(n) && n > 0 ? n : 1;
+}
 
 const END = "9999-12-31T23:59:59.999Z";
 
@@ -590,23 +665,27 @@ const END = "9999-12-31T23:59:59.999Z";
  * costs nothing); then the one whose use would lapse first, the end of its period for a week or a
  * month, its end for a total; then by object and id, so the choice is always the same.
  */
-function precedence(a: Candidate & { lapse: string }, b: Candidate & { lapse: string }) {
-  const unlimited = Number(b.terms.uses === null) - Number(a.terms.uses === null);
+function precedence(
+  a: Candidate & { lapse: string; room: Room },
+  b: Candidate & { lapse: string; room: Room },
+) {
+  const unlimited = Number(b.room.uses === null) - Number(a.room.uses === null);
   if (unlimited !== 0) return unlimited;
   if (a.lapse !== b.lapse) return a.lapse < b.lapse ? -1 : 1;
   if (a.object.name !== b.object.name) return a.object.name < b.object.name ? -1 : 1;
   return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
 }
 
-function lapseOf(candidate: Candidate, at: string): string {
+function lapseOf(candidate: Candidate, at: string, apart: Apart | null): string {
   const { terms } = candidate;
   const until =
     terms.validUntil ??
     (terms.untilDate ? boundOf(terms.untilDate, "until", "date", terms.zone) : null) ??
     END;
   const keying = keyingAt(candidate.terms, at);
-  if (keying.per === "total") return until;
-  const end = periodOf(at, keying.per, keying.zone).endsAt;
+  const per = apart?.per ?? keying.per;
+  if (per === "total") return until;
+  const end = periodOf(at, per, keying.zone).endsAt;
   return end < until ? end : until;
 }
 
@@ -620,12 +699,12 @@ interface SpenderRead {
  * Reads what the spender's copies, time and local values come from. `overrides` gives a related
  * record's values as a write in this batch leaves them (a class being rescheduled).
  */
-async function readSpender(
-  ctx: HandlerContext,
+export async function readSpender(
+  ctx: DbContext & { readonly now: string },
   object: ObjectDefinition,
   def: SpenderDefinition,
   after: Values,
-  options: { needAt: boolean; overrides?: ReadonlyMap<string, Values> },
+  options: { needAt: boolean; units?: boolean; overrides?: ReadonlyMap<string, Values> },
 ): Promise<SpenderRead> {
   const filled: Values = {};
   const related = new Map<string, Values | undefined>();
@@ -649,6 +728,12 @@ async function readSpender(
   };
   for (const [target, source] of Object.entries(def.copy)) {
     filled[target] = (await through(source, after)) ?? null;
+  }
+  // How many uses it spends, kept when it is made (ADR 2120): from the first relation it names.
+  if (def.units && options.units) {
+    const source = def.units.from.find((p) => present(after[p.split(".")[0] as string]));
+    const units = source ? await through(source, after) : null;
+    filled[def.units.field] = present(units) ? Math.max(1, Math.trunc(Number(units))) : 1;
   }
   const merged = { ...after, ...filled };
   let at = ctx.now;
@@ -675,6 +760,21 @@ async function readSpender(
     if (def.local.minute) filled[def.local.minute] = local.minuteOfDay;
   }
   return { values: filled, at };
+}
+
+/** Whether the boolean `relation.field` of a record is on, read as the host. */
+async function ownerAllows(
+  ctx: HandlerContext,
+  object: ObjectDefinition,
+  path: string,
+  values: Values,
+): Promise<boolean> {
+  const [rel, target] = path.split(".") as [string, string];
+  const id = values[rel];
+  const to = object.fields.find((f) => f.name === rel)?.options?.to;
+  const related = to ? getObject(to) : undefined;
+  if (!related || typeof id !== "string" || !id) return false;
+  return flag((await readValues(ctx, related, id))?.[target]);
 }
 
 /** The relations a spender reads its time and copies through, and an own `at` field. */
@@ -732,14 +832,19 @@ async function spendFor(
     .where("deleted_at", "is", null)
     .executeTakeFirst();
   if (!alive) throw refusal({ rule: "allowance", reason: "not_live" });
+  const units = unitsOf(def, values);
   const candidates = await holdersOf(ctx, object, person);
   const judged = await Promise.all(
-    candidates.map(async (c) => ({
-      ...c,
-      reason: cannotPay(c, object, values, at),
-      room: await roomAt(ctx, c, at),
-      lapse: lapseOf(c, at),
-    })),
+    candidates.map(async (c) => {
+      const apart = apartOf(c, object, values);
+      return {
+        ...c,
+        apart,
+        reason: cannotPay(c, object, values, at),
+        room: await roomAt(ctx, c, at, apart),
+        lapse: lapseOf(c, at, apart),
+      };
+    }),
   );
   const full = (c: (typeof judged)[number]) =>
     refusal({
@@ -763,7 +868,7 @@ async function spendFor(
         record: chosen.id,
       });
     }
-    if (!hasRoom(chosen.room)) throw full(chosen);
+    if (!hasRoom(chosen.room, units)) throw full(chosen);
   } else {
     const ordered = judged.sort(precedence);
     const covering = ordered.filter((c) => c.reason === null);
@@ -775,8 +880,8 @@ async function spendFor(
           : { rule: "allowance", reason: "no_holder" },
       );
     }
-    const preferred = covering.find((c) => c.id === options.prefer && hasRoom(c.room));
-    chosen = preferred ?? covering.find((c) => hasRoom(c.room));
+    const preferred = covering.find((c) => c.id === options.prefer && hasRoom(c.room, units));
+    chosen = preferred ?? covering.find((c) => hasRoom(c.room, units));
     // Every holder that covers it is full: refused here, with the first's real numbers, never
     // left to the database (the dry run and the real run then agree).
     if (!chosen) throw full(covering[0] as (typeof covering)[number]);
@@ -785,7 +890,7 @@ async function spendFor(
   addPending(
     ctx,
     pendingKey(holder.object, holder.id, chosen.room.period.key, chosen.room.zone),
-    1,
+    units,
   );
   const { statements } = spendStatements(
     {
@@ -797,11 +902,61 @@ async function spendFor(
       at,
       atDate: localParts(at, chosen.terms.zone).date,
       by,
+      units,
+      ...(chosen.apart ? { apart: { uses: chosen.apart.uses } } : {}),
       movedFrom: options.movedFrom ?? null,
     },
     ctx.now,
   );
   return { holder: chosen.id, statements };
+}
+
+/** One of a Person's holders, as something that might pay for a spender not made yet. */
+export interface PayOption {
+  object: string;
+  id: string;
+  /** Why it cannot pay, or null when it can. */
+  reason: AllowanceRefusalReason | null;
+  /** Uses left in the period of the spender's time; null is unlimited. */
+  left: number | null;
+}
+
+/**
+ * What a Person holds that could pay for a spender with `values`, judged as its create would be
+ * (ADR 2122): the one the host would choose first, then the rest in the order it would try them,
+ * then those that cannot pay with why. Reads only, and queues nothing.
+ */
+export async function payOptions(
+  ctx: HandlerContext,
+  object: ObjectDefinition,
+  values: Values,
+): Promise<{ units: number; options: PayOption[] }> {
+  const def = spenderOf(object);
+  const person = def ? values[def.person] : null;
+  if (!def || typeof person !== "string" || !person) return { units: 1, options: [] };
+  const read = await readSpender(ctx, object, def, values, { needAt: true, units: true });
+  const merged = { ...values, ...read.values };
+  const units = unitsOf(def, merged);
+  const judged = await Promise.all(
+    (await holdersOf(ctx, object, person)).map(async (c) => {
+      const apart = apartOf(c, object, merged);
+      const room = await roomAt(ctx, c, read.at, apart);
+      const reason =
+        cannotPay(c, object, merged, read.at) ?? (hasRoom(room, units) ? null : "no_uses_left");
+      return { ...c, reason, room, lapse: lapseOf(c, read.at, apart) };
+    }),
+  );
+  return {
+    units,
+    options: judged
+      .sort((a, b) => Number(a.reason !== null) - Number(b.reason !== null) || precedence(a, b))
+      .map((c) => ({
+        object: c.object.name,
+        id: c.id,
+        reason: c.reason,
+        left: c.room.uses === null ? null : Math.max(c.room.uses - c.room.used, 0),
+      })),
+  };
 }
 
 /** Why a named holder is not among the Person's: someone else's, or no holder at all. */
@@ -816,7 +971,7 @@ async function notTheirs(ctx: HandlerContext, id: string): Promise<AllowanceRefu
 
 /** Gives back an open use in this batch (and in this call's count). */
 function giveBack(ctx: HandlerContext, spender: RecordRef, open: OpenUse, by: Mover) {
-  addPending(ctx, pendingKey(open.object, open.record, open.period, open.zone), -1);
+  addPending(ctx, pendingKey(open.object, open.record, open.period, open.zone), -open.units);
   return returnStatements(spender, by, ctx.now);
 }
 
@@ -893,18 +1048,28 @@ export async function spenderWrite(
   // Paid another way (ADR 0506): a record marked so enters its spend states spending nothing,
   // and the mark does not change while it is in one (or holds a use), so it cannot be turned on
   // to skip a spend already owed or off to leave one unpaid.
-  const isWaived = (values: Values | null) => {
-    const v = def.waived ? values?.[def.waived] : undefined;
+  const isOn = (values: Values | null, field: string | undefined) => {
+    const v = field ? values?.[field] : undefined;
     return v === true || v === 1 || v === "1" || v === "true";
   };
+  const isWaived = (values: Values | null) => isOn(values, def.waived);
+  // To be paid when they come (ADR 2120): spends nothing either, where the business allows it.
+  const isOwed = (values: Values | null) => isOn(values, def.owed?.field);
   const state = object.states.field;
-  if (def.waived && before !== null && isWaived(before) !== isWaived(after)) {
+  if (
+    before !== null &&
+    (isWaived(before) !== isWaived(after) || isOwed(before) !== isOwed(after))
+  ) {
     const inSpend = (values: Values) =>
       typeof values[state] === "string" && def.spendIn.includes(values[state] as string);
     if (open || inSpend(before) || inSpend(after)) {
       throw new ValidationError(
         `Whether ${object.label.toLowerCase()} spends a use is decided when it is made: it cannot change now`,
-        { rule: "allowance", reason: "waived_kept", field: def.waived },
+        {
+          rule: "allowance",
+          reason: "waived_kept",
+          field: (isWaived(before) !== isWaived(after) ? def.waived : def.owed?.field) as string,
+        },
       );
     }
   }
@@ -914,6 +1079,7 @@ export async function spenderWrite(
   const fromId = def.movedFrom && before === null ? after[def.movedFrom.field] : null;
   const moving = def.movedFrom !== undefined && typeof fromId === "string" && fromId !== "";
   let sourceWaived = false;
+  let sourceOwed = false;
   // Who made the source for its customer (a parent for a child, ADR 0540) is the host's to carry
   // to the record it moves to: the move is not a new booking by whoever moved it (ADR 0553).
   const madeByField = object.customer?.guardians?.madeBy;
@@ -924,7 +1090,12 @@ export async function spenderWrite(
   const anchor = def.movedFrom?.anchor;
   let sourceAnchor: unknown = null;
   if (def.movedFrom && moving) {
-    if (by === "customer") {
+    // A customer moves their own only where the object declares that move theirs (ADR 2121); the
+    // old record's move is then judged as theirs, in its window, like any other of their moves.
+    const theirs = object.states.moves.some(
+      (move) => move.to === def.movedFrom?.state && move.by.includes("customer"),
+    );
+    if (by === "customer" && !theirs) {
       throw new ValidationError(
         `Only staff move a ${object.label.toLowerCase()} to another; cancel it and make a new one`,
         { rule: "allowance", field: def.movedFrom.field },
@@ -939,18 +1110,21 @@ export async function spenderWrite(
     const source = await readValues(ctx, object, fromId as string);
     if (!source) throw new NotFoundError(object.name, fromId as string);
     if (source[def.person] !== after[def.person]) {
+      // A customer is told no more of someone else's record than of one that does not exist.
+      if (by === "customer") throw new NotFoundError(object.name, fromId as string);
       throw new ValidationError(`A ${object.label.toLowerCase()} moves to the same person`, {
         rule: "allowance",
         field: def.movedFrom.field,
       });
     }
     sourceWaived = isWaived(source);
+    sourceOwed = isOwed(source);
     if (madeByField) sourceMadeBy = source[madeByField] ?? null;
     // A drop-in's order moves with it (ADR 0560): what it paid for is now the new record, so a
     // later cancel of that one owes the refund, once, and the old one no longer does.
     if (orderField) sourceOrder = source[orderField] ?? null;
     if (anchor) sourceAnchor = source[anchor.field] ?? source[anchor.from] ?? null;
-    if (!sourceWaived && isWaived(after)) {
+    if ((!sourceWaived && isWaived(after)) || (!sourceOwed && isOwed(after))) {
       // Moving a paid one into one paid another way would give its use back for nothing.
       throw new ValidationError(
         `Whether ${object.label.toLowerCase()} spends a use moves with it: it cannot change now`,
@@ -958,15 +1132,33 @@ export async function spenderWrite(
       );
     }
   }
-  const spending = entering && !open && !isWaived(after) && !sourceWaived;
+  const owes = sourceOwed || isOwed(after);
+  const spending = entering && !open && !isWaived(after) && !sourceWaived && !owes;
   const respending = open !== null && !returning && repointed;
   const fill = before === null || entering || repointed;
   const read = fill
-    ? await readSpender(ctx, object, def, after, { needAt: spending || respending })
+    ? await readSpender(ctx, object, def, after, {
+        needAt: spending || respending,
+        units: before === null,
+      })
     : { values: {}, at: ctx.now };
+  // Whether it may be owed is the business's to say, for every caller but staff and the host.
+  if (def.owed && before === null && by === "customer" && isOwed(after) && !sourceOwed) {
+    const allowed = await ownerAllows(ctx, object, def.owed.when, after);
+    if (!allowed) {
+      throw new ValidationError(
+        `${object.label}: this cannot be paid for when they come. Choose another way to pay.`,
+        { rule: "allowance", reason: "not_owed", field: def.owed.field },
+      );
+    }
+  }
+  // The same booking at another time uses as many as it did when it was booked.
+  const kept = def.units && moving ? await keptByMove(ctx, object, after) : null;
   const values: Values = {
     ...read.values,
+    ...(def.units && kept ? { [def.units.field]: unitsOf(def, kept) } : {}),
     ...(sourceWaived && def.waived ? { [def.waived]: true } : {}),
+    ...(sourceOwed && def.owed ? { [def.owed.field]: true } : {}),
     ...(madeByField && moving ? { [madeByField]: sourceMadeBy ?? null } : {}),
     ...(orderField && moving && sourceOrder ? { [orderField]: sourceOrder } : {}),
     // Set by the host at create only: the moved record's anchor, else its own `from`.

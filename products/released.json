@@ -15,6 +15,7 @@
       "feedback",
       "forms",
       "knowledge",
+      "levels",
       "memberships",
       "pipelines",
       "programs",
@@ -25,6 +26,19 @@
     ],
     "features": {},
     "setup": {
+      "bookings:settings:overlap": { "kind": "settings", "hash": "pds61q3801t3vrqr" },
+      "core:member-app": {
+        "kind": "settings",
+        "hash": "mpqrksda2bmkh4t9"
+      },
+      "core:owing-hold": {
+        "kind": "call",
+        "hash": "3c8stfg9d2h6c574"
+      },
+      "core:owing-tell-staff": {
+        "kind": "call",
+        "hash": "2v0rq4s0mw3hsgj6"
+      },
       "knowledge:section:safety": {
         "kind": "record",
         "hash": "neq9pjjyba1dw0nh"

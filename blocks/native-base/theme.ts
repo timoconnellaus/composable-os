@@ -9,6 +9,7 @@
 // lucide's (`icon.tsx`), the set the web blocks use.
 import { brand } from "../brand.ts";
 import { type BrandName, brands } from "./brands.ts";
+import { chosenMode } from "./mode.ts";
 
 /** A `#rrggbb` colour's WCAG relative luminance, 0 (black) to 1 (white). */
 function luminance(hex: string): number {
@@ -50,6 +51,7 @@ export const palettes = {
     dangerSurface: "#fee2e2",
     info: "#0ea5e9",
     warning: "#f59e0b",
+    child: "#7c3aed",
     scrim: "rgba(0,0,0,0.3)",
   },
   dark: {
@@ -64,6 +66,7 @@ export const palettes = {
     dangerSurface: "#450a0a",
     info: "#0ea5e9",
     warning: "#f59e0b",
+    child: "#b79dff",
     scrim: "rgba(0,0,0,0.6)",
   },
 } as const;
@@ -98,7 +101,9 @@ export const mapPalettes = {
 /** The theme brand.ts names, when it names one. */
 const named: { name: BrandName; mode: "light" | "dark" } | undefined =
   "product" in brand ? (brand.product as { name: BrandName; mode: "light" | "dark" }) : undefined;
-const product = named ? brands[named.name][named.mode] : undefined;
+/** Its look: the one the business chose (mode.ts), else the one the app was built with. */
+const mode = named ? (chosenMode() ?? named.mode) : undefined;
+const product = named && mode ? brands[named.name][mode] : undefined;
 /**
  * The four brand colours: the named theme's, else brand.ts's own. Typed as brand.ts's own when it
  * names no theme, so a client app's colours stay its literals (theme.color.primary is product.ts's).
@@ -106,11 +111,13 @@ const product = named ? brands[named.name][named.mode] : undefined;
 type Own = typeof brand extends { product: unknown } ? NonNullable<typeof product> : typeof brand;
 const own = (product ?? brand) as Own;
 
-const dark = named ? named.mode === "dark" : isDark(own.background);
+const dark = mode ? mode === "dark" : isDark(own.background);
 const base = product ?? palettes[dark ? "dark" : "light"];
 const map = mapPalettes[dark ? "dark" : "light"];
 
 export const theme = {
+  /** Whether the app is dark: what the phone draws itself (its clock, its keyboard) follows. */
+  dark,
   color: {
     background: own.background,
     surface: base.surface,
@@ -137,6 +144,8 @@ export const theme = {
     dangerSurface: base.dangerSurface,
     info: base.info,
     warning: base.warning,
+    /** What is a child's and not the member's own, in words and marks: 4.5:1 on `surface`. */
+    child: base.child,
     /** Behind the screen while a sheet is open. */
     scrim: base.scrim,
     /** Behind a code to be scanned: a scanner reads dark on light, whatever the theme. */

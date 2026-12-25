@@ -90,20 +90,29 @@ function problems(object: ObjectDefinition, source: AccessSource): string[] {
   return out;
 }
 
-/** Whether `personId` holds a subscription to `planObject` that gives access at `now`. */
+/** Whether `personId` holds a subscription (or has paid upfront) to `planObject` that gives access at `now`. */
 function givingSubscriptionSql(
   personId: string,
   planObject: string,
   now: string,
 ): RawBuilder<{ id: string; plan_id: string }> {
-  return sql<{ id: string; plan_id: string }>`SELECT id, plan_id FROM core_subscription
+  // And a plan paid once, upfront (ADR 2113): the paid order's line, until its time is over.
+  return sql<{ id: string; plan_id: string }>`(SELECT id, plan_id FROM core_subscription
     WHERE holder_person_id = ${personId}
       AND plan_object = ${planObject}
       AND state IN (${sql.join(GIVING_STATES.map((s) => sql`${s}`))})
       AND NOT (cancel_at_period_end AND current_period_end IS NOT NULL AND current_period_end <= ${now})
       AND NOT (cancel_at IS NOT NULL AND cancel_at <= ${now})
       AND NOT (state = 'past_due' AND failing_since IS NOT NULL AND failing_since <= ${pastDueLapsesBefore(now)})
-    LIMIT 20`;
+    LIMIT 20)
+    UNION ALL
+    (SELECT o.id, l.record_id AS plan_id FROM core_order_line l JOIN core_order o ON o.id = l.order_id
+    WHERE o.person_id = ${personId}
+      AND l.price_id IS NOT NULL
+      AND l.object_type = ${planObject}
+      AND o.state IN ('paid', 'partly_refunded')
+      AND o.period_end > ${now}
+    LIMIT 20)`;
 }
 
 /**

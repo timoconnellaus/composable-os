@@ -1,11 +1,12 @@
-// Memberships (stage 32b): what a gym sells its members. A membership plan is paid every month
-// (unlimited classes, or N a week or a month); a pass type is bought once (a class pack of N that
+// Memberships (stage 32b): what a gym sells its members. A membership plan is paid at one of its
+// prices, each its own record (stage 151, ADR 2110): how much, how often (every 2 weeks, a month,
+// once upfront) and for how long. It gives unlimited classes, or N a week or a month; a pass type is bought once (a class pack of N that
 // expires, a drop-in as a pass of one, an intro offer once per person). What a member holds, a
 // membership or a pass, is an allowance a booking spends (stage 31's Bookings pack).
 //
 // Everything that is a rule is the host's, declared here as behaviours (ADR 0404):
-//   - a plan is `sellable` with `recurring` (ADR 0485): the provider charges it every month, and the
-//     host's subscription to it grants a membership to its holder (`recurring.grants`, ADR 0510),
+//   - a plan is `sellable` with `recurring` (ADR 0485): the provider charges the price chosen as
+//     often as it says, on the payment day the business chose (ADR 2112), and the host's subscription to it grants a membership to its holder (`recurring.grants`, ADR 0510),
 //     made and moved by the host in each verified event's batch, its state and its end following the
 //     subscription (on trial, active, past due for at most 30 days, paused, ended). One free trial
 //     per person per plan object is the host's (ADR 0489);
@@ -26,10 +27,29 @@
 //     `subscription.coolOff`, every paid period owed back, each refund approved by a person;
 //   - every term of a membership or a pass is read-only: only the host (and this pack's own staff
 //     tools, which a person calls) writes it, never a caller of the generic record operations.
-// The tools in tools.ts compose the host's operations and hold no rule of their own.
-import { type AgreementsSpec, defineExtension } from "@composable-os/sdk";
+// The tools in tools.ts and plan-tools.ts compose the host's operations and hold no rule of their own.
+import {
+  AGES,
+  type AgreementsSpec,
+  ageFields,
+  anywayFields,
+  defineExtension,
+} from "@composable-os/sdk";
 import { membershipsDashboards } from "./dashboards.ts";
-import { buy, givePass, holdings, mine, passTypes, plans, voidPass } from "./tools.ts";
+import { buyPlan, plans, savePlan, staffPlans } from "./plan-tools.ts";
+import {
+  buy,
+  givePass,
+  holdings,
+  mine,
+  passTypes,
+  roomPlans,
+  roomPlansSave,
+  voidPass,
+} from "./tools.ts";
+
+/** Who a plan or pass is for by age, which anyone deciding on one reads (ADR 2041). */
+const AGE_READS = [AGES.from, AGES.to, AGES.in];
 
 /** Weekdays as the host's local time numbers them (ISO: 1 is Monday), for an off-peak limit. */
 const WEEKDAYS = [
@@ -45,6 +65,32 @@ const WEEKDAYS = [
 const PER = [
   { value: "week", label: "A week" },
   { value: "month", label: "A month" },
+];
+
+/**
+ * The day everybody pays (stage 151, ADR 2112): the business's settings, and the same on a plan
+ * that has its own. The host reads both; the plan editor writes the plan's.
+ */
+const PAY_DAY_OPTIONS = [
+  { value: "joined", label: "The day they joined" },
+  { value: "shared", label: "The same day for everybody" },
+];
+const PAY_FIRST_OPTIONS = [
+  { value: "days", label: "Only the days until then" },
+  { value: "full", label: "A whole payment" },
+];
+const PAY_NAMES = {
+  day: "payDay",
+  weekday: "payWeekday",
+  date: "payDate",
+  first: "payFirst",
+};
+
+/** How a price is shown to members: by the week, or as it is paid. */
+const SHOW_AS = [
+  { value: "weeks", label: "A week's worth, when paid every 2 to 4 weeks" },
+  { value: "always", label: "Always a week's worth" },
+  { value: "never", label: "As it is paid" },
 ];
 
 /**
@@ -146,6 +192,35 @@ const limits = (readOnly: boolean) =>
   }) as const;
 
 /**
+ * A plan's or a pass type's own booking window (stage 153, ADR 2130), read from the plan itself, not
+ * copied onto what it grants: a gym that opens booking further ahead does so for everyone on it.
+ */
+const WINDOW = {
+  opensDays: {
+    type: "number",
+    label: "Booking opens (days before)",
+    description:
+      "People on it may book this many days before a class. Empty: the usual number. Someone " +
+      "holding more than one gets the longest.",
+    min: 0,
+    max: 56,
+    step: 0.5,
+    personApproves: true,
+  },
+  closesMinutes: {
+    type: "number",
+    label: "Booking closes (minutes before)",
+    description:
+      "People on it may book until this many minutes before a class (0: until it starts). Empty: " +
+      "the usual time.",
+    min: 0,
+    max: 10_080,
+    step: 1,
+    personApproves: true,
+  },
+} as const;
+
+/**
  * What a holder pays for: stage 31's bookings (`bookings.booking`, whose `paidBy` lists this pack),
  * by the class type, the local weekday and the local minute the host copies onto the booking.
  */
@@ -179,6 +254,17 @@ const SPENDS_ON_SESSIONS = {
 
 const SPENDS_ON = [SPENDS_ON_CLASSES, SPENDS_ON_SESSIONS];
 
+/**
+ * A room its member books for themselves (`bookings.roombooking`, stage 158), when their plan
+ * includes the room. Counted on its own, so a sauna never uses up a class, and against the plan as it
+ * is now: a room added to a plan is every member's on it, new and old (ADR 2182).
+ */
+const SPENDS_ON_ROOMS = {
+  object: "bookings.roombooking",
+  when: [{ field: "roomId", in: "plan.rooms", empty: "none" as const }],
+  apart: { uses: "plan.roomUses", per: "week" as const },
+};
+
 const RUNNING = ["trialing", "active", "past_due", "unpaid", "paused"] as const;
 
 /** A membership follows its subscription: the host moves it from any running state to another. */
@@ -198,7 +284,7 @@ export default defineExtension({
   tier: "general",
   label: "Memberships",
   description:
-    "Membership plans paid every month and class passes bought once, with what each allows " +
+    "Membership plans, each with its own prices, and class passes bought once, with what each allows " +
     "and what a member has left.",
   // A plan and a pass name the class types and the services (one-to-one sessions, stage 49) they
   // pay for, both Bookings' (the class type since stage 78, ADR 0980), so Bookings is installed
@@ -210,7 +296,11 @@ export default defineExtension({
     // read list above), and a listed one would reach every object.
     operations: [
       "public.list",
+      // The currency a plan's prices are in, for the plan editor (staff).
+      "order.settings.get",
       "allowance.list",
+      // Which plans and passes are for someone's age: the member's, or their child's (ADR 2041).
+      "person.agesFit",
       "order.start",
       // The member's own id and the children staff linked to them (ADR 0540).
       "me.family",
@@ -223,12 +313,14 @@ export default defineExtension({
       plural: "Membership plans",
       icon: "repeat",
       titleField: "title",
-      // Made by hand in the admin (ADR 1050): the New button's words and what it asks.
-      byHand: { label: "New membership plan", fields: ["title", "price", "per", "uses"] },
+      // Made in the plan editor (the `plans` screen, stage 151), never in the host's dialog, which
+      // would leave it with no price.
       description:
-        "A membership paid every month: unlimited classes, or a number a week or a month, of " +
-        "the class types and times it allows. One free trial per person per plan.",
+        "A membership: unlimited classes, or a number a week or a month, of the class types and " +
+        "times it allows. What it costs is its prices. One free trial per person per plan.",
       place: { key: "people", order: 30 },
+      // Who may hold it, by age (stage 144, ADR 2041): the member's, never the payer's.
+      ages: AGES,
       fields: {
         title: { type: "text", label: "Title", required: true },
         summary: {
@@ -237,7 +329,23 @@ export default defineExtension({
           description: 'Shown with the plan: "3 classes a week, off-peak".',
         },
         description: { type: "text", label: "Description" },
-        price: { type: "currency", label: "Price per month", required: true },
+        // What a plan cost before prices were records of their own (stage 151): the upgrade gave
+        // each plan one price of this amount a month, and nothing reads it since.
+        price: { type: "currency", label: "Price per month, before prices", readOnly: true },
+        group: {
+          type: "text",
+          label: "Group",
+          maxLength: 60,
+          description: 'The heading it stands under in the list of plans: "Adults", "Juniors".',
+        },
+        position: {
+          type: "number",
+          label: "Order",
+          min: 0,
+          max: 1000,
+          step: 1,
+          description: "Plans are listed in this order. Empty: after the others, by name.",
+        },
         uses: {
           type: "number",
           label: "Classes per period",
@@ -254,6 +362,28 @@ export default defineExtension({
           options: PER,
         },
         ...limits(false),
+        ...WINDOW,
+        // Set beside the room, on Bookings' Rooms screen (roomPlansSave).
+        rooms: {
+          type: "relation",
+          label: "Rooms it includes",
+          to: "bookings.room",
+          many: true,
+          description:
+            "Rooms {term:customers} on this plan book at no extra cost. Empty: none. A change " +
+            "reaches everyone on the plan at once.",
+          personApproves: true,
+        },
+        roomUses: {
+          type: "number",
+          label: "Room bookings a week",
+          min: 1,
+          max: 100,
+          step: 1,
+          description: "All its rooms together. Empty: as often as each room allows.",
+          personApproves: true,
+        },
+        ...ageFields(),
         trialDays: {
           type: "number",
           label: "Free trial (days)",
@@ -286,6 +416,32 @@ export default defineExtension({
           step: 1,
           description: "And at most this long. Empty: a year.",
         },
+        // One payment day for this plan's members (ADR 2112): empty, the business's own setting.
+        payDay: {
+          type: "select",
+          label: "Payment day",
+          options: PAY_DAY_OPTIONS,
+          description: "Empty: as the Memberships settings say.",
+        },
+        payWeekday: {
+          type: "select",
+          label: "Weekday, for prices paid by the week",
+          options: WEEKDAYS,
+        },
+        payDate: {
+          type: "number",
+          label: "Date, for prices paid by the month or year",
+          min: 1,
+          max: 28,
+          step: 1,
+        },
+        payFirst: { type: "select", label: "The first payment is", options: PAY_FIRST_OPTIONS },
+        showAs: {
+          type: "select",
+          label: "Show its prices as",
+          options: SHOW_AS,
+          defaultSetting: "showAs",
+        },
         status: { type: "select", label: "Status", default: "draft", options: ON_SALE },
       },
       public: {
@@ -293,14 +449,22 @@ export default defineExtension({
           "title",
           "summary",
           "description",
-          "price",
+          "group",
+          "position",
+          "showAs",
+          "covers",
           "uses",
           "per",
           "classTypes",
           "weekdays",
           "fromMinute",
           "untilMinute",
+          "rooms",
+          "roomUses",
+          ...AGE_READS,
           "trialDays",
+          "opensDays",
+          "closesMinutes",
         ],
         when: { field: "status", in: ["on_sale"] },
       },
@@ -310,7 +474,32 @@ export default defineExtension({
         // In the finance reports (ADR 0792): a paid period is earned day by day over it.
         finance: { category: { key: "memberships", label: "Memberships" }, earned: "over_period" },
         recurring: {
+          // What a plan from before its prices were records is paid by: each became one price a
+          // month (ADR 2110).
           interval: "month",
+          prices: {
+            object: "price",
+            plan: "plan",
+            amount: "amount",
+            unit: "unit",
+            count: "count",
+            lengthUnit: "lengthUnit",
+            length: "length",
+            next: "next",
+            shown: "shown",
+            order: "position",
+            saleWindow: { from: "saleFrom", until: "saleTo" },
+          },
+          payDay: { settings: PAY_NAMES, plan: PAY_NAMES },
+          // Taken once with the first payment, each as its own line (stage 160, ADR 2200).
+          joiningFees: {
+            object: "fee",
+            plan: "plan",
+            price: "price",
+            name: "name",
+            amount: "amount",
+            order: "position",
+          },
           trialDays: "trialDays",
           // Staff pause a membership for a set time (decision 10, ADR 0531): nothing charged, no
           // classes, until the provider resumes it on its date.
@@ -351,6 +540,122 @@ export default defineExtension({
       },
       // The host asks when a subscription to a plan or an order for a pass type starts (ADR 0644).
       agreements: { ...BUYING, inlineStep: true },
+    },
+    // One price of one plan (stage 151, ADR 2110). What a member agreed to is frozen on their
+    // subscription, so changing or removing one touches nobody who joined at it.
+    price: {
+      label: "Plan price",
+      plural: "Plan prices",
+      icon: "tag",
+      titleField: "title",
+      navigation: "none",
+      description:
+        "One price of a membership plan: how much, how often it is paid, how long it lasts and " +
+        "the price it moves to after. A plan can have several, for the {term:customer} to choose from.",
+      fields: {
+        title: {
+          type: "text",
+          label: "Price",
+          readOnly: true,
+          description: "Written when the plan is saved: $64 every 2 weeks, 12 months.",
+        },
+        plan: { type: "relation", label: "Plan", to: "memberships.plan", required: true },
+        amount: { type: "currency", label: "Amount", required: true, min: 0 },
+        unit: {
+          type: "select",
+          label: "Paid by the",
+          required: true,
+          default: "week",
+          options: [
+            { value: "week", label: "Week" },
+            { value: "month", label: "Month" },
+            { value: "year", label: "Year" },
+            { value: "once", label: "Once, upfront" },
+          ],
+        },
+        count: {
+          type: "number",
+          label: "Every how many",
+          min: 1,
+          max: 52,
+          step: 1,
+          description: "2 with Week: every 2 weeks. Empty: 1.",
+        },
+        lengthUnit: {
+          type: "select",
+          label: "Lasts for a number of",
+          default: "none",
+          options: [
+            { value: "none", label: "No contract" },
+            { value: "weeks", label: "Weeks" },
+            { value: "months", label: "Months" },
+            { value: "payments", label: "Payments" },
+          ],
+        },
+        length: { type: "number", label: "How many", min: 1, max: 520, step: 1 },
+        next: {
+          type: "relation",
+          label: "Then moves to",
+          to: "memberships.price",
+          description:
+            "The price it moves to by itself when its length is over. Empty: it keeps going at " +
+            "the same price.",
+        },
+        position: { type: "number", label: "Order", min: 0, max: 1000, step: 1 },
+        shown: {
+          type: "select",
+          label: "Shown on the list of plans",
+          default: "shown",
+          options: [
+            { value: "shown", label: "Yes" },
+            { value: "hidden", label: "No, staff only" },
+          ],
+        },
+        saleFrom: { type: "datetime", label: "On sale from" },
+        saleTo: { type: "datetime", label: "On sale until" },
+      },
+      public: {
+        read: [
+          "title",
+          "plan",
+          "amount",
+          "unit",
+          "count",
+          "lengthUnit",
+          "length",
+          "next",
+          "position",
+          "saleFrom",
+          "saleTo",
+        ],
+        when: [{ field: "shown", in: ["shown"] }, { via: "plan" }],
+      },
+      indexes: [["plan"]],
+    },
+    // One joining fee of one plan, or of one of its prices (stage 160, ADR 2200). Not public: what
+    // someone is charged on joining is the host's answer for them (`subscription.quote`).
+    fee: {
+      label: "Joining fee",
+      plural: "Joining fees",
+      icon: "tag",
+      titleField: "name",
+      navigation: "none",
+      description:
+        "A fee taken once, with the first payment on a membership plan. A {term:customer} who " +
+        "moves between plans without a break is not charged it again.",
+      fields: {
+        name: { type: "text", label: "Name", required: true, maxLength: 60 },
+        plan: { type: "relation", label: "Plan", to: "memberships.plan", required: true },
+        price: {
+          type: "relation",
+          label: "Only with this price",
+          to: "memberships.price",
+          description: "Empty: with every price of the plan.",
+        },
+        amount: { type: "currency", label: "Amount", required: true, min: 0 },
+        position: { type: "number", label: "Order", min: 0, max: 1000, step: 1 },
+      },
+      indexes: [["plan"]],
     },
     membership: {
       label: "Membership",
@@ -436,7 +741,9 @@ export default defineExtension({
           live: ["trialing", "active", "past_due"],
           // An unlimited plan: empty uses is unlimited here, and only here.
           emptyIsUnlimited: true,
-          spendsOn: SPENDS_ON,
+          spendsOn: [...SPENDS_ON, SPENDS_ON_ROOMS],
+          // The plan's own booking window (ADR 2130), for as long as they hold it.
+          windows: { opensDays: "plan.opensDays", closesMinutes: "plan.closesMinutes" },
         },
       },
       timelineLinks: ["person"],
@@ -453,6 +760,7 @@ export default defineExtension({
         "A pass bought once: a class pack of N that expires, a drop-in (a pass of one), or an " +
         "intro offer, one per person.",
       place: { key: "people", order: 32 },
+      ages: AGES,
       fields: {
         title: { type: "text", label: "Title", required: true },
         summary: { type: "text", label: "What it gives, in a line" },
@@ -475,6 +783,8 @@ export default defineExtension({
           description: "From the day it is bought. Empty: it does not expire.",
         },
         ...limits(false),
+        ...WINDOW,
+        ...ageFields(),
         onePerPerson: {
           type: "boolean",
           label: "Intro offer: one per person",
@@ -495,7 +805,10 @@ export default defineExtension({
           "weekdays",
           "fromMinute",
           "untilMinute",
+          ...AGE_READS,
           "onePerPerson",
+          "opensDays",
+          "closesMinutes",
         ],
         when: { field: "status", in: ["on_sale"] },
       },
@@ -561,6 +874,7 @@ export default defineExtension({
           ],
         },
         reason: { type: "text", label: "Why it was given or voided", readOnly: true },
+        ...anywayFields(),
         status: {
           type: "select",
           label: "Status",
@@ -580,6 +894,9 @@ export default defineExtension({
           { from: "active", to: "void", by: ["host"], tools: ["voidPass"], final: true },
         ],
       },
+      // The pass type's ages (stage 144, ADR 2041), today, for a pass staff give by hand; a bought
+      // one was asked when its order started.
+      agesOf: { person: "person", of: "passtype", enter: ["active"], anyway: "anywayRules" },
       // A pass given by staff by hand (givePass) starts a pass as buying one does: the same point,
       // asked by the engine when a caller makes one (stage 44, ADR 0644). A pass a paid order
       // grants is the host's, asked when the order started.
@@ -613,6 +930,8 @@ export default defineExtension({
           until: "until",
           live: ["active"],
           spendsOn: SPENDS_ON,
+          // The plan's own booking window (ADR 2130), for as long as they hold it.
+          windows: { opensDays: "passtype.opensDays", closesMinutes: "passtype.closesMinutes" },
         },
       },
       timelineLinks: ["person"],
@@ -717,7 +1036,8 @@ export default defineExtension({
   },
   // Giving or voiding a pass by hand: a person on the staff, with this permission, which admins
   // and members hold and a human admin may grant to anyone else (ADR 0449).
-  grantable: ["memberships:passes"],
+  // Saving a plan and its prices is the same: they are what people are charged (stage 151).
+  grantable: ["memberships:passes", "memberships:plans"],
   // What a journey can start or stop on (stage 53, ADR 0802): the host records the last time each
   // member had each, in the write's batch. A trial that turns into a paid membership is not a
   // trial ended: that is the member joining. A payment caught up, or a pause ended, is neither.
@@ -808,6 +1128,41 @@ export default defineExtension({
   // plan. Off until a person sets it; what any law requires is the business's to confirm.
   settingsPlace: "people",
   settings: {
+    // One payment day (stage 151, ADR 2112). It changes nothing for a member who has joined.
+    payDay: {
+      type: "select",
+      label: "Payment day",
+      description: "When members who join from now on are charged. A plan can have its own.",
+      default: "joined",
+      options: PAY_DAY_OPTIONS,
+    },
+    payWeekday: {
+      type: "select",
+      label: "Payment weekday",
+      description: "For prices paid by the week, when everybody pays on the same day.",
+      options: WEEKDAYS,
+    },
+    payDate: {
+      type: "number",
+      label: "Payment date",
+      description: "For prices paid by the month or year, when everybody pays on the same day.",
+      min: 1,
+      max: 28,
+    },
+    payFirst: {
+      type: "select",
+      label: "The first payment is",
+      description: "What someone pays when they join before the shared payment day.",
+      default: "days",
+      options: PAY_FIRST_OPTIONS,
+    },
+    showAs: {
+      type: "select",
+      label: "Show prices as",
+      description: "What members see on a new plan. Each plan can change it.",
+      default: "weeks",
+      options: SHOW_AS,
+    },
     coolingOffDays: {
       type: "number",
       label: "Cooling-off period (days)",
@@ -824,7 +1179,20 @@ export default defineExtension({
       personApproves: true,
     },
   },
-  tools: { plans, passTypes, buy, mine, holdings, givePass, voidPass },
+  tools: {
+    plans,
+    passTypes,
+    buy,
+    buyPlan,
+    mine,
+    holdings,
+    givePass,
+    voidPass,
+    staffPlans,
+    savePlan,
+    roomPlans,
+    roomPlansSave,
+  },
   dashboards: membershipsDashboards,
   // Staff screens in the product's admin (stage 47, ADR 0660): a person's memberships and passes,
   // a tab on the Person, for whoever may read them and give and void a pass by hand (any member
@@ -848,6 +1216,16 @@ export default defineExtension({
       width: "wide",
       place: { key: "people", order: 20 },
       opens: ["holdings"],
+    },
+    // The plans and the passes, and the plan editor (stage 151): `?record=` a plan's id opens it,
+    // `new` a new one.
+    plans: {
+      label: "Plans and passes",
+      block: "memberships-plan-editor",
+      export: "PlansAndPasses",
+      width: "wide",
+      place: { key: "people", order: 30 },
+      opens: ["staffPlans", "savePlan"],
     },
   },
   // Its section of My account (stage 48, ADR 0710): a member's memberships and passes, and a linked

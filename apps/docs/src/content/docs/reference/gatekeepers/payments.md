@@ -159,11 +159,26 @@ export type PaymentsInterval = "week" | "month" | "year";
 export interface PaymentsSubscriptionCheckoutInput {
   /** The host's id for the subscription (`sbs_…`), carried on the provider's subscription. */
   subscriptionId: string;
-  /** The price of one period, a positive safe integer of minor units, tax included. */
+  /** The price of one period, a safe integer of minor units from 0 up, tax included. */
   amount: number;
   /** ISO 4217, three letters. */
   currency: string;
   interval: PaymentsInterval;
+  /** Charged every this many intervals, 1 to 52 (2 with `week`: every 2 weeks). Left out: 1. */
+  intervalCount?: number;
+  /**
+   * What is paid on the page when it is not one full period: the days until `until`, when the first
+   * full period is charged and the schedule starts (a payment day everybody shares; stage 151). The
+   * amount is the host's, minor units from 0 up. `until` is at least 48 hours ahead (Stripe's rule
+   * for Checkout). Not with `trialDays` or `trialEnd`.
+   */
+  firstPart?: { amount: number; until: string; description: string };
+  /**
+   * What is charged once with the first payment, each its own line on the first invoice (a joining
+   * fee; stage 160): 1 to 10, each with the host's `ref`. Charged on the page even when the plan
+   * itself starts free (`trialDays`, `trialEnd`). Taxed as the plan is.
+   */
+  fees?: { ref: string; amount: number; description: string }[];
   /** The plan's title, 1 to 200 characters, shown on the provider's page and invoices. */
   description: string;
   /** As for a checkout: https, or http on localhost. */
@@ -213,6 +228,8 @@ export interface PaymentsSubscription {
   amount: number;
   currency: string;
   interval: PaymentsInterval | null;
+  /** Charged every this many intervals (3 with `month`: every 3 months). */
+  intervalCount: number;
   /** Whether it is set to end when the current period ends (`cancel_at_period_end`). */
   cancelAtPeriodEnd: boolean;
   /**
@@ -256,6 +273,37 @@ export interface PaymentsInvoice {
   hostedUrl: string | null;
   /** The provider's tax inside `amountPaid`, when it calculated tax on the invoice. */
   tax?: { amount: number; country: string | null };
+  /**
+   * The charges `addCharge()` put on it (stage 160): the host's id, the provider's reference and
+   * the amount, which is inside `amountDue`. Left out when there is none.
+   */
+  charges?: { chargeId: string; ref: string; amount: number }[];
+}
+
+/**
+ * What `addCharge()` takes (stage 160): one amount for the subscription's next invoice, as its own
+ * line beside the plan's (a late cancel, a fee for a failed payment). Nothing is charged now.
+ */
+export interface PaymentsAddChargeInput {
+  /** The host's id for it (1 to 64 characters of `[A-Za-z0-9_-]`): one charge each, ever. */
+  chargeId: string;
+  /** The provider's subscription reference, and its payer's. */
+  subscriptionRef: string;
+  customerRef: string;
+  /** Minor units, more than 0, tax included. */
+  amount: number;
+  currency: string;
+  /** What it is for, 1 to 200 characters: the payer reads it on the invoice. */
+  description: string;
+  /** As the subscription's own tax. Left out, nothing about tax is sent. */
+  tax?: { behavior: "inclusive"; taxCode: string };
+}
+
+/** What `removeCharge()` takes: a charge not yet on a payment. */
+export interface PaymentsRemoveChargeInput {
+  chargeId: string;
+  /** The reference `addCharge()` answered. */
+  ref: string;
 }
 
 /** What `cancelSubscription()` takes. */
@@ -284,17 +332,25 @@ export interface PaymentsResumeSubscriptionInput {
 
 /**
  * What `changeSubscription()` takes (stage 32b, ADR 0530): a new price for the subscription's one
- * item, from the plan the host priced. The interval and currency stay the subscription's.
+ * item, from the plan the host priced. The currency stays the subscription's.
  */
 export interface PaymentsChangeSubscriptionInput {
   subscriptionId: string;
   subscriptionRef: string;
   /** The host's id for this change (`sbc_…`): one change is sent once, whatever retries. */
   changeId: string;
-  /** The new price of one period, a positive safe integer of minor units, tax included. */
+  /** The new price of one period, a safe integer of minor units from 0 up, tax included. */
   amount: number;
   currency: string;
   interval: PaymentsInterval;
+  /** Charged every this many intervals, 1 to 52. Left out: 1. */
+  intervalCount?: number;
+  /**
+   * With `next_period` only: the moment the new price is first charged and its own schedule starts,
+   * when that is not the end of the current period or the new price is paid at another time (stage
+   * 151). Nothing is charged before it, and nothing is refunded. Ahead of now.
+   */
+  startsAt?: string;
   /** The new plan's title, 1 to 200 characters, for the approver. */
   description: string;
   /**
@@ -706,6 +762,12 @@ export interface PaymentsSession {
    */
   getSubscriptionCheckout(ref: string): Promise<PaymentsSubscriptionCheckoutStatus>;
   /**
+   * Closes a subscription checkout's page that is still open, so that it can never be completed: the
+   * member chose another price (stage 151). Moves no money. Answers what the page is after:
+   * `expired`, or `complete` when it was submitted first. Only for the host's own call.
+   */
+  expireSubscriptionCheckout(ref: string): Promise<PaymentsSubscriptionCheckoutStatus>;
+  /**
    * Submits a cancellation as the outbound action `payments.subscription.cancel`. Nothing is sent
    * until it is applied; the subscription's state follows from the provider's verified event.
    */
@@ -737,6 +799,18 @@ export interface PaymentsSession {
    * open invoice it made. The host's own call only.
    */
   voidPendingUpdate(input: PaymentsVoidUpdateInput): Promise<PaymentsSubscriptionChangeReceipt>;
+  /**
+   * Puts one amount on the subscription's next invoice (stage 160). Records an observation first.
+   * No approval: nothing is charged until the provider's schedule makes that invoice, and
+   * `removeCharge` takes it off until then. The same `chargeId` adds nothing twice. The host's own
+   * call only.
+   */
+  addCharge(input: PaymentsAddChargeInput): Promise<{ ref: string }>;
+  /**
+   * Takes a charge off the next invoice. `removed: false`: it is already on a payment. One gone
+   * already answers true. Records an observation first. The host's own call only.
+   */
+  removeCharge(input: PaymentsRemoveChargeInput): Promise<{ removed: boolean }>;
   /**
    * Opens the provider's customer portal for one customer, with only the card, billing details and
    * past invoices on (no cancelling or plan changes there). Records an observation first.

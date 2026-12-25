@@ -9,7 +9,7 @@ import type { ObjectDefinition } from "../fields/types.ts";
 import { defaultZoneOf, withLocationDefault } from "../locations/index.ts";
 import type { HandlerContext } from "../operation.ts";
 import { loadGeneralSettings } from "../settings.ts";
-import { visibleSource } from "../visibility/index.ts";
+import { type Reader, visibleSource } from "../visibility/index.ts";
 
 /**
  * The fields of a new record filled from an extension setting (`defaultSetting`) that is not one a
@@ -174,7 +174,7 @@ async function withDefaultTitle(
 }
 
 /** Titles of records by id (relation targets), for timeline labels. */
-export async function titleOf(ctx: HandlerContext, to: string | undefined, id: unknown) {
+export async function titleOf(ctx: Reader, to: string | undefined, id: unknown) {
   if (typeof id !== "string" || !to) return null;
   const target = getObject(to);
   const column = target?.titleField

@@ -54,6 +54,8 @@ export interface DeclaredScreen {
   width: string;
   /** The other packs whose hooks it is given (`uses`, ADR 1385). */
   uses?: readonly string[];
+  /** Those it is given only where they are installed (`usesIfInstalled`). */
+  usesIfInstalled?: readonly string[];
 }
 
 /** The three page widths a screen may declare (the SDK's `PAGE_WIDTHS`, ADR 1316). */
@@ -74,7 +76,7 @@ export interface ResolvedScreen extends DeclaredScreen {
   createHooks: string;
   calls: string;
   /** The hooks of each other pack it reads (`uses`), in the order named. */
-  used: ({ pack: string } & PackHooks)[];
+  used: ({ pack: string; ifInstalled?: boolean } & PackHooks)[];
 }
 
 /** The packs in the repository: each folder of `packs/` with a package.json and index.ts. */
@@ -97,7 +99,7 @@ function packIds(root: string): string[] {
 
 type ScreensOf = Record<
   string,
-  { block?: unknown; export?: unknown; width?: unknown; uses?: unknown }
+  { block?: unknown; export?: unknown; width?: unknown; uses?: unknown; usesIfInstalled?: unknown }
 >;
 
 /** The SDK the build reads manifests with: this repository's, wherever the packs are. */
@@ -189,6 +191,9 @@ export async function readPackScreens(root: string): Promise<PackScreens> {
           width: String(screen.width ?? ""),
           ...(Array.isArray(screen.uses) && screen.uses.length
             ? { uses: screen.uses.map(String) }
+            : {}),
+          ...(Array.isArray(screen.usesIfInstalled) && screen.usesIfInstalled.length
+            ? { usesIfInstalled: screen.usesIfInstalled.map(String) }
             : {}),
         });
       }
@@ -345,14 +350,19 @@ export function resolveScreen(root: string, screen: DeclaredScreen): ResolvedScr
       `${name}: packs/${screen.pack}/client/index.ts exports no create…Hooks and …_HOOKS_CALL`,
     );
   }
-  const used = (screen.uses ?? []).map((pack) => {
+  // The code of a pack that may not be installed is built in too; the host says whether it is.
+  const used = [...(screen.uses ?? []), ...(screen.usesIfInstalled ?? [])].map((pack) => {
     const theirs = packHooksOf(root, pack);
     if (!theirs) {
       throw new Error(
         `${name}: it uses ${pack}, and packs/${pack}/client/index.ts exports no create…Hooks and …_HOOKS_CALL`,
       );
     }
-    return { pack, ...theirs };
+    return {
+      pack,
+      ...theirs,
+      ...(screen.usesIfInstalled?.includes(pack) ? { ifInstalled: true } : {}),
+    };
   });
   return { ...screen, file, ownHeader: drawsPageHeader(file), ...hooks, used };
 }
@@ -419,7 +429,7 @@ export function registrySource(screens: readonly ResolvedScreen[]): string {
           .map(
             (u, i) =>
               `${JSON.stringify(u.pack)}: { createHooks: used[${i}][${JSON.stringify(u.createHooks)}], ` +
-              `calls: used[${i}][${JSON.stringify(u.calls)}] }`,
+              `calls: used[${i}][${JSON.stringify(u.calls)}]${u.ifInstalled ? ", ifInstalled: true" : ""} }`,
           )
           .join(", ")} }`
       : "";

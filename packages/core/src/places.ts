@@ -84,9 +84,9 @@ export interface Offer {
 
 /** One setting or set-up list of Settings → Your business. */
 export interface SettingsEntry {
-  /** A pack's typed settings, a set-up list, or one of core's own set-up pages (step 11). */
-  kind: "packSettings" | "list" | "core";
-  /** The pack's id, the list's `<pack>.<object>`, or the core page's id (`agreements`). */
+  /** A pack's typed settings, a set-up list or screen, or one of core's own set-up pages (step 11). */
+  kind: "packSettings" | "list" | "screen" | "core";
+  /** The pack's id, the list's `<pack>.<object>`, the screen's `<pack>/<key>`, or the core page's id. */
   ref: string;
   label: string;
   /** A list's route, a core page's route; the pack's settings page for a pack. */
@@ -116,8 +116,11 @@ export const CORE_SETTINGS: Readonly<
     route: "/settings/general",
     suggests: null,
   },
+  openingHours: { label: "Opening hours", route: "/settings/opening-hours", suggests: null },
+  gettingIn: { label: "Getting in", route: "/settings/getting-in", suggests: null },
   routineEmail: { label: "Routine email", route: "/settings/routine-email", suggests: null },
   agreements: { label: "Agreements", route: "/settings/agreements", suggests: "people" },
+  ages: { label: "Ages and families", route: "/settings/ages", suggests: "people" },
   notes: { label: "Notes", route: "/settings/notes", suggests: "people" },
   duplicates: { label: "Duplicate settings", route: "/settings/duplicates", suggests: "people" },
   checklists: { label: "Checklists", route: "/settings/checklists", suggests: "team" },
@@ -187,7 +190,8 @@ export function pagesLeftOut(menu: Pick<Menu, "platform" | "without"> | null, ai
 const KIND_ORDER: Readonly<Record<SettingsEntry["kind"], number>> = {
   packSettings: 0,
   core: 1,
-  list: 2,
+  screen: 2,
+  list: 3,
 };
 
 /** The group of Your business about the business as a whole: what suggests no place. */
@@ -219,6 +223,7 @@ export const CORE_PAGE_PLACES: Readonly<
   inbox: { route: "/inbox", suggests: { key: "inbox", order: 0 } },
   orders: { route: "/orders", suggests: { key: "payments", order: 0 } },
   subscriptions: { route: "/subscriptions", suggests: { key: "payments", order: 10 } },
+  owing: { route: "/owing", suggests: { key: "payments", order: 20 } },
   dashboards: { route: "/dashboards", suggests: { key: "reports", order: 0 } },
   settings: { route: "/settings", suggests: { key: "settings", order: 0 } },
   assistant: { route: "/assistant", suggests: null },
@@ -402,7 +407,7 @@ export function buildPlaces({ menu: preset, role, packRole, offers }: BuildPlace
     }
   }
   for (const held of Object.values(preset.settings ?? {})) {
-    for (const list of held.lists ?? []) mentioned.add(list);
+    for (const ref of [...(held.lists ?? []), ...(held.screens ?? [])]) mentioned.add(ref);
   }
 
   const menu =
@@ -472,6 +477,7 @@ export function buildSettings(
   for (const [key, held] of Object.entries(preset?.settings ?? {})) {
     for (const pack of held.packs ?? []) filed.set(`settings:${pack}`, key);
     for (const list of held.lists ?? []) filed.set(`list:${list}`, key);
+    for (const screen of held.screens ?? []) filed.set(`screen:${screen}`, key);
   }
   const byPlace = new Map<string, SettingsEntry[]>();
   for (const offer of offers) {
@@ -511,7 +517,7 @@ export function buildSettings(
       .map((e) =>
         e.kind === "packSettings" ? { ...e, route: `/settings/business/${key}#${e.ref}` } : e,
       )
-      // A pack's own settings first, then core's set-up pages, then the set-up lists.
+      // A pack's own settings first, then core's set-up pages, then the set-up screens and lists.
       .sort((a, b) => KIND_ORDER[a.kind] - KIND_ORDER[b.kind] || a.label.localeCompare(b.label)),
   }));
 }
