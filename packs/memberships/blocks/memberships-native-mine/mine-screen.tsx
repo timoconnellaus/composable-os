@@ -125,6 +125,7 @@ export function MyMembershipsScreen({
         ) : null}
         {useCancelSubscription &&
         item?.options.length &&
+        !item.leaving &&
         canCancel(sub) &&
         !statusOf(sub.id)?.coolOff?.open ? (
           <Button

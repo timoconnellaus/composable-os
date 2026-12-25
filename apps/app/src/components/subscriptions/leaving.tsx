@@ -145,10 +145,10 @@ function Proof({ id }: { id: string }) {
       href={file.url}
       target="_blank"
       rel="noreferrer"
-      className="inline-flex min-h-11 items-center text-sm underline underline-offset-4"
+      className="block w-fit text-sm underline underline-offset-4"
     >
       {file.type === "application/pdf" ? (
-        "Save the proof they added"
+        <span className="inline-flex min-h-11 items-center">Save the proof they added</span>
       ) : (
         <img
           src={file.smallUrl ?? file.url}
@@ -312,7 +312,10 @@ function EndForm({
           aria-label="When it ends"
         >
           {item.options.map((option) => (
-            <FieldLabel key={option.how} className="min-h-11 items-start gap-3 font-normal">
+            <FieldLabel
+              key={option.how}
+              className="min-h-11 items-start gap-3 font-normal has-data-[state=checked]:bg-transparent dark:has-data-[state=checked]:bg-transparent"
+            >
               <RadioGroupItem value={option.how} className="mt-0.5" />
               <span className="grid">
                 <span>{`${optionTitle(option, item)}: ${day(option.lastDay)}`}</span>
@@ -322,7 +325,7 @@ function EndForm({
               </span>
             </FieldLabel>
           ))}
-          <FieldLabel className="min-h-11 items-center gap-3 font-normal">
+          <FieldLabel className="min-h-11 items-center gap-3 font-normal has-data-[state=checked]:bg-transparent dark:has-data-[state=checked]:bg-transparent">
             <RadioGroupItem value="date" />
             On a day you choose
           </FieldLabel>
@@ -340,7 +343,7 @@ function EndForm({
         </Field>
       ) : null}
       {mayCost ? (
-        <FieldLabel className="min-h-11 items-center gap-3 font-normal">
+        <FieldLabel className="min-h-11 items-center gap-3 font-normal has-data-[state=checked]:bg-transparent dark:has-data-[state=checked]:bg-transparent">
           <Checkbox checked={leaveOutFee} onCheckedChange={(on) => setLeaveOutFee(on === true)} />
           Don't charge the leaving fee
         </FieldLabel>

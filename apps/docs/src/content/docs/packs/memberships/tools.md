@@ -51,6 +51,8 @@ The membership plans on sale, in the business's order: each plan's title, group,
 | `plans[].prices[].lengthUnit` | `"none"`, `"weeks"`, `"months"`, `"payments"` | yes |   | What its length is counted in; `none`: no contract |
 | `plans[].prices[].length` | number or null | yes |   | How long it lasts, in `lengthUnit` |
 | `plans[].prices[].id` | string | yes |   |   |
+| `plans[].prices[].contract` | boolean | yes |   | With a price it moves to: its length is a contract, not a short price to begin with |
+| `plans[].prices[].stops` | boolean | yes |   | It stops by itself when its length is over |
 | `plans[].prices[].next` | object or null | yes |   | The price it moves to by itself after its length; null: it keeps going at this one |
 | `plans[].prices[].next.amount` | number | yes |   | In the major unit of `currency` |
 | `plans[].prices[].next.unit` | `"week"`, `"month"`, `"year"`, `"once"` | yes |   | Paid by the week, month or year; `once`: paid upfront |
@@ -302,7 +304,7 @@ Void a pass by hand, with the reason: it pays for no more classes; classes alrea
 
 ### staffPlans
 
-For staff: every membership plan, on sale, draft or no longer sold, in the business's order, with what it includes, its payment day, every price (hidden ones too), its joining fees and how many people hold it now. Prices are in the major unit of `currency`. Read-only.
+For staff: every membership plan, on sale, draft or no longer sold, in the business's order, with what it includes, its payment day, every price (hidden ones too), its joining fees, what leaving takes (counted only while `leaving.on`, for people who join then) and how many people hold it now. Prices are in the major unit of `currency`. Read-only.
 
 |  |  |
 | --- | --- |
@@ -340,6 +342,12 @@ No fields.
 | `plans[].agesFrom` | number or null | yes |   |   |
 | `plans[].agesTo` | number or null | yes |   |   |
 | `plans[].agesIn` | `"years"`, `"months"` | yes |   |   |
+| `plans[].noticeCount` | number or null | yes |   |   |
+| `plans[].noticeUnit` | `"days"`, `"weeks"`, `"months"`, `"payments"` or null | yes |   |   |
+| `plans[].leaveEarly` | `"staff"`, `"amount"`, `"share"`, `"free"` or null | yes |   |   |
+| `plans[].leaveAmount` | number or null | yes |   |   |
+| `plans[].leaveShare` | number or null | yes |   |   |
+| `plans[].leaveReasons` | array of string | yes |   |   |
 | `plans[].prices` | array of object | yes |   |   |
 | `plans[].prices[].amount` | number | yes |   | In the major unit of `currency` |
 | `plans[].prices[].unit` | `"week"`, `"month"`, `"year"`, `"once"` | yes |   | Paid by the week, month or year; `once`: paid upfront |
@@ -348,6 +356,9 @@ No fields.
 | `plans[].prices[].length` | number or null | yes |   | How long it lasts, in `lengthUnit` |
 | `plans[].prices[].id` | string | yes |   |   |
 | `plans[].prices[].nextId` | string or null | yes |   | The plan's price it moves to after its length |
+| `plans[].prices[].contract` | boolean | yes |   | With a price it moves to: its length is a contract, not a short price to begin with |
+| `plans[].prices[].stops` | boolean | yes |   | It stops by itself when its length is over |
+| `plans[].prices[].leaveAmount` | number or null | yes |   | Its own leaving fee; null: the plan's |
 | `plans[].prices[].shown` | boolean | yes |   | Members see it; false: only staff |
 | `plans[].prices[].saleFrom` | string or null | yes |   |   |
 | `plans[].prices[].saleTo` | string or null | yes |   |   |
@@ -356,11 +367,15 @@ No fields.
 | `plans[].fees[].name` | string | yes |   |   |
 | `plans[].fees[].amount` | number | yes |   | In the major unit of `currency` |
 | `plans[].fees[].priceId` | string or null | yes |   | The one price it is charged with; null: every price |
+| `plans[].fees[].kept` | boolean | yes |   | Not given back when a member leaves in the cooling-off days |
 | `currency` | string or null | yes |   | The currency prices are in (ISO 4217), the deployment's one; null until it is set |
+| `leaving` | object | yes |   |   |
+| `leaving.on` | boolean | yes |   | Notice and leaving fees are switched on in the settings |
+| `leaving.coolingOffDays` | number | yes |   |   |
 
 ### savePlan
 
-For staff: save a membership plan with all of its prices and joining fees, a new one or one there is. Give the whole plan: a field left out is emptied, and a price or a fee left out is removed. A joining fee is taken once, with the first payment, and never from someone moving between plans; one with `price` goes with that price only. Changing or removing a price changes nothing for people who joined at it: they keep what they agreed to. Each price says how much, how often (every 2 weeks: week and 2; once: paid upfront for its length), its contract (12 months; none), and, by its place in the list, the price it moves to by itself after. `status` on_sale puts the plan on sale, last, once every price is saved; draft keeps it to staff; retired stops selling it. A price that is not shown is sold by staff only, and a plan showing none says to contact the business. For a person with the memberships:plans permission; anyone else's waits for a person to approve. Returns the plan's id.
+For staff: save a membership plan with all of its prices and joining fees, a new one or one there is. Give the whole plan: a field left out is emptied, and a price or a fee left out is removed. A joining fee is taken once, with the first payment, and never from someone moving between plans; one with `price` goes with that price only. Changing or removing a price changes nothing for people who joined at it: they keep what they agreed to. Each price says how much, how often (every 2 weeks: week and 2; once: paid upfront for its length), its contract (12 months; none), and, by its place in the list, the price it moves to by itself after. `status` on_sale puts the plan on sale, last, once every price is saved; draft keeps it to staff; retired stops selling it. A price that is not shown is sold by staff only, and a plan showing none says to contact the business. Notice and what leaving during a contract costs are asked only of people who join while the business has them switched on; then a plan with a contract needs `leaveEarly` to go on sale. For a person with the memberships:plans permission; anyone else's waits for a person to approve. Returns the plan's id.
 
 |  |  |
 | --- | --- |
@@ -393,6 +408,12 @@ For staff: save a membership plan with all of its prices and joining fees, a new
 | `agesFrom` | integer or null |   | default `null` | The youngest it is for; null: no youngest |
 | `agesTo` | integer or null |   | default `null` | The oldest it is for, included; null: no oldest |
 | `agesIn` | `"years"`, `"months"` |   | default `"years"` | What both ages are in; months for little ones |
+| `noticeCount` | integer or null |   | default `null` | How much notice a member gives, in `noticeUnit`; null or 0: none |
+| `noticeUnit` | `"days"`, `"weeks"`, `"months"`, `"payments"` or null |   | default `null` | payments: that many more payments after they say so |
+| `leaveEarly` | `"staff"`, `"amount"`, `"share"`, `"free"` or null |   | default `null` | Leaving during a contract: staff (only staff can end it), amount (a set fee), share (a percentage of what is left to pay), free. Null: nothing is asked |
+| `leaveAmount` | number or null |   | default `null` | With amount, in the major unit, for every price without its own |
+| `leaveShare` | integer or null |   | default `null` | In percent |
+| `leaveReasons` | array of string |   | at most 10, default `[]` | Reasons that make leaving free once staff agree: Medical, Moving away |
 | `status` | `"draft"`, `"on_sale"`, `"retired"` |   | default `"draft"` |   |
 | `prices` | array of object | yes | at most 12 |   |
 | `prices[].id` | string |   | min length 1, max length 64 | One of the plan's prices to change; left out, a new price |
@@ -402,12 +423,16 @@ For staff: save a membership plan with all of its prices and joining fees, a new
 | `prices[].lengthUnit` | `"none"`, `"weeks"`, `"months"`, `"payments"` |   | default `"none"` |   |
 | `prices[].length` | integer or null |   | default `null` |   |
 | `prices[].next` | integer or null |   | default `null` | The place in this list (from 0) of the price it moves to; null: none |
+| `prices[].contract` | boolean |   | default `false` | With `next`: members agree to stay its length. Without: they always do |
+| `prices[].stops` | boolean |   | default `false` | It stops by itself when its length is over |
+| `prices[].leaveAmount` | number or null |   | default `null` | Its own leaving fee, with leaveEarly amount; null: the plan's |
 | `prices[].shown` | boolean |   | default `true` |   |
 | `fees` | array of object |   | at most 10, default `[]` | Joining fees, in the order members see them |
 | `fees[].id` | string |   | min length 1, max length 64 | One of the plan's fees to change; left out, a new fee |
 | `fees[].name` | string | yes | min length 1, max length 60 | What members see: Joining fee, Key |
 | `fees[].amount` | number | yes | &gt; 0, ≤ 100000 | In the major unit |
 | `fees[].price` | integer or null |   | default `null` | The place in `prices` (from 0) of the only price it goes with; null: all |
+| `fees[].kept` | boolean |   | default `false` | Not given back when a member leaves in the cooling-off days |
 
 #### Output
 
@@ -490,6 +515,7 @@ The operations its code may call through `ctx.ops`, as its manifest asks for the
 
 - [`public.list`](/reference/operations/public/#publiclist)
 - [`order.settings.get`](/reference/operations/order/#ordersettingsget)
+- [`extensionSettings.list`](/reference/operations/extensionsettings/#extensionsettingslist)
 - [`allowance.list`](/reference/operations/allowance/#allowancelist)
 - [`person.agesFit`](/reference/operations/person/#personagesfit)
 - [`order.start`](/reference/operations/order/#orderstart)

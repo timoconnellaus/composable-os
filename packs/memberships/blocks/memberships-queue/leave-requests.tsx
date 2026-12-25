@@ -164,10 +164,12 @@ function Answer({
                 href={file.url}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex min-h-11 items-center underline underline-offset-4"
+                className="block w-fit underline underline-offset-4"
               >
                 {file.type === "application/pdf" ? (
-                  t("gym.memberships.requests.saveProof")
+                  <span className="inline-flex min-h-11 items-center">
+                    {t("gym.memberships.requests.saveProof")}
+                  </span>
                 ) : (
                   <img
                     src={file.smallUrl ?? file.url}
