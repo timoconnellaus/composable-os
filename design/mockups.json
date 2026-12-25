@@ -659,6 +659,66 @@
           }
         ]
       }
+    },
+    "kestrel-members-desk": {
+      "businessName": "Kestrel Lane Gym",
+      "unread": "2",
+      "userName": "Dana Whitlock",
+      "initials": "DW",
+      "search": "Search",
+      "slices": [
+        {
+          "label": "Today",
+          "waiting": false,
+          "count": 2
+        },
+        {
+          "label": "Classes",
+          "waiting": true
+        },
+        {
+          "label": "Programs",
+          "waiting": false
+        },
+        {
+          "label": "Members",
+          "waiting": false
+        },
+        {
+          "label": "Team",
+          "waiting": false
+        }
+      ]
+    },
+    "kestrel-members-phone": {
+      "businessName": "Kestrel Lane Gym",
+      "unread": "2",
+      "userName": "",
+      "initials": "",
+      "search": "",
+      "slices": [
+        {
+          "label": "Today",
+          "waiting": false,
+          "count": 2
+        },
+        {
+          "label": "Classes",
+          "waiting": true
+        },
+        {
+          "label": "Programs",
+          "waiting": false
+        },
+        {
+          "label": "Members",
+          "waiting": false
+        },
+        {
+          "label": "Team",
+          "waiting": false
+        }
+      ]
     }
   },
   "mockups": [
@@ -12014,7 +12074,7 @@
       "width": 1280,
       "height": 720,
       "brand": "Gym",
-      "shell": "gym-members-desk-no-sidebar",
+      "shell": "kestrel-members-desk",
       "at": {
         "slice": "Members",
         "tabs": ["To check", "Posts", "Groups", "Settings"],
@@ -12030,7 +12090,7 @@
       "width": 390,
       "height": 1020,
       "brand": "Gym",
-      "shell": "gym-classes-phone",
+      "shell": "kestrel-members-phone",
       "at": {
         "slice": "Members",
         "tabs": ["To check", "Posts", "Groups", "Settings"],
@@ -12046,7 +12106,7 @@
       "width": 1280,
       "height": 800,
       "brand": "Gym",
-      "shell": "gym-members-desk-no-sidebar",
+      "shell": "kestrel-members-desk",
       "at": {
         "slice": "Members",
         "tabs": ["To check", "Posts", "Groups", "Settings"],
@@ -12062,7 +12122,7 @@
       "width": 390,
       "height": 1100,
       "brand": "Gym",
-      "shell": "gym-classes-phone",
+      "shell": "kestrel-members-phone",
       "at": {
         "slice": "Members",
         "tabs": ["To check", "Posts", "Groups", "Settings"],
@@ -12078,7 +12138,7 @@
       "width": 1280,
       "height": 1000,
       "brand": "Gym",
-      "shell": "gym-members-desk-no-sidebar",
+      "shell": "kestrel-members-desk",
       "at": {
         "slice": "Members",
         "tabs": ["To check", "Posts", "Groups", "Settings"],
@@ -12094,7 +12154,7 @@
       "width": 390,
       "height": 1300,
       "brand": "Gym",
-      "shell": "gym-classes-phone",
+      "shell": "kestrel-members-phone",
       "at": {
         "slice": "Members",
         "tabs": ["To check", "Posts", "Groups", "Settings"],
@@ -12110,7 +12170,7 @@
       "width": 1280,
       "height": 1000,
       "brand": "Gym",
-      "shell": "gym-members-desk-no-sidebar",
+      "shell": "kestrel-members-desk",
       "at": {
         "slice": "Members",
         "tabs": ["To check", "Posts", "Groups", "Settings"],
@@ -12126,7 +12186,7 @@
       "width": 390,
       "height": 1300,
       "brand": "Gym",
-      "shell": "gym-classes-phone",
+      "shell": "kestrel-members-phone",
       "at": {
         "slice": "Members",
         "tabs": ["To check", "Posts", "Groups", "Settings"],
