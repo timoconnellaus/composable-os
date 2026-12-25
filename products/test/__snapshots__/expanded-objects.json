@@ -13078,6 +13078,83 @@
         ],
         "type": "select"
       },
+      "noticeCount": {
+        "description": "How much notice {term:customers} give before they leave. Empty or 0: none.",
+        "label": "Notice",
+        "max": 366,
+        "min": 0,
+        "personApproves": true,
+        "step": 1,
+        "type": "number"
+      },
+      "noticeUnit": {
+        "label": "Notice is counted in",
+        "options": [
+          {
+            "label": "Days",
+            "value": "days"
+          },
+          {
+            "label": "Weeks",
+            "value": "weeks"
+          },
+          {
+            "label": "Months",
+            "value": "months"
+          },
+          {
+            "label": "More payments",
+            "value": "payments"
+          }
+        ],
+        "personApproves": true,
+        "type": "select"
+      },
+      "leaveEarly": {
+        "description": "Never more than what is left to pay. Empty: nothing is asked.",
+        "label": "Leaving during a contract",
+        "options": [
+          {
+            "label": "Only staff can end it",
+            "value": "staff"
+          },
+          {
+            "label": "A set amount",
+            "value": "amount"
+          },
+          {
+            "label": "A share of what is left to pay",
+            "value": "share"
+          },
+          {
+            "label": "Nothing",
+            "value": "free"
+          }
+        ],
+        "personApproves": true,
+        "type": "select"
+      },
+      "leaveAmount": {
+        "description": "With a set amount. A price can have its own.",
+        "label": "Leaving fee",
+        "min": 0,
+        "personApproves": true,
+        "type": "currency"
+      },
+      "leaveShare": {
+        "label": "Share of what is left (%)",
+        "max": 100,
+        "min": 1,
+        "personApproves": true,
+        "step": 1,
+        "type": "number"
+      },
+      "leaveReasons": {
+        "description": "Reasons that make leaving free, with commas between. Staff say yes or no.",
+        "label": "Free with proof for",
+        "personApproves": true,
+        "type": "text"
+      },
       "status": {
         "default": "draft",
         "label": "Status",
@@ -13180,11 +13257,27 @@
         "interval": "month",
         "joiningFees": {
           "amount": "amount",
+          "kept": "kept",
           "name": "name",
           "object": "fee",
           "order": "position",
           "plan": "plan",
           "price": "price"
+        },
+        "leaving": {
+          "plan": {
+            "amount": "leaveAmount",
+            "early": "leaveEarly",
+            "noticeCount": "noticeCount",
+            "noticeUnit": "noticeUnit",
+            "reasons": "leaveReasons",
+            "share": "leaveShare"
+          },
+          "settings": {
+            "on": "leavingOn",
+            "startWithin": "startWithin",
+            "tellDays": "contractTellDays"
+          }
         },
         "pause": {
           "maxDays": "pauseMaxDays",
@@ -13206,7 +13299,9 @@
         },
         "prices": {
           "amount": "amount",
+          "contract": "contract",
           "count": "count",
+          "leaveAmount": "leaveAmount",
           "length": "length",
           "lengthUnit": "lengthUnit",
           "next": "next",
@@ -13218,6 +13313,7 @@
             "until": "saleTo"
           },
           "shown": "shown",
+          "stops": "stops",
           "unit": "unit"
         },
         "trialDays": "trialDays"
@@ -13317,6 +13413,25 @@
         "to": "memberships.price",
         "type": "relation"
       },
+      "contract": {
+        "description": "For a price that moves to another: on, its length is a contract; off, a short price to begin with.",
+        "label": "They agree to stay that long",
+        "personApproves": true,
+        "type": "boolean"
+      },
+      "stops": {
+        "description": "Off: it keeps going at the same price, or moves to another.",
+        "label": "Stops when its length is over",
+        "personApproves": true,
+        "type": "boolean"
+      },
+      "leaveAmount": {
+        "description": "Empty: the plan's.",
+        "label": "Its own leaving fee",
+        "min": 0,
+        "personApproves": true,
+        "type": "currency"
+      },
       "position": {
         "label": "Order",
         "max": 1000,
@@ -13367,6 +13482,8 @@
         "lengthUnit",
         "length",
         "next",
+        "contract",
+        "stops",
         "position",
         "saleFrom",
         "saleTo"
@@ -13410,6 +13527,11 @@
         "min": 0,
         "required": true,
         "type": "currency"
+      },
+      "kept": {
+        "label": "Kept when they leave in the cooling-off days",
+        "personApproves": true,
+        "type": "boolean"
       },
       "position": {
         "label": "Order",

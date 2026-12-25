@@ -82,7 +82,7 @@ export function LeavingCard({ subscription: s }: { subscription: SubscriptionDat
   if (!item || (!item.terms && !item.leaving && !item.startsAt)) return null;
   const { terms, leaving, left } = item;
   return (
-    <Card data-testid="subscription-leaving">
+    <Card>
       <CardHeader>
         <CardTitle>{leaving ? "Leaving" : "Leaving, as agreed at joining"}</CardTitle>
       </CardHeader>

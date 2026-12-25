@@ -144,7 +144,7 @@ async function standingOf(db: Db, row: SubscriptionRow, now: string): Promise<St
   const price = { amount: row.amount, interval: row.interval, count: row.interval_count };
   const { open } = await openChange(db, row.id, now);
   // A cheaper plan asked for starts at the next payment; the price agreed at joining on its day.
-  const then: Schedule["then"] =
+  const moves: Schedule["moves"] =
     open?.kind === "downgrade" && open.to_amount !== null && isOpen(open, now)
       ? {
           at: row.current_period_end ?? now,
@@ -164,7 +164,7 @@ async function standingOf(db: Db, row: SubscriptionRow, now: string): Promise<St
     const end = addPeriods(now, price.interval, price.count);
     const amount = Math.max(0, price.amount - (await pauseCredit(db, row)));
     return {
-      schedule: { start: now, end, price, then },
+      schedule: { start: now, end, price, moves },
       now: { at: now, until: end, amount, part: amount < price.amount },
       before: false,
     };
@@ -182,14 +182,14 @@ async function standingOf(db: Db, row: SubscriptionRow, now: string): Promise<St
     start = end;
     // The days before a shared payment day are paid; free days, and days before it starts, are not.
     const paid = checkout?.first_until && at(checkout.first_until) > at(now);
-    return { schedule: { start, end, price, then }, now: null, before: !paid };
+    return { schedule: { start, end, price, moves }, now: null, before: !paid };
   }
   // A renewal whose event has not arrived: that payment is taken, and what follows is counted on.
   while (row.state !== "unpaid" && at(end) <= at(now)) {
     start = end;
     end = addPeriods(end, price.interval, price.count);
   }
-  return { schedule: { start, end, price, then }, now: null, before: false };
+  return { schedule: { start, end, price, moves }, now: null, before: false };
 }
 
 const zoneOf = async (db: Db) => (await loadGeneralSettings(db)).timezone || "UTC";

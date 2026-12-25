@@ -123,7 +123,7 @@ export interface Schedule {
   end: string;
   price: Paid;
   /** Another price from `at`: one it moves to, or a cheaper plan asked for. */
-  then: (Paid & { at: string }) | null;
+  moves: (Paid & { at: string }) | null;
 }
 
 /** One payment to come, and the days it pays for. */
@@ -165,7 +165,7 @@ function cycleDay(start: string, end: string): number {
 /** Each period to come, in order, for ever. */
 function* periodsAhead(s: Schedule): Generator<Period> {
   let paid = s.price;
-  let then = s.then;
+  let then = s.moves;
   let from = s.end;
   let day = cycleDay(s.start, s.end);
   let base = from;
@@ -343,7 +343,7 @@ export function paymentsOfContract(price: PlanPrice, terms: JoiningTerms): Comin
     start: terms.startsAt,
     end: terms.startsAt,
     price: { amount: price.amount, interval: every.interval, count: every.count },
-    then:
+    moves:
       terms.move && next?.every
         ? {
             at: terms.move.at,
