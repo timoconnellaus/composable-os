@@ -224,19 +224,14 @@ export async function assertNoConfirmedClaims(
 
 /**
  * The statements that delete an object's counters and claims, when its table is dropped. What its
- * claims held of another record's places goes back first, or nothing could ever release it; what
- * they took goes back too, unless it was stock (`sold`): sold units stay sold (ADR 1930). And what
- * others' claims still hold of its records is theirs alone from then on.
+ * claims held of another record's places goes back first, or nothing could ever release it. What
+ * they took stays taken: a place paid for is still paid for, and sold stock stays sold (ADR 1930).
+ * And what others' claims still hold of its records is theirs alone from then on.
  */
-export function dropCapacityStatements(
-  object: string,
-  now: string,
-  options: { sold: boolean },
-): CompiledQuery[] {
-  const taken = options.sold ? "0" : "sum(CASE WHEN state = 'confirmed' THEN quantity ELSE 0 END)";
+export function dropCapacityStatements(object: string, now: string): CompiledQuery[] {
   return [
     CompiledQuery.raw(
-      `UPDATE core_capacity p SET held = p.held - x.held, taken = p.taken - x.taken, updated_at = CAST(? AS timestamptz) FROM (SELECT pool_object_type, pool_record_id, sum(CASE WHEN state = 'held' THEN quantity ELSE 0 END) AS held, ${taken} AS taken FROM core_capacity_claim WHERE object_type = ? AND pool_record_id IS NOT NULL AND state IN ('held', 'confirmed') GROUP BY pool_object_type, pool_record_id) x WHERE p.object_type = x.pool_object_type AND p.record_id = x.pool_record_id`,
+      `UPDATE core_capacity p SET held = p.held - x.held, updated_at = CAST(? AS timestamptz) FROM (SELECT pool_object_type, pool_record_id, sum(quantity) AS held FROM core_capacity_claim WHERE object_type = ? AND pool_record_id IS NOT NULL AND state = 'held' GROUP BY pool_object_type, pool_record_id) x WHERE p.object_type = x.pool_object_type AND p.record_id = x.pool_record_id`,
       [now, object],
     ),
     CompiledQuery.raw(

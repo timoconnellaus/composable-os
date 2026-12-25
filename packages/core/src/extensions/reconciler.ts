@@ -1004,7 +1004,7 @@ export async function planDropHidden(
     .flatMap((o) => [
       // What was counted as its records counts for itself again (ADR 1930).
       ...(o.definition.stock?.places ? [untieAllStatement(o.name, options.now)] : []),
-      ...dropCapacityStatements(o.name, options.now, { sold: Boolean(o.definition.stock) }),
+      ...dropCapacityStatements(o.name, options.now),
       // And whether its records were low (ADR 0681).
       ...(o.definition.stock
         ? [CompiledQuery.raw("DELETE FROM core_stock_low WHERE object_type = ?", [o.name])]
