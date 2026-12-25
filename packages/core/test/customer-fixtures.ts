@@ -571,6 +571,32 @@ export async function createCustomer(
     new Date().toISOString(),
   );
   customer.secrets.push(stop, `HoldWords-${tag}`, `HoldNote-${tag}`);
+  // Proof, and where they live (stage 170, ADR 2301): theirs, and the staff's who check it.
+  const at = new Date().toISOString();
+  await rawSql.run(
+    "INSERT INTO core_proof_kind (id, name, lasts, months, state, created_at, updated_at) VALUES ('prf_fixture', 'Fixture student', 'months', 12, 'open', ?, ?) ON CONFLICT DO NOTHING",
+    at,
+    at,
+  );
+  await rawSql.run(
+    "INSERT INTO core_person_proof (id, person_id, kind_id, state, sent_by, sent_at, good_until, decided_at, words) VALUES (?, ?, 'prf_fixture', 'refused', 'person', ?, NULL, ?, ?)",
+    `ppf_${tag}`,
+    person.id,
+    at,
+    at,
+    `ProofWords-${tag}`,
+  );
+  await rawSql.run(
+    "INSERT INTO core_person_postcode (person_id, postcode, given_by, set_at) VALUES (?, ?, 'person', ?)",
+    person.id,
+    `PC${tag}`.toUpperCase().replace(/[^A-Z0-9]/g, ""),
+    at,
+  );
+  customer.secrets.push(
+    `ppf_${tag}`,
+    `ProofWords-${tag}`,
+    `PC${tag}`.toUpperCase().replace(/[^A-Z0-9]/g, ""),
+  );
   await givePrograms(admin, customer, person.id, tag);
   if (options.family) await giveFamily(admin, customer, person.id, tag);
   return customer;
@@ -890,6 +916,11 @@ export async function snapshot(customer: Customer): Promise<string> {
   // Their dates of birth (stage 144): given once by them or their parent, by nobody else.
   for (const id of [customer.principal.personId, ...customer.dependants]) {
     rows.push(await rawSql.first("SELECT * FROM core_person_birth_date WHERE person_id = ?", id));
+    // Their proof and postcode (stage 170), the same.
+    rows.push(
+      await rawSql.all("SELECT * FROM core_person_proof WHERE person_id = ? ORDER BY id", id),
+      await rawSql.first("SELECT * FROM core_person_postcode WHERE person_id = ?", id),
+    );
   }
   rows.push(
     await rawSql.all(
