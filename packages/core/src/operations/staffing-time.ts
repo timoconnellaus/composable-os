@@ -32,6 +32,7 @@ import {
   type Against,
   type AgainstRef,
   addDays,
+  alreadyStarted,
   assertNoOverlap,
   ENTRY_MAX_HOURS,
   entryById,
@@ -406,12 +407,7 @@ export const staffingTimeClockIn = defineOperation({
       .where("account_id", "=", account)
       .where("ends", "is", null)
       .executeTakeFirst();
-    if (open) {
-      throw new ConflictError("You have already started: finish that entry first.", {
-        rule: "time_open",
-        entry: open.id,
-      });
-    }
+    if (open) throw alreadyStarted(open.id);
     const now = secondsOf(ctx.now);
     const proposed = input.against === undefined;
     let against = proposed
