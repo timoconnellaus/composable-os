@@ -85,7 +85,7 @@ export function SignForChild({
   if (signing.state === "signed") {
     return (
       <PublicFrame business={signing.business} title={`Signed for ${child}`}>
-        <Alert data-testid="signing-done">
+        <Alert>
           <AlertDescription>
             {`Thank you. ${child} can join and book now, and we've told them.`}
           </AlertDescription>

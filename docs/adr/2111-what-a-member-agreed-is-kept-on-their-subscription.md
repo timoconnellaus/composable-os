@@ -52,3 +52,8 @@ week left, and $50 on day 50 and every 2 weeks from there.
 
 Stripe's subscription schedules for prices. They stay in use for pauses only
 ([ADR 0531](0531-staff-pause-a-membership-for-a-set-time.md)).
+
+## Amended 2026-12-25: a birthday moves a plan too (stage 163, [ADR 2233](2233-a-child-too-old-for-their-plan.md))
+The host's move by itself also takes a plan's holder to another plan and price on the birthday they
+grow out of theirs, as the family was told beforehand. It reads what was told, not the plan as it is
+that day.

@@ -2717,9 +2717,10 @@ A move the host makes by itself once a moment has passed (a booking after its cl
 found by the minute cron and made from where the record was read or not at all (ADR 0550).
 
 **Guardian** and **Dependant** (the family link)
-A **guardian** (a parent) is a Person a person on the staff linked, with `people:link`, to a
-**dependant** (a child) they may act for: a **family link** (`core_person_link`, ADR 0540). While
-it is live, the guardian, signed in, reads the dependant's records of every object that opens to
+A **guardian** (a parent) is a Person linked to a **dependant** (a child) they may act for: a
+**family link** (`core_person_link`, ADR 0540), made by a person on the staff with `people:link`, or
+by the parent who adds a new child where the business lets them (ADR 2230). It gives nothing from
+the dependant's 18th birthday unless they said it may stay (ADR 2234). While it is live, the guardian, signed in, reads the dependant's records of every object that opens to
 guardians (`customer.guardians`: a child's bookings, and what their memberships and passes have
 left) and, where the object says so, makes and changes them (books, cancels and joins waitlists for
 the child, under the same rules; the child's own membership or pass pays). One hop, one direction;
@@ -2727,6 +2728,25 @@ nothing on other objects. A dependant may have several guardians and no email or
 link stops it at once; a merge re-points links, an erase deletes them. Decided at the visibility
 seam alone.
 _Avoid_: parent account, family account, sub-account, linked member
+
+**Family request** (stage 163, ADR 2230)
+Something about a family that waits for staff (`core_family_request`): a parent adding a child whose
+name and birthday are already on file, a child with a plan coming off an account, or a sign-in
+address somebody else has. Answered on the child's page by a person with `people:link`.
+
+**Signing for a child** (stage 163, ADR 2232)
+A parent or guardian's one signature that a child may join and book (`core_guardian_signing`): made
+in their account, from an emailed link, or on paper and recorded by staff. Asked for only where the
+business turned it on; until then the host refuses a plan, a pass or a booking (`guardian_signs`).
+Not an **agreement**, which is a document of the business's own.
+_Avoid_: consent form, waiver, co-sign
+
+**Too old for a plan** (stage 163, ADR 2233)
+What happens on the birthday that takes a plan's holder past its ages: they move to a named plan and
+price, it ends, or the family is asked (`recurring.tooOld`, else the setting `family_too_old`). The
+family is told some weeks before, and what they were told is what happens (an **age step**,
+`core_age_step`).
+_Avoid_: ageing out, graduation
 
 **On hold** (stage 146)
 A person who can't book, or can't come in, or neither, until a day or until staff end it. A **hold**
@@ -3444,8 +3464,8 @@ payment provider's subscription, which keeps the card and charges each period. I
 the provider's (`incomplete`, `trialing`, `active`, `past_due`, `unpaid`, `paused`, and the final
 `expired` and `ended`), every move the host's, from a verified event. Ending at the period's end
 is a flag on it, not a state. It has a **payer** (who pays, and cancels or resumes it) and a
-**holder** (who what it grants is for), the same Person unless staff name another holder (a
-parent paying for a child, stage 32b; ADR 0487).
+**holder** (who what it grants is for), the same Person unless another holder is named: anyone by
+staff, a child linked to them by a parent (ADRs 0487, 2231).
 _Avoid_: membership (the record a subscription grants), recurring order
 
 **Membership**

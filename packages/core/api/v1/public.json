@@ -5095,6 +5095,12 @@
                   "maxLength": 64,
                   "description": "The version read (agv_…)"
                 },
+                "typedName": {
+                  "description": "The name typed under it",
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
                 "signature": {
                   "type": "object",
                   "properties": {
