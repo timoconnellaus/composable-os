@@ -120,7 +120,7 @@ export class ArchetypeAdoptError extends Error {
         .map((r) => `the ${r.kind === "setting" ? "behaviour setting" : r.kind} ${r.name}`)
         .join(
           ", ",
-        )}. Add a new part under another name, change words through the glossary, or write the object by hand.`,
+        )}. Add a new part under another name, change words through the glossary, or write the object by hand (one with \`stages\` keeps the archetype: give that an option).`,
     );
     this.name = "ArchetypeAdoptError";
   }

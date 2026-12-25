@@ -114,6 +114,66 @@ describe("archetypes.staged", () => {
     expect(setup.views.ordersBoard?.groupBy).toBe("phase");
   });
 
+  it("leaves out what a board has no use for, and says its own words", () => {
+    const staged = archetypes.staged({
+      object: "works.card",
+      noun: "card",
+      stageObject: "step",
+      fields: { stage: "step" },
+      words: {
+        stage: "Step",
+        status: [
+          { value: "open", label: "Open" },
+          { value: "won", label: "Done" },
+          { value: "lost", label: "Dropped" },
+        ],
+      },
+    });
+    const setup = adoptAlongside(staged, {
+      objects: {
+        pipeline: { label: "Pipeline", plural: "Pipelines" },
+        step: { label: "Step", plural: "Steps" },
+      },
+    });
+    const extension = defineExtension({
+      id: "works",
+      version: "1.0.0",
+      contractVersion: 1,
+      permissions: {},
+      objects: {
+        ...setup.objects,
+        card: adopt(staged, {
+          label: "Card",
+          plural: "Cards",
+          titleField: "name",
+          fields: { name: { type: "text", label: "Name", required: true } },
+        }),
+      },
+      settings: setup.settings,
+    });
+    const { issues, manifest } = validateManifest(toManifest(extension));
+    expect(issues).toEqual([]);
+    const card = manifest?.objects.card;
+    // No reason asked for, no default pipeline to fall back on, nothing a step requires.
+    expect(card?.fields).not.toHaveProperty("lostReason");
+    expect(card?.fields.pipeline).toMatchObject({ required: true });
+    expect(card?.stages).toEqual({
+      field: "step",
+      stage: { type: "type", order: "position", group: "pipeline" },
+      group: "pipeline",
+      closedDate: "closedAt",
+      status: "status",
+    });
+    expect(setup.settings).toEqual({});
+    expect(Object.keys(setup.objects)).toEqual(["pipeline", "step"]);
+    expect(setup.objects.step?.fields).not.toHaveProperty("requiredFields");
+    expect(card?.fields.step).toMatchObject({ label: "Step", to: "works.step" });
+    expect(card?.fields.status?.description).toBe(
+      "Open, done or dropped: the type of the card's step.",
+    );
+    expect(card?.archetype).toEqual({ name: "staged", fields: { stage: "step" } });
+  });
+
   it("refuses an object naming one of its stage settings again", () => {
     expect(() => pack(archetypes.staged(options), { stages: { closedDate: "title" } })).toThrow(
       ArchetypeAdoptError,

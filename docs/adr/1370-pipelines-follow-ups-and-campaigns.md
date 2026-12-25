@@ -286,3 +286,9 @@ owner's decision: marketing after someone says no isn't acceptable. For every pr
   as `from`; the job, the card and the Follow-ups list show it.
 - Staff may change an answer after asking (the "Change answer" button), but never lift a stop, which
   is the person's own. Nor does a yes staff type into a form for them: it stays on the submission.
+
+## Amended 2026-12-25: a card takes the staged archetype
+
+Decision 1 said the card is written by hand, because the staged archetype requires a lost reason. The
+archetype may now leave that out ([ADR 1920](1920-one-kind-of-board.md)), so the card takes it. A card
+still moves to "Not now" with no reason given, and nothing stored changes.

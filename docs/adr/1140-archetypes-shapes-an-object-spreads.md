@@ -76,3 +76,10 @@ windows cannot be the archetype's and stay unchanged. So decision 5 gains a seco
 - **Parts the object plays.** An archetype may leave a part to the object's own field, named by an
   option (a class's coach, its room) or, with a states map, its state field: `adopt` checks the
   object declares it, and the mark names it like any mapped part.
+
+## Amended 2026-12-25: staged may leave parts out
+
+Staged required a lost reason, a default pipeline and the fields a stage may require, so a board
+without them was written by hand. Each may now be left out, and an adopter may give its own words and
+its own name for the stage object ([ADR 1920](1920-one-kind-of-board.md)). A shipped object with the
+`stages` behaviour must take the archetype.
