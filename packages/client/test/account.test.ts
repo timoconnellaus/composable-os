@@ -83,6 +83,7 @@ describe("sections", () => {
       "bookings",
       "memberships",
       "orders",
+      "credit",
       "agreements",
       "family",
       "payment",
@@ -102,12 +103,14 @@ describe("sections", () => {
   });
 
   it("shows Payment method only to someone who pays a subscription that has not ended", () => {
-    expect(hiddenSections(undefined)).toEqual(["payment"]);
+    // Credit waits for the host to list it (stage 155).
+    expect(hiddenSections(undefined)).toEqual(["payment", "credit"]);
     expect(hiddenSections([sub({ state: "ended" }), sub({ state: "expired" })])).toEqual([
       "payment",
+      "credit",
     ]);
     expect(showsPayment([sub({ state: "past_due" })])).toBe(true);
-    expect(hiddenSections([sub()])).toEqual([]);
+    expect(hiddenSections([sub()])).toEqual(["credit"]);
   });
 });
 

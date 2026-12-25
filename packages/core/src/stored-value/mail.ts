@@ -29,6 +29,7 @@ import type { HandlerContext } from "../operation.ts";
 import { type PaymentEventDeps, sendOrderConfirmation } from "../orders/events.ts";
 import { sendHostEmail } from "../orders/gateway.ts";
 import { hashOrderToken, newOrderToken } from "../orders/guests.ts";
+import { dueOrders } from "../orders/late.ts";
 import { formatMoney } from "../orders/orders.ts";
 import { hashGiftCode, loadCard, newGiftCode, readGiftCode } from "./gift-cards.ts";
 import { voidAll, writeEntry } from "./ledger.ts";
@@ -243,13 +244,18 @@ export async function sendGiftCards(deps: CopyDeps, only?: string): Promise<Copy
 
 // --- Running out, and holds nobody came back for --------------------------------------------------
 
-/** What of credit's work the minute has: one statement, so an idle host pays one read for all. */
-export async function creditWorkDue(
+/**
+ * What of the orders' work the minute has: an order whose time to pay has run out (`expire`), and
+ * credit's. One statement, each part a row of an index at most, read outside any operation, so an
+ * idle host pays one read for all and the cron calls (and audits) an operation only when it has work.
+ */
+export async function ordersWorkDue(
   db: Db,
   now: string,
-): Promise<{ sweep: boolean; cards: boolean; confirm: boolean }> {
+): Promise<{ expire: boolean; sweep: boolean; cards: boolean; confirm: boolean }> {
   const row = await db
     .selectNoFrom((eb) => [
+      eb.exists(dueOrders(db, now).select("id").limit(1)).as("expire"),
       eb
         .or([
           eb.exists(expiredLots(db, now, 1)),
@@ -261,7 +267,12 @@ export async function creditWorkDue(
       eb.exists(unconfirmedQuery(db, now)).as("confirm"),
     ])
     .executeTakeFirstOrThrow();
-  return { sweep: Boolean(row.sweep), cards: Boolean(row.cards), confirm: Boolean(row.confirm) };
+  return {
+    expire: Boolean(row.expire),
+    sweep: Boolean(row.sweep),
+    cards: Boolean(row.cards),
+    confirm: Boolean(row.confirm),
+  };
 }
 
 function expiredLots(db: Db, now: string, limit: number) {

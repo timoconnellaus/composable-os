@@ -19,16 +19,8 @@ import { changeOrder, formatMoney, type OrderRow, overdueOrders } from "./orders
 /** How many pending orders one sweep expires. */
 export const EXPIRE_BATCH = 50;
 
-/**
- * Whether any pending order's time to pay has run out: one row of an index at most, read outside
- * any operation, so the minute cron calls `order.expireDue` (and audits it) only when it has work.
- */
-export async function orderExpiryDue(db: CrmDb["query"], now: string): Promise<boolean> {
-  return (await dueOrders(db, now).select("id").limit(1).executeTakeFirst()) !== undefined;
-}
-
 /** Pending orders past their time to pay, oldest first. */
-function dueOrders(db: CrmDb["query"], now: string) {
+export function dueOrders(db: CrmDb["query"], now: string) {
   return db
     .selectFrom("core_order")
     .where("state", "=", "pending")

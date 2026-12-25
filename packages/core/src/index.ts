@@ -538,7 +538,7 @@ export * from "./stock/low.ts";
 export * from "./stock/moves.ts";
 export {
   confirmCreditOrders,
-  creditWorkDue,
+  ordersWorkDue,
   sendGiftCards,
 } from "./stored-value/mail.ts";
 export { GIFT_CARD_LINE } from "./stored-value/pay.ts";

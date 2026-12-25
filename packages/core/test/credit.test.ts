@@ -468,9 +468,9 @@ describe("whose it is", () => {
 
 describe("their account", () => {
   const sections = async (buyer: Awaited<ReturnType<typeof h.buyer>>) =>
-    (await run<{ sections: { key: string }[] }>("me.portal", {}, h.as(buyer.principal))).sections.map(
-      (s) => s.key,
-    );
+    (
+      await run<{ sections: { key: string }[] }>("me.portal", {}, h.as(buyer.principal))
+    ).sections.map((s) => s.key);
 
   it("lists the credit section once they have had some", async () => {
     const buyer = await h.buyer();

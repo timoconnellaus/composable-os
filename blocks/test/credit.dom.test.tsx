@@ -211,7 +211,7 @@ describe("buying a gift card", () => {
     draw(<BuyGiftCard credit={credit} signedIn={false} returnUrl="/back" onStarted={started} />);
     await press("Buy a $25.00 gift card");
     expect(buy).not.toHaveBeenCalled();
-    expect(host.textContent).toContain("Add their name");
+    expect(host.textContent).toContain("Say who it's for");
     type("gift-to-name", "Sam Rivera");
     type("gift-to-email", "sam@friends.example");
     type("gift-from", "Priya");
