@@ -98,7 +98,7 @@ export type Operations = {
   "credit.mine": {
     kind: "query";
     input: Record<string, unknown>;
-    output: { currency: (string) | (null); people: ({ balance: number; held: number; nextExpiry: ({ amount: number; at: string }) | (null); personId: string; name: string; self: boolean; history: ({ id: string; at: string; amount: number; words: string; expiresAt: (string) | (null) })[] })[]; giftCards: boolean };
+    output: { currency: (string) | (null); people: ({ balance: number; held: number; nextExpiry: ({ amount: number; useBy: string }) | (null); personId: string; name: string; self: boolean; history: ({ id: string; at: string; amount: number; words: string; useBy: (string) | (null) })[] })[]; giftCards: boolean };
   };
   /**
    * Check a promo code against a basket before an order is started: whether it applies to these lines for this caller, and what it would take off each. Nothing is held: the code's uses are kept only once an order is started (order.start, order.applyCode). A code that does not apply gets one answer, whatever the reason (unknown, ended, used up, not for this buyer, not for these items): valid false and the same message. `better` says that a price applying by itself (a membership's) takes more off, so the code would not be the order's deal. A guest is nobody proved: a code for membership holders, new customers or one per person is not valid for them. Amounts are in the currency's minor unit. Read-only.

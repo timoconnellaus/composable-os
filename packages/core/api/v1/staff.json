@@ -51111,7 +51111,6 @@
                     "queued",
                     "sending",
                     "sent",
-                    "waiting",
                     "failed",
                     "cancelled"
                   ]
@@ -51163,7 +51162,7 @@
     },
     {
       "name": "giftCard.resend",
-      "description": "Send a gift card's email again, to the same address or a corrected one: a new code is made and the ones before stop working. Refused once nothing is left on the card. A person only. It goes within a minute, whatever day it was to be sent.",
+      "description": "Send a gift card's email again, to the same address or a corrected one: a new code is made and the ones before stop working. Refused once nothing is left on the card. A person only. It goes within a minute, whatever day it was to be sent. Another address waits in the Approvals inbox for an admin, unless an admin asks: whoever gets the email can spend the card.",
       "risk": "write",
       "audiences": [
         "staff"
@@ -51196,11 +51195,16 @@
           },
           "toEmail": {
             "type": "string"
+          },
+          "newAddress": {
+            "type": "boolean",
+            "description": "Whether it went to another address than before"
           }
         },
         "required": [
           "id",
-          "toEmail"
+          "toEmail",
+          "newAddress"
         ],
         "additionalProperties": false
       },

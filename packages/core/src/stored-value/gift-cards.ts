@@ -227,16 +227,8 @@ async function goLive(ctx: HandlerContext, card: GiftCardRow): Promise<void> {
 /** Stops a card: nothing left on it, no code opens it and no email goes. */
 export async function stopCard(
   ctx: HandlerContext,
-  card: Pick<GiftCardRow, "id" | "order_id" | "mail" | "mail_action_id">,
+  card: Pick<GiftCardRow, "id" | "order_id">,
 ): Promise<void> {
-  // An email held for a person's approval is turned down, so nobody releases a code that is dead.
-  if (card.mail === "waiting" && card.mail_action_id) {
-    ctx.write(
-      sql`UPDATE core_pending_action SET status = 'rejected', decided_at = ${ctx.now},
-          status_reason = 'Rejected: the gift card was stopped'
-        WHERE id = ${card.mail_action_id} AND status = 'pending'`.compile(ctx.db),
-    );
-  }
   await voidAll(ctx, [card.id], "refund", { orderId: card.order_id });
   ctx.write(
     ctx.db
@@ -245,7 +237,7 @@ export async function stopCard(
         state: "void" as const,
         mail: eb
           .case()
-          .when("mail", "in", ["queued", "sending", "waiting"])
+          .when("mail", "in", ["queued", "sending"])
           .then("cancelled" as const)
           .else(eb.ref("mail"))
           .end(),
@@ -262,16 +254,48 @@ export async function stopCard(
 }
 
 /**
- * Before what a gift card's order was paid goes back (orders/refunds.ts): only the whole of it, and
- * only while nothing of the card has been used or is held for an order. The card stops in the same
- * batch, before the money moves, so it cannot be used while the refund waits for approval. `now`:
- * the money has gone back already, so the order's own move stops the card (below).
+ * The refunds of a gift card's own payment that are asked for and may still go through: waiting
+ * for a person, or approved and on their way. One turned down, run out or failed is not here
+ * (as `refundablePayments`), so its card works again by itself. Narrow it to an order.
  */
-export async function stopCardForRefund(
+export function openRefundOf(db: Db, now: string) {
+  return db
+    .selectFrom("core_order_refund as r")
+    .innerJoin("core_pending_action as p", "p.id", "r.pending_action_id")
+    .select("r.id")
+    .where("r.status", "=", "requested")
+    .where((eb) =>
+      eb.or([
+        eb("p.status", "=", "applied"),
+        eb.and([eb("p.status", "=", "pending"), eb("p.expires_at", ">", now)]),
+      ]),
+    )
+    .where((eb) =>
+      eb.exists(
+        eb
+          .selectFrom("core_order_payment as o")
+          .select("o.event_id")
+          .whereRef("o.order_id", "=", "r.order_id")
+          .whereRef("o.payment_ref", "=", "r.payment_ref")
+          .where("o.outcome", "=", "applied"),
+      ),
+    );
+}
+
+export async function refundAsked(db: Db, orderId: string, now: string): Promise<boolean> {
+  return !!(await openRefundOf(db, now).where("r.order_id", "=", orderId).executeTakeFirst());
+}
+
+/**
+ * Before what a gift card's order was paid goes back (orders/refunds.ts): only the whole of it, and
+ * only while nothing of the card has been used or is held for an order. While the refund is open no
+ * code opens the card and no email goes; it stops for good when the money goes back (below), and
+ * works again if the refund is turned down.
+ */
+export async function assertCardRefundable(
   ctx: HandlerContext,
   row: OrderRow,
   amount: number,
-  when: "asked" | "now",
 ): Promise<void> {
   const card = await cardOfOrder(ctx.db, row.id);
   if (!card || card.state === "void") return;
@@ -289,7 +313,8 @@ export async function stopCardForRefund(
       available: row.paid - row.refunded,
     });
   }
-  if (when === "asked") await stopCard(ctx, card);
+  // Used in the same moment: whichever commits second is refused.
+  ctx.write(sql`SELECT core_gift_card_whole(${card.id}, ${card.amount})`.compile(ctx.db));
 }
 
 const orderGiftCard: MoveHook = async (ctx, move) => {
@@ -374,13 +399,19 @@ export async function openCard(
         .where("state", "=", "live")
         .executeTakeFirst()
     : undefined;
-  const lots = card ? await availableLots(ctx.db, [card.id], ctx.now) : [];
+  const lots =
+    card && !(await refundAsked(ctx.db, card.order_id, ctx.now))
+      ? await availableLots(ctx.db, [card.id], ctx.now)
+      : [];
   const onIt = held.some((h) => h.storedValueId === card?.id);
   if (!found || !card || (!lots.length && !onIt)) {
     await ctx.guesses?.wrong();
     throw notValid();
   }
   await ctx.guesses?.right();
+  if (lots.length) {
+    ctx.write(sql`SELECT core_gift_card_usable(${card.id}, ${ctx.now})`.compile(ctx.db));
+  }
   const lot = await ctx.db
     .selectFrom("core_stored_value_lot")
     .select("expires_at")

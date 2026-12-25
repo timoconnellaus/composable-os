@@ -382,6 +382,7 @@ export async function sendHostEmail(
     /** A send retried after a crash sends nothing twice (ADR 0574). */
     idempotencyKey?: string;
   },
+  purpose: "orders" | "gift-cards" = "orders",
 ): Promise<IntegrationCallResult> {
   const call = requireHostCalls(integrations);
   return call({
@@ -396,6 +397,6 @@ export async function sendHostEmail(
         ...(message.idempotencyKey ? { idempotencyKey: message.idempotencyKey } : {}),
       },
     ],
-    purpose: "orders",
+    purpose,
   });
 }

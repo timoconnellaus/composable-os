@@ -862,7 +862,8 @@ export class ConnectionHost {
       | "accounting"
       | "phone-check"
       | "person-text"
-      | "invoices";
+      | "invoices"
+      | "gift-cards";
     origin?: string;
   }): Promise<IntegrationCallResult> {
     const meta = await this.#meta();
@@ -882,6 +883,9 @@ export class ConnectionHost {
     } else if (input.purpose === "invoices") {
       if (input.method !== "send") throw new Error("Invoices mail is one send");
       caller = { kind: "system", purpose: "invoices", user: SYSTEM_USER };
+    } else if (input.purpose === "gift-cards") {
+      if (input.method !== "send") throw new Error("A gift card's mail is one send");
+      caller = { kind: "system", purpose: "gift-cards", user: SYSTEM_USER };
     } else if (input.purpose === "accounting") {
       caller = { kind: "system", purpose: "accounting", user: SYSTEM_USER };
     } else if (input.purpose === "phone-check") {

@@ -28,6 +28,7 @@ import { type FormEvent, useState } from "react";
 import { toast } from "sonner";
 import { formatDate } from "#/lib/format";
 import { formatMoney } from "#/lib/money";
+import { OperationCallError } from "#/lib/operations";
 import { errorMessage, useOp, useOpMutation } from "#/lib/query";
 import { useCreditAccess } from "./access.ts";
 
@@ -38,7 +39,6 @@ export function giftCardStatus(card: GiftCard): string {
   if (card.state === "unpaid") return `Not paid for. Sends on ${formatDay(card.sendOn)} once it is`;
   if (card.state === "void") return "Refunded";
   if (card.mail === "failed") return "The email did not go. Send it again";
-  if (card.mail === "waiting") return "Waiting for approval to send";
   if (card.mail === "cancelled") return "Not sent: the address was erased";
   if (card.mail === "sent") return card.sentAt ? `Sent ${formatDate(card.sentAt)}` : "Sent";
   if (card.mail === "sending") return "Being sent";
@@ -111,7 +111,8 @@ export function GiftCardsTable({ cards, withOrder }: { cards: GiftCard[]; withOr
 }
 
 function ResendDialog({ card, onClose }: { card: GiftCard; onClose: () => void }) {
-  const resend = useOpMutation("giftCard.resend");
+  const resend = useOpMutation("giftCard.resend", { invalidates: ["giftCard.", "approval."] });
+  const [waits, setWaits] = useState(false);
   const [error, setError] = useState<string | null>(null);
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -122,7 +123,8 @@ function ResendDialog({ card, onClose }: { card: GiftCard; onClose: () => void }
       toast.success(`On its way to ${sent.toEmail}`);
       onClose();
     } catch (err) {
-      setError(errorMessage(err));
+      if (err instanceof OperationCallError && err.code === "pending_approval") setWaits(true);
+      else setError(errorMessage(err));
     }
   }
   return (
@@ -135,27 +137,42 @@ function ResendDialog({ card, onClose }: { card: GiftCard; onClose: () => void }
             {card.sentAt ? " with a new code. The old code stops working" : ""}.
           </DialogDescription>
         </DialogHeader>
-        <Form onSubmit={onSubmit} className="grid gap-4">
-          <Field need="required" missing="Add an email address" className="grid gap-2">
-            <FieldLabel htmlFor="gift-card-email">Email</FieldLabel>
-            <Input
-              id="gift-card-email"
-              name="toEmail"
-              type="email"
-              autoComplete="off"
-              defaultValue={card.toEmail ?? ""}
-            />
-          </Field>
-          {error && <FieldError>{error}</FieldError>}
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={onClose}>
-              Cancel
-            </Button>
-            <Button type="submit" disabled={resend.isPending}>
-              {resend.isPending ? "Sending…" : "Send"}
-            </Button>
-          </DialogFooter>
-        </Form>
+        {waits ? (
+          <div className="grid gap-4">
+            <p className="text-sm" role="status">
+              This sends the card to a different address, so it waits for an admin to approve it.
+              Nothing has been sent, and the old code still works.{" "}
+              <Link to="/approvals" className="font-medium underline underline-offset-4">
+                Open Approvals
+              </Link>
+            </p>
+            <DialogFooter>
+              <Button onClick={onClose}>Done</Button>
+            </DialogFooter>
+          </div>
+        ) : (
+          <Form onSubmit={onSubmit} className="grid gap-4">
+            <Field need="required" missing="Add an email address" className="grid gap-2">
+              <FieldLabel htmlFor="gift-card-email">Email</FieldLabel>
+              <Input
+                id="gift-card-email"
+                name="toEmail"
+                type="email"
+                autoComplete="off"
+                defaultValue={card.toEmail ?? ""}
+              />
+            </Field>
+            {error && <FieldError>{error}</FieldError>}
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={onClose}>
+                Cancel
+              </Button>
+              <Button type="submit" disabled={resend.isPending}>
+                {resend.isPending ? "Sending…" : "Send"}
+              </Button>
+            </DialogFooter>
+          </Form>
+        )}
       </DialogContent>
     </Dialog>
   );

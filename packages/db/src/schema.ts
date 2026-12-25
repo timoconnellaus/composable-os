@@ -4364,12 +4364,11 @@ export interface CoreGiftCardTable {
   to_email: Defaulted<string | null>;
   message: Defaulted<string | null>;
   send_on: string;
-  mail: "none" | "queued" | "sending" | "sent" | "waiting" | "failed" | "cancelled";
+  mail: "none" | "queued" | "sending" | "sent" | "failed" | "cancelled";
   mail_key: Defaulted<string | null>;
   mail_attempts: Defaulted<number>;
   mail_next_at: Defaulted<Timestamp | null>;
   mail_claimed_at: Defaulted<Timestamp | null>;
-  mail_action_id: Defaulted<string | null>;
   mail_error: Defaulted<string | null>;
   sent_at: Defaulted<Timestamp | null>;
   created_at: Timestamp;

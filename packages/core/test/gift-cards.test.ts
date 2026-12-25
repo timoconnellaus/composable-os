@@ -2,7 +2,7 @@
 // by their code, on an order or on someone's credit. Against the real host and database, with the
 // payments and email gatekeepers' doubles.
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { invoke, memoryRateLimit, sendGiftCards } from "../src/index.ts";
+import { invoke, memoryRateLimit, PendingApprovalError, sendGiftCards } from "../src/index.ts";
 import {
   type CheckoutOut,
   type CreditHost,
@@ -291,23 +291,87 @@ describe("its code", () => {
     expect(await h.checkout(second, null)).toMatchObject({ credit: 3000, amount: 1000 });
   });
 
-  it("sending it again to a corrected address stops the code before", async () => {
-    const { bought, code } = await sentCode();
-    const [card] = (
-      await run<{ items: { id: string }[] }>(
-        "giftCard.list",
-        { orderId: bought.orderId },
-        h.staff(),
-      )
-    ).items;
-    const toEmail = `${unique("right")}@friends.example`;
-    await run("giftCard.resend", { id: card?.id, toEmail }, h.staff());
+  const cardOf = async (orderId: string) =>
+    (await run<{ items: { id: string; mail: string }[] }>("giftCard.list", { orderId }, h.staff()))
+      .items[0] as { id: string; mail: string };
+  const mailTo = (address: string) => h.mail.delivered.filter((m) => m.to.includes(address));
+
+  it("staff send it again to the same address, which stops the code before", async () => {
+    const { bought, code, toEmail } = await sentCode();
+    const card = await cardOf(bought.orderId);
+    expect(
+      await run("giftCard.resend", { id: card.id, toEmail: toEmail.toUpperCase() }, h.staff()),
+    ).toMatchObject({ newAddress: false });
     await send(Date.now() + 2000);
-    const again = codeIn(h.mail.delivered.find((m) => m.to.includes(toEmail))?.text ?? "");
+    const again = codeIn(mailTo(toEmail)[1]?.text ?? "");
     expect(again).not.toBe("");
     const buyer = await h.buyer();
     expect(await refusal(add(code, buyer.principal))).toMatchObject(NOT_VALID);
     expect(await add(again, buyer.principal)).toMatchObject({ amount: 5000 });
+  });
+
+  it("another address waits for an admin, and whoever asked can't approve it", async () => {
+    const { bought, code } = await sentCode();
+    const card = await cardOf(bought.orderId);
+    const toEmail = `${unique("right")}@friends.example`;
+    const waiting = await run("giftCard.resend", { id: card.id, toEmail }, h.staff()).catch(
+      (error) => error,
+    );
+    expect(waiting).toBeInstanceOf(PendingApprovalError);
+    const actionIds = [waiting.pending.actionId];
+    expect(await refusal(run("approval.approve", { actionIds }, h.staff()))).toMatchObject({
+      code: "forbidden",
+    });
+    await send(Date.now() + 2000);
+    expect(mailTo(toEmail)).toHaveLength(0);
+    await run("approval.approve", { actionIds }, h.staff(h.admin));
+    await send(Date.now() + 3000);
+    const again = codeIn(mailTo(toEmail)[0]?.text ?? "");
+    const buyer = await h.buyer();
+    expect(await refusal(add(code, buyer.principal))).toMatchObject(NOT_VALID);
+    expect(await add(again, buyer.principal)).toMatchObject({ amount: 5000 });
+    // The audit says it went elsewhere, not where.
+    const row = await rawSql.first<{ input: string; result: string }>(
+      "SELECT CAST(input AS text) AS input, CAST(result AS text) AS result FROM core_audit WHERE operation = 'giftCard.resend' AND outcome = 'ok' AND CAST(input AS text) LIKE ? ORDER BY at DESC",
+      `%${card.id}%`,
+    );
+    expect(row?.result).toMatch(/"newAddress": ?true/);
+    expect(row?.input).not.toContain(toEmail);
+  });
+
+  it("an address waiting for approval goes when the person it belongs to is erased", async () => {
+    const { bought } = await sentCode();
+    const card = await cardOf(bought.orderId);
+    const toEmail = `${unique("gone")}@friends.example`;
+    const person = await invoke(
+      "person.create",
+      { givenName: "Sam", emails: [{ email: toEmail }] } as never,
+      context(h.admin),
+    );
+    const waiting = await run("giftCard.resend", { id: card.id, toEmail }, h.staff()).catch(
+      (error) => error,
+    );
+    await invoke(
+      "person.erase",
+      { id: (person as { id: string }).id, confirm: true } as never,
+      h.staff(h.admin),
+    );
+    const row = await rawSql.first<{ status: string; input: string }>(
+      "SELECT status, CAST(input AS text) AS input FROM core_pending_action WHERE id = ?",
+      waiting.pending.actionId,
+    );
+    expect(row).toMatchObject({ status: "rejected" });
+    expect(row?.input).not.toContain(toEmail);
+  });
+
+  it("its email is the gift cards' own, and one that is not sent is never left waiting", async () => {
+    const toEmail = `${unique("sam")}@friends.example`;
+    const bought = await buy({ toEmail });
+    await pay(bought);
+    h.mail.modes.push("deny");
+    await send();
+    expect(h.mail.calls.at(-1)?.purpose).toBe("gift-cards");
+    expect(await cardOf(bought.orderId)).toMatchObject({ mail: "failed" });
   });
 });
 
@@ -328,6 +392,77 @@ describe("money back on one", () => {
     expect(await refusal(add(code, (await h.buyer()).principal))).toMatchObject(NOT_VALID);
     await h.payments.providerRefunds(h.payments.gw.action);
     expect(await h.order_(bought.orderId)).toMatchObject({ state: "refunded" });
+  });
+
+  const requested = async (orderId: string) =>
+    (
+      await rawSql.first<{ id: string }>(
+        "SELECT pending_action_id AS id FROM core_order_refund WHERE order_id = ?",
+        orderId,
+      )
+    )?.id as string;
+
+  it("turned down: the same code works again", async () => {
+    const { bought, code } = await sentCode();
+    const buyer = await h.buyer();
+    await refund(bought.orderId);
+    expect(await refusal(add(code, buyer.principal))).toMatchObject(NOT_VALID);
+    const card = (
+      await run<{ items: { id: string }[] }>(
+        "giftCard.list",
+        { orderId: bought.orderId },
+        h.staff(),
+      )
+    ).items[0];
+    expect(await refusal(run("giftCard.resend", { id: card?.id }, h.staff()))).toMatchObject({
+      details: { rule: "gift_card_refunding" },
+    });
+    await run(
+      "approval.reject",
+      { actionIds: [await requested(bought.orderId)] },
+      h.staff(h.admin),
+    );
+    expect(await add(code, buyer.principal)).toMatchObject({ amount: 5000 });
+  });
+
+  it("run out, or failed: the same code works again", async () => {
+    for (const set of ["expires_at = '2020-01-01T00:00:00.000Z'", "status = 'failed'"]) {
+      const { bought, code } = await sentCode();
+      await refund(bought.orderId);
+      await rawSql.run(
+        `UPDATE core_pending_action SET ${set} WHERE id = ?`,
+        await requested(bought.orderId),
+      );
+      expect(await add(code, (await h.buyer()).principal)).toMatchObject({ amount: 5000 });
+    }
+  });
+
+  it("asked before its day: no email goes until the refund is turned down", async () => {
+    const toEmail = `${unique("sam")}@friends.example`;
+    const bought = await buy({ toEmail });
+    await pay(bought);
+    await refund(bought.orderId);
+    await send();
+    expect(h.mail.delivered.filter((m) => m.to.includes(toEmail))).toHaveLength(0);
+    await run(
+      "approval.reject",
+      { actionIds: [await requested(bought.orderId)] },
+      h.staff(h.admin),
+    );
+    await send();
+    expect(h.mail.delivered.filter((m) => m.to.includes(toEmail))).toHaveLength(1);
+  });
+
+  it("asked as it is used: one of the two happens", async () => {
+    for (let n = 0; n < 4; n += 1) {
+      const { bought, code } = await sentCode();
+      const buyer = await h.buyer();
+      const [asked, used] = await Promise.allSettled([
+        refund(bought.orderId),
+        add(code, buyer.principal),
+      ]);
+      expect([asked.status, used.status].filter((s) => s === "fulfilled")).toHaveLength(1);
+    }
   });
 
   it("not after it was used, and money returned at the provider anyway tells the admins", async () => {

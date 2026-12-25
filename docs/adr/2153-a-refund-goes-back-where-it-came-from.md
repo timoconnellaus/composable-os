@@ -17,7 +17,8 @@ person's right, so there is no default to credit and no rule turns one into the 
 
 **Giving credit has a limit.** `credit.give` needs `orders:discount` and a reason. A member of staff
 gives up to the setting ($50.00 to start) in 30 days, all their gifts added up, so one gift split in
-three meets the same limit. Over it, the gift waits for an admin. Two gifts at once are judged
+three meets the same limit. Over it, the gift waits for an
+admin, and only an admin can approve it: whoever asked cannot. Two gifts at once are judged
 again as they are written. Gifts an admin approved do not count.
 
 **The reason is for staff.** The person sees "Added by the team", never the reason.

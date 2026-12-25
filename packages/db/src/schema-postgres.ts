@@ -2844,7 +2844,7 @@ export interface CoreGiftCardTable {
   to_email: ColumnType<string | null, string | null | undefined, string | null>;
   message: ColumnType<string | null, string | null | undefined, string | null>;
   send_on: CalendarDate;
-  mail: "none" | "queued" | "sending" | "sent" | "waiting" | "failed" | "cancelled";
+  mail: "none" | "queued" | "sending" | "sent" | "failed" | "cancelled";
   mail_key: ColumnType<string | null, string | null | undefined, string | null>;
   mail_attempts: ColumnType<number, number | undefined, number>;
   mail_next_at: ColumnType<
@@ -2857,7 +2857,6 @@ export interface CoreGiftCardTable {
     Instant | Date | null | undefined,
     Instant | Date | null
   >;
-  mail_action_id: ColumnType<string | null, string | null | undefined, string | null>;
   mail_error: ColumnType<string | null, string | null | undefined, string | null>;
   sent_at: ColumnType<Instant | null, Instant | Date | null | undefined, Instant | Date | null>;
   created_at: ColumnType<Instant, Instant | Date, Instant | Date>;

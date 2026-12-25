@@ -1,5 +1,7 @@
 // Gift cards (stage 155, ADR 2152): what is for sale, buying one, adding its code to someone's
 // credit, and staff's list. A code used at a checkout is the order's (order.applyGiftCard).
+import type { CoreDatabase } from "@composable-os/db";
+import type { Kysely } from "kysely";
 import { z } from "zod";
 import { normaliseCustomerEmail } from "../customers/accounts.ts";
 import { ConflictError, NotFoundError, ValidationError } from "../errors.ts";
@@ -20,6 +22,7 @@ import {
   buyGiftCard,
   GIFT_CARD_MAX_DAYS_AHEAD,
   loadCard,
+  refundAsked,
 } from "../stored-value/gift-cards.ts";
 import { isLiveDependant, linkGuardStatement } from "../visibility/guardians.ts";
 
@@ -227,7 +230,7 @@ const listed = z.object({
   sendOn: z.string(),
   sentAt: z.string().nullable(),
   state: z.enum(["unpaid", "live", "void"]),
-  mail: z.enum(["none", "queued", "sending", "sent", "waiting", "failed", "cancelled"]),
+  mail: z.enum(["none", "queued", "sending", "sent", "failed", "cancelled"]),
   useBy: z.string().nullable().describe("The last day it can be used (YYYY-MM-DD)"),
   createdAt: z.string(),
 });
@@ -298,23 +301,52 @@ export const giftCardList = defineOperation({
   },
 });
 
+/** Whether a card would be sent to another address than the one it has. */
+async function sendsElsewhere(
+  db: Kysely<CoreDatabase>,
+  input: { id: string; toEmail?: string | undefined },
+): Promise<boolean> {
+  if (input.toEmail === undefined) return false;
+  const card = await db
+    .selectFrom("core_gift_card")
+    .select("to_email")
+    .where("id", "=", input.id)
+    .executeTakeFirst();
+  return !!card && normaliseCustomerEmail(input.toEmail) !== card.to_email;
+}
+
 export const giftCardResend = defineOperation({
   name: "giftCard.resend",
   description:
     "Send a gift card's email again, to the same address or a corrected one: a new code is made " +
     "and the ones before stop working. Refused once nothing is left on the card. A person only. " +
-    "It goes within a minute, whatever day it was to be sent.",
+    "It goes within a minute, whatever day it was to be sent. Another address waits in the " +
+    "Approvals inbox for an admin, unless an admin asks: whoever gets the email can spend the card.",
   input: z.object({
     id: z.string().min(1).max(64),
     toEmail: z.string().trim().min(3).max(320).optional().describe("A corrected address"),
   }),
-  output: z.object({ id: z.string(), toEmail: z.string() }),
+  output: z.object({
+    id: z.string(),
+    toEmail: z.string(),
+    newAddress: z.boolean().describe("Whether it went to another address than before"),
+  }),
   permission: "orders:discount",
   risk: "write",
   actors: ["human"],
   mcp: { expose: false },
+  // Whether it went somewhere else is kept; where is not (the approval holds it, until erased).
   auditRedact: ["toEmail"],
-  auditSummary: (output) => ({ id: output.id }),
+  auditSummary: (output) => ({ id: output.id, newAddress: output.newAddress }),
+  reviewWhen: async (input, db, caller) => {
+    if (!(await sendsElsewhere(db, input))) return false;
+    const user = await db
+      .selectFrom("core_user")
+      .select("role")
+      .where("id", "=", caller.userId)
+      .executeTakeFirst();
+    return user?.role !== "admin";
+  },
   async handler(input, ctx) {
     const card = await loadCard(ctx.db, input.id);
     const row = await ctx.db
@@ -330,6 +362,19 @@ export const giftCardResend = defineOperation({
     const toEmail = input.toEmail ? normaliseCustomerEmail(input.toEmail) : card.to_email;
     if (!toEmail) {
       throw new ValidationError("Give the address to send it to", { field: "toEmail" });
+    }
+    const newAddress = toEmail !== card.to_email;
+    // The pipeline asked on an earlier read: the address may have changed since.
+    if (newAddress && !ctx.approval && !ctx.simulation && ctx.user.role !== "admin") {
+      throw new ConflictError("Its address changed a moment ago. Look again.", {
+        rule: "gift_card_address",
+      });
+    }
+    if (await refundAsked(ctx.db, card.order_id, ctx.now)) {
+      throw new ConflictError(
+        "Its refund is waiting for approval. Turn the refund down first, then send it again.",
+        { rule: "gift_card_refunding" },
+      );
     }
     if (card.mail === "sending") {
       throw new ConflictError("It is being sent now. Look again in a few minutes.", {
@@ -351,12 +396,11 @@ export const giftCardResend = defineOperation({
           mail_attempts: 0,
           mail_next_at: ctx.now,
           mail_error: null,
-          mail_action_id: null,
           updated_at: ctx.now,
         })
         .where("id", "=", card.id),
     );
-    return { id: card.id, toEmail };
+    return { id: card.id, toEmail, newAddress };
   },
 });
 

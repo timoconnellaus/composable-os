@@ -41,7 +41,8 @@ due and takes off what ran out.
 1. **Paying.** The buyer sees the total, what their credit pays and what is left for the card. They
    can leave their credit alone. If credit covers it all, it is paid at once.
 2. **A gift card.** Someone picks an amount, a name, an address and a day, and pays. The email goes
-   on the day. The person adds the code to their credit, or a guest uses it at a checkout.
+   on the day. The person adds the code to their credit, or a guest uses it at a checkout. Staff can
+   send it again; to a different address, an admin approves it first.
 3. **A refund.** The card's part goes back to the card after approval. Credit's part goes back to
    credit. Money back as credit is a choice the buyer makes, and staff say that they agreed.
 4. **Giving credit.** Up to a limit in 30 days at once. Over it, an admin approves.

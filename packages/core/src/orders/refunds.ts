@@ -24,7 +24,7 @@ import { newId } from "../ids.ts";
 import { eventStatement } from "../invoices/events.ts";
 import type { HandlerContext } from "../operation.ts";
 import { creditExpiry } from "../stored-value/expiry.ts";
-import { cardOfOrder, stopCardForRefund } from "../stored-value/gift-cards.ts";
+import { assertCardRefundable, cardOfOrder } from "../stored-value/gift-cards.ts";
 import { ensureCredit, issue, putBack } from "../stored-value/ledger.ts";
 import { paymentsTarget, requestProviderRefund } from "./gateway.ts";
 import { changeOrder, formatMoney, invoiceTaxFor, type OrderRow } from "./orders.ts";
@@ -230,7 +230,7 @@ export async function requestRefund(
       { field: "amount", rule: "refund_amount", available },
     );
   }
-  if (giftCard && !twice) await stopCardForRefund(ctx, row, wanted, "asked");
+  if (giftCard && !twice) await assertCardRefundable(ctx, row, wanted);
   // A deployment with no payment account may still put credit back.
   const target = payments[0]?.method === "provider" ? await paymentsTarget(ctx.db) : null;
   const refunds: RequestedRefund[] = [];
@@ -643,7 +643,7 @@ export async function recordRefund(
       }),
     );
   }
-  if (!row.invoice_id) await stopCardForRefund(ctx, row, amount, "now");
+  if (!row.invoice_id) await assertCardRefundable(ctx, row, amount);
   // An invoice's order (ADR 0731): the payment's tax share goes back with it.
   const tax = row.invoice_id
     ? await invoiceRefundTax(ctx, row, HOST_PROVIDER, input.paymentId, amount)

@@ -77,6 +77,11 @@ export interface OutboundSubmission {
    */
   hostMessage?: boolean | undefined;
   /**
+   * A host message that holds a secret (a gift card's code, ADR 2152): it goes or it is denied. A
+   * pending action keeps the whole message for its reviewers, so it is never made for one.
+   */
+  neverHeld?: boolean | undefined;
+  /**
    * Routine mail (ADR 0590): the host's own send of a row of `core_routine_mail`, set only by the
    * integration host for its `callAsHost` with purpose `routine-mail`. `routine` is the host's
    * decision that it may go without a person; it applies only when the gatekeeper also gave the
@@ -337,7 +342,8 @@ export async function submitOutbound(db: CrmDb, s: OutboundSubmission): Promise<
   // The host's own message (a confirmation) is not a person's or an agent's: only the floor's
   // deny stops it.
   if (s.hostMessage && decision !== "deny") decision = "auto";
-  if (decision === "auto" && provisional.length) decision = "review";
+  // Text a buyer typed may look like one: a message that is never held waits for nothing.
+  if (decision === "auto" && provisional.length && !s.neverHeld) decision = "review";
   // An agent's email or post always waits for the person, whatever the policy (ADR 0344).
   if (decision === "auto" && s.origin.jobId) decision = "review";
   // Routine mail the host held (over the daily cap, a value not routine, an AI's change no person
@@ -375,6 +381,8 @@ export async function submitOutbound(db: CrmDb, s: OutboundSubmission): Promise<
   if (decision === "auto" && input.actionKind && ALWAYS_REVIEWED_KINDS.has(input.actionKind.tag)) {
     decision = "review";
   }
+
+  if (s.neverHeld && decision === "review") decision = "deny";
 
   if (decision === "deny") {
     await db.batch([

@@ -1,15 +1,15 @@
 // A gift card's email (stage 155, ADR 2152), and what the minute cron does for credit.
 //
 // The email goes to whoever the card is for, on its day, from the business's own email channel. It
-// is the only place the code is ever written: made here, its hash stored first, never logged. One
+// is the only place the code is ever written: made here, its hash stored first, never logged, and
+// never held for approval, where staff would read it (the host's `gift-cards` queue). One
 // sender per card at a time (the row is claimed in one statement); an outcome nobody knows is
 // never tried again by itself, so staff are told and send it again, which stops the codes before.
 import type { CoreDatabase, CrmDb } from "@composable-os/db";
 import { formatDay } from "@composable-os/sdk/display";
-import { type Kysely, sql } from "kysely";
+import { type Kysely, type SqlBool, sql } from "kysely";
 import {
   adminNotice,
-  askAgainAt,
   businessName,
   type CopyDeps,
   type CopyRun,
@@ -31,7 +31,7 @@ import { sendHostEmail } from "../orders/gateway.ts";
 import { hashOrderToken, newOrderToken } from "../orders/guests.ts";
 import { dueOrders } from "../orders/late.ts";
 import { formatMoney } from "../orders/orders.ts";
-import { hashGiftCode, loadCard, newGiftCode, readGiftCode } from "./gift-cards.ts";
+import { hashGiftCode, loadCard, newGiftCode, openRefundOf, readGiftCode } from "./gift-cards.ts";
 import { voidAll, writeEntry } from "./ledger.ts";
 import { releaseHolds } from "./pay.ts";
 
@@ -78,8 +78,13 @@ function dueCardsQuery(db: Db, at: string, only?: string) {
   const query = db
     .selectFrom("core_gift_card")
     .select("id")
-    .where("mail", "in", ["queued", "sending", "waiting"])
+    .where("mail", "in", ["queued", "sending"])
     .where("mail_next_at", "<=", at)
+    .where((eb) =>
+      eb.not(
+        eb.exists(openRefundOf(db, at).where(sql<SqlBool>`r.order_id = core_gift_card.order_id`)),
+      ),
+    )
     .orderBy("mail_next_at")
     .limit(SWEEP);
   return only ? query.where("id", "=", only) : query;
@@ -113,18 +118,17 @@ export async function sendGiftCards(deps: CopyDeps, only?: string): Promise<Copy
       SET mail = 'sending', mail_claimed_at = ${at}, mail_next_at = ${later(now, STALE_MS)},
         mail_attempts = mail_attempts + 1
       WHERE id = ${id} AND state = 'live' AND to_email IS NOT NULL
-        AND mail IN ('queued', 'sending', 'waiting') AND mail_next_at <= ${at}
+        AND mail IN ('queued', 'sending') AND mail_next_at <= ${at}
       RETURNING mail_key, mail_attempts`.execute(db);
     const claimed = rows[0];
     if (!claimed) continue;
     const attempts = Number(claimed.mail_attempts);
     const settle = (set: {
-      mail: "queued" | "sent" | "waiting" | "failed";
+      mail: "queued" | "sent" | "failed";
       mail_error?: string | null;
       mail_attempts?: number;
       mail_next_at: string | null;
       mail_key?: string;
-      mail_action_id?: string | null;
       sent_at?: string;
     }) =>
       db
@@ -175,12 +179,17 @@ export async function sendGiftCards(deps: CopyDeps, only?: string): Promise<Copy
     };
     let result: Awaited<ReturnType<typeof sendHostEmail>>;
     try {
-      result = await sendHostEmail(deps.integrations, channel.target, {
-        to: card.to_email as string,
-        subject: message.subject,
-        text: message.text,
-        idempotencyKey: claimed.mail_key,
-      });
+      result = await sendHostEmail(
+        deps.integrations,
+        channel.target,
+        {
+          to: card.to_email as string,
+          subject: message.subject,
+          text: message.text,
+          idempotencyKey: claimed.mail_key,
+        },
+        "gift-cards",
+      );
     } catch (error) {
       const category = errorCategory(errorText(error));
       if (category === "queue_full") {
@@ -203,7 +212,6 @@ export async function sendGiftCards(deps: CopyDeps, only?: string): Promise<Copy
       }
       continue;
     }
-    const pending = result.pending[0];
     const failed = result.failed?.[0];
     const receipt = result.value as { status?: unknown } | null;
     if (result.applied.length || receipt?.status === "sent") {
@@ -211,14 +219,6 @@ export async function sendGiftCards(deps: CopyDeps, only?: string): Promise<Copy
       run.sent += 1;
     } else if (result.denied?.length) {
       await fail("floor_denied");
-    } else if (pending) {
-      await settle({
-        mail: "waiting",
-        mail_action_id: pending.actionId,
-        mail_error: null,
-        mail_next_at: askAgainAt(attempts, now),
-      });
-      run.waiting += 1;
     } else if (failed?.outcome === "retryable" && attempts < MAX_ATTEMPTS) {
       // Known not sent: a new key, since this one now names a send that failed.
       await settle({
@@ -231,12 +231,8 @@ export async function sendGiftCards(deps: CopyDeps, only?: string): Promise<Copy
     } else if (failed) {
       await fail(failed.outcome === "unknown" ? "outcome_unknown" : "refused");
     } else {
-      await settle({
-        mail: "waiting",
-        mail_error: "not_decided",
-        mail_next_at: askAgainAt(attempts, now),
-      });
-      run.waiting += 1;
+      // Never held for approval (ADR 2152), so an answer without an outcome is not a wait.
+      await fail("not_decided");
     }
   }
   return run;

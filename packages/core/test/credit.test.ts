@@ -119,7 +119,11 @@ describe("giving credit and taking it back", () => {
       h.staff(giver),
     ).catch((error) => error);
     expect(waiting).toBeInstanceOf(PendingApprovalError);
-    await invoke("approval.approve", { actionIds: [waiting.pending.actionId] }, h.staff(h.admin));
+    const actionIds = [waiting.pending.actionId];
+    expect(await refusal(run("approval.approve", { actionIds }, h.staff(giver)))).toMatchObject({
+      code: "forbidden",
+    });
+    await invoke("approval.approve", { actionIds }, h.staff(h.admin));
     expect(await h.credit(person)).toMatchObject({ balance: 9000 });
     await run("credit.give", { personId: person, amount: 1000, why: "x" }, h.staff(giver));
     expect(await h.credit(person)).toMatchObject({ balance: 10_000 });

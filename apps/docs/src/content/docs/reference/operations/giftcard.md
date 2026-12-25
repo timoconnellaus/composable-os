@@ -123,14 +123,14 @@ The gift cards people have bought, newest first: who each is for, the day it is 
 | `items[].sendOn` | string | yes |   |   |
 | `items[].sentAt` | string or null | yes |   |   |
 | `items[].state` | `"unpaid"`, `"live"`, `"void"` | yes |   |   |
-| `items[].mail` | `"none"`, `"queued"`, `"sending"`, `"sent"`, `"waiting"`, `"failed"`, `"cancelled"` | yes |   |   |
+| `items[].mail` | `"none"`, `"queued"`, `"sending"`, `"sent"`, `"failed"`, `"cancelled"` | yes |   |   |
 | `items[].useBy` | string or null | yes |   | The last day it can be used (YYYY-MM-DD) |
 | `items[].createdAt` | string | yes |   |   |
 | `nextCursor` | string or null | yes |   |   |
 
 ## giftCard.resend
 
-Send a gift card's email again, to the same address or a corrected one: a new code is made and the ones before stop working. Refused once nothing is left on the card. A person only. It goes within a minute, whatever day it was to be sent.
+Send a gift card's email again, to the same address or a corrected one: a new code is made and the ones before stop working. Refused once nothing is left on the card. A person only. It goes within a minute, whatever day it was to be sent. Another address waits in the Approvals inbox for an admin, unless an admin asks: whoever gets the email can spend the card.
 
 |  |  |
 | --- | --- |
@@ -138,7 +138,7 @@ Send a gift card's email again, to the same address or a corrected one: a new co
 | Risk | `write` |
 | Audiences | `staff` |
 | Actors | `human` |
-| Also | not offered to MCP clients (`mcp.expose: false`) |
+| Also | reviewed by a person when its own rule says so for the input (`reviewWhen`); not offered to MCP clients (`mcp.expose: false`) |
 
 ### Input
 
@@ -153,3 +153,4 @@ Send a gift card's email again, to the same address or a corrected one: a new co
 | --- | --- | --- | --- | --- |
 | `id` | string | yes |   |   |
 | `toEmail` | string | yes |   |   |
+| `newAddress` | boolean | yes |   | Whether it went to another address than before |

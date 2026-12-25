@@ -99,18 +99,17 @@ CREATE TABLE core_gift_card (
   -- The day it is sent, in the business's time zone.
   send_on date NOT NULL,
   -- Its email: `none` until paid.
-  mail text COLLATE "C" NOT NULL CHECK (mail IN ('none', 'queued', 'sending', 'sent', 'waiting', 'failed', 'cancelled')),
+  mail text COLLATE "C" NOT NULL CHECK (mail IN ('none', 'queued', 'sending', 'sent', 'failed', 'cancelled')),
   mail_key text COLLATE "C" UNIQUE,
   mail_attempts bigint NOT NULL DEFAULT 0,
   mail_next_at timestamptz,
   mail_claimed_at timestamptz,
-  mail_action_id text COLLATE "C",
   mail_error text COLLATE "C",
   sent_at timestamptz,
   created_at timestamptz NOT NULL,
   updated_at timestamptz NOT NULL
 );
-CREATE INDEX core_gift_card_mail ON core_gift_card (mail, mail_next_at) WHERE mail IN ('queued', 'sending', 'waiting');
+CREATE INDEX core_gift_card_mail ON core_gift_card (mail, mail_next_at) WHERE mail IN ('queued', 'sending');
 CREATE INDEX core_gift_card_buyer ON core_gift_card (buyer_person_id) WHERE buyer_person_id IS NOT NULL;
 
 -- The codes that open a card, as hashes: a code is made when its email is sent and is in that email
@@ -203,6 +202,32 @@ $$;
 CREATE TRIGGER core_stored_value_entry_apply AFTER INSERT ON core_stored_value_entry
   FOR EACH ROW
   EXECUTE FUNCTION core_stored_value_entry_apply();
+
+-- A gift card and a refund of it, asked for in the same moment. Both lock the card's row, so the
+-- second reads what the first left: a refund only of a whole card, a use only with no refund open.
+CREATE FUNCTION core_gift_card_whole(card text, amount bigint) RETURNS void LANGUAGE plpgsql AS $$
+BEGIN
+  PERFORM 1 FROM core_stored_value WHERE id = card FOR UPDATE;
+  IF amount IS DISTINCT FROM (SELECT s.balance FROM core_stored_value s WHERE s.id = card) THEN
+    RAISE EXCEPTION 'core_stored_value_short';
+  END IF;
+END;
+$$;
+
+CREATE FUNCTION core_gift_card_usable(card text, at timestamptz) RETURNS void LANGUAGE plpgsql AS $$
+BEGIN
+  PERFORM 1 FROM core_stored_value WHERE id = card FOR UPDATE;
+  IF EXISTS (SELECT 1 FROM core_gift_card g
+      JOIN core_order_refund r ON r.order_id = g.order_id AND r.status = 'requested'
+      JOIN core_pending_action p ON p.id = r.pending_action_id
+      JOIN core_order_payment o ON o.order_id = r.order_id AND o.payment_ref = r.payment_ref
+        AND o.outcome = 'applied'
+      WHERE g.id = card
+        AND (p.status = 'applied' OR (p.status = 'pending' AND p.expires_at > at))) THEN
+    RAISE EXCEPTION 'core_stored_value_short';
+  END IF;
+END;
+$$;
 
 -- What one member of staff has given on their own since a day, as it was read when their limit was judged: two
 -- gifts at once cannot both fit under it.
