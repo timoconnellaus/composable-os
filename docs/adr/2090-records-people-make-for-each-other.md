@@ -40,6 +40,8 @@ which posts a person reads cannot be left to a pack's tool or a screen.
 4. **The host fills what nobody may choose:** the shown name, who made what is reported, and who is
    blocked. A person blocks by naming a post, a comment or their own report. They are never given
    an id.
+   A read-only field with a default (the kind of a post, its state) is filled from the default when
+   a customer's tool makes the record. A value they send for one is still refused.
 5. **Closed until asked.** Taking part needs reads, and a scope is worked out without any. So the
    seam reads it first (`readyCircle`) and keeps it for that call. A source built without it holds
    the caller's own records only. A new way of reading that forgets to ask shows too little, never

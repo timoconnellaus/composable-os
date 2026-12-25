@@ -164,9 +164,7 @@ export function CheckItemView(props: CheckItemViewProps) {
                   <AvatarFallback>{initials(said.name)}</AvatarFallback>
                 </Avatar>
                 <div className="grid min-w-0 gap-0.5 text-sm">
-                  <span className="text-xs">
-                    {`${said.name} · ${said.when}`}
-                  </span>
+                  <span className="text-xs">{`${said.name} · ${said.when}`}</span>
                   <span className="break-words whitespace-pre-line">{said.words}</span>
                 </div>
               </li>

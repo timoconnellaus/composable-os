@@ -328,6 +328,15 @@ describe("likes and comments", () => {
     expect(await reads(kai, CLUB_LIKE, like)).toBe(false);
   });
 
+  it("fills a read-only field from its default, and takes no value for it", async () => {
+    const post = await made(tom, CLUB_POST, { words: "Marked" });
+    const like = await made(mei, CLUB_LIKE, { post });
+    const kept = await invoke("record.get", { object: CLUB_LIKE, id: like }, context(admin));
+    expect(kept.values).toMatchObject({ sort: "like" });
+    expect((await make(kai, CLUB_LIKE, { post, sort: "like" })).ok).toBe(false);
+    expect((await make(kai, CLUB_LIKE, { post, sort: null })).ok).toBe(false);
+  });
+
   it("goes when the business turns it off", async () => {
     const post = await made(tom, CLUB_POST, { words: "Quiet" });
     const comment = await made(mei, CLUB_COMMENT, { words: "Hm", post });

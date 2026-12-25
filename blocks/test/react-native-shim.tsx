@@ -82,7 +82,7 @@ function Host({ name, props }: { name: string; props: Props }) {
   const { testID, accessibilityRole, accessibilityLabel, accessibilityValue, children, onPress } =
     props;
   const onAction = props.onAccessibilityAction;
-  const valueText = props["aria-valuetext"] ?? accessibilityValue?.text;
+  const valueText = (props["aria-valuetext"] as string | undefined) ?? accessibilityValue?.text;
   if (accessibilityRole === "adjustable" && accessibilityLabel && onAction) {
     adjustables.set(accessibilityLabel, {
       value: valueText ?? "",

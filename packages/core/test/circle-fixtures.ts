@@ -139,7 +139,13 @@ export function clubObjects(id = CLUB): NonNullable<ExtensionManifest["objects"]
         label: "Like",
         plural: "Likes",
         titleField: "mark",
-        fields: { mark: text("Mark"), post: to("Post", own("post")), person: person("Person") },
+        fields: {
+          // Filled by its default when the like is made: a customer never chooses it (ADR 2090).
+          sort: { ...choices("Sort", ["like"], "like"), readOnly: true },
+          mark: text("Mark"),
+          post: to("Post", own("post")),
+          person: person("Person"),
+        },
         unique: [{ fields: ["post", "person"] }],
         customer: { field: "person", read: ["post"], write: ["post"], delete: true },
         circle: { role: "reply", to: "post", on: "replies" },

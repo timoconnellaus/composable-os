@@ -5,7 +5,7 @@
 import type { Comment, Post, Reason, Removed } from "@composable-os/pack-community/client";
 import { OFFERED_REASONS } from "@composable-os/pack-community/client";
 import { t } from "@composable-os/pack-community/messages";
-import { ChevronRight, Users } from "lucide-react-native";
+import { ChevronRight, SquarePen, Users } from "lucide-react-native";
 import type { ReactNode } from "react";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { Button } from "../native-base/button.tsx";
@@ -18,7 +18,7 @@ import { Screen } from "../native-base/screen.tsx";
 import { Sheet } from "../native-base/sheet.tsx";
 import { Text } from "../native-base/text.tsx";
 import { theme } from "../native-base/theme.ts";
-import { CommentRow, Face, PostCard } from "./post-card.tsx";
+import { CommentRow, PostCard } from "./post-card.tsx";
 
 /** What the sheet is showing: a post's comments, what to do about one of them, or why. */
 export type FeedSheet =
@@ -152,8 +152,10 @@ function SheetContent(props: FeedViewProps & { sheet: FeedSheet }) {
   if (sheet.step === "reasons") {
     return (
       <View>
-        <Text tone="muted">{t("community.app.reportLine")}</Text>
-        {said}
+        <View style={styles.reasonLine}>
+          <Text tone="muted">{t("community.app.reportLine")}</Text>
+          {said}
+        </View>
         {OFFERED_REASONS.map((reason) => (
           <Option
             key={reason.value}
@@ -230,7 +232,7 @@ export function FeedView(props: FeedViewProps) {
             </Pressable>
           </View>
           {chips.length > 1 ? (
-            <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipRow}>
               <View style={styles.chips} accessibilityRole="tablist">
                 {chips.map(({ key, label }) => (
                   <Pressable
@@ -254,7 +256,7 @@ export function FeedView(props: FeedViewProps) {
           {notice ? <NoticeCard title={notice.title} line={notice.line} /> : null}
           {props.onShare ? (
             <Pressable accessibilityRole="button" onPress={props.onShare} style={styles.share}>
-              <Face name={t("community.app.you")} />
+              <Icon icon={SquarePen} />
               <Text tone="muted" size="body">
                 {t("community.app.share")}
               </Text>
@@ -351,6 +353,8 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
+  // As tall as its chips: a horizontal scroller takes the free height of a short feed.
+  chipRow: { flexGrow: 0 },
   chips: { flexDirection: "row", gap: theme.space.sm },
   chip: {
     minHeight: theme.target,
@@ -388,5 +392,6 @@ const styles = StyleSheet.create({
     borderTopColor: theme.color.border,
   },
   optionWords: { flex: 1, minWidth: 0, gap: 2, paddingVertical: theme.space.sm },
+  reasonLine: { gap: theme.space.sm, paddingBottom: theme.space.md },
   comments: { gap: theme.space.md },
 });
