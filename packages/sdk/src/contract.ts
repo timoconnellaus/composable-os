@@ -331,6 +331,21 @@ export type FieldSpec =
        * product (a review comment's screenshot), never about a client.
        */
       agentReads?: "testEnvironment";
+      /**
+       * The field holds a member's file (stage 150, ADR 2100): the id (`mfl_…`) of a picture (JPEG,
+       * PNG, WebP or HEIC, at most 15 MB) sent to `POST /api/v1/photos` by a customer or by staff.
+       * `shared`: whoever may read the record at that moment is shown it, until someone in it asks
+       * for it to be taken down. `private`: a picture or a PDF, for the person whose record it is
+       * (and their parent or guardian) and staff who hold `readers`; every opening is recorded, and
+       * it is never shared. A customer may write the field (`customer.write`) and must read it. No
+       * AI ever reads the file, and it has no public address.
+       */
+      members?: "shared" | "private";
+      /**
+       * A private file only, and then required: one of this extension's `restricted` permissions.
+       * Staff who may read the record but do not hold it are not shown the file.
+       */
+      readers?: string;
     })
   | (Omit<FieldBase, "required"> & {
       type: "formula";

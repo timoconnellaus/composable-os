@@ -3295,6 +3295,25 @@ through the seam; erase and the reconciler's drops delete the files. `file.read`
 (`assistant`, `mcp`) a picture of a field declaring `agentReads`, on a test environment only,
 audited (Feedback's comment picture, `cos review show`).
 
+**Members' photos** ([ADR 2100](adr/2100-members-files-are-their-own-store.md),
+[2101](adr/2101-a-members-picture-is-made-again-from-its-pixels.md),
+[2102](adr/2102-a-signed-address-is-one-persons.md); `packages/core/src/photos/`,
+`packages/core/src/operations/photo.ts`, `packages/core/src/http/photos.ts`; stage 150). What a
+member adds from their own app: `core_member_file` (migration 2300), objects in the same bucket under
+`photos/`. `POST /api/v1/photos?use=&person=` asks `photo.checkUpload`, reads the body and hands it to
+`photo.upload`, which has the picture made again from its pixels (`packages/pictures`: ImageMagick as
+WebAssembly in a worker thread of the web process, `setPictureMaker`) into two JPEGs; a PDF is kept as
+sent, for a private file only. The file waits a day for a field of type `file` that declares
+`members`, and is attached in the record's own batch (`attachMemberFile`). Who may be shown one is one
+function, `mayOpen` (`photos/store.ts`), asked by `photo.open`, which signs addresses for five minutes
+(`photos/links.ts`, a key derived from the client's staff auth secret), and again by `photo.serve` on
+every request of `GET /api/v1/photos/<id>`, which also needs the same account's session. Daily and
+personal limits and the storage cap are guard rows in the upload's batch. `photo.takeDown` hides a
+shared one at once and notifies `photos:check`. The daily maintenance deletes what nothing took and
+what is on a record a day in the Trash; erase, merge and the reconciler's drops reach the table, and a
+trigger queues both stored keys. No operation is on MCP, a pack role's or on the client-app binding.
+`packages/client/src/photos.ts` sends and shows them, and `blocks/native-photos` draws them.
+
 **Locations** ([ADR 0910](adr/0910-locations-a-base-record-inside-the-one-organisation.md),
 `packages/core/src/fields/location.ts`, `packages/core/src/operations/location.ts`; stage 64). A
 base record, `location` (`core_location`, migration 1390): a place the one organisation works from,

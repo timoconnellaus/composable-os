@@ -2691,6 +2691,49 @@ export interface CoreMediaCaptionTable {
   created_by: ColumnType<string | null, string | null | undefined, string | null>;
 }
 
+export interface CoreMemberFileTable {
+  id: string;
+  use: "shared" | "private" | "profile";
+  person_id: ColumnType<string | null, string | null | undefined, string | null>;
+  customer_id: ColumnType<string | null, string | null | undefined, string | null>;
+  user_id: ColumnType<string | null, string | null | undefined, string | null>;
+  type: "image/jpeg" | "application/pdf";
+  key: string;
+  bytes: number;
+  width: ColumnType<number | null, number | null | undefined, number | null>;
+  height: ColumnType<number | null, number | null | undefined, number | null>;
+  small_key: ColumnType<string | null, string | null | undefined, string | null>;
+  small_bytes: Generated<number>;
+  object_type: ColumnType<string | null, string | null | undefined, string | null>;
+  record_id: ColumnType<string | null, string | null | undefined, string | null>;
+  field: ColumnType<string | null, string | null | undefined, string | null>;
+  attached_at: ColumnType<Instant | null, Instant | Date | null | undefined, Instant | Date | null>;
+  hidden_at: ColumnType<Instant | null, Instant | Date | null | undefined, Instant | Date | null>;
+  asked_at: ColumnType<Instant | null, Instant | Date | null | undefined, Instant | Date | null>;
+  asked_by: ColumnType<string | null, string | null | undefined, string | null>;
+  reviewed_at: ColumnType<Instant | null, Instant | Date | null | undefined, Instant | Date | null>;
+  created_at: ColumnType<Instant, Instant | Date, Instant | Date>;
+}
+
+export interface CoreMemberFileDayTable {
+  customer_id: string;
+  day: string;
+  files: number;
+}
+
+export interface CoreMemberFileGuardTable {
+  rule: string;
+  ok: boolean;
+}
+
+export interface CoreMemberFileTurnTable {
+  account: string;
+  day: string;
+  tries: number;
+  tried_at: string;
+  making_at: ColumnType<string | null, string | null | undefined, string | null>;
+}
+
 export interface CoreMemoryTable {
   id: string;
   user_id: ColumnType<string | null, string | null | undefined, string | null>;
@@ -5480,6 +5523,10 @@ export interface PostgresCoreDatabase {
   core_record_acceptance: CoreRecordAcceptanceTable;
   core_record_copy: CoreRecordCopyTable;
   core_note_share_seen: CoreNoteShareSeenTable;
+  core_member_file: CoreMemberFileTable;
+  core_member_file_day: CoreMemberFileDayTable;
+  core_member_file_guard: CoreMemberFileGuardTable;
+  core_member_file_turn: CoreMemberFileTurnTable;
   core_record_file: CoreRecordFileTable;
   core_record_file_guard: CoreRecordFileGuardTable;
   core_record_handover: CoreRecordHandoverTable;

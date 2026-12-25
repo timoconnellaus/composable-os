@@ -25,3 +25,7 @@ export const UserRound = (_: IconProps) => createElement("rn-icon", { "data-icon
 export const Image = (_: IconProps) => createElement("rn-icon", { "data-icon": "image" });
 export const Bookmark = (_: IconProps) => createElement("rn-icon", { "data-icon": "bookmark" });
 export const Zap = (_: IconProps) => createElement("rn-icon", { "data-icon": "zap" });
+export const Download = (_: IconProps) => createElement("rn-icon", { "data-icon": "download" });
+export const FileText = (_: IconProps) => createElement("rn-icon", { "data-icon": "file-text" });
+export const ImageOff = (_: IconProps) => createElement("rn-icon", { "data-icon": "image-off" });
+export const User = (_: IconProps) => createElement("rn-icon", { "data-icon": "user" });

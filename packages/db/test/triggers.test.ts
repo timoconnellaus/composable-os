@@ -44,12 +44,16 @@ const REPLACED: Record<string, string> = {
  * birth or the signing age moves the agreements revision, and nobody agrees for an adult. Migration
  * 2350 (stage 155): credit and gift cards, whose balance only their ledger moves. Migration 2330
  * (stage 153): how many records one person may hold.
+ * Migration 2300 (stage 150): a member's file, whose limits, keys and place are held.
  */
 const ADDED = {
   functions: [
     "core_agreement_rev_birth_date",
     "core_agreement_rev_signing_age",
     "core_limit_guard_check",
+    "core_member_file_ad",
+    "core_member_file_fixed",
+    "core_member_file_guard_check",
     "core_stock_level_guard",
     "core_stock_level_move",
     "core_stored_value_balance",
@@ -69,6 +73,9 @@ const ADDED = {
     "core_limit_in_row",
     "core_limit_in_week",
     "core_limit_overlap",
+    "core_member_file_day_full",
+    "core_member_file_fixed",
+    "core_member_file_person_full",
     "core_stock_level_derived",
     "core_stock_place_short",
     "core_stored_value_fixed",
@@ -259,6 +266,46 @@ describe("the write guards", () => {
         VALUES ('fil_t2', 'user_t', 'files/fil_t2', 'a.jpg', 'image/jpeg', 3, repeat('a', 64), now(),
           'x.shot', 'r3', 'picture')`),
     ).rejects.toThrow(/core_record_file_owner/);
+  });
+
+  it("a member's file keeps what it is, and both its sizes go with it (migration 2300)", async () => {
+    await run("INSERT INTO core_member_file_guard (rule, ok) VALUES ('cap', true)");
+    for (const [rule, code] of [
+      ["cap", "core_file_cap"],
+      ["day", "core_member_file_day_full"],
+      ["person", "core_member_file_person_full"],
+      ["attach", "core_file_changed"],
+      ["waiting", "core_file_staged_full"],
+    ] as const) {
+      await raises(code, `INSERT INTO core_member_file_guard (rule, ok) VALUES ('${rule}', false)`);
+    }
+    const insert = (id: string, values: string) =>
+      `INSERT INTO core_member_file (id, use, person_id, customer_id, user_id, type, key, bytes,
+        width, height, small_key, created_at) VALUES ('${id}', ${values}, now())`;
+    await run(
+      insert("mfl_t1", "'shared', 'per_1', 'cus_1', NULL, 'image/jpeg', 'm/1', 3, 1, 1, 'm/1s'"),
+      "UPDATE core_member_file SET object_type = 'x.post', record_id = 'r1', field = 'photo', attached_at = now() WHERE id = 'mfl_t1'",
+      "UPDATE core_member_file SET object_type = 'x.note', hidden_at = now() WHERE id = 'mfl_t1'",
+    );
+    for (const change of ["use = 'private'", "record_id = 'r2'", "key = 'm/2'"]) {
+      await raises(
+        "core_member_file_fixed",
+        `UPDATE core_member_file SET ${change} WHERE id = 'mfl_t1'`,
+      );
+    }
+    // A shared PDF, a private file of nobody's, a file two accounts sent.
+    for (const [values, check] of [
+      ["'shared', 'per_1', 'cus_1', NULL, 'application/pdf', 'm/3', 3, NULL, NULL, NULL", "sizes"],
+      ["'private', NULL, NULL, 'usr_1', 'application/pdf', 'm/3', 3, NULL, NULL, NULL", "person"],
+      ["'shared', 'per_1', 'cus_1', 'usr_1', 'image/jpeg', 'm/3', 3, 1, 1, 'm/3s'", "sender"],
+    ] as const) {
+      await expect(run(insert("mfl_t3", values))).rejects.toThrow(`core_member_file_${check}`);
+    }
+    await run("DELETE FROM core_member_file WHERE id = 'mfl_t1'");
+    const queued = await rows<{ key: string }>(
+      "SELECT key FROM core_blob_deletion WHERE key LIKE 'm/%' ORDER BY key",
+    );
+    expect(queued.map((row) => row.key)).toEqual(["m/1", "m/1s"]);
   });
 
   it("core_recurrence_guard compares an occurrence's version and a series' sum", async () => {

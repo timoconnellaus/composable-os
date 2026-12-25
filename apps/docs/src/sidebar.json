@@ -998,6 +998,30 @@
         ]
       },
       {
+        "label": "Members' photos",
+        "collapsed": true,
+        "items": [
+          {
+            "slug": "capabilities/photos"
+          },
+          {
+            "slug": "capabilities/photos/operations"
+          },
+          {
+            "slug": "capabilities/photos/permissions"
+          },
+          {
+            "slug": "capabilities/photos/behaviours"
+          },
+          {
+            "slug": "capabilities/photos/screens"
+          },
+          {
+            "slug": "capabilities/photos/decisions"
+          }
+        ]
+      },
+      {
         "label": "Screen versions",
         "collapsed": true,
         "items": [
@@ -1327,6 +1351,9 @@
           },
           {
             "slug": "reference/operations/personcode"
+          },
+          {
+            "slug": "reference/operations/photo"
           },
           {
             "slug": "reference/operations/places"

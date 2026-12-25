@@ -32,6 +32,7 @@ import { clearPublishedTextWrite, publishedTextWrites } from "../content/publish
 import { getObject } from "../fields/index.ts";
 import type { HandlerContext } from "../operation.ts";
 import { changeOrder } from "../orders/orders.ts";
+import { eraseMemberFiles } from "../photos/store.ts";
 import { queueEraseCredit } from "../stored-value/people.ts";
 import { numberHashesOf } from "../texts/history.ts";
 import { chunk, jsonList } from "./common.ts";
@@ -473,8 +474,11 @@ export async function queueEraseExtensions(ctx: HandlerContext, s: StoreSubject)
     if (object) withFiles.set(object, [...(withFiles.get(object) ?? []), key.slice(at + 1)]);
   }
   for (const [object, ids] of withFiles) {
-    for (const part of chunk(ids)) ctx.write(deleteFilesOfRecords(ctx.db, object, part));
+    for (const part of chunk(ids)) ctx.write(...deleteFilesOfRecords(ctx.db, object, part));
   }
+
+  // What a member added themselves (ADR 2100): their pictures and private files, whatever holds them.
+  if (s.object === "person") eraseMemberFiles(ctx, s.recordIds);
 
   // Parties (ADR 1141): the subject's own, those on the records deleted above, and notes naming them.
   rows += await queueEraseParties(ctx, s, deleted);

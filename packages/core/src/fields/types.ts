@@ -108,6 +108,9 @@ export interface ExtensionFieldOptions {
    * client read its file's bytes on a test environment only (`file.read`).
    */
   agentReads?: "testEnvironment";
+  /** A file field holding a member's file (stage 150, ADR 2100), and who opens a private one. */
+  members?: "shared" | "private";
+  readers?: string;
   /** A `record` format: the objects its id may be of (ADR 0023, amended 2026-11-30). */
   refersTo?: readonly string[];
   /** A `region` or `postcode` format: the country field it is of (ADR 0023, amended 2026-12-01). */

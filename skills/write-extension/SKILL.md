@@ -707,6 +707,14 @@ extension declares it; it never implements it. Each behaviour the platform has i
   Publishing, scheduling (`record.schedulePublish`) and unpublishing are a person's; your code and
   the assistant write the working copy, and a call of theirs to publish waits for a person's
   approval whatever the policy (ADR 0480). See Content: `packs/content/index.ts`.
+- **A photo or file on a record** is a field of type **`file`**. As it is, staff add one and whoever
+  may read the record sees it (ADR 0834). With `members: "shared"` a customer adds a photo from
+  their own app and every customer who may read the field sees it. With `members: "private"` it is
+  a photo or a PDF for the staff: name in `readers` one of your `restricted` permissions, and only
+  the person, their guardian and the staff who hold it may open it (stage 150, ADR 2100). List the
+  field in `customer.read` and `customer.write`, never in `public.read`. Its value is the id the
+  app got when it sent the file, written by the person who sent it: your code never sees the bytes.
+  In a test, `host.upload({ by: "customer", members: "shared" })` makes one.
 - **What every staff account reads, and confirms** (stage 38, ADRs 0701, 0702 and 0706; a staff
   procedure): `publishable.staffRead: true` opens the current published version (the content and
   the slug, never the working copy) to every staff account, pack roles included, through

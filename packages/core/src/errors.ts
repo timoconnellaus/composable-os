@@ -820,6 +820,28 @@ const REFUSALS: Refusal[] = [
         { rule: "file_changed" },
       ),
   },
+  // A member's daily pictures and their storage (migration 2300, ADR 2100), held at commit.
+  {
+    rules: ["core_member_file_day_full"],
+    refuse: () =>
+      new ValidationError("You've added 30 photos today. You can add more tomorrow.", {
+        rule: "member_file",
+        reason: "day_full",
+      }),
+  },
+  {
+    rules: ["core_member_file_person_full"],
+    refuse: () =>
+      new ValidationError("Your photos are using all their space. Delete some to add more.", {
+        rule: "member_file",
+        reason: "person_full",
+      }),
+  },
+  {
+    rules: ["core_member_file_fixed"],
+    refuse: () =>
+      new ConflictError("A file stays with the record it was added to", { rule: "file_fixed" }),
+  },
   {
     rules: ["core_record_file_fixed"],
     refuse: () =>

@@ -198,6 +198,15 @@ describe("default closed (criterion 1)", () => {
       "order.view",
       // Stage 144 (ADR 2041): which plans and classes fit the caller, or a live dependant.
       "person.agesFit",
+      // Stage 150 (ADR 2100): a member's own photos and private files, and those they may see.
+      "photo.checkUpload",
+      "photo.delete",
+      "photo.open",
+      "photo.profile.get",
+      "photo.profile.remove",
+      "photo.serve",
+      "photo.takeDown",
+      "photo.upload",
       // Stage 35 step 6 (ADR 0736): the quote's customer accepts or declines it by its link.
       "quote.accept",
       "quote.decline",
@@ -690,6 +699,15 @@ describe("the closed handler context (ADR 0413)", () => {
       "order.view",
       // Stage 144 (ADR 2041): which plans and classes fit the caller, or a live dependant.
       "person.agesFit",
+      // Stage 150 (ADR 2100): members' files are core tables; each is judged by the record it is on, through the seam.
+      "photo.checkUpload",
+      "photo.delete",
+      "photo.open",
+      "photo.profile.get",
+      "photo.profile.remove",
+      "photo.serve",
+      "photo.takeDown",
+      "photo.upload",
       // Stage 43 step 3 (ADR 0581): a practitioner's own account row, read by the principal's id.
       "practitioner.me",
       // Stage 35 step 6 (ADR 0736): the quote read by its token's hash, its acceptance and deposit

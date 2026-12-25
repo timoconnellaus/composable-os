@@ -326,6 +326,7 @@ export * from "./operations/notification.ts";
 export * from "./operations/notification-delivery.ts";
 export * from "./operations/organisation.ts";
 export * from "./operations/person.ts";
+export * from "./operations/photo.ts";
 export type { MyPlaces } from "./operations/places.ts";
 export * from "./operations/plan.ts";
 export * from "./operations/policy.ts";
@@ -391,6 +392,19 @@ export {
 } from "./people-codes/identify.ts";
 export { type PersonCodeKeys, personCodeKeys } from "./people-codes/keys.ts";
 export { sendPersonStopMail } from "./person-stops/mail.ts";
+export { PHOTO_LINK_TTL_MS, PHOTOS_ROUTE, type PhotoLinks, photoLinks } from "./photos/links.ts";
+export {
+  type MadePicture,
+  type PictureAnswer,
+  type PictureMaker,
+  setPictureMaker,
+} from "./photos/maker.ts";
+export {
+  MEMBER_FILES_MAX_BYTES,
+  MEMBER_FILES_PER_DAY,
+  MEMBER_PICTURE_TRIES_PER_DAY,
+  purgeMemberFiles,
+} from "./photos/store.ts";
 export {
   type AnyInvocationContext,
   type BatchOutcome,

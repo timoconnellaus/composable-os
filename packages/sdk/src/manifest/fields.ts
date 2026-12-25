@@ -76,6 +76,10 @@ export const fieldManifestSchema = z.object({
   restricted: z.string().max(80).optional(),
   // A file field (ADR 0834, amended 2026-12-16): an agent may read its bytes on a test environment.
   agentReads: z.literal("testEnvironment").optional(),
+  // A file field a member's own file goes in (stage 150, ADR 2100), and who among the staff opens a
+  // private one.
+  members: z.enum(["shared", "private"]).optional(),
+  readers: z.string().max(80).optional(),
   to: z.string().max(80).optional(),
   many: z.boolean().optional(),
   expression: z.string().max(2000).optional(),

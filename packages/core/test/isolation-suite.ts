@@ -40,6 +40,7 @@ import {
   fixtureRegistry,
   GRADE,
   giveOrders,
+  givePhotos,
   HOLDING,
   ITEM,
   installShop,
@@ -131,6 +132,9 @@ export function isolationSuite(how: string, call: CallFn): void {
     // Stage 25, criterion 10: real orders and their lines, for both customers.
     await giveOrders(admin, a);
     await giveOrders(admin, b);
+    // Stage 150 (ADR 2100): each one's private file and profile picture.
+    await givePhotos(a);
+    await givePhotos(b);
   }, 60_000);
 
   /** Every object a caller might name: the ones that declare a customer, and ones that must not exist for them. */
@@ -226,7 +230,13 @@ export function isolationSuite(how: string, call: CallFn): void {
         "%",
       ];
     }
-    if (name === "ids") return [theirs, [GUESS, ...theirs]];
+    if (name === "ids") {
+      const files = b.records.memberFile ?? [];
+      return [theirs, [GUESS, ...theirs], files, ["mfl_guessed", ...files]];
+    }
+    // Whose profile picture is asked for, or sent for (ADR 2102): B's, and B's child's.
+    if (name === "person") return [b.principal.personId, ...b.dependants, GUESS_PERSON];
+    if (name === "people") return [[b.principal.personId], b.dependants, [GUESS_PERSON]];
     if (name === "filter") {
       return [
         ...fields.flatMap((field) => [
@@ -349,7 +359,11 @@ export function isolationSuite(how: string, call: CallFn): void {
     const swaps: [string, string][] = [
       ...Object.values(b.records)
         .flat()
-        .map((id, i): [string, string] => [id, `${GUESS.slice(0, -1)}${i}`]),
+        // A member's file is named by its own kind of id: a guess is one too.
+        .map((id, i): [string, string] => [
+          id,
+          `${(id.startsWith("mfl_") ? GUESS.replace("rec_", "mfl_") : GUESS).slice(0, -1)}${i}`,
+        ]),
       [b.principal.personId, GUESS_PERSON],
       // B's children are People that do not exist for A (ADR 0540).
       ...b.dependants.map((id, i): [string, string] => [id, `${GUESS_PERSON.slice(0, -2)}D${i}`]),
@@ -373,7 +387,7 @@ export function isolationSuite(how: string, call: CallFn): void {
    * of B's is caught by `leaks`, with every other value of B's rows.
    */
   function shape(outcome: Outcome): string {
-    return JSON.stringify(outcome).replace(/\b(rec|per|cus|ord|orl)_[A-Za-z0-9]+/g, "<id>");
+    return JSON.stringify(outcome).replace(/\b(rec|per|cus|ord|orl|mfl)_[A-Za-z0-9]+/g, "<id>");
   }
 
   /** B's secrets that appear in `text` and were not sent by the caller. */

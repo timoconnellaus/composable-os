@@ -304,6 +304,14 @@ export const MODULE_STATE = {
   ],
   "packages/core/src/operations/screens.ts#unreadable": ["independent", LOG],
   "packages/core/src/orders/moves.ts#movingNow": ["client", PER_CALL],
+  "packages/core/src/photos/links.ts#keys": [
+    "client",
+    "keyed by the client's staff auth secret the photo address key is derived from",
+  ],
+  "packages/core/src/photos/maker.ts#maker": [
+    "independent",
+    "the process's one picture thread, given at start: it holds nothing of a client's between pictures",
+  ],
   "packages/core/src/person-stops/may.ts#computed": ["independent", CODE],
   "packages/core/src/public-limits.ts#loggedAt": ["independent", LOG],
   "packages/core/src/rate-limit.ts#warned": ["independent", LOG],

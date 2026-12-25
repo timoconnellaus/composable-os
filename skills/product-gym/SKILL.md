@@ -378,6 +378,11 @@ panel and a member's list of what follows the next session are not built. The co
 hold the Clients screen's permission; a coach keeps "My clients". The site still says the online
 set-up screen is not built.
 
+Members' photos (stage 150) have no screen in the gym's app yet: the host, the client entry and the
+phone parts (`blocks/native-photos`) are built, and the posts, chats and letters that use them are
+the other pieces of the gym app plan. Children's accounts may not share photos until an admin turns
+it on, and a lawyer looks first: leave it off, and keep its warning wherever the switch is shown.
+
 ## Where things live
 
 - `products/gym/product.ts`: packs, menu, glossary (its words), `words` for what a pack names neutrally, theme.

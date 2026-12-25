@@ -1581,6 +1581,9 @@ function registryField(field: FieldState, object: string): FieldDefinition {
     ...(def.numbered ? { numbered: true } : {}),
     // A file field an agent may read on a test environment (ADR 0834, amended 2026-12-16).
     ...(field.type === "file" && def.agentReads ? { agentReads: def.agentReads } : {}),
+    // One that holds a member's file, and who among the staff opens it (ADR 2100).
+    ...(field.type === "file" && def.members ? { members: def.members } : {}),
+    ...(field.type === "file" && def.readers ? { readers: def.readers } : {}),
     ...(field.type === "formula"
       ? { expression: def.expression ?? "", resultType: def.resultType ?? "text" }
       : {}),
