@@ -53,6 +53,17 @@ beforeAll(async () => {
   await installShop();
   member = await createCustomer(admin, "Phones");
   other = await createCustomer(admin, "Other");
+  const now = new Date().toISOString();
+  for (const { principal } of [member, other]) {
+    await rawSql.run(
+      "INSERT INTO core_customer (id, person_id, email, email_verified, created_at, updated_at) VALUES (?, ?, ?, TRUE, ?, ?) ON CONFLICT DO NOTHING",
+      principal.customerId,
+      principal.personId,
+      `${principal.customerId.toLowerCase()}@members.test`,
+      now,
+      now,
+    );
+  }
 }, 60_000);
 
 describe("me.phone.register and me.phone.remove", () => {
@@ -116,7 +127,7 @@ describe("me.phone.register and me.phone.remove", () => {
     const kept = token();
     const mine = await session(member.principal);
     await call(member, "me.phone.register", { platform: "ios", token: kept }, mine);
-    const rows = await rawSql.all("SELECT * FROM core_audit_log WHERE operation LIKE 'me.phone.%'");
+    const rows = await rawSql.all("SELECT * FROM core_audit WHERE operation LIKE 'me.phone.%'");
     expect(rows.length).toBeGreaterThan(0);
     expect(JSON.stringify(rows)).not.toContain(kept);
     await expect(
