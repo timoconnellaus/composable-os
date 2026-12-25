@@ -98,3 +98,8 @@ The owner decided visitors see only what they can book. So:
 - Not changed: a scheduled class of a staff-only class type is still on the public timetable
   under its own title, with no stream, and booking it answers "This class is booked by the gym.
   Ask at the desk." Hiding those classes is the owner's to decide.
+
+## Note (2026-12-25, stage 168, ADR 2280): a class type at a location
+
+A class type is the whole business's. Its booking rules, ages and drop-in price may differ at a
+location, and each class and weekly class is at one.

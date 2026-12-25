@@ -193,3 +193,9 @@ Where this ADR says D1, read the client's Postgres schema, which the host reache
 Hyperdrive; the decision stands. Writes of one client still run one at a time: every write batch
 takes the client's advisory lock first, at `READ COMMITTED` (stage 67, "Writes, guards and the
 lock").
+
+## Note (2026-12-25, stage 168, ADR 2281): a condition on where it works
+
+A condition may be `worksAt: true`: the spender's field is a location, and the holder's own
+`worksAt` says whether it works there (every location, its Person's home, or chosen ones). It is
+asked where `in`, `atLeast` and `below` are, and refuses with `not_at_location`.

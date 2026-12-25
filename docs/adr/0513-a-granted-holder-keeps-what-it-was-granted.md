@@ -81,3 +81,9 @@ following their subscriptions and keep giving.
   here, and staff learn of it from the provider. Recorded for the dispute work.
 - The core fixture's and the pack's pass void moves are the host's only (the pack's, and
   `voidPass`'s). A holder's own staff-made state moves (an allowance test's pause) are unchanged.
+
+## Note (2026-12-25, stage 168, ADR 2281): where it works
+
+A membership and a pass keep where they work as they keep the rest. One thing changes it after: the
+answer the business gives for each plan when it opens a location (ADR 2284). A home-only plan follows
+its Person's home, which is what they were sold.

@@ -46,3 +46,8 @@ each of these splits one thing over several records: its classes, its members an
   never left with half its prices.
 - Migration 2310 is marked breaking. It only adds, but a release from before it reads a price paid
   every 2 weeks as paid every week, so a rollback must not cross it.
+
+## Note (2026-12-25, stage 168, ADR 2283): a price at a location
+
+A price's amount may differ at a location. What a member pays is the amount at their home location
+when they join, and it moves with their home as the business chose, by the same move decision 5 uses.

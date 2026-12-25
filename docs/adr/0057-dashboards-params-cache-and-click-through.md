@@ -72,3 +72,8 @@ Today's: `:today_from`, `:today_to` (the business's local day, ADR 0871) and `:n
 
 There are no D1 read replicas or `sqlite_master` to consider: the validator's names come from
 Postgres's catalogue, and dashboard SQL is Postgres's (each pack's `dashboards.ts`).
+
+## Note (2026-12-25, stage 168, ADR 2285): a location filter
+
+A dashboard may have a filter of kind `location`: one location or all of them, bound as text or
+null. An id that is not a location is not found, so it never reads as all of them.

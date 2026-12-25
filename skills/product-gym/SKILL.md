@@ -212,6 +212,14 @@ timetable's closure, so each shows in the other. The member app's Account opens 
 (`memberTabs({ hours: createOpeningHoursHooks(react, api) })`), and a website reads
 `openingHours.now` without signing in. The demo gym is open 24 hours, staffed twice a weekday.
 
+**More than one location** (stage 168, ADRs 2280 to 2286) is Settings → Locations: "+ Location" copies
+another one's rooms, week and rules, then asks which plans work there. What differs is under each
+setting ("+ Different at a location"), never a second settings page. A plan or a pass says where it
+works: every location, the member's home one, or chosen ones; a price may differ by location. In the
+member app Book names the location and lets them pick another, each has a page, and Account has "Your
+location". A gym with one location sees none of it, and no new screen may show the word there: use
+`IfMoreThanOne` in the app and `LocationPick` or `DifferentAt` for staff.
+
 ## Theme
 
 The members' app is light or dark as the gym picks, in Settings, General: "The member app is [dark]"

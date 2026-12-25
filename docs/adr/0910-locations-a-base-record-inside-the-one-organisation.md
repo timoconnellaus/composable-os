@@ -63,3 +63,10 @@ see). Every write is audited as a change of `location`.
 Each location now has opening hours, staffed hours and special days, in tables of their own keyed
 by the location (`core_location_hours`, `core_special_day`). `location.update` does not change them;
 `openingHours.*` does.
+
+## Note (2026-12-25, stage 168, ADR 2280 to 2286): more than one location
+
+A location now has a phone, a map link, a photo, how to get there and what it has. A Person has a
+home location kept by the host (`core_person_location`). Opening a location can copy another one's
+set-up and answers which plans work there (ADR 2284). What differs at a location is a value of its
+own (ADR 2280), so the location's `dropInPrice` is not read by a price.
