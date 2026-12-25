@@ -192,3 +192,8 @@ Where this ADR says D1, read the client's Postgres schema, which the host reache
 Hyperdrive; the decision stands. D1's own limits no longer bind; the bounds set from them stay in
 the code as they are. Costs once measured on D1 are held as statements and round trips
 (`meterDatabase()`); D1's rows-read counts are gone.
+
+## Amended 2026-12-25: a price that is not sold (stage 152, [ADR 2122](2122-what-pays-is-told-before-booking.md))
+
+A read of an object that shows the caller a price answers the currency too, though the object is not
+sellable: a one to one's price is told and paid on the day.

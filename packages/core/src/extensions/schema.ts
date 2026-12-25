@@ -1006,6 +1006,8 @@ function allowanceDefinition(object: ObjectState): ObjectDefinition["allowance"]
     ...(sp.movedFrom ? { movedFrom: { ...sp.movedFrom } } : {}),
     paidBy: [...(sp.paidBy ?? [])],
     ...(sp.waived ? { waived: sp.waived } : {}),
+    ...(sp.units ? { units: { field: sp.units.field, from: [...sp.units.from] } } : {}),
+    ...(sp.owed ? { owed: { ...sp.owed } } : {}),
     ...(sp.released ? { released: sp.released } : {}),
   };
 }

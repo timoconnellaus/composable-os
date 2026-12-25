@@ -19,7 +19,12 @@
   },
   "appTabs": {
     "file": "tabs.members.tsx",
-    "with": ["bookings-native-calendar", "programs-native-training", "content-native-news"]
+    "with": [
+      "bookings-native-calendar",
+      "programs-native-training",
+      "content-native-news",
+      "bookings-native-one-to-ones"
+    ]
   },
   "noPurchase": true
 }

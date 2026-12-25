@@ -1911,6 +1911,7 @@ describe("blocks (criterion 10)", () => {
     expect([...wiring().matchAll(/key: "([^"]+)"/g)].map((m) => m[1])).toEqual([
       "bookings.mine",
       "bookings.bookings",
+      "bookings.oneToOnes",
       "memberships.memberships",
     ]);
     expect(wiring()).not.toContain("courses");

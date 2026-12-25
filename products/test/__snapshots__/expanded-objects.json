@@ -458,6 +458,16 @@
       ],
       "label": "New {term:staffmember}"
     },
+    "customerVia": {
+      "field": "staffMember",
+      "from": "bookings.appointment",
+      "read": [
+        "name",
+        "photo",
+        "bio",
+        "videoLink"
+      ]
+    },
     "description": "Who teaches classes. Name, photo and bio are shown on the timetable.",
     "fields": {
       "name": {
@@ -482,6 +492,11 @@
         "default": true,
         "label": "Active",
         "type": "boolean"
+      },
+      "videoLink": {
+        "description": "Where they meet someone for a one to one by video. Only the person booked sees it. Empty: the one to one's own link.",
+        "label": "Their video link",
+        "type": "url"
       }
     },
     "icon": "user-round",
@@ -1803,10 +1818,19 @@
       "field": "service",
       "from": "bookings.appointment",
       "read": [
-        "title"
+        "title",
+        "description",
+        "photo",
+        "length",
+        "price",
+        "uses",
+        "payThere",
+        "whoBooks",
+        "video",
+        "videoLink"
       ]
     },
-    "description": "A kind of one-to-one session the business offers (personal training, 60 minutes): its length, buffers, the rooms it may use and its booking rules. Who gives it is a qualification, not a list here.",
+    "description": "A kind of one-to-one session the business offers (personal training, 60 minutes): its length, buffers, the rooms it may use and its booking rules. Who gives it is a qualification, not a list here. More lengths, each with its own price, are records of their own (stage 152).",
     "fields": {
       "title": {
         "label": "Title",
@@ -1846,6 +1870,19 @@
         "label": "Price per session",
         "personApproves": true,
         "type": "currency"
+      },
+      "uses": {
+        "description": "How many sessions of a pass or membership one booking uses. Empty: one.",
+        "label": "Sessions it uses",
+        "max": 20,
+        "min": 1,
+        "personApproves": true,
+        "step": 1,
+        "type": "number"
+      },
+      "photo": {
+        "label": "Photo",
+        "type": "image"
       },
       "rooms": {
         "description": "In the order they are offered: an appointment takes the first one free. Empty: it needs no room.",
@@ -1948,9 +1985,49 @@
         "label": "Offered",
         "type": "boolean"
       },
+      "bookable": {
+        "default": "desk",
+        "description": "Whether {term:customers} book it themselves. Staff can always book it for them.",
+        "label": "Booked in the app and on the website",
+        "options": [
+          {
+            "label": "No, staff book it",
+            "value": "desk"
+          },
+          {
+            "label": "Yes",
+            "value": "online"
+          }
+        ],
+        "personApproves": true,
+        "type": "select"
+      },
+      "payThere": {
+        "default": false,
+        "description": "Someone with nothing that covers it books it and pays its price when they come. Off: only a pass or membership that covers it pays.",
+        "label": "Can be paid for at the {term:business}",
+        "personApproves": true,
+        "type": "boolean"
+      },
+      "video": {
+        "default": false,
+        "description": "It is held over a video call. The person booked is given the link.",
+        "label": "By video",
+        "type": "boolean"
+      },
+      "videoLink": {
+        "description": "Used when the {term:staffmember} has no link of their own.",
+        "label": "Video link",
+        "type": "url"
+      },
       "staffOnly": {
-        "expression": "coalesce(whoBooks, \"members_visitors\") = \"staff\"",
+        "expression": "coalesce(whoBooks, \"members_visitors\") = \"staff\" or coalesce(bookable, \"desk\") != \"online\"",
         "label": "Booked by staff only",
+        "type": "formula"
+      },
+      "owable": {
+        "expression": "coalesce(payThere, false) and coalesce(whoBooks, \"members_visitors\") = \"members_visitors\"",
+        "label": "Booked now, paid for later",
         "type": "formula"
       },
       "closed": {
@@ -1971,19 +2048,180 @@
       "key": "bookings"
     },
     "plural": "Services",
-    "signedIn": {
+    "public": {
       "read": [
-        "title"
+        "title",
+        "description",
+        "photo",
+        "length",
+        "price",
+        "uses",
+        "payThere",
+        "whoBooks",
+        "video"
       ],
-      "when": {
-        "field": "whoBooks",
-        "in": [
-          "members_visitors",
-          "members"
-        ]
-      }
+      "when": [
+        {
+          "field": "bookable",
+          "in": [
+            "online"
+          ]
+        },
+        {
+          "field": "active",
+          "is": true
+        },
+        {
+          "field": "whoBooks",
+          "in": [
+            "members_visitors",
+            "members"
+          ]
+        }
+      ]
     },
     "titleField": "title"
+  },
+  "bookings.servicelength": {
+    "customerVia": {
+      "field": "lengthOption",
+      "from": "bookings.appointment",
+      "read": [
+        "title",
+        "service",
+        "minutes",
+        "price",
+        "uses"
+      ]
+    },
+    "description": "One more length a service can be booked for, with its own price.",
+    "fields": {
+      "title": {
+        "label": "Title",
+        "type": "text"
+      },
+      "service": {
+        "label": "Service",
+        "required": true,
+        "to": "bookings.service",
+        "type": "relation"
+      },
+      "minutes": {
+        "label": "Length (minutes)",
+        "max": 480,
+        "min": 5,
+        "required": true,
+        "step": 5,
+        "type": "number"
+      },
+      "price": {
+        "description": "What one session of this length costs when paid for on its own. Empty: not sold on its own.",
+        "label": "Price per session",
+        "personApproves": true,
+        "type": "currency"
+      },
+      "uses": {
+        "description": "How many sessions of a pass or membership this length uses. Empty: one.",
+        "label": "Sessions it uses",
+        "max": 20,
+        "min": 1,
+        "personApproves": true,
+        "step": 1,
+        "type": "number"
+      }
+    },
+    "icon": "timer",
+    "indexes": [
+      [
+        "service",
+        "minutes"
+      ]
+    ],
+    "label": "Another length",
+    "navigation": "none",
+    "plural": "More lengths",
+    "public": {
+      "read": [
+        "title",
+        "service",
+        "minutes",
+        "price",
+        "uses"
+      ],
+      "when": {
+        "field": "bookable",
+        "in": [
+          "online"
+        ],
+        "via": "service"
+      }
+    },
+    "titleDefault": {
+      "from": [
+        "service"
+      ]
+    },
+    "titleField": "title"
+  },
+  "bookings.serviceextra": {
+    "description": "What a service costs on top of its price with one {term:staffmember}.",
+    "fields": {
+      "title": {
+        "label": "Title",
+        "type": "text"
+      },
+      "service": {
+        "label": "Service",
+        "required": true,
+        "to": "bookings.service",
+        "type": "relation"
+      },
+      "staffMember": {
+        "label": "{Term:staffmember}",
+        "required": true,
+        "to": "bookings.staffmember",
+        "type": "relation"
+      },
+      "extra": {
+        "label": "On top of the price",
+        "personApproves": true,
+        "required": true,
+        "type": "currency"
+      }
+    },
+    "icon": "circle-plus",
+    "label": "Extra for a {term:staffmember}",
+    "navigation": "none",
+    "plural": "Extras for {term:staffmembers}",
+    "public": {
+      "read": [
+        "service",
+        "staffMember",
+        "extra"
+      ],
+      "when": {
+        "field": "bookable",
+        "in": [
+          "online"
+        ],
+        "via": "service"
+      }
+    },
+    "titleDefault": {
+      "from": [
+        "staffMember",
+        "service"
+      ]
+    },
+    "titleField": "title",
+    "unique": [
+      {
+        "fields": [
+          "service",
+          "staffMember"
+        ]
+      }
+    ]
   },
   "bookings.appointment": {
     "agesOf": {
@@ -2031,9 +2269,14 @@
           "fixed": [
             "startsAt",
             "endsAt",
-            "service"
+            "service",
+            "lengthOption"
           ],
           "state": "moved"
+        },
+        "owed": {
+          "field": "owes",
+          "when": "service.owable"
         },
         "paidBy": [
           "memberships.membership",
@@ -2050,6 +2293,13 @@
         "spendIn": [
           "booked"
         ],
+        "units": {
+          "field": "uses",
+          "from": [
+            "lengthOption.uses",
+            "service.uses"
+          ]
+        },
         "waived": "paidOtherwise"
       }
     },
@@ -2128,19 +2378,43 @@
       "zone": "timezone"
     },
     "customer": {
+      "createOnly": [
+        "service",
+        "staffMember",
+        "startsAt",
+        "endsAt",
+        "holder"
+      ],
       "field": "person",
-      "guardians": {},
+      "guardians": {
+        "madeBy": "madeBy",
+        "write": true
+      },
       "read": [
         "person",
         "service",
+        "lengthOption",
         "staffMember",
         "room",
         "startsAt",
         "endsAt",
         "timezone",
-        "state"
+        "state",
+        "holder",
+        "uses",
+        "paidOtherwise",
+        "owes",
+        "amount",
+        "paidAt"
       ],
-      "write": []
+      "write": [
+        "service",
+        "staffMember",
+        "startsAt",
+        "endsAt",
+        "state",
+        "holder"
+      ]
     },
     "description": "One booked one-to-one session: a client, a {term:staffmember}, a service, a start and an end, and the room it takes.",
     "fields": {
@@ -2152,6 +2426,13 @@
         "label": "Service",
         "required": true,
         "to": "bookings.service",
+        "type": "relation"
+      },
+      "lengthOption": {
+        "description": "Which of the service's other lengths it is. Empty: the service's own.",
+        "label": "Length",
+        "readOnly": true,
+        "to": "bookings.servicelength",
         "type": "relation"
       },
       "person": {
@@ -2274,17 +2555,48 @@
         "readOnly": true,
         "type": "number"
       },
+      "uses": {
+        "description": "How many sessions of the pass or membership it uses, kept by the host when it is made.",
+        "label": "Sessions it uses",
+        "readOnly": true,
+        "type": "number"
+      },
       "paidOtherwise": {
         "description": "Paid at the desk or another way: it spends no session. Set when it is made.",
         "label": "Paid at the desk",
         "readOnly": true,
         "type": "boolean"
       },
+      "owes": {
+        "description": "Booked without a pass or membership: they pay its price at the desk.",
+        "label": "Pays when they come",
+        "readOnly": true,
+        "type": "boolean"
+      },
+      "amount": {
+        "description": "What it cost when it was booked, with any extra for the {term:staffmember}.",
+        "label": "To pay",
+        "readOnly": true,
+        "type": "currency"
+      },
+      "paidAt": {
+        "description": "When the desk took the money for it.",
+        "label": "Paid on",
+        "readOnly": true,
+        "type": "datetime"
+      },
       "bookedBy": {
         "description": "The staff account that booked it.",
         "label": "Booked by",
         "readOnly": true,
         "type": "user"
+      },
+      "madeBy": {
+        "description": "The {term:customer} who booked it, set by the host: the person themselves, or the parent or guardian who booked for them. Empty when staff booked.",
+        "label": "Booked by ({term:customer})",
+        "readOnly": true,
+        "to": "person",
+        "type": "relation"
       },
       "movedFrom": {
         "description": "The appointment this one replaced when it was moved to another time.",
@@ -2479,6 +2791,11 @@
         },
         "customer": true,
         "length": {
+          "choice": {
+            "by": "lengthOption",
+            "field": "minutes",
+            "of": "service"
+          },
           "field": "service.length"
         },
         "rooms": {
@@ -2606,8 +2923,18 @@
         {
           "bindsStaff": true,
           "by": [
-            "staff"
+            "staff",
+            "customer"
           ],
+          "customerWindow": {
+            "until": {
+              "at": "lateAnchor",
+              "minutesBefore": {
+                "field": "service.lateMinutes",
+                "setting": "appointmentLateMinutes"
+              }
+            }
+          },
           "final": true,
           "from": "booked",
           "to": "moved",
