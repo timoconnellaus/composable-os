@@ -294,7 +294,7 @@ Say you are in a shared photo you can see and want it taken down. It is hidden f
 
 ## photo.toCheck
 
-The photos someone in them asked to be taken down and nobody has checked yet, the oldest first (at most 50): which record each is on, when and by whom it was asked, whether it is hidden, and addresses to look at it by. Read-only.
+The photos someone in them asked to be taken down and nobody has checked yet, the oldest first (at most 50): which record each is on, who added it, when and by whom it was asked, whether it is hidden, and addresses to look at it by. Read-only.
 
 |  |  |
 | --- | --- |
@@ -324,6 +324,10 @@ No fields.
 | `items[].record` | string | yes |   |   |
 | `items[].askedAt` | string | yes |   |   |
 | `items[].askedBy` | string or null | yes |   | Who asked: a person (per_…) or a staff account |
+| `items[].askedByName` | string or null | yes |   | Their name; null when they are gone |
+| `items[].addedBy` | object or null | yes |   | The person who added it; null for one the business added |
+| `items[].addedBy.id` | string | yes |   |   |
+| `items[].addedBy.name` | string | yes |   |   |
 | `items[].hidden` | boolean | yes |   |   |
 
 ## photo.upload

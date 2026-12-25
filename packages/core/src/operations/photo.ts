@@ -585,8 +585,8 @@ export const photoToCheck = defineOperation({
   name: "photo.toCheck",
   description:
     "The photos someone in them asked to be taken down and nobody has checked yet, the oldest " +
-    "first (at most 50): which record each is on, when and by whom it was asked, whether it is " +
-    "hidden, and addresses to look at it by. Read-only.",
+    "first (at most 50): which record each is on, who added it, when and by whom it was asked, " +
+    "whether it is hidden, and addresses to look at it by. Read-only.",
   input: z.object({}),
   output: z.object({
     items: z.array(
@@ -595,6 +595,11 @@ export const photoToCheck = defineOperation({
         record: z.string(),
         askedAt: z.string(),
         askedBy: z.string().nullable().describe("Who asked: a person (per_…) or a staff account"),
+        askedByName: z.string().nullable().describe("Their name; null when they are gone"),
+        addedBy: z
+          .object({ id: z.string(), name: z.string() })
+          .nullable()
+          .describe("The person who added it; null for one the business added"),
         hidden: z.boolean(),
       }),
     ),
@@ -604,9 +609,16 @@ export const photoToCheck = defineOperation({
   actors: ["human"],
   mcp: { expose: false },
   async handler(_input, ctx) {
-    const { rows } = await sql<MemberFileRow & { asker: string | null }>`
-      SELECT f.*, coalesce(c.person_id, f.asked_by) AS asker FROM core_member_file f
+    const { rows } = await sql<
+      MemberFileRow & { asker: string | null; asker_name: string | null; added_name: string | null }
+    >`
+      SELECT f.*, coalesce(c.person_id, f.asked_by) AS asker,
+        coalesce(p.display_name, u.name) AS asker_name, a.display_name AS added_name
+      FROM core_member_file f
       LEFT JOIN core_customer c ON c.id = f.asked_by
+      LEFT JOIN core_person p ON p.id = c.person_id
+      LEFT JOIN core_user u ON u.id = f.asked_by
+      LEFT JOIN core_person a ON a.id = f.person_id
       WHERE f.asked_at IS NOT NULL AND (f.reviewed_at IS NULL OR f.asked_at > f.reviewed_at)
       ORDER BY f.asked_at, f.id LIMIT 50`.execute(ctx.db);
     const items = [];
@@ -619,6 +631,9 @@ export const photoToCheck = defineOperation({
         record: row.record_id as string,
         askedAt: new Date(row.asked_at as string).toISOString(),
         askedBy: row.asker,
+        askedByName: row.asker_name,
+        addedBy:
+          row.person_id && row.added_name ? { id: row.person_id, name: row.added_name } : null,
         hidden: row.hidden_at !== null,
       });
     }

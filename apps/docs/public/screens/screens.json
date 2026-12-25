@@ -152,20 +152,20 @@
   "community-check": {
     "skin": "web",
     "width": 1024,
-    "height": 408,
-    "fingerprint": "be3babc7b65acc89"
+    "height": 486,
+    "fingerprint": "3c299e55b00570e2"
   },
   "community-native-feed": {
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "1fc255a5652a30f7"
+    "fingerprint": "fc587274d6c28b09"
   },
   "community-settings": {
     "skin": "web",
     "width": 768,
-    "height": 859,
-    "fingerprint": "2d12844e7f124c4b"
+    "height": 1017,
+    "fingerprint": "189766cb9fe02c37"
   },
   "content-native-news": {
     "skin": "native",
