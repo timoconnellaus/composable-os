@@ -371,4 +371,27 @@ describe("the phone app's shell", () => {
     await press("To the van");
     expect(el.textContent).toContain("At van_1");
   });
+
+  it("a link that opened the app is followed once the person has signed in", async () => {
+    const { session } = fakeSession(false);
+    const app = (link: { tab: "day" | "stock"; at?: string } | null) => (
+      <AppShell
+        session={session}
+        onSignedOut={() => {}}
+        link={link}
+        tabs={[
+          { key: "day", label: "My day", render: () => <Text>2 visits today</Text> },
+          { key: "stock", label: "Van stock", render: ({ at }) => <Text>{`At ${at}`}</Text> },
+        ]}
+      />
+    );
+    // The phone tells the app the address a moment after it opens.
+    await draw(app(null));
+    await draw(app({ tab: "stock", at: "van_1" }));
+    await type("Email", "dale@example.com");
+    await press("Email me a code");
+    await type("The code we emailed you", "123456");
+    await press("Sign in");
+    expect(el.textContent).toContain("At van_1");
+  });
 });
