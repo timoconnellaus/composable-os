@@ -100,3 +100,7 @@ My account's one subscriptions part); a native shell gives each pack's screen `o
 Where this ADR says D1, read the client's Postgres schema, which the host reaches through
 Hyperdrive; the decision stands. D1's own limits no longer bind; the bounds set from them stay in
 the code as they are.
+
+## Amended 2026-12-25 (stage 155, [ADR 2154](2154-what-the-business-owes-in-credit.md))
+The base sections gain `credit`, listed only for a customer who has had credit (or whose child has),
+or while there are gift cards that could be added. An app built before it does not draw it.

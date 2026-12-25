@@ -16,7 +16,7 @@ Drawn with dummy data.
 | Pack | [bookings](/packs/bookings/screens/) |
 | Add it | `cos add bookings-timetable` |
 | Files | `timetable.tsx`, `timetable-view.tsx`, `my-bookings.tsx`, `my-bookings-view.tsx`, `LICENSE` |
-| Depends on | [ui-button](/reference/blocks/ui-button/), [web-agree](/reference/blocks/web-agree/), [ui-select](/reference/blocks/ui-select/), [ui-field](/reference/blocks/ui-field/), [ui-empty-state](/reference/blocks/ui-empty-state/), [ui-at-width](/reference/blocks/ui-at-width/), [ui-dialog](/reference/blocks/ui-dialog/), [ui-page-layout](/reference/blocks/ui-page-layout/), [ui-queue](/reference/blocks/ui-queue/) |
+| Depends on | [ui-button](/reference/blocks/ui-button/), [web-agree](/reference/blocks/web-agree/), [ui-select](/reference/blocks/ui-select/), [ui-field](/reference/blocks/ui-field/), [ui-empty-state](/reference/blocks/ui-empty-state/), [ui-at-width](/reference/blocks/ui-at-width/), [ui-dialog](/reference/blocks/ui-dialog/), [ui-page-layout](/reference/blocks/ui-page-layout/), [ui-queue](/reference/blocks/ui-queue/), [web-pay](/reference/blocks/web-pay/) |
 | Packages | `@composable-os/client`, `@composable-os/pack-bookings` |
 
 ## Operations it calls
@@ -32,5 +32,8 @@ Through its hooks; the host decides what each caller may do.
 - [`order.checkout`](/reference/operations/order/#ordercheckout)
 - [`me.agreements.due`](/reference/operations/me/#meagreementsdue)
 - [`me.agreements.accept`](/reference/operations/me/#meagreementsaccept)
+- [`order.toPay`](/reference/operations/order/#ordertopay)
+- [`order.applyGiftCard`](/reference/operations/order/#orderapplygiftcard)
+- [`order.removeGiftCard`](/reference/operations/order/#orderremovegiftcard)
 
 Source: [packs/bookings/blocks/bookings-timetable](https://github.com/timoconnellaus/composable-os/tree/main/packs/bookings/blocks/bookings-timetable).

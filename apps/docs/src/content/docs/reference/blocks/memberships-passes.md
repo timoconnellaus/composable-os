@@ -16,7 +16,7 @@ Drawn with dummy data.
 | Pack | [memberships](/packs/memberships/screens/) |
 | Add it | `cos add memberships-passes` |
 | Files | `passes.tsx`, `LICENSE` |
-| Depends on | [ui-button](/reference/blocks/ui-button/), [ui-card](/reference/blocks/ui-card/), [ui-input](/reference/blocks/ui-input/), [web-agree](/reference/blocks/web-agree/), [ui-hooks](/reference/blocks/ui-hooks/), [ui-field](/reference/blocks/ui-field/), [ui-empty-state](/reference/blocks/ui-empty-state/) |
+| Depends on | [ui-button](/reference/blocks/ui-button/), [ui-card](/reference/blocks/ui-card/), [ui-empty-state](/reference/blocks/ui-empty-state/), [ui-field](/reference/blocks/ui-field/), [ui-hooks](/reference/blocks/ui-hooks/), [ui-input](/reference/blocks/ui-input/), [web-agree](/reference/blocks/web-agree/), [web-pay](/reference/blocks/web-pay/) |
 | Packages | `@composable-os/client`, `@composable-os/pack-memberships` |
 
 ## Operations it calls
@@ -29,5 +29,8 @@ Through its hooks; the host decides what each caller may do.
 - [`me.agreements.due`](/reference/operations/me/#meagreementsdue)
 - [`me.agreements.accept`](/reference/operations/me/#meagreementsaccept)
 - [`agreement.guestVersions`](/reference/operations/agreement/#agreementguestversions)
+- [`order.toPay`](/reference/operations/order/#ordertopay)
+- [`order.applyGiftCard`](/reference/operations/order/#orderapplygiftcard)
+- [`order.removeGiftCard`](/reference/operations/order/#orderremovegiftcard)
 
 Source: [packs/memberships/blocks/memberships-passes](https://github.com/timoconnellaus/composable-os/tree/main/packs/memberships/blocks/memberships-passes).

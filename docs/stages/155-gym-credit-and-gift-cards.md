@@ -2,10 +2,10 @@
 
 Status: spec agreed (owner, 2026-12-25)
 
-Read first: [stage 34](34-discounts-vouchers-and-credit.md) (steps 7 and 8, decision 13), ADRs
-[0427](../adr/0427-orders-and-verified-payments.md),
-[0429](../adr/0429-the-payments-gatekeeper-and-refunds.md) and
-[0694](../adr/0694-paid-another-way.md).
+Read first: [stage 34](34-offers.md) (steps 7 and 8, decision 13), ADRs
+[0427](../adr/0427-orders-are-priced-by-the-host-and-paid-only-by-a-verified-payment.md),
+[0429](../adr/0429-payments-gatekeeper-verified-events-and-refunds.md) and
+[0694](../adr/0694-an-order-paid-another-way.md).
 
 ## Goal
 
@@ -65,10 +65,19 @@ Rewards that pay in credit (piece 49), taking credit off a plan's next payment (
 
 ## Status
 
-- **Step 1** — in progress — branch `claude/project-thread-rooh6r` — The ledger and its rules in the database
+- **Step 1** — in progress — branch `claude/project-thread-rooh6r` — The ledger and its rules in the database:
+  migration 2350, ADR 2150. It changes a rule existing rows pass (three trigger functions replaced)
+  and cannot be rolled back once credit has paid for something.
 
-- **Step 2** — in progress — branch `claude/project-thread-rooh6r` — Credit in the host
+- **Step 2** — in progress — branch `claude/project-thread-rooh6r` — Credit in the host: giving, paying,
+  refunds, reports. ADRs 2151, 2153 and 2154. `order.toPay` was added to the spec: a checkout can show
+  the total drop before anything is held.
 
-- **Step 3** — in progress — branch `claude/project-thread-rooh6r` — Gift cards in the host
+- **Step 3** — in progress — branch `claude/project-thread-rooh6r` — Gift cards in the host: ADR 2152.
 
-- **Step 4** — in progress — branch `claude/project-thread-rooh6r` — The staff and member screens
+- **Step 4** — in progress — branch `claude/project-thread-rooh6r` — The staff and member screens: Settings,
+  Orders; a person's Payments tab; the order and its refund; Credit and gift cards under Orders; the
+  guest's order page; the blocks `web-pay`, `web-account-credit`, `web-gift-card` and
+  `native-account-credit`. Left: a gift card sold at the desk by staff, a page on the host that sells
+  gift cards (a company's own site has the block), and an export of one person's credit (the host has no
+  export of one person's data to add it to).

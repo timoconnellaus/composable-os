@@ -2,7 +2,8 @@
 // is kept for an order they haven't paid yet, what runs out next, and what went in and out, newest
 // first, in plain words. A child they act for has their own (credit.mine: their own and their
 // children's, never another member's). A gift card's code is added here. Shown in My account when
-// the host lists the section (`me.portal`).
+// the host lists the section (`me.portal`). Laid out as the payments list of
+// .kim/mockups/gym/gym-credit/member.html (`?s=member`).
 import {
   accountDay,
   CREDIT_NOT_CASH_WORDS,

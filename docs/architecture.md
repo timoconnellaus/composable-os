@@ -3676,19 +3676,32 @@ line's availability as `show` allows.
 function beside `applyVerifiedPayment` that writes a payment row the host makes (provider `host`,
 id `opy_…`) and moves the order through the same settle path (paid or part paid, the move hooks:
 grants, holds, `sellable.moves`, one-per-Person uses). Every payment row has a `method`:
-`provider`, `recorded` (with `recorded_kind`, `recorded_by`, `received_on`, `reference`), and
-`voucher` / `stored_value` for later steps, which the database refuses until their ledgers exist
-(migration 0952's guard also refuses a recorded row without who received it, a reversal that does
+`provider`, `recorded` (with `recorded_kind`, `recorded_by`, `received_on`, `reference`), `stored_value` (credit or a gift card, below) and `voucher` for a later step, which the database
+refuses until its ledger exists (migration 0952's guard also refuses a recorded row without who received it, a reversal that does
 not undo exactly one recorded payment, and any edit of a host row). Today one operation calls it:
 `order.recordPayment` (the restricted core permission `orders:payments`, human only), any amount up
 to what is owed, on the Person's timeline, admins told over `recordedPaymentNotice`.
 `order.reversePayment` undoes one entered in error with a second, negative row and moves a paid
 order back to `part_paid` (what it granted stays). A drop-in (`sellable.moves`) is paid in full or
 not at all, and its payment is reversed only once its booking is cancelled. Refunds go back the way the money came:
-`order.refund` sends only the provider's payments; a recorded one is paid back by a person and
+`order.refund` sends the provider's payments and puts credit's part back in the host; a recorded one is paid back by a person and
 recorded with `order.recordRefund` (`orders:refund`, human only, nothing sent). `rec_order_payment`
 and `rec_order_refund` report payments and refunds by method. Stage 35's invoices and the till's cash call the same function from
 their own operations.
+
+**Credit and gift cards** (stage 155, ADRs [2150](adr/2150-credit-is-a-ledger-that-only-grows.md)
+to [2154](adr/2154-what-the-business-owes-in-credit.md), `packages/core/src/stored-value/`,
+migration 2350). One ledger that only grows (`core_stored_value_entry`) behind one balance for each
+person and currency and one for each gift card; triggers keep the balance and refuse it below zero.
+`order.checkout` holds the buyer's credit (`stored-value/pay.ts`) and opens the page for the rest;
+the paid order spends it, a closed one gives it back, and an order it covers is paid with no page.
+`order.toPay` says what a checkout would charge, and the `web-pay` block shows it at every checkout.
+Not for a plan, an invoice or a gift card. Staff: `credit.get`, `credit.give` (over the limit in 30
+days it waits for an admin), `credit.takeBack`, `order.useCredit`, `order.refundAsCredit`,
+`credit.report`. The member: `credit.mine`, `giftCard.add`. Gift cards: `giftCard.forSale`, `giftCard.buy`,
+`order.applyGiftCard`, `giftCard.list`, `giftCard.resend`; the code is made as the email is sent and
+only its hash is kept. The minute's job (`runOrdersTick`) sends the cards that are due, takes off what
+ran out and gives back what a page nobody paid was holding.
 
 **Subscriptions** (stage 32a, ADRs [0485](adr/0485-recurring-billing-the-provider-runs-the-schedule.md)
 to [0487](adr/0487-the-payer-and-the-holder.md), `packages/core/src/subscriptions/`). The provider

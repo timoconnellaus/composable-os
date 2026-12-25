@@ -6,7 +6,7 @@ import { invoke, PendingApprovalError } from "../src/index.ts";
 import { type CreditHost, creditHost, type OrderOut, TODAY } from "./credit-fixtures.ts";
 import { rawSql } from "./database.ts";
 import { context, createUser, refusal, unique } from "./helpers.ts";
-import { PUBLIC, run } from "./order-fixtures.ts";
+import { PUBLIC, run, signedInJustNow } from "./order-fixtures.ts";
 
 let h: CreditHost;
 
@@ -33,7 +33,11 @@ describe("giving credit and taking it back", () => {
     const now = await h.give(person, 1500, {
       runsOutOn: `${new Date().getUTCFullYear() + 1}-01-31`,
     });
-    expect(now).toMatchObject({ balance: 4500, held: 0, nextExpiry: { amount: 1500, useBy: `${new Date().getUTCFullYear() + 1}-01-31` } });
+    expect(now).toMatchObject({
+      balance: 4500,
+      held: 0,
+      nextExpiry: { amount: 1500, useBy: `${new Date().getUTCFullYear() + 1}-01-31` },
+    });
     expect(now.history[1]).toMatchObject({
       amount: 3000,
       words: "Added by the team",
@@ -459,6 +463,37 @@ describe("whose it is", () => {
       "SELECT count(*) AS n FROM core_notifications WHERE body LIKE '%43.21%' OR title LIKE '%43.21%'",
     );
     expect(told?.n).toBe(0);
+  });
+});
+
+describe("their account", () => {
+  const sections = async (buyer: Awaited<ReturnType<typeof h.buyer>>) =>
+    (await run<{ sections: { key: string }[] }>("me.portal", {}, h.as(buyer.principal))).sections.map(
+      (s) => s.key,
+    );
+
+  it("lists the credit section once they have had some", async () => {
+    const buyer = await h.buyer();
+    expect(await sections(buyer)).not.toContain("credit");
+    await h.give(buyer.principal.personId, 1000);
+    expect(await sections(buyer)).toContain("credit");
+  });
+
+  it("says what goes with it before it is deleted, and again if that changes", async () => {
+    const buyer = await h.buyer();
+    await h.give(buyer.principal.personId, 1000);
+    const asked = async (input: Record<string, unknown>) =>
+      run<{ credit: unknown; expect: string }>("me.deleteAccount", input, {
+        ...h.as(buyer.principal),
+        ...(await signedInJustNow(buyer)),
+      });
+    const first = await asked({});
+    expect(first.credit).toEqual({ amount: 1000, currency: "AUD" });
+    await h.give(buyer.principal.personId, 500);
+    expect(await refusal(asked({ confirm: true, expect: first.expect }))).toMatchObject({
+      code: "conflict",
+    });
+    expect((await asked({})).credit).toEqual({ amount: 1500, currency: "AUD" });
   });
 });
 

@@ -123,3 +123,9 @@ back only what a credit note owes on a recorded payment, for exactly that amount
 order only, a reversal that leaves nothing paid moves it back to `pending` (a host move,
 `paid`/`part_paid` → `pending`; the coordinator's decision, 2026-11-26, ADR 0733), and each payment
 row and refund row carries its share of the document's tax (ADR 0731).
+
+## Amended 2026-12-25 (stage 155, ADRs [2150](2150-credit-is-a-ledger-that-only-grows.md) to [2153](2153-a-refund-goes-back-where-it-came-from.md))
+The method `stored_value` is taken: migration 2350 replaces the two triggers that refused it with
+ones that take it when the ledger's own entries for exactly that amount are written first in the same
+batch. `voucher` is still refused. The payment names no credit row; the ledger's entries name the
+payment.

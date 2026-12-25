@@ -178,6 +178,8 @@ describe("default closed (criterion 1)", () => {
       "order.removeCode",
       "order.removeGiftCard",
       "order.start",
+      // Stage 155 (ADR 2151): what a checkout would charge, before it opens.
+      "order.toPay",
       "order.view",
       // Stage 35 step 6 (ADR 0736): the quote's customer accepts or declines it by its link.
       "quote.accept",
@@ -246,6 +248,8 @@ describe("default closed (criterion 1)", () => {
       "order.removeCode",
       "order.removeGiftCard",
       "order.start",
+      // Stage 155 (ADR 2151): what a checkout would charge, before it opens.
+      "order.toPay",
       "order.view",
       // Stage 35 step 6 (ADR 0736): a quote's link, without an account.
       "quote.accept",
@@ -640,6 +644,8 @@ describe("the closed handler context (ADR 0413)", () => {
       "order.start",
       // Stage 31a step 8 (ADR 0560): the host makes a drop-in booking held with its order.
       "order.startHeld",
+      // Stage 155 (ADR 2151): what a checkout would charge, before it opens.
+      "order.toPay",
       "order.view",
       // Stage 43 step 3 (ADR 0581): a practitioner's own account row, read by the principal's id.
       "practitioner.me",

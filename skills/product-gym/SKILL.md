@@ -53,6 +53,8 @@ definition; nothing is redefined here.
 | timetable | classes made by series | [Class](../../CONTEXT.md), [Series](../../CONTEXT.md) |
 | weekly classes | series | [Series](../../CONTEXT.md) |
 | pass | pass (of a pass type) | [Pass](../../CONTEXT.md) |
+| gym credit | credit (`{Term:business} credit`) | [Credit](../../CONTEXT.md) |
+| gift card | gift card | [Gift card](../../CONTEXT.md) |
 | freeze | pause | [Pause](../../CONTEXT.md) |
 | cancelled by the gym | a class cancelled by staff with a reason | [Cancelled by the gym](../../CONTEXT.md) |
 
@@ -129,7 +131,8 @@ the sidebar with its settings link, then the places across the business. The own
 - **Website**: Website (posts, help pages, forms and their answers) and Screens (the TVs on the
   wall).
 - **Across the business**: People (duplicates, recent activity), Payments (orders and recurring
-  payments), Reports (dashboards), Settings.
+  payments; "Credit and gift cards" on Orders says what the gym owes and lists the gift cards),
+  Reports (dashboards), Settings.
 
 A slice where something on Today needs attention (a `today.get` item of one of its packs) has a
 dot. At laptop widths the links that do not fit go under "More"; on a phone they are a row under
@@ -141,7 +144,10 @@ and **Team** (**My shifts**: their shifts, shifts on offer, time off, calendar; 
 procedures they must read). My shifts and To read are in no owner's menu.
 
 A member's page has six tabs: **Overview**, **Bookings**, **Training**, **Payments**, **Messages**,
-**Paperwork**. A supplier's page has its own five.
+**Paperwork**. A supplier's page has its own five. Payments starts with their gym credit: the
+balance, what went in and out, Give credit and Take back (stage 155). Credit starts as never
+running out and gift cards as not sold; both are in Settings, Orders. Credit never pays for a
+membership yet.
 
 The members' phone app has four tabs along the foot, on the platform's app shell (ADR 1790):
 **Training** (today's session, then the session, History and Progress over it), **Classes**,

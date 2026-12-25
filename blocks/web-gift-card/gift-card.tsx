@@ -1,7 +1,8 @@
 // Buying a gift card (stage 155), for the web: an amount, who it is for and their email, a message,
 // and the day it is sent. The amounts are the business's (giftCard.forSale); the host starts the
 // order (giftCard.buy), the payment provider takes the money, and the host emails the card to them
-// on its day, with a code to spend or add to their credit. Nothing here ever shows the code.
+// on its day, with a code to spend or add to their credit. Nothing here ever shows the code. The two
+// names are what the card says ("Mum and Dad"), so each is one box.
 import {
   addDays,
   type CreditHooks,
@@ -118,8 +119,8 @@ export function BuyGiftCard({
         </RadioGroup>
       </FieldSet>
       <div className="grid gap-3 sm:grid-cols-2">
-        <Field need="required" missing="Add their name" className="gap-1">
-          <FieldLabel htmlFor="gift-to-name">Their name</FieldLabel>
+        <Field need="required" missing="Say who it's for" className="gap-1">
+          <FieldLabel htmlFor="gift-to-name">Who it's for</FieldLabel>
           <Input
             id="gift-to-name"
             autoComplete="off"
@@ -139,8 +140,8 @@ export function BuyGiftCard({
           />
         </Field>
       </div>
-      <Field need="required" missing="Add your name" className="gap-1">
-        <FieldLabel htmlFor="gift-from">Your name</FieldLabel>
+      <Field need="required" missing="Say who it's from" className="gap-1">
+        <FieldLabel htmlFor="gift-from">Who it's from</FieldLabel>
         <Input
           id="gift-from"
           autoComplete="name"
