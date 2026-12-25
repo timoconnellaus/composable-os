@@ -36,7 +36,8 @@ same question, and each person who comes in leaves one visit.
   money owed.
 - An object says which state of its records means the person came with
   [`personRules`](/reference/behaviours/#personrules). Ticking a class is then a visit, and checking in
-  ticks the class.
+  ticks the class once its list is open. One the host marks by itself, because nobody did, is no
+  visit.
 - The code is answered by `door.code.get` and `me.getIn.code` only. Neither is open to an AI, MCP, an
   automation or a pack, and no audit row holds the code.
 - The tablet is an enrolled device with the host's own role, and calls `visit.arrive` and nothing

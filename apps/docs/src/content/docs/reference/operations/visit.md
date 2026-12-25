@@ -35,7 +35,7 @@ No fields.
 
 ## visit.checkIn
 
-Check a person in: they came, with or without something booked. What they are booked into in the next hour, or are in now, is ticked. Someone the door would stop is refused with what stops them; a person on the staff may let them in anyway, with a reason that is kept. Two check-ins within three hours are one visit. Only a person on the staff can do this.
+Check a person in: they came, with or without something booked. What they are booked into in the next hour, or are in now, is ticked once its own list is open. Someone the door would stop is refused with what stops them; a person on the staff may let them in anyway, with a reason that is kept. Two check-ins within three hours are one visit. Only a person on the staff can do this.
 
 |  |  |
 | --- | --- |

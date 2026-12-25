@@ -9,6 +9,7 @@ import type { HandlerContext } from "../operation.ts";
 import { titleOf } from "../operations/record-defaults.ts";
 import { bookedThing } from "../person-stops/enforce.ts";
 import { viewColumnOf } from "../records/columns.ts";
+import { pathReader, windowRefusal } from "../records/windows.ts";
 import { orgReader, visibleSource } from "../visibility/index.ts";
 
 export interface BookedNow {
@@ -19,6 +20,10 @@ export interface BookedNow {
   endsAt: string;
   /** They have been marked as here. */
   came: boolean;
+  /** Someone marked them: not the host by itself, after it ended with nobody marked. */
+  marked: boolean;
+  /** Whether checking in now may tick it: the move's own window is open. */
+  opens: boolean;
 }
 
 /** The most bookings of one person around now that are read. */
@@ -26,22 +31,40 @@ const BOOKINGS_READ = 50;
 
 /** The states of `enter` the host may move out of, into the state that says they came. */
 export function tickedFrom(object: ObjectDefinition): string[] {
-  const rules = object.personRules;
-  const to = rules?.came?.state;
-  if (!rules || !to) return [];
-  return rules.enter.filter((state) =>
-    (object.states?.moves ?? []).some(
-      (m) =>
-        m.to === to &&
-        m.by.includes("host") &&
-        (Array.isArray(m.from) ? m.from : [m.from]).includes(state),
-    ),
-  );
+  const from = tickMoves(object).flatMap(originsOf);
+  return (object.personRules?.enter ?? []).filter((state) => from.includes(state));
+}
+
+type Move = NonNullable<ObjectDefinition["states"]>["moves"][number];
+
+const originsOf = (move: Move): readonly string[] =>
+  typeof move.from === "string" ? [move.from] : move.from;
+
+/** The moves the host may make into the state that says they came. */
+function tickMoves(object: ObjectDefinition): Move[] {
+  const to = object.personRules?.came?.state;
+  return to ? (object.states?.moves ?? []).filter((m) => m.to === to && m.by.includes("host")) : [];
+}
+
+/**
+ * Whether the move that ticks a record is open now. Its window binds staff and not the host, but
+ * someone who comes early has not been to it yet: ticked, it could no longer be moved or cancelled.
+ */
+async function mayTick(
+  ctx: HandlerContext,
+  object: ObjectDefinition,
+  values: Record<string, unknown>,
+): Promise<boolean> {
+  const from = values[object.states?.field ?? ""];
+  const move = tickMoves(object).find((m) => originsOf(m).includes(String(from)));
+  if (!move) return false;
+  const reader = pathReader(orgReader(ctx.db), object, values);
+  return !(await windowRefusal(ctx, reader, move.window, object.label));
 }
 
 /** What a person has booked, or came to, that ends after `from` and starts before `until`. */
 export async function bookedBetween(
-  ctx: Pick<HandlerContext, "db">,
+  ctx: HandlerContext,
   personId: string,
   from: string,
   until: string,
@@ -87,6 +110,7 @@ export async function bookedBetween(
         const at = viewColumnOf(field);
         if (at && Object.hasOwn(row, at)) values[field.name] = row[at];
       }
+      const came = row[state] === rules.came.state;
       const kind = (await bookedThing(ctx, object, values)).what[0];
       out.push({
         object,
@@ -94,7 +118,9 @@ export async function bookedBetween(
         title: (kind ? await titleOf(reader, kind.object, kind.id) : null) ?? object.label,
         startsAt: String(row.came_starts),
         endsAt: String(row.came_ends),
-        came: row[state] === rules.came.state,
+        came,
+        marked: came && (!rules.came.at || Boolean(values[rules.came.at])),
+        opens: !came && (await mayTick(ctx, object, values)),
       });
     }
   }

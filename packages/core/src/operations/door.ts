@@ -565,12 +565,12 @@ export const doorLog = defineOperation({
 
 // --- Visits --------------------------------------------------------------------------------------
 
-/** How long before something booked starts that checking in ticks it: as its list opens. */
-const TICK_BEFORE_MS = 60 * 60_000;
+/** How long before something booked starts that checking in is for it. */
+const CAME_BEFORE_MS = 60 * 60_000;
 
-/** What checking in now ticks: the next thing they are booked into, or are in the middle of. */
-async function toTick(ctx: HandlerContext, person: string): Promise<BookedNow[]> {
-  const until = new Date(Date.parse(ctx.now) + TICK_BEFORE_MS).toISOString();
+/** What someone checking in now came for: the next thing they are booked into, or are in now. */
+async function cameFor(ctx: HandlerContext, person: string): Promise<BookedNow[]> {
+  const until = new Date(Date.parse(ctx.now) + CAME_BEFORE_MS).toISOString();
   return bookedBetween(ctx, person, ctx.now, until);
 }
 
@@ -588,7 +588,7 @@ async function tick(ctx: HandlerContext, booking: BookedNow): Promise<void> {
 async function visitNow(ctx: HandlerContext, person: string) {
   return ctx.db
     .selectFrom("core_visit")
-    .select(["id", "at"])
+    .select(["id", "at", "record_id"])
     .where("person_id", "=", person)
     .where("at", ">", new Date(Date.parse(ctx.now) - VISIT_HOURS * 3_600_000).toISOString())
     .orderBy("at", "desc")
@@ -612,7 +612,7 @@ export const visitCheckIn = defineOperation({
   name: "visit.checkIn",
   description:
     "Check a person in: they came, with or without something booked. What they are booked into in " +
-    "the next hour, or are in now, is ticked. Someone the door would stop is refused with what " +
+    "the next hour, or are in now, is ticked once its own list is open. Someone the door would stop is refused with what " +
     "stops them; a person on the staff may let them in anyway, with a reason that is kept. Two " +
     "check-ins within three hours are one visit. Only a person on the staff can do this.",
   input: z.object({ personId, location: locationId, anyway: visitAnyway.optional() }),
@@ -645,10 +645,12 @@ export const visitCheckIn = defineOperation({
     }
     const [visit, bookings] = await Promise.all([
       visitNow(ctx, input.personId),
-      toTick(ctx, input.personId),
+      cameFor(ctx, input.personId),
     ]);
     const next = bookings.find((b) => !b.came);
-    if (visit && !next && !passed.length) {
+    const ticks = next?.opens ? next : null;
+    const adds = ticks || (next && !visit?.record_id) || passed.length;
+    if (visit && !adds) {
       return { result: "already" as const, reason: null, ticked: null, at: visit.at };
     }
     queueVisit(ctx, {
@@ -660,11 +662,11 @@ export const visitCheckIn = defineOperation({
       record: next ? { object: next.object.name, id: next.id } : null,
       ...(passed.length ? { passed, reason: input.anyway?.reason ?? null } : {}),
     });
-    if (next) await tick(ctx, next);
+    if (ticks) await tick(ctx, ticks);
     return {
       result: "checked_in" as const,
       reason: null,
-      ticked: next ? { ...bookedLine(next), came: true } : null,
+      ticked: ticks ? { ...bookedLine(ticks), came: true } : null,
       at: visit?.at ?? ctx.now,
     };
   },
@@ -1059,7 +1061,7 @@ export const visitArrive = defineOperation({
       });
       return answer("desk");
     }
-    const bookings = await toTick(ctx, personId);
+    const bookings = await cameFor(ctx, personId);
     const next = bookings.find((b) => !b.came);
     queueVisit(ctx, {
       personId,
@@ -1069,7 +1071,7 @@ export const visitArrive = defineOperation({
       deviceId: device.deviceId,
       record: next ? { object: next.object.name, id: next.id } : null,
     });
-    if (next) await tick(ctx, next);
+    if (next?.opens) await tick(ctx, next);
     const person = await ctx.db
       .selectFrom(visibleSource(orgReader(ctx.db), "person"))
       .select(["given_name", "display_name"])

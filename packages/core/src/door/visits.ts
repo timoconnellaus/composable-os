@@ -75,7 +75,8 @@ export function queueVisit(ctx: HandlerContext, visit: NewVisit): void {
 
 /**
  * A booking ticked as here is a visit, and one unticked is not (`personRules.came`). Only a visit
- * the tick itself made goes: someone who also passed the tablet did come in.
+ * the tick itself made goes: someone who also passed the tablet did come in. One the host marks by
+ * itself, because nobody did (`states.after`), is no visit: nobody saw them.
  */
 export async function visitOnMove(ctx: HandlerContext, move: RecordMove): Promise<void> {
   const rules = move.object.personRules;
@@ -84,6 +85,7 @@ export async function visitOnMove(ctx: HandlerContext, move: RecordMove): Promis
   const was = move.before?.[field] === rules.came.state;
   const is = move.after[field] === rules.came.state;
   if (was === is) return;
+  if (is && ctx.origin.surface === "system") return;
   const personId = move.after[rules.person];
   if (typeof personId !== "string" || !personId) return;
   const paths = pathReader(orgReader(ctx.db), move.object, move.after);
@@ -110,7 +112,7 @@ export async function visitOnMove(ctx: HandlerContext, move: RecordMove): Promis
         new Date(around - VISIT_HOURS * 3_600_000).toISOString(),
         new Date(around + VISIT_HOURS * 3_600_000).toISOString(),
       )
-    ).find((b) => b.came && b.id !== move.id);
+    ).find((b) => b.marked && b.id !== move.id);
     if (other) {
       queueVisit(ctx, {
         personId,

@@ -16,6 +16,7 @@ import {
   personCodeKeys,
   purgeDoorEvents,
   remindDoorCodes,
+  runTimedMovesDue,
 } from "../src/index.ts";
 import { CHECKIN_ROLE } from "../src/pack-roles.ts";
 import { publishAgreement } from "./agreement-fixtures.ts";
@@ -43,6 +44,7 @@ const PASSTYPE = `${EXT}.passtype`;
 const PASS = `${EXT}.pass`;
 const KLASS = `${EXT}.klass`;
 const BOOKING = `${EXT}.booking`;
+const SESSION = `${EXT}.session`;
 const options = (...values: string[]) => values.map((value) => ({ value, label: value }));
 const text = (label: string) => ({ type: "text" as const, label });
 const at = (label: string) => ({ type: "datetime" as const, label });
@@ -145,6 +147,49 @@ const fixture = (id: string, granted = false) =>
           endsAt: at("Ends at"),
         },
         public: { read: ["name", "startsAt"] },
+      },
+      // One to ones: marked only from their start, and by the host once over if nobody did.
+      session: {
+        label: "Session",
+        plural: "Sessions",
+        titleField: "name",
+        fields: {
+          name: text("Name"),
+          person: relation("Person", "person"),
+          startsAt: at("Starts at"),
+          endsAt: at("Ends at"),
+          state: {
+            type: "select",
+            label: "State",
+            options: options("booked", "attended", "no_show"),
+          },
+          markedAt: at("Marked at"),
+          ...anywayFields(),
+        },
+        states: {
+          field: "state",
+          initial: "booked",
+          moves: [
+            {
+              from: "booked",
+              to: "attended",
+              by: ["staff", "host"],
+              window: { from: "startsAt" },
+              bindsStaff: true,
+            },
+            { from: "attended", to: "no_show", by: ["staff"] },
+            { from: "no_show", to: "attended", by: ["staff"] },
+          ],
+          after: [{ from: "booked", to: "attended", at: "endsAt", minutesAfter: 30 }],
+        },
+        customer: { field: "person", read: ["name", "state"], write: [] },
+        personRules: {
+          person: "person",
+          enter: ["booked"],
+          at: "startsAt",
+          anyway: "anywayRules",
+          came: { state: "attended", ends: "endsAt", at: "markedAt" },
+        },
       },
       booking: {
         label: "Booking",
@@ -841,6 +886,49 @@ describe("visits", () => {
       minutes(AT_10, DAY),
     );
     expect((await visits(late))[0]?.at).toBe(minutes(AT_10, 5));
+  });
+
+  const session = (who: Buyer, startsAt: string) =>
+    create(SESSION, {
+      name: "One to one",
+      person: who.principal.personId,
+      startsAt,
+      endsAt: minutes(startsAt, 60),
+    });
+  const stateOf = async (id: string) =>
+    (await staff("record.get", { object: SESSION, id })).values.state;
+
+  it("one the host marks by itself is no visit; marked by staff later, it is", async () => {
+    const who = await onPlan();
+    const id = await session(who, AT_10);
+    const later = minutes(AT_10, 95);
+    await runTimedMovesDue(db, { clock: () => new Date(later) });
+    expect(await stateOf(id)).toBe("attended");
+    expect(await visits(who)).toEqual([]);
+    const mark = (state: string) =>
+      staff("record.update", { object: SESSION, id, values: { state } }, minutes(AT_10, DAY));
+    await mark("no_show");
+    await mark("attended");
+    expect(await visits(who)).toMatchObject([{ how: "class", record_id: id, at: AT_10 }]);
+  });
+
+  it("coming early keeps the visit with its booking, and ticks it only once it may be", async () => {
+    const who = await onPlan();
+    const { personId } = who.principal;
+    const id = await session(who, minutes(AT_10, 50));
+    expect(await staff("visit.checkIn", { personId })).toMatchObject({
+      result: "checked_in",
+      ticked: null,
+    });
+    expect(await stateOf(id)).toBe("booked");
+    expect(await visits(who)).toMatchObject([{ how: "staff", record_id: id }]);
+    expect((await staff("visit.checkIn", { personId }, minutes(AT_10, 5))).result).toBe("already");
+    expect(await staff("visit.checkIn", { personId }, minutes(AT_10, 51))).toMatchObject({
+      result: "checked_in",
+      ticked: { id },
+    });
+    expect(await stateOf(id)).toBe("attended");
+    expect(await visits(who)).toHaveLength(1);
   });
 
   it("a merge keeps both people's visits as one, and an erase removes them", async () => {

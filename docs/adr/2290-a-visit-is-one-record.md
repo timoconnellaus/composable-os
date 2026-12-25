@@ -19,9 +19,12 @@ three times.
    then adds to the visit there is or makes one. Two check-ins at the same moment make one visit.
 3. **A booking ticked as here is a visit.** An object says which state means they came
    (`personRules.came`), so a pack adds nothing. Unticked, the visit goes, unless they also came in
-   another way. Ticked after it was over, the visit is when it was on.
+   another way. Ticked after it was over, the visit is when it was on. One the host marks by itself because
+   nobody did (`states.after`) is no visit: nobody saw them.
 4. **The code shown on someone's phone counts as a visit.** Nothing at a keypad says who pressed it.
-5. **Checking in ticks what they have booked** in the next hour, or are in now.
+5. **Checking in ticks what they have booked** in the next hour, or are in now, once staff could tick
+   it themselves. A one to one opens at its start: someone early has a visit that names it, and it
+   stays booked, so it can still be moved or cancelled.
 6. **Staff who let someone past a reason say why.** The reasons passed, who passed them and why are
    kept on the visit (`visit.checkIn`, `anyway: { rules, reason }`). Any other reason still stops them.
 7. **Customers are never told how busy it is.** Only staff read `visit.list`.
