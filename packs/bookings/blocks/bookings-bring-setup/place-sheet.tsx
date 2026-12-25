@@ -148,15 +148,6 @@ export function PlaceSheet({
                   </Button>
                 </div>
                 <div className="flex flex-wrap items-center gap-2 text-sm">
-                  <SettingChoice
-                    aria-label={t("gym.bring.lineTime", { nth })}
-                    value={line.when}
-                    onValueChange={(when) => at(line.key, { when: when as DraftLine["when"] })}
-                  >
-                    <SelectItem value="none">{t("gym.bring.noTime")}</SelectItem>
-                    <SelectItem value="before">{t("gym.bring.timeBefore")}</SelectItem>
-                    <SelectItem value="early">{t("gym.bring.timeEarly")}</SelectItem>
-                  </SettingChoice>
                   {line.when === "none" ? null : (
                     <>
                       <Input
@@ -179,6 +170,15 @@ export function PlaceSheet({
                       </SettingChoice>
                     </>
                   )}
+                  <SettingChoice
+                    aria-label={t("gym.bring.lineTime", { nth })}
+                    value={line.when}
+                    onValueChange={(when) => at(line.key, { when: when as DraftLine["when"] })}
+                  >
+                    <SelectItem value="none">{t("gym.bring.noTime")}</SelectItem>
+                    <SelectItem value="before">{t("gym.bring.timeBefore")}</SelectItem>
+                    <SelectItem value="early">{t("gym.bring.timeEarly")}</SelectItem>
+                  </SettingChoice>
                 </div>
                 {reads?.when && Number(reads.amount) > 0 ? (
                   <p className="text-muted-foreground text-sm">

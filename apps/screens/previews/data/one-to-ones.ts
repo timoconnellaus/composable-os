@@ -334,6 +334,14 @@ export const oneToOneAnswers: Answers<BookingsOperations> = {
   "x.bookings.oneToOnes": offered,
   "x.bookings.oneToOneTimes": freeTimes,
   "x.bookings.oneToOneCheck": check,
+  "x.bookings.whatToBring": {
+    gear: [],
+    know: ["Arrive 10 minutes early", "Bring water and a towel"],
+    rules: [],
+    currency: "AUD",
+    due: 0,
+    paid: null,
+  },
   "x.bookings.bookOneToOne": booking,
   "x.bookings.myOneToOnes": ({ appointmentId }) => ({
     ...comingUp,

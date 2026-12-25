@@ -2,11 +2,7 @@
 // host says what each person needs and what it comes to. A coach sees who needs what (`ClassGear`);
 // the desk takes the money for it too (`DeskGear`). Named in the owner's drawing (.kim/mockups/gym/community/, "gear") and
 // not drawn on the list itself.
-import {
-  type BookingsHooks,
-  formatAmount,
-  gearToHandOver,
-} from "@composable-os/pack-bookings/client";
+import { type BookingsHooks, gearPrice, gearToHandOver } from "@composable-os/pack-bookings/client";
 import { t } from "@composable-os/pack-bookings/messages";
 import { type ReactNode, useState } from "react";
 import { Button } from "../ui-button/button.tsx";
@@ -97,7 +93,7 @@ export function DeskGear({
       problem={problem}
       beside={(b, name) => {
         if (b.gearDue <= 0) return null;
-        const label = t("gym.bring.takePaid", { price: formatAmount(b.gearDue, currency) });
+        const label = t("gym.bring.takePaid", { price: gearPrice(b.gearDue, currency) });
         if (!b.gearPaid) {
           return (
             <Button

@@ -57,7 +57,8 @@ const many = (name: string) => /s$/i.test(name.trim()) && !/ss$/i.test(name.trim
 export const gotIt = (name: string) =>
   t(many(name) ? "gym.bring.got" : "gym.bring.gotYour", { name: inSentence(name) });
 
-const money = (amount: number, currency: string | null) =>
+/** A price of gear, in the currency's major unit as the host gives it: "$3.00". */
+export const gearPrice = (amount: number, currency: string | null) =>
   formatMajor(amount, currency) || String(amount);
 
 const pickedOf = (gear: Gear, picks: Picks): GearWay | null => {
@@ -82,7 +83,7 @@ function askOf(gear: Gear, picks: Picks, currency: string | null, booked: boolea
     choices: gear.ways.map((w) => ({
       way: w.way,
       label: labels[w.way],
-      price: w.way === "borrow" || w.way === "buy" ? money(w.price, currency) : null,
+      price: w.way === "borrow" || w.way === "buy" ? gearPrice(w.price, currency) : null,
       note: w.free ? t("gym.bring.freeWithPlan") : null,
       on: w.way === picked,
     })),
@@ -145,7 +146,7 @@ export function useBring(
     (sum, one) => sum + (one.ways.find((w) => w.way === wayOf(one))?.price ?? 0),
     0,
   );
-  const price = money(due, data?.currency ?? null);
+  const price = gearPrice(due, data?.currency ?? null);
   const open = gear.filter((one) => one.must && !wayOf(one)).map((one) => inSentence(one.name));
 
   async function save(id: string, way: GearWay) {
@@ -228,6 +229,6 @@ export function gearInWords(
   if (sold?.price != null) ways.push({ way: "buy", price: sold.price });
   return [
     t(gear.must ? "gym.bring.mustHave" : "gym.bring.niceToHave"),
-    gearWaysWords(ways, (amount) => money(amount, currency)),
+    gearWaysWords(ways, (amount) => gearPrice(amount, currency)),
   ].join(" · ");
 }

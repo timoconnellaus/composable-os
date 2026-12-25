@@ -10,6 +10,7 @@ import {
 } from "@composable-os/pack-bookings/client";
 import { calendarTab } from "../../../packs/bookings/blocks/bookings-native-calendar/calendar-tab.tsx";
 import { fakeClient, react } from "../src/fake.ts";
+import { socksToBorrow } from "./data/bring.ts";
 import { familyBookings, familyCalendar } from "./data/calendar.ts";
 
 const calendar = createCalendarHooks(
@@ -18,7 +19,10 @@ const calendar = createCalendarHooks(
 );
 const bookings = createBookingsHooks(
   react,
-  fakeClient<BookingsOperations>(BOOKINGS_HOOKS_CALL, { "x.bookings.mine": familyBookings }),
+  fakeClient<BookingsOperations>(BOOKINGS_HOOKS_CALL, {
+    "x.bookings.mine": familyBookings,
+    "x.bookings.whatToBring": socksToBorrow,
+  }),
 );
 
 const tab = calendarTab({ calendar, bookings, addToPhone: async () => true });

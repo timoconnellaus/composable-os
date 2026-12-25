@@ -4,7 +4,7 @@
 import {
   type BookingsHooks,
   type BringSetup,
-  formatAmount,
+  gearPrice,
 } from "@composable-os/pack-bookings/client";
 import { t } from "@composable-os/pack-bookings/messages";
 import { type FormEvent, useId, useState } from "react";
@@ -194,7 +194,7 @@ export function GearSheet({
               <SelectContent>
                 {setup.products.map((p) => (
                   <SelectItem key={p.id} value={p.id}>
-                    {[p.name, p.price === null ? "" : formatAmount(p.price, currency)]
+                    {[p.name, p.price === null ? "" : gearPrice(p.price, currency)]
                       .filter(Boolean)
                       .join(" · ")}
                   </SelectItem>

@@ -25,6 +25,7 @@ import { TrainingTab } from "../../../packs/programs/blocks/programs-native-trai
 import { fakeClient, react, TIME_ZONE } from "../src/fake.ts";
 import { accountHooks, agreementsHooks, signIn } from "./data/account.ts";
 import { justMe, myWeek, week } from "./data/bookings.ts";
+import { houseRules, reformerNeeds } from "./data/bring.ts";
 import { pictureUrl } from "./data/content.ts";
 import { newsAnswers } from "./data/news.ts";
 import { hoursNow } from "./data/opening-hours.ts";
@@ -44,6 +45,8 @@ const programs = createProgramsHooks(
 const bookings = createBookingsHooks(
   react,
   fakeClient<BookingsOperations>(BOOKINGS_HOOKS_CALL, {
+    "x.bookings.whatToBring": reformerNeeds,
+    "x.bookings.houseRules": houseRules,
     "x.bookings.timetable": week,
     "me.family": justMe,
     "x.bookings.mine": myWeek,

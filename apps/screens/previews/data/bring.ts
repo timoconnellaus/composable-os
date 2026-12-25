@@ -45,6 +45,13 @@ export const reformerNeeds: Out<"x.bookings.whatToBring"> = {
   paid: null,
 };
 
+/** A booking whose socks are waiting at the desk. */
+export const socksToBorrow: Out<"x.bookings.whatToBring"> = {
+  ...reformerNeeds,
+  gear: reformerNeeds.gear.slice(0, 1).map((g) => ({ ...g, said: "borrow", last: false })),
+  due: 3,
+};
+
 export const houseRules: Out<"x.bookings.houseRules"> = {
   groups: [
     {

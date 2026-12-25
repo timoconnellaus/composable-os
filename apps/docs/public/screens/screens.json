@@ -1,4 +1,10 @@
 {
+  "bookings-bring-setup": {
+    "skin": "web",
+    "width": 1280,
+    "height": 1352,
+    "fingerprint": "ad73cff3600697a6"
+  },
   "bookings-check-in-code": {
     "skin": "web",
     "width": 720,
@@ -28,6 +34,12 @@
     "width": 720,
     "height": 700,
     "fingerprint": "9e55d69bb8a21a55"
+  },
+  "bookings-house-rules": {
+    "skin": "web",
+    "width": 640,
+    "height": 330,
+    "fingerprint": "8a5f04ef7c023aa5"
   },
   "bookings-native-calendar": {
     "skin": "native",
@@ -63,7 +75,7 @@
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "7ffe13920fb3a713"
+    "fingerprint": "2720fdbcfe9405e2"
   },
   "bookings-native-timetable": {
     "skin": "native",
@@ -74,8 +86,8 @@
   "bookings-one-to-one-parts": {
     "skin": "web",
     "width": 480,
-    "height": 394,
-    "fingerprint": "2cb69256fec8b64b"
+    "height": 1212,
+    "fingerprint": "ac0fae17091ef10a"
   },
   "bookings-one-to-one-setup": {
     "skin": "web",
