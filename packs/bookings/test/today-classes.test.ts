@@ -21,6 +21,12 @@ const klass = (id: string, start: string, end: string, extra: Record<string, unk
   state: "scheduled",
   staffOnly: false,
   weekly: false,
+  standsInFor: null,
+  membersReason: null,
+  notes: null,
+  wetPlace: null,
+  labels: [],
+  online: { own: null, mode: "in_person" as const, link: null },
   ...extra,
 });
 

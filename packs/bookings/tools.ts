@@ -13,6 +13,7 @@ const CLASS_TYPE = "bookings.classtype";
 const STREAM = "bookings.stream";
 const SERIES = "bookings.series";
 const CLOSURE = "bookings.closure";
+const LABEL = "bookings.label";
 
 interface RecordShape {
   id: string;
@@ -94,8 +95,42 @@ const classOutput = z.object({
       "Until when a place booked now may be cancelled in time, giving the class back (ISO 8601, " +
         "as the host works it out); null when not known. Later a cancel is late.",
     ),
+  // Stage 154, a timetable members can read.
+  state: z.enum(["scheduled", "cancelled"]).describe("Cancelled: it is off, and is not booked"),
+  running: z.boolean().describe("It has started and not ended: it can no longer be booked"),
+  cancelled: z
+    .object({
+      reason: z.string().nullable().describe("What the business wrote for customers"),
+      next: z
+        .object({ id: z.string(), startsAt: z.string(), timeZone })
+        .nullable()
+        .describe("The next class of its kind after it; null when none is on the timetable"),
+    })
+    .nullable()
+    .describe("Only of a cancelled class"),
+  standsInFor: named.describe("Who usually takes it, when its staff member is standing in"),
+  labels: z.array(z.object({ id: z.string(), name: z.string() })).describe("The business's words"),
+  online: z
+    .object({
+      only: z.boolean().describe("Online only; otherwise in the room or online"),
+      opensAt: z.string().nullable().describe("From when whoever is booked is given the link"),
+      closesAt: z.string().nullable(),
+    })
+    .nullable()
+    .describe("Joined online; the link itself is joinLink's, for whoever is booked"),
+  wetPlace: z.string().nullable().describe("Where it moves in wet weather"),
 });
 type ClassOut = z.infer<typeof classOutput>;
+
+/** The ids a relation to many holds. */
+const ids = (value: unknown): string[] =>
+  Array.isArray(value) ? value.filter((id): id is string => typeof id === "string") : [];
+
+/** Whether a class is joined online: its own answer, else its class type's (index.ts). */
+const onlineMode = (
+  klass: Record<string, unknown>,
+  type: Record<string, unknown> | undefined,
+): string => text(klass.online) ?? text(type?.online) ?? "in_person";
 
 /** Records of `object` by id, through a read operation the caller may use (public, my or staff's). */
 async function byIds(
@@ -154,13 +189,14 @@ async function streamsOf(
 async function placesOf(
   ctx: Ctx,
   id: string,
-): Promise<Pick<ClassOut, "places" | "waitlist" | "cancelBy">> {
+): Promise<Pick<ClassOut, "places" | "waitlist" | "cancelBy"> & { link: LinkTimes | null }> {
   const view = await ctx.ops.call<{
     status: "available" | "low" | "sold_out";
     available?: number | null;
     places?: number | null;
     waitlist?: { waiting: number; closesAt: string | null };
     requests?: Record<string, string | null>;
+    gives?: { onlineLink?: LinkTimes };
   }>("capacity.get", { object: CLASS, id });
   return {
     places: {
@@ -170,8 +206,69 @@ async function placesOf(
     },
     waitlist: view.waitlist ?? null,
     cancelBy: view.requests?.cancel ?? null,
+    link: view.gives?.onlineLink ?? null,
   };
 }
+
+/** When a class's online link opens and closes, as the host works it out (ADR 2141). */
+interface LinkTimes {
+  opensAt: string | null;
+  closesAt: string | null;
+}
+
+/** For each cancelled class, the next of its class type after it that is still on. */
+async function nextOfKind(
+  ctx: Ctx,
+  classes: RecordShape[],
+): Promise<Map<string, { id: string; startsAt: string; timeZone: string | null }>> {
+  const out = new Map<string, { id: string; startsAt: string; timeZone: string | null }>();
+  const off = classes.filter((c) => text(c.values.state) === "cancelled");
+  if (!off.length) return out;
+  const now = new Date().toISOString();
+  const after = (klass: RecordShape) => {
+    const startsAt = text(klass.values.startsAt) ?? now;
+    return [startsAt, now].sort().at(-1) as string;
+  };
+  const kinds = new Map<string, RecordShape[]>();
+  for (const type of new Set(off.map((c) => text(c.values.classType)))) {
+    if (!type) continue;
+    const from = off
+      .filter((c) => text(c.values.classType) === type)
+      .map(after)
+      .sort()[0];
+    const page = await ctx.ops.call<ListShape>("public.list", {
+      object: CLASS,
+      filter: {
+        and: [
+          { field: "classType", op: "eq", value: type },
+          { field: "state", op: "eq", value: "scheduled" },
+          { field: "startsAt", op: "gt", value: from },
+        ],
+      },
+      sort: { field: "startsAt", direction: "asc" },
+      limit: 100,
+    });
+    kinds.set(type, page.items);
+  }
+  for (const klass of off) {
+    const next = kinds
+      .get(text(klass.values.classType) ?? "")
+      ?.find((c) => (text(c.values.startsAt) ?? "") > after(klass));
+    const startsAt = text(next?.values.startsAt);
+    if (next && startsAt) {
+      out.set(klass.id, { id: next.id, startsAt, timeZone: text(next.values.timezone) });
+    }
+  }
+  return out;
+}
+
+/** A class's labels: its class type's, then its own. */
+const labelIds = (klass: RecordShape, types: Map<string, Record<string, unknown>>): string[] => [
+  ...new Set([
+    ...ids(types.get(text(klass.values.classType) ?? "")?.labels),
+    ...ids(klass.values.labels),
+  ]),
+];
 
 async function describeClasses(ctx: Ctx, classes: RecordShape[]): Promise<ClassOut[]> {
   // Coaches and rooms are public (their names); a class's other people are never read here.
@@ -179,7 +276,8 @@ async function describeClasses(ctx: Ctx, classes: RecordShape[]): Promise<ClassO
     ctx,
     "public.list",
     STAFF_MEMBER,
-    classes.map((c) => text(c.values.staffMember)),
+    // Who usually takes it too: named when somebody stands in (stage 154).
+    classes.flatMap((c) => [text(c.values.staffMember), text(c.values.usualStaffMember)]),
   );
   const rooms = await byIds(
     ctx,
@@ -196,6 +294,14 @@ async function describeClasses(ctx: Ctx, classes: RecordShape[]): Promise<ClassO
     classes.map((c) => text(c.values.classType)),
   );
   const streams = await streamsOf(ctx, "public.list", types);
+  const labels = await byIds(
+    ctx,
+    "public.list",
+    LABEL,
+    classes.flatMap((c) => labelIds(c, types)),
+  );
+  const next = await nextOfKind(ctx, classes);
+  const now = Date.now();
   const out: ClassOut[] = [];
   for (const klass of classes) {
     const v = klass.values;
@@ -203,6 +309,10 @@ async function describeClasses(ctx: Ctx, classes: RecordShape[]): Promise<ClassO
     const roomId = text(v.room);
     const staffMember = staffMemberId ? staffMembers.get(staffMemberId) : undefined;
     const room = roomId ? rooms.get(roomId) : undefined;
+    const usual = text(v.usualStaffMember);
+    const cancelled = text(v.state) === "cancelled";
+    const mode = onlineMode(v, types.get(text(v.classType) ?? ""));
+    const { link, ...counts } = await placesOf(ctx, klass.id);
     out.push({
       id: klass.id,
       title: text(v.title) ?? text(klass.title),
@@ -216,7 +326,26 @@ async function describeClasses(ctx: Ctx, classes: RecordShape[]): Promise<ClassO
         ? { id: staffMemberId, name: text(staffMember?.name), photo: text(staffMember?.photo) }
         : null,
       notes: text(v.notes),
-      ...(await placesOf(ctx, klass.id)),
+      ...counts,
+      state: cancelled ? "cancelled" : "scheduled",
+      running:
+        !cancelled &&
+        Date.parse(text(v.startsAt) ?? "") <= now &&
+        Date.parse(text(v.endsAt) ?? "") > now,
+      cancelled: cancelled
+        ? { reason: text(v.membersReason), next: next.get(klass.id) ?? null }
+        : null,
+      // Only when somebody else takes it: a class nobody has been found for stands for nobody.
+      standsInFor:
+        usual && staffMemberId && usual !== staffMemberId && staffMembers.has(usual)
+          ? { id: usual, name: text(staffMembers.get(usual)?.name) }
+          : null,
+      labels: labelIds(klass, types).flatMap((id) => {
+        const name = text(labels.get(id)?.name);
+        return name ? [{ id, name }] : [];
+      }),
+      online: link ? { only: mode === "only", ...link } : null,
+      wetPlace: text(v.wetPlace),
     });
   }
   return out;
@@ -242,6 +371,7 @@ const refusalReason = z
     "no_drop_in",
     "ask_desk",
     "try_later",
+    "not_online",
   ])
   .describe(
     "no_drop_in: the class cannot be paid for online (no drop-in price). ask_desk: the address " +
@@ -249,6 +379,7 @@ const refusalReason = z
       "waitlist_closed: the class is full and it is too close to the start to wait for a place " +
       "(nobody is moved in from the waitlist then). " +
       "not_open: booking has not opened yet (see opensAt). closed: booking has closed. " +
+      "not_online: this class is not joined online. " +
       "not_running: the class was cancelled or is over. person_exists: someone on file has that " +
       "email (see people). possible_duplicates: people on file may be this person (see people; " +
       "book one of them, or ask again with confirmNew). " +
@@ -391,6 +522,9 @@ function refusalOf(
     return out("already_booked", "You already have a place in this class, or are waiting for one.");
   }
   if (rule === "capacity") return out("full", "This class is full.");
+  if (rule === "claim_unless") {
+    return out("not_online", "This class cannot be joined online. Book a place in it instead.");
+  }
   // A cancel that found the booking already in a final state: another write moved it first (a
   // race). Any other undeclared move is a fault and is not dressed up as one.
   if (what === "cancel" && rule === "state_final") {
@@ -406,14 +540,68 @@ function refusalOf(
 
 const DAY = 86_400_000;
 
+/** The parts of the day a member filters by, by the class's own clock. */
+const DAY_PARTS = ["morning", "midday", "evening"] as const;
+type DayPart = (typeof DAY_PARTS)[number];
+
+/** Morning before 11 am, midday until 4 pm, evening from 4 pm. */
+function dayPartOf(startsAt: string | null, zone: string | null): DayPart | null {
+  if (!startsAt) return null;
+  const hour = Number(
+    new Intl.DateTimeFormat("en-GB", {
+      timeZone: zone ?? "UTC",
+      hour: "2-digit",
+      hourCycle: "h23",
+    }).format(new Date(startsAt)),
+  );
+  return hour < 11 ? "morning" : hour < 16 ? "midday" : "evening";
+}
+
+/** Everything a read answers, page by page: a filter is of the whole window, never of one page. */
+async function everyPage(ctx: Ctx, operation: "public.list", input: Record<string, unknown>) {
+  const items: RecordShape[] = [];
+  let cursor: string | null = null;
+  // At most 2,000 classes: a window that wide is weeks of the busiest timetable.
+  for (let page = 0; page < 10; page++) {
+    const found: ListShape = await ctx.ops.call<ListShape>(operation, {
+      ...input,
+      limit: 200,
+      ...(cursor ? { cursor } : {}),
+    });
+    items.push(...found.items);
+    cursor = found.nextCursor ?? null;
+    if (!cursor) break;
+  }
+  return items;
+}
+
+/** The records of `object` by id, however many. */
+async function manyByIds(ctx: Ctx, object: string, wanted: (string | null)[]) {
+  const all = [...new Set(wanted.filter((id): id is string => Boolean(id)))];
+  const out = new Map<string, Record<string, unknown>>();
+  for (let i = 0; i < all.length; i += 200) {
+    const found = await byIds(ctx, "public.list", object, all.slice(i, i + 200));
+    for (const [id, values] of found) out.set(id, values);
+  }
+  return out;
+}
+
+const someIds = z.array(z.string().min(1).max(64)).max(50).optional();
+const choice = z.object({ id: z.string(), name: z.string() });
+
 export const timetable = defineTool({
   description:
-    "The business's timetable: its scheduled classes between two times (default: the next 7 days), " +
+    "The business's timetable: its classes between two times (default: the next 7 days), " +
     "soonest first, each with its name, class type, start and end in its own time zone, staff member, " +
     "room, notes for customers, how many places are left of how many, how many wait and until " +
     "when its waitlist moves people in, and until when a place booked now is cancelled in " +
-    "time. Filter by class type or staff member. Only " +
-    "what the public may read: never who is booked. Booking rules (when booking opens, whether " +
+    "time. A class that is over is left out; one on now stays until it ends (running). A " +
+    "cancelled one stays too (state cancelled), with what the business wrote for customers and " +
+    "the next of its kind. A stand-in names who usually takes it (standsInFor). Filter by class " +
+    "type, staff member, part of the day, label or online: a filter is of every class in the " +
+    "window, total says how many match, and choices what there is to filter by. Only " +
+    "what the public may read: never who is booked, nor an online class's link (joinLink). " +
+    "Booking rules (when booking opens, whether " +
     "the business books it) are the host's: book answers with them. Read-only.",
   input: z.object({
     from: z.string().datetime().optional().describe("From this time (ISO 8601). Default: now"),
@@ -421,37 +609,130 @@ export const timetable = defineTool({
     classType: z.string().min(1).max(64).optional(),
     staffMember: z.string().min(1).max(64).optional(),
     limit: z.number().int().min(1).max(100).default(50),
+    classTypes: someIds.describe("Any of these class types"),
+    staffMembers: someIds.describe("Taken by any of these staff members"),
+    times: z
+      .array(z.enum(DAY_PARTS))
+      .max(3)
+      .optional()
+      .describe("Any of these parts of the day: morning before 11 am, midday until 4 pm, evening"),
+    labels: someIds.describe("With any of these labels, its own or its class type's"),
+    online: z.boolean().optional().describe("True: only classes joined online, too or only"),
+    skip: z
+      .number()
+      .int()
+      .min(0)
+      .max(2_000)
+      .default(0)
+      .describe("Matching classes to pass over: the last answer's next, for the rest"),
   }),
-  output: z.object({ classes: z.array(classOutput) }),
+  output: z.object({
+    classes: z.array(classOutput),
+    total: z.number().describe("Classes in the window that match, cancelled ones too"),
+    next: z.number().nullable().describe("Pass back as skip for the rest; null: that is all"),
+    choices: z
+      .object({
+        classTypes: z.array(choice),
+        staffMembers: z.array(choice),
+        labels: z.array(choice),
+        online: z.boolean().describe("Some class is joined online"),
+      })
+      .describe("What the window's classes can be filtered by, whatever the filter now"),
+  }),
   risk: "read",
   audiences: ["customer", "public"],
   async handler(input, ctx) {
-    const from = input.from ?? new Date().toISOString();
+    const now = new Date().toISOString();
+    const from = input.from ?? now;
     const to = input.to ?? new Date(Date.parse(from) + 7 * DAY).toISOString();
-    const conditions = [
-      { field: "startsAt", op: "gte", value: from },
-      { field: "startsAt", op: "lt", value: to },
-      ...(input.classType ? [{ field: "classType", op: "eq", value: input.classType }] : []),
-      ...(input.staffMember ? [{ field: "staffMember", op: "eq", value: input.staffMember }] : []),
-    ];
-    // The seam decides which classes: the public reads a class only while it is scheduled.
-    const page = await ctx.ops.call<ListShape>("public.list", {
+    // The seam decides which classes: a visitor reads none kept off the website, and none at all
+    // of a timetable that is for members.
+    const inWindow = await everyPage(ctx, "public.list", {
       object: CLASS,
-      filter: { and: conditions },
+      filter: {
+        and: [
+          // Asked from now, one on now is on the list until it ends; one that is over never is.
+          ...(input.from ? [{ field: "startsAt", op: "gte", value: from }] : []),
+          { field: "startsAt", op: "lt", value: to },
+          {
+            or: [
+              { field: "endsAt", op: "gt", value: now },
+              {
+                and: [
+                  { field: "endsAt", op: "is_null" },
+                  { field: "startsAt", op: "gte", value: now },
+                ],
+              },
+            ],
+          },
+        ],
+      },
       sort: { field: "startsAt", direction: "asc" },
-      limit: input.limit,
     });
-    return { classes: await describeClasses(ctx, page.items) };
+    const types = await manyByIds(
+      ctx,
+      CLASS_TYPE,
+      inWindow.map((c) => text(c.values.classType)),
+    );
+    const typeOf = (c: RecordShape) => types.get(text(c.values.classType) ?? "");
+    const isOnline = (c: RecordShape) => onlineMode(c.values, typeOf(c)) !== "in_person";
+    const any = (wanted: readonly string[] | undefined, has: (string | null)[]) =>
+      !wanted?.length || has.some((one) => one !== null && wanted.includes(one));
+    const both = (one: string | undefined, many: string[] | undefined) => [
+      ...(one ? [one] : []),
+      ...(many ?? []),
+    ];
+    const classTypes = both(input.classType, input.classTypes);
+    const takenBy = both(input.staffMember, input.staffMembers);
+    const matching = inWindow.filter(
+      (c) =>
+        any(classTypes, [text(c.values.classType)]) &&
+        any(takenBy, [text(c.values.staffMember)]) &&
+        any(input.labels, labelIds(c, types)) &&
+        any(input.times, [dayPartOf(text(c.values.startsAt), text(c.values.timezone))]) &&
+        (!input.online || isOnline(c)),
+    );
+    const page = matching.slice(input.skip, input.skip + input.limit);
+    const reached = input.skip + page.length;
+    const [staffMembers, labels] = await Promise.all([
+      manyByIds(
+        ctx,
+        STAFF_MEMBER,
+        inWindow.map((c) => text(c.values.staffMember)),
+      ),
+      manyByIds(
+        ctx,
+        LABEL,
+        inWindow.flatMap((c) => labelIds(c, types)),
+      ),
+    ]);
+    const chosen = (found: Map<string, Record<string, unknown>>) =>
+      [...found]
+        .flatMap(([id, values]) => (text(values.name) ? [{ id, name: String(values.name) }] : []))
+        .sort((a, b) => a.name.localeCompare(b.name));
+    return {
+      classes: await describeClasses(ctx, page),
+      total: matching.length,
+      next: reached < matching.length ? reached : null,
+      choices: {
+        classTypes: chosen(types),
+        staffMembers: chosen(staffMembers),
+        labels: chosen(labels),
+        online: inWindow.some(isOnline),
+      },
+    };
   },
 });
 
 export const classGet = defineTool({
   description:
-    "One scheduled class of the timetable: its name, class type, start and end in its own time " +
+    "One class of the timetable: its name, class type, start and end in its own time " +
     "zone, staff member, room, notes for customers, how many places are left of how many, how many " +
     "wait and until when its waitlist moves people in, and until when a place booked now is " +
-    "cancelled in time. Not found once it is " +
-    "not scheduled. Never who is booked. Read-only.",
+    "cancelled in time; whether it is cancelled, with what the business wrote for customers and " +
+    "the next of its kind; who it is standing in for; its labels; whether it is joined online and " +
+    "from when; and where it moves in the wet. Never who is booked, nor the online link " +
+    "(joinLink). Read-only.",
   input: z.object({ classId: z.string().min(1).max(64) }),
   output: z.object({ class: classOutput }),
   risk: "read",
@@ -668,6 +949,15 @@ async function answerOf(
   };
 }
 
+/** Whether a booking is to join online, as book, bookFor and buy take it (stage 154). */
+const joinsOnline = z
+  .boolean()
+  .default(false)
+  .describe(
+    "Join online, taking no place in the room: only for a class that is here or online (its " +
+      "online, not only). Everyone in an online-only class joins online without it.",
+  );
+
 export const book = defineTool({
   description:
     "Book the signed-in customer into a class with what they already hold (a membership or a " +
@@ -695,6 +985,7 @@ export const book = defineTool({
       .boolean()
       .default(true)
       .describe("When the class is full, join its waitlist (default) rather than be refused"),
+    online: joinsOnline,
   }),
   output: z.union([booked, waiting, refused]),
   risk: "write",
@@ -710,8 +1001,10 @@ export const book = defineTool({
         {
           class: input.classId,
           ...(input.holderId ? { holder: input.holderId } : {}),
+          ...(input.online ? { online: true } : {}),
         },
-        input.waitlist,
+        // Joining online takes no place, so there is never one to wait for.
+        input.waitlist && !input.online,
         input.forPersonId,
       );
       return await answerOf(ctx, input.classId, made);
@@ -760,6 +1053,7 @@ export const buy = defineTool({
           "{ versionId, typedName, signature?, answers? }); the host checks and records them. A " +
           "signed-in customer agrees first.",
       ),
+    online: joinsOnline,
   }),
   output: z.union([
     z.object({
@@ -789,7 +1083,7 @@ export const buy = defineTool({
         token: string | null;
       }>("order.startHeld", {
         object: BOOKING,
-        values: { class: input.classId },
+        values: { class: input.classId, ...(input.online ? { online: true } : {}) },
         ...(input.forPersonId ? { forPersonId: input.forPersonId } : {}),
         ...(input.email === undefined ? {} : { email: input.email }),
         ...(input.agreements === undefined ? {} : { agreements: input.agreements }),
@@ -987,10 +1281,16 @@ async function myBookings(
   ctx: Ctx,
   whose: string,
   input: { state?: string | undefined; upcoming: boolean; limit: number },
-): Promise<{ items: RecordShape[]; classes: Map<string, Record<string, unknown>> }> {
+): Promise<{
+  items: RecordShape[];
+  classes: Map<string, Record<string, unknown>>;
+  types: Map<string, Record<string, unknown>>;
+}> {
   const now = Date.now();
   const items: RecordShape[] = [];
   const classes = new Map<string, Record<string, unknown>>();
+  // Their own read of the class types: one booked by staff only is theirs once they are booked.
+  const types = new Map<string, Record<string, unknown>>();
   let cursor: string | null = null;
   for (let read = 0; read < MINE_PAGES; read++) {
     // The seam gives a member their own bookings and their children's only; the filter picks
@@ -1015,17 +1315,33 @@ async function myBookings(
       page.items.map((b) => text(b.values.class)).filter((id) => !id || !classes.has(id)),
     );
     for (const [id, values] of found) classes.set(id, values);
+    const kinds = await byIds(
+      ctx,
+      "my.list",
+      CLASS_TYPE,
+      [...found.values()].map((c) => text(c.classType)).filter((id) => !id || !types.has(id)),
+    );
+    for (const [id, values] of kinds) types.set(id, values);
     for (const booking of page.items) {
       const startsAt = text(classes.get(text(booking.values.class) ?? "")?.startsAt);
-      // Only classes that have not started, unless they asked for every one.
-      if (!input.upcoming || (startsAt !== null && Date.parse(startsAt) > now)) items.push(booking);
+      const klass = classes.get(text(booking.values.class) ?? "");
+      // Only classes that have not started, unless they asked for every one; and one they are in
+      // that is on now, when it is joined online: its link is given until it ends.
+      const onNow =
+        booking.values.state === "booked" &&
+        klass !== undefined &&
+        Date.parse(text(klass.endsAt) ?? "") > now &&
+        onlineMode(klass, types.get(text(klass.classType) ?? "")) !== "in_person";
+      if (!input.upcoming || (startsAt !== null && Date.parse(startsAt) > now) || onNow) {
+        items.push(booking);
+      }
     }
     cursor = page.nextCursor ?? null;
     if (!input.upcoming || !cursor || items.length >= input.limit) break;
     const oldest = text(page.items.at(-1)?.createdAt);
     if (oldest !== null && Date.parse(oldest) < now - BOOKED_AHEAD_MOST) break;
   }
-  return { items: items.slice(0, input.limit), classes };
+  return { items: items.slice(0, input.limit), classes, types };
 }
 
 export const mine = defineTool({
@@ -1047,7 +1363,10 @@ export const mine = defineTool({
     state: z
       .enum(["booked", "pending", "waiting", "cancelled", "late_cancelled", "left"])
       .optional(),
-    upcoming: z.boolean().default(true).describe("Only classes that have not started"),
+    upcoming: z
+      .boolean()
+      .default(true)
+      .describe("Only classes that have not started, and one joined online until it ends"),
     limit: z.number().int().min(1).max(100).default(50),
   }),
   output: z.object({
@@ -1082,6 +1401,24 @@ export const mine = defineTool({
         staffMember: z.string().nullable(),
         room: z.string().nullable(),
         stream: streamOf,
+        cancelledReason: z
+          .string()
+          .nullable()
+          .describe("What the business wrote for customers when it cancelled the class"),
+        standsInFor: z
+          .string()
+          .nullable()
+          .describe("Who usually takes it, when the staff member is standing in"),
+        online: z
+          .object({
+            joining: z
+              .boolean()
+              .describe("They join online; otherwise they have a place in the room"),
+            opensAt: z.string().nullable().describe("From when joinLink gives them the link"),
+            closesAt: z.string().nullable(),
+          })
+          .nullable()
+          .describe("While booked into a class that is joined online, too or only"),
       }),
     ),
   }),
@@ -1089,24 +1426,17 @@ export const mine = defineTool({
   audiences: ["customer"],
   async handler(input, ctx) {
     const whose = input.personId ?? (await familyOf(ctx)).self.personId;
-    const { items, classes } = await myBookings(ctx, whose, input);
+    const { items, classes, types } = await myBookings(ctx, whose, input);
     const waitingIds = items.filter((b) => b.values.state === "waiting").map((b) => b.id);
     const bookedIds = items.filter((b) => b.values.state === "booked").map((b) => b.id);
-    // The stream each class is in, as the timetable shows it (ADR 1350). Their own read: a class
-    // type booked by staff only is theirs to read once they are booked into it.
-    const types = await byIds(
-      ctx,
-      "my.list",
-      CLASS_TYPE,
-      [...classes.values()].map((c) => text(c.classType)),
-    );
+    // The stream each class is in, as the timetable shows it (ADR 1350).
     const streams = await streamsOf(ctx, "public.list", types);
     const [staffMembers, rooms, waitingAt, inTimeUntil] = await Promise.all([
       byIds(
         ctx,
         "public.list",
         STAFF_MEMBER,
-        [...classes.values()].map((c) => text(c.staffMember)),
+        [...classes.values()].flatMap((c) => [text(c.staffMember), text(c.usualStaffMember)]),
       ),
       byIds(
         ctx,
@@ -1119,6 +1449,16 @@ export const mine = defineTool({
       Promise.all(bookedIds.map((id) => cancelInTimeUntil(ctx, id))),
     ]);
     const cancelBy = new Map(bookedIds.map((id, i) => [id, inTimeUntil[i] ?? null]));
+    // When each online class's link opens, for the bookings that are given it.
+    const linkTimes = new Map<string, LinkTimes>();
+    for (const booking of items) {
+      const classId = text(booking.values.class) ?? "";
+      const klass = classes.get(classId);
+      if (text(booking.values.state) !== "booked" || !klass || linkTimes.has(classId)) continue;
+      if (onlineMode(klass, types.get(text(klass.classType) ?? "")) === "in_person") continue;
+      const { link } = await placesOf(ctx, classId);
+      if (link) linkTimes.set(classId, link);
+    }
     const positions = new Map(waitingIds.map((id, i) => [id, waitingAt[i]?.position ?? null]));
     const bookings = items
       .map((booking) => {
@@ -1126,6 +1466,9 @@ export const mine = defineTool({
         const klass = (classId && classes.get(classId)) || {};
         const staffMemberId = text(klass.staffMember);
         const roomId = text(klass.room);
+        const usual = text(klass.usualStaffMember);
+        const link = text(booking.values.state) === "booked" ? linkTimes.get(classId ?? "") : null;
+        const only = onlineMode(klass, types.get(text(klass.classType) ?? "")) === "only";
         return {
           id: booking.id,
           personId: text(booking.values.person),
@@ -1144,10 +1487,63 @@ export const mine = defineTool({
           staffMember: staffMemberId ? text(staffMembers.get(staffMemberId)?.name) : null,
           room: roomId ? text(rooms.get(roomId)?.name) : null,
           stream: streams.get(text(klass.classType) ?? "") ?? null,
+          cancelledReason: text(klass.state) === "cancelled" ? text(klass.membersReason) : null,
+          standsInFor:
+            usual && staffMemberId && usual !== staffMemberId
+              ? text(staffMembers.get(usual)?.name)
+              : null,
+          online: link ? { joining: only || flag(booking.values.online), ...link } : null,
         };
       })
       .sort((a, b) => (a.startsAt ?? "").localeCompare(b.startsAt ?? ""));
     return { bookings };
+  },
+});
+
+export const joinLink = defineTool({
+  description:
+    "The online link of a class the signed-in customer (or a child linked to them) is booked " +
+    "into: `open` with the link, from the business's minutes before it starts (15 to begin with) " +
+    "until it ends; `wait` with when it opens; `no_link` when it is open and the business has " +
+    "not added one; `over` once the class has ended. Refused for a booking that is not theirs, is " +
+    "cancelled, or is of a class that is not joined online. Nobody else is ever given the link. " +
+    "Read-only.",
+  input: z.object({ bookingId: z.string().min(1).max(64) }),
+  output: z.union([
+    z.object({
+      result: z.enum(["open", "wait", "no_link", "over"]),
+      link: z.string().nullable().describe("Only when open"),
+      opensAt: z.string().nullable(),
+      closesAt: z.string().nullable(),
+    }),
+    refused,
+  ]),
+  risk: "read",
+  audiences: ["customer"],
+  async handler(input, ctx) {
+    try {
+      // The host's answer, by its own clock (ADR 2141): the value only while it is open.
+      const given = await ctx.ops.call<{ value: string | null } & LinkTimes>("my.given", {
+        object: BOOKING,
+        id: input.bookingId,
+        key: "onlineLink",
+      });
+      const { value: link, opensAt, closesAt } = given;
+      const now = Date.now();
+      const result = link
+        ? ("open" as const)
+        : closesAt !== null && Date.parse(closesAt) <= now
+          ? ("over" as const)
+          : opensAt !== null && Date.parse(opensAt) > now
+            ? ("wait" as const)
+            : ("no_link" as const);
+      return { result, link, opensAt, closesAt };
+    } catch (error) {
+      if (error instanceof OpsCallError && error.code === "not_found") {
+        return refuse("not_found", "There is no online link for this booking.");
+      }
+      throw error;
+    }
   },
 });
 
@@ -1222,6 +1618,7 @@ export const bookFor = defineTool({
       .default(false)
       .describe("A person on file, a full class: put them on its waitlist instead"),
     note: z.string().max(2000).optional(),
+    online: joinsOnline,
   }),
   output: z.union([
     booked.extend({ personId: z.string() }),
@@ -1253,6 +1650,7 @@ export const bookFor = defineTool({
       ...(input.paidAtDesk ? { paidOtherwise: true } : {}),
       ...(staff?.userId ? { bookedBy: staff.userId } : {}),
       ...(input.note ? { note: input.note } : {}),
+      ...(input.online ? { online: true } : {}),
     };
     try {
       if (input.personId) {
@@ -1260,7 +1658,7 @@ export const bookFor = defineTool({
           ctx,
           "record.create",
           { ...values, person: input.personId },
-          input.waitlist,
+          input.waitlist && !input.online,
         );
         return { ...(await answerOf(ctx, input.classId, made)), personId: input.personId };
       }
@@ -1423,7 +1821,26 @@ const staffClass = z.object({
   state: z.string().nullable(),
   staffOnly: z.boolean().describe("Its class type is booked by staff only"),
   weekly: z.boolean().describe("Made by a weekly class: it can be moved for every week"),
+  standsInFor: z
+    .string()
+    .nullable()
+    .describe("Who usually takes it, when its staff member is standing in"),
+  membersReason: z.string().nullable().describe("What customers read of why it was cancelled"),
+  notes: z.string().nullable().describe("The note customers read"),
+  wetPlace: z.string().nullable().describe("Where it moves in wet weather"),
+  labels: z.array(z.string()).describe("This class's own labels, by id"),
+  online: z
+    .object({
+      own: z.enum(["in_person", "also", "only"]).nullable().describe("Null: as its class type"),
+      mode: z.enum(["in_person", "also", "only"]).describe("What it comes to"),
+      link: z.string().nullable().describe("This class's own link; null: its class type's"),
+    })
+    .describe("Whether it is joined online"),
 });
+
+const MODES = ["in_person", "also", "only"] as const;
+type Mode = (typeof MODES)[number];
+const modeOf = (value: unknown): Mode | null => MODES.find((mode) => mode === value) ?? null;
 
 async function staffClasses(ctx: Ctx, classes: RecordShape[]) {
   const of = (object: string, field: string) =>
@@ -1434,7 +1851,12 @@ async function staffClasses(ctx: Ctx, classes: RecordShape[]) {
       classes.map((c) => text(c.values[field])),
     );
   const types = await of(CLASS_TYPE, "classType");
-  const staffMembers = await of(STAFF_MEMBER, "staffMember");
+  const staffMembers = await byIds(
+    ctx,
+    "record.list",
+    STAFF_MEMBER,
+    classes.flatMap((c) => [text(c.values.staffMember), text(c.values.usualStaffMember)]),
+  );
   const rooms = await of(ROOM, "room");
   const streams = await streamsOf(ctx, "record.list", types);
   const name = (found: Map<string, Record<string, unknown>>, id: unknown) =>
@@ -1443,6 +1865,7 @@ async function staffClasses(ctx: Ctx, classes: RecordShape[]) {
     const v = klass.values;
     const typeId = text(v.classType);
     const type = typeId ? types.get(typeId) : undefined;
+    const usual = text(v.usualStaffMember);
     return {
       id: klass.id,
       title: text(v.title) ?? text(klass.title),
@@ -1461,6 +1884,19 @@ async function staffClasses(ctx: Ctx, classes: RecordShape[]) {
       state: text(v.state),
       staffOnly: flag(type?.staffOnly),
       weekly: Boolean(text(v.series)),
+      standsInFor:
+        usual && text(v.staffMember) && usual !== text(v.staffMember)
+          ? name(staffMembers, usual)
+          : null,
+      membersReason: text(v.membersReason),
+      notes: text(v.notes),
+      wetPlace: text(v.wetPlace),
+      labels: ids(v.labels),
+      online: {
+        own: modeOf(v.online),
+        mode: modeOf(onlineMode(v, type)) ?? "in_person",
+        link: text(v.onlineLink),
+      },
     };
   });
 }
@@ -1565,6 +2001,10 @@ const streamClass = z.object({
   id: z.string().describe("The class type"),
   name: z.string().nullable(),
   times: z.array(weeklyTime).describe("Its weekly classes that are still on, earliest first"),
+  labels: z.array(z.string()).describe("Its labels, by id"),
+  online: z.enum(["in_person", "also", "only"]).describe("Whether its classes are joined online"),
+  onlineLink: z.string().nullable().describe("The link they are joined with"),
+  offWebsite: z.boolean().describe("Visitors to the website do not see its classes"),
 });
 
 const WEEKDAY_ORDER = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
@@ -1573,8 +2013,9 @@ export const streams = defineTool({
   description:
     "Staff's set-up view of classes: every stream in its order with its colour and icon and the " +
     "classes (class types) in it, each with the weekly times it is on (days, start, minutes, " +
-    "room, class capacity); then the classes in no stream; and the rooms a new class can be put " +
-    "in. A class whose stream was deleted is among those in no stream. A weekly time whose last " +
+    "room, class capacity), its labels, whether it is joined online and with what link, and whether " +
+    "the website hides it; then the classes in no stream; the rooms a new class can be put " +
+    "in; and every label. A class whose stream was deleted is among those in no stream. A weekly time whose last " +
     "date has passed is left out. Read-only.",
   input: z.object({}),
   output: z.object({
@@ -1589,22 +2030,25 @@ export const streams = defineTool({
     ),
     unstreamed: z.array(streamClass).describe("The classes in no stream"),
     rooms: z.array(z.object({ id: z.string(), name: z.string().nullable() })),
+    labels: z.array(z.object({ id: z.string(), name: z.string().nullable() })),
   }),
   risk: "read",
   permission: TIMETABLE,
   async handler(_input, ctx) {
     const list = (object: string, extra: Record<string, unknown> = {}) =>
       ctx.ops.call<ListShape>("record.list", { object, limit: 200, ...extra });
-    const [found, types, series, rooms] = await Promise.all([
+    const [found, types, series, rooms, labels] = await Promise.all([
       list(STREAM, { sort: { field: "name", direction: "asc" } }),
       list(CLASS_TYPE, { sort: { field: "name", direction: "asc" } }),
       list(SERIES, { filter: { field: "state", op: "eq", value: "active" } }),
       list(ROOM, { sort: { field: "name", direction: "asc" } }),
+      list(LABEL, { sort: { field: "name", direction: "asc" } }),
     ]);
     const byName = (a: RecordShape, b: RecordShape) =>
       (text(a.values.name) ?? "").localeCompare(text(b.values.name) ?? "");
     types.items.sort(byName);
     rooms.items.sort(byName);
+    labels.items.sort(byName);
     found.items.sort(byName);
     const roomName = new Map(rooms.items.map((r) => [r.id, text(r.values.name)]));
     // A day behind UTC's date, so a time on its last date is not dropped early in any zone.
@@ -1630,6 +2074,10 @@ export const streams = defineTool({
       id: type.id,
       name: text(type.values.name),
       times: timesOf(type.id),
+      labels: ids(type.values.labels),
+      online: modeOf(type.values.online) ?? ("in_person" as const),
+      onlineLink: text(type.values.onlineLink),
+      offWebsite: flag(type.values.offWebsite),
     });
     const order = (s: RecordShape) => num(s.values.order) ?? Number.MAX_SAFE_INTEGER;
     const sorted = [...found.items].sort((a, b) => order(a) - order(b));
@@ -1646,6 +2094,7 @@ export const streams = defineTool({
         .filter((type) => !known.has(text(type.values.stream) ?? ""))
         .map(classOf),
       rooms: rooms.items.map((r) => ({ id: r.id, name: text(r.values.name) })),
+      labels: labels.items.map((l) => ({ id: l.id, name: text(l.values.name) })),
     };
   },
 });
@@ -1749,6 +2198,82 @@ export const classAdd = defineTool({
       })),
     });
     return { result: "added" as const, classTypeId: classTypeId as string, seriesIds: ids };
+  },
+});
+
+export const classOnce = defineTool({
+  description:
+    "Add one dated class outside the weekly timetable: of a class type there is, or of a new one " +
+    "by its name (in the stream given, or in none). Its date and start are local times of the " +
+    "time zone given. Refused, with nothing made, when that time has passed (past), or when " +
+    "a new class's name is one there is already (name_taken: give its classTypeId).",
+  input: z.object({
+    classTypeId: z.string().min(1).max(64).optional().describe("The class it is one of"),
+    name: z.string().trim().min(1).max(80).optional().describe("Or a new class's name"),
+    streamId: z.string().min(1).max(64).optional().describe("The stream a new class is in"),
+    date: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/)
+      .describe("The local date it is on, YYYY-MM-DD"),
+    time: z
+      .string()
+      .regex(/^([01]\d|2[0-3]):[0-5]\d$/)
+      .describe("When it starts, HH:MM local time"),
+    length: z.number().int().min(5).max(1440).describe("In minutes"),
+    timeZone: z.string().min(1).max(64).describe("The zone its times are in: Australia/Sydney"),
+    places: z.number().int().min(0).max(10_000).describe("Its class capacity"),
+    roomId: z.string().min(1).max(64).optional().describe("Where it is on"),
+    staffMemberId: z.string().min(1).max(64).optional().describe("Who takes it"),
+    notes: z.string().trim().max(2000).optional().describe("A note customers read"),
+    wetPlace: z.string().trim().max(200).optional().describe("Where it moves in wet weather"),
+  }),
+  output: z.object({
+    result: z.literal("added"),
+    classId: z.string(),
+    classTypeId: z.string(),
+  }),
+  risk: "write",
+  permission: TIMETABLE,
+  async handler(input, ctx) {
+    const fail = (reason: string, message: string): never => {
+      throw new OpsCallError("invalid_input", message, { reason });
+    };
+    if (Boolean(input.classTypeId) === Boolean(input.name)) {
+      fail("one_of", "Give classTypeId, or the name of a new class.");
+    }
+    const starts = localInstant(input.date, input.time, input.timeZone);
+    if (starts <= Date.now()) fail("past", "That time has passed. Choose a later one.");
+    let classTypeId = input.classTypeId;
+    if (input.name) {
+      const wanted = input.name.toLowerCase();
+      const types = await ctx.ops.call<ListShape>("record.list", {
+        object: CLASS_TYPE,
+        limit: 200,
+      });
+      if (types.items.some((t) => (text(t.values.name) ?? "").toLowerCase() === wanted)) {
+        fail("name_taken", `${input.name} is already a class. Choose it from the list.`);
+      }
+      const made = await ctx.ops.call<{ id: string }>("record.create", {
+        object: CLASS_TYPE,
+        values: { name: input.name, ...(input.streamId ? { stream: input.streamId } : {}) },
+      });
+      classTypeId = made.id;
+    }
+    const made = await ctx.ops.call<{ id: string }>("record.create", {
+      object: CLASS,
+      values: {
+        classType: classTypeId,
+        startsAt: new Date(starts).toISOString(),
+        endsAt: new Date(starts + input.length * MINUTE).toISOString(),
+        timezone: input.timeZone,
+        places: input.places,
+        ...(input.roomId ? { room: input.roomId } : {}),
+        ...(input.staffMemberId ? { staffMember: input.staffMemberId } : {}),
+        ...(input.notes ? { notes: input.notes } : {}),
+        ...(input.wetPlace ? { wetPlace: input.wetPlace } : {}),
+      },
+    });
+    return { result: "added" as const, classId: made.id, classTypeId: classTypeId as string };
   },
 });
 
@@ -2122,6 +2647,12 @@ export const closeGym = defineTool({
       .regex(/^\d{4}-\d{2}-\d{2}$/)
       .describe("The last day closed, YYYY-MM-DD; the same as from for one day"),
     reason: z.string().trim().max(120).optional().describe("Why, as staff read it"),
+    membersReason: z
+      .string()
+      .trim()
+      .max(200)
+      .optional()
+      .describe("Why, as customers read it: on each class it cancels, and in their email"),
     today: z
       .string()
       .regex(/^\d{4}-\d{2}-\d{2}$/)
@@ -2143,6 +2674,7 @@ export const closeGym = defineTool({
       name: input.reason || "Closed",
       fromDate: input.from,
       untilDate: input.until,
+      ...(input.membersReason ? { membersReason: input.membersReason } : {}),
     };
     const none = { classes: 0, bookings: 0 };
     if (input.confirm === undefined) {
@@ -2481,6 +3013,7 @@ export const classList = defineTool({
           .string()
           .nullable()
           .describe("While waiting: why a free place could not be theirs (what they hold)"),
+        online: z.boolean().describe("They join online, and take no place in the room"),
       }),
     ),
   }),
@@ -2514,6 +3047,7 @@ export const classList = defineTool({
           promotedAt: text(booking.values.promotedAt),
           cancelBy: cancelBy.get(booking.id) ?? null,
           passedOver: text(booking.values.passedOverReason),
+          online: flag(booking.values.online),
         };
       }),
     };
@@ -2939,7 +3473,8 @@ export const move = defineTool({
 
 export const cancelClass = defineTool({
   description:
-    "Cancel a scheduled class that has not ended, with a reason: in the same batch every booking " +
+    "Cancel a scheduled class that has not ended, with a reason for staff and one for customers, " +
+    "who still find it on the timetable, crossed out: in the same batch every booking " +
     "of it holding a place or a use (booked, waiting, held while paying, ticked as come, marked " +
     "not come, cancelled late) is cancelled by the business, each place given back and each use " +
     "returned once. A person's act: the assistant, MCP clients and automations may ask, and it " +
@@ -2949,7 +3484,16 @@ export const cancelClass = defineTool({
     "drop-ins, come in a later release.)",
   input: z.object({
     classId: z.string().min(1).max(64),
-    reason: z.string().trim().min(3).max(2000),
+    reason: z.string().trim().min(3).max(2000).describe("Why, as staff read it: never shown"),
+    membersReason: z
+      .string()
+      .trim()
+      .max(200)
+      .optional()
+      .describe(
+        "Why, as customers read it, on the timetable and in the email: Mia is away today. Left " +
+          "out, they read only that it is cancelled.",
+      ),
   }),
   output: z.object({
     result: z.literal("cancelled"),
@@ -2975,7 +3519,11 @@ export const cancelClass = defineTool({
           object: CLASS,
           id: input.classId,
           from: "scheduled",
-          values: { state: "cancelled", cancelledReason: input.reason },
+          values: {
+            state: "cancelled",
+            cancelledReason: input.reason,
+            ...(input.membersReason ? { membersReason: input.membersReason } : {}),
+          },
         });
         break;
       } catch (error) {

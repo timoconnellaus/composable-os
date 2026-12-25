@@ -1463,6 +1463,8 @@ export async function closureWritten(
     generated: ObjectDefinition;
     stateField: string;
     cancel: string;
+    /** What the closure says of why, in the record's own fields (`closures.copy`). */
+    told: Record<string, unknown>;
     id: string;
     date: string;
     claimed: number;
@@ -1508,6 +1510,9 @@ export async function closureWritten(
         generated,
         stateField,
         cancel: def.cancel,
+        told: Object.fromEntries(
+          Object.entries(closure.copy ?? {}).map(([to, from]) => [to, after[from] ?? null]),
+        ),
         id: row.id,
         date,
         claimed,
@@ -1532,7 +1537,8 @@ export async function closureWritten(
   for (const t of targets) {
     if (t.generated.capacity)
       ctx.write(guardStatement("claimed", t.generated.name, t.id, t.claimed));
-    await records().update(ctx, t.generated, t.id, { [t.stateField]: t.cancel }, { by: "host" });
+    const values = { ...t.told, [t.stateField]: t.cancel };
+    await records().update(ctx, t.generated, t.id, values, { by: "host" });
   }
 }
 

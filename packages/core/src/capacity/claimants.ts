@@ -65,6 +65,13 @@ export async function claimantMove(
   if (!claims || !field) return;
   // Ticked only where it may be, judged once, when the record is made: it never changes after.
   if (before === null && claims.unless && holdsNoPlace(claims, after)) {
+    // One that takes no place has none to wait for.
+    if (claims.waitlist && after[field] === claims.waitlist.state) {
+      throw new ValidationError(
+        `A ${object.label.toLowerCase()} that takes no place does not wait for one`,
+        { field: claims.unless.field, rule: "claim_unless" },
+      );
+    }
     const org = orgReader(ctx.db);
     if (!(await choiceHolds(pathReader(org, object, after), claims.unless.allowed))) {
       const flag = object.fields.find((f) => f.name === claims.unless?.field);

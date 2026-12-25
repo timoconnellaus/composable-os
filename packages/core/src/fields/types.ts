@@ -1114,7 +1114,15 @@ export interface RecurringDefinition {
   cancel: string;
   ended?: { field: string; in: readonly string[] } | undefined;
   /** The closure object's registry name and its date fields. */
-  closures?: { object: string; from: string; until: string } | undefined;
+  closures?:
+    | {
+        object: string;
+        from: string;
+        until: string;
+        /** Fields of each record a closure cancels, by the closure's field each is filled from. */
+        copy?: Readonly<Record<string, string>> | undefined;
+      }
+    | undefined;
   horizonDays: number;
   /** The horizon is never less than the largest value of this object's number field (days). */
   horizonAtLeast?: { object: string; field: string } | undefined;

@@ -470,7 +470,7 @@ describe("a change or a cancellation by the gym (criterion 13)", { timeout: 60_0
     await mailsOnce(other.email, 1);
     const asked = await run(
       "x.bookings.cancelClass",
-      { classId: k, reason: "The coach is unwell" },
+      { classId: k, reason: "Private: pay", membersReason: "The coach is unwell" },
       staff({ actor: "assistant" }),
     ).catch((e: { code?: string; details?: { actionId?: string } }) => e);
     expect((asked as { code?: string }).code).toBe("pending_approval");
@@ -495,6 +495,8 @@ describe("a change or a cancellation by the gym (criterion 13)", { timeout: 60_0
         expect.stringMatching(/^Cancelled by the business: /),
       ]);
       expect(mails[1]?.text).toContain("The reason: The coach is unwell");
+      // Staff's own reason is theirs alone (stage 154, ADR 2143).
+      expect(mails[1]?.text).not.toContain("Private");
       expect(mails[1]?.attachments?.[0]?.content).toContain("METHOD:CANCEL");
     }
     // The reminder of a cancelled class is never sent (its conditions: scheduled).

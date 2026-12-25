@@ -90,6 +90,8 @@ const OPENED = [
   "me.signOut",
   "me.update",
   "my.get",
+  // Stage 154 (ADR 2141): a field given for a while, as an online class's link is.
+  "my.given",
   "my.list",
 ];
 

@@ -82,7 +82,7 @@ const timetable = (id: string) =>
           copy: { coach: "coach", places: "places" },
           cancel: "cancelled",
           ended: { field: "state", in: ["ended"] },
-          closures: { object: "closure", from: "from", until: "until" },
+          closures: { object: "closure", from: "from", until: "until", copy: { why: "why" } },
           horizonDays: 56,
           horizonAtLeast: { object: "rules", field: "opensDays" },
         },
@@ -100,6 +100,7 @@ const timetable = (id: string) =>
           timezone: { type: "timezone", label: "Time zone" },
           coach: { type: "text", label: "Coach" },
           places: { type: "number", label: "Places" },
+          why: { type: "text", label: "Why" },
           changed: { type: "boolean", label: "Changed", readOnly: true },
           state: {
             type: "select",
@@ -167,6 +168,7 @@ const timetable = (id: string) =>
           name: { type: "text", label: "Name", required: true },
           from: { type: "date", label: "From" },
           until: { type: "date", label: "Until" },
+          why: { type: "text", label: "Why" },
         },
       },
     },
@@ -524,7 +526,10 @@ describe("exceptions and changes", () => {
     // 10 to 19 November inclusive, local dates.
     await invoke(
       "record.create",
-      { object: CLOSURE, values: { name: "Holidays", from: "2026-11-10", until: "2026-11-19" } },
+      {
+        object: CLOSURE,
+        values: { name: "Holidays", from: "2026-11-10", until: "2026-11-19", why: "Closed today." },
+      },
       as(now),
     );
     const classes = await made(id);
@@ -534,6 +539,8 @@ describe("exceptions and changes", () => {
         c.date,
         inside(c.date) ? "cancelled" : "scheduled",
       ]);
+      // Written with the cancel, from the closure (stage 154, ADR 2143): never on another.
+      expect(c.values.why ?? null).toBe(inside(c.date) ? "Closed today." : null);
     }
     expect(classes.filter((c) => inside(c.date)).map((c) => c.date)).toEqual([
       "2026-11-10",
