@@ -34,6 +34,8 @@
         "x.bookings.markAll",
         "x.bookings.markAttended",
         "x.bookings.markNoShow",
+        "x.bookings.myCoachPage",
+        "x.bookings.myCoachPageSave",
         "x.bookings.roster",
         "x.bookings.undoAttended",
         "x.dailychecks.day",
@@ -216,7 +218,7 @@
       "name": "rostering.staffmember",
       "pack": "rostering",
       "label": "{Term:staffmember}",
-      "description": "Shifts: sees the roster and their own shifts, offers and takes shifts, says when they are away, records their time and asks for leave, sees their own leave balances, has their own calendar feed and sees their own hours for each pay period.",
+      "description": "Shifts: sees the roster and their own shifts, offers and takes shifts, says when they are away, records their time and asks for leave, sees their own leave balances, has their own calendar feed, sees their own hours for each pay period and keeps their own certificates.",
       "read": [],
       "operations": [
         "access.mine",
@@ -239,6 +241,11 @@
         "x.rostering.away",
         "x.rostering.back",
         "x.rostering.cancelLeave",
+        "x.rostering.certificateDrop",
+        "x.rostering.certificateHold",
+        "x.rostering.certificateShow",
+        "x.rostering.certificatesAsked",
+        "x.rostering.certificatesPerson",
         "x.rostering.checklist",
         "x.rostering.checklistDone",
         "x.rostering.clockIn",
@@ -277,7 +284,7 @@
       "name": "rostering.team",
       "pack": "rostering",
       "label": "Rostered team",
-      "description": "Sees the roster and their own shifts, offers and takes shifts, says when they are away, records their time and asks for leave, sees their own leave balances, has their own calendar feed and sees their own hours for each pay period. Nothing else: no records, no people, no settings.",
+      "description": "Sees the roster and their own shifts, offers and takes shifts, says when they are away, records their time and asks for leave, sees their own leave balances, has their own calendar feed and sees their own hours for each pay period, and keeps their own certificates. Nothing else: no records, no people, no settings.",
       "read": [],
       "operations": [
         "access.mine",
@@ -300,6 +307,11 @@
         "x.rostering.away",
         "x.rostering.back",
         "x.rostering.cancelLeave",
+        "x.rostering.certificateDrop",
+        "x.rostering.certificateHold",
+        "x.rostering.certificateShow",
+        "x.rostering.certificatesAsked",
+        "x.rostering.certificatesPerson",
         "x.rostering.checklist",
         "x.rostering.checklistDone",
         "x.rostering.clockIn",
@@ -650,7 +662,7 @@
     {
       "permission": "rostering:manage",
       "pack": "rostering",
-      "label": "Rostering, rosters others: put people on shifts, say who may do which work, record others' time off, see shifts with nobody on them, mark a shift not worked, see everyone's checklists, and approve time and leave. Admins hold it.",
+      "label": "Rostering, rosters others: put people on shifts, say who may do which work, check certificates, record others' time off, see shifts with nobody on them, mark a shift not worked, see everyone's checklists, and approve time and leave. Admins hold it.",
       "restricted": true,
       "operations": [
         "x.rostering.addException",
@@ -661,6 +673,10 @@
         "x.rostering.awayList",
         "x.rostering.cancelApprovedLeave",
         "x.rostering.candidates",
+        "x.rostering.certificateCheck",
+        "x.rostering.certificateRemove",
+        "x.rostering.certificateSave",
+        "x.rostering.certificatesTeam",
         "x.rostering.check",
         "x.rostering.checklistCorrect",
         "x.rostering.checklistRuns",
@@ -715,6 +731,11 @@
         "x.rostering.away",
         "x.rostering.back",
         "x.rostering.cancelLeave",
+        "x.rostering.certificateDrop",
+        "x.rostering.certificateHold",
+        "x.rostering.certificateShow",
+        "x.rostering.certificatesAsked",
+        "x.rostering.certificatesPerson",
         "x.rostering.checklist",
         "x.rostering.checklistDone",
         "x.rostering.clockIn",
@@ -873,6 +894,14 @@
           "web": {
             "block": "bookings-one-to-ones",
             "export": "OneToOnes"
+          }
+        },
+        "coaches": {
+          "label": "{Term:staffmembers}",
+          "order": 12,
+          "web": {
+            "block": "bookings-coaches",
+            "export": "CoachList"
           }
         }
       }

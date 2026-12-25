@@ -316,7 +316,7 @@ export function Timetable({
   storage?: DeviceStorage | undefined;
   /** Where the payment provider sends a member back after paying for a class (a drop-in). */
   payReturnUrl?: string;
-  /** The address of a coach's own page (the Coaches block); undefined for one who has none. */
+  /** The address of a coach's own page (the CoachList block); undefined for one who has none. */
   coachHref?: (id: string) => string | undefined;
 }) {
   const now = useClock();

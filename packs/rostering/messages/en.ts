@@ -58,7 +58,7 @@ export const WORDS: Record<string, string> = {
   "rostering.certificates.fileOf": "See the file of {name}",
   "rostering.certificates.showOnPage": "Show on my page",
   "rostering.certificates.showHow":
-    "Members see its name while it's checked and in date. They never see the dates, the number or the file.",
+    "{Term:customers} see its name while it's checked and in date. They never see the dates, the number or the file.",
   "rostering.certificates.delete": "Delete",
   "rostering.certificates.deleteTitle": "Delete this {name}?",
   "rostering.certificates.deleteHow": "Its photo or file goes too. This can't be undone.",

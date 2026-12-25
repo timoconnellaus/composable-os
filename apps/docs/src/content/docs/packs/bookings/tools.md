@@ -1757,7 +1757,7 @@ One staff member's page: their photo and words, the certificates they chose to s
 
 ### myCoachPage
 
-The signed-in staff member's own page: the words members read, any they wrote that wait to be checked, and the certificates shown on it. Never another's. Read-only.
+The signed-in staff member's own page: the words customers read, any they wrote that wait to be checked, and the certificates shown on it. Never another's. Read-only.
 
 |  |  |
 | --- | --- |
@@ -1777,15 +1777,15 @@ No fields.
 | `page.id` | string | yes |   |   |
 | `page.name` | string | yes |   |   |
 | `page.photo` | string or null | yes |   |   |
-| `page.words` | string or null | yes |   | What members read now |
+| `page.words` | string or null | yes |   | What customers read now |
 | `page.waiting` | string or null | yes |   | Words they wrote that nobody has checked yet |
 | `page.certificates` | array of string | yes |   | The names of the certificates shown on the page |
-| `page.shown` | boolean | yes |   | Members can open this page |
+| `page.shown` | boolean | yes |   | Customers can open this page |
 | `checked` | boolean | yes |   | Somebody at the business checks their words before they show |
 
 ### myCoachPageSave
 
-The signed-in staff member changes what their own page says about them. It shows at once, or waits for somebody at the business to check it, as the business chose; the words members read stay until then. Never another's.
+The signed-in staff member changes what their own page says about them. It shows at once, or waits for somebody at the business to check it, as the business chose; the words customers read stay until then. Never another's.
 
 |  |  |
 | --- | --- |
@@ -1807,7 +1807,7 @@ The signed-in staff member changes what their own page says about them. It shows
 
 ### coachWords
 
-One staff member's page as the business sees it: the words members read, and any the staff member wrote that wait to be checked. Read-only.
+One staff member's page as the business sees it: the words customers read, and any the staff member wrote that wait to be checked. Read-only.
 
 |  |  |
 | --- | --- |
@@ -1828,14 +1828,14 @@ One staff member's page as the business sees it: the words members read, and any
 | `page.id` | string | yes |   |   |
 | `page.name` | string | yes |   |   |
 | `page.photo` | string or null | yes |   |   |
-| `page.words` | string or null | yes |   | What members read now |
+| `page.words` | string or null | yes |   | What customers read now |
 | `page.waiting` | string or null | yes |   | Words they wrote that nobody has checked yet |
 | `page.certificates` | array of string | yes |   | The names of the certificates shown on the page |
-| `page.shown` | boolean | yes |   | Members can open this page |
+| `page.shown` | boolean | yes |   | Customers can open this page |
 
 ### coachWordsCheck
 
-Somebody at the business answers the words a staff member wrote for their page: show them to members, or keep the ones that show now. `seen` is what they read: words changed since are not shown.
+Somebody at the business answers the words a staff member wrote for their page: show them to customers, or keep the ones that show now. `seen` is what they read: words changed since are not shown.
 
 |  |  |
 | --- | --- |

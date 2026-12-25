@@ -107,12 +107,7 @@ function Words({
           </FieldDescription>
         </Field>
         {failed ? <FieldError>{t("gym.coachPage.notSaved")}</FieldError> : null}
-        <Button
-          type="submit"
-          size="touch"
-          className="justify-self-start"
-          disabled={save.isPending}
-        >
+        <Button type="submit" size="touch" className="justify-self-start" disabled={save.isPending}>
           {t("gym.coachPage.save")}
         </Button>
       </Form>

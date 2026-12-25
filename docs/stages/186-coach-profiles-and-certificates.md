@@ -95,14 +95,14 @@ stage 64 step 5. "My page" and "My certificates" are on the web only; the staff 
 
 ## Status
 
-- **Step 1** — built — PR #PRNUM — The host: certificates and the rule on putting somebody on work,
+- **Step 1** — built — PR #1339 — The host: certificates and the rule on putting somebody on work,
   reminders, managers and where people work (ADRs 2460 and 2461; migration 2660, which only adds)
 
-- **Step 2** — built — PR #PRNUM — Rostering: its certificate tools and settings, Certificates,
+- **Step 2** — built — PR #1339 — Rostering: its certificate tools and settings, Certificates,
   Certificates you ask for and My certificates
 
-- **Step 3** — built — PR #PRNUM — Bookings: a page about each coach in the app and on the website, My
+- **Step 3** — built — PR #1339 — Bookings: a page about each coach in the app and on the website, My
   page and "Their page" on the coach's record (ADR 2462)
 
-- **Step 4** — built — PR #PRNUM — Users and roles, the gym's words for roles, its menu, set-up and
+- **Step 4** — built — PR #1339 — Users and roles, the gym's words for roles, its menu, set-up and
   demo, the docs, and both packs' journeys in a trades business

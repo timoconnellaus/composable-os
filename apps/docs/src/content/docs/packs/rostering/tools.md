@@ -3409,7 +3409,7 @@ Say you have checked a certificate a member of staff holds, so it counts, or tha
 
 ### certificateShow
 
-Whether a certificate of your own is named on your page. Members read its name and nothing else, and only while it is checked and in date.
+Whether a certificate of your own is named on your page. Customers read its name and nothing else, and only while it is checked and in date.
 
 |  |  |
 | --- | --- |

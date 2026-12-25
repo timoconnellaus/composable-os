@@ -26,7 +26,7 @@ import {
 import { Badge } from "../ui-badge/badge.tsx";
 import { Button } from "../ui-button/button.tsx";
 import { EmptyState } from "../ui-empty-state/empty-state.tsx";
-import { FieldError } from "../ui-field/field.tsx";
+import { Field, FieldError, FieldLabel } from "../ui-field/field.tsx";
 import { PageHeader } from "../ui-page-layout/page-layout.tsx";
 import { Switch } from "../ui-switch/switch.tsx";
 import { HoldForm, type HoldHooks } from "./hold-form.tsx";
@@ -122,15 +122,17 @@ function HeldRow({
         </span>
       </div>
       {own && checked ? (
-        <label htmlFor={switchId} className="flex min-h-11 items-center gap-3 text-sm">
+        <Field orientation="horizontal" className="min-h-11 w-auto items-center gap-3">
           <Switch
             id={switchId}
             checked={one.shown}
             disabled={busy}
             onCheckedChange={(on) => onShow(on === true)}
           />
-          {t("rostering.certificates.showOnPage")}
-        </label>
+          <FieldLabel htmlFor={switchId} className="font-normal">
+            {t("rostering.certificates.showOnPage")}
+          </FieldLabel>
+        </Field>
       ) : null}
     </div>
   );

@@ -206,7 +206,7 @@ export const certificateCheck = defineTool({
 
 export const certificateShow = defineTool({
   description:
-    "Whether a certificate of your own is named on your page. Members read its name and nothing " +
+    "Whether a certificate of your own is named on your page. Customers read its name and nothing " +
     "else, and only while it is checked and in date.",
   input: z.object({ id: heldId, shown: z.boolean() }),
   output: z.object({ id: z.string(), shown: z.boolean() }),

@@ -893,7 +893,7 @@ export const staffingCertificatesShow = defineOperation({
   name: "staffing.certificates.show",
   description:
     "Tool-only (a shipped pack's tool): whether a certificate of your own is named on your page. " +
-    "Members read its name and nothing else, and only while it is checked and in date. Only the " +
+    "Customers read its name and nothing else, and only while it is checked and in date. Only the " +
     "person it belongs to.",
   input: z.object({ id: heldId, shown: z.boolean() }),
   output: z.object({ id: z.string(), shown: z.boolean() }),
@@ -962,7 +962,7 @@ export const staffingCertificatesShown = defineOperation({
   name: "staffing.certificates.shown",
   description:
     "Tool-only (a shipped pack's tool): the names of the certificates a member of staff chose to " +
-    "show on their page, by their staff profile (a coach). Only ones somebody has checked and that " +
+    "show on their page, by their staff profile. Only ones somebody has checked and that " +
     "are in date today; never a date, a number, a file or whether one is missing. Read-only.",
   input: z.object({
     object: objectName.describe("The staff profile's object"),

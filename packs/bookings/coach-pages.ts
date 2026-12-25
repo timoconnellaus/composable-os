@@ -248,10 +248,10 @@ const wordsPage = z.object({
   id: z.string(),
   name: z.string(),
   photo: z.string().nullable(),
-  words: z.string().nullable().describe("What members read now"),
+  words: z.string().nullable().describe("What customers read now"),
   waiting: z.string().nullable().describe("Words they wrote that nobody has checked yet"),
   certificates: z.array(z.string()).describe("The names of the certificates shown on the page"),
-  shown: z.boolean().describe("Members can open this page"),
+  shown: z.boolean().describe("Customers can open this page"),
 });
 
 async function wordsPageOf(ctx: Ctx, coach: RecordShape, pages: boolean) {
@@ -280,7 +280,7 @@ async function own(ctx: Ctx): Promise<RecordShape | null> {
 
 export const myCoachPage = defineTool({
   description:
-    "The signed-in {term:staffmember}'s own page: the words members read, any they wrote that wait to " +
+    "The signed-in {term:staffmember}'s own page: the words customers read, any they wrote that wait to " +
     "be checked, and the certificates shown on it. Never another's. Read-only.",
   input: z.object({}),
   output: z.object({
@@ -299,7 +299,7 @@ export const myCoachPage = defineTool({
 export const myCoachPageSave = defineTool({
   description:
     "The signed-in {term:staffmember} changes what their own page says about them. It shows at once, or " +
-    "waits for somebody at the business to check it, as the business chose; the words members read " +
+    "waits for somebody at the business to check it, as the business chose; the words customers read " +
     "stay until then. Never another's.",
   input: z.object({ words: z.string().trim().max(WORDS_MAX) }),
   output: z.object({
@@ -325,7 +325,7 @@ export const myCoachPageSave = defineTool({
 
 export const coachWords = defineTool({
   description:
-    "One {term:staffmember}'s page as the business sees it: the words members read, and any the " +
+    "One {term:staffmember}'s page as the business sees it: the words customers read, and any the " +
     "{term:staffmember} wrote that wait to be checked. Read-only.",
   input: z.object({ staffMemberId: id }),
   output: z.object({ page: wordsPage }),
@@ -342,7 +342,7 @@ export const coachWords = defineTool({
 export const coachWordsCheck = defineTool({
   description:
     "Somebody at the business answers the words a {term:staffmember} wrote for their page: show them to " +
-    "members, or keep the ones that show now. `seen` is what they read: words changed since are " +
+    "customers, or keep the ones that show now. `seen` is what they read: words changed since are " +
     "not shown.",
   input: z.object({
     staffMemberId: id,

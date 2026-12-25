@@ -431,7 +431,7 @@ Tool-only (a shipped pack's tool): add a certificate the business asks its staff
 
 ## staffing.certificates.show
 
-Tool-only (a shipped pack's tool): whether a certificate of your own is named on your page. Members read its name and nothing else, and only while it is checked and in date. Only the person it belongs to.
+Tool-only (a shipped pack's tool): whether a certificate of your own is named on your page. Customers read its name and nothing else, and only while it is checked and in date. Only the person it belongs to.
 
 |  |  |
 | --- | --- |
@@ -456,7 +456,7 @@ Tool-only (a shipped pack's tool): whether a certificate of your own is named on
 
 ## staffing.certificates.shown
 
-Tool-only (a shipped pack's tool): the names of the certificates a member of staff chose to show on their page, by their staff profile (a coach). Only ones somebody has checked and that are in date today; never a date, a number, a file or whether one is missing. Read-only.
+Tool-only (a shipped pack's tool): the names of the certificates a member of staff chose to show on their page, by their staff profile. Only ones somebody has checked and that are in date today; never a date, a number, a file or whether one is missing. Read-only.
 
 |  |  |
 | --- | --- |

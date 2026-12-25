@@ -21,13 +21,13 @@
     "skin": "web",
     "width": 720,
     "height": 378,
-    "fingerprint": "4b8ab8f9e4908f74"
+    "fingerprint": "e5ce92bf498b2240"
   },
   "bookings-coaches": {
     "skin": "web",
     "width": 720,
     "height": 942,
-    "fingerprint": "54b4a25e1118cf80"
+    "fingerprint": "9ca97fd044319186"
   },
   "bookings-desk": {
     "skin": "web",
@@ -105,7 +105,7 @@
     "skin": "web",
     "width": 720,
     "height": 475,
-    "fingerprint": "57753559450dca49"
+    "fingerprint": "e369392c9f9ec610"
   },
   "bookings-parts": {
     "skin": "web",
@@ -135,7 +135,7 @@
     "skin": "web",
     "width": 1280,
     "height": 792,
-    "fingerprint": "31a37d130da13fbf"
+    "fingerprint": "4a8fbed2b456f6e8"
   },
   "bookings-today": {
     "skin": "web",
@@ -753,7 +753,7 @@
     "skin": "web",
     "width": 900,
     "height": 587,
-    "fingerprint": "03fae40f4f867dbf"
+    "fingerprint": "973a5774f103d7b3"
   },
   "rostering-checklist": {
     "skin": "web",

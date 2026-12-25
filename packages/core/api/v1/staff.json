@@ -102898,6 +102898,7 @@
                     "unavailable",
                     "not_qualified",
                     "uncovered",
+                    "certificate",
                     "outside_hours",
                     "client_busy"
                   ]
@@ -104619,6 +104620,7 @@
                     "unavailable",
                     "not_qualified",
                     "uncovered",
+                    "certificate",
                     "outside_hours",
                     "client_busy"
                   ]
@@ -114816,8 +114818,51 @@
       "invalidates": []
     },
     {
+      "name": "staffing.certificates.start",
+      "description": "Ask staff for some certificates by name (First aid, CPR), none of them needed yet, so nobody is warned about or stopped by one. A name already asked for is left as it is. What a new business starts with; who needs each is said afterwards. Admins only.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "names": {
+            "minItems": 1,
+            "maxItems": 10,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            }
+          }
+        },
+        "required": [
+          "names"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "added": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "added"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
       "name": "staffing.due",
-      "description": "Platform use only (the minute cron, as the host): open offers past their cut-off lapse and their offerers and the rosterers are told; once a day the rosterers hear of every shift with nobody on it in the uncovered window; a time entry left open past its finish is marked finish missing and its person told; once a day each approver hears how many time entries wait. Returns what it did.",
+      "description": "Platform use only (the minute cron, as the host): open offers past their cut-off lapse and their offerers and the rosterers are told; once a day the rosterers hear of every shift with nobody on it in the uncovered window; a time entry left open past its finish is marked finish missing and its person told; once a day each approver hears how many time entries wait, and whoever holds a certificate about to end is reminded, with whoever rosters. Returns what it did.",
       "risk": "write",
       "audiences": [
         "staff"
@@ -114854,6 +114899,11 @@
             "type": "integer",
             "minimum": -9007199254740991,
             "maximum": 9007199254740991
+          },
+          "certificates": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
           }
         },
         "required": [
@@ -114861,7 +114911,8 @@
           "cancelled",
           "uncovered",
           "finishMissing",
-          "waiting"
+          "waiting",
+          "certificates"
         ],
         "additionalProperties": false
       },
@@ -126784,7 +126835,8 @@
         "user.invites",
         "user.list",
         "user.me",
-        "user.packRoles"
+        "user.packRoles",
+        "user.places"
       ]
     },
     {
@@ -126874,7 +126926,8 @@
         "user.invites",
         "user.list",
         "user.me",
-        "user.packRoles"
+        "user.packRoles",
+        "user.places"
       ]
     },
     {
@@ -127033,6 +127086,22 @@
               "minLength": 1,
               "maxLength": 80
             }
+          },
+          "manager": {
+            "default": false,
+            "description": "Make them a manager (user.setManager): a member with a manager's permissions",
+            "type": "boolean"
+          },
+          "locations": {
+            "default": [],
+            "description": "The locations they work at (user.setLocations); empty: everywhere",
+            "maxItems": 100,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
           }
         },
         "required": [
@@ -127063,6 +127132,15 @@
             ]
           },
           "permissions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "manager": {
+            "type": "boolean"
+          },
+          "locations": {
             "type": "array",
             "items": {
               "type": "string"
@@ -127099,6 +127177,8 @@
           "role",
           "packRole",
           "permissions",
+          "manager",
+          "locations",
           "invitedBy",
           "createdAt",
           "expiresAt",
@@ -127113,7 +127193,8 @@
         "user.invites",
         "user.list",
         "user.me",
-        "user.packRoles"
+        "user.packRoles",
+        "user.places"
       ]
     },
     {
@@ -127162,6 +127243,15 @@
                     "type": "string"
                   }
                 },
+                "manager": {
+                  "type": "boolean"
+                },
+                "locations": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
                 "invitedBy": {
                   "type": "string"
                 },
@@ -127185,6 +127275,8 @@
                 "role",
                 "packRole",
                 "permissions",
+                "manager",
+                "locations",
                 "invitedBy",
                 "createdAt",
                 "expiresAt",
@@ -127485,6 +127577,12 @@
                 "description": {
                   "type": "string"
                 },
+                "line": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
                 "permissions": {
                   "type": "array",
                   "items": {
@@ -127508,6 +127606,7 @@
                 "name",
                 "label",
                 "description",
+                "line",
                 "permissions",
                 "read",
                 "packs"
@@ -127518,6 +127617,144 @@
         },
         "required": [
           "items"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
+      "name": "user.places",
+      "description": "Which staff accounts are managers, which locations each account works at, and what the business calls each staff role. An account that isn't listed under places works everywhere. Read-only.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "managers": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "User ids"
+          },
+          "places": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "user": {
+                  "type": "string"
+                },
+                "locations": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "required": [
+                "user",
+                "locations"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "managerGrants": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The permissions a new manager starts with"
+          },
+          "roles": {
+            "type": "object",
+            "properties": {
+              "admin": {
+                "type": "object",
+                "properties": {
+                  "label": {
+                    "type": "string"
+                  },
+                  "description": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "label",
+                  "description"
+                ],
+                "additionalProperties": false
+              },
+              "manager": {
+                "type": "object",
+                "properties": {
+                  "label": {
+                    "type": "string"
+                  },
+                  "description": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "label",
+                  "description"
+                ],
+                "additionalProperties": false
+              },
+              "member": {
+                "type": "object",
+                "properties": {
+                  "label": {
+                    "type": "string"
+                  },
+                  "description": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "label",
+                  "description"
+                ],
+                "additionalProperties": false
+              },
+              "viewer": {
+                "type": "object",
+                "properties": {
+                  "label": {
+                    "type": "string"
+                  },
+                  "description": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "label",
+                  "description"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "admin",
+              "manager",
+              "member",
+              "viewer"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "managers",
+          "places",
+          "managerGrants",
+          "roles"
         ],
         "additionalProperties": false
       },
@@ -127603,7 +127840,8 @@
         "user.invites",
         "user.list",
         "user.me",
-        "user.packRoles"
+        "user.packRoles",
+        "user.places"
       ]
     },
     {
@@ -127650,7 +127888,8 @@
         "user.invites",
         "user.list",
         "user.me",
-        "user.packRoles"
+        "user.packRoles",
+        "user.places"
       ]
     },
     {
@@ -127687,7 +127926,129 @@
         "user.invites",
         "user.list",
         "user.me",
-        "user.packRoles"
+        "user.packRoles",
+        "user.places"
+      ]
+    },
+    {
+      "name": "user.setLocations",
+      "description": "Say which locations a staff account works at; an empty list is everywhere. It limits what the account changes, whatever its role: anything at a location (a class, a room, a booking) is changed only by someone who works there. It doesn't limit what they see. An admin works everywhere. Admins only, and only a human can call it.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "User id (usr_…)"
+          },
+          "locations": {
+            "maxItems": 100,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "description": "Location ids (loc_…)"
+          }
+        },
+        "required": [
+          "id",
+          "locations"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "locations": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "locations"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "user.emailStatus",
+        "user.grantablePermissions",
+        "user.invites",
+        "user.list",
+        "user.me",
+        "user.packRoles",
+        "user.places"
+      ]
+    },
+    {
+      "name": "user.setManager",
+      "description": "Make a staff account a manager, or a member again. A manager is a member who also holds the day-to-day permissions of a location, granted at once: refunds and money off, ending and changing memberships, holds, families, the finance reports, checklists, the wall screens and rostering. Never settings, prices, pay or staff accounts. An admin may take any of them away or add others afterwards (user.setPermissions). An account with a pack's fixed role, or an admin, is changed first. Admins only, and only a human can call it.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "User id (usr_…)"
+          },
+          "manager": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "manager"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "manager": {
+            "type": "boolean"
+          },
+          "permissions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "manager",
+          "permissions"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "user.emailStatus",
+        "user.grantablePermissions",
+        "user.invites",
+        "user.list",
+        "user.me",
+        "user.packRoles",
+        "user.places"
       ]
     },
     {
@@ -127792,7 +128153,8 @@
         "user.invites",
         "user.list",
         "user.me",
-        "user.packRoles"
+        "user.packRoles",
+        "user.places"
       ]
     },
     {
@@ -127894,7 +128256,8 @@
         "user.invites",
         "user.list",
         "user.me",
-        "user.packRoles"
+        "user.packRoles",
+        "user.places"
       ]
     },
     {
@@ -127947,6 +128310,22 @@
               "minLength": 1,
               "maxLength": 80
             }
+          },
+          "manager": {
+            "default": false,
+            "description": "Make them a manager (user.setManager): a member with a manager's permissions",
+            "type": "boolean"
+          },
+          "locations": {
+            "default": [],
+            "description": "The locations they work at (user.setLocations); empty: everywhere",
+            "maxItems": 100,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
           }
         },
         "required": [
@@ -127982,6 +128361,15 @@
               "type": "string"
             }
           },
+          "manager": {
+            "type": "boolean"
+          },
+          "locations": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "invitedBy": {
             "type": "string"
           },
@@ -128005,6 +128393,8 @@
           "role",
           "packRole",
           "permissions",
+          "manager",
+          "locations",
           "invitedBy",
           "createdAt",
           "expiresAt",
@@ -128018,12 +128408,13 @@
         "user.invites",
         "user.list",
         "user.me",
-        "user.packRoles"
+        "user.packRoles",
+        "user.places"
       ]
     },
     {
       "name": "user.updateRole",
-      "description": "Change a user's role: admin (everything, including erase, users and the approval policy), member (read and write records) or viewer (read only). Admins only, and only a human can call it. The last admin cannot be demoted. Returns the user.",
+      "description": "Change a user's role: admin (everything, including erase, users and the approval policy), member (read and write records) or viewer (read only). Admins only, and only a human can call it. The last admin cannot be demoted. A manager given another role is one no longer. Returns the user.",
       "risk": "write",
       "audiences": [
         "staff"
@@ -128121,7 +128512,8 @@
         "user.invites",
         "user.list",
         "user.me",
-        "user.packRoles"
+        "user.packRoles",
+        "user.places"
       ]
     },
     {
@@ -135822,8 +136214,10 @@
         "x.bookings.coachOneToOne",
         "x.bookings.coachOneToOnes",
         "x.bookings.coachTimes",
+        "x.bookings.coachWords",
         "x.bookings.day",
         "x.bookings.findPeople",
+        "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
         "x.bookings.roster",
         "x.bookings.staffMemberDay",
@@ -136265,8 +136659,10 @@
         "x.bookings.coachOneToOne",
         "x.bookings.coachOneToOnes",
         "x.bookings.coachTimes",
+        "x.bookings.coachWords",
         "x.bookings.day",
         "x.bookings.findPeople",
+        "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
         "x.bookings.roster",
         "x.bookings.staffMemberDay",
@@ -136474,8 +136870,10 @@
         "x.bookings.coachOneToOne",
         "x.bookings.coachOneToOnes",
         "x.bookings.coachTimes",
+        "x.bookings.coachWords",
         "x.bookings.day",
         "x.bookings.findPeople",
+        "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
         "x.bookings.roster",
         "x.bookings.staffMemberDay",
@@ -136533,8 +136931,10 @@
         "x.bookings.coachOneToOne",
         "x.bookings.coachOneToOnes",
         "x.bookings.coachTimes",
+        "x.bookings.coachWords",
         "x.bookings.day",
         "x.bookings.findPeople",
+        "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
         "x.bookings.roster",
         "x.bookings.staffMemberDay",
@@ -136603,8 +137003,10 @@
         "x.bookings.coachOneToOne",
         "x.bookings.coachOneToOnes",
         "x.bookings.coachTimes",
+        "x.bookings.coachWords",
         "x.bookings.day",
         "x.bookings.findPeople",
+        "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
         "x.bookings.roster",
         "x.bookings.staffMemberDay",
@@ -136858,8 +137260,10 @@
         "x.bookings.coachOneToOne",
         "x.bookings.coachOneToOnes",
         "x.bookings.coachTimes",
+        "x.bookings.coachWords",
         "x.bookings.day",
         "x.bookings.findPeople",
+        "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
         "x.bookings.roster",
         "x.bookings.staffMemberDay",
@@ -137032,8 +137436,10 @@
         "x.bookings.coachOneToOne",
         "x.bookings.coachOneToOnes",
         "x.bookings.coachTimes",
+        "x.bookings.coachWords",
         "x.bookings.day",
         "x.bookings.findPeople",
+        "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
         "x.bookings.roster",
         "x.bookings.staffMemberDay",
@@ -137697,8 +138103,10 @@
         "x.bookings.coachOneToOne",
         "x.bookings.coachOneToOnes",
         "x.bookings.coachTimes",
+        "x.bookings.coachWords",
         "x.bookings.day",
         "x.bookings.findPeople",
+        "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
         "x.bookings.roster",
         "x.bookings.staffMemberDay",
@@ -137821,8 +138229,10 @@
         "x.bookings.coachOneToOne",
         "x.bookings.coachOneToOnes",
         "x.bookings.coachTimes",
+        "x.bookings.coachWords",
         "x.bookings.day",
         "x.bookings.findPeople",
+        "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
         "x.bookings.roster",
         "x.bookings.staffMemberDay",
@@ -138133,8 +138543,10 @@
         "x.bookings.coachOneToOne",
         "x.bookings.coachOneToOnes",
         "x.bookings.coachTimes",
+        "x.bookings.coachWords",
         "x.bookings.day",
         "x.bookings.findPeople",
+        "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
         "x.bookings.roster",
         "x.bookings.staffMemberDay",
@@ -138294,8 +138706,10 @@
         "x.bookings.coachOneToOne",
         "x.bookings.coachOneToOnes",
         "x.bookings.coachTimes",
+        "x.bookings.coachWords",
         "x.bookings.day",
         "x.bookings.findPeople",
+        "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
         "x.bookings.roster",
         "x.bookings.staffMemberDay",
@@ -138556,8 +138970,10 @@
         "x.bookings.coachOneToOne",
         "x.bookings.coachOneToOnes",
         "x.bookings.coachTimes",
+        "x.bookings.coachWords",
         "x.bookings.day",
         "x.bookings.findPeople",
+        "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
         "x.bookings.roster",
         "x.bookings.staffMemberDay",
@@ -138757,8 +139173,10 @@
         "x.bookings.coachOneToOne",
         "x.bookings.coachOneToOnes",
         "x.bookings.coachTimes",
+        "x.bookings.coachWords",
         "x.bookings.day",
         "x.bookings.findPeople",
+        "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
         "x.bookings.roster",
         "x.bookings.staffMemberDay",
@@ -139471,6 +139889,158 @@
       "pack": "bookings"
     },
     {
+      "name": "x.bookings.coachWords",
+      "description": "One {term:staffmember}'s page as the business sees it: the words customers read, and any the {term:staffmember} wrote that wait to be checked. Read-only. (Extension tool from Bookings 0.1.0.)",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "staffMemberId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "staffMemberId"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "page": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "photo": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "words": {
+                "description": "What customers read now",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "waiting": {
+                "description": "Words they wrote that nobody has checked yet",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "certificates": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "The names of the certificates shown on the page"
+              },
+              "shown": {
+                "type": "boolean",
+                "description": "Customers can open this page"
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "photo",
+              "words",
+              "waiting",
+              "certificates",
+              "shown"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "page"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [],
+      "pack": "bookings"
+    },
+    {
+      "name": "x.bookings.coachWordsCheck",
+      "description": "Somebody at the business answers the words a {term:staffmember} wrote for their page: show them to customers, or keep the ones that show now. `seen` is what they read: words changed since are not shown. (Extension tool from Bookings 0.1.0.)",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "staffMemberId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "show": {
+            "type": "boolean",
+            "description": "True shows them; false keeps the page as it is"
+          },
+          "seen": {
+            "type": "string",
+            "maxLength": 1000,
+            "description": "The waiting words, as they were read"
+          }
+        },
+        "required": [
+          "staffMemberId",
+          "show",
+          "seen"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "string",
+            "enum": [
+              "shown",
+              "kept",
+              "changed"
+            ]
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.bookings.classList",
+        "x.bookings.coachOneToOne",
+        "x.bookings.coachOneToOnes",
+        "x.bookings.coachTimes",
+        "x.bookings.coachWords",
+        "x.bookings.day",
+        "x.bookings.findPeople",
+        "x.bookings.myCoachPage",
+        "x.bookings.oneToOneSetup",
+        "x.bookings.roster",
+        "x.bookings.staffMemberDay",
+        "x.bookings.streams"
+      ],
+      "pack": "bookings"
+    },
+    {
       "name": "x.bookings.day",
       "description": "Staff's day view: every class on one local date (scheduled, cancelled or done), in start order, with its class type, staff member, room, places, how many are booked and held, and whether its class type is booked by staff only. For the front desk and whoever takes the class. Read-only. (Extension tool from Bookings 0.1.0.)",
       "risk": "read",
@@ -140031,8 +140601,10 @@
         "x.bookings.coachOneToOne",
         "x.bookings.coachOneToOnes",
         "x.bookings.coachTimes",
+        "x.bookings.coachWords",
         "x.bookings.day",
         "x.bookings.findPeople",
+        "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
         "x.bookings.roster",
         "x.bookings.staffMemberDay",
@@ -140209,8 +140781,10 @@
         "x.bookings.coachOneToOne",
         "x.bookings.coachOneToOnes",
         "x.bookings.coachTimes",
+        "x.bookings.coachWords",
         "x.bookings.day",
         "x.bookings.findPeople",
+        "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
         "x.bookings.roster",
         "x.bookings.staffMemberDay",
@@ -140404,8 +140978,10 @@
         "x.bookings.coachOneToOne",
         "x.bookings.coachOneToOnes",
         "x.bookings.coachTimes",
+        "x.bookings.coachWords",
         "x.bookings.day",
         "x.bookings.findPeople",
+        "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
         "x.bookings.roster",
         "x.bookings.staffMemberDay",
@@ -140556,8 +141132,10 @@
         "x.bookings.coachOneToOne",
         "x.bookings.coachOneToOnes",
         "x.bookings.coachTimes",
+        "x.bookings.coachWords",
         "x.bookings.day",
         "x.bookings.findPeople",
+        "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
         "x.bookings.roster",
         "x.bookings.staffMemberDay",
@@ -140708,8 +141286,10 @@
         "x.bookings.coachOneToOne",
         "x.bookings.coachOneToOnes",
         "x.bookings.coachTimes",
+        "x.bookings.coachWords",
         "x.bookings.day",
         "x.bookings.findPeople",
+        "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
         "x.bookings.roster",
         "x.bookings.staffMemberDay",
@@ -141212,8 +141792,10 @@
         "x.bookings.coachOneToOne",
         "x.bookings.coachOneToOnes",
         "x.bookings.coachTimes",
+        "x.bookings.coachWords",
         "x.bookings.day",
         "x.bookings.findPeople",
+        "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
         "x.bookings.roster",
         "x.bookings.staffMemberDay",
@@ -141518,8 +142100,154 @@
         "x.bookings.coachOneToOne",
         "x.bookings.coachOneToOnes",
         "x.bookings.coachTimes",
+        "x.bookings.coachWords",
         "x.bookings.day",
         "x.bookings.findPeople",
+        "x.bookings.myCoachPage",
+        "x.bookings.oneToOneSetup",
+        "x.bookings.roster",
+        "x.bookings.staffMemberDay",
+        "x.bookings.streams"
+      ],
+      "pack": "bookings"
+    },
+    {
+      "name": "x.bookings.myCoachPage",
+      "description": "The signed-in {term:staffmember}'s own page: the words customers read, any they wrote that wait to be checked, and the certificates shown on it. Never another's. Read-only. (Extension tool from Bookings 0.1.0.)",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "page": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "photo": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "words": {
+                    "description": "What customers read now",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "waiting": {
+                    "description": "Words they wrote that nobody has checked yet",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "certificates": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "The names of the certificates shown on the page"
+                  },
+                  "shown": {
+                    "type": "boolean",
+                    "description": "Customers can open this page"
+                  }
+                },
+                "required": [
+                  "id",
+                  "name",
+                  "photo",
+                  "words",
+                  "waiting",
+                  "certificates",
+                  "shown"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null: their staff account has no profile"
+          },
+          "checked": {
+            "type": "boolean",
+            "description": "Somebody at the business checks their words before they show"
+          }
+        },
+        "required": [
+          "page",
+          "checked"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [],
+      "pack": "bookings"
+    },
+    {
+      "name": "x.bookings.myCoachPageSave",
+      "description": "The signed-in {term:staffmember} changes what their own page says about them. It shows at once, or waits for somebody at the business to check it, as the business chose; the words customers read stay until then. Never another's. (Extension tool from Bookings 0.1.0.)",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "words": {
+            "type": "string",
+            "maxLength": 1000
+          }
+        },
+        "required": [
+          "words"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "string",
+            "enum": [
+              "shown",
+              "waiting",
+              "no_profile"
+            ]
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.bookings.classList",
+        "x.bookings.coachOneToOne",
+        "x.bookings.coachOneToOnes",
+        "x.bookings.coachTimes",
+        "x.bookings.coachWords",
+        "x.bookings.day",
+        "x.bookings.findPeople",
+        "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
         "x.bookings.roster",
         "x.bookings.staffMemberDay",
@@ -141719,8 +142447,10 @@
         "x.bookings.coachOneToOne",
         "x.bookings.coachOneToOnes",
         "x.bookings.coachTimes",
+        "x.bookings.coachWords",
         "x.bookings.day",
         "x.bookings.findPeople",
+        "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
         "x.bookings.roster",
         "x.bookings.staffMemberDay",
@@ -141972,8 +142702,10 @@
         "x.bookings.coachOneToOne",
         "x.bookings.coachOneToOnes",
         "x.bookings.coachTimes",
+        "x.bookings.coachWords",
         "x.bookings.day",
         "x.bookings.findPeople",
+        "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
         "x.bookings.roster",
         "x.bookings.staffMemberDay",
@@ -142287,8 +143019,10 @@
         "x.bookings.coachOneToOne",
         "x.bookings.coachOneToOnes",
         "x.bookings.coachTimes",
+        "x.bookings.coachWords",
         "x.bookings.day",
         "x.bookings.findPeople",
+        "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
         "x.bookings.roster",
         "x.bookings.staffMemberDay",
@@ -142536,8 +143270,10 @@
         "x.bookings.coachOneToOne",
         "x.bookings.coachOneToOnes",
         "x.bookings.coachTimes",
+        "x.bookings.coachWords",
         "x.bookings.day",
         "x.bookings.findPeople",
+        "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
         "x.bookings.roster",
         "x.bookings.staffMemberDay",
@@ -142786,8 +143522,10 @@
         "x.bookings.coachOneToOne",
         "x.bookings.coachOneToOnes",
         "x.bookings.coachTimes",
+        "x.bookings.coachWords",
         "x.bookings.day",
         "x.bookings.findPeople",
+        "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
         "x.bookings.roster",
         "x.bookings.staffMemberDay",
@@ -143972,8 +144710,10 @@
         "x.bookings.coachOneToOne",
         "x.bookings.coachOneToOnes",
         "x.bookings.coachTimes",
+        "x.bookings.coachWords",
         "x.bookings.day",
         "x.bookings.findPeople",
+        "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
         "x.bookings.roster",
         "x.bookings.staffMemberDay",
@@ -176560,6 +177300,9 @@
       "invalidates": [
         "x.rostering.awayList",
         "x.rostering.candidates",
+        "x.rostering.certificatesAsked",
+        "x.rostering.certificatesPerson",
+        "x.rostering.certificatesTeam",
         "x.rostering.check",
         "x.rostering.checklist",
         "x.rostering.checklistRuns",
@@ -176656,6 +177399,9 @@
       "invalidates": [
         "x.rostering.awayList",
         "x.rostering.candidates",
+        "x.rostering.certificatesAsked",
+        "x.rostering.certificatesPerson",
+        "x.rostering.certificatesTeam",
         "x.rostering.check",
         "x.rostering.checklist",
         "x.rostering.checklistRuns",
@@ -176994,6 +177740,9 @@
       "invalidates": [
         "x.rostering.awayList",
         "x.rostering.candidates",
+        "x.rostering.certificatesAsked",
+        "x.rostering.certificatesPerson",
+        "x.rostering.certificatesTeam",
         "x.rostering.check",
         "x.rostering.checklist",
         "x.rostering.checklistRuns",
@@ -177290,6 +178039,9 @@
       "invalidates": [
         "x.rostering.awayList",
         "x.rostering.candidates",
+        "x.rostering.certificatesAsked",
+        "x.rostering.certificatesPerson",
+        "x.rostering.certificatesTeam",
         "x.rostering.check",
         "x.rostering.checklist",
         "x.rostering.checklistRuns",
@@ -177412,6 +178164,7 @@
                     "unavailable",
                     "not_qualified",
                     "uncovered",
+                    "certificate",
                     "outside_hours",
                     "client_busy"
                   ]
@@ -177452,6 +178205,9 @@
       "invalidates": [
         "x.rostering.awayList",
         "x.rostering.candidates",
+        "x.rostering.certificatesAsked",
+        "x.rostering.certificatesPerson",
+        "x.rostering.certificatesTeam",
         "x.rostering.check",
         "x.rostering.checklist",
         "x.rostering.checklistRuns",
@@ -177625,6 +178381,9 @@
       "invalidates": [
         "x.rostering.awayList",
         "x.rostering.candidates",
+        "x.rostering.certificatesAsked",
+        "x.rostering.certificatesPerson",
+        "x.rostering.certificatesTeam",
         "x.rostering.check",
         "x.rostering.checklist",
         "x.rostering.checklistRuns",
@@ -177804,6 +178563,9 @@
       "invalidates": [
         "x.rostering.awayList",
         "x.rostering.candidates",
+        "x.rostering.certificatesAsked",
+        "x.rostering.certificatesPerson",
+        "x.rostering.certificatesTeam",
         "x.rostering.check",
         "x.rostering.checklist",
         "x.rostering.checklistRuns",
@@ -178005,6 +178767,9 @@
       "invalidates": [
         "x.rostering.awayList",
         "x.rostering.candidates",
+        "x.rostering.certificatesAsked",
+        "x.rostering.certificatesPerson",
+        "x.rostering.certificatesTeam",
         "x.rostering.check",
         "x.rostering.checklist",
         "x.rostering.checklistRuns",
@@ -178242,6 +179007,9 @@
       "invalidates": [
         "x.rostering.awayList",
         "x.rostering.candidates",
+        "x.rostering.certificatesAsked",
+        "x.rostering.certificatesPerson",
+        "x.rostering.certificatesTeam",
         "x.rostering.check",
         "x.rostering.checklist",
         "x.rostering.checklistRuns",
@@ -178473,6 +179241,9 @@
       "invalidates": [
         "x.rostering.awayList",
         "x.rostering.candidates",
+        "x.rostering.certificatesAsked",
+        "x.rostering.certificatesPerson",
+        "x.rostering.certificatesTeam",
         "x.rostering.check",
         "x.rostering.checklist",
         "x.rostering.checklistRuns",
@@ -178622,6 +179393,7 @@
                           "unavailable",
                           "not_qualified",
                           "uncovered",
+                          "certificate",
                           "outside_hours",
                           "client_busy"
                         ]
@@ -178715,6 +179487,1176 @@
       "pack": "rostering"
     },
     {
+      "name": "x.rostering.certificateCheck",
+      "description": "Say you have checked a certificate a member of staff holds, so it counts, or that it no longer does. Whoever rosters, never their own. (Extension tool from Rostering 0.1.0.)",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 64,
+            "pattern": "^sct_.*"
+          },
+          "checked": {
+            "default": true,
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "checked": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "checked"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.rostering.awayList",
+        "x.rostering.candidates",
+        "x.rostering.certificatesAsked",
+        "x.rostering.certificatesPerson",
+        "x.rostering.certificatesTeam",
+        "x.rostering.check",
+        "x.rostering.checklist",
+        "x.rostering.checklistRuns",
+        "x.rostering.differences",
+        "x.rostering.export",
+        "x.rostering.feed",
+        "x.rostering.hoursWeek",
+        "x.rostering.leaveBalances",
+        "x.rostering.leavePending",
+        "x.rostering.leaveTypes",
+        "x.rostering.me",
+        "x.rostering.mine",
+        "x.rostering.myAway",
+        "x.rostering.myBalances",
+        "x.rostering.myLeave",
+        "x.rostering.myPay",
+        "x.rostering.myPayPeriods",
+        "x.rostering.myTime",
+        "x.rostering.offers",
+        "x.rostering.patterns",
+        "x.rostering.payBases",
+        "x.rostering.people",
+        "x.rostering.periodTotals",
+        "x.rostering.periods",
+        "x.rostering.planCheck",
+        "x.rostering.qualifications",
+        "x.rostering.timeWaiting",
+        "x.rostering.uncovered",
+        "x.rostering.usualHours",
+        "x.rostering.week"
+      ],
+      "pack": "rostering"
+    },
+    {
+      "name": "x.rostering.certificateDrop",
+      "description": "Delete a certificate a member of staff holds, with its file. Your own while nobody has checked it, or anybody's if you roster. It can't be brought back. (Extension tool from Rostering 0.1.0.)",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 64,
+            "pattern": "^sct_.*"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.rostering.awayList",
+        "x.rostering.candidates",
+        "x.rostering.certificatesAsked",
+        "x.rostering.certificatesPerson",
+        "x.rostering.certificatesTeam",
+        "x.rostering.check",
+        "x.rostering.checklist",
+        "x.rostering.checklistRuns",
+        "x.rostering.differences",
+        "x.rostering.export",
+        "x.rostering.feed",
+        "x.rostering.hoursWeek",
+        "x.rostering.leaveBalances",
+        "x.rostering.leavePending",
+        "x.rostering.leaveTypes",
+        "x.rostering.me",
+        "x.rostering.mine",
+        "x.rostering.myAway",
+        "x.rostering.myBalances",
+        "x.rostering.myLeave",
+        "x.rostering.myPay",
+        "x.rostering.myPayPeriods",
+        "x.rostering.myTime",
+        "x.rostering.offers",
+        "x.rostering.patterns",
+        "x.rostering.payBases",
+        "x.rostering.people",
+        "x.rostering.periodTotals",
+        "x.rostering.periods",
+        "x.rostering.planCheck",
+        "x.rostering.qualifications",
+        "x.rostering.timeWaiting",
+        "x.rostering.uncovered",
+        "x.rostering.usualHours",
+        "x.rostering.week"
+      ],
+      "pack": "rostering"
+    },
+    {
+      "name": "x.rostering.certificateHold",
+      "description": "Add a certificate a member of staff holds, with its number, the dates it covers and a photo or file of it you uploaded, or correct one nobody has checked yet. Your own, or anybody's if you roster. Your own counts once whoever rosters has checked it. (Extension tool from Rostering 0.1.0.)",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 64,
+            "pattern": "^sct_.*"
+          },
+          "account": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "certificate": {
+            "type": "string",
+            "maxLength": 64,
+            "pattern": "^crt_.*"
+          },
+          "number": {
+            "default": null,
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "from": {
+            "default": null,
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "until": {
+            "default": null,
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "file": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64,
+                "pattern": "^fil_.*"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "certificate"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "checked": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "checked"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.rostering.awayList",
+        "x.rostering.candidates",
+        "x.rostering.certificatesAsked",
+        "x.rostering.certificatesPerson",
+        "x.rostering.certificatesTeam",
+        "x.rostering.check",
+        "x.rostering.checklist",
+        "x.rostering.checklistRuns",
+        "x.rostering.differences",
+        "x.rostering.export",
+        "x.rostering.feed",
+        "x.rostering.hoursWeek",
+        "x.rostering.leaveBalances",
+        "x.rostering.leavePending",
+        "x.rostering.leaveTypes",
+        "x.rostering.me",
+        "x.rostering.mine",
+        "x.rostering.myAway",
+        "x.rostering.myBalances",
+        "x.rostering.myLeave",
+        "x.rostering.myPay",
+        "x.rostering.myPayPeriods",
+        "x.rostering.myTime",
+        "x.rostering.offers",
+        "x.rostering.patterns",
+        "x.rostering.payBases",
+        "x.rostering.people",
+        "x.rostering.periodTotals",
+        "x.rostering.periods",
+        "x.rostering.planCheck",
+        "x.rostering.qualifications",
+        "x.rostering.timeWaiting",
+        "x.rostering.uncovered",
+        "x.rostering.usualHours",
+        "x.rostering.week"
+      ],
+      "pack": "rostering"
+    },
+    {
+      "name": "x.rostering.certificateRemove",
+      "description": "Stop asking for a certificate: nobody needs it from then on, and nobody is reminded of it. Whoever rosters; an assistant may ask, and a person applies it. (Extension tool from Rostering 0.1.0.)",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 64,
+            "pattern": "^crt_.*"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.rostering.awayList",
+        "x.rostering.candidates",
+        "x.rostering.certificatesAsked",
+        "x.rostering.certificatesPerson",
+        "x.rostering.certificatesTeam",
+        "x.rostering.check",
+        "x.rostering.checklist",
+        "x.rostering.checklistRuns",
+        "x.rostering.differences",
+        "x.rostering.export",
+        "x.rostering.feed",
+        "x.rostering.hoursWeek",
+        "x.rostering.leaveBalances",
+        "x.rostering.leavePending",
+        "x.rostering.leaveTypes",
+        "x.rostering.me",
+        "x.rostering.mine",
+        "x.rostering.myAway",
+        "x.rostering.myBalances",
+        "x.rostering.myLeave",
+        "x.rostering.myPay",
+        "x.rostering.myPayPeriods",
+        "x.rostering.myTime",
+        "x.rostering.offers",
+        "x.rostering.patterns",
+        "x.rostering.payBases",
+        "x.rostering.people",
+        "x.rostering.periodTotals",
+        "x.rostering.periods",
+        "x.rostering.planCheck",
+        "x.rostering.qualifications",
+        "x.rostering.timeWaiting",
+        "x.rostering.uncovered",
+        "x.rostering.usualHours",
+        "x.rostering.week"
+      ],
+      "pack": "rostering"
+    },
+    {
+      "name": "x.rostering.certificateSave",
+      "description": "Add a certificate the business asks its staff for, or change one: its name, whether it is needed, how many months it lasts and who needs it (kinds of work, staff roles; the whole list each time). Whoever rosters; an assistant may ask, and a person applies it. (Extension tool from Rostering 0.1.0.)",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 64,
+            "pattern": "^crt_.*"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "needed": {
+            "type": "boolean"
+          },
+          "lastsMonths": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 240
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "needs": {
+            "maxItems": 300,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "object": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 81,
+                  "description": "A kind of work's object, or \"role\""
+                },
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 90
+                }
+              },
+              "required": [
+                "object",
+                "id"
+              ],
+              "additionalProperties": {}
+            }
+          }
+        },
+        "required": [
+          "name",
+          "needed",
+          "lastsMonths",
+          "needs"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "needed": {
+            "type": "boolean"
+          },
+          "lastsMonths": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "needs": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "object": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 81,
+                  "description": "A kind of work's object, or \"role\""
+                },
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 90
+                }
+              },
+              "required": [
+                "object",
+                "id"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "needed",
+          "lastsMonths",
+          "needs"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.rostering.awayList",
+        "x.rostering.candidates",
+        "x.rostering.certificatesAsked",
+        "x.rostering.certificatesPerson",
+        "x.rostering.certificatesTeam",
+        "x.rostering.check",
+        "x.rostering.checklist",
+        "x.rostering.checklistRuns",
+        "x.rostering.differences",
+        "x.rostering.export",
+        "x.rostering.feed",
+        "x.rostering.hoursWeek",
+        "x.rostering.leaveBalances",
+        "x.rostering.leavePending",
+        "x.rostering.leaveTypes",
+        "x.rostering.me",
+        "x.rostering.mine",
+        "x.rostering.myAway",
+        "x.rostering.myBalances",
+        "x.rostering.myLeave",
+        "x.rostering.myPay",
+        "x.rostering.myPayPeriods",
+        "x.rostering.myTime",
+        "x.rostering.offers",
+        "x.rostering.patterns",
+        "x.rostering.payBases",
+        "x.rostering.people",
+        "x.rostering.periodTotals",
+        "x.rostering.periods",
+        "x.rostering.planCheck",
+        "x.rostering.qualifications",
+        "x.rostering.timeWaiting",
+        "x.rostering.uncovered",
+        "x.rostering.usualHours",
+        "x.rostering.week"
+      ],
+      "pack": "rostering"
+    },
+    {
+      "name": "x.rostering.certificateShow",
+      "description": "Whether a certificate of your own is named on your page. Customers read its name and nothing else, and only while it is checked and in date. (Extension tool from Rostering 0.1.0.)",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 64,
+            "pattern": "^sct_.*"
+          },
+          "shown": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "shown"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "shown": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "shown"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.rostering.awayList",
+        "x.rostering.candidates",
+        "x.rostering.certificatesAsked",
+        "x.rostering.certificatesPerson",
+        "x.rostering.certificatesTeam",
+        "x.rostering.check",
+        "x.rostering.checklist",
+        "x.rostering.checklistRuns",
+        "x.rostering.differences",
+        "x.rostering.export",
+        "x.rostering.feed",
+        "x.rostering.hoursWeek",
+        "x.rostering.leaveBalances",
+        "x.rostering.leavePending",
+        "x.rostering.leaveTypes",
+        "x.rostering.me",
+        "x.rostering.mine",
+        "x.rostering.myAway",
+        "x.rostering.myBalances",
+        "x.rostering.myLeave",
+        "x.rostering.myPay",
+        "x.rostering.myPayPeriods",
+        "x.rostering.myTime",
+        "x.rostering.offers",
+        "x.rostering.patterns",
+        "x.rostering.payBases",
+        "x.rostering.people",
+        "x.rostering.periodTotals",
+        "x.rostering.periods",
+        "x.rostering.planCheck",
+        "x.rostering.qualifications",
+        "x.rostering.timeWaiting",
+        "x.rostering.uncovered",
+        "x.rostering.usualHours",
+        "x.rostering.week"
+      ],
+      "pack": "rostering"
+    },
+    {
+      "name": "x.rostering.certificatesAsked",
+      "description": "The certificates the business asks its staff for (first aid, a working with children check): each one's name, whether it is needed or nice to have, how long it lasts and who needs it. (Extension tool from Rostering 0.1.0.)",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "certificates": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "needed": {
+                  "type": "boolean"
+                },
+                "lastsMonths": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "needs": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "object": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 81,
+                        "description": "A kind of work's object, or \"role\""
+                      },
+                      "id": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 90
+                      }
+                    },
+                    "required": [
+                      "object",
+                      "id"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "needed",
+                "lastsMonths",
+                "needs"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "rosters": {
+            "type": "boolean"
+          },
+          "maySet": {
+            "type": "boolean"
+          },
+          "rule": {
+            "type": "string",
+            "enum": [
+              "warn",
+              "block"
+            ]
+          },
+          "remindDays": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "kinds": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "object": {
+                  "type": "string"
+                },
+                "objectLabel": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "children": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "object",
+                "objectLabel",
+                "id",
+                "name",
+                "children"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "roles": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "label"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "certificates",
+          "rosters",
+          "maySet",
+          "rule",
+          "remindDays",
+          "kinds",
+          "roles"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [],
+      "pack": "rostering"
+    },
+    {
+      "name": "x.rostering.certificatesPerson",
+      "description": "One member of staff's certificates: how they stand on each, what they hold with its number, dates, file and who checked it, and their work ahead that needs a stand-in. Your own; whoever rosters reads anybody's, and that is recorded. (Extension tool from Rostering 0.1.0.)",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "account": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "account": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "own": {
+            "type": "boolean"
+          },
+          "mayCheck": {
+            "type": "boolean"
+          },
+          "standing": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "certificate": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "needed": {
+                  "type": "boolean"
+                },
+                "state": {
+                  "type": "string",
+                  "enum": [
+                    "fine",
+                    "soon",
+                    "ran_out",
+                    "missing",
+                    "unchecked",
+                    "not_started"
+                  ]
+                },
+                "until": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "certificate",
+                "name",
+                "needed",
+                "state",
+                "until"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "held": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "certificate": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "number": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "from": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "until": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "file": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "type": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name",
+                        "type"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "shown": {
+                  "type": "boolean"
+                },
+                "checkedBy": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "checkedAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "certificate",
+                "name",
+                "number",
+                "from",
+                "until",
+                "file",
+                "shown",
+                "checkedBy",
+                "checkedAt"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "asked": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "lastsMonths": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "lastsMonths"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "standIns": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "object": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "startsAt": {
+                  "type": "string"
+                },
+                "endsAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "account": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "why": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "required": [
+                "object",
+                "id",
+                "title",
+                "startsAt",
+                "endsAt",
+                "account",
+                "name",
+                "why"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "account",
+          "name",
+          "own",
+          "mayCheck",
+          "standing",
+          "held",
+          "asked",
+          "standIns"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [],
+      "pack": "rostering"
+    },
+    {
+      "name": "x.rostering.certificatesTeam",
+      "description": "How the staff stand on the certificates the business asks for (fine, runs out soon, ran out, missing, waiting to be checked), and the work ahead whose person lacks one it needs. Whoever rosters. (Extension tool from Rostering 0.1.0.)",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "people": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "account": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "certificates": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "certificate": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "needed": {
+                        "type": "boolean"
+                      },
+                      "state": {
+                        "type": "string",
+                        "enum": [
+                          "fine",
+                          "soon",
+                          "ran_out",
+                          "missing",
+                          "unchecked",
+                          "not_started"
+                        ]
+                      },
+                      "until": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "certificate",
+                      "name",
+                      "needed",
+                      "state",
+                      "until"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "account",
+                "name",
+                "certificates"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "standIns": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "object": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "startsAt": {
+                  "type": "string"
+                },
+                "endsAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "account": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "why": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "required": [
+                "object",
+                "id",
+                "title",
+                "startsAt",
+                "endsAt",
+                "account",
+                "name",
+                "why"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "truncated": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "people",
+          "standIns",
+          "truncated"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [],
+      "pack": "rostering"
+    },
+    {
       "name": "x.rostering.check",
       "description": "What putting someone (account; null for nobody; left out for the shift as it is) on a shift would be made with: its warnings (away, not qualified, nobody on it) and the other shift it would clash with (refused). Changes nothing. Whoever rosters. (Extension tool from Rostering 0.1.0.)",
       "risk": "read",
@@ -178768,6 +180710,7 @@
                     "unavailable",
                     "not_qualified",
                     "uncovered",
+                    "certificate",
                     "outside_hours",
                     "client_busy"
                   ]
@@ -179387,6 +181330,9 @@
       "invalidates": [
         "x.rostering.awayList",
         "x.rostering.candidates",
+        "x.rostering.certificatesAsked",
+        "x.rostering.certificatesPerson",
+        "x.rostering.certificatesTeam",
         "x.rostering.check",
         "x.rostering.checklist",
         "x.rostering.checklistRuns",
@@ -179472,6 +181418,9 @@
       "invalidates": [
         "x.rostering.awayList",
         "x.rostering.candidates",
+        "x.rostering.certificatesAsked",
+        "x.rostering.certificatesPerson",
+        "x.rostering.certificatesTeam",
         "x.rostering.check",
         "x.rostering.checklist",
         "x.rostering.checklistRuns",
@@ -179913,6 +181862,9 @@
       "invalidates": [
         "x.rostering.awayList",
         "x.rostering.candidates",
+        "x.rostering.certificatesAsked",
+        "x.rostering.certificatesPerson",
+        "x.rostering.certificatesTeam",
         "x.rostering.check",
         "x.rostering.checklist",
         "x.rostering.checklistRuns",
@@ -180170,6 +182122,9 @@
       "invalidates": [
         "x.rostering.awayList",
         "x.rostering.candidates",
+        "x.rostering.certificatesAsked",
+        "x.rostering.certificatesPerson",
+        "x.rostering.certificatesTeam",
         "x.rostering.check",
         "x.rostering.checklist",
         "x.rostering.checklistRuns",
@@ -180407,6 +182362,9 @@
       "invalidates": [
         "x.rostering.awayList",
         "x.rostering.candidates",
+        "x.rostering.certificatesAsked",
+        "x.rostering.certificatesPerson",
+        "x.rostering.certificatesTeam",
         "x.rostering.check",
         "x.rostering.checklist",
         "x.rostering.checklistRuns",
@@ -181038,6 +182996,9 @@
       "invalidates": [
         "x.rostering.awayList",
         "x.rostering.candidates",
+        "x.rostering.certificatesAsked",
+        "x.rostering.certificatesPerson",
+        "x.rostering.certificatesTeam",
         "x.rostering.check",
         "x.rostering.checklist",
         "x.rostering.checklistRuns",
@@ -181339,6 +183300,9 @@
       "invalidates": [
         "x.rostering.awayList",
         "x.rostering.candidates",
+        "x.rostering.certificatesAsked",
+        "x.rostering.certificatesPerson",
+        "x.rostering.certificatesTeam",
         "x.rostering.check",
         "x.rostering.checklist",
         "x.rostering.checklistRuns",
@@ -181652,6 +183616,9 @@
       "invalidates": [
         "x.rostering.awayList",
         "x.rostering.candidates",
+        "x.rostering.certificatesAsked",
+        "x.rostering.certificatesPerson",
+        "x.rostering.certificatesTeam",
         "x.rostering.check",
         "x.rostering.checklist",
         "x.rostering.checklistRuns",
@@ -181821,6 +183788,9 @@
       "invalidates": [
         "x.rostering.awayList",
         "x.rostering.candidates",
+        "x.rostering.certificatesAsked",
+        "x.rostering.certificatesPerson",
+        "x.rostering.certificatesTeam",
         "x.rostering.check",
         "x.rostering.checklist",
         "x.rostering.checklistRuns",
@@ -181887,6 +183857,9 @@
       "invalidates": [
         "x.rostering.awayList",
         "x.rostering.candidates",
+        "x.rostering.certificatesAsked",
+        "x.rostering.certificatesPerson",
+        "x.rostering.certificatesTeam",
         "x.rostering.check",
         "x.rostering.checklist",
         "x.rostering.checklistRuns",
@@ -181968,6 +183941,7 @@
                     "unavailable",
                     "not_qualified",
                     "uncovered",
+                    "certificate",
                     "outside_hours",
                     "client_busy"
                   ]
@@ -182009,6 +183983,9 @@
       "invalidates": [
         "x.rostering.awayList",
         "x.rostering.candidates",
+        "x.rostering.certificatesAsked",
+        "x.rostering.certificatesPerson",
+        "x.rostering.certificatesTeam",
         "x.rostering.check",
         "x.rostering.checklist",
         "x.rostering.checklistRuns",
@@ -182799,6 +184776,9 @@
       "invalidates": [
         "x.rostering.awayList",
         "x.rostering.candidates",
+        "x.rostering.certificatesAsked",
+        "x.rostering.certificatesPerson",
+        "x.rostering.certificatesTeam",
         "x.rostering.check",
         "x.rostering.checklist",
         "x.rostering.checklistRuns",
@@ -182896,6 +184876,9 @@
       "invalidates": [
         "x.rostering.awayList",
         "x.rostering.candidates",
+        "x.rostering.certificatesAsked",
+        "x.rostering.certificatesPerson",
+        "x.rostering.certificatesTeam",
         "x.rostering.check",
         "x.rostering.checklist",
         "x.rostering.checklistRuns",
@@ -183145,6 +185128,7 @@
                               "unavailable",
                               "not_qualified",
                               "uncovered",
+                              "certificate",
                               "outside_hours",
                               "client_busy"
                             ]
@@ -184691,6 +186675,9 @@
       "invalidates": [
         "x.rostering.awayList",
         "x.rostering.candidates",
+        "x.rostering.certificatesAsked",
+        "x.rostering.certificatesPerson",
+        "x.rostering.certificatesTeam",
         "x.rostering.check",
         "x.rostering.checklist",
         "x.rostering.checklistRuns",
@@ -185272,6 +187259,9 @@
       "invalidates": [
         "x.rostering.awayList",
         "x.rostering.candidates",
+        "x.rostering.certificatesAsked",
+        "x.rostering.certificatesPerson",
+        "x.rostering.certificatesTeam",
         "x.rostering.check",
         "x.rostering.checklist",
         "x.rostering.checklistRuns",
@@ -186319,6 +188309,9 @@
       "invalidates": [
         "x.rostering.awayList",
         "x.rostering.candidates",
+        "x.rostering.certificatesAsked",
+        "x.rostering.certificatesPerson",
+        "x.rostering.certificatesTeam",
         "x.rostering.check",
         "x.rostering.checklist",
         "x.rostering.checklistRuns",
@@ -186577,6 +188570,9 @@
       "invalidates": [
         "x.rostering.awayList",
         "x.rostering.candidates",
+        "x.rostering.certificatesAsked",
+        "x.rostering.certificatesPerson",
+        "x.rostering.certificatesTeam",
         "x.rostering.check",
         "x.rostering.checklist",
         "x.rostering.checklistRuns",
@@ -186660,6 +188656,9 @@
       "invalidates": [
         "x.rostering.awayList",
         "x.rostering.candidates",
+        "x.rostering.certificatesAsked",
+        "x.rostering.certificatesPerson",
+        "x.rostering.certificatesTeam",
         "x.rostering.check",
         "x.rostering.checklist",
         "x.rostering.checklistRuns",
@@ -186918,6 +188917,9 @@
       "invalidates": [
         "x.rostering.awayList",
         "x.rostering.candidates",
+        "x.rostering.certificatesAsked",
+        "x.rostering.certificatesPerson",
+        "x.rostering.certificatesTeam",
         "x.rostering.check",
         "x.rostering.checklist",
         "x.rostering.checklistRuns",
@@ -187299,6 +189301,9 @@
       "invalidates": [
         "x.rostering.awayList",
         "x.rostering.candidates",
+        "x.rostering.certificatesAsked",
+        "x.rostering.certificatesPerson",
+        "x.rostering.certificatesTeam",
         "x.rostering.check",
         "x.rostering.checklist",
         "x.rostering.checklistRuns",
@@ -187751,6 +189756,9 @@
       "invalidates": [
         "x.rostering.awayList",
         "x.rostering.candidates",
+        "x.rostering.certificatesAsked",
+        "x.rostering.certificatesPerson",
+        "x.rostering.certificatesTeam",
         "x.rostering.check",
         "x.rostering.checklist",
         "x.rostering.checklistRuns",
@@ -187908,6 +189916,9 @@
       "invalidates": [
         "x.rostering.awayList",
         "x.rostering.candidates",
+        "x.rostering.certificatesAsked",
+        "x.rostering.certificatesPerson",
+        "x.rostering.certificatesTeam",
         "x.rostering.check",
         "x.rostering.checklist",
         "x.rostering.checklistRuns",
@@ -188004,6 +190015,9 @@
       "invalidates": [
         "x.rostering.awayList",
         "x.rostering.candidates",
+        "x.rostering.certificatesAsked",
+        "x.rostering.certificatesPerson",
+        "x.rostering.certificatesTeam",
         "x.rostering.check",
         "x.rostering.checklist",
         "x.rostering.checklistRuns",
@@ -188113,6 +190127,9 @@
       "invalidates": [
         "x.rostering.awayList",
         "x.rostering.candidates",
+        "x.rostering.certificatesAsked",
+        "x.rostering.certificatesPerson",
+        "x.rostering.certificatesTeam",
         "x.rostering.check",
         "x.rostering.checklist",
         "x.rostering.checklistRuns",
@@ -188446,6 +190463,9 @@
       "invalidates": [
         "x.rostering.awayList",
         "x.rostering.candidates",
+        "x.rostering.certificatesAsked",
+        "x.rostering.certificatesPerson",
+        "x.rostering.certificatesTeam",
         "x.rostering.check",
         "x.rostering.checklist",
         "x.rostering.checklistRuns",
@@ -188555,6 +190575,7 @@
                     "unavailable",
                     "not_qualified",
                     "uncovered",
+                    "certificate",
                     "outside_hours",
                     "client_busy"
                   ]
@@ -188596,6 +190617,9 @@
       "invalidates": [
         "x.rostering.awayList",
         "x.rostering.candidates",
+        "x.rostering.certificatesAsked",
+        "x.rostering.certificatesPerson",
+        "x.rostering.certificatesTeam",
         "x.rostering.check",
         "x.rostering.checklist",
         "x.rostering.checklistRuns",
@@ -188720,6 +190744,9 @@
       "invalidates": [
         "x.rostering.awayList",
         "x.rostering.candidates",
+        "x.rostering.certificatesAsked",
+        "x.rostering.certificatesPerson",
+        "x.rostering.certificatesTeam",
         "x.rostering.check",
         "x.rostering.checklist",
         "x.rostering.checklistRuns",
@@ -189251,6 +191278,9 @@
       "invalidates": [
         "x.rostering.awayList",
         "x.rostering.candidates",
+        "x.rostering.certificatesAsked",
+        "x.rostering.certificatesPerson",
+        "x.rostering.certificatesTeam",
         "x.rostering.check",
         "x.rostering.checklist",
         "x.rostering.checklistRuns",
@@ -189654,6 +191684,7 @@
                               "unavailable",
                               "not_qualified",
                               "uncovered",
+                              "certificate",
                               "outside_hours",
                               "client_busy"
                             ]
@@ -189929,6 +191960,9 @@
       "invalidates": [
         "x.rostering.awayList",
         "x.rostering.candidates",
+        "x.rostering.certificatesAsked",
+        "x.rostering.certificatesPerson",
+        "x.rostering.certificatesTeam",
         "x.rostering.check",
         "x.rostering.checklist",
         "x.rostering.checklistRuns",
@@ -189999,6 +192033,9 @@
       "invalidates": [
         "x.rostering.awayList",
         "x.rostering.candidates",
+        "x.rostering.certificatesAsked",
+        "x.rostering.certificatesPerson",
+        "x.rostering.certificatesTeam",
         "x.rostering.check",
         "x.rostering.checklist",
         "x.rostering.checklistRuns",

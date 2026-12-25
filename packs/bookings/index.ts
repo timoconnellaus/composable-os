@@ -3108,7 +3108,7 @@ export default defineExtension({
     // A page about each coach (stage 186). The phone app opens them from a class and from Home.
     coaches: {
       label: "{Term:staffmembers}",
-      web: { block: "bookings-coaches", export: "Coaches" },
+      web: { block: "bookings-coaches", export: "CoachList" },
       order: 12,
       has: ["bookings.booking", "bookings.appointment"],
     },

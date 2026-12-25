@@ -10,7 +10,7 @@ import { EmptyState } from "../ui-empty-state/empty-state.tsx";
 import { ItemButton, ItemContent, ItemTitle } from "../ui-item/item.tsx";
 import { type CoachPageProps, CoachPageView, Face } from "./coach-page.tsx";
 
-export function Coaches({
+export function CoachList({
   bookings,
   agreements,
   mediaUrl,

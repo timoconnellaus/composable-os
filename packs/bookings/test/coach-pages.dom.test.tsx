@@ -12,7 +12,7 @@ import { type Answers, NOW } from "../../../apps/screens/src/fake.ts";
 import { wearWords } from "../../../apps/screens/src/words.ts";
 import { CoachWords } from "../blocks/bookings-coach-words/coach-words.tsx";
 import { MyCoachPage } from "../blocks/bookings-coach-words/my-coach-page.tsx";
-import { Coaches } from "../blocks/bookings-coaches/coaches.tsx";
+import { CoachList } from "../blocks/bookings-coaches/coaches.tsx";
 import {
   CoachesScreen,
   type CoachPages,
@@ -76,7 +76,7 @@ function Phone({ bookings }: { bookings: ReturnType<typeof coachHooks> }) {
 const phone = (answers: Answers<BookingsOperations> = {}) =>
   draw(<Phone bookings={coachHooks(answers)} />);
 const web = (answers: Answers<BookingsOperations> = {}) =>
-  draw(<Coaches bookings={coachHooks(answers)} />);
+  draw(<CoachList bookings={coachHooks(answers)} />);
 
 describe.each([
   ["on the phone", phone],

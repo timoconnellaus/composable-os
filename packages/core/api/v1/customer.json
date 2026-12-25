@@ -12599,6 +12599,8 @@
         "my.given",
         "my.list",
         "x.bookings.classGet",
+        "x.bookings.coachPage",
+        "x.bookings.coaches",
         "x.bookings.family",
         "x.bookings.joinLink",
         "x.bookings.mine",
@@ -12867,6 +12869,8 @@
         "my.given",
         "my.list",
         "x.bookings.classGet",
+        "x.bookings.coachPage",
+        "x.bookings.coaches",
         "x.bookings.family",
         "x.bookings.joinLink",
         "x.bookings.mine",
@@ -13136,6 +13140,8 @@
         "my.given",
         "my.list",
         "x.bookings.classGet",
+        "x.bookings.coachPage",
+        "x.bookings.coaches",
         "x.bookings.family",
         "x.bookings.joinLink",
         "x.bookings.mine",
@@ -13368,6 +13374,8 @@
         "my.given",
         "my.list",
         "x.bookings.classGet",
+        "x.bookings.coachPage",
+        "x.bookings.coaches",
         "x.bookings.family",
         "x.bookings.joinLink",
         "x.bookings.mine",
@@ -13566,6 +13574,8 @@
         "my.given",
         "my.list",
         "x.bookings.classGet",
+        "x.bookings.coachPage",
+        "x.bookings.coaches",
         "x.bookings.family",
         "x.bookings.joinLink",
         "x.bookings.mine",
@@ -13920,6 +13930,217 @@
           }
         },
         "required": ["class"],
+        "additionalProperties": false
+      },
+      "invalidates": [],
+      "pack": "bookings"
+    },
+    {
+      "name": "x.bookings.coachPage",
+      "description": "One {term:staffmember}'s page: their photo and words, the certificates they chose to show (names only), what they teach and when, their next classes, and what can be booked with them one to one. Not found when the business does not show these pages, or they no longer work there. Read-only. (Extension tool from Bookings 0.1.0.)",
+      "risk": "read",
+      "audiences": ["customer"],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "staffMemberId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": ["staffMemberId"],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "page": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "photo": {
+                    "type": ["string", "null"]
+                  },
+                  "words": {
+                    "description": "What they say about themselves",
+                    "type": ["string", "null"]
+                  },
+                  "certificates": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "The names of the certificates they chose to show, checked and in date"
+                  },
+                  "teaches": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "title": {
+                          "type": "string"
+                        },
+                        "slots": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "weekdays": {
+                                "type": "array",
+                                "items": {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 7
+                                },
+                                "description": "1 is Monday, 7 is Sunday"
+                              },
+                              "time": {
+                                "type": "string",
+                                "description": "The local time it starts, HH:MM"
+                              }
+                            },
+                            "required": ["weekdays", "time"],
+                            "additionalProperties": false
+                          }
+                        },
+                        "next": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "title": {
+                              "type": "string"
+                            },
+                            "startsAt": {
+                              "type": "string"
+                            },
+                            "timeZone": {
+                              "type": ["string", "null"]
+                            }
+                          },
+                          "required": ["id", "title", "startsAt", "timeZone"],
+                          "additionalProperties": false
+                        }
+                      },
+                      "required": ["title", "slots", "next"],
+                      "additionalProperties": false
+                    },
+                    "description": "Each kind of class they take in the next two weeks, when, and the next of it"
+                  },
+                  "next": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "title": {
+                          "type": "string"
+                        },
+                        "startsAt": {
+                          "type": "string"
+                        },
+                        "timeZone": {
+                          "type": ["string", "null"]
+                        }
+                      },
+                      "required": ["id", "title", "startsAt", "timeZone"],
+                      "additionalProperties": false
+                    },
+                    "description": "Their next classes, soonest first"
+                  },
+                  "oneToOnes": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "serviceId": {
+                          "type": "string"
+                        },
+                        "title": {
+                          "type": "string"
+                        },
+                        "firstAt": {
+                          "type": "string"
+                        }
+                      },
+                      "required": ["serviceId", "title", "firstAt"],
+                      "additionalProperties": false
+                    },
+                    "description": "What can be booked with them one to one, and their first free time for it"
+                  }
+                },
+                "required": [
+                  "id",
+                  "name",
+                  "photo",
+                  "words",
+                  "certificates",
+                  "teaches",
+                  "next",
+                  "oneToOnes"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null: there is no such page"
+          }
+        },
+        "required": ["page"],
+        "additionalProperties": false
+      },
+      "invalidates": [],
+      "pack": "bookings"
+    },
+    {
+      "name": "x.bookings.coaches",
+      "description": "The {term:staffmembers} with a page of their own, by name, each with their photo. Empty when the business does not show these pages. One's page is coachPage. Read-only. (Extension tool from Bookings 0.1.0.)",
+      "risk": "read",
+      "audiences": ["customer"],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "coaches": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "photo": {
+                  "type": ["string", "null"]
+                }
+              },
+              "required": ["id", "name", "photo"],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": ["coaches"],
         "additionalProperties": false
       },
       "invalidates": [],
@@ -14351,6 +14572,8 @@
         "my.given",
         "my.list",
         "x.bookings.classGet",
+        "x.bookings.coachPage",
+        "x.bookings.coaches",
         "x.bookings.family",
         "x.bookings.joinLink",
         "x.bookings.mine",
@@ -14787,6 +15010,8 @@
         "my.given",
         "my.list",
         "x.bookings.classGet",
+        "x.bookings.coachPage",
+        "x.bookings.coaches",
         "x.bookings.family",
         "x.bookings.joinLink",
         "x.bookings.mine",
