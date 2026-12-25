@@ -464,7 +464,7 @@ build step changes its own line here (CONTRIBUTING.md, Working in parallel).
   `ShippedExtension.features` for stage 91, `roles.json`'s `parts`, migration 1810, dated notes on
   ADRs 1130 and 0812
 
-- **Step 6** — in progress — branch `timoconnellaus/reuse-courses-alone` — Courses requires no other
+- **Step 6** — built — PR #1150 — Courses requires no other
   pack: the training-session lesson is a part that needs Programs, and the tier exception is gone.
   Deviation: the rich text blocks keep their names (`content-rich-text`, `content-native-rich-text`)
   instead of becoming base blocks, since client repositories hold copies under those names; `cos add`
