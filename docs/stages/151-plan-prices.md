@@ -104,7 +104,7 @@ mode.
 
 ## Status
 
-- **Step 1** — in progress — branch `claude/project-thread-nvf058` — Plan prices, in the host, the
+- **Step 1** — built — PR #1319 — Plan prices, in the host, the
   payments gatekeeper, the Memberships pack and its screens (issue #1166). Migration 2310, ADRs 2110
   to 2113. Criteria 1, 2, 4 and 5 are tests in `apps/runner/test/plan-prices.test.ts` (the real
   gatekeeper on the fake provider), 3 in `packages/core/test/plan-prices-upgrade.test.ts`, 6 and 7 in
