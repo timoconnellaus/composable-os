@@ -34,7 +34,7 @@ Native. A member's memberships and passes in the gym's app (stage 32b), and thei
 
 ### memberships-native-plans
 
-Native. The membership plans in the gym's app (stage 151): the plans on sale under their headings, and one plan's page with its prices to compare and what the one chosen comes to today and after, in the host's words (`subscription.quote`). [The block](/reference/blocks/memberships-native-plans/).
+Native. The membership plans in the gym's app (stage 151): the plans on sale under their headings, and one plan's page with its prices to compare and what the one chosen comes to today and after, in the host's words (`subscription.quote`), and the passes with theirs. [The block](/reference/blocks/memberships-native-plans/).
 
 <img class="cos-screen cos-screen-native" src="/screens/memberships-native-plans.png" alt="memberships-native-plans, drawn with dummy data" width="390" height="844" loading="lazy" decoding="async" />
 

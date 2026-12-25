@@ -3817,8 +3817,18 @@ A room is booked **whole**, or **by the place**: people who booked separately ar
 booking taking a **share** (so many people) of the most it fits, counted at every moment. Customers book
 it on its **free times**, inside its hours and its own limits (days ahead, so many a day and a week, two
 in a row or not); staff are asked first and may pass them. A plan may include it, counted apart from
-classes; anything else is paid at the business. A **blocked time** is one staff keep for something else.
+classes; anything else is paid at the business or by card in the app. A **blocked time** is one staff keep for something else.
 _Avoid_: hire (an outsider's, stage 57), reservation, spot
+
+### Used in person
+
+and **saved card** (stage 171, ADRs 2310 to 2312)
+
+What is sold is **used in person** (a room, a class at the gym, a pass) or **online** (a course), as its
+object says (`sellable.usedIn`); saying nothing is online. Only the first is paid for in the phone app. A
+**saved card** is the card a customer already gave the business for a plan, kept by the payment provider and
+charged once for an amount they were shown.
+_Avoid_: physical goods, wallet, card on file
 
 ### Room calendar
 

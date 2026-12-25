@@ -97,6 +97,7 @@ A membership: unlimited classes, or a number a week or a month, of the class typ
       "agesTo",
       "agesIn",
       "trialDays",
+      "includesOnline",
       "opensDays",
       "closesMinutes"
     ],
@@ -109,6 +110,18 @@ A membership: unlimited classes, or a number a week or a month, of the class typ
   },
   "sellable": {
     "price": "price",
+    "usedIn": {
+      "online": [
+        {
+          "first": [
+            "includesOnline"
+          ],
+          "in": [
+            true
+          ]
+        }
+      ]
+    },
     "tax": {
       "code": "txcd_50021001"
     },
@@ -608,6 +621,7 @@ A pass bought once: a class pack of N that expires, a drop-in (a pass of one), o
   },
   "sellable": {
     "price": "price",
+    "usedIn": "in_person",
     "tax": {
       "code": "txcd_50021001"
     },

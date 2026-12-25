@@ -49,7 +49,7 @@ installing a product with no repository.
                                          the mobile app's brand.ts and the TV app's tv.properties
                                          from product.ts)
   cos app check                          the mobile app before a store build: ids, icon, listing,
-                                         nothing bought in the app, "Delete my account", no key
+                                         nothing online bought in it, "Delete my account", no key
                                          file in the repo (stage 63, docs/app-publishing.md); the
                                          TV app before a build: its id, its desk, tv.properties
   cos app credentials [--check --for ios|android|record]

@@ -4,7 +4,7 @@ description: "The rooms a member can book on a gym's phone app: a sauna, a recov
 editUrl: false
 ---
 
-The rooms a member can book on a gym's phone app: a sauna, a recovery room, a court. Follows the owner's drawing (.kim/mockups/gym/plans/member.html, "book" then Rooms, and "room"). The app puts it on Book beside the classes, and the page of one already booked on Calendar (calendar-opener.tsx): const rooms = useRoomsPart({ bookings, agreements, mediaUrl }); memberTabs({ …, book: rooms ? [rooms] : [], calendar: calendarTab({ …, openers }) }) A business with no room open to customers has no such switch at all.
+The rooms a member can book on a gym's phone app: a sauna, a recovery room, a court. Follows the owner's drawing (.kim/mockups/gym/plans/member.html, "book" then Rooms, and "room"). The app puts it on Book beside the classes, and the page of one already booked on Calendar (calendar-opener.tsx): const rooms = useRoomsPart({ bookings, agreements, mediaUrl, pay }); memberTabs({ …, book: rooms ? [rooms] : [], calendar: calendarTab({ …, openers }) }) A business with no room open to customers has no such switch at all.
 
 <img class="cos-screen cos-screen-native" src="/screens/bookings-native-rooms.png" alt="bookings-native-rooms, drawn with dummy data" width="390" height="844" loading="lazy" decoding="async" />
 
@@ -16,7 +16,7 @@ Drawn with dummy data.
 | Pack | [bookings](/packs/bookings/screens/) |
 | Add it | `cos add bookings-native-rooms` |
 | Files | `rooms-part.tsx`, `room-card.tsx`, `book-room.tsx`, `room-times.tsx`, `my-room.tsx`, `calendar-opener.tsx`, `LICENSE` |
-| Depends on | [bookings-native-one-to-ones](/reference/blocks/bookings-native-one-to-ones/), [native-agree](/reference/blocks/native-agree/), [native-base](/reference/blocks/native-base/), [native-birth-date](/reference/blocks/native-birth-date/), [native-calendar](/reference/blocks/native-calendar/) |
+| Depends on | [bookings-native-one-to-ones](/reference/blocks/bookings-native-one-to-ones/), [native-agree](/reference/blocks/native-agree/), [native-base](/reference/blocks/native-base/), [native-birth-date](/reference/blocks/native-birth-date/), [native-calendar](/reference/blocks/native-calendar/), [native-pay](/reference/blocks/native-pay/) |
 | Packages | `@composable-os/client`, `@composable-os/pack-bookings` |
 
 ## Operations it calls
@@ -37,5 +37,11 @@ Through its hooks; the host decides what each caller may do.
 - [`me.agreements.asked`](/reference/operations/me/#meagreementsasked)
 - [`me.agreements.ask`](/reference/operations/me/#meagreementsask)
 - [`me.agreements.askBusiness`](/reference/operations/me/#meagreementsaskbusiness)
+- [`order.inApp`](/reference/operations/order/#orderinapp)
+- [`order.inAppState`](/reference/operations/order/#orderinappstate)
+- [`order.toPay`](/reference/operations/order/#ordertopay)
+- [`order.payInApp`](/reference/operations/order/#orderpayinapp)
+- [`order.chargeSavedCard`](/reference/operations/order/#orderchargesavedcard)
+- [`order.letGo`](/reference/operations/order/#orderletgo)
 
 Source: [packs/bookings/blocks/bookings-native-rooms](https://github.com/timoconnellaus/composable-os/tree/main/packs/bookings/blocks/bookings-native-rooms).

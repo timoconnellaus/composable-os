@@ -5,12 +5,13 @@ import {
 } from "@composable-os/pack-memberships/client";
 import { PlansScreen } from "../../../packs/memberships/blocks/memberships-native-plans/plans-screen.tsx";
 import { fakeClient, react } from "../src/fake.ts";
-import { plans, quoteFor } from "./data/memberships.ts";
+import { passTypes, plans, quoteFor } from "./data/memberships.ts";
 
 const memberships = createMembershipsHooks(
   react,
   fakeClient<MembershipsOperations>(MEMBERSHIPS_HOOKS_CALL, {
     "x.memberships.plans": plans,
+    "x.memberships.passTypes": passTypes,
     "subscription.quote": quoteFor,
   }),
 );

@@ -59,6 +59,8 @@ Bookings'. It needs no Programs.
 - A plan names its prices with `recurring.prices` and the payment day with `recurring.payDay`. The
   host works out what joining costs (`subscription.quote`) and refuses a price the buyer may not read.
   A price paid once is an ordinary order that grants the same membership for its length.
+- Plans and pass types say they are used in person (`usedIn`), so the phone app may take a card for them.
+  A plan with online courses in it is online, and is joined on the website (ADR 2310).
 - Memberships and passes declare [`allowance`](/reference/behaviours/#allowance) as holders: a
   Bookings booking spends a use when it is booked, and an appointment does when the holder pays
   for sessions and covers its service. The database refuses a spend past the limit, for every
@@ -116,7 +118,7 @@ subscriptions through My account's one subscriptions part (cancel, keep it going
 cool off); the card is My account's Payment method section, not this one. Since stage 49's step 5, plans and pass types say
 whether they pay for classes, one-to-one sessions or both, and which services, and Bookings'
 appointments spend them. Stage 151 adds plan prices, the plan editor and
-the phone app's plans screen, which sends the member to the website to join. Not in the code: showing members
+the phone app's plans screen, and stage 171 joining a plan and buying a pass there, by card. Not in the code: showing members
 what a pass pays for in sessions (stage 49's step 6), the memberships import, joining fees, notice to
 leave, and prices for some people or locations. The prices have run on the pretend payment provider
 only, never on a real Stripe account.

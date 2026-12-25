@@ -43,6 +43,7 @@ The membership plans on sale, in the business's order: each plan's title, group,
 | `plans[].uses` | number or null | yes |   | Classes per period; null: unlimited |
 | `plans[].per` | `"week"`, `"month"` or null | yes |   |   |
 | `plans[].trialDays` | number or null | yes |   |   |
+| `plans[].includesOnline` | boolean | yes |   | Gives the online courses too, so it is bought on the website, not in the app |
 | `plans[].showAs` | `"weeks"`, `"always"`, `"never"` | yes |   | When to show a price as a week's worth |
 | `plans[].prices` | array of object | yes |   | Empty: contact the business for the price |
 | `plans[].prices[].amount` | number | yes |   | In the major unit of `currency` |

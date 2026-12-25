@@ -307,6 +307,31 @@ Cancel an order. A signed-in customer can cancel their own order while nothing h
 | `email` | string or null |   |   |   |
 | `placedAs` | `"customer"`, `"public"`, `"staff"` |   |   |   |
 
+## order.chargeSavedCard
+
+Charge the signed-in customer's saved card for the payment order.payInApp just prepared, for the `amount` they were shown; refused when it is another (rule price_changed). At most one charge however often it is asked. `declined`: nothing was taken, pay with another card. `paid` and `pending` are the provider's word: order.inAppState says when the host has it.
+
+|  |  |
+| --- | --- |
+| Permission | `records:write` |
+| Risk | `write` |
+| Audiences | `customer` |
+| Actors | `human` |
+| Also | host-internal (`hostInternal`); not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string | yes | min length 1, max length 64 | Order id (ord_…) |
+| `amount` | integer | yes | &gt; 0, ≤ 9007199254740991 | What they were shown, in minor units |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `status` | `"paid"`, `"declined"`, `"pending"` | yes |   |   |
+
 ## order.checkout
 
 Open the payment provider's own page to pay for an order, and get its address to send the buyer to. The host says what is charged: the whole price or the deposit for an order with nothing paid (no amount may be given), or, for a part-paid order, the balance or a part of it of at least the set minimum (`amount`, in the currency's minor unit). The buyer comes back to `returnUrl`, which must be on one of the deployment's listed sites; coming back does not mark anything paid. Only the provider's confirmation does. The buyer's credit, and any gift card on the order, is used first and the page asks for the rest; when they cover everything the order is paid at once and no page opens. Never for a plan. A guest passes the order's token; a signed-in customer pays their own orders.
@@ -595,6 +620,86 @@ Keep a payment that arrived after the order expired: the order becomes paid (par
 | `email` | string or null |   |   |   |
 | `placedAs` | `"customer"`, `"public"`, `"staff"` |   |   |   |
 
+## order.inApp
+
+Whether the signed-in customer can pay in the phone app here, and the card they already have with the business (its brand and last four digits), or null. Only a card they gave when they started a plan: nothing is ever saved without being asked. With `of`, also what one would cost them (a class they have not booked). Read-only.
+
+|  |  |
+| --- | --- |
+| Permission | `records:read` |
+| Risk | `read` |
+| Audiences | `customer` |
+| Actors | `human` |
+| Also | host-internal (`hostInternal`); not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `of` | object |   |   | What they would pay for: { object, values } as they would make it |
+| `of.object` | string | yes | min length 1, max length 80 |   |
+| `of.values` | map of any | yes |   |   |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `on` | boolean | yes |   | The business takes cards in the app now |
+| `price` | number or null | yes |   | With `of`: what one costs in the app, in the minor unit; null: not sold in it |
+| `currency` | string or null | yes |   |   |
+| `card` | object or null | yes |   |   |
+| `card.brand` | string | yes |   | The brand, lower case: visa, mastercard |
+| `card.last4` | string | yes |   |   |
+
+## order.inAppState
+
+How the signed-in customer's own order stands after they were on its payment page: `to_pay` (nothing paid, still held until `expiresAt`), `paying` (the payment provider has it and the host is waiting to hear), `paid`, or `gone` (its time ran out, or it was given up). Read-only.
+
+|  |  |
+| --- | --- |
+| Permission | `records:read` |
+| Risk | `read` |
+| Audiences | `customer` |
+| Actors | `human` |
+| Also | host-internal (`hostInternal`); not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string | yes | min length 1, max length 64 | Order id (ord_…) |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `state` | `"to_pay"`, `"paying"`, `"paid"`, `"gone"` | yes |   |   |
+| `expiresAt` | string or null | yes |   |   |
+
+## order.letGo
+
+Give up the signed-in customer's own unpaid order and the place it holds, because they picked something else. Its payment page is closed first. Refused when a payment is going through (rule being_paid). Nothing happens when it is over already.
+
+|  |  |
+| --- | --- |
+| Permission | `records:write` |
+| Risk | `write` |
+| Audiences | `customer` |
+| Actors | `human`, `extension` |
+| Also | host-internal (`hostInternal`); not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string | yes | min length 1, max length 64 | Order id (ord_…) |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string | yes |   |   |
+
 ## order.list
 
 A page of orders, newest first unless sorted otherwise, without their lines (order.get has them). Filter and sort on an order's fields: state, total, paid, balance, pay, personId, email, createdAt, balanceDueAt. Amounts are in the currency's minor unit. Pass nextCursor back as cursor for the next page. Read-only.
@@ -736,6 +841,37 @@ List payments that arrived after their order had closed (expired or cancelled), 
 | `items[].receivedAt` | string | yes |   |   |
 | `items[].orderState` | `"pending"`, `"part_paid"`, `"paid"`, `"cancelled"`, `"expired"`, `"refunded"` | yes |   |   |
 | `items[].orderTotal` | number | yes |   |   |
+
+## order.payInApp
+
+Pay the signed-in customer's own unpaid order from the phone app. Answers what to do next: `page`, open `url` (the payment provider's own page) in the app's browser sheet; `card`, call order.chargeSavedCard for the card they already have (asked for with `savedCard`); `paying`, an earlier payment is going through; `paid`, nothing is left to pay (credit covered it, or it was paid). Any page opened for the order before is closed first, so it is never paid twice. Refused for anything used online (rule online_only), when the time to pay is over (rule hold_gone), and while paying in the app is off. Closing the sheet tells the host nothing: ask order.inAppState.
+
+|  |  |
+| --- | --- |
+| Permission | `records:write` |
+| Risk | `write` |
+| Audiences | `customer` |
+| Actors | `human` |
+| Also | host-internal (`hostInternal`); not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string | yes | min length 1, max length 64 | Order id (ord_…) |
+| `savedCard` | boolean |   | default `false` | Use the card order.inApp gave |
+| `credit` | boolean |   | default `true` | Whether their credit is used first |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `next` | `"page"`, `"card"`, `"paying"`, `"paid"` | yes |   |   |
+| `url` | string or null | yes |   |   |
+| `amount` | number | yes |   | What the card pays, in the currency's minor unit |
+| `currency` | string | yes |   |   |
+| `credit` | number | yes |   | What their credit or a gift card pays of it |
+| `expiresAt` | string or null | yes |   | Until when it can be paid |
 
 ## order.payments
 
@@ -1478,6 +1614,7 @@ No fields.
 | `giftCardAmounts` | array of number | yes |   | The amounts a gift card is sold for, in minor units. None: gift cards are off. |
 | `giftCardYears` | number | yes |   | Years a gift card lasts from the day it is paid for. |
 | `creditLimit` | number | yes |   | How much credit one member of staff may give in 30 days without an admin's approval, in minor units. |
+| `inApp` | boolean | yes |   | People pay by card in the phone app, for what they use in person (ADR 2310) |
 | `taxObjects` | array of object | yes |   |   |
 | `taxObjects[].object` | string | yes |   |   |
 | `taxObjects[].label` | string | yes |   |   |
@@ -1487,7 +1624,7 @@ No fields.
 
 ## order.settings.update
 
-Change the order settings: the currency every order is in, the minutes an unpaid order lasts, the least part payment, the sites a buyer may come back to after paying, whether the payment provider calculates tax at checkout, the product tax code of an object for sale, how much staff may take off an order on their own, or above what a payment recorded by hand tells admins, the smallest amount an order can be charged after a discount, when credit and gift cards run out, the amounts gift cards are sold for, or how much credit staff may give without approval. Only what you pass changes. Orders already started keep the currency they were started in; turning tax on or off changes only payments made from then on. Admins only, and only a human can call it: AI assistants, MCP clients, automations and extensions are refused.
+Change the order settings: the currency every order is in, the minutes an unpaid order lasts, the least part payment, the sites a buyer may come back to after paying, whether the payment provider calculates tax at checkout, the product tax code of an object for sale, how much staff may take off an order on their own, or above what a payment recorded by hand tells admins, the smallest amount an order can be charged after a discount, when credit and gift cards run out, the amounts gift cards are sold for, how much credit staff may give without approval, or whether people can pay in the phone app. Only what you pass changes. Orders already started keep the currency they were started in; turning tax on or off changes only payments made from then on. Admins only, and only a human can call it: AI assistants, MCP clients, automations and extensions are refused.
 
 |  |  |
 | --- | --- |
@@ -1516,6 +1653,7 @@ Change the order settings: the currency every order is in, the minutes an unpaid
 | `giftCardAmounts` | array of integer |   | at most 8 | Replaces the amounts a gift card is sold for (minor units); none turns them off |
 | `giftCardYears` | integer |   | ≥ 3, ≤ 20 | Years a gift card sold from now on lasts, at least 3 (Australian law) |
 | `creditLimit` | integer |   | ≥ 0, ≤ 100000000 | Credit one member of staff may give in 30 days without approval (minor units) |
+| `inApp` | boolean |   |   | Whether people pay by card in the phone app, for what they use in person |
 
 ### Output
 
@@ -1536,6 +1674,7 @@ Change the order settings: the currency every order is in, the minutes an unpaid
 | `giftCardAmounts` | array of number | yes |   | The amounts a gift card is sold for, in minor units. None: gift cards are off. |
 | `giftCardYears` | number | yes |   | Years a gift card lasts from the day it is paid for. |
 | `creditLimit` | number | yes |   | How much credit one member of staff may give in 30 days without an admin's approval, in minor units. |
+| `inApp` | boolean | yes |   | People pay by card in the phone app, for what they use in person (ADR 2310) |
 | `previous` | object | yes |   |   |
 | `previous.currency` | string or null | yes |   | The one currency every order is in (ISO 4217). Null: not set, nothing can be sold. |
 | `previous.expiryMinutes` | number | yes |   | Minutes an order nothing has been paid on lasts. |
@@ -1552,6 +1691,7 @@ Change the order settings: the currency every order is in, the minutes an unpaid
 | `previous.giftCardAmounts` | array of number | yes |   | The amounts a gift card is sold for, in minor units. None: gift cards are off. |
 | `previous.giftCardYears` | number | yes |   | Years a gift card lasts from the day it is paid for. |
 | `previous.creditLimit` | number | yes |   | How much credit one member of staff may give in 30 days without an admin's approval, in minor units. |
+| `previous.inApp` | boolean | yes |   | People pay by card in the phone app, for what they use in person (ADR 2310) |
 
 ## order.start
 
@@ -1687,6 +1827,8 @@ From a pack's tool: make a record that is bought when it is made (a drop-in book
 | `agreements[].answers[].yes` | boolean | yes |   |   |
 | `agreements[].answers[].note` | string |   | max length 1000 |   |
 | `code` | string |   | min length 1, max length 64 | A promo code the buyer typed. The host decides what it takes off, from the discount it names: the better for the buyer of it and any membership's price applies. One answer for a code that does not apply, whatever the reason. |
+| `inApp` | boolean |   |   | It will be paid for in the phone app: refused for anything used online, and held for the pack's own minutes |
+| `price` | number |   | &gt; 0, ≤ 1000000 | The price of one, only from the pack's own tool where its object lets it say |
 
 ### Output
 
@@ -1736,6 +1878,92 @@ From a pack's tool: make a record that is bought when it is made (a drop-in book
 | `placedAs` | `"customer"`, `"public"`, `"staff"` |   |   |   |
 | `recordId` | string | yes |   | The record made and held for the order |
 | `token` | string or null | yes |   | A guest's key to this order. Null for everyone else. |
+| `deal` | object or null | yes |   | The order's one deal: a promo code or a price that applied by itself; null: none |
+| `deal.kind` | `"code"`, `"automatic"` | yes |   | code: a promo code; automatic: e.g. a membership's price |
+| `deal.title` | string | yes |   | The discount's name |
+| `deal.amount` | number | yes |   | What it takes off the order, in the currency's minor unit |
+| `codeApplied` | boolean or null | yes |   | Whether the code given is the deal: false when a better one applied instead (a membership's price); null when no code was given |
+
+## order.startInApp
+
+Start an order from the phone app, for things used in person: a pass, a plan paid upfront, an event, gear. As order.start, which prices it; anything used online is refused (rule online_only: it is bought on the website), and so is everything while the business has paying in the app turned off. order.payInApp pays it.
+
+|  |  |
+| --- | --- |
+| Permission | `records:write` |
+| Risk | `write` |
+| Audiences | `customer` |
+| Actors | `human` |
+| Also | host-internal (`hostInternal`); not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `lines` | array of object | yes | at least 1, at most 50 | What to buy. There is no price here: the host reads it from each record, and a price or total sent anyway is ignored. |
+| `lines[].object` | string | yes | min length 1, max length 80 | The object of the record to buy |
+| `lines[].id` | string | yes | min length 1, max length 64 | The record to buy |
+| `lines[].quantity` | integer |   | ≥ 1, ≤ 1000, default `1` |   |
+| `lines[].priceId` | string |   | min length 1, max length 64 | A plan's price that is paid once, upfront: the plan's record is the line, one of it. What a subscription to the plan gives is given from the payment until the price's length is over. Any other plan is subscribed to (subscription.start) |
+| `code` | string |   | min length 1, max length 64 | A promo code the buyer typed. The host decides what it takes off, from the discount it names: the better for the buyer of it and any membership's price applies. One answer for a code that does not apply, whatever the reason. |
+| `delivery` | object |   |   | How the goods get to the buyer, when the order has goods (records sold as goods): one delivery option (posted, collected, or taken now in person) and, to post, the address. Required with goods, refused without. The host prices it (free over an amount when the option says so) and works out from it whether the order is online or in person; each goods line must be sold there. |
+| `delivery.object` | string | yes | min length 1, max length 80 | The delivery option's object |
+| `delivery.id` | string | yes | min length 1, max length 64 | The delivery option chosen |
+| `delivery.address` | object |   |   | Where to post the goods: needed for a post option, refused for any other |
+| `delivery.address.name` | string | yes | min length 1, max length 200 | Who it is for |
+| `delivery.address.line1` | string | yes | min length 1, max length 200 |   |
+| `delivery.address.line2` | string |   | max length 200 |   |
+| `delivery.address.city` | string |   | max length 100 |   |
+| `delivery.address.region` | string |   | max length 100 | State, county or province |
+| `delivery.address.postcode` | string |   | max length 20 |   |
+| `delivery.address.country` | string | yes | pattern `^[A-Za-z]{2}$` |   |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string | yes |   |   |
+| `state` | `"pending"`, `"part_paid"`, `"paid"`, `"cancelled"`, `"expired"`, `"refunded"` | yes |   |   |
+| `currency` | string | yes |   |   |
+| `total` | number | yes |   |   |
+| `paid` | number | yes |   |   |
+| `balance` | number | yes |   |   |
+| `refunded` | number | yes |   | What has gone back to the buyer, confirmed by the provider |
+| `pay` | `"full"`, `"deposit"` | yes |   |   |
+| `deposit` | number or null | yes |   |   |
+| `balanceDueAt` | string or null | yes |   |   |
+| `expiresAt` | string or null | yes |   |   |
+| `paidAt` | string or null | yes |   |   |
+| `createdAt` | string | yes |   |   |
+| `taxAmount` | number | yes |   | The tax inside what has been paid, as the payment provider calculated it. Prices include it, so it does not add to the total. Zero when tax is off or none was charged. |
+| `taxRefunded` | number | yes |   | The tax the provider said went back with refunds |
+| `taxCountry` | string or null | yes |   | The country the latest taxed payment was for |
+| `discount` | number | yes |   | Money taken off the order (its discounts), already out of the total |
+| `lines` | array of object | yes |   |   |
+| `lines[].id` | string | yes |   |   |
+| `lines[].position` | number | yes |   |   |
+| `lines[].object` | string | yes |   |   |
+| `lines[].recordId` | string | yes |   |   |
+| `lines[].title` | string | yes |   |   |
+| `lines[].quantity` | number | yes |   |   |
+| `lines[].unitPrice` | number | yes |   |   |
+| `lines[].total` | number | yes |   |   |
+| `lines[].taxAmount` | number | yes |   | The tax inside this line's payments, as the payment provider calculated it |
+| `lines[].discount` | number | yes |   | The line's share of the order's discounts: it costs total less this |
+| `adjustments` | array of object |   |   | Staff only: the discounts on the order, in the order they were given |
+| `adjustments[].id` | string | yes |   |   |
+| `adjustments[].lineId` | string or null | yes |   | The line it is on; null: spread over the order |
+| `adjustments[].kind` | `"code"`, `"automatic"`, `"staff"`, `"referral"` | yes |   |   |
+| `adjustments[].amount` | number | yes |   | What it took off, in the currency's minor unit |
+| `adjustments[].percent` | number or null | yes |   | The percentage asked for, when it was one |
+| `adjustments[].reason` | string or null | yes |   |   |
+| `adjustments[].givenBy` | string or null | yes |   | The staff account that gave it |
+| `adjustments[].approval` | string or null | yes |   | The approval it waited in, when it did |
+| `adjustments[].createdAt` | string | yes |   |   |
+| `giftCard` | number |   |   | order.view and the gift card operations: what gift cards on it pay, not yet taken |
+| `personId` | string or null |   |   |   |
+| `email` | string or null |   |   |   |
+| `placedAs` | `"customer"`, `"public"`, `"staff"` |   |   |   |
 | `deal` | object or null | yes |   | The order's one deal: a promo code or a price that applied by itself; null: none |
 | `deal.kind` | `"code"`, `"automatic"` | yes |   | code: a promo code; automatic: e.g. a membership's price |
 | `deal.title` | string | yes |   | The discount's name |

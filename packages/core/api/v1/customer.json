@@ -7119,7 +7119,15 @@
         ],
         "additionalProperties": false
       },
-      "invalidates": ["order.delivery.get", "order.get", "order.quote", "order.toPay", "order.view"]
+      "invalidates": [
+        "order.delivery.get",
+        "order.get",
+        "order.inApp",
+        "order.inAppState",
+        "order.quote",
+        "order.toPay",
+        "order.view"
+      ]
     },
     {
       "name": "order.applyGiftCard",
@@ -7356,7 +7364,15 @@
         ],
         "additionalProperties": false
       },
-      "invalidates": ["order.delivery.get", "order.get", "order.quote", "order.toPay", "order.view"]
+      "invalidates": [
+        "order.delivery.get",
+        "order.get",
+        "order.inApp",
+        "order.inAppState",
+        "order.quote",
+        "order.toPay",
+        "order.view"
+      ]
     },
     {
       "name": "order.cancel",
@@ -7581,7 +7597,60 @@
         ],
         "additionalProperties": false
       },
-      "invalidates": ["order.delivery.get", "order.get", "order.quote", "order.toPay", "order.view"]
+      "invalidates": [
+        "order.delivery.get",
+        "order.get",
+        "order.inApp",
+        "order.inAppState",
+        "order.quote",
+        "order.toPay",
+        "order.view"
+      ]
+    },
+    {
+      "name": "order.chargeSavedCard",
+      "description": "Charge the signed-in customer's saved card for the payment order.payInApp just prepared, for the `amount` they were shown; refused when it is another (rule price_changed). At most one charge however often it is asked. `declined`: nothing was taken, pay with another card. `paid` and `pending` are the provider's word: order.inAppState says when the host has it.",
+      "risk": "write",
+      "audiences": ["customer"],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "Order id (ord_…)"
+          },
+          "amount": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991,
+            "description": "What they were shown, in minor units"
+          }
+        },
+        "required": ["id", "amount"]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": ["paid", "declined", "pending"]
+          }
+        },
+        "required": ["status"],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "order.delivery.get",
+        "order.get",
+        "order.inApp",
+        "order.inAppState",
+        "order.quote",
+        "order.toPay",
+        "order.view"
+      ]
     },
     {
       "name": "order.checkout",
@@ -7651,7 +7720,15 @@
         "required": ["url", "amount", "currency", "kind", "expiresAt", "credit"],
         "additionalProperties": false
       },
-      "invalidates": ["order.delivery.get", "order.get", "order.quote", "order.toPay", "order.view"]
+      "invalidates": [
+        "order.delivery.get",
+        "order.get",
+        "order.inApp",
+        "order.inAppState",
+        "order.quote",
+        "order.toPay",
+        "order.view"
+      ]
     },
     {
       "name": "order.delivery.get",
@@ -7988,6 +8065,216 @@
         "additionalProperties": false
       },
       "invalidates": []
+    },
+    {
+      "name": "order.inApp",
+      "description": "Whether the signed-in customer can pay in the phone app here, and the card they already have with the business (its brand and last four digits), or null. Only a card they gave when they started a plan: nothing is ever saved without being asked. With `of`, also what one would cost them (a class they have not booked). Read-only.",
+      "risk": "read",
+      "audiences": ["customer"],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "of": {
+            "description": "What they would pay for: { object, values } as they would make it",
+            "type": "object",
+            "properties": {
+              "object": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              "values": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {}
+              }
+            },
+            "required": ["object", "values"]
+          }
+        }
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "on": {
+            "type": "boolean",
+            "description": "The business takes cards in the app now"
+          },
+          "price": {
+            "description": "With `of`: what one costs in the app, in the minor unit; null: not sold in it",
+            "type": ["number", "null"]
+          },
+          "currency": {
+            "type": ["string", "null"]
+          },
+          "card": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "brand": {
+                    "type": "string",
+                    "description": "The brand, lower case: visa, mastercard"
+                  },
+                  "last4": {
+                    "type": "string"
+                  }
+                },
+                "required": ["brand", "last4"],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": ["on", "price", "currency", "card"],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
+      "name": "order.inAppState",
+      "description": "How the signed-in customer's own order stands after they were on its payment page: `to_pay` (nothing paid, still held until `expiresAt`), `paying` (the payment provider has it and the host is waiting to hear), `paid`, or `gone` (its time ran out, or it was given up). Read-only.",
+      "risk": "read",
+      "audiences": ["customer"],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "Order id (ord_…)"
+          }
+        },
+        "required": ["id"]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": ["to_pay", "paying", "paid", "gone"]
+          },
+          "expiresAt": {
+            "type": ["string", "null"]
+          }
+        },
+        "required": ["state", "expiresAt"],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
+      "name": "order.letGo",
+      "description": "Give up the signed-in customer's own unpaid order and the place it holds, because they picked something else. Its payment page is closed first. Refused when a payment is going through (rule being_paid). Nothing happens when it is over already.",
+      "risk": "write",
+      "audiences": ["customer"],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "Order id (ord_…)"
+          }
+        },
+        "required": ["id"]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": ["id"],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "order.delivery.get",
+        "order.get",
+        "order.inApp",
+        "order.inAppState",
+        "order.quote",
+        "order.toPay",
+        "order.view"
+      ]
+    },
+    {
+      "name": "order.payInApp",
+      "description": "Pay the signed-in customer's own unpaid order from the phone app. Answers what to do next: `page`, open `url` (the payment provider's own page) in the app's browser sheet; `card`, call order.chargeSavedCard for the card they already have (asked for with `savedCard`); `paying`, an earlier payment is going through; `paid`, nothing is left to pay (credit covered it, or it was paid). Any page opened for the order before is closed first, so it is never paid twice. Refused for anything used online (rule online_only), when the time to pay is over (rule hold_gone), and while paying in the app is off. Closing the sheet tells the host nothing: ask order.inAppState.",
+      "risk": "write",
+      "audiences": ["customer"],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "Order id (ord_…)"
+          },
+          "savedCard": {
+            "default": false,
+            "description": "Use the card order.inApp gave",
+            "type": "boolean"
+          },
+          "credit": {
+            "default": true,
+            "description": "Whether their credit is used first",
+            "type": "boolean"
+          }
+        },
+        "required": ["id"]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "next": {
+            "type": "string",
+            "enum": ["page", "card", "paying", "paid"]
+          },
+          "url": {
+            "type": ["string", "null"]
+          },
+          "amount": {
+            "type": "number",
+            "description": "What the card pays, in the currency's minor unit"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "credit": {
+            "type": "number",
+            "description": "What their credit or a gift card pays of it"
+          },
+          "expiresAt": {
+            "description": "Until when it can be paid",
+            "type": ["string", "null"]
+          }
+        },
+        "required": ["next", "url", "amount", "currency", "credit", "expiresAt"],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "order.delivery.get",
+        "order.get",
+        "order.inApp",
+        "order.inAppState",
+        "order.quote",
+        "order.toPay",
+        "order.view"
+      ]
     },
     {
       "name": "order.quote",
@@ -8609,7 +8896,15 @@
         ],
         "additionalProperties": false
       },
-      "invalidates": ["order.delivery.get", "order.get", "order.quote", "order.toPay", "order.view"]
+      "invalidates": [
+        "order.delivery.get",
+        "order.get",
+        "order.inApp",
+        "order.inAppState",
+        "order.quote",
+        "order.toPay",
+        "order.view"
+      ]
     },
     {
       "name": "order.removeGiftCard",
@@ -8840,7 +9135,15 @@
         ],
         "additionalProperties": false
       },
-      "invalidates": ["order.delivery.get", "order.get", "order.quote", "order.toPay", "order.view"]
+      "invalidates": [
+        "order.delivery.get",
+        "order.get",
+        "order.inApp",
+        "order.inAppState",
+        "order.quote",
+        "order.toPay",
+        "order.view"
+      ]
     },
     {
       "name": "order.start",
@@ -9304,7 +9607,378 @@
         ],
         "additionalProperties": false
       },
-      "invalidates": ["order.delivery.get", "order.get", "order.quote", "order.toPay", "order.view"]
+      "invalidates": [
+        "order.delivery.get",
+        "order.get",
+        "order.inApp",
+        "order.inAppState",
+        "order.quote",
+        "order.toPay",
+        "order.view"
+      ]
+    },
+    {
+      "name": "order.startInApp",
+      "description": "Start an order from the phone app, for things used in person: a pass, a plan paid upfront, an event, gear. As order.start, which prices it; anything used online is refused (rule online_only: it is bought on the website), and so is everything while the business has paying in the app turned off. order.payInApp pays it.",
+      "risk": "write",
+      "audiences": ["customer"],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "lines": {
+            "minItems": 1,
+            "maxItems": 50,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "object": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80,
+                  "description": "The object of the record to buy"
+                },
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64,
+                  "description": "The record to buy"
+                },
+                "quantity": {
+                  "default": 1,
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 1000
+                },
+                "priceId": {
+                  "description": "A plan's price that is paid once, upfront: the plan's record is the line, one of it. What a subscription to the plan gives is given from the payment until the price's length is over. Any other plan is subscribed to (subscription.start)",
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                }
+              },
+              "required": ["object", "id"]
+            },
+            "description": "What to buy. There is no price here: the host reads it from each record, and a price or total sent anyway is ignored."
+          },
+          "code": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "A promo code the buyer typed. The host decides what it takes off, from the discount it names: the better for the buyer of it and any membership's price applies. One answer for a code that does not apply, whatever the reason."
+          },
+          "delivery": {
+            "description": "How the goods get to the buyer, when the order has goods (records sold as goods): one delivery option (posted, collected, or taken now in person) and, to post, the address. Required with goods, refused without. The host prices it (free over an amount when the option says so) and works out from it whether the order is online or in person; each goods line must be sold there.",
+            "type": "object",
+            "properties": {
+              "object": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80,
+                "description": "The delivery option's object"
+              },
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64,
+                "description": "The delivery option chosen"
+              },
+              "address": {
+                "description": "Where to post the goods: needed for a post option, refused for any other",
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "description": "Who it is for"
+                  },
+                  "line1": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "line2": {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "city": {
+                    "type": "string",
+                    "maxLength": 100
+                  },
+                  "region": {
+                    "description": "State, county or province",
+                    "type": "string",
+                    "maxLength": 100
+                  },
+                  "postcode": {
+                    "type": "string",
+                    "maxLength": 20
+                  },
+                  "country": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z]{2}$"
+                  }
+                },
+                "required": ["name", "line1", "country"],
+                "additionalProperties": false
+              }
+            },
+            "required": ["object", "id"],
+            "additionalProperties": false
+          }
+        },
+        "required": ["lines"]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string",
+            "enum": ["pending", "part_paid", "paid", "cancelled", "expired", "refunded"]
+          },
+          "currency": {
+            "type": "string"
+          },
+          "total": {
+            "type": "number"
+          },
+          "paid": {
+            "type": "number"
+          },
+          "balance": {
+            "type": "number"
+          },
+          "refunded": {
+            "type": "number",
+            "description": "What has gone back to the buyer, confirmed by the provider"
+          },
+          "pay": {
+            "type": "string",
+            "enum": ["full", "deposit"]
+          },
+          "deposit": {
+            "type": ["number", "null"]
+          },
+          "balanceDueAt": {
+            "type": ["string", "null"]
+          },
+          "expiresAt": {
+            "type": ["string", "null"]
+          },
+          "paidAt": {
+            "type": ["string", "null"]
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "taxAmount": {
+            "type": "number",
+            "description": "The tax inside what has been paid, as the payment provider calculated it. Prices include it, so it does not add to the total. Zero when tax is off or none was charged."
+          },
+          "taxRefunded": {
+            "type": "number",
+            "description": "The tax the provider said went back with refunds"
+          },
+          "taxCountry": {
+            "description": "The country the latest taxed payment was for",
+            "type": ["string", "null"]
+          },
+          "discount": {
+            "type": "number",
+            "description": "Money taken off the order (its discounts), already out of the total"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "position": {
+                  "type": "number"
+                },
+                "object": {
+                  "type": "string"
+                },
+                "recordId": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "quantity": {
+                  "type": "number"
+                },
+                "unitPrice": {
+                  "type": "number"
+                },
+                "total": {
+                  "type": "number"
+                },
+                "taxAmount": {
+                  "type": "number",
+                  "description": "The tax inside this line's payments, as the payment provider calculated it"
+                },
+                "discount": {
+                  "type": "number",
+                  "description": "The line's share of the order's discounts: it costs total less this"
+                }
+              },
+              "required": [
+                "id",
+                "position",
+                "object",
+                "recordId",
+                "title",
+                "quantity",
+                "unitPrice",
+                "total",
+                "taxAmount",
+                "discount"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "adjustments": {
+            "description": "Staff only: the discounts on the order, in the order they were given",
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "lineId": {
+                  "description": "The line it is on; null: spread over the order",
+                  "type": ["string", "null"]
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": ["code", "automatic", "staff", "referral"]
+                },
+                "amount": {
+                  "type": "number",
+                  "description": "What it took off, in the currency's minor unit"
+                },
+                "percent": {
+                  "description": "The percentage asked for, when it was one",
+                  "type": ["number", "null"]
+                },
+                "reason": {
+                  "type": ["string", "null"]
+                },
+                "givenBy": {
+                  "description": "The staff account that gave it",
+                  "type": ["string", "null"]
+                },
+                "approval": {
+                  "description": "The approval it waited in, when it did",
+                  "type": ["string", "null"]
+                },
+                "createdAt": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "lineId",
+                "kind",
+                "amount",
+                "percent",
+                "reason",
+                "givenBy",
+                "approval",
+                "createdAt"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "giftCard": {
+            "description": "order.view and the gift card operations: what gift cards on it pay, not yet taken",
+            "type": "number"
+          },
+          "personId": {
+            "type": ["string", "null"]
+          },
+          "email": {
+            "type": ["string", "null"]
+          },
+          "placedAs": {
+            "type": "string",
+            "enum": ["customer", "public", "staff"]
+          },
+          "deal": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": ["code", "automatic"],
+                    "description": "code: a promo code; automatic: e.g. a membership's price"
+                  },
+                  "title": {
+                    "type": "string",
+                    "description": "The discount's name"
+                  },
+                  "amount": {
+                    "type": "number",
+                    "description": "What it takes off the order, in the currency's minor unit"
+                  }
+                },
+                "required": ["kind", "title", "amount"],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The order's one deal: a promo code or a price that applied by itself; null: none"
+          },
+          "codeApplied": {
+            "description": "Whether the code given is the deal: false when a better one applied instead (a membership's price); null when no code was given",
+            "type": ["boolean", "null"]
+          }
+        },
+        "required": [
+          "id",
+          "state",
+          "currency",
+          "total",
+          "paid",
+          "balance",
+          "refunded",
+          "pay",
+          "deposit",
+          "balanceDueAt",
+          "expiresAt",
+          "paidAt",
+          "createdAt",
+          "taxAmount",
+          "taxRefunded",
+          "taxCountry",
+          "discount",
+          "lines",
+          "deal",
+          "codeApplied"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "order.delivery.get",
+        "order.get",
+        "order.inApp",
+        "order.inAppState",
+        "order.quote",
+        "order.toPay",
+        "order.view"
+      ]
     },
     {
       "name": "order.toPay",
@@ -10592,6 +11266,7 @@
       "invalidates": [
         "subscription.coolingOff",
         "subscription.get",
+        "subscription.inAppState",
         "subscription.list",
         "subscription.offer.mine",
         "subscription.payments",
@@ -10694,6 +11369,7 @@
       "invalidates": [
         "subscription.coolingOff",
         "subscription.get",
+        "subscription.inAppState",
         "subscription.list",
         "subscription.offer.mine",
         "subscription.payments",
@@ -10756,6 +11432,7 @@
       "invalidates": [
         "subscription.coolingOff",
         "subscription.get",
+        "subscription.inAppState",
         "subscription.list",
         "subscription.offer.mine",
         "subscription.payments",
@@ -11271,6 +11948,37 @@
           "createdAt",
           "holderPersonId"
         ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
+      "name": "subscription.inAppState",
+      "description": "How a plan the signed-in customer started in the phone app stands: `to_pay` (its page is still open), `paying` (the payment provider has it and the host is waiting to hear), `paid` (the plan is theirs) or `gone` (the page was closed for good). Read-only.",
+      "risk": "read",
+      "audiences": ["customer"],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "subscriptionId, as the start gave"
+          }
+        },
+        "required": ["id"]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": ["to_pay", "paying", "paid", "gone"]
+          }
+        },
+        "required": ["state"],
         "additionalProperties": false
       },
       "invalidates": []
@@ -12052,6 +12760,7 @@
       "invalidates": [
         "subscription.coolingOff",
         "subscription.get",
+        "subscription.inAppState",
         "subscription.list",
         "subscription.offer.mine",
         "subscription.payments",
@@ -12280,6 +12989,132 @@
       "invalidates": [
         "subscription.coolingOff",
         "subscription.get",
+        "subscription.inAppState",
+        "subscription.list",
+        "subscription.offer.mine",
+        "subscription.payments",
+        "subscription.portal",
+        "subscription.quote"
+      ]
+    },
+    {
+      "name": "subscription.startInApp",
+      "description": "Start a plan from the phone app, as the signed-in customer: as subscription.start, whose terms and price it answers, with the payment provider's page opened in the app's browser sheet. Only a plan used in person; one used online is refused (rule online_only) and bought on the website, and every one is while the business has paying in the app turned off. Coming back to the app changes nothing: ask subscription.inAppState.",
+      "risk": "write",
+      "audiences": ["customer"],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "plan": {
+            "type": "object",
+            "properties": {
+              "object": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80,
+                "description": "The plan's object"
+              },
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64,
+                "description": "The plan"
+              }
+            },
+            "required": ["object", "id"]
+          },
+          "priceId": {
+            "description": "The plan's price to join on; needed when the plan has several",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "offerId": {
+            "description": "Take your continuation offer (subscription.offer.mine): free until its date, then charged. A signed-in customer's own offer only.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": ["plan"]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "subscriptionId": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string",
+            "description": "The provider's page"
+          },
+          "amount": {
+            "type": "number"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "interval": {
+            "type": "string",
+            "enum": ["week", "month", "year"]
+          },
+          "intervalCount": {
+            "type": "number",
+            "description": "Paid every this many of `interval`"
+          },
+          "today": {
+            "type": "number",
+            "description": "Paid on the provider's page now, in minor units"
+          },
+          "committedUntil": {
+            "description": "The contract's last moment, or null",
+            "type": ["string", "null"]
+          },
+          "trialDays": {
+            "description": "The free days given; null: charged from the start",
+            "type": ["number", "null"]
+          },
+          "freeUntil": {
+            "description": "Free until this moment (a continuation offer taken), then charged; else null",
+            "type": ["string", "null"]
+          },
+          "noTrial": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": ["sign_in", "used", "permission", "held", "unconfirmed", "continuation"]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why the plan's trial was not given: sign_in (a guest: only a signed-in customer gets a trial), used (one trial per person per plan, had already), permission (staff without subscriptions:manage), held (another page with the trial is open for this person), unconfirmed (the payment provider could not say whether an earlier page was completed; try again later for the trial), continuation (this person has an open continuation offer on this plan, or a subscription from one still running: no trial on top of it). Null otherwise"
+          },
+          "expiresAt": {
+            "type": ["string", "null"]
+          }
+        },
+        "required": [
+          "subscriptionId",
+          "url",
+          "amount",
+          "currency",
+          "interval",
+          "intervalCount",
+          "today",
+          "committedUntil",
+          "trialDays",
+          "freeUntil",
+          "noTrial",
+          "expiresAt"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "subscription.coolingOff",
+        "subscription.get",
+        "subscription.inAppState",
         "subscription.list",
         "subscription.offer.mine",
         "subscription.payments",
@@ -12344,7 +13179,7 @@
     },
     {
       "name": "x.bookings.book",
-      "description": "Book the signed-in customer into a class with what they already hold (a membership or a pass): the host spends one use of the one whose use would lapse first, or of `holderId` when they name one. No money moves. When the class is full they join its waitlist (unless `waitlist` is false): that spends nothing, and if a place frees before the class type's cut-off the host moves the first waiter in and spends their use then. Asked again by a customer already waiting, it books them if a place is free to them (never one held for the queue), else says where they stand. Answers booked, waiting (with their position), or refused with the reason the host gave: booking not open yet (with when it opens), closed, booked by the business only, nothing to pay with, already booked or waiting, full, or too close to the start to wait. A parent books a child the business linked to them with forPersonId (see family): the same rules, and the child's own membership or pass pays. (Extension tool from Bookings 0.1.0.)",
+      "description": "Book the signed-in customer into a class with what they already hold (a membership or a pass): the host spends one use of the one whose use would lapse first, or of `holderId` when they name one. No money moves. When the class is full they join its waitlist (unless `waitlist` is false): that spends nothing, and if a place frees before the class type's cut-off the host moves the first waiter in and spends their use then. Asked again by a customer already waiting, it books them if a place is free to them (never one held for the queue), else says where they stand. Answers booked, waiting (with their position), or refused with the reason the host gave: booking not open yet (with when it opens), closed, booked by the business only, nothing to pay with, already booked or waiting, full, or too close to the start to wait. A parent books a child the business linked to them with forPersonId (see family): the same rules, and the child's own membership or pass pays. With payNow, in the phone app, it is paid for by card on its own instead: pending, with the order to pay. (Extension tool from Bookings 0.1.0.)",
       "risk": "write",
       "audiences": ["customer"],
       "kind": "mutation",
@@ -12376,6 +13211,11 @@
           "online": {
             "default": false,
             "description": "Join online, taking no place in the room: only for a class that is here or online (its online, not only). Everyone in an online-only class joins online, with it or without.",
+            "type": "boolean"
+          },
+          "payNow": {
+            "default": false,
+            "description": "Pay by card in the phone app: the place is held for a few minutes (the business's number) and booked once the payment has gone through. Answers pending, with the order to pay.",
             "type": "boolean"
           }
         },
@@ -12438,6 +13278,46 @@
             "properties": {
               "result": {
                 "type": "string",
+                "const": "pending"
+              },
+              "bookingId": {
+                "type": "string"
+              },
+              "classId": {
+                "type": "string"
+              },
+              "orderId": {
+                "type": "string",
+                "description": "Pay it with order.payInApp"
+              },
+              "total": {
+                "type": "number",
+                "description": "In the currency's minor unit"
+              },
+              "currency": {
+                "type": "string"
+              },
+              "expiresAt": {
+                "description": "When the held place goes back if it is not paid for",
+                "type": ["string", "null"]
+              }
+            },
+            "required": [
+              "result",
+              "bookingId",
+              "classId",
+              "orderId",
+              "total",
+              "currency",
+              "expiresAt"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "result": {
+                "type": "string",
                 "const": "refused"
               },
               "reason": {
@@ -12457,6 +13337,8 @@
                   "possible_duplicates",
                   "waitlist_closed",
                   "no_drop_in",
+                  "not_in_app",
+                  "being_paid",
                   "ask_desk",
                   "try_later",
                   "not_online",
@@ -12470,7 +13352,7 @@
                   "on_hold",
                   "limited"
                 ],
-                "description": "used_up: their plan's or pass's classes for that week, month or in all are used (see offer). overlap: they are in another class at the same time. in_row: straight before or after another, and two in a row is not allowed. most_in_day, most_at_once: they have as many classes booked as one person may, on that day or in all. ages: the class is for other ages (see ages, and message says how old they are). birth_date_needed: the class has ages and no date of birth is held (see ages): the customer gives it once, staff add it to the person, then try again. on_hold: the person's bookings are on hold (until when, in message). limited: it is outside what this one person can book. Staff may book them anyway when anyway names a code. no_drop_in: the class cannot be paid for online (no drop-in price). ask_desk: the address given cannot be used. try_later: too many places are held for payment just now. waitlist_closed: the class is full and it is too close to the start to wait for a place (nobody is moved in from the waitlist then). not_open: booking has not opened yet (see opensAt). closed: booking has closed. not_online: this class is not joined online. not_running: the class was cancelled or is over. person_exists: someone on file has that email (see people). possible_duplicates: people on file may be this person (see people; book one of them, or ask again with confirmNew). staff_only: this class is booked by the business. no_use: nothing the customer holds can pay for it (see detail). already_booked: they already have a place. full: no places left. too_late: the class has started, so it cannot be cancelled. not_found: no such class or booking of theirs. changed: it changed meanwhile; try again."
+                "description": "used_up: their plan's or pass's classes for that week, month or in all are used (see offer). overlap: they are in another class at the same time. in_row: straight before or after another, and two in a row is not allowed. most_in_day, most_at_once: they have as many classes booked as one person may, on that day or in all. ages: the class is for other ages (see ages, and message says how old they are). birth_date_needed: the class has ages and no date of birth is held (see ages): the customer gives it once, staff add it to the person, then try again. on_hold: the person's bookings are on hold (until when, in message). limited: it is outside what this one person can book. Staff may book them anyway when anyway names a code. no_drop_in: the class cannot be paid for online (no drop-in price). not_in_app: it is not paid for in the app (used online, or the business has that turned off). being_paid: their payment for it is going through. ask_desk: the address given cannot be used. try_later: too many places are held for payment just now. waitlist_closed: the class is full and it is too close to the start to wait for a place (nobody is moved in from the waitlist then). not_open: booking has not opened yet (see opensAt). closed: booking has closed. not_online: this class is not joined online. not_running: the class was cancelled or is over. person_exists: someone on file has that email (see people). possible_duplicates: people on file may be this person (see people; book one of them, or ask again with confirmNew). staff_only: this class is booked by the business. no_use: nothing the customer holds can pay for it (see detail). already_booked: they already have a place. full: no places left. too_late: the class has started, so it cannot be cancelled. not_found: no such class or booking of theirs. changed: it changed meanwhile; try again."
               },
               "message": {
                 "type": "string"
@@ -12616,7 +13498,7 @@
     },
     {
       "name": "x.bookings.bookOneToOne",
-      "description": "Book a one to one for the signed-in customer, or a child the business linked to them (personId): what it is, how long, when, and who with (left out: someone free then). It is paid for by a pass or membership they hold that covers it (holderId, or the one whose session would end first), or, with payThere, at the business when they come, where the business allows that. The host refuses a time that is taken, off shift, away or outside the booking window, and says what is left that day. Of two people booking the same time at once one gets it. No money moves here. (Extension tool from Bookings 0.1.0.)",
+      "description": "Book a one to one for the signed-in customer, or a child the business linked to them (personId): what it is, how long, when, and who with (left out: someone free then). It is paid for by a pass or membership they hold that covers it (holderId, or the one whose session would end first), or, with payThere, at the business when they come, where the business allows that, or, with payNow, by card in the phone app. The host refuses a time that is taken, off shift, away or outside the booking window, and says what is left that day. Of two people booking the same time at once one gets it. No money moves here. (Extension tool from Bookings 0.1.0.)",
       "risk": "write",
       "audiences": ["customer"],
       "kind": "mutation",
@@ -12668,10 +13550,15 @@
             "description": "Pay at the business when they come",
             "type": "boolean"
           },
+          "payNow": {
+            "default": false,
+            "description": "Pay by card in the phone app: the place is held for a few minutes (the business's number) and booked once the payment has gone through. Answers pending, with the order to pay.",
+            "type": "boolean"
+          },
           "amount": {
             "type": "number",
             "minimum": 0,
-            "description": "With payThere: what they were told it costs; refused when it has changed"
+            "description": "Paid on its own: what they were told it costs; refused when it has changed"
           }
         },
         "required": ["serviceId", "startsAt"],
@@ -12747,6 +13634,35 @@
             "properties": {
               "result": {
                 "type": "string",
+                "const": "pending"
+              },
+              "appointmentId": {
+                "type": "string"
+              },
+              "orderId": {
+                "type": "string",
+                "description": "Pay it with order.payInApp"
+              },
+              "total": {
+                "type": "number",
+                "description": "In the currency's minor unit"
+              },
+              "currency": {
+                "type": "string"
+              },
+              "expiresAt": {
+                "description": "When the held place goes back if it is not paid for",
+                "type": ["string", "null"]
+              }
+            },
+            "required": ["result", "appointmentId", "orderId", "total", "currency", "expiresAt"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "result": {
+                "type": "string",
                 "const": "refused"
               },
               "reason": {
@@ -12759,6 +13675,7 @@
                   "not_offered",
                   "nothing_pays",
                   "price_changed",
+                  "being_paid",
                   "too_late",
                   "late_now",
                   "not_booked",
@@ -12773,7 +13690,7 @@
                   "limited",
                   "other"
                 ],
-                "description": "taken: someone else has that time now; `times` are what is left that day. nobody_free: nobody who gives it is free then. not_open, closed: outside when it may be booked. nothing_pays: nothing they hold covers it (detail says why). price_changed: it costs something else now. too_late: past when it is free to cancel or move, or started. late_now: a cancel they were told was free is late now. ages: it is for other ages. birth_date_needed: it has ages and no date of birth is held; the customer gives it once (see ages), then tries again. on_hold: their bookings are on hold, until when in message. limited: outside what this one person can book. other: another of the business's rules, in `code` and `message` as the host gave them."
+                "description": "taken: someone else has that time now; `times` are what is left that day. nobody_free: nobody who gives it is free then. not_open, closed: outside when it may be booked. nothing_pays: nothing they hold covers it (detail says why). price_changed: it costs something else now. being_paid: their payment for another is going through. too_late: past when it is free to cancel or move, or started. late_now: a cancel they were told was free is late now. ages: it is for other ages. birth_date_needed: it has ages and no date of birth is held; the customer gives it once (see ages), then tries again. on_hold: their bookings are on hold, until when in message. limited: outside what this one person can book. other: another of the business's rules, in `code` and `message` as the host gave them."
               },
               "message": {
                 "type": "string",
@@ -12888,7 +13805,7 @@
     },
     {
       "name": "x.bookings.bookRoom",
-      "description": "Book a room for the signed-in {term:customer}, or a child the business linked to them (personId): which, how long, when and for how many. A membership of theirs whose plan includes it covers the first person (holderId, or the one the host picks), and any extra people are paid for at the business; or, with payThere, all of it is, where the business allows that. The host refuses a time that is taken or outside the room's hours, more people than fit, too far ahead, too many in a day or a week, and an age it is not for, and says what is left that day. Of two people booking the last place at once one gets it. No money moves here. (Extension tool from Bookings 0.1.0.)",
+      "description": "Book a room for the signed-in {term:customer}, or a child the business linked to them (personId): which, how long, when and for how many. A membership of theirs whose plan includes it covers the first person (holderId, or the one the host picks), and any extra people are paid for at the business; or, with payThere, all of it is, where the business allows that. With payNow, in the phone app, what there is to pay is paid by card instead. The host refuses a time that is taken or outside the room's hours, more people than fit, too far ahead, too many in a day or a week, and an age it is not for, and says what is left that day. Of two people booking the last place at once one gets it. No money moves here. (Extension tool from Bookings 0.1.0.)",
       "risk": "write",
       "audiences": ["customer"],
       "kind": "mutation",
@@ -12939,6 +13856,11 @@
           "payThere": {
             "default": false,
             "description": "Pay for all of it at the business",
+            "type": "boolean"
+          },
+          "payNow": {
+            "default": false,
+            "description": "Pay by card in the phone app: with holderId only what the extra people add, else all of it. The room is held for a few minutes and booked once the payment has gone through. Answers pending, with the order to pay",
             "type": "boolean"
           },
           "amount": {
@@ -13008,6 +13930,35 @@
             "properties": {
               "result": {
                 "type": "string",
+                "const": "pending"
+              },
+              "roomBookingId": {
+                "type": "string"
+              },
+              "orderId": {
+                "type": "string",
+                "description": "Pay it with order.payInApp"
+              },
+              "total": {
+                "type": "number",
+                "description": "In the currency's minor unit"
+              },
+              "currency": {
+                "type": "string"
+              },
+              "expiresAt": {
+                "description": "When the held place goes back if it is not paid for",
+                "type": ["string", "null"]
+              }
+            },
+            "required": ["result", "roomBookingId", "orderId", "total", "currency", "expiresAt"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "result": {
+                "type": "string",
                 "const": "refused"
               },
               "reason": {
@@ -13026,6 +13977,7 @@
                   "limited",
                   "nothing_pays",
                   "price_changed",
+                  "being_paid",
                   "too_late",
                   "not_booked",
                   "same_time",
@@ -13033,7 +13985,7 @@
                   "changed",
                   "other"
                 ],
-                "description": "taken: the room is not free then, `times` are what is left that day. overlap, in_row, in_day, in_week: a limit of the room's on one person. ages: they are too young or too old for it. birth_date_needed: it has ages and no date of birth is held; the customer gives it once (see ages), then tries again. on_hold, limited: their bookings are on hold, or it is outside what they can book, as `message` says; staff may let them past these and the ages by naming `code` in anyway.rules. nothing_pays: no plan of theirs includes it then and it cannot be paid for (detail says why). too_late: past when it can be cancelled or moved. other: another of the business's rules, in `code` and `message` as the host gave them."
+                "description": "taken: the room is not free then, `times` are what is left that day. overlap, in_row, in_day, in_week: a limit of the room's on one person. ages: they are too young or too old for it. birth_date_needed: it has ages and no date of birth is held; the customer gives it once (see ages), then tries again. on_hold, limited: their bookings are on hold, or it is outside what they can book, as `message` says; staff may let them past these and the ages by naming `code` in anyway.rules. nothing_pays: no plan of theirs includes it then and it cannot be paid for (detail says why). being_paid: their payment for another is going through. too_late: past when it can be cancelled or moved. other: another of the business's rules, in `code` and `message` as the host gave them."
               },
               "message": {
                 "type": "string",
@@ -13275,6 +14227,8 @@
                   "possible_duplicates",
                   "waitlist_closed",
                   "no_drop_in",
+                  "not_in_app",
+                  "being_paid",
                   "ask_desk",
                   "try_later",
                   "not_online",
@@ -13288,7 +14242,7 @@
                   "on_hold",
                   "limited"
                 ],
-                "description": "used_up: their plan's or pass's classes for that week, month or in all are used (see offer). overlap: they are in another class at the same time. in_row: straight before or after another, and two in a row is not allowed. most_in_day, most_at_once: they have as many classes booked as one person may, on that day or in all. ages: the class is for other ages (see ages, and message says how old they are). birth_date_needed: the class has ages and no date of birth is held (see ages): the customer gives it once, staff add it to the person, then try again. on_hold: the person's bookings are on hold (until when, in message). limited: it is outside what this one person can book. Staff may book them anyway when anyway names a code. no_drop_in: the class cannot be paid for online (no drop-in price). ask_desk: the address given cannot be used. try_later: too many places are held for payment just now. waitlist_closed: the class is full and it is too close to the start to wait for a place (nobody is moved in from the waitlist then). not_open: booking has not opened yet (see opensAt). closed: booking has closed. not_online: this class is not joined online. not_running: the class was cancelled or is over. person_exists: someone on file has that email (see people). possible_duplicates: people on file may be this person (see people; book one of them, or ask again with confirmNew). staff_only: this class is booked by the business. no_use: nothing the customer holds can pay for it (see detail). already_booked: they already have a place. full: no places left. too_late: the class has started, so it cannot be cancelled. not_found: no such class or booking of theirs. changed: it changed meanwhile; try again."
+                "description": "used_up: their plan's or pass's classes for that week, month or in all are used (see offer). overlap: they are in another class at the same time. in_row: straight before or after another, and two in a row is not allowed. most_in_day, most_at_once: they have as many classes booked as one person may, on that day or in all. ages: the class is for other ages (see ages, and message says how old they are). birth_date_needed: the class has ages and no date of birth is held (see ages): the customer gives it once, staff add it to the person, then try again. on_hold: the person's bookings are on hold (until when, in message). limited: it is outside what this one person can book. Staff may book them anyway when anyway names a code. no_drop_in: the class cannot be paid for online (no drop-in price). not_in_app: it is not paid for in the app (used online, or the business has that turned off). being_paid: their payment for it is going through. ask_desk: the address given cannot be used. try_later: too many places are held for payment just now. waitlist_closed: the class is full and it is too close to the start to wait for a place (nobody is moved in from the waitlist then). not_open: booking has not opened yet (see opensAt). closed: booking has closed. not_online: this class is not joined online. not_running: the class was cancelled or is over. person_exists: someone on file has that email (see people). possible_duplicates: people on file may be this person (see people; book one of them, or ask again with confirmNew). staff_only: this class is booked by the business. no_use: nothing the customer holds can pay for it (see detail). already_booked: they already have a place. full: no places left. too_late: the class has started, so it cannot be cancelled. not_found: no such class or booking of theirs. changed: it changed meanwhile; try again."
               },
               "message": {
                 "type": "string"
@@ -13511,6 +14465,8 @@
                   "possible_duplicates",
                   "waitlist_closed",
                   "no_drop_in",
+                  "not_in_app",
+                  "being_paid",
                   "ask_desk",
                   "try_later",
                   "not_online",
@@ -13524,7 +14480,7 @@
                   "on_hold",
                   "limited"
                 ],
-                "description": "used_up: their plan's or pass's classes for that week, month or in all are used (see offer). overlap: they are in another class at the same time. in_row: straight before or after another, and two in a row is not allowed. most_in_day, most_at_once: they have as many classes booked as one person may, on that day or in all. ages: the class is for other ages (see ages, and message says how old they are). birth_date_needed: the class has ages and no date of birth is held (see ages): the customer gives it once, staff add it to the person, then try again. on_hold: the person's bookings are on hold (until when, in message). limited: it is outside what this one person can book. Staff may book them anyway when anyway names a code. no_drop_in: the class cannot be paid for online (no drop-in price). ask_desk: the address given cannot be used. try_later: too many places are held for payment just now. waitlist_closed: the class is full and it is too close to the start to wait for a place (nobody is moved in from the waitlist then). not_open: booking has not opened yet (see opensAt). closed: booking has closed. not_online: this class is not joined online. not_running: the class was cancelled or is over. person_exists: someone on file has that email (see people). possible_duplicates: people on file may be this person (see people; book one of them, or ask again with confirmNew). staff_only: this class is booked by the business. no_use: nothing the customer holds can pay for it (see detail). already_booked: they already have a place. full: no places left. too_late: the class has started, so it cannot be cancelled. not_found: no such class or booking of theirs. changed: it changed meanwhile; try again."
+                "description": "used_up: their plan's or pass's classes for that week, month or in all are used (see offer). overlap: they are in another class at the same time. in_row: straight before or after another, and two in a row is not allowed. most_in_day, most_at_once: they have as many classes booked as one person may, on that day or in all. ages: the class is for other ages (see ages, and message says how old they are). birth_date_needed: the class has ages and no date of birth is held (see ages): the customer gives it once, staff add it to the person, then try again. on_hold: the person's bookings are on hold (until when, in message). limited: it is outside what this one person can book. Staff may book them anyway when anyway names a code. no_drop_in: the class cannot be paid for online (no drop-in price). not_in_app: it is not paid for in the app (used online, or the business has that turned off). being_paid: their payment for it is going through. ask_desk: the address given cannot be used. try_later: too many places are held for payment just now. waitlist_closed: the class is full and it is too close to the start to wait for a place (nobody is moved in from the waitlist then). not_open: booking has not opened yet (see opensAt). closed: booking has closed. not_online: this class is not joined online. not_running: the class was cancelled or is over. person_exists: someone on file has that email (see people). possible_duplicates: people on file may be this person (see people; book one of them, or ask again with confirmNew). staff_only: this class is booked by the business. no_use: nothing the customer holds can pay for it (see detail). already_booked: they already have a place. full: no places left. too_late: the class has started, so it cannot be cancelled. not_found: no such class or booking of theirs. changed: it changed meanwhile; try again."
               },
               "message": {
                 "type": "string"
@@ -13711,6 +14667,10 @@
                 "description": "Sessions given back, or kept when late; null: none",
                 "type": ["number", "null"]
               },
+              "paid": {
+                "description": "Paid by card in the app: given back, or kept when late; null: not",
+                "type": ["number", "null"]
+              },
               "owes": {
                 "description": "Late: what is still to pay at the business",
                 "type": ["number", "null"]
@@ -13723,7 +14683,7 @@
                 "type": "string"
               }
             },
-            "required": ["result", "late", "uses", "owes", "freeUntil", "message"],
+            "required": ["result", "late", "uses", "paid", "owes", "freeUntil", "message"],
             "additionalProperties": false
           },
           {
@@ -13743,6 +14703,7 @@
                   "not_offered",
                   "nothing_pays",
                   "price_changed",
+                  "being_paid",
                   "too_late",
                   "late_now",
                   "not_booked",
@@ -13757,7 +14718,7 @@
                   "limited",
                   "other"
                 ],
-                "description": "taken: someone else has that time now; `times` are what is left that day. nobody_free: nobody who gives it is free then. not_open, closed: outside when it may be booked. nothing_pays: nothing they hold covers it (detail says why). price_changed: it costs something else now. too_late: past when it is free to cancel or move, or started. late_now: a cancel they were told was free is late now. ages: it is for other ages. birth_date_needed: it has ages and no date of birth is held; the customer gives it once (see ages), then tries again. on_hold: their bookings are on hold, until when in message. limited: outside what this one person can book. other: another of the business's rules, in `code` and `message` as the host gave them."
+                "description": "taken: someone else has that time now; `times` are what is left that day. nobody_free: nobody who gives it is free then. not_open, closed: outside when it may be booked. nothing_pays: nothing they hold covers it (detail says why). price_changed: it costs something else now. being_paid: their payment for another is going through. too_late: past when it is free to cancel or move, or started. late_now: a cancel they were told was free is late now. ages: it is for other ages. birth_date_needed: it has ages and no date of birth is held; the customer gives it once (see ages), then tries again. on_hold: their bookings are on hold, until when in message. limited: outside what this one person can book. other: another of the business's rules, in `code` and `message` as the host gave them."
               },
               "message": {
                 "type": "string",
@@ -13872,7 +14833,7 @@
     },
     {
       "name": "x.bookings.cancelRoom",
-      "description": "Cancel one of the signed-in {term:customer}'s own room bookings, or a child's of theirs, while it is free to (myRooms' freeUntil): the time is open again, a plan's booking goes back, and there is nothing to pay. After that it is refused, and they can still come. (Extension tool from Bookings 0.1.0.)",
+      "description": "Cancel one of the signed-in {term:customer}'s own room bookings, or a child's of theirs, while it is free to (myRooms' freeUntil): the time is open again, a plan's booking goes back, and there is nothing to pay; what was paid by card goes back to it once a member of staff approves the refund. After that it is refused, and they can still come. (Extension tool from Bookings 0.1.0.)",
       "risk": "write",
       "audiences": ["customer"],
       "kind": "mutation",
@@ -13930,6 +14891,7 @@
                   "limited",
                   "nothing_pays",
                   "price_changed",
+                  "being_paid",
                   "too_late",
                   "not_booked",
                   "same_time",
@@ -13937,7 +14899,7 @@
                   "changed",
                   "other"
                 ],
-                "description": "taken: the room is not free then, `times` are what is left that day. overlap, in_row, in_day, in_week: a limit of the room's on one person. ages: they are too young or too old for it. birth_date_needed: it has ages and no date of birth is held; the customer gives it once (see ages), then tries again. on_hold, limited: their bookings are on hold, or it is outside what they can book, as `message` says; staff may let them past these and the ages by naming `code` in anyway.rules. nothing_pays: no plan of theirs includes it then and it cannot be paid for (detail says why). too_late: past when it can be cancelled or moved. other: another of the business's rules, in `code` and `message` as the host gave them."
+                "description": "taken: the room is not free then, `times` are what is left that day. overlap, in_row, in_day, in_week: a limit of the room's on one person. ages: they are too young or too old for it. birth_date_needed: it has ages and no date of birth is held; the customer gives it once (see ages), then tries again. on_hold, limited: their bookings are on hold, or it is outside what they can book, as `message` says; staff may let them past these and the ages by naming `code` in anyway.rules. nothing_pays: no plan of theirs includes it then and it cannot be paid for (detail says why). being_paid: their payment for another is going through. too_late: past when it can be cancelled or moved. other: another of the business's rules, in `code` and `message` as the host gave them."
               },
               "message": {
                 "type": "string",
@@ -14516,6 +15478,8 @@
                   "possible_duplicates",
                   "waitlist_closed",
                   "no_drop_in",
+                  "not_in_app",
+                  "being_paid",
                   "ask_desk",
                   "try_later",
                   "not_online",
@@ -14529,7 +15493,7 @@
                   "on_hold",
                   "limited"
                 ],
-                "description": "used_up: their plan's or pass's classes for that week, month or in all are used (see offer). overlap: they are in another class at the same time. in_row: straight before or after another, and two in a row is not allowed. most_in_day, most_at_once: they have as many classes booked as one person may, on that day or in all. ages: the class is for other ages (see ages, and message says how old they are). birth_date_needed: the class has ages and no date of birth is held (see ages): the customer gives it once, staff add it to the person, then try again. on_hold: the person's bookings are on hold (until when, in message). limited: it is outside what this one person can book. Staff may book them anyway when anyway names a code. no_drop_in: the class cannot be paid for online (no drop-in price). ask_desk: the address given cannot be used. try_later: too many places are held for payment just now. waitlist_closed: the class is full and it is too close to the start to wait for a place (nobody is moved in from the waitlist then). not_open: booking has not opened yet (see opensAt). closed: booking has closed. not_online: this class is not joined online. not_running: the class was cancelled or is over. person_exists: someone on file has that email (see people). possible_duplicates: people on file may be this person (see people; book one of them, or ask again with confirmNew). staff_only: this class is booked by the business. no_use: nothing the customer holds can pay for it (see detail). already_booked: they already have a place. full: no places left. too_late: the class has started, so it cannot be cancelled. not_found: no such class or booking of theirs. changed: it changed meanwhile; try again."
+                "description": "used_up: their plan's or pass's classes for that week, month or in all are used (see offer). overlap: they are in another class at the same time. in_row: straight before or after another, and two in a row is not allowed. most_in_day, most_at_once: they have as many classes booked as one person may, on that day or in all. ages: the class is for other ages (see ages, and message says how old they are). birth_date_needed: the class has ages and no date of birth is held (see ages): the customer gives it once, staff add it to the person, then try again. on_hold: the person's bookings are on hold (until when, in message). limited: it is outside what this one person can book. Staff may book them anyway when anyway names a code. no_drop_in: the class cannot be paid for online (no drop-in price). not_in_app: it is not paid for in the app (used online, or the business has that turned off). being_paid: their payment for it is going through. ask_desk: the address given cannot be used. try_later: too many places are held for payment just now. waitlist_closed: the class is full and it is too close to the start to wait for a place (nobody is moved in from the waitlist then). not_open: booking has not opened yet (see opensAt). closed: booking has closed. not_online: this class is not joined online. not_running: the class was cancelled or is over. person_exists: someone on file has that email (see people). possible_duplicates: people on file may be this person (see people; book one of them, or ask again with confirmNew). staff_only: this class is booked by the business. no_use: nothing the customer holds can pay for it (see detail). already_booked: they already have a place. full: no places left. too_late: the class has started, so it cannot be cancelled. not_found: no such class or booking of theirs. changed: it changed meanwhile; try again."
               },
               "message": {
                 "type": "string"
@@ -14695,6 +15659,8 @@
                   "possible_duplicates",
                   "waitlist_closed",
                   "no_drop_in",
+                  "not_in_app",
+                  "being_paid",
                   "ask_desk",
                   "try_later",
                   "not_online",
@@ -14708,7 +15674,7 @@
                   "on_hold",
                   "limited"
                 ],
-                "description": "used_up: their plan's or pass's classes for that week, month or in all are used (see offer). overlap: they are in another class at the same time. in_row: straight before or after another, and two in a row is not allowed. most_in_day, most_at_once: they have as many classes booked as one person may, on that day or in all. ages: the class is for other ages (see ages, and message says how old they are). birth_date_needed: the class has ages and no date of birth is held (see ages): the customer gives it once, staff add it to the person, then try again. on_hold: the person's bookings are on hold (until when, in message). limited: it is outside what this one person can book. Staff may book them anyway when anyway names a code. no_drop_in: the class cannot be paid for online (no drop-in price). ask_desk: the address given cannot be used. try_later: too many places are held for payment just now. waitlist_closed: the class is full and it is too close to the start to wait for a place (nobody is moved in from the waitlist then). not_open: booking has not opened yet (see opensAt). closed: booking has closed. not_online: this class is not joined online. not_running: the class was cancelled or is over. person_exists: someone on file has that email (see people). possible_duplicates: people on file may be this person (see people; book one of them, or ask again with confirmNew). staff_only: this class is booked by the business. no_use: nothing the customer holds can pay for it (see detail). already_booked: they already have a place. full: no places left. too_late: the class has started, so it cannot be cancelled. not_found: no such class or booking of theirs. changed: it changed meanwhile; try again."
+                "description": "used_up: their plan's or pass's classes for that week, month or in all are used (see offer). overlap: they are in another class at the same time. in_row: straight before or after another, and two in a row is not allowed. most_in_day, most_at_once: they have as many classes booked as one person may, on that day or in all. ages: the class is for other ages (see ages, and message says how old they are). birth_date_needed: the class has ages and no date of birth is held (see ages): the customer gives it once, staff add it to the person, then try again. on_hold: the person's bookings are on hold (until when, in message). limited: it is outside what this one person can book. Staff may book them anyway when anyway names a code. no_drop_in: the class cannot be paid for online (no drop-in price). not_in_app: it is not paid for in the app (used online, or the business has that turned off). being_paid: their payment for it is going through. ask_desk: the address given cannot be used. try_later: too many places are held for payment just now. waitlist_closed: the class is full and it is too close to the start to wait for a place (nobody is moved in from the waitlist then). not_open: booking has not opened yet (see opensAt). closed: booking has closed. not_online: this class is not joined online. not_running: the class was cancelled or is over. person_exists: someone on file has that email (see people). possible_duplicates: people on file may be this person (see people; book one of them, or ask again with confirmNew). staff_only: this class is booked by the business. no_use: nothing the customer holds can pay for it (see detail). already_booked: they already have a place. full: no places left. too_late: the class has started, so it cannot be cancelled. not_found: no such class or booking of theirs. changed: it changed meanwhile; try again."
               },
               "message": {
                 "type": "string"
@@ -14919,7 +15885,7 @@
                   "type": ["string", "null"]
                 },
                 "dropInOrderId": {
-                  "description": "A drop-in's order (pending: pay it with order.checkout); null otherwise",
+                  "description": "A drop-in's order (pending: pay it with order.checkout, or order.payInApp in the app); null otherwise",
                   "type": ["string", "null"]
                 },
                 "classId": {
@@ -15165,6 +16131,7 @@
                   "not_offered",
                   "nothing_pays",
                   "price_changed",
+                  "being_paid",
                   "too_late",
                   "late_now",
                   "not_booked",
@@ -15179,7 +16146,7 @@
                   "limited",
                   "other"
                 ],
-                "description": "taken: someone else has that time now; `times` are what is left that day. nobody_free: nobody who gives it is free then. not_open, closed: outside when it may be booked. nothing_pays: nothing they hold covers it (detail says why). price_changed: it costs something else now. too_late: past when it is free to cancel or move, or started. late_now: a cancel they were told was free is late now. ages: it is for other ages. birth_date_needed: it has ages and no date of birth is held; the customer gives it once (see ages), then tries again. on_hold: their bookings are on hold, until when in message. limited: outside what this one person can book. other: another of the business's rules, in `code` and `message` as the host gave them."
+                "description": "taken: someone else has that time now; `times` are what is left that day. nobody_free: nobody who gives it is free then. not_open, closed: outside when it may be booked. nothing_pays: nothing they hold covers it (detail says why). price_changed: it costs something else now. being_paid: their payment for another is going through. too_late: past when it is free to cancel or move, or started. late_now: a cancel they were told was free is late now. ages: it is for other ages. birth_date_needed: it has ages and no date of birth is held; the customer gives it once (see ages), then tries again. on_hold: their bookings are on hold, until when in message. limited: outside what this one person can book. other: another of the business's rules, in `code` and `message` as the host gave them."
               },
               "message": {
                 "type": "string",
@@ -15406,6 +16373,7 @@
                   "limited",
                   "nothing_pays",
                   "price_changed",
+                  "being_paid",
                   "too_late",
                   "not_booked",
                   "same_time",
@@ -15413,7 +16381,7 @@
                   "changed",
                   "other"
                 ],
-                "description": "taken: the room is not free then, `times` are what is left that day. overlap, in_row, in_day, in_week: a limit of the room's on one person. ages: they are too young or too old for it. birth_date_needed: it has ages and no date of birth is held; the customer gives it once (see ages), then tries again. on_hold, limited: their bookings are on hold, or it is outside what they can book, as `message` says; staff may let them past these and the ages by naming `code` in anyway.rules. nothing_pays: no plan of theirs includes it then and it cannot be paid for (detail says why). too_late: past when it can be cancelled or moved. other: another of the business's rules, in `code` and `message` as the host gave them."
+                "description": "taken: the room is not free then, `times` are what is left that day. overlap, in_row, in_day, in_week: a limit of the room's on one person. ages: they are too young or too old for it. birth_date_needed: it has ages and no date of birth is held; the customer gives it once (see ages), then tries again. on_hold, limited: their bookings are on hold, or it is outside what they can book, as `message` says; staff may let them past these and the ages by naming `code` in anyway.rules. nothing_pays: no plan of theirs includes it then and it cannot be paid for (detail says why). being_paid: their payment for another is going through. too_late: past when it can be cancelled or moved. other: another of the business's rules, in `code` and `message` as the host gave them."
               },
               "message": {
                 "type": "string",
@@ -15567,7 +16535,7 @@
           },
           "upcoming": {
             "default": true,
-            "description": "Only those booked and not over yet",
+            "description": "Only those booked, or held while they are paid for, and not over yet",
             "type": "boolean"
           },
           "limit": {
@@ -15675,6 +16643,14 @@
                   "description": "Still to pay at the business; null for nothing",
                   "type": ["number", "null"]
                 },
+                "paid": {
+                  "description": "Paid by card in the app: goes back to the card when cancelled in time",
+                  "type": ["number", "null"]
+                },
+                "orderId": {
+                  "description": "While it is held to be paid for (pending): its order; null otherwise",
+                  "type": ["string", "null"]
+                },
                 "freeUntil": {
                   "description": "While booked: until when cancelling or moving it is free; null once it is not",
                   "type": ["string", "null"]
@@ -15702,6 +16678,8 @@
                 "room",
                 "uses",
                 "owes",
+                "paid",
+                "orderId",
                 "freeUntil",
                 "video",
                 "videoLink"
@@ -15744,7 +16722,7 @@
           },
           "upcoming": {
             "default": true,
-            "description": "Only those booked and not over yet",
+            "description": "Only those booked, or held while they are paid for, and not over yet",
             "type": "boolean"
           },
           "limit": {
@@ -15778,7 +16756,15 @@
                   "anyOf": [
                     {
                       "type": "string",
-                      "enum": ["booked", "attended", "cancelled", "cancelled_by_us", "moved"]
+                      "enum": [
+                        "pending",
+                        "booked",
+                        "attended",
+                        "cancelled",
+                        "cancelled_by_us",
+                        "moved",
+                        "expired"
+                      ]
                     },
                     {
                       "type": "null"
@@ -15841,6 +16827,14 @@
                   "description": "Still to pay at the business; null for nothing",
                   "type": ["number", "null"]
                 },
+                "paid": {
+                  "description": "Paid by card in the app: goes back to the card when cancelled in time",
+                  "type": ["number", "null"]
+                },
+                "orderId": {
+                  "description": "While it is held to be paid for (pending): its order; null otherwise",
+                  "type": ["string", "null"]
+                },
                 "freeUntil": {
                   "description": "While booked: until when it can be cancelled or moved; null once it cannot be",
                   "type": ["string", "null"]
@@ -15867,6 +16861,8 @@
                 "byPlace",
                 "included",
                 "owes",
+                "paid",
+                "orderId",
                 "freeUntil",
                 "open"
               ],
@@ -16036,6 +17032,24 @@
                 ],
                 "description": "Paid for at the business, and how much; null when it cannot be"
               },
+              "now": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "amount": {
+                        "type": "number"
+                      }
+                    },
+                    "required": ["amount"],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Paid for by card in the phone app (order.inApp says whether that is on), and how much; null when it is not sold on its own, or is by video"
+              },
               "currency": {
                 "description": "The currency prices are in (ISO 4217); null until the business has set it",
                 "type": ["string", "null"]
@@ -16055,6 +17069,7 @@
               "holders",
               "cannot",
               "there",
+              "now",
               "currency",
               "freeUntil"
             ],
@@ -16077,6 +17092,7 @@
                   "not_offered",
                   "nothing_pays",
                   "price_changed",
+                  "being_paid",
                   "too_late",
                   "late_now",
                   "not_booked",
@@ -16091,7 +17107,7 @@
                   "limited",
                   "other"
                 ],
-                "description": "taken: someone else has that time now; `times` are what is left that day. nobody_free: nobody who gives it is free then. not_open, closed: outside when it may be booked. nothing_pays: nothing they hold covers it (detail says why). price_changed: it costs something else now. too_late: past when it is free to cancel or move, or started. late_now: a cancel they were told was free is late now. ages: it is for other ages. birth_date_needed: it has ages and no date of birth is held; the customer gives it once (see ages), then tries again. on_hold: their bookings are on hold, until when in message. limited: outside what this one person can book. other: another of the business's rules, in `code` and `message` as the host gave them."
+                "description": "taken: someone else has that time now; `times` are what is left that day. nobody_free: nobody who gives it is free then. not_open, closed: outside when it may be booked. nothing_pays: nothing they hold covers it (detail says why). price_changed: it costs something else now. being_paid: their payment for another is going through. too_late: past when it is free to cancel or move, or started. late_now: a cancel they were told was free is late now. ages: it is for other ages. birth_date_needed: it has ages and no date of birth is held; the customer gives it once (see ages), then tries again. on_hold: their bookings are on hold, until when in message. limited: outside what this one person can book. other: another of the business's rules, in `code` and `message` as the host gave them."
               },
               "message": {
                 "type": "string",
@@ -16558,6 +17574,7 @@
                   "limited",
                   "nothing_pays",
                   "price_changed",
+                  "being_paid",
                   "too_late",
                   "not_booked",
                   "same_time",
@@ -16565,7 +17582,7 @@
                   "changed",
                   "other"
                 ],
-                "description": "taken: the room is not free then, `times` are what is left that day. overlap, in_row, in_day, in_week: a limit of the room's on one person. ages: they are too young or too old for it. birth_date_needed: it has ages and no date of birth is held; the customer gives it once (see ages), then tries again. on_hold, limited: their bookings are on hold, or it is outside what they can book, as `message` says; staff may let them past these and the ages by naming `code` in anyway.rules. nothing_pays: no plan of theirs includes it then and it cannot be paid for (detail says why). too_late: past when it can be cancelled or moved. other: another of the business's rules, in `code` and `message` as the host gave them."
+                "description": "taken: the room is not free then, `times` are what is left that day. overlap, in_row, in_day, in_week: a limit of the room's on one person. ages: they are too young or too old for it. birth_date_needed: it has ages and no date of birth is held; the customer gives it once (see ages), then tries again. on_hold, limited: their bookings are on hold, or it is outside what they can book, as `message` says; staff may let them past these and the ages by naming `code` in anyway.rules. nothing_pays: no plan of theirs includes it then and it cannot be paid for (detail says why). being_paid: their payment for another is going through. too_late: past when it can be cancelled or moved. other: another of the business's rules, in `code` and `message` as the host gave them."
               },
               "message": {
                 "type": "string",
@@ -20109,6 +21126,10 @@
                 "trialDays": {
                   "type": ["number", "null"]
                 },
+                "includesOnline": {
+                  "type": "boolean",
+                  "description": "Gives the online courses too, so it is bought on the website, not in the app"
+                },
                 "showAs": {
                   "type": "string",
                   "enum": ["weeks", "always", "never"],
@@ -20210,6 +21231,7 @@
                 "uses",
                 "per",
                 "trialDays",
+                "includesOnline",
                 "showAs",
                 "prices",
                 "ages",

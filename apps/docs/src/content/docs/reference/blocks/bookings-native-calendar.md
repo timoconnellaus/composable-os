@@ -16,7 +16,7 @@ Drawn with dummy data.
 | Pack | [bookings](/packs/bookings/screens/) |
 | Add it | `cos add bookings-native-calendar` |
 | Files | `calendar-tab.tsx`, `booking-page.tsx`, `LICENSE` |
-| Depends on | [bookings-native-timetable](/reference/blocks/bookings-native-timetable/), [native-calendar](/reference/blocks/native-calendar/) |
+| Depends on | [bookings-native-timetable](/reference/blocks/bookings-native-timetable/), [native-calendar](/reference/blocks/native-calendar/), [native-pay](/reference/blocks/native-pay/) |
 | Packages | `@composable-os/client`, `@composable-os/pack-bookings` |
 
 ## Operations it calls
@@ -29,5 +29,11 @@ Through its hooks; the host decides what each caller may do.
 - [`x.bookings.cancel`](/packs/bookings/tools/#cancel)
 - [`x.bookings.leaveWaitlist`](/packs/bookings/tools/#leavewaitlist)
 - [`x.bookings.joinLink`](/packs/bookings/tools/#joinlink)
+- [`order.inApp`](/reference/operations/order/#orderinapp)
+- [`order.inAppState`](/reference/operations/order/#orderinappstate)
+- [`order.toPay`](/reference/operations/order/#ordertopay)
+- [`order.payInApp`](/reference/operations/order/#orderpayinapp)
+- [`order.chargeSavedCard`](/reference/operations/order/#orderchargesavedcard)
+- [`order.letGo`](/reference/operations/order/#orderletgo)
 
 Source: [packs/bookings/blocks/bookings-native-calendar](https://github.com/timoconnellaus/composable-os/tree/main/packs/bookings/blocks/bookings-native-calendar).

@@ -417,7 +417,7 @@ No fields.
 
 ### book
 
-Book the signed-in customer into a class with what they already hold (a membership or a pass): the host spends one use of the one whose use would lapse first, or of `holderId` when they name one. No money moves. When the class is full they join its waitlist (unless `waitlist` is false): that spends nothing, and if a place frees before the class type's cut-off the host moves the first waiter in and spends their use then. Asked again by a customer already waiting, it books them if a place is free to them (never one held for the queue), else says where they stand. Answers booked, waiting (with their position), or refused with the reason the host gave: booking not open yet (with when it opens), closed, booked by the business only, nothing to pay with, already booked or waiting, full, or too close to the start to wait. A parent books a child the business linked to them with forPersonId (see family): the same rules, and the child's own membership or pass pays.
+Book the signed-in customer into a class with what they already hold (a membership or a pass): the host spends one use of the one whose use would lapse first, or of `holderId` when they name one. No money moves. When the class is full they join its waitlist (unless `waitlist` is false): that spends nothing, and if a place frees before the class type's cut-off the host moves the first waiter in and spends their use then. Asked again by a customer already waiting, it books them if a place is free to them (never one held for the queue), else says where they stand. Answers booked, waiting (with their position), or refused with the reason the host gave: booking not open yet (with when it opens), closed, booked by the business only, nothing to pay with, already booked or waiting, full, or too close to the start to wait. A parent books a child the business linked to them with forPersonId (see family): the same rules, and the child's own membership or pass pays. With payNow, in the phone app, it is paid for by card on its own instead: pending, with the order to pay.
 
 |  |  |
 | --- | --- |
@@ -433,6 +433,7 @@ Book the signed-in customer into a class with what they already hold (a membersh
 | `holderId` | string |   | min length 1, max length 64 | A membership or pass of theirs to spend, when they hold several |
 | `waitlist` | boolean |   | default `true` | When the class is full, join its waitlist (default) rather than be refused |
 | `online` | boolean |   | default `false` | Join online, taking no place in the room: only for a class that is here or online (its online, not only). Everyone in an online-only class joins online, with it or without. |
+| `payNow` | boolean |   | default `false` | Pay by card in the phone app: the place is held for a few minutes (the business's number) and booked once the payment has gone through. Answers pending, with the order to pay. |
 
 #### Output
 
@@ -531,7 +532,7 @@ The signed-in customer's own bookings, soonest class first: each with its state 
 | `bookings[].holderId` | string or null | yes |   |   |
 | `bookings[].bookedAt` | string or null | yes |   | When the booking was made (ISO 8601) |
 | `bookings[].cancelBy` | string or null | yes |   | While booked: until when a cancel is in time and gives the class back (ISO 8601), as the host says; null once a cancel would be late, or when not booked |
-| `bookings[].dropInOrderId` | string or null | yes |   | A drop-in's order (pending: pay it with order.checkout); null otherwise |
+| `bookings[].dropInOrderId` | string or null | yes |   | A drop-in's order (pending: pay it with order.checkout, or order.payInApp in the app); null otherwise |
 | `bookings[].classId` | string or null | yes |   |   |
 | `bookings[].title` | string or null | yes |   |   |
 | `bookings[].startsAt` | string or null | yes |   |   |
@@ -1336,7 +1337,7 @@ No fields.
 
 ### bookOneToOne
 
-Book a one to one for the signed-in customer, or a child the business linked to them (personId): what it is, how long, when, and who with (left out: someone free then). It is paid for by a pass or membership they hold that covers it (holderId, or the one whose session would end first), or, with payThere, at the business when they come, where the business allows that. The host refuses a time that is taken, off shift, away or outside the booking window, and says what is left that day. Of two people booking the same time at once one gets it. No money moves here.
+Book a one to one for the signed-in customer, or a child the business linked to them (personId): what it is, how long, when, and who with (left out: someone free then). It is paid for by a pass or membership they hold that covers it (holderId, or the one whose session would end first), or, with payThere, at the business when they come, where the business allows that, or, with payNow, by card in the phone app. The host refuses a time that is taken, off shift, away or outside the booking window, and says what is left that day. Of two people booking the same time at once one gets it. No money moves here.
 
 |  |  |
 | --- | --- |
@@ -1354,7 +1355,8 @@ Book a one to one for the signed-in customer, or a child the business linked to 
 | `personId` | string |   | min length 1, max length 64 | A child of theirs (see family); left out, themselves |
 | `holderId` | string |   | min length 1, max length 64 | A pass or membership of theirs (oneToOneCheck's holders) |
 | `payThere` | boolean |   | default `false` | Pay at the business when they come |
-| `amount` | number |   | ≥ 0 | With payThere: what they were told it costs; refused when it has changed |
+| `payNow` | boolean |   | default `false` | Pay by card in the phone app: the place is held for a few minutes (the business's number) and booked once the payment has gone through. Answers pending, with the order to pay. |
+| `amount` | number |   | ≥ 0 | Paid on its own: what they were told it costs; refused when it has changed |
 
 #### Output
 
@@ -1376,7 +1378,7 @@ The signed-in customer's own one to ones, soonest first (or, with upcoming false
 | `personId` | string |   | min length 1, max length 64 | A child of theirs (see family); left out, themselves |
 | `everyone` | boolean |   | default `false` | Theirs and their children's, in one list |
 | `appointmentId` | string |   | min length 1, max length 64 | Only this one |
-| `upcoming` | boolean |   | default `true` | Only those booked and not over yet |
+| `upcoming` | boolean |   | default `true` | Only those booked, or held while they are paid for, and not over yet |
 | `limit` | integer |   | ≥ 1, ≤ 50, default `30` |   |
 
 #### Output
@@ -1402,6 +1404,8 @@ The signed-in customer's own one to ones, soonest first (or, with upcoming false
 | `oneToOnes[].room` | string or null | yes |   |   |
 | `oneToOnes[].uses` | number or null | yes |   | Sessions of a pass or membership it used; null: none |
 | `oneToOnes[].owes` | number or null | yes |   | Still to pay at the business; null for nothing |
+| `oneToOnes[].paid` | number or null | yes |   | Paid by card in the app: goes back to the card when cancelled in time |
+| `oneToOnes[].orderId` | string or null | yes |   | While it is held to be paid for (pending): its order; null otherwise |
 | `oneToOnes[].freeUntil` | string or null | yes |   | While booked: until when cancelling or moving it is free; null once it is not |
 | `oneToOnes[].video` | boolean | yes |   |   |
 | `oneToOnes[].videoLink` | string or null | yes |   | Where to meet, for one by video that is booked |
@@ -1807,7 +1811,7 @@ No fields.
 
 ### bookRoom
 
-Book a room for the signed-in customer, or a child the business linked to them (personId): which, how long, when and for how many. A membership of theirs whose plan includes it covers the first person (holderId, or the one the host picks), and any extra people are paid for at the business; or, with payThere, all of it is, where the business allows that. The host refuses a time that is taken or outside the room's hours, more people than fit, too far ahead, too many in a day or a week, and an age it is not for, and says what is left that day. Of two people booking the last place at once one gets it. No money moves here.
+Book a room for the signed-in customer, or a child the business linked to them (personId): which, how long, when and for how many. A membership of theirs whose plan includes it covers the first person (holderId, or the one the host picks), and any extra people are paid for at the business; or, with payThere, all of it is, where the business allows that. With payNow, in the phone app, what there is to pay is paid by card instead. The host refuses a time that is taken or outside the room's hours, more people than fit, too far ahead, too many in a day or a week, and an age it is not for, and says what is left that day. Of two people booking the last place at once one gets it. No money moves here.
 
 |  |  |
 | --- | --- |
@@ -1825,6 +1829,7 @@ Book a room for the signed-in customer, or a child the business linked to them (
 | `personId` | string |   | min length 1, max length 64 | A child of theirs (see family); left out, themselves |
 | `holderId` | string |   | min length 1, max length 64 | A membership of theirs (roomCheck's holders) |
 | `payThere` | boolean |   | default `false` | Pay for all of it at the business |
+| `payNow` | boolean |   | default `false` | Pay by card in the phone app: with holderId only what the extra people add, else all of it. The room is held for a few minutes and booked once the payment has gone through. Answers pending, with the order to pay |
 | `amount` | number |   | ≥ 0 | What they were told there is to pay; refused when it has changed |
 
 #### Output
@@ -1847,7 +1852,7 @@ The signed-in customer's own room bookings, soonest first (or, with upcoming fal
 | `personId` | string |   | min length 1, max length 64 | A child of theirs (see family); left out, themselves |
 | `everyone` | boolean |   | default `false` | Theirs and their children's, in one list |
 | `roomBookingId` | string |   | min length 1, max length 64 | Only this one |
-| `upcoming` | boolean |   | default `true` | Only those booked and not over yet |
+| `upcoming` | boolean |   | default `true` | Only those booked, or held while they are paid for, and not over yet |
 | `limit` | integer |   | ≥ 1, ≤ 50, default `30` |   |
 
 #### Output
@@ -1858,7 +1863,7 @@ The signed-in customer's own room bookings, soonest first (or, with upcoming fal
 | `rooms` | array of object | yes |   |   |
 | `rooms[].id` | string | yes |   |   |
 | `rooms[].personId` | string or null | yes |   |   |
-| `rooms[].state` | `"booked"`, `"attended"`, `"cancelled"`, `"cancelled_by_us"`, `"moved"` or null | yes |   |   |
+| `rooms[].state` | `"pending"`, `"booked"`, `"attended"`, `"cancelled"`, `"cancelled_by_us"`, `"moved"`, `"expired"` or null | yes |   |   |
 | `rooms[].roomId` | string or null | yes |   |   |
 | `rooms[].room` | string or null | yes |   |   |
 | `rooms[].about` | string or null | yes |   |   |
@@ -1873,12 +1878,14 @@ The signed-in customer's own room bookings, soonest first (or, with upcoming fal
 | `rooms[].byPlace` | boolean | yes |   |   |
 | `rooms[].included` | boolean | yes |   | A plan of theirs includes it |
 | `rooms[].owes` | number or null | yes |   | Still to pay at the business; null for nothing |
+| `rooms[].paid` | number or null | yes |   | Paid by card in the app: goes back to the card when cancelled in time |
+| `rooms[].orderId` | string or null | yes |   | While it is held to be paid for (pending): its order; null otherwise |
 | `rooms[].freeUntil` | string or null | yes |   | While booked: until when it can be cancelled or moved; null once it cannot be |
 | `rooms[].open` | boolean | yes |   | The room is still booked by customers, so it can be moved |
 
 ### cancelRoom
 
-Cancel one of the signed-in customer's own room bookings, or a child's of theirs, while it is free to (myRooms' freeUntil): the time is open again, a plan's booking goes back, and there is nothing to pay. After that it is refused, and they can still come.
+Cancel one of the signed-in customer's own room bookings, or a child's of theirs, while it is free to (myRooms' freeUntil): the time is open again, a plan's booking goes back, and there is nothing to pay; what was paid by card goes back to it once a member of staff approves the refund. After that it is refused, and they can still come.
 
 |  |  |
 | --- | --- |
@@ -1963,6 +1970,7 @@ Rooms at the desk: every room with what it is (booked whole or by the place, how
 | `rooms[].items[].included` | boolean | yes |   | A plan includes it |
 | `rooms[].items[].owes` | number or null | yes |   | Still to pay at the desk |
 | `rooms[].items[].paid` | boolean | yes |   |   |
+| `rooms[].items[].paying` | boolean | yes |   | Held for a few minutes while they pay for it in the app |
 | `rooms[].items[].lengthId` | string or null | yes |   |   |
 | `rooms[].items[].note` | string or null | yes |   |   |
 
@@ -2304,7 +2312,7 @@ No fields.
 
 |  |  |
 | --- | --- |
-| Trigger | record on bookings.roombooking (created) |
+| Trigger | record on bookings.roombooking (created, updated) |
 | Steps | `compose` Check it is still booked; `send` Email the customer (and their guardians) |
 | Gatekeepers | `email-send` |
 
@@ -2324,7 +2332,7 @@ No fields.
 
 |  |  |
 | --- | --- |
-| Trigger | record on bookings.appointment (created) |
+| Trigger | record on bookings.appointment (created, updated) |
 | Steps | `compose` Check it is still booked; `send` Email the customer (and their guardians) |
 | Gatekeepers | `email-send` |
 
@@ -2468,6 +2476,7 @@ No fields.
 The operations its code may call through `ctx.ops`, as its manifest asks for them.
 
 - [`order.startHeld`](/reference/operations/order/#orderstartheld)
+- [`order.letGo`](/reference/operations/order/#orderletgo)
 - [`public.list`](/reference/operations/public/#publiclist)
 - [`public.get`](/reference/operations/public/#publicget)
 - [`capacity.get`](/reference/operations/capacity/#capacityget)

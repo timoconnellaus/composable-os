@@ -160,6 +160,7 @@ A course of lessons a studio sells: its outline, price, trailer and cover.
   },
   "sellable": {
     "price": "price",
+    "usedIn": "online",
     "saleWindow": {
       "from": "onSaleFrom",
       "until": "onSaleUntil"
@@ -296,6 +297,7 @@ A fixed set of courses sold together at one price.
   },
   "sellable": {
     "price": "price",
+    "usedIn": "online",
     "tax": {
       "code": "txcd_20060158"
     },
@@ -376,6 +378,7 @@ A subscription to every published course, paid every month, with a free trial wh
   },
   "sellable": {
     "price": "price",
+    "usedIn": "online",
     "tax": {
       "code": "txcd_20060158"
     },

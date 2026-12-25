@@ -297,6 +297,30 @@ Get one subscription: its plan, price per period, state (trial, active, past due
 | `change.actionUrl` | string or null | yes |   | The provider's page to confirm an upgrade's charge, while it waits |
 | `change.endOutcome` | `"sent"`, `"pending"`, `"unknown"`, `"refused"` or null | yes |   | What came of ending a pause early: refused or unknown, ask again |
 
+## subscription.inAppState
+
+How a plan the signed-in customer started in the phone app stands: `to_pay` (its page is still open), `paying` (the payment provider has it and the host is waiting to hear), `paid` (the plan is theirs) or `gone` (the page was closed for good). Read-only.
+
+|  |  |
+| --- | --- |
+| Permission | `records:read` |
+| Risk | `read` |
+| Audiences | `customer` |
+| Actors | `human` |
+| Also | host-internal (`hostInternal`); not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string | yes | min length 1, max length 64 | subscriptionId, as the start gave |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `state` | `"to_pay"`, `"paying"`, `"paid"`, `"gone"` | yes |   |   |
+
 ## subscription.list
 
 A page of subscriptions, newest first unless sorted otherwise. Filter on state, planObject, planId, payerPersonId, holderPersonId, cancelAtPeriodEnd, currentPeriodEnd, failingSince, changeKind, changeState, pauseUntil. Each shows its plan change or pause (`change`). A signed-in customer sees the ones they pay for only. Pass nextCursor back as cursor for the next page. Read-only.
@@ -771,6 +795,45 @@ Start a subscription to a plan (a record of an object sold every week, month or 
 | `anyway` | object |   |   | Go ahead although a rule says no (their age, no date of birth, on hold, outside what they can book, before booking opens or after it closes, or past a limit on how much one person books: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason. |
 | `anyway.rules` | array of `"ages"`, `"birth_date_needed"`, `"person_on_hold"`, `"person_limited"`, `"not_open"`, `"closed"`, `"overlap"`, `"in_row"`, `"most_in_day"`, `"most_at_once"` | yes | at least 1, at most 10 | The rules you were shown: each refusal's code. Any other rule still refuses |
 | `anyway.reason` | string |   | max length 300 | Why, in your words |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `subscriptionId` | string | yes |   |   |
+| `url` | string | yes |   | The provider's page |
+| `amount` | number | yes |   |   |
+| `currency` | string | yes |   |   |
+| `interval` | `"week"`, `"month"`, `"year"` | yes |   |   |
+| `intervalCount` | number | yes |   | Paid every this many of `interval` |
+| `today` | number | yes |   | Paid on the provider's page now, in minor units |
+| `committedUntil` | string or null | yes |   | The contract's last moment, or null |
+| `trialDays` | number or null | yes |   | The free days given; null: charged from the start |
+| `freeUntil` | string or null | yes |   | Free until this moment (a continuation offer taken), then charged; else null |
+| `noTrial` | `"sign_in"`, `"used"`, `"permission"`, `"held"`, `"unconfirmed"`, `"continuation"` or null | yes |   | Why the plan's trial was not given: sign_in (a guest: only a signed-in customer gets a trial), used (one trial per person per plan, had already), permission (staff without subscriptions:manage), held (another page with the trial is open for this person), unconfirmed (the payment provider could not say whether an earlier page was completed; try again later for the trial), continuation (this person has an open continuation offer on this plan, or a subscription from one still running: no trial on top of it). Null otherwise |
+| `expiresAt` | string or null | yes |   |   |
+
+## subscription.startInApp
+
+Start a plan from the phone app, as the signed-in customer: as subscription.start, whose terms and price it answers, with the payment provider's page opened in the app's browser sheet. Only a plan used in person; one used online is refused (rule online_only) and bought on the website, and every one is while the business has paying in the app turned off. Coming back to the app changes nothing: ask subscription.inAppState.
+
+|  |  |
+| --- | --- |
+| Permission | `records:write` |
+| Risk | `write` |
+| Audiences | `customer` |
+| Actors | `human` |
+| Also | host-internal (`hostInternal`); not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `plan` | object | yes |   |   |
+| `plan.object` | string | yes | min length 1, max length 80 | The plan's object |
+| `plan.id` | string | yes | min length 1, max length 64 | The plan |
+| `priceId` | string |   | min length 1, max length 64 | The plan's price to join on; needed when the plan has several |
+| `offerId` | string |   | min length 1, max length 64 | Take your continuation offer (subscription.offer.mine): free until its date, then charged. A signed-in customer's own offer only. |
 
 ### Output
 
