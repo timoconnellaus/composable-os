@@ -45,7 +45,10 @@ import { toast } from "sonner";
 import { ErrorState } from "#/components/empty-state";
 import { PageLayout } from "#/components/layout/page-layout";
 import { OrderStateBadge } from "#/components/orders/order-state-badge";
-import { notStarted, SubscriptionStateBadge } from "#/components/subscriptions/subscription-state-badge";
+import {
+  notStarted,
+  SubscriptionStateBadge,
+} from "#/components/subscriptions/subscription-state-badge";
 import { formatDate, formatDateTime } from "#/lib/format";
 import { formatMoney, paidEvery } from "#/lib/money";
 import { errorMessage, useOp, useOpMutation } from "#/lib/query";

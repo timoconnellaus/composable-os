@@ -30,9 +30,7 @@ const health = (checks: HealthCheck[], paymentWaits = false): MyHealth => ({
   on: true,
   readers: ["Jo", "Rosa"],
   letterWords: "It should say you're OK to train, and anything to avoid.",
-  people: [
-    { personId: "per_sam", firstName: null, parentAnswers: false, paymentWaits, checks },
-  ],
+  people: [{ personId: "per_sam", firstName: null, parentAnswers: false, paymentWaits, checks }],
 });
 
 /** A yes at joining: a letter first. */
@@ -43,7 +41,9 @@ export const letterSent = health(
     {
       ...check,
       sentAt: at("09:21"),
-      sent: [{ id: "hst_1", fileId: "mfl_1", type: "image/jpeg", words: null, sentAt: at("09:21") }],
+      sent: [
+        { id: "hst_1", fileId: "mfl_1", type: "image/jpeg", words: null, sentAt: at("09:21") },
+      ],
     },
   ],
   true,

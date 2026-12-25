@@ -89,7 +89,10 @@ export function HealthScreen({
           {clear && book ? <Button size="large" {...book} /> : null}
         </>
       ) : (
-        <EmptyState title="Nothing to send" line="We'll ask here if we need a letter or an answer." />
+        <EmptyState
+          title="Nothing to send"
+          line="We'll ask here if we need a letter or an answer."
+        />
       )}
     </Screen>
   );
@@ -307,12 +310,7 @@ function LetterForm({ onOpen }: { onOpen: () => Promise<void> }) {
   };
   return (
     <>
-      <Button
-        quiet
-        label="Get what to ask your doctor"
-        busy={busy}
-        onPress={() => void open()}
-      />
+      <Button quiet label="Get what to ask your doctor" busy={busy} onPress={() => void open()} />
       {failed ? (
         <Text tone="danger" accessibilityRole="alert">
           We couldn't get the form. Check your signal and try again.

@@ -16,6 +16,8 @@ import { todayScreenRefs, useMyPlaces } from "#/lib/places";
 import { useOp } from "#/lib/query";
 import { AwaitingReview, useAwaitingReview } from "../approvals/awaiting-review.tsx";
 import { EmptyState, ErrorState } from "../empty-state.tsx";
+import { useReadsHealth } from "../health/health-access.ts";
+import { HealthWaiting, useHealthWaiting } from "../health/health-waiting.tsx";
 import { PageLayout } from "../layout/page-layout.tsx";
 import { FixedRoleHome } from "../screens/fixed-role-shell.tsx";
 import {
@@ -113,16 +115,27 @@ export function TodayPage({
   );
 }
 
-/** The changes waiting for a person's say-so, approved or rejected here. */
+/**
+ * What waits for this person: health forms and letters to read, for the people who read them, then
+ * the changes waiting for a person's say-so, approved or rejected here.
+ */
 function Waiting({ isAdmin }: { isAdmin: boolean }) {
   const list = useAwaitingReview();
   // Changes, as the tile and the sidebar count them: each is approved or rejected on its own.
   const waiting = list.data?.pendingCount;
+  const reads = useReadsHealth();
+  const health = useHealthWaiting(reads).data?.items ?? [];
+  const counts = [
+    ...(health.length ? [`${health.length} to read`] : []),
+    ...(waiting === undefined || (health.length && !waiting)
+      ? []
+      : [`${waiting} change${waiting === 1 ? "" : "s"}`]),
+  ];
   return (
     <TodaySection
       id={WAITING_SECTION_ID}
       title="Waiting for you"
-      count={waiting === undefined ? undefined : `${waiting} change${waiting === 1 ? "" : "s"}`}
+      count={counts.join(" · ") || undefined}
       action={
         <Button asChild variant="ghost" className="min-h-11">
           <Link to="/approvals" search={{ tab: "history" }}>
@@ -131,15 +144,21 @@ function Waiting({ isAdmin }: { isAdmin: boolean }) {
         </Button>
       }
     >
+      <HealthWaiting items={health} />
       <AwaitingReview
         isAdmin={isAdmin}
         empty={
-          <EmptyState
-            icon={CheckCheckIcon}
-            title="Nothing is waiting for you"
-            description="A change that needs your say-so before it happens shows here, to approve or reject."
-            className="py-8"
-          />
+          health.length ? (
+            // What waits is above: no line says nothing does.
+            <span />
+          ) : (
+            <EmptyState
+              icon={CheckCheckIcon}
+              title="Nothing is waiting for you"
+              description="A change that needs your say-so before it happens shows here, to approve or reject."
+              className="py-8"
+            />
+          )
         }
       />
     </TodaySection>

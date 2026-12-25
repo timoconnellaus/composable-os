@@ -7,11 +7,7 @@
 // react-native-qrcode-svg), and TrainingTab's `DemoVideo`, `onRestDone` and `onHoldDone` play an
 // exercise's video and buzz. `storage` (getItem and setItem, for example AsyncStorage) keeps what a
 // member filters classes by; without it the filter lasts while the app is open.
-import {
-  createDoorHooks,
-  createHealthHooks,
-  createOpeningHoursHooks,
-} from "@composable-os/client";
+import { createDoorHooks, createHealthHooks, createOpeningHoursHooks } from "@composable-os/client";
 import { createBookingsHooks } from "@composable-os/pack-bookings/client";
 import { createContentHooks } from "@composable-os/pack-content/client";
 import { createLevelsHooks } from "@composable-os/pack-levels/client";
@@ -27,10 +23,10 @@ import { useOneToOnesPart } from "./blocks/bookings-native-one-to-ones/one-to-on
 import { roomOpener } from "./blocks/bookings-native-rooms/calendar-opener.tsx";
 import { useRoomsPart } from "./blocks/bookings-native-rooms/rooms-part.tsx";
 import { newsPart } from "./blocks/content-native-news/news-part.tsx";
-import { letterFormOpener } from "./blocks/native-health/letter-form.ts";
-import { photoDevice } from "./blocks/native-photos/device.ts";
 import { levelsPart } from "./blocks/levels-native-mine/my-levels.tsx";
 import type { AppTab } from "./blocks/native-app/app-shell.tsx";
+import { letterFormOpener } from "./blocks/native-health/letter-form.ts";
+import { photoDevice } from "./blocks/native-photos/device.ts";
 import { TrainingTab } from "./blocks/programs-native-training/training-tab.tsx";
 import { addToPhone } from "./calendar.ts";
 

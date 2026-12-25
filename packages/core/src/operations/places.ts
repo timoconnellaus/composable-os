@@ -37,6 +37,7 @@ import { dashboardList } from "./dashboard.ts";
 import { doorSettingsGet, doorSettingsUpdate } from "./door.ts";
 import { duplicateList, duplicateSettings, duplicateUpdateSettings } from "./duplicate.ts";
 import { extensionSettingsUpdate } from "./extension-ui.ts";
+import { healthSettingsGet, healthSettingsSet } from "./health.ts";
 import { inboxList } from "./inbox.ts";
 import { inboxSettingsGet, inboxSettingsUpdate } from "./inbox-settings.ts";
 import { noteKindsList, noteKindsSave } from "./note-kind.ts";
@@ -196,6 +197,10 @@ const CORE_SETTINGS_GATES: Readonly<Record<string, { reads: AnyOperation; writes
       writes: routineMailSettingsUpdate as AnyOperation,
     },
     agreements: { reads: agreementList as AnyOperation, writes: agreementCreate as AnyOperation },
+    health: {
+      reads: healthSettingsGet as AnyOperation,
+      writes: healthSettingsSet as AnyOperation,
+    },
     ages: { reads: agesSettings as AnyOperation, writes: agesUpdateSettings as AnyOperation },
     notes: { reads: noteKindsList as AnyOperation, writes: noteKindsSave as AnyOperation },
     duplicates: {
@@ -380,8 +385,8 @@ function offersOf(
     }
   }
   // Ages are for a business with something to set them on (ADR 2041), and getting in for one people
-  // come to (ADR 2290): a trades business has neither.
-  const none = new Set([...(anyAges ? [] : ["ages"]), ...(anyDoor ? [] : ["gettingIn"])]);
+  // come to (ADR 2290), as health holds are (stage 177): a trades business has none of them.
+  const none = new Set([...(anyAges ? [] : ["ages"]), ...(anyDoor ? [] : ["gettingIn", "health"])]);
   return {
     offers,
     settings: settings.filter(({ entry }) => entry.kind !== "core" || !none.has(entry.ref)),

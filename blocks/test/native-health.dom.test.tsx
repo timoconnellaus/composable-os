@@ -13,7 +13,7 @@ import {
   letterSent,
   needsLetter,
 } from "../../apps/screens/previews/data/health.ts";
-import { HealthScreen, type HealthParts } from "../native-health/health-screen.tsx";
+import { type HealthParts, HealthScreen } from "../native-health/health-screen.tsx";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -153,9 +153,7 @@ describe("Your health", () => {
   });
 
   it("gives the host's own words for a refusal", async () => {
-    send.mockRejectedValueOnce(
-      new ApiError("conflict", "Nothing is needed for this one.", 409),
-    );
+    send.mockRejectedValueOnce(new ApiError("conflict", "Nothing is needed for this one.", 409));
     const el = await screen(needsLetter);
     await press(el, "Take a photo of it");
     expect(el.textContent).toContain("Nothing is needed for this one.");
