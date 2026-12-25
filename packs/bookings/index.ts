@@ -1128,7 +1128,8 @@ export default defineExtension({
           {
             from: "booked",
             to: "attended",
-            by: ["staff"],
+            // The host, when they check in at the door (stage 169, ADR 2293).
+            by: ["staff", "host"],
             window: { from: listOpens },
             bindsStaff: true,
           },
@@ -1203,6 +1204,8 @@ export default defineExtension({
         what: ["class.classType"],
         cancel: "cancelled_by_us",
         anyway: "anywayRules",
+        // Ticked in, they came: a visit (stage 169, ADR 2290). The check-in tablet ticks them.
+        came: { state: "attended", ends: "class.endsAt", at: "markedAt" },
       },
       // A place on the class while held, booked, attended or a no-show (ADR 0501).
       // Its waitlist (ADR 0520): a place given back before the class type's "waitlist stops"
@@ -1989,6 +1992,8 @@ export default defineExtension({
         what: ["service"],
         cancel: "cancelled_by_us",
         anyway: "anywayRules",
+        // A visit too (stage 169, ADR 2290).
+        came: { state: "attended", ends: "endsAt", at: "markedAt" },
       },
       // The service's ages (stage 144, ADR 2041), on the day of the appointment.
       agesOf: {

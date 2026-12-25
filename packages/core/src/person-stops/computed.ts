@@ -27,20 +27,27 @@ const OWING: StopReason = {
   step: "pay",
 };
 
-async function owing(
+/** What is overdue for one Person, each part in its currency's minor unit. */
+export interface Owed {
+  /** What they themselves have to pay; empty when someone else pays for them. */
+  own: { amount: number; currency: string }[];
+}
+
+/**
+ * Who owes something that was due before `before`: the buyer of an order, the payer of a
+ * subscription whose payments fail, and whoever that subscription is for.
+ */
+export async function overdueOf(
   db: Kysely<CoreDatabase>,
   personIds: readonly string[],
-  now: string,
-): Promise<Map<string, StopReason[]>> {
-  const out = new Map<string, StopReason[]>();
-  const days = await loadOwingDays(db);
-  if (days === null) return out;
-  const before = new Date(Date.parse(now) - days * 86_400_000).toISOString();
+  before: string,
+): Promise<Map<string, Owed>> {
+  const out = new Map<string, Owed>();
   const people = jsonList(personIds);
   // As `overdueOrders` reads them: a part-paid balance, or an unpaid invoice, past its date.
   const orders = await db
     .selectFrom("core_order")
-    .select("person_id")
+    .select(["person_id", "total", "paid", "currency"])
     .where("person_id", "in", people)
     .where("balance_due_at", "<", before)
     .where((eb) =>
@@ -52,7 +59,7 @@ async function owing(
     .execute();
   const failing = await db
     .selectFrom("core_subscription")
-    .select(["payer_person_id", "holder_person_id"])
+    .select(["payer_person_id", "holder_person_id", "amount", "currency"])
     .where("state", "in", ["past_due", "unpaid"])
     .where("failing_since", "<", before)
     .where((eb) =>
@@ -60,14 +67,40 @@ async function owing(
     )
     .execute();
   const wanted = new Set(personIds);
-  const add = (id: string | null, reason: StopReason) => {
-    if (id && wanted.has(id)) out.set(id, [reason]);
+  const of = (id: string | null) => {
+    if (!id || !wanted.has(id)) return null;
+    const owed = out.get(id) ?? { own: [] };
+    out.set(id, owed);
+    return owed;
   };
-  // Someone else pays for them: there is nothing in their own account to pay.
-  for (const s of failing) add(s.holder_person_id, { ...OWING, step: "message" });
-  for (const s of failing) add(s.payer_person_id, OWING);
-  for (const o of orders) add(o.person_id, OWING);
+  for (const s of failing) {
+    of(s.holder_person_id);
+    of(s.payer_person_id)?.own.push({ amount: Number(s.amount), currency: s.currency });
+  }
+  for (const o of orders) {
+    of(o.person_id)?.own.push({
+      amount: Math.max(Number(o.total) - Number(o.paid), 0),
+      currency: o.currency,
+    });
+  }
   return out;
 }
+
+async function owing(
+  db: Kysely<CoreDatabase>,
+  personIds: readonly string[],
+  now: string,
+): Promise<Map<string, StopReason[]>> {
+  const days = await loadOwingDays(db);
+  if (days === null) return new Map();
+  const owed = await overdueOf(db, personIds, daysBefore(now, days));
+  // Someone else pays for them: there is nothing in their own account to pay.
+  return new Map(
+    [...owed].map(([id, { own }]) => [id, [own.length ? OWING : { ...OWING, step: "message" }]]),
+  );
+}
+
+export const daysBefore = (now: string, days: number): string =>
+  new Date(Date.parse(now) - days * 86_400_000).toISOString();
 
 addComputedReason(owing);

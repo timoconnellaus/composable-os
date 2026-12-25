@@ -846,7 +846,8 @@ One person's place in one class.
         "from": "booked",
         "to": "attended",
         "by": [
-          "staff"
+          "staff",
+          "host"
         ],
         "window": {
           "from": {
@@ -966,7 +967,12 @@ One person's place in one class.
       "class.classType"
     ],
     "cancel": "cancelled_by_us",
-    "anyway": "anywayRules"
+    "anyway": "anywayRules",
+    "came": {
+      "state": "attended",
+      "ends": "class.endsAt",
+      "at": "markedAt"
+    }
   },
   "claims": {
     "on": "class",
@@ -1620,7 +1626,12 @@ One booked one-to-one session: a client, a staff member, a service, a start and 
       "service"
     ],
     "cancel": "cancelled_by_us",
-    "anyway": "anywayRules"
+    "anyway": "anywayRules",
+    "came": {
+      "state": "attended",
+      "ends": "endsAt",
+      "at": "markedAt"
+    }
   },
   "agesOf": {
     "person": "person",

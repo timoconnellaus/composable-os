@@ -113,6 +113,8 @@ const ROSTERERS = [
 // does not see it).
 const TEAM_SETTINGS = "rostering/settings";
 const MEMBER_ELSE = [
+  // Core's own: who's in now, and checking someone in (stage 169).
+  "core/door",
   ONE_TO_ONE_SETUP,
   "courses/builder",
   "memberships/holdings",
@@ -164,7 +166,7 @@ describe("screens.mine (ADR 0660)", () => {
       ].sort(),
     );
     const { screens } = await invoke("screens.mine", {}, context(admin));
-    expect(screens.find((s) => s.pack === "core")).toEqual({
+    expect(screens.find((s) => s.pack === "core" && s.key === "desk")).toEqual({
       pack: "core",
       key: "desk",
       label: "Sign at the desk",

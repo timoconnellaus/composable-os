@@ -189,6 +189,7 @@ describe("places.mine with the fixture's menu and packs", () => {
       "To review",
       "Recent activity",
       "Sign at the desk",
+      "Who's in now",
     ]);
     expect(tabsOf(answer, "sales")).toEqual(["Leads", "Deals"]);
     // The memberships that need someone (stage 96 step 9) come first, by their pack's place.
@@ -253,6 +254,7 @@ describe("places.mine with the fixture's menu and packs", () => {
     expect(answer.settings[0]).toMatchObject({ place: "settings", label: "General" });
     expect(answer.settings[0]?.entries.map((e) => e.ref)).toEqual([
       "general",
+      "gettingIn",
       "openingHours",
       "routineEmail",
     ]);

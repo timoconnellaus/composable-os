@@ -6,7 +6,7 @@
 // Give the app what only a phone has here: `Qr` draws the check-in code in Account (for example
 // react-native-qrcode-svg), and TrainingTab's `DemoVideo`, `onRestDone` and `onHoldDone` play an
 // exercise's video and buzz.
-import { createOpeningHoursHooks } from "@composable-os/client";
+import { createDoorHooks, createOpeningHoursHooks } from "@composable-os/client";
 import { createBookingsHooks } from "@composable-os/pack-bookings/client";
 import { createContentHooks } from "@composable-os/pack-content/client";
 import { createProgramsHooks } from "@composable-os/pack-programs/client";
@@ -40,6 +40,7 @@ export function useTabs(app: AppParts): readonly [AppTab<TabKey>, ...AppTab<TabK
       content: createContentHooks(react, session.api),
       programs: createProgramsHooks(react, session.api),
       hours: createOpeningHoursHooks(react, session.api),
+      door: createDoorHooks(react, session.api),
     }),
     [session],
   );
@@ -70,6 +71,7 @@ export function useTabs(app: AppParts): readonly [AppTab<TabKey>, ...AppTab<TabK
         training: <TrainingTab programs={hooks.programs} />,
         bookings: hooks.bookings,
         hours: hooks.hours,
+        door: hooks.door,
         // The shell signs this phone out once the account is deleted.
         onDeleted: () => {},
       }),

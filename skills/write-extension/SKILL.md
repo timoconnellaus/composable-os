@@ -266,6 +266,10 @@ extension declares it; it never implements it. Each behaviour the platform has i
   `StagesSpec` in `contract.ts`, the README's "Object behaviour", and Deals: `objects.stage` and
   `objects.deal.stages`. A smaller rule on one choice is `requires` on a select option
   (Leads: `status`).
+- **`personRules`** on an object whose records book a Person: the host asks whether they may book
+  before one is made (ADR 2060). `came: { state, ends }` names the state that says they came, and the
+  host then keeps a visit for it (ADR 2290): never keep a second count of who came. Shipped packs
+  only. See `PersonRulesSpec` in `packages/sdk/src/person-rules.ts` and Bookings' `booking`.
 - **`states`** on an object: a fixed state machine, for a lifecycle whose states you set in code
   (a request is submitted, approved or rejected) where `stages` is for ones admins edit. Declare
   a `select` field whose options are the states, then

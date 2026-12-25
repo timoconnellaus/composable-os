@@ -1184,8 +1184,13 @@ describe("adopted by Bookings and Jobs", () => {
       // An appointment's client reads it, and has it in their calendar, since stage 142 (ADR 2021).
       const { customer, calendarEntry, ...main } = after;
       const compared = name === "bookings.appointment" ? main : after;
-      if (name === "bookings.appointment")
+      if (name === "bookings.appointment") {
         expect([customer, calendarEntry]).not.toContain(undefined);
+        // It says which state means they came, since stage 169 (ADR 2290).
+        const { came, ...rules } = main.personRules;
+        expect(came).toBeDefined();
+        main.personRules = rules;
+      }
       expect(behaviour(compared as Obj), name).toEqual(behaviour(before));
     }
   });

@@ -1,0 +1,19 @@
+{
+  "name": "native-get-in",
+  "pack": null,
+  "skin": "native",
+  "operations": [
+    "me.getIn",
+    "me.getIn.code",
+    "me.agreements.due",
+    "me.agreements.accept",
+    "me.birthDate.set",
+    "openingHours.now"
+  ],
+  "files": ["get-in-button.tsx", "get-in-screen.tsx", "LICENSE"],
+  "dependsOn": ["native-agreements-due", "native-base", "native-birth-date"],
+  "packages": {
+    "@composable-os/client": "*",
+    "lucide-react-native": "1.67.0"
+  }
+}

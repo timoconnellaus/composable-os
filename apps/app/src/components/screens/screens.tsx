@@ -185,11 +185,12 @@ const ADDRESSES = { rules: ADDRESS_RULES, lookup: addressLookup };
 /**
  * Core's own staff screens (`pack: "core"`, `CORE_SCREENS` in screens.mine): the admin's own
  * components, each a chunk of its own, given nothing from the shell. Stage 44 step 6: Sign at
- * the desk.
+ * the desk. Stage 169: Who's in now.
  */
 const CORE_SCREENS: Readonly<Record<string, () => Promise<ComponentType>>> = {
   desk: () =>
     import("#/components/agreements/sign-at-desk").then((m) => m.SignAtDeskScreen as ComponentType),
+  door: () => import("#/components/door/whos-in").then((m) => m.WhosInScreen as ComponentType),
 };
 
 /** Whether the build holds this screen (a screen the host lists that this build lacks: none). */
@@ -207,6 +208,8 @@ export const drawsOwnHeader = (pack: string, key: string) =>
 const CORE_SCREEN_WIDTHS: Readonly<Record<string, PageWidth>> = {
   // Sign at the desk: a form.
   desk: "narrow",
+  // Who's in now: a search and a list.
+  door: "narrow",
 };
 
 /**

@@ -343,12 +343,25 @@ export interface AgreementPoint {
   inlineStep: boolean;
 }
 
+/** What a person may have to sign before they get in, and before they are there alone. */
+export const DOOR_AGREEMENT_POINTS = [
+  { point: "door", label: "Before getting in" },
+  { point: "door_alone", label: "Before getting in when nobody is on" },
+] as const;
+
 /**
  * Every point installed objects declare, each once (objects may share one), and the platform's own
  * on its base records (a quote's terms, stage 35 step 6).
  */
 export function agreementPoints(): AgreementPoint[] {
   const points = new Map<string, AgreementPoint>();
+  // The platform's own at a door (stage 169, ADR 2291): not a record's, so no object declares them.
+  // Only where people come for what they book.
+  if (listObjects().some((o) => o.personRules?.came)) {
+    for (const { point, label } of DOOR_AGREEMENT_POINTS) {
+      points.set(point, { point, label, suggests: ["waiver"], objects: [], inlineStep: true });
+    }
+  }
   for (const object of [...listObjects(), ...(Object.values(BASE_OBJECTS) as ObjectDefinition[])]) {
     const declared = object.agreements;
     if (!declared) continue;
