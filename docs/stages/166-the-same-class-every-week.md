@@ -76,11 +76,11 @@ class at the change.
 
 Numbers used: ADRs 2260 and 2262. No migration.
 
-- **Step 1** — built — PR #PRNUM — The host: `repeats`, booked by the minute cron; a customer's move by a
+- **Step 1** — built — PR #1335 — The host: `repeats`, booked by the minute cron; a customer's move by a
   setting (`customerIf`), at the price they paid
 
-- **Step 2** — built — PR #PRNUM — Bookings: weekly bookings, the next dates, skip, stop, follow, change
+- **Step 2** — built — PR #1335 — Bookings: weekly bookings, the next dates, skip, stop, follow, change
   to another time, the settings and the Weekly bookings messages
 
-- **Step 3** — built — PR #PRNUM — The phone's class page, calendar and booking page, the website's My
+- **Step 3** — built — PR #1335 — The phone's class page, calendar and booking page, the website's My
   bookings, Class settings, and "Every week" on a class and a person for the desk
