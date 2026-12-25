@@ -261,6 +261,22 @@ export const bookings: Journey = async (host) => {
   expect(await pressed(customer)).toMatchObject({ result: "booked" });
   expect(await pressed(await host.customer("sharer"))).toMatchObject({ result: "booked" });
   expect(await pressed(await host.customer("toolate"))).toMatchObject({ result: "refused" });
+  // By card in the phone app (stage 171): this business sells nothing by card yet, so it is
+  // refused in words and nothing is held.
+  const another = first(
+    offered.days
+      .flatMap((d) => d.times)
+      .filter((t) => Date.parse(t.startsAt) >= Date.parse(slot.startsAt) + HOUR),
+    "another free time in the room",
+  );
+  const noCards = await (await host.customer("cardpayer")).call<{ result: string }>(
+    "x.bookings.bookRoom",
+    { roomId: bay.roomId, startsAt: another.startsAt, payNow: true },
+  );
+  expect(noCards).toMatchObject({
+    result: "refused",
+    message: expect.stringMatching(/nothing can be sold/),
+  });
   const desk = await host.staff.call<{
     rooms: { id: string; items: { name?: string | null }[] }[];
   }>("x.bookings.roomDay", { date: dateOf(new Date(slot.startsAt)), roomId: bay.roomId });

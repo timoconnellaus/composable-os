@@ -416,7 +416,9 @@ describe("the app's tabs (stage 141)", () => {
     list("bookings");
     const early = await cos(["add", "bookings-native-member-app"]);
     expect(early.code, early.output).toBe(0);
-    expect(early.output).toContain("product.ts does not list programs, content, levels, memberships");
+    expect(early.output).toContain(
+      "product.ts does not list programs, content, levels, memberships",
+    );
     expect(read(TABS)).toContain('["home", "account"]');
     list("bookings", "memberships", "programs", "content", "levels");
     const added = await cos(["add", "bookings-native-member-app"]);
