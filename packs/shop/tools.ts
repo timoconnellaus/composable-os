@@ -379,9 +379,9 @@ interface PublicPage {
   currency?: string | null;
 }
 
-/** Sold online: the online shop's items (an item sold only at the desk is "At the gym"'s). */
+/** Sold online: the online shop's items (one sold only at the desk is not). */
 const ONLINE = ["online", "both"];
-/** The ways an online order reaches its buyer: posted or collected (take it now is at the gym). */
+/** The ways an online order reaches its buyer: posted or collected (take it now is on the spot). */
 const ONLINE_DELIVERY = ["post", "collect"];
 /** The most variants of one item read. An item has a handful (three sizes in two colours). */
 const VARIANTS_PER_ITEM = 100;

@@ -7,6 +7,7 @@
 //
 // A product names what packs offer; it declares nothing. The check (check.ts) holds it to what
 // the release's packs really declare.
+import { PRODUCT_THEMES, type ProductTheme } from "@composable-os/product/themes";
 import type { Glossary } from "@composable-os/sdk/messages";
 import type { CorePageId } from "./core-pages.ts";
 import type { PlatformPageId } from "./platform-pages.ts";
@@ -143,16 +144,7 @@ export interface Menu {
   recordTabs?: Record<string, MenuRecordTab[]>;
 }
 
-/**
- * The themes a product's staff app may wear (design/README.md, A product's theme): modes of the
- * library's Brand that belong to a product, never a client's own (`Ghetto Movement`), which the
- * staff app never takes. Each is a `[data-brand]` block of design/tokens/tokens.css and a brand of
- * blocks/native-base/brands.ts, so the web and the phone wear the same one.
- */
-export const PRODUCT_THEMES = ["Gym", "Tradies"] as const;
-
-/** One of the product themes: `Gym`, `Tradies`. */
-export type ProductTheme = (typeof PRODUCT_THEMES)[number];
+export { PRODUCT_THEMES, type ProductTheme };
 
 /** Whether a value names a product theme. */
 export function isProductTheme(value: unknown): value is ProductTheme {

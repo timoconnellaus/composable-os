@@ -357,6 +357,7 @@
 }
 /* Brand · Tradies */
 [data-brand="Tradies"] {
+  --brand-of: "product";
   --light-background: var(--white-2);
   --dark-background: var(--stone-960);
   --light-foreground: var(--stone-950);
@@ -449,6 +450,7 @@
 }
 /* Brand · Gym */
 [data-brand="Gym"] {
+  --brand-of: "product";
   --light-background: var(--white-2);
   --dark-background: var(--navy-920);
   --light-foreground: var(--navy-910);
@@ -541,6 +543,7 @@
 }
 /* Brand · Ghetto Movement */
 [data-brand="Ghetto Movement"] {
+  --brand-of: "client";
   --light-background: var(--stone-120);
   --dark-background: var(--grey-950);
   --light-foreground: var(--grey-950);

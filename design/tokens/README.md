@@ -2,7 +2,9 @@
 
 `tokens.css` holds every colour, size and face the products' themes use, as CSS custom properties.
 It is written by hand. After a change, run `node design/tools/native-brands.mjs`: it writes the
-phone's copy, `blocks/native-base/brands.ts`, and `pnpm lint` fails while the two differ.
+phone's copy, `blocks/native-base/brands.ts`, and the themes a product may name,
+`packages/product/src/themes.ts` (each brand whose `--brand-of` is `"product"`). `pnpm lint` fails
+while either differs.
 
 The staff app (`apps/app/src/styles.css`) and the mock-ups' page (`apps/screens/frames/frames.css`)
 load it over `packages/ui`'s own theme (`packages/ui/src/styles/globals.css`). A page wears a

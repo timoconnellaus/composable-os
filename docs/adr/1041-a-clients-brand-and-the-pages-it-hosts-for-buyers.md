@@ -99,3 +99,13 @@ them, but nothing in the app set a brand or loaded the tokens.
   same brand (`blocks/native-base/brands.ts`), light, as the phone has no dark choice yet.
 - **A client's brand still sits on top in the staff app as this ADR decided** (its logo and an
   accent only), never as a `data-brand` of its own.
+
+## Amended 2026-12-25: the list of product themes comes from the tokens
+
+`PRODUCT_THEMES` was typed by hand in two shared modules (`products/src/product.ts` and
+`packages/product`), so the platform's code named the gym and the trades product. Each brand in
+`design/tokens/tokens.css` now says whose it is (`--brand-of`, `"product"` or `"client"`), and
+`design/tools/native-brands.mjs` writes the one list, `packages/product/src/themes.ts`, from it. A
+new product's theme is a block in the tokens and no platform code (a name the industry-words check
+refuses is also allowed for that one file). Which themes there are, and what refuses a
+client's brand, is as before.

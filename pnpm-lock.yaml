@@ -2607,6 +2607,9 @@ importers:
       '@composable-os/demo-data':
         specifier: workspace:*
         version: link:../packages/demo-data
+      '@composable-os/product':
+        specifier: workspace:*
+        version: link:../packages/product
       '@composable-os/sdk':
         specifier: workspace:*
         version: link:../packages/sdk
@@ -2614,9 +2617,6 @@ importers:
       '@composable-os/config':
         specifier: workspace:*
         version: link:../packages/config
-      '@composable-os/product':
-        specifier: workspace:*
-        version: link:../packages/product
       '@types/node':
         specifier: 24.19.2
         version: 24.19.2
