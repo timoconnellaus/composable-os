@@ -2011,6 +2011,9 @@
         "me.documents.get",
         "me.documents.list",
         "me.family",
+        "me.family.statement",
+        "me.family.tooOldOptions",
+        "me.family.view",
         "me.get",
         "me.may",
         "me.portal",
@@ -2207,6 +2210,9 @@
         "me.documents.get",
         "me.documents.list",
         "me.family",
+        "me.family.statement",
+        "me.family.tooOldOptions",
+        "me.family.view",
         "me.get",
         "me.may",
         "me.portal",
@@ -2372,6 +2378,9 @@
         "me.documents.get",
         "me.documents.list",
         "me.family",
+        "me.family.statement",
+        "me.family.tooOldOptions",
+        "me.family.view",
         "me.get",
         "me.may",
         "me.portal",
@@ -3407,6 +3416,9 @@
         "me.documents.get",
         "me.documents.list",
         "me.family",
+        "me.family.statement",
+        "me.family.tooOldOptions",
+        "me.family.view",
         "me.get",
         "me.may",
         "me.portal",
@@ -3554,6 +3566,9 @@
         "me.documents.get",
         "me.documents.list",
         "me.family",
+        "me.family.statement",
+        "me.family.tooOldOptions",
+        "me.family.view",
         "me.get",
         "me.may",
         "me.portal",
@@ -3744,6 +3759,9 @@
         "me.documents.get",
         "me.documents.list",
         "me.family",
+        "me.family.statement",
+        "me.family.tooOldOptions",
+        "me.family.view",
         "me.get",
         "me.may",
         "me.portal",
@@ -3791,6 +3809,9 @@
         "me.documents.get",
         "me.documents.list",
         "me.family",
+        "me.family.statement",
+        "me.family.tooOldOptions",
+        "me.family.view",
         "me.get",
         "me.may",
         "me.portal",
@@ -3905,6 +3926,9 @@
         "me.documents.get",
         "me.documents.list",
         "me.family",
+        "me.family.statement",
+        "me.family.tooOldOptions",
+        "me.family.view",
         "me.get",
         "me.may",
         "me.portal",
@@ -4100,6 +4124,9 @@
         "me.documents.get",
         "me.documents.list",
         "me.family",
+        "me.family.statement",
+        "me.family.tooOldOptions",
+        "me.family.view",
         "me.get",
         "me.may",
         "me.portal",
@@ -4396,6 +4423,9 @@
         "me.documents.get",
         "me.documents.list",
         "me.family",
+        "me.family.statement",
+        "me.family.tooOldOptions",
+        "me.family.view",
         "me.get",
         "me.may",
         "me.portal",
@@ -4735,6 +4765,9 @@
         "me.documents.get",
         "me.documents.list",
         "me.family",
+        "me.family.statement",
+        "me.family.tooOldOptions",
+        "me.family.view",
         "me.get",
         "me.may",
         "me.portal",
@@ -4792,6 +4825,9 @@
         "me.documents.get",
         "me.documents.list",
         "me.family",
+        "me.family.statement",
+        "me.family.tooOldOptions",
+        "me.family.view",
         "me.get",
         "me.may",
         "me.portal",
@@ -4860,6 +4896,854 @@
           }
         },
         "required": ["self", "dependants", "guardians"],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
+      "name": "me.family.add",
+      "description": "Add your child to your account, as a signed-in customer: their first and last name, their date of birth and anything the business should know, which only staff read. You can then join them to a plan, book for them and pay. When someone with that name and birthday is here already, staff check first and link them (state: checking). Only where the business lets parents add children, and only for a child under 18.",
+      "risk": "write",
+      "audiences": ["customer"],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "givenName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "description": "Their first name"
+          },
+          "familyName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "description": "Their last name"
+          },
+          "birthDate": {
+            "type": "string",
+            "description": "A date of birth, YYYY-MM-DD"
+          },
+          "note": {
+            "description": "Anything we should know. Staff only",
+            "type": "string",
+            "maxLength": 1000
+          }
+        },
+        "required": ["givenName", "familyName", "birthDate"],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": ["added", "checking"]
+          },
+          "personId": {
+            "type": ["string", "null"]
+          },
+          "says": {
+            "type": "string",
+            "description": "What to tell the parent"
+          }
+        },
+        "required": ["state", "personId", "says"],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "me.agreements.asked",
+        "me.agreements.due",
+        "me.agreements.get",
+        "me.agreements.list",
+        "me.agreements.pdf",
+        "me.attention",
+        "me.birthDate.get",
+        "me.birthday.get",
+        "me.calendar",
+        "me.calendarFeed.status",
+        "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
+        "me.family",
+        "me.family.statement",
+        "me.family.tooOldOptions",
+        "me.family.view",
+        "me.get",
+        "me.may",
+        "me.portal",
+        "me.sessions.list",
+        "my.get",
+        "my.list"
+      ]
+    },
+    {
+      "name": "me.family.askToSign",
+      "description": "When a parent or guardian has to sign before you join: give their name and email, and they are sent a link to read and sign. It works for two weeks, and a new one replaces it. You are emailed once they have signed. At most three a day.",
+      "risk": "write",
+      "audiences": ["customer"],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120,
+            "description": "The parent's or guardian's name"
+          },
+          "email": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 320,
+            "description": "Their own address: the link to sign goes to it"
+          }
+        },
+        "required": ["name", "email"],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": ["none", "needed", "waiting", "signed"],
+            "description": "none: nobody has to; needed: a parent has to; waiting: their link is not used yet"
+          },
+          "by": {
+            "description": "Who is waited for, or who signed",
+            "type": ["string", "null"]
+          }
+        },
+        "required": ["state", "by"],
+        "additionalProperties": false,
+        "description": "Whether a parent or guardian has to sign before they join or book"
+      },
+      "invalidates": [
+        "me.agreements.asked",
+        "me.agreements.due",
+        "me.agreements.get",
+        "me.agreements.list",
+        "me.agreements.pdf",
+        "me.attention",
+        "me.birthDate.get",
+        "me.birthday.get",
+        "me.calendar",
+        "me.calendarFeed.status",
+        "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
+        "me.family",
+        "me.family.statement",
+        "me.family.tooOldOptions",
+        "me.family.view",
+        "me.get",
+        "me.may",
+        "me.portal",
+        "me.sessions.list",
+        "my.get",
+        "my.list"
+      ]
+    },
+    {
+      "name": "me.family.keepParent",
+      "description": "When you turn 18, or in the weeks before: say whether a parent or guardian may go on seeing and booking for you. Without a yes their access ends on your birthday. You can change it at any time. It changes nothing about who pays.",
+      "risk": "write",
+      "audiences": ["customer"],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "guardianId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The parent or guardian (per_…)"
+          },
+          "keep": {
+            "type": "boolean"
+          }
+        },
+        "required": ["guardianId", "keep"],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "kept": {
+            "type": "boolean"
+          }
+        },
+        "required": ["kept"],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "me.agreements.asked",
+        "me.agreements.due",
+        "me.agreements.get",
+        "me.agreements.list",
+        "me.agreements.pdf",
+        "me.attention",
+        "me.birthDate.get",
+        "me.birthday.get",
+        "me.calendar",
+        "me.calendarFeed.status",
+        "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
+        "me.family",
+        "me.family.statement",
+        "me.family.tooOldOptions",
+        "me.family.view",
+        "me.get",
+        "me.may",
+        "me.portal",
+        "me.sessions.list",
+        "my.get",
+        "my.list"
+      ]
+    },
+    {
+      "name": "me.family.remove",
+      "description": "Take a child off your account, as a signed-in customer. You stop seeing and booking for them at once, unless they have a plan: then staff are asked, and nothing changes until they answer (state: asked). Bookings already made stay.",
+      "risk": "write",
+      "audiences": ["customer"],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "personId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The child (per_…), linked to you"
+          }
+        },
+        "required": ["personId"],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": ["removed", "asked"]
+          }
+        },
+        "required": ["state"],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "me.agreements.asked",
+        "me.agreements.due",
+        "me.agreements.get",
+        "me.agreements.list",
+        "me.agreements.pdf",
+        "me.attention",
+        "me.birthDate.get",
+        "me.birthday.get",
+        "me.calendar",
+        "me.calendarFeed.status",
+        "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
+        "me.family",
+        "me.family.statement",
+        "me.family.tooOldOptions",
+        "me.family.view",
+        "me.get",
+        "me.may",
+        "me.portal",
+        "me.sessions.list",
+        "my.get",
+        "my.list"
+      ]
+    },
+    {
+      "name": "me.family.sign",
+      "description": "Sign, as a parent or guardian signed in to your own account, that your child may join: type your name and say what you are to them. Kept with the sentence you were shown. The business's own documents are agreed to apart, with me.agreements.accept.",
+      "risk": "write",
+      "audiences": ["customer"],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "personId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The child (per_…), linked to you"
+          },
+          "typedName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "The name the person typed beside the box: personal data, never shown to an AI"
+          },
+          "relationship": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60,
+            "description": "What they are to the child, in their own words: mother, father, legal guardian"
+          }
+        },
+        "required": ["personId", "typedName", "relationship"],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": ["none", "needed", "waiting", "signed"],
+            "description": "none: nobody has to; needed: a parent has to; waiting: their link is not used yet"
+          },
+          "by": {
+            "description": "Who is waited for, or who signed",
+            "type": ["string", "null"]
+          }
+        },
+        "required": ["state", "by"],
+        "additionalProperties": false,
+        "description": "Whether a parent or guardian has to sign before they join or book"
+      },
+      "invalidates": [
+        "me.agreements.asked",
+        "me.agreements.due",
+        "me.agreements.get",
+        "me.agreements.list",
+        "me.agreements.pdf",
+        "me.attention",
+        "me.birthDate.get",
+        "me.birthday.get",
+        "me.calendar",
+        "me.calendarFeed.status",
+        "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
+        "me.family",
+        "me.family.statement",
+        "me.family.tooOldOptions",
+        "me.family.view",
+        "me.get",
+        "me.may",
+        "me.portal",
+        "me.sessions.list",
+        "my.get",
+        "my.list"
+      ]
+    },
+    {
+      "name": "me.family.signIn",
+      "description": "Give your child an email address to sign in with, as a signed-in customer, from the age the business sets. They see their own bookings and plans only, never yours or a brother's or sister's. When the address is on another record, staff check first (state: asked).",
+      "risk": "write",
+      "audiences": ["customer"],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "personId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The child (per_…), linked to you"
+          },
+          "email": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 320
+          }
+        },
+        "required": ["personId", "email"],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": ["added", "asked"]
+          }
+        },
+        "required": ["state"],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "me.agreements.asked",
+        "me.agreements.due",
+        "me.agreements.get",
+        "me.agreements.list",
+        "me.agreements.pdf",
+        "me.attention",
+        "me.birthDate.get",
+        "me.birthday.get",
+        "me.calendar",
+        "me.calendarFeed.status",
+        "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
+        "me.family",
+        "me.family.statement",
+        "me.family.tooOldOptions",
+        "me.family.view",
+        "me.get",
+        "me.may",
+        "me.portal",
+        "me.sessions.list",
+        "my.get",
+        "my.list"
+      ]
+    },
+    {
+      "name": "me.family.statement",
+      "description": "The sentence you sign for your child with me.family.sign. Read-only.",
+      "risk": "read",
+      "audiences": ["customer"],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "personId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The child (per_…), linked to you"
+          }
+        },
+        "required": ["personId"],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "statement": {
+            "type": "string"
+          }
+        },
+        "required": ["statement"],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
+      "name": "me.family.tooOldAnswer",
+      "description": "Choose what happens to a plan on a birthday that makes its holder too old for it, as whoever pays: move to another plan at its price, or end. Nothing is charged now; it happens on happensAt. You can change it until then.",
+      "risk": "write",
+      "audiences": ["customer"],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The birthday's id (ags_…)"
+          },
+          "what": {
+            "type": "string",
+            "enum": ["move", "end"]
+          },
+          "planId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "For move: one of the plans offered"
+          },
+          "priceId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "For move: its price, when it has several"
+          }
+        },
+        "required": ["id", "what"],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "what": {
+            "type": "string",
+            "enum": ["move", "end", "keep"]
+          }
+        },
+        "required": ["what"],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "me.agreements.asked",
+        "me.agreements.due",
+        "me.agreements.get",
+        "me.agreements.list",
+        "me.agreements.pdf",
+        "me.attention",
+        "me.birthDate.get",
+        "me.birthday.get",
+        "me.calendar",
+        "me.calendarFeed.status",
+        "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
+        "me.family",
+        "me.family.statement",
+        "me.family.tooOldOptions",
+        "me.family.view",
+        "me.get",
+        "me.may",
+        "me.portal",
+        "me.sessions.list",
+        "my.get",
+        "my.list"
+      ]
+    },
+    {
+      "name": "me.family.tooOldOptions",
+      "description": "The plans and prices someone may move to on a birthday that makes them too old for theirs: those on sale to you that fit the age they turn. Only for whoever pays. Read-only.",
+      "risk": "read",
+      "audiences": ["customer"],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The birthday's id (ags_…)"
+          }
+        },
+        "required": ["id"],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "options": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "planId": {
+                  "type": "string"
+                },
+                "planTitle": {
+                  "type": "string"
+                },
+                "priceId": {
+                  "type": ["string", "null"]
+                },
+                "amount": {
+                  "type": "number",
+                  "description": "In minor units"
+                },
+                "interval": {
+                  "type": "string",
+                  "enum": ["week", "month", "year"]
+                },
+                "intervalCount": {
+                  "type": "number"
+                }
+              },
+              "required": ["planId", "planTitle", "priceId", "amount", "interval", "intervalCount"],
+              "additionalProperties": false
+            }
+          },
+          "currency": {
+            "type": "string"
+          }
+        },
+        "required": ["options", "currency"],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
+      "name": "me.family.view",
+      "description": "Your family, as a signed-in customer: each child linked to you with their age, whether you still have to sign for them and whether they may have a sign-in of their own; children you added that staff are checking; birthdays near that make someone too old for a plan, with what happens and at what price; and, for yourself, whether a parent has to sign for you and who keeps their access when you turn 18. Read-only.",
+      "risk": "read",
+      "audiences": ["customer"],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "mayAdd": {
+            "type": "boolean",
+            "description": "You may add a child here; false: ask the business"
+          },
+          "children": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "personId": {
+                  "type": "string"
+                },
+                "firstName": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "age": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Today, in whole years; null with no date of birth"
+                },
+                "signing": {
+                  "type": "object",
+                  "properties": {
+                    "state": {
+                      "type": "string",
+                      "enum": ["none", "needed", "waiting", "signed"],
+                      "description": "none: nobody has to; needed: a parent has to; waiting: their link is not used yet"
+                    },
+                    "by": {
+                      "description": "Who is waited for, or who signed",
+                      "type": ["string", "null"]
+                    }
+                  },
+                  "required": ["state", "by"],
+                  "additionalProperties": false,
+                  "description": "Whether a parent or guardian has to sign before they join or book"
+                },
+                "turns18On": {
+                  "description": "Set in the weeks before their 18th birthday, when your access ends: YYYY-MM-DD",
+                  "type": ["string", "null"]
+                },
+                "kept": {
+                  "type": "boolean",
+                  "description": "They are grown and said you may keep your access"
+                },
+                "signIn": {
+                  "type": "object",
+                  "properties": {
+                    "may": {
+                      "type": "boolean",
+                      "description": "Old enough for a sign-in of their own, and they have none"
+                    },
+                    "has": {
+                      "type": "boolean"
+                    },
+                    "email": {
+                      "description": "The address you gave them, until they sign in with it",
+                      "type": ["string", "null"]
+                    },
+                    "from": {
+                      "type": "number",
+                      "description": "The age it starts at"
+                    }
+                  },
+                  "required": ["may", "has", "email", "from"],
+                  "additionalProperties": false
+                },
+                "waiting": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": ["remove", "sign_in"]
+                  },
+                  "description": "What you asked and staff are checking"
+                }
+              },
+              "required": [
+                "personId",
+                "firstName",
+                "name",
+                "age",
+                "signing",
+                "turns18On",
+                "kept",
+                "signIn",
+                "waiting"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "checking": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "firstName": {
+                  "type": "string"
+                }
+              },
+              "required": ["id", "firstName"],
+              "additionalProperties": false
+            },
+            "description": "Children you added that staff are checking against the people on file"
+          },
+          "tooOld": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "subscriptionId": {
+                  "type": "string"
+                },
+                "personId": {
+                  "type": "string"
+                },
+                "firstName": {
+                  "type": "string"
+                },
+                "planTitle": {
+                  "type": "string"
+                },
+                "age": {
+                  "type": "number",
+                  "description": "The age they turn that day"
+                },
+                "birthday": {
+                  "type": "string",
+                  "description": "YYYY-MM-DD"
+                },
+                "what": {
+                  "type": "string",
+                  "enum": ["move", "end", "ask"],
+                  "description": "What happens then; ask: whoever pays chooses"
+                },
+                "happensAt": {
+                  "type": "string",
+                  "description": "The birthday, or when what is paid by then runs out"
+                },
+                "toPlanTitle": {
+                  "type": ["string", "null"]
+                },
+                "price": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "amount": {
+                          "type": "number"
+                        },
+                        "currency": {
+                          "type": "string"
+                        },
+                        "interval": {
+                          "type": "string",
+                          "enum": ["week", "month", "year"]
+                        },
+                        "intervalCount": {
+                          "type": "number"
+                        }
+                      },
+                      "required": ["amount", "currency", "interval", "intervalCount"],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "What it costs then; only for whoever pays, and staff"
+                },
+                "yours": {
+                  "type": "boolean",
+                  "description": "You pay, so you choose"
+                },
+                "answered": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "id",
+                "subscriptionId",
+                "personId",
+                "firstName",
+                "planTitle",
+                "age",
+                "birthday",
+                "what",
+                "happensAt",
+                "toPlanTitle",
+                "price",
+                "yours",
+                "answered"
+              ],
+              "additionalProperties": false
+            },
+            "description": "A birthday near, too old for a plan"
+          },
+          "self": {
+            "type": "object",
+            "properties": {
+              "signing": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": ["none", "needed", "waiting", "signed"],
+                    "description": "none: nobody has to; needed: a parent has to; waiting: their link is not used yet"
+                  },
+                  "by": {
+                    "description": "Who is waited for, or who signed",
+                    "type": ["string", "null"]
+                  }
+                },
+                "required": ["state", "by"],
+                "additionalProperties": false,
+                "description": "Whether a parent or guardian has to sign before they join or book"
+              },
+              "turns18On": {
+                "type": ["string", "null"]
+              },
+              "parents": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "personId": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "access": {
+                      "type": "string",
+                      "enum": ["now", "ended"],
+                      "description": "ended: it ended when you turned 18"
+                    },
+                    "kept": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": ["personId", "name", "access", "kept"],
+                  "additionalProperties": false
+                },
+                "description": "Your parents or guardians here, and whether they see and book for you"
+              },
+              "mayChoose": {
+                "type": "boolean",
+                "description": "You are 18 or nearly: you say who keeps their access"
+              }
+            },
+            "required": ["signing", "turns18On", "parents", "mayChoose"],
+            "additionalProperties": false
+          }
+        },
+        "required": ["mayAdd", "children", "checking", "tooOld", "self"],
         "additionalProperties": false
       },
       "invalidates": []
@@ -5041,6 +5925,9 @@
         "me.documents.get",
         "me.documents.list",
         "me.family",
+        "me.family.statement",
+        "me.family.tooOldOptions",
+        "me.family.view",
         "me.get",
         "me.may",
         "me.portal",
@@ -5104,6 +5991,9 @@
         "me.documents.get",
         "me.documents.list",
         "me.family",
+        "me.family.statement",
+        "me.family.tooOldOptions",
+        "me.family.view",
         "me.get",
         "me.may",
         "me.portal",
@@ -5148,6 +6038,9 @@
         "me.documents.get",
         "me.documents.list",
         "me.family",
+        "me.family.statement",
+        "me.family.tooOldOptions",
+        "me.family.view",
         "me.get",
         "me.may",
         "me.portal",
@@ -5200,6 +6093,9 @@
         "me.documents.get",
         "me.documents.list",
         "me.family",
+        "me.family.statement",
+        "me.family.tooOldOptions",
+        "me.family.view",
         "me.get",
         "me.may",
         "me.portal",
@@ -5404,6 +6300,9 @@
         "me.documents.get",
         "me.documents.list",
         "me.family",
+        "me.family.statement",
+        "me.family.tooOldOptions",
+        "me.family.view",
         "me.get",
         "me.may",
         "me.portal",
@@ -5447,6 +6346,9 @@
         "me.documents.get",
         "me.documents.list",
         "me.family",
+        "me.family.statement",
+        "me.family.tooOldOptions",
+        "me.family.view",
         "me.get",
         "me.may",
         "me.portal",
@@ -5552,6 +6454,9 @@
         "me.documents.get",
         "me.documents.list",
         "me.family",
+        "me.family.statement",
+        "me.family.tooOldOptions",
+        "me.family.view",
         "me.get",
         "me.may",
         "me.portal",
@@ -8388,6 +9293,12 @@
             "type": "string",
             "maxLength": 320
           },
+          "forPersonId": {
+            "description": "Who holds what it gives, when not the buyer: a child linked to the signed-in parent buying it, or anyone staff name. The buyer pays",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
           "agreements": {
             "maxItems": 20,
             "type": "array",
@@ -9901,6 +10812,285 @@
           }
         },
         "required": ["timezone", "chosen"],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
+      "name": "signing.sign",
+      "description": "Sign for a child from the emailed link, as their parent or guardian: type your name, say what you are to them, and agree to each document the page showed (agreements, one for each). It is done once. The child is told they can join, and nothing is booked or paid by it.",
+      "risk": "write",
+      "audiences": ["customer"],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The signing's id (gsg_…), from the link"
+          },
+          "token": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "description": "The token from the link in the email"
+          },
+          "typedName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "The name the person typed beside the box: personal data, never shown to an AI"
+          },
+          "relationship": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60,
+            "description": "What they are to the child, in their own words: mother, father, legal guardian"
+          },
+          "agreements": {
+            "default": [],
+            "maxItems": 20,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "versionId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64,
+                  "description": "The version read (agv_…)"
+                },
+                "signature": {
+                  "type": "object",
+                  "properties": {
+                    "width": {
+                      "type": "number",
+                      "const": 1000
+                    },
+                    "height": {
+                      "type": "number",
+                      "const": 400
+                    },
+                    "strokes": {
+                      "minItems": 1,
+                      "maxItems": 30,
+                      "type": "array",
+                      "items": {
+                        "minItems": 1,
+                        "maxItems": 5000,
+                        "type": "array",
+                        "items": {
+                          "type": "array",
+                          "prefixItems": [
+                            {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 1000
+                            },
+                            {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 400
+                            }
+                          ],
+                          "items": false,
+                          "minItems": 2,
+                          "maxItems": 2
+                        }
+                      }
+                    }
+                  },
+                  "required": ["width", "height", "strokes"],
+                  "additionalProperties": false,
+                  "description": "A drawn signature as strokes in a 1000 by 400 box: personal data"
+                },
+                "answers": {
+                  "minItems": 1,
+                  "maxItems": 40,
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "key": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 40
+                      },
+                      "yes": {
+                        "type": "boolean"
+                      },
+                      "note": {
+                        "type": "string",
+                        "maxLength": 1000
+                      }
+                    },
+                    "required": ["key", "yes"],
+                    "additionalProperties": false
+                  },
+                  "description": "A health form's answers: health information, never shown to an AI or logged"
+                }
+              },
+              "required": ["versionId"],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": ["id", "token", "typedName", "relationship"],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "type": "string",
+            "const": "signed"
+          },
+          "childName": {
+            "type": "string"
+          }
+        },
+        "required": ["state", "childName"],
+        "additionalProperties": false
+      },
+      "invalidates": ["signing.view"]
+    },
+    {
+      "name": "signing.view",
+      "description": "See what a parent or guardian is asked to sign, from the link a child had emailed to them: the child's first name, the business, the sentence to sign and the documents due for the child. The link opens this one page, for two weeks. A wrong id, a wrong token and an old link are all not found. Read-only.",
+      "risk": "read",
+      "audiences": ["customer"],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The signing's id (gsg_…), from the link"
+          },
+          "token": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "description": "The token from the link in the email"
+          }
+        },
+        "required": ["id", "token"],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": ["waiting", "signed"]
+          },
+          "childName": {
+            "type": "string",
+            "description": "The child's first name"
+          },
+          "business": {
+            "type": "string"
+          },
+          "signerName": {
+            "type": "string",
+            "description": "The name the child gave"
+          },
+          "statement": {
+            "type": "string"
+          },
+          "documents": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "documentId": {
+                  "type": "string"
+                },
+                "number": {
+                  "type": "number"
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "body": {},
+                "tickLabel": {
+                  "type": "string"
+                },
+                "childTickLabel": {
+                  "description": "The tick label for a parent or guardian agreeing for a child, {name} for the child",
+                  "type": ["string", "null"]
+                },
+                "questions": {
+                  "anyOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "key": {
+                            "type": "string"
+                          },
+                          "text": {
+                            "type": "string"
+                          },
+                          "childText": {
+                            "description": "As a parent or guardian is asked it, {name} where the child's first name goes",
+                            "type": "string"
+                          },
+                          "noteOnYes": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": ["key", "text", "noteOnYes"],
+                        "additionalProperties": false
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "how": {
+                  "type": "string",
+                  "enum": ["typed", "drawn"]
+                },
+                "effectiveFrom": {
+                  "type": "string"
+                },
+                "hash": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "documentId",
+                "number",
+                "kind",
+                "title",
+                "body",
+                "tickLabel",
+                "childTickLabel",
+                "questions",
+                "how",
+                "effectiveFrom",
+                "hash"
+              ],
+              "additionalProperties": false
+            },
+            "description": "The business's own documents due for the child, to agree to in the same step"
+          }
+        },
+        "required": ["state", "childName", "business", "signerName", "statement", "documents"],
         "additionalProperties": false
       },
       "invalidates": []
@@ -11599,6 +12789,12 @@
             "minLength": 1,
             "maxLength": 64
           },
+          "holderPersonId": {
+            "description": "The Person who holds what it gives, when not the payer: a child whose parent pays. A signed-in customer names a child linked to them; staff anyone. The payer is billed; the trial and access are the holder's.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
           "agreements": {
             "maxItems": 20,
             "type": "array",
@@ -12055,6 +13251,9 @@
         "me.documents.get",
         "me.documents.list",
         "me.family",
+        "me.family.statement",
+        "me.family.tooOldOptions",
+        "me.family.view",
         "me.get",
         "me.may",
         "me.portal",
@@ -12292,6 +13491,9 @@
         "me.documents.get",
         "me.documents.list",
         "me.family",
+        "me.family.statement",
+        "me.family.tooOldOptions",
+        "me.family.view",
         "me.get",
         "me.may",
         "me.portal",
@@ -12497,6 +13699,9 @@
         "me.documents.get",
         "me.documents.list",
         "me.family",
+        "me.family.statement",
+        "me.family.tooOldOptions",
+        "me.family.view",
         "me.get",
         "me.may",
         "me.portal",
@@ -12936,6 +14141,9 @@
         "me.documents.get",
         "me.documents.list",
         "me.family",
+        "me.family.statement",
+        "me.family.tooOldOptions",
+        "me.family.view",
         "me.get",
         "me.may",
         "me.portal",
@@ -13481,6 +14689,9 @@
         "me.documents.get",
         "me.documents.list",
         "me.family",
+        "me.family.statement",
+        "me.family.tooOldOptions",
+        "me.family.view",
         "me.get",
         "me.may",
         "me.portal",
@@ -14371,6 +15582,9 @@
         "me.documents.get",
         "me.documents.list",
         "me.family",
+        "me.family.statement",
+        "me.family.tooOldOptions",
+        "me.family.view",
         "me.get",
         "me.may",
         "me.portal",
@@ -14449,6 +15663,9 @@
         "me.documents.get",
         "me.documents.list",
         "me.family",
+        "me.family.statement",
+        "me.family.tooOldOptions",
+        "me.family.view",
         "me.get",
         "me.may",
         "me.portal",
@@ -14645,6 +15862,9 @@
         "me.documents.get",
         "me.documents.list",
         "me.family",
+        "me.family.statement",
+        "me.family.tooOldOptions",
+        "me.family.view",
         "me.get",
         "me.may",
         "me.portal",
@@ -14913,6 +16133,9 @@
         "me.documents.get",
         "me.documents.list",
         "me.family",
+        "me.family.statement",
+        "me.family.tooOldOptions",
+        "me.family.view",
         "me.get",
         "me.may",
         "me.portal",
@@ -14997,6 +16220,9 @@
         "me.documents.get",
         "me.documents.list",
         "me.family",
+        "me.family.statement",
+        "me.family.tooOldOptions",
+        "me.family.view",
         "me.get",
         "me.may",
         "me.portal",
@@ -15135,6 +16361,9 @@
         "me.documents.get",
         "me.documents.list",
         "me.family",
+        "me.family.statement",
+        "me.family.tooOldOptions",
+        "me.family.view",
         "me.get",
         "me.may",
         "me.portal",
@@ -15226,6 +16455,9 @@
         "me.documents.get",
         "me.documents.list",
         "me.family",
+        "me.family.statement",
+        "me.family.tooOldOptions",
+        "me.family.view",
         "me.get",
         "me.may",
         "me.portal",
@@ -16210,6 +17442,9 @@
         "me.documents.get",
         "me.documents.list",
         "me.family",
+        "me.family.statement",
+        "me.family.tooOldOptions",
+        "me.family.view",
         "me.get",
         "me.may",
         "me.portal",
@@ -16307,6 +17542,9 @@
         "me.documents.get",
         "me.documents.list",
         "me.family",
+        "me.family.statement",
+        "me.family.tooOldOptions",
+        "me.family.view",
         "me.get",
         "me.may",
         "me.portal",
@@ -16405,6 +17643,9 @@
         "me.documents.get",
         "me.documents.list",
         "me.family",
+        "me.family.statement",
+        "me.family.tooOldOptions",
+        "me.family.view",
         "me.get",
         "me.may",
         "me.portal",
@@ -16738,6 +17979,9 @@
         "me.documents.get",
         "me.documents.list",
         "me.family",
+        "me.family.statement",
+        "me.family.tooOldOptions",
+        "me.family.view",
         "me.get",
         "me.may",
         "me.portal",
@@ -16831,6 +18075,9 @@
         "me.documents.get",
         "me.documents.list",
         "me.family",
+        "me.family.statement",
+        "me.family.tooOldOptions",
+        "me.family.view",
         "me.get",
         "me.may",
         "me.portal",
@@ -17012,6 +18259,9 @@
         "me.documents.get",
         "me.documents.list",
         "me.family",
+        "me.family.statement",
+        "me.family.tooOldOptions",
+        "me.family.view",
         "me.get",
         "me.may",
         "me.portal",
@@ -17292,6 +18542,9 @@
         "me.documents.get",
         "me.documents.list",
         "me.family",
+        "me.family.statement",
+        "me.family.tooOldOptions",
+        "me.family.view",
         "me.get",
         "me.may",
         "me.portal",
@@ -17992,6 +19245,9 @@
         "me.documents.get",
         "me.documents.list",
         "me.family",
+        "me.family.statement",
+        "me.family.tooOldOptions",
+        "me.family.view",
         "me.get",
         "me.may",
         "me.portal",
@@ -18731,6 +19987,9 @@
         "me.documents.get",
         "me.documents.list",
         "me.family",
+        "me.family.statement",
+        "me.family.tooOldOptions",
+        "me.family.view",
         "me.get",
         "me.may",
         "me.portal",

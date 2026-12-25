@@ -29,6 +29,10 @@ RETURNS boolean LANGUAGE sql STABLE AS $$
       AND core_age_on(b.birth_date, core_business_day(at)) >= 18)
 $$;
 
+-- Staff linked these people as adults already, knowing it: the link stays as it was.
+UPDATE core_person_link l SET kept_at = now()
+WHERE l.ended_at IS NULL AND NOT core_person_link_open(l.dependant_id, NULL, now());
+
 CREATE OR REPLACE FUNCTION core_person_link_guard_check() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
   IF NOT EXISTS (SELECT 1 FROM core_person_link l JOIN core_person d ON d.id = l.dependant_id

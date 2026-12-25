@@ -85,6 +85,12 @@ const WHY = {
    * a yes or no and never the order.
    */
   owing: "on hold: whether a Person the host was given owes money past its date",
+  /**
+   * Parents and children (ADRs 2230 to 2234): the names, date of birth and address of a child a
+   * parent added or a live link covers, read after the operation checked that link (or staff's
+   * permission), and the host's own birthday jobs. A parent is never shown a match.
+   */
+  family: "parents and children: a Person reached through a checked family link or a host job",
   /** Scheduled and background work for the whole org, with no caller (ADR 0244: org-wide). */
   org: "org-wide: a job or check with no caller",
   /** A staff write reading what it is about to change: uniqueness, snapshots, merge, import, erase. */
@@ -478,6 +484,11 @@ const REMAINING: Record<string, [reads: number, why: Why]> = {
   // live Person, and the staff report's names (subscriptions:manage); the customer's own offers
   // read only rows of their own account and Person.
   "subscriptions/offers.ts": [3, WHY.write],
+  "family/requests.ts": [5, WHY.family],
+  "family/signing.ts": [2, WHY.family],
+  "family/too-old.ts": [1, WHY.family],
+  "family/turning.ts": [3, WHY.family],
+  "operations/family.ts": [2, WHY.family],
   "person-stops/computed.ts": [1, WHY.owing],
   "sync/ingest.ts": [8, WHY.org],
 };

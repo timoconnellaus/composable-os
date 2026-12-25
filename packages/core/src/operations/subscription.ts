@@ -269,8 +269,9 @@ export const subscriptionStart = defineOperation({
       .max(64)
       .optional()
       .describe(
-        "Staff only: the Person who holds what it gives (a child whose parent pays), when not " +
-          "the payer. The payer, named by email, is billed; the trial and access are the holder's.",
+        "The Person who holds what it gives, when not the payer: a child whose parent pays. A " +
+          "signed-in customer names a child linked to them; staff anyone. The payer is billed; " +
+          "the trial and access are the holder's.",
       ),
     agreements: guestAcceptancesSchema.optional(),
     anyway: anywaySchema.optional(),
@@ -309,8 +310,8 @@ export const subscriptionStart = defineOperation({
   // Per signed-in account (ADR 0940): each opens the payment provider's page. A guest names
   // nothing yet: counted per address at the flood level.
   publicLimit: { tier: "write", perCaller: {}, group: "subscription.start" },
-  // Naming another holder is staff's until the family link (ADR 0487, amended).
-  staffInput: ["holderPersonId", "anyway"],
+  // A holder is a parent's to name too, for a child linked to them (ADR 2231).
+  staffInput: ["anyway"],
   hostInternal: true,
   mcp: { expose: false },
   // What a visitor typed, drew and answered never reaches the audit log.

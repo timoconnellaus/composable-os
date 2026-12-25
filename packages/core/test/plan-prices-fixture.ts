@@ -20,7 +20,11 @@ const PAY_DAY = {
 const PAY_NAMES = { day: "payDay", weekday: "payWeekday", date: "payDate", first: "payFirst" };
 
 /** `prices: false`: the plan as it was before, with one price of its own a month. */
-export function planPricesFixture(id: string, { prices = true } = {}): ExtensionManifest {
+export function planPricesFixture(
+  id: string,
+  /** `point`: where the business asks for its documents when a plan is started. */
+  { prices = true, point }: { prices?: boolean; point?: string } = {},
+): ExtensionManifest {
   return manifest(id, {
     ...(prices ? { settings: PAY_DAY } : {}),
     objects: {
@@ -35,8 +39,16 @@ export function planPricesFixture(id: string, { prices = true } = {}): Extension
           status: select("Status", ["draft", "on_sale", "retired"]),
           ...ageFields(),
           ...(prices ? PAY_DAY : {}),
+          ...(prices
+            ? {
+                tooOld: select("When someone is too old for it", ["move", "end", "ask"]),
+                tooOldPlan: { type: "relation" as const, label: "Move to", to: `${id}.plan` },
+                tooOldPrice: { type: "relation" as const, label: "At", to: `${id}.price` },
+              }
+            : {}),
         },
         ages: AGES,
+        ...(point ? { agreements: { point, label: "Starting a plan" } } : {}),
         public: { read: ["title", "uses"], when: { field: "status", in: ["on_sale"] } },
         sellable: {
           price: "price",
@@ -58,6 +70,7 @@ export function planPricesFixture(id: string, { prices = true } = {}): Extension
                     saleWindow: { from: "saleFrom", until: "saleTo" },
                   },
                   payDay: { settings: PAY_NAMES, plan: PAY_NAMES },
+                  tooOld: { what: "tooOld", plan: "tooOldPlan", price: "tooOldPrice" },
                 }
               : {}),
             pause: {},
@@ -147,7 +160,12 @@ export function planPricesFixture(id: string, { prices = true } = {}): Extension
             { from: [...RUNNING], to: "ended", by: ["host" as const], final: true },
           ],
         },
-        customer: { field: "person", read: ["title", "uses", "status"], write: [] },
+        customer: {
+          field: "person",
+          read: ["title", "uses", "status"],
+          write: [],
+          guardians: {},
+        },
       },
     },
   });

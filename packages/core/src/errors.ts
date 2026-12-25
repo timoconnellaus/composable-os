@@ -1384,6 +1384,15 @@ const REFUSALS: Refusal[] = [
     rules: ["core_person_link_not_live"],
     refuse: () => new OperationError("not_found", "Not found", { object: "person" }),
   },
+  // Two signatures for one child at once, or a link replaced as it was used (migration 2430).
+  {
+    rules: ["core_guardian_signing_not_open"],
+    unique: ["core_guardian_signing"],
+    refuse: () =>
+      new ConflictError("Someone else signed or sent a link at the same moment. Look again.", {
+        rule: "signing_moved",
+      }),
+  },
   // A link whose other way round is live (migration 0650): never a two-way link.
   {
     rules: ["core_person_link_reverse"],

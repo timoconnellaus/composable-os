@@ -49,6 +49,7 @@ import {
   type StartRunInput,
   sendAgreementAskMail,
   sendAgreementCopies,
+  sendFamilyMail,
   sendPersonStopMail,
   sendReadyTexts,
   sendScheduledTexts,
@@ -587,6 +588,7 @@ export async function minuteTick(env: Env, at: Date) {
       agreementCopies: null,
       agreementAsks: null,
       personStopMail: null,
+      familyMail: null,
       quotes: null,
       customerSignup: null,
       deferredRuns: null,
@@ -722,6 +724,13 @@ export async function minuteTick(env: Env, at: Date) {
       { waiting: hostMail?.holds },
     ),
   );
+  // Emails to families (stage 163): a parent's link to sign, a birthday too old for a plan, 18.
+  const familyMail = await minuteStep("family emails", () =>
+    sendFamilyMail(
+      { db: env.DB.query, integrations: integrationRuntime(env), clock: () => at },
+      { waiting: hostMail?.family },
+    ),
+  );
   // Quotes (stage 35 step 6, ADR 0736): sent quotes past their valid-until expire. A quiet minute
   // is one indexed read.
   const quotes = await minuteStep("quotes", () =>
@@ -799,6 +808,7 @@ export async function minuteTick(env: Env, at: Date) {
     agreementCopies,
     agreementAsks,
     personStopMail,
+    familyMail,
     quotes,
     customerSignup,
 

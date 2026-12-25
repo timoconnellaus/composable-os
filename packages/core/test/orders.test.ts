@@ -122,7 +122,8 @@ describe("prices are the host's (criterion 3)", () => {
     // `agreements` is a visitor's acceptances (stage 44 step 3), `delivery` the option chosen
     // and its address (stage 37 step 3), `code` a promo code the buyer typed (stage 34 step 4,
     // ADR 0693: a word; the host reads what it takes off),
-    // `anyway` a member of staff letting someone past an age (stage 144): no amount anywhere in any.
+    // `anyway` a member of staff letting someone past an age (stage 144), `forPersonId` the child
+    // it is for (stage 163): no amount anywhere in any.
     expect((schema.properties.code as { type?: string }).type).toBe("string");
     expect(Object.keys(schema.properties).sort()).toEqual([
       "agreements",
@@ -130,6 +131,7 @@ describe("prices are the host's (criterion 3)", () => {
       "code",
       "delivery",
       "email",
+      "forPersonId",
       "lines",
       "pay",
     ]);

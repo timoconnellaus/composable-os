@@ -60,6 +60,7 @@ import { exportOperations } from "./export.ts";
 import { extensionOperations } from "./extension.ts";
 import { extensionAuthoringOperations } from "./extension-authoring.ts";
 import { extensionUiOperations } from "./extension-ui.ts";
+import { familyOperations } from "./family.ts";
 import { fieldOptionsOperations } from "./field-options.ts";
 import { fileOperations } from "./file.ts";
 import { financeOperations } from "./finance.ts";
@@ -264,6 +265,7 @@ export const coreOperations = [
   ...mePortalOperations,
   ...agesOperations,
   ...personLinkOperations,
+  ...familyOperations,
   ...personHoldOperations,
   ...noteOperations,
   ...partyOperations,

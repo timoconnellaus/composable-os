@@ -5,9 +5,13 @@
 // Linking reads people only through the existing same-email rule (`checkPerson`, ADR 0247), and
 // creates a Person only through `person.create`, so uniqueness, search, assignment and audit hold
 // as for any Person.
+
 import { type CoreDatabase, type CrmDb, type CustomerLinkState, flag } from "@composable-os/db";
 import { type Compilable, type Kysely, type RawBuilder, sql } from "kysely";
 import { z } from "zod";
+import { ageOn } from "../ages/dates.ts";
+import { loadAgeSettings } from "../ages/settings.ts";
+import { birthDatesOf, businessDayAt } from "../ages/store.ts";
 import { checkPerson } from "../duplicates/check.ts";
 import { ConfigError, ConflictError, NotFoundError, ValidationError } from "../errors.ts";
 import { newId } from "../ids.ts";
@@ -187,6 +191,7 @@ export async function customerCodeReason(
   if (await isErased(db, address)) return null;
   const account = await loadCustomerByEmail(db, address);
   if (account) return account.status === "active" ? "account" : null;
+  if (await tooYoungToSignIn(db, address, now)) return null;
   const signup = await loadCustomerSignup(db);
   if (signup === "open") return "open";
   const invite = await db
@@ -204,6 +209,24 @@ export async function customerCodeReason(
     if (found.state === "on_sale") return "subscription";
   }
   return null;
+}
+
+/**
+ * Whether `address` is that of a child under the age the business gives a sign-in of their own from
+ * (stage 163, ADR 2230; Settings, Ages and families). A parent acts for them until then. Only with a
+ * date of birth held, and never for an account that is there already.
+ */
+async function tooYoungToSignIn(
+  db: Kysely<CoreDatabase>,
+  address: string,
+  now: string,
+): Promise<boolean> {
+  const people = await sameEmailPeople(db, address);
+  if (!people.length) return false;
+  const { signInFrom } = await loadAgeSettings(db);
+  const today = await businessDayAt(db, now);
+  const dates = await birthDatesOf(db, people);
+  return [...dates.values()].some((held) => ageOn(held.birthDate, today) < signInFrom);
 }
 
 /**
