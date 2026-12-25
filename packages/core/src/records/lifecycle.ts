@@ -10,6 +10,7 @@ import type { ObjectDefinition } from "../fields/types.ts";
 import type { HandlerContext } from "../operation.ts";
 import { watchLow } from "../stock/low.ts";
 import { assertStockMovesKept, stockMovesOnMove } from "../stock/moves.ts";
+import { assertLimits } from "./limits.ts";
 import { type StageCache, stagesLifecycle } from "./stages.ts";
 import { statesLifecycle } from "./states.ts";
 import {
@@ -172,6 +173,14 @@ export async function applyTransition(
       options.by,
       options.imported === true,
     );
+    // How much one Person may hold (ADR 2131): a customer's own write, never staff's or the host's.
+    if (options.by === "customer") {
+      await assertLimits(ctx, object, id, before, {
+        ...(before ?? {}),
+        ...written,
+        ...outcome.values,
+      });
+    }
     // A capacity claimant's states hold and give back its place (ADR 0501), in this batch.
     // Its waitlist (ADR 0520): a promotion's hold given back before its place is claimed; a
     // join checked, a place given back handed on to whoever waits, after.

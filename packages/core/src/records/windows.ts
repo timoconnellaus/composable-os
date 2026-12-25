@@ -9,9 +9,11 @@
 // one of its relations points to (`class.startsAt`), less whole local days in a zone (the same
 // time of day, across a clock change) and then minutes. Each part may be a number or a number
 // field, so the pack decides where the numbers come from (a class type's override over the
-// organisation's default, copied by the host onto the class).
+// organisation's default, copied by the host onto the class). What the Person holds may give a
+// number of its own (stage 153, ADR 2130): a plan that books 14 days ahead where others book 7.
 import { type CoreDatabase, jsonColumn } from "@composable-os/db";
 import { type Kysely, sql } from "kysely";
+import { type HeldCache, heldCache, heldTerms } from "../allowance/held.ts";
 import { registryFieldName } from "../extensions/naming.ts";
 import { getObject } from "../fields/index.ts";
 import type {
@@ -33,6 +35,27 @@ export interface PathReader {
   read(path: string): Promise<unknown>;
   /** The declaring extension's setting: its stored value, else its declared default. */
   setting(name: string): Promise<unknown>;
+  /**
+   * What the record's Person holds that covers it says for a window's number (ADR 2130): one entry
+   * for each holder, null where it says nothing; empty when they hold nothing that covers it.
+   */
+  held(term: string): Promise<(number | null)[]>;
+}
+
+/**
+ * What readers of one call share, so that judging a page of records reads each class type, plan
+ * and setting once.
+ */
+export interface ReadCache {
+  /** Records read through a relation, by object and id. */
+  readonly records: Map<string, Promise<Record<string, unknown> | null>>;
+  /** Each extension's settings. */
+  readonly settings: Map<string, Promise<Record<string, unknown>>>;
+  readonly held: HeldCache;
+}
+
+export function readCache(): ReadCache {
+  return { records: new Map(), settings: new Map(), held: heldCache() };
 }
 
 /**
@@ -44,9 +67,10 @@ export function pathReader(
   ctx: Reader,
   object: ObjectDefinition,
   after: Record<string, unknown>,
+  cache: ReadCache = readCache(),
 ): PathReader {
   const ext = object.extension;
-  const records = new Map<string, Promise<Record<string, unknown> | null>>();
+  const { records } = cache;
   const load = (target: ObjectDefinition, id: string) => {
     const key = `${target.name}:${id}`;
     const cached = records.get(key);
@@ -74,9 +98,10 @@ export function pathReader(
   /** A field's registry name on `on`: this extension's own name there. */
   const nameOn = (on: ObjectDefinition, local: string) =>
     ext ? registryFieldName(ext, on.name, local) : local;
-  let settings: Promise<Record<string, unknown>> | undefined;
   const loadSettings = () => {
-    settings ??= ext ? extensionSettingValues(ctx.db, ext) : Promise.resolve({});
+    if (!ext) return Promise.resolve<Record<string, unknown>>({});
+    const settings = cache.settings.get(ext) ?? extensionSettingValues(ctx.db, ext);
+    cache.settings.set(ext, settings);
     return settings;
   };
   return {
@@ -101,6 +126,9 @@ export function pathReader(
     },
     async setting(name) {
       return (await loadSettings())[name] ?? null;
+    },
+    held(term) {
+      return heldTerms(ctx, object, after, term, cache.held);
     },
   };
 }
@@ -153,27 +181,34 @@ export async function boundMoment(
   ctx: Pick<HandlerContext, "db">,
   reader: PathReader,
   bound: WindowBoundDefinition,
+  end: "from" | "until" = "until",
 ): Promise<number | null> {
   const b = typeof bound === "string" ? { at: bound } : bound;
   const at = await reader.read(b.at);
   const instant = typeof at === "string" ? Date.parse(at) : Number.NaN;
   if (Number.isNaN(instant)) return null;
-  const moment = await boundFrom(ctx, reader, b);
+  const moment = await boundFrom(ctx, reader, b, end);
   return moment ? moment(instant) : null;
 }
 
 /**
  * A bound's days, minutes and zone, read once: the moment it gives for a record whose `at` is
  * `instant` (ms), or null when one of the values it is worked out from is empty. Free times judge
- * every start time against one window with it, reading nothing per time (ADR 0763).
+ * every start time against one window with it, reading nothing per time (ADR 0763). `end` is which
+ * end of a window it is, for the longer of two numbers (ADR 2130).
  */
 export async function boundFrom(
   ctx: Pick<HandlerContext, "db">,
   reader: PathReader,
   bound: WindowBoundDefinition,
+  end: "from" | "until" = "until",
 ): Promise<((instant: number) => number) | null> {
   const b = typeof bound === "string" ? { at: bound } : bound;
-  const part = async (value: WindowNumberDefinition | undefined): Promise<number | null> => {
+  /** `longest` picks the number that gives the longer window, of two (ADR 2130). */
+  const part = async (
+    value: WindowNumberDefinition | undefined,
+    longest: (a: number, b: number) => number,
+  ): Promise<number | null> => {
     if (value === undefined) return 0;
     if (typeof value === "number") return value;
     if (typeof value === "string") return asNumber(await reader.read(value));
@@ -181,14 +216,36 @@ export async function boundFrom(
     const raw = value.field === undefined ? null : await reader.read(value.field);
     if (raw === UNREADABLE) return null;
     const own = asNumber(raw);
-    if (own !== null || value.setting === undefined) return own;
-    return asNumber(await reader.setting(value.setting));
+    const usual = async () =>
+      value.setting === undefined ? null : asNumber(await reader.setting(value.setting));
+    if (value.held === undefined) return own ?? (await usual());
+    const held = await reader.held(value.held);
+    if (!held.length) {
+      const unheld =
+        own === null && value.unheld !== undefined
+          ? asNumber(await reader.setting(value.unheld))
+          : null;
+      return own ?? unheld ?? (await usual());
+    }
+    const numbers = own === null ? [] : [own];
+    for (const n of held) {
+      const theirs = n ?? own ?? (await usual());
+      if (theirs === null) return null;
+      numbers.push(theirs);
+    }
+    return numbers.reduce((a, b) => longest(a, b));
   };
-  const days = await part(b.daysBefore);
-  const minutes = await part(b.minutesBefore);
+  // The end a window opens at is longer the further back it is; the end it closes at, the nearer.
+  const days = await part(b.daysBefore, end === "from" ? Math.max : Math.min);
+  const minutes = await part(b.minutesBefore, end === "from" ? Math.max : Math.min);
   if (days === null || minutes === null) return null;
-  const less = Math.round(minutes * 60_000);
-  if (days === 0) return (instant) => instant - less;
+  const minuteOfDay = b.atMinute === undefined ? null : await dayTime(reader, b.atMinute);
+  if (minuteOfDay === UNREADABLE) return null;
+  const whole = Math.trunc(days);
+  // Half a day is twelve hours: with a clock time of its own, only the whole days count.
+  const partOfDay = minuteOfDay === null ? (days - whole) * 1440 : 0;
+  const less = Math.round((minutes + partOfDay) * 60_000);
+  if (whole === 0 && minuteOfDay === null) return (instant) => instant - less;
   const zoneValue = b.zone ? await reader.read(b.zone) : null;
   // An empty zone is the organisation's (ADR 0507); an unreadable one is not known.
   if (zoneValue === UNREADABLE) return null;
@@ -196,7 +253,37 @@ export async function boundFrom(
     typeof zoneValue === "string" && zoneValue
       ? zoneValue
       : (await loadGeneralSettings(ctx.db)).timezone;
-  return (instant) => localDaysBefore(instant, Math.trunc(days), zone) - less;
+  return (instant) => {
+    const at = localDaysBefore(instant, whole, zone, minuteOfDay);
+    // On the day itself at a time that is after it: the day before, or it would never open.
+    if (minuteOfDay !== null && whole >= 0 && at >= instant) {
+      return localDaysBefore(instant, whole + 1, zone, minuteOfDay) - less;
+    }
+    return at - less;
+  };
+}
+
+/** A bound's own time of day, in minutes from midnight; null when it has none (the same time). */
+async function dayTime(
+  reader: PathReader,
+  value: WindowNumberDefinition,
+): Promise<number | null | typeof UNREADABLE> {
+  const raw =
+    typeof value === "number"
+      ? value
+      : typeof value === "string"
+        ? await reader.read(value)
+        : value.field === undefined
+          ? null
+          : await reader.read(value.field);
+  if (raw === UNREADABLE) return UNREADABLE;
+  const own = asNumber(raw);
+  const minute =
+    own ??
+    (typeof value === "object" && value.setting !== undefined
+      ? asNumber(await reader.setting(value.setting))
+      : null);
+  return minute === null ? null : Math.min(Math.max(Math.trunc(minute), 0), 1439);
 }
 
 /**
@@ -212,17 +299,18 @@ export async function windowJudge(
   startsField: string,
 ): Promise<(startsMs: number) => boolean> {
   const now = Date.parse(ctx.now);
-  const side = async (bound: WindowBoundDefinition | undefined) => {
+  const side = async (end: "from" | "until") => {
+    const bound = window[end];
     if (bound === undefined) return undefined;
     const b = typeof bound === "string" ? { at: bound } : bound;
     if (b.at !== startsField) {
-      const fixed = await boundMoment(ctx, reader, b);
+      const fixed = await boundMoment(ctx, reader, b, end);
       return fixed === null ? null : () => fixed;
     }
-    return boundFrom(ctx, reader, b);
+    return boundFrom(ctx, reader, b, end);
   };
-  const from = await side(window.from);
-  const until = await side(window.until);
+  const from = await side("from");
+  const until = await side("until");
   if (from === null || until === null) return () => false;
   return (startsMs) =>
     (from === undefined || now >= from(startsMs)) && (until === undefined || now < until(startsMs));
@@ -248,9 +336,10 @@ export async function windowRefusal(
 ): Promise<WindowRefusal | null> {
   if (!window) return null;
   const now = Date.parse(ctx.now);
-  const from = window.from === undefined ? undefined : await boundMoment(ctx, reader, window.from);
+  const from =
+    window.from === undefined ? undefined : await boundMoment(ctx, reader, window.from, "from");
   const until =
-    window.until === undefined ? undefined : await boundMoment(ctx, reader, window.until);
+    window.until === undefined ? undefined : await boundMoment(ctx, reader, window.until, "until");
   if (from === null || until === null) {
     return {
       rule: "window_unknown",

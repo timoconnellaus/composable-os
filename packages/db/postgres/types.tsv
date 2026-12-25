@@ -3216,3 +3216,8 @@ core_record_link	token_hash	-	text	judgment	migration 1970 (ADR 1640): no SQLite
 core_record_link	created_at	-	timestamptz	judgment	migration 1970 (ADR 1640): no SQLite column
 core_record_link	created_by	-	text	judgment	migration 1970 (ADR 1640): no SQLite column
 core_record_link	revoked_at	-	timestamptz	judgment	migration 1970 (ADR 1640): no SQLite column
+core_limit_guard	object_type	-	text	judgment	migration 2330 (ADR 2131): no SQLite column
+core_limit_guard	record_id	-	text	judgment	migration 2330 (ADR 2131): no SQLite column
+core_limit_guard	rule	-	text	judgment	migration 2330 (ADR 2131): no SQLite column
+core_limit_guard	most	-	bigint	judgment	migration 2330 (ADR 2131): no SQLite column
+core_limit_guard	others	-	bigint	judgment	migration 2330 (ADR 2131): no SQLite column

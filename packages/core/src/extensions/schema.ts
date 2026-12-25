@@ -23,6 +23,7 @@ import {
   type IntakeManifest,
   isDocumentType,
   isRestrictedField,
+  type LimitsManifest,
   type LocatedManifest,
   type OccupiesManifest,
   type QuotedManifest,
@@ -123,6 +124,7 @@ export interface ObjectDefinitionJson {
   signals?: ObjectSignal[];
   claims?: ClaimsManifest;
   unique?: UniqueManifest;
+  limits?: LimitsManifest;
   recurring?: RecurringScheduleManifest;
   /** A shift (stage 45, ADR 0621), as declared. */
   staffed?: StaffedManifest;
@@ -972,6 +974,7 @@ function allowanceDefinition(object: ObjectState): ObjectDefinition["allowance"]
       live: h.live ? [...h.live] : null,
       ...(h.zone ? { zone: h.zone } : {}),
       emptyIsUnlimited: h.emptyIsUnlimited === true,
+      ...(h.windows ? { windows: { ...h.windows } } : {}),
     };
   }
   const sp = declared.spends;
@@ -1714,6 +1717,7 @@ export function buildRegistry(state: SchemaState): Map<string, ObjectDefinition>
       ...(object.definition.signals?.length ? { signals: object.definition.signals } : {}),
       ...claimsDefinition(object, own),
       ...(object.definition.unique?.length ? { unique: object.definition.unique } : {}),
+      ...(object.definition.limits ? { limits: object.definition.limits } : {}),
       ...recurringDefinition(object),
       ...staffedDefinition(object, own),
       ...workedOnDefinition(object, own),

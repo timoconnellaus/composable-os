@@ -16,6 +16,7 @@ import type { DocumentRuleSpec } from "./document-rules.ts";
 import type { FieldTypeName } from "./field-types.ts";
 import type { IntakeSpec } from "./intake.ts";
 import type { JourneySignalSpec } from "./journey-signals.ts";
+import type { LimitsSpec } from "./limits.ts";
 import type { AgreeSpec, LocatedSpec } from "./located.ts";
 import type { FieldFormat } from "./manifest.ts";
 import type { MeasureSpec } from "./measures.ts";
@@ -434,6 +435,11 @@ export interface ObjectSpec {
    * per Person per class. Refused by the database for every actor.
    */
   unique?: readonly UniqueSpec[];
+  /**
+   * Limits on how many of these one Person holds at once, in a day, at the same time and in a row
+   * (see LimitsSpec, ADR 2131). Bind customers, in the database; staff and the host are not bound.
+   */
+  limits?: LimitsSpec;
   /**
    * A weekly schedule that generates dated records of another object (see RecurringScheduleSpec,
    * ADR 0500): a timetable's series and its classes.
