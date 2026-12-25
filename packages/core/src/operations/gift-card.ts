@@ -13,6 +13,8 @@ import {
 } from "../orders/settings.ts";
 import { placedAs } from "../principals.ts";
 import { jsonList } from "../records/common.ts";
+import { loadGeneralSettings } from "../settings.ts";
+import { lastDayOf } from "../stored-value/expiry.ts";
 import {
   addCardToCredit,
   buyGiftCard,
@@ -226,7 +228,7 @@ const listed = z.object({
   sentAt: z.string().nullable(),
   state: z.enum(["unpaid", "live", "void"]),
   mail: z.enum(["none", "queued", "sending", "sent", "waiting", "failed", "cancelled"]),
-  expiresAt: z.string().nullable(),
+  useBy: z.string().nullable().describe("The last day it can be used (YYYY-MM-DD)"),
   createdAt: z.string(),
 });
 
@@ -269,6 +271,11 @@ export const giftCardList = defineOperation({
           .execute()
       : [];
     const ends = new Map(lots.map((l) => [l.stored_value_id, l.expires_at]));
+    const { timezone } = await loadGeneralSettings(ctx.db);
+    const useByOf = (id: string) => {
+      const end = ends.get(id);
+      return end ? lastDayOf(end, timezone) : null;
+    };
     return {
       items: page.map((r) => ({
         id: r.id,
@@ -283,7 +290,7 @@ export const giftCardList = defineOperation({
         sentAt: r.sent_at,
         state: r.state,
         mail: r.mail,
-        expiresAt: ends.get(r.id) ?? null,
+        useBy: useByOf(r.id),
         createdAt: r.created_at,
       })),
       nextCursor: rows.length > input.limit ? (page.at(-1)?.id ?? null) : null,

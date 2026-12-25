@@ -180,7 +180,9 @@ async function subscription(payer: Buyer, state: string): Promise<string> {
   return id;
 }
 
-const BASE = BASE_PORTAL_SECTIONS.filter((s) => s.key !== "payment").map((s) => s.key);
+const BASE = BASE_PORTAL_SECTIONS.filter((s) => s.key !== "payment" && s.key !== "credit").map(
+  (s) => s.key,
+);
 
 beforeAll(async () => {
   admin = await createUser("admin");

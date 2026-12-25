@@ -371,6 +371,12 @@
     "height": 844,
     "fingerprint": "c499765130ac672d"
   },
+  "native-account-credit": {
+    "skin": "native",
+    "width": 390,
+    "height": 844,
+    "fingerprint": "966b5e9379a33a97"
+  },
   "native-account-delete": {
     "skin": "native",
     "width": 390,
@@ -1295,6 +1301,12 @@
     "height": 1050,
     "fingerprint": "526c73cc0ca81096"
   },
+  "web-account-credit": {
+    "skin": "web",
+    "width": 720,
+    "height": 642,
+    "fingerprint": "4b7906d97d38d6d9"
+  },
   "web-account-delete": {
     "skin": "web",
     "width": 720,
@@ -1361,6 +1373,12 @@
     "height": 688,
     "fingerprint": "1673fd1f7586bf21"
   },
+  "web-gift-card": {
+    "skin": "web",
+    "width": 640,
+    "height": 514,
+    "fingerprint": "2ae78a4ce121cfb9"
+  },
   "web-my-agreements": {
     "skin": "web",
     "width": 720,
@@ -1372,6 +1390,12 @@
     "width": 640,
     "height": 780,
     "fingerprint": "fc76f32527ed68de"
+  },
+  "web-pay": {
+    "skin": "web",
+    "width": 560,
+    "height": 349,
+    "fingerprint": "b3d37eba550f6fb4"
   },
   "web-sign-in": {
     "skin": "web",

@@ -5,14 +5,12 @@
 import type { CoreDatabase } from "@composable-os/db";
 import type { Kysely } from "kysely";
 import { z } from "zod";
-import { ConflictError, NotFoundError, OperationError, ValidationError } from "../errors.ts";
+import { ConflictError, OperationError, ValidationError } from "../errors.ts";
 import { defineOperation, type HandlerContext } from "../operation.ts";
 import { formatMoney } from "../orders/orders.ts";
 import {
   CREDIT_LIMIT_DAYS,
   loadCreditLimit,
-  loadGiftCardAmounts,
-  loadMinCharge,
   loadOrderCurrency,
   noOrderCurrency,
 } from "../orders/settings.ts";
@@ -29,8 +27,9 @@ import {
   take,
   writeEntry,
 } from "../stored-value/ledger.ts";
+import { giftCardsInUse } from "../stored-value/gift-cards.ts";
 import { sweepCredit } from "../stored-value/mail.ts";
-import { creditRowsOf, creditTowards } from "../stored-value/pay.ts";
+import { creditRowsOf } from "../stored-value/pay.ts";
 import { addLocalDays, localDateStart, localDay, parseLocalDate } from "../time/local.ts";
 import { familyOf } from "../visibility/guardians.ts";
 
@@ -44,16 +43,16 @@ const line = z.object({
   at: z.string(),
   amount: z.number().describe("Minor units: positive in, negative out"),
   words: z.string().describe("What happened, in plain words"),
-  expiresAt: z.string().nullable().describe("When an amount put in runs out"),
+  useBy: z.string().nullable().describe("The last day an amount put in can be used (YYYY-MM-DD)"),
 });
 
 const state = z.object({
   balance: z.number().describe("What there is to spend, in minor units"),
   held: z.number().describe("Kept for an order that is not paid yet, in minor units"),
   nextExpiry: z
-    .object({ amount: z.number(), at: z.string() })
+    .object({ amount: z.number(), useBy: z.string() })
     .nullable()
-    .describe("The next amount to run out, and when"),
+    .describe("The next amount to run out, and the last day it can be used (YYYY-MM-DD)"),
 });
 
 async function currencyOf(db: Kysely<CoreDatabase>): Promise<string> {
@@ -269,14 +268,7 @@ const mineSchema = z.object({
       history: z.array(line).describe("Newest first"),
     }),
   ),
-  checkout: z
-    .object({
-      credit: z.number().describe("What credit would pay of it"),
-      toPay: z.number().describe("What is left for the card"),
-    })
-    .nullable()
-    .describe("Only when `total` was passed"),
-  giftCards: z.boolean().describe("Whether gift cards are sold here"),
+  giftCards: z.boolean().describe("Whether there are gift cards whose code could be added"),
 });
 
 export const creditMine = defineOperation({
@@ -284,33 +276,21 @@ export const creditMine = defineOperation({
   description:
     "Your own credit with the business, as a signed-in customer, and that of each child you act " +
     "for: what there is to spend, what is kept for an order not paid yet, the next amount to run " +
-    "out, and what went in and out in plain words. Pass `total` to learn what credit would pay of " +
-    "it at a checkout and what is left for the card, with `forPersonId` when it is for a child " +
-    "(their credit is used first). Never anyone else's. Read-only.",
-  input: z.object({
-    total: minor.optional().describe("What something costs, in minor units"),
-    forPersonId: z.string().min(1).max(64).optional().describe("The child it is for"),
-  }),
+    "out, and what went in and out in plain words. What it would pay of an order is order.toPay. " +
+    "Never anyone else's. Read-only.",
+  input: z.object({}),
   output: mineSchema,
   permission: "records:read",
   risk: "read",
   audiences: ["customer"],
   hostInternal: true,
   mcp: { expose: false },
-  async handler(input, ctx) {
+  async handler(_input, ctx) {
     const caller = ctx.principal;
     if (caller.kind !== "customer") throw new OperationError("internal", "Not a customer's call");
-    const giftCards = (await loadGiftCardAmounts(ctx.db)).length > 0;
     const currency = await loadOrderCurrency(ctx.db);
-    if (!currency) return { currency: null, people: [], checkout: null, giftCards: false };
+    if (!currency) return { currency: null, people: [], giftCards: false };
     const family = await familyOf({ db: ctx.db, principal: caller });
-    if (
-      input.forPersonId &&
-      input.forPersonId !== caller.personId &&
-      !family.dependants.some((d) => d.personId === input.forPersonId)
-    ) {
-      throw new NotFoundError("person", input.forPersonId);
-    }
     const people = [
       { personId: caller.personId, name: family.self?.name ?? "", self: true },
       ...family.dependants.map((d) => ({ ...d, self: false })),
@@ -318,17 +298,6 @@ export const creditMine = defineOperation({
     const states = await Promise.all(
       people.map((p) => creditState(ctx.db, p.personId, currency, ctx.now)),
     );
-    let checkout: { credit: number; toPay: number } | null = null;
-    if (input.total !== undefined) {
-      const of = (id: string | undefined) => states[people.findIndex((p) => p.personId === id)];
-      const have =
-        (of(caller.personId)?.balance ?? 0) +
-        (input.forPersonId && input.forPersonId !== caller.personId
-          ? (of(input.forPersonId)?.balance ?? 0)
-          : 0);
-      const credit = creditTowards(input.total, have, await loadMinCharge(ctx.db));
-      checkout = { credit, toPay: input.total - credit };
-    }
     return {
       currency,
       people: people.map((p, i) => {
@@ -345,12 +314,11 @@ export const creditMine = defineOperation({
             at: h.at,
             amount: h.amount,
             words: h.words,
-            expiresAt: h.expiresAt,
+            useBy: h.useBy,
           })),
         };
       }),
-      checkout,
-      giftCards,
+      giftCards: await giftCardsInUse(ctx.db),
     };
   },
 });

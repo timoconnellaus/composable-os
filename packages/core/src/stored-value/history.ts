@@ -4,6 +4,8 @@
 import type { CoreDatabase } from "@composable-os/db";
 import type { Kysely } from "kysely";
 import { jsonList } from "../records/common.ts";
+import { loadGeneralSettings } from "../settings.ts";
+import { lastDayOf } from "./expiry.ts";
 import { creditRowsOf } from "./pay.ts";
 
 type Db = Kysely<CoreDatabase>;
@@ -17,8 +19,8 @@ export interface CreditLine {
   /** Positive when it was put in, negative when it went out, in minor units. */
   amount: number;
   words: string;
-  /** When an amount put in runs out; null when it does not. */
-  expiresAt: string | null;
+  /** The last day an amount put in can be used (YYYY-MM-DD); null when it does not run out. */
+  useBy: string | null;
   orderId: string | null;
   /** Staff only: who did it, and why, as they wrote it. */
   byUser: string | null;
@@ -30,7 +32,7 @@ export interface CreditState {
   /** Kept for an order that is not paid yet. */
   held: number;
   /** The next amount to run out, and when. */
-  nextExpiry: { amount: number; at: string } | null;
+  nextExpiry: { amount: number; useBy: string } | null;
   history: CreditLine[];
 }
 
@@ -53,6 +55,7 @@ export async function creditState(
 ): Promise<CreditState> {
   const ids = await creditRowsOf(db, [personId], currency);
   if (!ids.length) return { balance: 0, held: 0, nextExpiry: null, history: [] };
+  const { timezone } = await loadGeneralSettings(db);
   const [lots, held, entries] = await Promise.all([
     db
       .selectFrom("core_stored_value_lot")
@@ -108,7 +111,7 @@ export async function creditState(
       at: e.created_at,
       amount: e.amount,
       words: wordsOf(e.kind, e.rule, whatOf(e.order_id)),
-      expiresAt: e.expires_at,
+      useBy: e.expires_at ? lastDayOf(e.expires_at, timezone) : null,
       orderId: e.order_id,
       byUser: e.by_user,
       why: e.why,
@@ -123,7 +126,7 @@ export async function creditState(
     held: 0 - Number(held?.sum ?? 0),
     nextExpiry: first
       ? {
-          at: first,
+          useBy: lastDayOf(first, timezone),
           amount: lots
             .filter((l) => l.expires_at === first)
             .reduce((sum, l) => sum + l.remaining, 0),

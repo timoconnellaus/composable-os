@@ -7,6 +7,7 @@ import {
 import { MyMembershipsScreen } from "../../../packs/memberships/blocks/memberships-native-mine/mine-screen.tsx";
 import { react } from "../src/fake.ts";
 import { accountHooks, agreementsHooks, membershipsClient, signIn } from "./data/account.ts";
+import { creditHooks } from "./data/credit.ts";
 
 const account = accountHooks("device");
 const agreements = agreementsHooks();
@@ -29,6 +30,7 @@ export default function Preview() {
     <AccountScreen
       account={account}
       agreements={agreements}
+      credit={creditHooks}
       sections={sections}
       websiteUrl="https://www.example.com/account"
       signIn={signIn}

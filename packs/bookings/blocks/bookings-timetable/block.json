@@ -11,7 +11,10 @@
     "x.bookings.buy",
     "order.checkout",
     "me.agreements.due",
-    "me.agreements.accept"
+    "me.agreements.accept",
+    "order.toPay",
+    "order.applyGiftCard",
+    "order.removeGiftCard"
   ],
   "files": [
     "timetable.tsx",
@@ -29,7 +32,8 @@
     "ui-at-width",
     "ui-dialog",
     "ui-page-layout",
-    "ui-queue"
+    "ui-queue",
+    "web-pay"
   ],
   "packages": {
     "@composable-os/client": "*",

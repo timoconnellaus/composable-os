@@ -93,12 +93,12 @@ export type Operations = {
     output: { items: ({ object: string; id: string; slug: string; title: (string) | (null); titleHighlight: { text: string; match: boolean }[]; version: number; section: { field: string; anchor: (string) | (null); heading: string; headingHighlight: { text: string; match: boolean }[] }; snippet: ({ text: string; match: boolean }[]) | (null) })[]; nextCursor: (string) | (null) };
   };
   /**
-   * Your own credit with the business, as a signed-in customer, and that of each child you act for: what there is to spend, what is kept for an order not paid yet, the next amount to run out, and what went in and out in plain words. Pass `total` to learn what credit would pay of it at a checkout and what is left for the card, with `forPersonId` when it is for a child (their credit is used first). Never anyone else's. Read-only.
+   * Your own credit with the business, as a signed-in customer, and that of each child you act for: what there is to spend, what is kept for an order not paid yet, the next amount to run out, and what went in and out in plain words. What it would pay of an order is order.toPay. Never anyone else's. Read-only.
    */
   "credit.mine": {
     kind: "query";
-    input: { total?: number; forPersonId?: string };
-    output: { currency: (string) | (null); people: ({ balance: number; held: number; nextExpiry: ({ amount: number; at: string }) | (null); personId: string; name: string; self: boolean; history: ({ id: string; at: string; amount: number; words: string; expiresAt: (string) | (null) })[] })[]; checkout: ({ credit: number; toPay: number }) | (null); giftCards: boolean };
+    input: Record<string, unknown>;
+    output: { currency: (string) | (null); people: ({ balance: number; held: number; nextExpiry: ({ amount: number; at: string }) | (null); personId: string; name: string; self: boolean; history: ({ id: string; at: string; amount: number; words: string; expiresAt: (string) | (null) })[] })[]; giftCards: boolean };
   };
   /**
    * Check a promo code against a basket before an order is started: whether it applies to these lines for this caller, and what it would take off each. Nothing is held: the code's uses are kept only once an order is started (order.start, order.applyCode). A code that does not apply gets one answer, whatever the reason (unknown, ended, used up, not for this buyer, not for these items): valid false and the same message. `better` says that a price applying by itself (a membership's) takes more off, so the code would not be the order's deal. A guest is nobody proved: a code for membership holders, new customers or one per person is not valid for them. Amounts are in the currency's minor unit. Read-only.
@@ -290,7 +290,7 @@ export type Operations = {
   "me.deleteAccount": {
     kind: "mutation";
     input: { confirm?: boolean; expect?: string };
-    output: ({ subscriptions: ({ id: string; title: string; amount: number; currency: string; interval: string; endsAt: (string) | (null); ending: ("period_end") | ("already") | ("cooling_off") })[]; orders: { id: string; total: number; currency: string; createdAt: string; lines: string[] }[]; leftForStaff: { records: { object: string; label: string; count: number }[]; partPaidOrders: number; moreUnpaidOrders: number; invoicesOwed: number; subscriptions: ({ id: string; title: string; state: string; why: ("end_date_later") | ("state") | ("more") })[]; dependantsWithoutGuardian: number }; eraseDueAt: string; expect: string; deleted: false }) | ({ deleted: true; disabled: true; sessionsEnded: number; subscriptionsEnding: number; ordersCancelled: number; eraseRequest: { requestedAt: string; dueAt: string } });
+    output: ({ subscriptions: ({ id: string; title: string; amount: number; currency: string; interval: string; endsAt: (string) | (null); ending: ("period_end") | ("already") | ("cooling_off") })[]; orders: { id: string; total: number; currency: string; createdAt: string; lines: string[] }[]; leftForStaff: { records: { object: string; label: string; count: number }[]; partPaidOrders: number; moreUnpaidOrders: number; invoicesOwed: number; subscriptions: ({ id: string; title: string; state: string; why: ("end_date_later") | ("state") | ("more") })[]; dependantsWithoutGuardian: number }; credit: ({ amount: number; currency: string }) | (null); eraseDueAt: string; expect: string; deleted: false }) | ({ deleted: true; disabled: true; sessionsEnded: number; subscriptionsEnding: number; ordersCancelled: number; eraseRequest: { requestedAt: string; dueAt: string } });
   };
   /**
    * Read one note the business shared with you (or with a child linked to you), or one you sent: its text and the names of its files. Opening a shared note marks it as seen, so it is no longer listed as new. A note that is not shared with you now is not found.
@@ -525,6 +525,14 @@ export type Operations = {
     output: { id: string; state: ("pending") | ("part_paid") | ("paid") | ("cancelled") | ("expired") | ("refunded"); currency: string; total: number; paid: number; balance: number; refunded: number; pay: ("full") | ("deposit"); deposit: (number) | (null); balanceDueAt: (string) | (null); expiresAt: (string) | (null); paidAt: (string) | (null); createdAt: string; taxAmount: number; taxRefunded: number; taxCountry: (string) | (null); discount: number; lines: { id: string; position: number; object: string; recordId: string; title: string; quantity: number; unitPrice: number; total: number; taxAmount: number; discount: number }[]; adjustments?: ({ id: string; lineId: (string) | (null); kind: ("code") | ("automatic") | ("staff") | ("referral"); amount: number; percent: (number) | (null); reason: (string) | (null); givenBy: (string) | (null); approval: (string) | (null); createdAt: string })[]; giftCard?: number; personId?: (string) | (null); email?: (string) | (null); placedAs?: ("customer") | ("public") | ("staff"); token: (string) | (null); deal: ({ kind: ("code") | ("automatic"); title: string; amount: number }) | (null); codeApplied: (boolean) | (null) };
   };
   /**
+   * What paying for an order now would take, before its payment page opens: what is due, what a gift card on it pays, what the buyer's credit pays, and what is left for the card. `amount` and `credit` as in order.checkout, which charges the same. Holds nothing. A guest passes the order's token and has no credit; a signed-in customer's own orders only. Read-only.
+   */
+  "order.toPay": {
+    kind: "query";
+    input: { id: string; token?: string; amount?: number; credit?: boolean };
+    output: { currency: string; due: number; giftCard: number; credit: number; card: number; creditToUse: number; takesGiftCard: boolean };
+  };
+  /**
    * See one order with the token it was started with (a guest's link from order.start or the confirmation email). The token opens that order only, while it is open and for 30 days after it closes. A wrong id, a wrong token and an old link are all not found. Read-only.
    */
   "order.view": {
@@ -727,16 +735,17 @@ export const operations = {
   "media.serve": { kind: "query", invalidates: [] },
   "my.get": { kind: "query", invalidates: [] },
   "my.list": { kind: "query", invalidates: [] },
-  "order.applyCode": { kind: "mutation", invalidates: ["order.delivery.get","order.get","order.quote","order.view"] },
-  "order.applyGiftCard": { kind: "mutation", invalidates: ["order.delivery.get","order.get","order.quote","order.view"] },
-  "order.cancel": { kind: "mutation", invalidates: ["order.delivery.get","order.get","order.quote","order.view"] },
-  "order.checkout": { kind: "mutation", invalidates: ["order.delivery.get","order.get","order.quote","order.view"] },
+  "order.applyCode": { kind: "mutation", invalidates: ["order.delivery.get","order.get","order.quote","order.toPay","order.view"] },
+  "order.applyGiftCard": { kind: "mutation", invalidates: ["order.delivery.get","order.get","order.quote","order.toPay","order.view"] },
+  "order.cancel": { kind: "mutation", invalidates: ["order.delivery.get","order.get","order.quote","order.toPay","order.view"] },
+  "order.checkout": { kind: "mutation", invalidates: ["order.delivery.get","order.get","order.quote","order.toPay","order.view"] },
   "order.delivery.get": { kind: "query", invalidates: [] },
   "order.get": { kind: "query", invalidates: [] },
   "order.quote": { kind: "query", invalidates: [] },
-  "order.removeCode": { kind: "mutation", invalidates: ["order.delivery.get","order.get","order.quote","order.view"] },
-  "order.removeGiftCard": { kind: "mutation", invalidates: ["order.delivery.get","order.get","order.quote","order.view"] },
-  "order.start": { kind: "mutation", invalidates: ["order.delivery.get","order.get","order.quote","order.view"] },
+  "order.removeCode": { kind: "mutation", invalidates: ["order.delivery.get","order.get","order.quote","order.toPay","order.view"] },
+  "order.removeGiftCard": { kind: "mutation", invalidates: ["order.delivery.get","order.get","order.quote","order.toPay","order.view"] },
+  "order.start": { kind: "mutation", invalidates: ["order.delivery.get","order.get","order.quote","order.toPay","order.view"] },
+  "order.toPay": { kind: "query", invalidates: [] },
   "order.view": { kind: "query", invalidates: [] },
   "quote.accept": { kind: "mutation", invalidates: ["quote.view"] },
   "quote.decline": { kind: "mutation", invalidates: ["quote.view"] },

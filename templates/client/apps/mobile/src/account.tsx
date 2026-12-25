@@ -14,6 +14,7 @@ import {
   type AccountSignIn,
   createAccountHooks,
   createAgreementsHooks,
+  createCreditHooks,
 } from "@composable-os/client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
@@ -45,6 +46,7 @@ export function AccountTab({
     [api],
   );
   const agreements = useMemo(() => createAgreementsHooks({ useQuery, useMutation }, api), [api]);
+  const credit = useMemo(() => createCreditHooks({ useQuery, useMutation }, api), [api]);
   const sections = usePackSections(ACCOUNT_SECTIONS, react, api);
   const signIn = useMemo<AccountSignIn>(
     () => ({
@@ -57,6 +59,7 @@ export function AccountTab({
     <AccountScreen
       account={account}
       agreements={agreements}
+      credit={credit}
       sections={sections}
       websiteUrl={websiteUrl}
       signIn={signIn}

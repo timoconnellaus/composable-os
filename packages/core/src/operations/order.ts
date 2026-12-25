@@ -67,6 +67,8 @@ import { EXPIRE_BATCH, expireDueOrders, honourLatePayment, paidLate } from "../o
 import { movesFollowPerson, releaseUnsettledGuest, startHeld } from "../orders/moves.ts";
 import {
   changeOrder,
+  chargeFor,
+  chargeOptions,
   createOrder,
   loadOrderRow,
   ORDER_MAX_LINES,
@@ -147,9 +149,9 @@ import { holdsPermission, placedAs } from "../principals.ts";
 import { callerMover } from "../records/lifecycle.ts";
 import { callerOf } from "../records/transitions.ts";
 import { readStockNumbersOf } from "../stock/index.ts";
-import { holdCard, takeCardsOff } from "../stored-value/gift-cards.ts";
+import { giftCardsInUse, holdCard, takeCardsOff } from "../stored-value/gift-cards.ts";
 import { drawn, heldFor, take } from "../stored-value/ledger.ts";
-import { creditFor, creditOn, creditRefused } from "../stored-value/pay.ts";
+import { creditFor, creditOn, creditRefused, planCredit } from "../stored-value/pay.ts";
 import type { VisibleRecord } from "../visibility/records.ts";
 import { outsideStockView, stockStatus } from "../visibility/stock.ts";
 
@@ -1215,6 +1217,65 @@ export const orderCheckout = defineOperation({
       kind: opened.kind,
       expiresAt: opened.expiresAt,
       credit: opened.credit,
+    };
+  },
+});
+
+export const orderToPay = defineOperation({
+  name: "order.toPay",
+  description:
+    "What paying for an order now would take, before its payment page opens: what is due, what a " +
+    "gift card on it pays, what the buyer's credit pays, and what is left for the card. `amount` " +
+    "and `credit` as in order.checkout, which charges the same. Holds nothing. A guest passes " +
+    "the order's token and has no credit; a signed-in customer's own orders only. Read-only.",
+  input: z.object({
+    id: orderId,
+    token: z.string().min(1).max(128).optional().describe("A guest's token for the order"),
+    amount: z.number().int().positive().optional().describe("Part-paid orders only"),
+    credit: z.boolean().optional().describe("False: without the buyer's credit"),
+  }),
+  output: z.object({
+    currency: z.string(),
+    due: z.number(),
+    giftCard: z.number().describe("What gift cards on the order pay of it"),
+    credit: z.number().describe("What the buyer's credit pays of it"),
+    card: z.number().describe("What is left for the payment page"),
+    creditToUse: z.number().describe("What their credit would pay, were it used"),
+    takesGiftCard: z.boolean().describe("Whether a gift card's code can be used on it"),
+  }),
+  permission: "records:read",
+  risk: "read",
+  audiences: ["staff", "customer", "public"],
+  hostInternal: true,
+  mcp: { expose: false },
+  redact: ["token"],
+  async handler(input, ctx) {
+    const row = await orderForPaying(ctx, input.id, input.token);
+    if (row.invoice_id && !isStaff(ctx)) throw new NotFoundError("order", input.id);
+    const { amount: due, currency } = chargeFor(
+      row,
+      await loadMinPartPayment(ctx.db),
+      input.amount,
+      await chargeOptions(ctx.db, row),
+    );
+    const refused = await creditRefused(ctx.db, row);
+    // As order.checkout: a guest's token opens the order, not anyone's credit.
+    const own = ctx.principal.kind === "customer" && input.token === undefined;
+    const [without, withOwn] = refused
+      ? [0, 0]
+      : await Promise.all([
+          planCredit(ctx, row, due, "cards").then((p) => p.credit),
+          planCredit(ctx, row, due, own ? "own" : "cards").then((p) => p.credit),
+        ]);
+    const used = input.credit === false ? without : withOwn;
+    return {
+      currency,
+      due,
+      giftCard: Math.min(without, used),
+      credit: Math.max(0, used - without),
+      card: due - used,
+      creditToUse: Math.max(0, withOwn - without),
+      takesGiftCard: !refused && row.state === "pending" && (await giftCardsInUse(ctx.db)),
     };
   },
 });
@@ -2420,6 +2481,7 @@ export const orderOperations = [
   orderSetPerson,
   orderOverdue,
   orderCheckout,
+  orderToPay,
   orderApplyPaymentEvent,
   orderExpireDue,
   orderPaidLate,

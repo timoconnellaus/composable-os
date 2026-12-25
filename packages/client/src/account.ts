@@ -13,6 +13,7 @@
 // the sign-in address (`emailChangeProblem`) and deleting the account (`deleteConfirmInput`,
 // `deletePreviewWords`), and `sensitive`, which makes the host's `sign_in_again` its own outcome
 // so a block signs the customer in again in place and carries on (ADR 0715).
+import { say } from "@composable-os/sdk/messages";
 import type { QueryName } from "./client.ts";
 import { formatDay, formatDayTime, formatMinor, monthName } from "./display.ts";
 import type { ClientHolding, PackClient, UseMutation, UseQuery } from "./hooks.ts";
@@ -264,6 +265,8 @@ export interface DeletePreview {
     }[];
     dependantsWithoutGuardian: number;
   };
+  /** What they have to spend with the business, gone once their data is erased. */
+  credit?: { amount: number; currency: string } | null;
   /** By when the business erases their data, or says why some must be kept. */
   eraseDueAt: string;
   /** The preview's fingerprint, sent back to confirm exactly this. */
@@ -516,6 +519,8 @@ export interface AccountSectionEntry<Component = unknown> {
  */
 export const BASE_SECTIONS = [
   { key: "orders", label: "Orders", order: 60 },
+  // In the product's words from the host ("Gym credit"); shown only once the host lists it.
+  { key: "credit", label: "Credit", order: 65 },
   { key: "agreements", label: "Agreements", order: 70 },
   { key: "family", label: "Family", order: 80 },
   { key: "payment", label: "Payment method", order: 85 },
@@ -546,7 +551,7 @@ export function accountSections(
  * The sections to show, as the host listed them (`me.portal`): every base section it lists, and a
  * pack's only when the app has its block (`packs`, from `account-sections.gen.ts`), so a pack
  * installed at the host before the app copied its block shows nothing rather than an empty
- * section. Until the host answers, the base sections without Payment method.
+ * section. Until the host answers, the base sections without Payment method and credit.
  *
  * A shell passes `base`, the base sections it draws: a base section a newer host lists that the
  * shell has no part for (one added to the platform after the shell was copied, as Contact
@@ -559,7 +564,7 @@ export function portalSections(
   base?: readonly string[],
 ): AccountSection[] {
   const drawn = (key: string) => !base || base.includes(key);
-  if (!portal) return accountSections([], ["payment"]).filter((s) => drawn(s.key));
+  if (!portal) return accountSections([], ["payment", "credit"]).filter((s) => drawn(s.key));
   const copied = new Set(packs.map((s) => s.key));
   return portal.sections
     .filter((s) => (s.pack === null ? drawn(s.key) : copied.has(s.key)))
@@ -570,7 +575,7 @@ export function portalSections(
 export function hiddenSections(
   subscriptions: readonly AccountSubscription[] | undefined,
 ): string[] {
-  return showsPayment(subscriptions) ? [] : ["payment"];
+  return showsPayment(subscriptions) ? ["credit"] : ["payment", "credit"];
 }
 
 // --- Words (display only) ----------------------------------------------------------------------------
@@ -1170,6 +1175,16 @@ export function deletePreviewWords(
         return `${what} ends with the cooling off you asked for, and its refund.`;
     }
   });
+  if (preview.credit) {
+    ends.push(
+      say(
+        "The {amount} you have to spend with the {term:business} goes when your data is erased.",
+        {
+          amount: money(preview.credit.amount, preview.credit.currency),
+        },
+      ),
+    );
+  }
   const cancelled = preview.orders.map(
     (order) =>
       `Your unpaid order of ${accountDay(order.createdAt, locale)} (${order.lines.join(", ") || "an order"}, ${money(order.total, order.currency)}) is cancelled. You were not charged for it.`,

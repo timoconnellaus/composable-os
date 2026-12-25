@@ -1,5 +1,5 @@
 // My account (stage 48), for the mobile app's Account tab: the signed-in customer's own area, a
-// list of sections, each opening on its own screen. The base sections come with it: Orders,
+// list of sections, each opening on its own screen. The base sections come with it: Orders, credit,
 // Agreements, Family, Payment method (only for someone who pays a subscription), Your details,
 // Contact preferences (stage 30) and Sign-in and devices. The packs' sections are passed in `sections`, each the pack's own screen,
 // and take their place by `order` (a pack's come first).
@@ -28,12 +28,14 @@ import {
   type AccountSectionEntry,
   type AccountSignIn,
   type AgreementsHooks,
+  type CreditHooks,
   portalSections,
 } from "@composable-os/client";
 import { type ComponentType, createElement, type ReactNode, useMemo, useState } from "react";
 import { Linking, SafeAreaView, StyleSheet, Text, View } from "react-native";
 import { NeedsAttention } from "../native-account-attention/attention.tsx";
 import { ContactPreferences } from "../native-account-contact/contact.tsx";
+import { YourCredit } from "../native-account-credit/credit.tsx";
 import { DeleteAccount } from "../native-account-delete/delete.tsx";
 import { YourDetails } from "../native-account-details/details.tsx";
 import { SignInAndDevices } from "../native-account-devices/devices.tsx";
@@ -119,6 +121,7 @@ export function AccountScreen({
   title = "My account",
   account,
   agreements,
+  credit,
   sections = [],
   rows = [],
   websiteUrl,
@@ -136,6 +139,8 @@ export function AccountScreen({
   account: Hooks;
   agreements: Pick<AgreementsHooks, "useDue" | "useMine" | "useAcceptance" | "useAccept"> &
     Partial<Pick<AgreementsHooks, "useAsked" | "useAsk" | "useAskBusiness">>;
+  /** The credit hooks (`createCreditHooks`). Without them the credit section is not shown. */
+  credit?: Pick<CreditHooks, "useCredit" | "useAddGiftCard">;
   /** The packs' sections the app has (`usePackSections`); the host says which of them show. */
   sections?: readonly PackSection[];
   /** The app's own rows, after the sections. */
@@ -195,6 +200,7 @@ export function AccountScreen({
   // Each base section's content; the shell gives it a screen. Agreements is a screen of its own.
   const base: Record<string, () => ReactNode> = {
     orders: () => <YourOrders account={account} openUrl={openUrl} onManage={manage} />,
+    ...(credit ? { credit: () => <YourCredit credit={credit} /> } : {}),
     family: () => <YourFamily account={account} />,
     payment: () => <PaymentMethod onManage={manage} />,
     details: () => <YourDetails account={account} signIn={signIn} />,

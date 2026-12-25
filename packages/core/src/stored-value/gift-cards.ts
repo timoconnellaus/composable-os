@@ -42,6 +42,15 @@ import {
 import { creditRefused, GIFT_CARD_LINE } from "./pay.ts";
 
 type Db = Kysely<CoreDatabase>;
+/** Whether any gift card has money on it: whether there is a code anybody could type. */
+export const giftCardsExist = sql<boolean>`EXISTS (SELECT 1 FROM core_stored_value
+  WHERE kind = 'gift_card' AND balance > 0)`;
+
+export async function giftCardsInUse(db: Kysely<CoreDatabase>): Promise<boolean> {
+  const { rows } = await sql<{ some: boolean }>`SELECT ${giftCardsExist} AS some`.execute(db);
+  return Boolean(rows[0]?.some);
+}
+
 export type GiftCardRow = Selectable<CoreDatabase["core_gift_card"]>;
 
 /** How far ahead a card may be sent. */

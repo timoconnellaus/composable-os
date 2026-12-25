@@ -7,6 +7,7 @@ import {
 import { MyMemberships } from "../../../packs/memberships/blocks/memberships-mine/mine.tsx";
 import { react } from "../src/fake.ts";
 import { accountHooks, agreementsHooks, membershipsClient, signIn } from "./data/account.ts";
+import { creditHooks } from "./data/credit.ts";
 
 const account = accountHooks("browser");
 const agreements = agreementsHooks();
@@ -30,6 +31,7 @@ export default function Preview() {
     <MyAccount
       account={account}
       agreements={agreements}
+      credit={creditHooks}
       sections={sections}
       returnUrl={returnUrl}
       signIn={signIn}

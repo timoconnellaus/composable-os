@@ -4,7 +4,7 @@ import type { CoreDatabase } from "@composable-os/db";
 import type { Kysely } from "kysely";
 import { loadCreditMonths, loadGiftCardYears } from "../orders/settings.ts";
 import { loadGeneralSettings } from "../settings.ts";
-import { addLocalDays, localDateStart, localParts, parseLocalDate } from "../time/local.ts";
+import { addLocalDays, localDateStart, localDay, localParts, parseLocalDate } from "../time/local.ts";
 
 type Db = Kysely<CoreDatabase>;
 
@@ -17,6 +17,10 @@ export function endOfDayAfter(now: string, months: number, timeZone: string): st
   const day = { year, month: (month % 12) + 1, day: Math.min(at.day, last) };
   return new Date(localDateStart(addLocalDays(day, 1), timeZone)).toISOString();
 }
+
+/** The last day something can be used (`2026-06-30`): it runs out as the next day starts. */
+export const lastDayOf = (expiresAt: string, timeZone: string): string =>
+  localDay(Date.parse(expiresAt) - 1, timeZone).date;
 
 /** When credit given now runs out, by the setting; null when it never does. */
 export async function creditExpiry(db: Db, now: string): Promise<string | null> {

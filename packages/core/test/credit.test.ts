@@ -33,7 +33,7 @@ describe("giving credit and taking it back", () => {
     const now = await h.give(person, 1500, {
       runsOutOn: `${new Date().getUTCFullYear() + 1}-01-31`,
     });
-    expect(now).toMatchObject({ balance: 4500, held: 0, nextExpiry: { amount: 1500 } });
+    expect(now).toMatchObject({ balance: 4500, held: 0, nextExpiry: { amount: 1500, useBy: `${new Date().getUTCFullYear() + 1}-01-31` } });
     expect(now.history[1]).toMatchObject({
       amount: 3000,
       words: "Added by the team",
@@ -143,6 +143,19 @@ describe("paying with credit", () => {
     const buyer = await h.buyer();
     await h.give(buyer.principal.personId, 2000);
     const order = await h.order(50, buyer);
+    const toPay = (credit?: boolean) =>
+      run(
+        "order.toPay",
+        { id: order.id, ...(credit === undefined ? {} : { credit }) },
+        h.as(buyer.principal),
+      );
+    // Said before the page opens, and the page charges the same.
+    expect(await toPay()).toMatchObject({ due: 5000, credit: 2000, card: 3000, creditToUse: 2000 });
+    expect(await toPay(false)).toMatchObject({ credit: 0, card: 5000, creditToUse: 2000 });
+    const someoneElse = await h.buyer();
+    expect(
+      await refusal(run("order.toPay", { id: order.id }, h.as(someoneElse.principal))),
+    ).toMatchObject({ code: "not_found" });
     const page = await h.checkout(order, buyer);
     expect(page).toMatchObject({ credit: 2000, amount: 3000 });
     expect(h.payments.gw.checkouts.at(-1)).toMatchObject({ orderId: order.id, amount: 3000 });
@@ -437,15 +450,6 @@ describe("whose it is", () => {
       h.as(other.principal),
     );
     expect(seen.people.map((p) => p.personId)).toEqual([other.principal.personId]);
-    expect(
-      await refusal(
-        run(
-          "credit.mine",
-          { total: 1000, forPersonId: mine.principal.personId },
-          h.as(other.principal),
-        ),
-      ),
-    ).toMatchObject({ code: "not_found" });
     for (const principal of [other.principal, PUBLIC]) {
       expect(
         await refusal(run("credit.get", { personId: mine.principal.personId }, h.as(principal))),

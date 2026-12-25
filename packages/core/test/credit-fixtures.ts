@@ -34,7 +34,7 @@ export interface CheckoutOut {
 export interface CreditOut {
   balance: number;
   held: number;
-  nextExpiry: { amount: number; at: string } | null;
+  nextExpiry: { amount: number; useBy: string } | null;
   history: { amount: number; words: string; why?: string | null; byName?: string | null }[];
 }
 

@@ -16,6 +16,7 @@ import {
   type AgreementsHooks,
   agreementRefusal,
   forgetAfter,
+  type PayingOrder,
   purchaseErrorWords,
   type RefusedDocument,
   withAgreements,
@@ -34,6 +35,7 @@ import { Field, FieldError, FieldLabel, Form } from "../ui-field/field.tsx";
 import { useForgetOnLeave } from "../ui-hooks/use-forget-on-leave.ts";
 import { Input } from "../ui-input/input.tsx";
 import { GuestAgreementStep, MemberAgreementStep } from "../web-agree/agreement-step.tsx";
+import { type PayHooks, PayOrder } from "../web-pay/pay.tsx";
 
 /** The agreements hooks the inline step uses: a member's (due, accept) and a visitor's (words). */
 export type DropInAgreements = Pick<AgreementsHooks, "useDue" | "useAccept" | "useGuestVersions">;
@@ -57,6 +59,7 @@ export interface StartedDropIn {
 export function DropIn({
   bookings,
   agreements,
+  credit,
   signedIn,
   returnUrl,
   onStarted,
@@ -65,6 +68,11 @@ export function DropIn({
 }: {
   bookings: Hooks;
   agreements?: DropInAgreements;
+  /**
+   * For credit and gift cards, used before the card (`createCreditHooks`). Left out, the payment
+   * page opens straight away.
+   */
+  credit?: PayHooks | undefined;
   signedIn: boolean;
   returnUrl: string;
   onStarted?: (started: StartedDropIn) => void;
@@ -83,6 +91,7 @@ export function DropIn({
         klass={chosen}
         bookings={bookings}
         agreements={agreements}
+        credit={credit}
         signedIn={signedIn}
         returnUrl={returnUrl}
         onStarted={onStarted}
@@ -124,6 +133,7 @@ function PayForm({
   klass,
   bookings,
   agreements,
+  credit,
   signedIn,
   returnUrl,
   onStarted,
@@ -132,6 +142,7 @@ function PayForm({
   klass: TimetableClass;
   bookings: Pick<BookingsHooks, "useBuy">;
   agreements: DropInAgreements | undefined;
+  credit: PayHooks | undefined;
   signedIn: boolean;
   returnUrl: string;
   onStarted: ((started: StartedDropIn) => void) | undefined;
@@ -151,6 +162,8 @@ function PayForm({
   // when they go back, and when they leave the page.
   const [agreed, setAgreed] = useState<AgreeInput[] | null>(null);
   const [busy, setBusy] = useState(false);
+  // The order started, when credit or a gift card may pay some of it first.
+  const [paying, setPaying] = useState<PayingOrder | null>(null);
   useForgetOnLeave(() => setAgreed(null));
   const name = klass.title ?? "Class";
 
@@ -191,6 +204,10 @@ function PayForm({
       // Recorded with the order: nothing of it is kept here any more.
       setAgreed(null);
       onStarted?.({ orderId: held.orderId, bookingId: held.bookingId, token: held.token });
+      if (credit) {
+        setPaying({ id: held.orderId, token: held.token });
+        return;
+      }
       setMessage(`Your place is held. ${formatAmount(held.total, held.currency)} to pay.`);
       const page = await forgetAfter(buy.checkout, {
         id: held.orderId,
@@ -212,6 +229,16 @@ function PayForm({
     await pay();
   }
 
+  if (paying && credit) {
+    return (
+      <PayOrder
+        credit={credit}
+        order={paying}
+        returnUrl={returnUrl}
+        onBack={() => setPaying(null)}
+      />
+    );
+  }
   if (minor) {
     return (
       <section className="grid gap-3" aria-label={`Pay for ${name}`}>

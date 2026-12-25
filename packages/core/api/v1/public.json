@@ -1942,7 +1942,7 @@
         ],
         "additionalProperties": false
       },
-      "invalidates": ["order.delivery.get", "order.quote", "order.view"]
+      "invalidates": ["order.delivery.get", "order.quote", "order.toPay", "order.view"]
     },
     {
       "name": "order.applyGiftCard",
@@ -2179,7 +2179,7 @@
         ],
         "additionalProperties": false
       },
-      "invalidates": ["order.delivery.get", "order.quote", "order.view"]
+      "invalidates": ["order.delivery.get", "order.quote", "order.toPay", "order.view"]
     },
     {
       "name": "order.checkout",
@@ -2249,7 +2249,7 @@
         "required": ["url", "amount", "currency", "kind", "expiresAt", "credit"],
         "additionalProperties": false
       },
-      "invalidates": ["order.delivery.get", "order.quote", "order.view"]
+      "invalidates": ["order.delivery.get", "order.quote", "order.toPay", "order.view"]
     },
     {
       "name": "order.delivery.get",
@@ -2976,7 +2976,7 @@
         ],
         "additionalProperties": false
       },
-      "invalidates": ["order.delivery.get", "order.quote", "order.view"]
+      "invalidates": ["order.delivery.get", "order.quote", "order.toPay", "order.view"]
     },
     {
       "name": "order.removeGiftCard",
@@ -3207,7 +3207,7 @@
         ],
         "additionalProperties": false
       },
-      "invalidates": ["order.delivery.get", "order.quote", "order.view"]
+      "invalidates": ["order.delivery.get", "order.quote", "order.toPay", "order.view"]
     },
     {
       "name": "order.start",
@@ -3665,7 +3665,84 @@
         ],
         "additionalProperties": false
       },
-      "invalidates": ["order.delivery.get", "order.quote", "order.view"]
+      "invalidates": ["order.delivery.get", "order.quote", "order.toPay", "order.view"]
+    },
+    {
+      "name": "order.toPay",
+      "description": "What paying for an order now would take, before its payment page opens: what is due, what a gift card on it pays, what the buyer's credit pays, and what is left for the card. `amount` and `credit` as in order.checkout, which charges the same. Holds nothing. A guest passes the order's token and has no credit; a signed-in customer's own orders only. Read-only.",
+      "risk": "read",
+      "audiences": ["public"],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "Order id (ord_…)"
+          },
+          "token": {
+            "description": "A guest's token for the order",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "amount": {
+            "description": "Part-paid orders only",
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991
+          },
+          "credit": {
+            "description": "False: without the buyer's credit",
+            "type": "boolean"
+          }
+        },
+        "required": ["id"]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "currency": {
+            "type": "string"
+          },
+          "due": {
+            "type": "number"
+          },
+          "giftCard": {
+            "type": "number",
+            "description": "What gift cards on the order pay of it"
+          },
+          "credit": {
+            "type": "number",
+            "description": "What the buyer's credit pays of it"
+          },
+          "card": {
+            "type": "number",
+            "description": "What is left for the payment page"
+          },
+          "creditToUse": {
+            "type": "number",
+            "description": "What their credit would pay, were it used"
+          },
+          "takesGiftCard": {
+            "type": "boolean",
+            "description": "Whether a gift card's code can be used on it"
+          }
+        },
+        "required": [
+          "currency",
+          "due",
+          "giftCard",
+          "credit",
+          "card",
+          "creditToUse",
+          "takesGiftCard"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
     },
     {
       "name": "order.view",

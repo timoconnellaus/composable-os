@@ -257,6 +257,9 @@ describe("its code", () => {
       h.as(PUBLIC),
     );
     expect(held).toMatchObject({ total: 8000, giftCard: 5000 });
+    expect(
+      await run("order.toPay", { id: order.id, token: order.token }, h.as(PUBLIC)),
+    ).toMatchObject({ due: 8000, giftCard: 5000, credit: 0, card: 3000, takesGiftCard: true });
     // Kept for this order: the same code opens nothing on another meanwhile.
     const other = await h.order(80);
     expect(
