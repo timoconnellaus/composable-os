@@ -238,11 +238,12 @@ function offersOf(
             (id === "people" && personMayCall(personFind as AnyOperation, user, rights));
     offers.set(id, corePageOffer(id, passes));
   }
-  for (const screen of myScreens(
+  const screens = myScreens(
     user,
     rights,
     rows.filter((r) => r.source === "shipped"),
-  )) {
+  );
+  for (const screen of screens) {
     if (screen.record && !screen.place) continue;
     const ref = `${screen.pack}/${screen.key}`;
     offers.set(ref, {
@@ -268,6 +269,10 @@ function offersOf(
       });
     }
   }
+  // A set-up list whose records have a screen as their page (ADR 1260) opens that screen
+  // (ADR 2073), for whoever may open it.
+  const setUpRoute = (object: string) =>
+    screens.find((s) => s.page?.object === object)?.route ?? listRoute(object);
   const isPackRole = rights.packRole !== null;
   // Core's own set-up pages: shown to whoever may read what the page shows, changeable by
   // whoever may write it.
@@ -309,7 +314,7 @@ function offersOf(
               kind: "list",
               ref,
               label: object.plural,
-              route: listRoute(ref),
+              route: setUpRoute(ref),
               mayChange: personMayCall(recordCreate, user, rights, { object: ref, values: {} }),
             },
             pack: row.id,

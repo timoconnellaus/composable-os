@@ -83,6 +83,13 @@ export const POST = `${SHOP}.post`;
 export const VISIT = `${SHOP}.visit`;
 export const HOLDING = `${SHOP}.holding`;
 export const DAY = `${SHOP}.day`;
+/**
+ * Stage 147 (ADR 2072): a grade, which a guardian reads of their child only where its band says
+ * so (as a parent sees a child's belt); and the badge a grade gives, read through the grade.
+ */
+export const BAND = `${SHOP}.band`;
+export const GRADE = `${SHOP}.grade`;
+export const BADGE = `${SHOP}.badge`;
 
 const PLAN_SCHEMA = {
   root: {
@@ -310,6 +317,47 @@ export async function installShop(): Promise<void> {
           },
           customerVia: { from: `${SHOP}.visit`, field: "day", read: ["name"] },
         },
+        band: {
+          label: "Band",
+          plural: "Bands",
+          titleField: "name",
+          fields: {
+            name: { type: "text", label: "Name", required: true },
+            see: {
+              type: "select",
+              label: "Guardians see it",
+              options: [
+                { value: "yes", label: "Yes" },
+                { value: "no", label: "No" },
+              ],
+            },
+          },
+        },
+        badge: {
+          label: "Badge",
+          plural: "Badges",
+          titleField: "name",
+          fields: { name: { type: "text", label: "Name", required: true } },
+          customerVia: { from: `${SHOP}.grade`, field: "badge", read: ["name"] },
+        },
+        grade: {
+          label: "Grade",
+          plural: "Grades",
+          titleField: "label",
+          fields: {
+            label: { type: "text", label: "Label" },
+            person: { type: "relation", label: "Person", to: "person" },
+            band: { type: "relation", label: "Band", to: `${SHOP}.band` },
+            badge: { type: "relation", label: "Badge", to: `${SHOP}.badge` },
+            staffNote: { type: "text", label: "Staff note" },
+          },
+          customer: {
+            field: "person",
+            read: ["person", "label", "badge"],
+            write: [],
+            guardians: { when: { via: "band", field: "see", in: ["yes"] } },
+          },
+        },
         supplier: {
           label: "Supplier",
           plural: "Suppliers",
@@ -456,6 +504,8 @@ export interface Customer {
   label: string;
   /** Record ids by object. */
   records: Record<string, string[]>;
+  /** Their child's records they may not read (`guardians.when`, ADR 2072), by object. */
+  hidden: Record<string, string[]>;
   /** Every value in this customer's rows that no one else may see, as it would print in JSON. */
   secrets: string[];
   /** Values by object and field, of the customer's first record of each object. */
@@ -505,6 +555,7 @@ export async function createCustomer(
     label,
     principal: { kind: "customer", customerId: `cus_${tag}`, personId: person.id },
     dependants: [],
+    hidden: {},
     records: { [ORDER]: [], [TICKET]: [], [REQUEST]: [], [SHOW]: [held.id] },
     secrets: [
       `Given-${tag}`,
@@ -654,6 +705,29 @@ async function giveFamily(
       `Holding${who}-${tag}`,
       `HoldingStaff${who}-${tag}`,
     );
+    // A grade in a band guardians see, and one in a band they do not.
+    for (const see of ["yes", "no"]) {
+      const name = `${who}-${see}-${tag}`;
+      const create = async (object: string, values: Record<string, unknown>) => {
+        const { id } = await invoke("record.create", { object, values }, context(admin));
+        customer.secrets.push(id);
+        return id as string;
+      };
+      const band = await create(BAND, { name: `Band${name}`, see });
+      const badge = await create(BADGE, { name: `Badge${name}` });
+      const grade = await create(GRADE, {
+        label: `Grade${name}`,
+        person: owner,
+        band,
+        badge,
+        staffNote: `GradeStaff${name}`,
+      });
+      const into = who === "Kid" && see === "no" ? customer.hidden : customer.records;
+      into[GRADE] = [...(into[GRADE] ?? []), grade];
+      into[BADGE] = [...(into[BADGE] ?? []), badge];
+      customer.values[GRADE] ??= { label: `Grade${name}`, person: owner };
+      customer.secrets.push(`Band${name}`, `Badge${name}`, `Grade${name}`, `GradeStaff${name}`);
+    }
   }
 }
 

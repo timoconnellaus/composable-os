@@ -16,6 +16,7 @@
       "../../packs/invoicing/blocks",
       "../../packs/jobs/blocks",
       "../../packs/knowledge/blocks",
+      "../../packs/levels/blocks",
       "../../packs/memberships/blocks",
       "../../packs/pipelines/blocks",
       "../../packs/programs/blocks",

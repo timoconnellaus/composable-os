@@ -5056,6 +5056,32 @@ of its approved variations, never prices or lines. It sets the job's `signedOffA
 moves the stage. A job is signed off once.
 _Avoid_: completion, handover (the page's), acceptance (alone: the job's quote)
 
+### Level
+
+(the Levels pack; stage 147, ADR 2070)
+
+One of the levels in order of a **set** (`levels.level`): a belt, a swim level, Beginner. It says what
+it takes to reach it (skills, classes and time at the level before) and who moves people up. A
+person's level is the highest one they hold (`levels.standing`). Not an exercise's level in
+Programs, which says how hard an exercise is.
+_Avoid_: rank, tier, step, grade
+
+### Skill
+
+(the Levels pack; stage 147, ADR 2070)
+
+Something a person can do (`levels.skill`), ticked by staff: one of those a level takes, or the one
+skill of its set (an induction, a licence). It may run out after a number of months, and then stops
+counting on that day.
+_Avoid_: competency, requirement, certificate
+
+### Ready
+
+(the Levels pack; stage 147)
+
+Said of a person who has done everything their next level takes. Someone is never ready for a level
+that asks for nothing: staff give it.
+
 ### Item
 
 (the Equipment pack; stage 59, ADR 0862)

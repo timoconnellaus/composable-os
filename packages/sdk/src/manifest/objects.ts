@@ -46,11 +46,13 @@ const readConditionSchema = z
   })
   .strict();
 
+// One condition, or up to three that must all hold (ADR 0689).
+const whenSchema = z.union([readConditionSchema, z.array(readConditionSchema).min(1).max(3)]);
+
 const readDeclarationSchema = z
   .object({
     read: z.array(z.string().max(40)).min(1).max(100),
-    // One condition, or up to three that must all hold (ADR 0689).
-    when: z.union([readConditionSchema, z.array(readConditionSchema).min(1).max(3)]).optional(),
+    when: whenSchema.optional(),
   })
   .strict();
 
@@ -218,7 +220,12 @@ export const objectManifestSchema = z.object({
       createOnly: z.array(z.string().max(40)).max(100).optional(),
       delete: z.boolean().optional(),
       guardians: z
-        .object({ write: z.boolean().optional(), madeBy: z.string().max(40).optional() })
+        .object({
+          write: z.boolean().optional(),
+          madeBy: z.string().max(40).optional(),
+          // Which of a dependant's records their guardian reads (ADR 2072).
+          when: whenSchema.optional(),
+        })
         .strict()
         .optional(),
     })

@@ -13,6 +13,7 @@ import {
 } from "@composable-os/client";
 import { createBookingsHooks } from "@composable-os/pack-bookings/client";
 import { createContentHooks } from "@composable-os/pack-content/client";
+import { createLevelsHooks } from "@composable-os/pack-levels/client";
 import { createProgramsHooks } from "@composable-os/pack-programs/client";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
@@ -23,6 +24,7 @@ import { type MemberTab, memberTabs } from "./blocks/bookings-native-member-app/
 import { oneToOneOpener } from "./blocks/bookings-native-one-to-ones/calendar-opener.tsx";
 import { useOneToOnesPart } from "./blocks/bookings-native-one-to-ones/one-to-ones-part.tsx";
 import { newsPart } from "./blocks/content-native-news/news-part.tsx";
+import { levelsPart } from "./blocks/levels-native-mine/my-levels.tsx";
 import type { AppTab } from "./blocks/native-app/app-shell.tsx";
 import { TrainingTab } from "./blocks/programs-native-training/training-tab.tsx";
 import { addToPhone } from "./calendar.ts";
@@ -43,6 +45,7 @@ export function useTabs(app: AppParts): readonly [AppTab<TabKey>, ...AppTab<TabK
     () => ({
       bookings: createBookingsHooks(react, session.api),
       content: createContentHooks(react, session.api),
+      levels: createLevelsHooks(react, session.api),
       programs: createProgramsHooks(react, session.api),
       hours: createOpeningHoursHooks(react, session.api),
       locations: createLocationHooks(react, session.api),
@@ -75,6 +78,8 @@ export function useTabs(app: AppParts): readonly [AppTab<TabKey>, ...AppTab<TabK
           addToPhone,
         }),
         training: <TrainingTab programs={hooks.programs} />,
+        // Their level and what is left for the next, and a parent's children's.
+        trainingParts: [levelsPart(hooks.levels)],
         bookings: hooks.bookings,
         hours: hooks.hours,
         // Shown once the business has more than one location.
