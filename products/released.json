@@ -25,6 +25,7 @@
     ],
     "features": {},
     "setup": {
+      "bookings:settings:cancelling": { "kind": "settings", "hash": "3h6c6bq4h7vb43gb" },
       "bookings:settings:overlap": { "kind": "settings", "hash": "pds61q3801t3vrqr" },
       "core:member-app": {
         "kind": "settings",

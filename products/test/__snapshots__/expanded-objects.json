@@ -123,6 +123,60 @@
         "step": 1,
         "type": "number"
       },
+      "nightBeforeMinute": {
+        "description": "Its classes starting before this time are free to cancel until a time the night before. In minutes after midnight (600 is 10:00 am). Empty: the organisation's setting.",
+        "format": "timeOfDay",
+        "label": "Night before: classes starting before",
+        "max": 1439,
+        "min": 0,
+        "personApproves": true,
+        "step": 1,
+        "type": "number"
+      },
+      "nightCutoffMinute": {
+        "description": "The time the night before, in minutes after midnight (1,260 is 9:00 pm). Empty: the organisation's setting.",
+        "format": "timeOfDay",
+        "label": "Night before: free until",
+        "max": 1439,
+        "min": 0,
+        "personApproves": true,
+        "step": 1,
+        "type": "number"
+      },
+      "afterFree": {
+        "description": "Whether {term:customers} may still cancel its classes late. Staff always can. Empty: the organisation's setting.",
+        "label": "Cancelling after that",
+        "options": [
+          {
+            "label": "Uses the class",
+            "value": "uses"
+          },
+          {
+            "label": "Can't be cancelled",
+            "value": "no"
+          }
+        ],
+        "personApproves": true,
+        "type": "select"
+      },
+      "lateFee": {
+        "description": "What a late cancel costs on top of the class, on the next payment. Empty: the organisation's setting; 0: nothing.",
+        "label": "Late cancel fee",
+        "max": 1000,
+        "min": 0,
+        "personApproves": true,
+        "step": 0.01,
+        "type": "number"
+      },
+      "noShowFee": {
+        "description": "What not turning up costs on top of the class, on the next payment. Empty: the organisation's setting; 0: nothing.",
+        "label": "No-show fee",
+        "max": 1000,
+        "min": 0,
+        "personApproves": true,
+        "step": 0.01,
+        "type": "number"
+      },
       "promotionMinutes": {
         "description": "Nobody is moved in from the waitlist after this: a place freed later goes to whoever books first. Empty: the organisation's setting.",
         "label": "Waitlist stops (minutes before)",
@@ -2175,6 +2229,7 @@
         "returnIn": [
           "cancelled",
           "excused",
+          "no_show_excused",
           "cancelled_by_us",
           "moved"
         ],
@@ -2198,6 +2253,7 @@
         "excused": "cancelled",
         "late_cancelled": "cancelled",
         "no_show": "missed",
+        "no_show_excused": "missed",
         "pending": "to_pay",
         "waiting": "waiting"
       },
@@ -2206,11 +2262,85 @@
       "who": "class.staffMember.name",
       "zone": "class.timezone"
     },
+    "cancelRule": {
+      "back": {
+        "late": "excused",
+        "missed": "no_show_excused"
+      },
+      "cancelled": "cancelled",
+      "ends": "class.endsAt",
+      "feeFor": {
+        "holders": [
+          "memberships.membership"
+        ],
+        "setting": "feesFor"
+      },
+      "free": {
+        "count": "freeMisses",
+        "each": "freeMissesEach",
+        "year": "freeYearStarts"
+      },
+      "givesBack": "exemptGivesBack",
+      "late": "late_cancelled",
+      "missed": "no_show",
+      "missedFee": {
+        "field": "class.classType.noShowFee",
+        "setting": "noShowFee"
+      },
+      "starts": "class.startsAt",
+      "steps": [
+        {
+          "costs": {
+            "field": "class.classType.afterFree",
+            "setting": "afterFree"
+          },
+          "credit": {
+            "setting": "payPerClassCredit"
+          },
+          "fee": {
+            "field": "class.classType.lateFee",
+            "setting": "lateFee"
+          },
+          "from": {
+            "at": "class.startsAt",
+            "minutesBefore": {
+              "field": "class.classType.lateMinutes",
+              "setting": "lateMinutes"
+            },
+            "nightBefore": {
+              "at": {
+                "field": "class.classType.nightCutoffMinute",
+                "setting": "nightCutoffMinute"
+              },
+              "startsBefore": {
+                "field": "class.classType.nightBeforeMinute",
+                "setting": "nightBeforeMinute"
+              },
+              "unless": "class.classType.lateMinutes"
+            },
+            "zone": "class.timezone"
+          },
+          "paidCosts": {
+            "setting": "payPerClassAfterFree"
+          }
+        }
+      ],
+      "title": "class.title",
+      "tooMany": {
+        "cancels": "missedCancels",
+        "days": "missedDays",
+        "most": "missedMost",
+        "sameDay": "missedSameDay",
+        "stopDays": "missedHoldDays"
+      },
+      "zone": "class.timezone"
+    },
     "claims": {
       "confirmed": [
         "booked",
         "attended",
-        "no_show"
+        "no_show",
+        "no_show_excused"
       ],
       "held": [
         "pending"
@@ -2266,7 +2396,11 @@
         "paidOtherwise",
         "dropInPrice",
         "dropInOrder",
-        "online"
+        "online",
+        "missOutcome",
+        "missFee",
+        "missCredit",
+        "missWhy"
       ],
       "write": [
         "class",
@@ -2330,6 +2464,10 @@
           {
             "label": "No-show",
             "value": "no_show"
+          },
+          {
+            "label": "No-show, class given back",
+            "value": "no_show_excused"
           },
           {
             "label": "Cancelled by the {term:business}",
@@ -2517,6 +2655,96 @@
         "label": "Why passed over",
         "readOnly": true,
         "type": "text"
+      },
+      "missedAt": {
+        "description": "When it was cancelled late, or became a no-show. Set by the host.",
+        "label": "Missed at",
+        "readOnly": true,
+        "type": "datetime"
+      },
+      "missOutcome": {
+        "description": "Set by the host once what was booked has started, or is over.",
+        "label": "What it cost",
+        "options": [
+          {
+            "label": "Used",
+            "value": "used"
+          },
+          {
+            "label": "Charged",
+            "value": "fee"
+          },
+          {
+            "label": "Free one",
+            "value": "free"
+          },
+          {
+            "label": "Nothing counted",
+            "value": "none"
+          },
+          {
+            "label": "Let off",
+            "value": "let_off"
+          }
+        ],
+        "readOnly": true,
+        "type": "select"
+      },
+      "missFee": {
+        "description": "What was charged for it, in the business's currency.",
+        "label": "Fee",
+        "readOnly": true,
+        "type": "number"
+      },
+      "missCredit": {
+        "description": "The part of its price that came back as credit, in the business's currency.",
+        "label": "Came back as credit",
+        "readOnly": true,
+        "type": "number"
+      },
+      "missWhy": {
+        "label": "Why nothing was counted",
+        "options": [
+          {
+            "label": "Moved in from the waitlist too late to cancel",
+            "value": "waitlist"
+          },
+          {
+            "label": "Someone else took the place",
+            "value": "taken"
+          },
+          {
+            "label": "The time was changed after they booked",
+            "value": "changed"
+          },
+          {
+            "label": "They booked it again",
+            "value": "rebooked"
+          }
+        ],
+        "readOnly": true,
+        "type": "select"
+      },
+      "letOffReason": {
+        "label": "Why they were let off",
+        "readOnly": true,
+        "type": "text"
+      },
+      "letOffAt": {
+        "label": "Let off at",
+        "readOnly": true,
+        "type": "datetime"
+      },
+      "letOffBy": {
+        "label": "Let off by",
+        "readOnly": true,
+        "type": "user"
+      },
+      "bookedStart": {
+        "description": "When what they booked started then: a time changed since costs nothing.",
+        "label": "Start when booked",
+        "readOnly": true,
+        "type": "datetime"
       }
     },
     "gives": {
@@ -2637,6 +2865,7 @@
         "refund": [
           "cancelled",
           "excused",
+          "no_show_excused",
           "cancelled_by_us"
         ],
         "title": "class.title"
@@ -2788,7 +3017,19 @@
               "minutesBefore": {
                 "field": "class.classType.lateMinutes",
                 "setting": "lateMinutes"
-              }
+              },
+              "nightBefore": {
+                "at": {
+                  "field": "class.classType.nightCutoffMinute",
+                  "setting": "nightCutoffMinute"
+                },
+                "startsBefore": {
+                  "field": "class.classType.nightBeforeMinute",
+                  "setting": "nightBeforeMinute"
+                },
+                "unless": "class.classType.lateMinutes"
+              },
+              "zone": "class.timezone"
             }
           }
         },
@@ -2805,7 +3046,19 @@
               "minutesBefore": {
                 "field": "class.classType.lateMinutes",
                 "setting": "lateMinutes"
-              }
+              },
+              "nightBefore": {
+                "at": {
+                  "field": "class.classType.nightCutoffMinute",
+                  "setting": "nightCutoffMinute"
+                },
+                "startsBefore": {
+                  "field": "class.classType.nightBeforeMinute",
+                  "setting": "nightBeforeMinute"
+                },
+                "unless": "class.classType.lateMinutes"
+              },
+              "zone": "class.timezone"
             },
             "until": "class.startsAt"
           }
@@ -2861,6 +3114,22 @@
           ],
           "from": "no_show",
           "to": "attended"
+        },
+        {
+          "by": [
+            "host"
+          ],
+          "final": true,
+          "from": "late_cancelled",
+          "to": "excused"
+        },
+        {
+          "by": [
+            "host"
+          ],
+          "final": true,
+          "from": "no_show",
+          "to": "no_show_excused"
         },
         {
           "by": [

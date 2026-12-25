@@ -581,6 +581,20 @@
       }
     },
     {
+      "name": "misses.mine",
+      "audiences": ["staff", "customer"],
+      "risk": "read",
+      "hostInternal": true,
+      "toolOnly": true
+    },
+    {
+      "name": "misses.preview",
+      "audiences": ["staff", "customer"],
+      "risk": "read",
+      "hostInternal": true,
+      "toolOnly": true
+    },
+    {
       "name": "my.create",
       "audiences": ["customer"],
       "risk": "write",
@@ -1133,6 +1147,12 @@
       "name": "x.bookings.moveRoom",
       "audiences": ["customer"],
       "risk": "write",
+      "pack": "bookings"
+    },
+    {
+      "name": "x.bookings.myMisses",
+      "audiences": ["customer"],
+      "risk": "read",
       "pack": "bookings"
     },
     {

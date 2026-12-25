@@ -13233,6 +13233,7 @@
         "x.bookings.family",
         "x.bookings.joinLink",
         "x.bookings.mine",
+        "x.bookings.myMisses",
         "x.bookings.myOneToOnes",
         "x.bookings.myRooms",
         "x.bookings.oneToOneCheck",
@@ -13505,6 +13506,7 @@
         "x.bookings.family",
         "x.bookings.joinLink",
         "x.bookings.mine",
+        "x.bookings.myMisses",
         "x.bookings.myOneToOnes",
         "x.bookings.myRooms",
         "x.bookings.oneToOneCheck",
@@ -13778,6 +13780,7 @@
         "x.bookings.family",
         "x.bookings.joinLink",
         "x.bookings.mine",
+        "x.bookings.myMisses",
         "x.bookings.myOneToOnes",
         "x.bookings.myRooms",
         "x.bookings.oneToOneCheck",
@@ -14051,6 +14054,7 @@
         "x.bookings.family",
         "x.bookings.joinLink",
         "x.bookings.mine",
+        "x.bookings.myMisses",
         "x.bookings.myOneToOnes",
         "x.bookings.myRooms",
         "x.bookings.oneToOneCheck",
@@ -14065,7 +14069,7 @@
     },
     {
       "name": "x.bookings.cancel",
-      "description": "Cancel one of the signed-in customer's bookings. First without `confirm`: the host says whether a cancel now is in time (`cancelled`, the class's use given back) or late (`late_cancelled`, the use kept), by its clock. Then with `confirm: true` and `expect` set to that answer: cancelled as said, or refused if it has become late meanwhile, so a customer never loses a use they were told they would keep. After the class starts it cannot be cancelled. (Extension tool from Bookings 0.1.0.)",
+      "description": "Cancel one of the signed-in customer's bookings. First without `confirm`: the host says whether a cancel now is in time (`cancelled`, the class's use given back) or late (`late_cancelled`, the use kept), by its clock. Then with `confirm: true` and `expect` set to that answer: cancelled as said, or refused if it has become late meanwhile, so a customer never loses a use they were told they would keep. A late cancel may also cost an amount (`cost`, `fee`): send the fee they were told as `expectFee`, and a larger one is refused. After the class starts, or once the business lets nobody cancel, it cannot be cancelled. (Extension tool from Bookings 0.1.0.)",
       "risk": "write",
       "audiences": ["customer"],
       "kind": "mutation",
@@ -14085,6 +14089,12 @@
             "type": "string",
             "enum": ["cancelled", "late_cancelled"],
             "description": "What the preview said; with confirm, cancel only into this state"
+          },
+          "expectFee": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "The fee the preview said, in minor units; with confirm, never charge more"
           }
         },
         "required": ["bookingId"],
@@ -14113,6 +14123,19 @@
               },
               "message": {
                 "type": "string"
+              },
+              "cost": {
+                "type": "string",
+                "enum": ["free", "used", "fee", "free_one", "nothing_counted", "refused"],
+                "description": "free: in time. used: the class is used. fee: used, and `fee` is charged. free_one: late, but one of the year's free ones. nothing_counted: late, but not their doing. refused: a customer can't cancel it any more"
+              },
+              "fee": {
+                "description": "In minor units of the business's currency",
+                "type": ["number", "null"]
+              },
+              "freeUntil": {
+                "description": "When a free cancel ends, or ended (ISO 8601)",
+                "type": ["string", "null"]
               }
             },
             "required": ["result", "state", "late", "dropIn", "message"],
@@ -14287,6 +14310,7 @@
         "x.bookings.family",
         "x.bookings.joinLink",
         "x.bookings.mine",
+        "x.bookings.myMisses",
         "x.bookings.myOneToOnes",
         "x.bookings.myRooms",
         "x.bookings.oneToOneCheck",
@@ -14489,6 +14513,7 @@
         "x.bookings.family",
         "x.bookings.joinLink",
         "x.bookings.mine",
+        "x.bookings.myMisses",
         "x.bookings.myOneToOnes",
         "x.bookings.myRooms",
         "x.bookings.oneToOneCheck",
@@ -14682,6 +14707,7 @@
         "x.bookings.family",
         "x.bookings.joinLink",
         "x.bookings.mine",
+        "x.bookings.myMisses",
         "x.bookings.myOneToOnes",
         "x.bookings.myRooms",
         "x.bookings.oneToOneCheck",
@@ -15471,6 +15497,7 @@
         "x.bookings.family",
         "x.bookings.joinLink",
         "x.bookings.mine",
+        "x.bookings.myMisses",
         "x.bookings.myOneToOnes",
         "x.bookings.myRooms",
         "x.bookings.oneToOneCheck",
@@ -15548,6 +15575,14 @@
                 "cancelBy": {
                   "description": "While booked: until when a cancel is in time and gives the class back (ISO 8601), as the host says; null once a cancel would be late, or when not booked",
                   "type": ["string", "null"]
+                },
+                "freeEnded": {
+                  "description": "While booked and a cancel would be late: when free cancelling ended",
+                  "type": ["string", "null"]
+                },
+                "cannotCancel": {
+                  "type": "boolean",
+                  "description": "While booked: it can't be cancelled any more; staff may still"
                 },
                 "dropInOrderId": {
                   "description": "A drop-in's order (pending: pay it with order.checkout); null otherwise",
@@ -15651,6 +15686,8 @@
                 "holderId",
                 "bookedAt",
                 "cancelBy",
+                "freeEnded",
+                "cannotCancel",
                 "dropInOrderId",
                 "classId",
                 "title",
@@ -15911,6 +15948,7 @@
         "x.bookings.family",
         "x.bookings.joinLink",
         "x.bookings.mine",
+        "x.bookings.myMisses",
         "x.bookings.myOneToOnes",
         "x.bookings.myRooms",
         "x.bookings.oneToOneCheck",
@@ -16158,6 +16196,7 @@
         "x.bookings.family",
         "x.bookings.joinLink",
         "x.bookings.mine",
+        "x.bookings.myMisses",
         "x.bookings.myOneToOnes",
         "x.bookings.myRooms",
         "x.bookings.oneToOneCheck",
@@ -16168,6 +16207,108 @@
         "x.bookings.rooms",
         "x.bookings.timetable"
       ],
+      "pack": "bookings"
+    },
+    {
+      "name": "x.bookings.myMisses",
+      "description": "How many of the year's free late cancels the signed-in customer has used, and, where the business stops people booking ahead after too many missed classes, how many they have now. With personId, a child's (see family). Read-only. (Extension tool from Bookings 0.1.0.)",
+      "risk": "read",
+      "audiences": ["customer"],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "personId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "late": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "allowed": {
+                    "type": "number"
+                  },
+                  "used": {
+                    "type": "number"
+                  },
+                  "year": {
+                    "type": "string"
+                  }
+                },
+                "required": ["allowed", "used", "year"],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null when the business has no free ones"
+          },
+          "missed": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "allowed": {
+                    "type": "number"
+                  },
+                  "used": {
+                    "type": "number"
+                  },
+                  "year": {
+                    "type": "string"
+                  }
+                },
+                "required": ["allowed", "used", "year"],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Free no-shows, where the business counts them apart"
+          },
+          "tooMany": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "most": {
+                    "type": "number"
+                  },
+                  "days": {
+                    "type": "number"
+                  },
+                  "stopDays": {
+                    "type": "number"
+                  },
+                  "count": {
+                    "type": "number"
+                  }
+                },
+                "required": ["most", "days", "stopDays", "count"],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "This many in this many days stops them booking ahead; null when nothing does"
+          }
+        },
+        "required": ["late", "missed", "tooMany"],
+        "additionalProperties": false
+      },
+      "invalidates": [],
       "pack": "bookings"
     },
     {

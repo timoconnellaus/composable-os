@@ -181,6 +181,13 @@ const WHY = {
    * `rec_*` views do not carry (the bill-to's own columns; lines are no object).
    */
   accounting: "accounting: the runner's read of an issued document it sends to the books",
+  /**
+   * Late cancels and no-shows (stage 164, ADR 2240): one Person's own bookings counted, the
+   * bookings of the class a late cancel gave its place back to, the day a Person joined, and what
+   * the minute step settles. The caller read the booking, or the Person, through the seam first;
+   * what is answered is a number, or why one cost nothing, never anyone else's booking.
+   */
+  misses: "misses: a count of a settled Person's bookings, whether a place was taken, what is due",
 } as const;
 type Why = (typeof WHY)[keyof typeof WHY];
 
@@ -196,6 +203,9 @@ const REMAINING: Record<string, [reads: number, why: Why]> = {
   // Stage 36 (ADR 0740): a private mark deletes the summaries built from its conversation's
   // activities, found by the conversation in one statement.
   "ai/summaries.ts": [17, WHY.later],
+  "misses/count.ts": [6, WHY.misses],
+  "misses/settle.ts": [2, WHY.misses],
+  "operations/misses.ts": [4, WHY.misses],
   "finance/book.ts": [9, WHY.finance],
   "accounting/documents.ts": [5, WHY.accounting],
   "accounting/readback.ts": [1, WHY.accounting],

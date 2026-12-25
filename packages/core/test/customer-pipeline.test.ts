@@ -679,6 +679,10 @@ describe("the closed handler context (ADR 0413)", () => {
       // Stage 42 (ADR 0476) and stage 28 (ADR 0444): they read which records show an item.
       "media.play",
       "media.serve",
+      // Stage 164 (ADR 2240): the free ones and the misses are counted from core tables, for the
+      // caller, or a child they act for, only.
+      "misses.mine",
+      "misses.preview",
       // Stage 145 (ADR 2050): the hours and the closed dates; rooms go through the seam.
       "openingHours.now",
       // Stage 34 step 4 (ADR 0693): the host reprices the caller's own pending order with a code.
