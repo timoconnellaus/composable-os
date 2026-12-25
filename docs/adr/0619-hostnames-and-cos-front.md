@@ -524,7 +524,7 @@ staging check's step 3b extended to a staff hostname that signs in) is for later
 ## Amended 2026-12-23: a product's domain (stage 133)
 
 "One domain is one client's" now has one exception: a domain the operator has declared as a
-product's, whose DNS we hold ([ADR 1810](1810-a-products-domain-shared-by-its-customers.md)). Many
+product's, whose DNS we hold ([ADR 1820](1820-a-products-domain-shared-by-its-customers.md)). Many
 clients have a staff and a desk hostname there. Rules (a), (b) and (c) apply to it as to the
 fleet's registrable domain: no `web` or `preview` hostname, no allowed origin, `__Host-` cookies
 only. A client's own domain is still that client's alone.

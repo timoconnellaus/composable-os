@@ -13,7 +13,16 @@
 //   generated client's API version.
 // - 10: brand.ts is written from product.ts, and the native base theme reads it.
 import { createVerify, generateKeyPairSync } from "node:crypto";
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { crc32, deflateSync } from "node:zlib";
@@ -337,6 +346,100 @@ describe("a product's staff theme on the phone (ADR 1041 as amended 2026-12-11)"
     expect(read("apps/mobile/src/blocks/brand.ts")).toContain(
       'product: { name: "Gym", mode: "light" },',
     );
+    // The look the app has until the business chooses (stage 141).
+    write(
+      "product.ts",
+      read("product.ts").replace("colours: {", 'mode: "dark",\n      colours: {'),
+    );
+    expect((await cos(["client", "generate"])).code).toBe(0);
+    expect(read("apps/mobile/src/blocks/brand.ts")).toContain(
+      'product: { name: "Gym", mode: "dark" },',
+    );
+    write("product.ts", read("product.ts").replace('\n  theme: "Gym",', ""));
+    const refused = await cos(["client", "generate"]);
+    expect(refused.code).toBe(1);
+    expect(refused.output).toContain("product.ts names no theme");
+  });
+});
+
+/** What the made app's own type check says, with the platform's packages read from source. */
+function typeErrors(): string[] {
+  const source = (path: string) => [join(root, path)];
+  // What the app's own install brings; the copied blocks' icons come with the blocks here.
+  const installed = join(dir, "apps/mobile/node_modules");
+  if (!existsSync(installed)) {
+    symlinkSync(join(root, "templates/client/apps/mobile/node_modules"), installed);
+  }
+  const config = ts.getParsedCommandLineOfConfigFile(
+    join(dir, "apps/mobile/tsconfig.json"),
+    {},
+    { ...ts.sys, onUnRecoverableConfigFileDiagnostic: () => {} },
+  );
+  if (!config) throw new Error("the app's tsconfig.json was not read");
+  const program = ts.createProgram(config.fileNames, {
+    ...config.options,
+    paths: {
+      "@composable-os/pack-*/client": source("packs/*/client/index.ts"),
+      "@composable-os/pack-*/messages": source("packs/*/messages/en.ts"),
+      "lucide-react-native": source("blocks/node_modules/lucide-react-native"),
+      "react-native-svg": source("blocks/node_modules/react-native-svg"),
+    },
+  });
+  return ts
+    .getPreEmitDiagnostics(program)
+    .map(
+      (d) =>
+        `${d.file?.fileName.slice(dir.length)}: ${ts.flattenDiagnosticMessageText(d.messageText, "\n")}`,
+    );
+}
+
+describe("the app's tabs (stage 141)", () => {
+  const TABS = "apps/mobile/src/tabs.tsx";
+  const list = (...packs: string[]) =>
+    write(
+      "product.ts",
+      read("product.ts").replace(/packs: \[[^\]]*\]/, `packs: ${JSON.stringify(packs)}`),
+    );
+
+  it("a new app runs on the shared shell with Home and Account, and compiles", async () => {
+    await gym();
+    expect(read("apps/mobile/App.tsx")).toContain("<AppShell");
+    expect(read("blocks.lock.json")).toContain('"native-app"');
+    expect(read(TABS)).toContain('["home", "account"]');
+    expect(existsSync(join(dir, "apps/mobile/src/tabs.members.tsx"))).toBe(false);
+    expect(typeErrors()).toEqual([]);
+  }, 120_000);
+
+  it("a gym's member app gives it the five tabs, with the packs they join, and compiles", async () => {
+    await gym();
+    // Without every pack the tabs need, they are left as they were, and it says which.
+    list("bookings");
+    const early = await cos(["add", "bookings-native-member-app"]);
+    expect(early.code, early.output).toBe(0);
+    expect(early.output).toContain("product.ts does not list programs, content, levels");
+    expect(read(TABS)).toContain('["home", "account"]');
+    list("bookings", "programs", "content", "levels");
+    const added = await cos(["add", "bookings-native-member-app"]);
+    expect(added.code, added.output).toBe(0);
+    expect(added.output).toContain(`${TABS} now has the app's tabs`);
+    expect(read(TABS)).toContain('["home", "book", "calendar", "training", "account"]');
+    expect(read("blocks.lock.json")).toContain('"programs-native-training"');
+    expect(read("blocks.lock.json")).toContain('"content-native-news"');
+    expect(read("blocks.lock.json")).toContain('"levels-native-mine"');
+    expect(read("blocks.lock.json")).toContain('"bookings-native-one-to-ones"');
+    expect((await cos(["client", "generate"])).code).toBe(0);
+    expect(typeErrors()).toEqual([]);
+  }, 120_000);
+
+  it("tabs the client has changed are never written over", async () => {
+    await gym();
+    list("bookings", "programs", "content", "levels");
+    write(TABS, `${read(TABS)}\n// ours\n`);
+    const added = await cos(["add", "bookings-native-member-app"]);
+    expect(added.code, added.output).toBe(0);
+    expect(added.output).toContain(`${TABS} has your changes`);
+    expect(read(TABS)).toContain("// ours");
+    expect(read("blocks.lock.json")).not.toContain('"content-native-news"');
   });
 });
 

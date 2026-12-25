@@ -3,7 +3,7 @@
 // pipeline (field changes, job changes, task completion), never through activity.log.
 //
 // A note has a level (stage 56, ADR 0830): `staff` (every staff account, as every activity was),
-// `coaches` or `sensitive`. The seam leaves out of every read here the notes the caller may not
+// `carers` or `sensitive`. The seam leaves out of every read here the notes the caller may not
 // read (`visibleTable(ctx, "activity")`, visibility/notes.ts); a sensitive one is listed as a
 // locked row, its text read by `note.open`. Who may change, delete or lower a note is decided here
 // (ADR 0832): its author, or `notes:manage` (with `notes:sensitive` for a sensitive one), and a
@@ -29,6 +29,7 @@ import {
   selectFields,
 } from "../list.ts";
 import { defineOperation, type HandlerContext, type RecordChange } from "../operation.ts";
+import { inProductWords } from "../product.ts";
 import { jsonList } from "../records/common.ts";
 import {
   filesOfNotes,
@@ -145,10 +146,10 @@ const commonLogFields = {
 const levelSchema = z
   .enum(NOTE_LEVELS)
   .describe(
-    "Who may read the note: staff (every staff account, the default), coaches (its author, the " +
+    "Who may read the note: staff (every staff account, the default), carers (its author, the " +
       "staff who look after the one Person it is about, and managers) or sensitive (its author " +
       "and the people the business named one by one; every opening is recorded). A note at " +
-      "coaches or sensitive is about exactly one Person. Notes only.",
+      "carers or sensitive is about exactly one Person. Notes only.",
   );
 
 const kindIdSchema = z
@@ -226,7 +227,7 @@ export const activitySchema = z.object({
   /** The inbox conversation a message or staff note belongs to (stage 36, ADR 0740). */
   conversationId: z.string().nullable().optional(),
   /** A note kept from the whole staff (stage 56): its level. Absent: `staff`. */
-  level: z.enum(["coaches", "sensitive"]).optional(),
+  level: z.enum(["carers", "sensitive"]).optional(),
   /** A sensitive note listed without its text: open it with note.open (every opening recorded). */
   locked: z.boolean().optional(),
   /** A note's kind (stage 56, ADR 0833). */
@@ -438,11 +439,11 @@ function activitySnapshot(
 }
 
 /**
- * A read that returned the text of `coaches` notes is audited, one row per call naming their ids
+ * A read that returned the text of `carers` notes is audited, one row per call naming their ids
  * and no text (stage 56, ADR 0830). Sensitive notes are locked here; `note.open` audits those.
  */
 export function auditNoteReads(ctx: HandlerContext, activities: readonly Activity[]): void {
-  const notes = activities.filter((a) => a.level === "coaches").map((a) => a.id);
+  const notes = activities.filter((a) => a.level === "carers").map((a) => a.id);
   if (notes.length) ctx.auditRead?.({ notes });
 }
 
@@ -471,12 +472,14 @@ export function restrictedChange(
   return { diff, restricted: true };
 }
 
-/** A note at `coaches` or `sensitive` is about exactly one Person, so "whose" has one answer. */
+/** A note at `carers` or `sensitive` is about exactly one Person, so "whose" has one answer. */
 function assertOnePerson(level: NoteLevel, links: readonly { object: string }[]): void {
   if (level === "staff") return;
   if (links.filter((link) => link.object === "person").length !== 1) {
     throw new ValidationError(
-      "A note kept to a client's coaches, or sensitive, is about exactly one person: link it to one",
+      inProductWords(
+        "A note kept to a client's {term:staffmembers}, or sensitive, is about exactly one person: link it to one",
+      ),
       { field: "links", rule: "note_one_person" },
     );
   }
@@ -677,7 +680,9 @@ export const activityLog = defineOperation({
     if (level !== "staff" && ctx.actor !== "human") {
       // An AI drafts a note with activity.proposeNote; a note kept from the staff is a person's.
       throw new ForbiddenError(
-        "Only a person writes a note kept to a client's coaches or sensitive",
+        inProductWords(
+          "Only a person writes a note kept to a client's {term:staffmembers} or sensitive",
+        ),
         {
           rule: "note_level_person",
         },
@@ -1204,7 +1209,7 @@ export const activityGetBody = defineOperation({
     if (!row) throw new NotFoundError("activity", input.id);
     // A sensitive note's text is read with note.open, each opening recorded.
     if (row.level === "sensitive") return { id: row.id, body: null, full: false };
-    if (row.level === "coaches") ctx.auditRead?.({ notes: [row.id] });
+    if (row.level === "carers") ctx.auditRead?.({ notes: [row.id] });
     if (row.body_ref && ctx.blobs) {
       const body = await ctx.blobs.get(row.body_ref);
       if (body !== null) return { id: row.id, body, full: true };

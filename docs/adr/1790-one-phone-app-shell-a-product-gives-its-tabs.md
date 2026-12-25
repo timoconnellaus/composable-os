@@ -35,7 +35,10 @@ would leave Tradies to write a second one.
    Stock pack's van screen does), so no screen scrolls inside another.
 6. **A product's tabs are a block of the pack that leads it.** The crew's are
    `jobs-native-crew-app` (`crewTabs`): My day, Van stock when the app passes the Stock pack's
-   screen in, and Account with the iPhone's "Directions open in". A pack's block does not import
+   screen in, and Account with the iPhone's "Directions open in". A gym's members' are
+   `bookings-native-member-app` (`memberTabs`, added 2026-12-23): Training, which is the Programs
+   pack's `TrainingTab` passed in by the app, Classes, Bookings, and Account on `native-account`,
+   which takes a title, rows of the app's own and a Sign out. A pack's block does not import
    another pack's block; the app joins them.
 7. **What is kept on the phone is given by the app** (a storage shaped like AsyncStorage), never
    reached for by a block.
@@ -47,6 +50,11 @@ would leave Tradies to write a second one.
    `useWholeScreen` (`native-base`), and the shell hides the tab bar while it is drawn. The gym's
    agreed screens do (a class, a session: each has its own button along the foot); the crew's keep
    the tabs under a visit, as agreed there.
+10. **Several packs can share a tab** (added 2026-12-25, ADR
+    [2010](2010-five-tabs-and-the-parts-packs-put-on-them.md)): a tab takes `parts`, a tab can be
+    opened at a thing by its id, `show` draws a screen over a tab, and the shell takes `headerRight`
+    and `link`. A gym's members have five tabs: Home, Book, Calendar, Training and Account. What was
+    Classes is under Book, and what was Bookings is Calendar.
 
 ## Not decided here
 
@@ -58,6 +66,10 @@ would leave Tradies to write a second one.
 
 ## Consequences
 
-- The gym members' tabs go on the same shell when its screens are ready; the session building
-  them agreed to this on 2026-12-23.
+- The gym members' app asks for agreements in Account, not over a class being booked: that step
+  (`native-agree` over `TimetableScreen`) has no agreed design yet, so `memberTabs` leaves it off.
+  2026-12-24: it has one now, and is built: `memberTabs` gives the Classes tab the account's
+  agreements, and "Book class" asks for what is due on the way to the booking.
+- A video and a buzz are the app's (`DemoVideo`, `onRestDone`, `onHoldDone`): they need native
+  packages a block does not bring.
 - An account's name is not on the Account tab yet: no operation a crew role may call gives it.

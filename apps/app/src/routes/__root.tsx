@@ -11,6 +11,7 @@ import {
 import type { ReactNode } from "react";
 import { PreviewBridge } from "#/components/build/preview-bridge";
 import { NotFoundPage } from "../components/not-found.tsx";
+import { glossaryContent, PRODUCT_GLOSSARY_META } from "../components/product-glossary.ts";
 import { currentProductName, PRODUCT_NAME_META } from "../components/product-name.ts";
 import { staffTheme, ThemedHtml } from "../components/product-theme.tsx";
 import { THEME_INIT_SCRIPT, ThemeProvider, useTheme } from "../components/theme.tsx";
@@ -45,6 +46,8 @@ function RootDocument({ children }: { children: ReactNode }) {
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
         {/* The deployment's product name (issue #155), written by the server, read by the page. */}
         <meta name={PRODUCT_NAME_META} content={currentProductName()} />
+        {/* The product's words (ADR 1400), the same way: what the packs' messages read in. */}
+        <meta name={PRODUCT_GLOSSARY_META} content={glossaryContent()} />
         <HeadContent />
       </head>
       <body className="min-h-svh font-sans antialiased">

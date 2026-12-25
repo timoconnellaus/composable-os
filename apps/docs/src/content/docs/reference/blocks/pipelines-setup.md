@@ -6,7 +6,7 @@ editUrl: false
 
 Pipeline set-up (stage 103 step 5, ADR 1370): the business's pipelines, a new one from a template or blank, one pipeline's steps and the follow-ups on each, the sources people arrive from, what moves a card by itself and how messages go out. Reached from a board's Pipeline settings. The templates, the sources and what moves a card are the business's records: a product's setup makes the first ones and the business changes them. It holds no rule. A step in use is not removed, a plan is an admin's to save and what may be sent to whom is decided when it is due: all the host's, shown here as it answers.
 
-<img class="cos-screen" src="/screens/pipelines-setup.png" alt="pipelines-setup, drawn with dummy data" width="1024" height="867" loading="lazy" decoding="async" />
+<img class="cos-screen" src="/screens/pipelines-setup.png" alt="pipelines-setup, drawn with dummy data" width="1024" height="928" loading="lazy" decoding="async" />
 
 Drawn with dummy data.
 

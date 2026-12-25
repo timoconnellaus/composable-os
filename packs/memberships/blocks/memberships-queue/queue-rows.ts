@@ -1,9 +1,9 @@
 // The memberships queue's rows (stage 96 step 9), from the subscriptions the host lists and the
-// people who hold them: the groups the generated view (queue-view.tsx) draws. Display only: which
-// state a membership is in is the payment provider's, mirrored by the host; nothing here works out
-// a date or an amount.
-import { formatDay, formatMinor } from "@composable-os/client";
-import type { MembershipSubscription } from "@composable-os/pack-memberships/client";
+// people who hold them: the groups the view (queue-view.tsx) draws. Display only: which state a
+// membership is in is the payment provider's, mirrored by the host; nothing here works out a date
+// or an amount.
+import { formatDay } from "@composable-os/client";
+import { type MembershipSubscription, rateWords } from "@composable-os/pack-memberships/client";
 import { t } from "@composable-os/pack-memberships/messages";
 
 /** One person's row, as the view's rows take it. */
@@ -26,12 +26,9 @@ export interface QueueGroups {
 
 const day = (iso: string | null | undefined) => formatDay(iso, { weekday: "short", year: false });
 
-/** "$65 a week": one period's price, as the host gave it. */
+/** "$65 a week", "$64 every 2 weeks": one period's price, as the host gave it. */
 export function priceWords(sub: MembershipSubscription): string {
-  return t("gym.memberships.queue.price", {
-    price: formatMinor(sub.amount, sub.currency),
-    interval: sub.interval,
-  });
+  return rateWords(sub.amount, sub.currency, { interval: sub.interval, count: sub.intervalCount });
 }
 
 /** Which group a membership is in, or none when nothing about it needs anyone. */

@@ -6,11 +6,13 @@ import { StrictMode, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { type Chrome, ChromeShell } from "../../parts/shell/chrome.tsx";
 import "../../frames/frames.css";
+import { wearWords } from "../../src/words.ts";
 import { GYMS } from "./model.ts";
 import { SetUpAClass } from "./set-up-a-class.tsx";
 
 document.documentElement.dataset.brand = "Gym";
 document.documentElement.dataset.theme = "Light";
+wearWords(true);
 
 const BAR = 52;
 

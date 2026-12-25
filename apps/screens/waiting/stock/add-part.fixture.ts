@@ -1,6 +1,5 @@
-// The sample data of AddPartView's frames (design/apps/trade.figcraft#119189), written by design/tools/gen.mjs
-// --fixture: each frame's rows and data as the design draws them, edited by the step into the
-// operation's output shape. A frames check draws the screen with each (design/frames.json).
+// The sample data of AddPartView's mock-ups: each one's rows and data, in the operation's output
+// shape.
 import type { AddPartViewProps } from "./add-part.tsx";
 
 export const fixture = {
@@ -161,6 +160,8 @@ export const fixture = {
     value: "1",
     count3: 1,
     title17: "Cistern inlet valve",
+    inVanLabel: "Cistern inlet valve",
+    noneLeftLabel: "Cistern inlet valve",
     query: "inlet",
     count: "1",
     place2: "Van 1",
@@ -329,6 +330,8 @@ export const fixture = {
     value: "1",
     count3: 1,
     title17: "Cistern inlet valve",
+    inVanLabel: "Cistern inlet valve",
+    noneLeftLabel: "Cistern inlet valve",
     query: "inlet",
     count: "1",
     place2: "Van 1",
@@ -508,6 +511,8 @@ export const fixture = {
     value: "1",
     count3: 1,
     title17: "Cistern inlet valve",
+    inVanLabel: "Cistern inlet valve",
+    noneLeftLabel: "Cistern inlet valve",
     setNumber: true,
   },
   /** Frame 119974. */
@@ -667,6 +672,8 @@ export const fixture = {
     value: "1",
     count3: 1,
     title17: "PVC trap 50 mm",
+    inVanLabel: "PVC trap 50 mm",
+    noneLeftLabel: "PVC trap 50 mm",
     query: "inlet",
     count: "1",
     place2: "Van 1",

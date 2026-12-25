@@ -103,7 +103,8 @@ class resolves in the shared stylesheets; every word through the `avoid-ai-writi
 ## Next, once the owner has agreed the design
 
 1. Rounds with the owner on the working defaults above (the `design-screens` skill).
-2. The FigCraft frames in `design/apps/trade.figcraft`, drawn from the agreed mockups.
+2. The FigCraft frames in `design/apps/trade.figcraft`, drawn from the agreed mockups. (2026-12-24: FigCraft is gone, ADR 1830, so there are no frames to draw. The build follows the
+   agreed mock-ups, ADR 1770.)
 3. The screens belong to the Invoicing pack (stage 35 step 10), which is not built. Tradies would
    declare where they sit in its menu.
 4. Record the agreed screens in `skills/product-tradies/SKILL.md`.

@@ -5,7 +5,7 @@
 //
 //   1. the holder's counter for the period, made at nought if it is the period's first use, with
 //      the limit copied from the holder's terms;
-//   2. `used = used + 1` on it, refused by migration 0533's trigger past the limit;
+//   2. `used = used + units` on it (one, unless the spender declares more), refused by migration 0533's trigger past the limit;
 //   3. the use row, refused by its trigger when the holder is not the spender's Person's, is not
 //      live, its Person is in the Trash, or it is not valid at the spender's time.
 //
@@ -128,6 +128,8 @@ export interface SpendRequest {
   at: string;
   atDate: string;
   by: Mover;
+  /** How many uses it spends (ADR 2120): one unless its declaration says more. */
+  units?: number | undefined;
   /** The use this one takes over (a moved or re-spent spender's). */
   movedFrom?: string | null;
   /** The use's id (default a new alu_ id). */
@@ -144,7 +146,7 @@ function periodInsert(holder: RecordRef, period: AllowancePeriod, zone: string, 
 }
 
 /**
- * The statements that spend one use (see the header). Queue them in the batch of the spender's
+ * The statements that spend a record's uses, one or more (see the header). Queue them in the batch of the spender's
  * write; the batch fails with an allowance refusal when the holder cannot pay.
  */
 export function spendStatements(
@@ -152,17 +154,17 @@ export function spendStatements(
   now: string,
 ): { id: string; statements: CompiledQuery[] } {
   const id = request.id ?? newId("allowanceUse");
-  const { holder, period, zone } = request;
+  const { holder, period, zone, units = 1 } = request;
   return {
     id,
     statements: [
       periodInsert(holder, period, zone, now),
       CompiledQuery.raw(
-        "UPDATE core_allowance_period SET used = used + 1, updated_at = ? WHERE object_type = ? AND record_id = ? AND period = ? AND zone = ?",
-        [now, holder.object, holder.id, period.key, zone],
+        "UPDATE core_allowance_period SET used = used + CAST(? AS bigint), updated_at = ? WHERE object_type = ? AND record_id = ? AND period = ? AND zone = ?",
+        [units, now, holder.object, holder.id, period.key, zone],
       ),
       CompiledQuery.raw(
-        "INSERT INTO core_allowance_use (id, object_type, record_id, period, zone, spender_type, spender_id, person_id, at, at_date, spent_at, spent_by, moved_from) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        "INSERT INTO core_allowance_use (id, object_type, record_id, period, zone, spender_type, spender_id, person_id, at, at_date, spent_at, spent_by, moved_from, units) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         [
           id,
           holder.object,
@@ -177,6 +179,7 @@ export function spendStatements(
           now,
           request.by,
           request.movedFrom ?? null,
+          units,
         ],
       ),
     ],
@@ -185,13 +188,13 @@ export function spendStatements(
 
 /**
  * The statements that give back the spender's open use, if it has one: its period's counter goes
- * down by one and the use is marked returned. Idempotent.
+ * down by the units it spent and the use is marked returned. Idempotent.
  */
 export function returnStatements(spender: RecordRef, by: Mover, now: string): CompiledQuery[] {
   return [
     CompiledQuery.raw(
-      "UPDATE core_allowance_period SET used = used - 1, updated_at = ? WHERE (object_type, record_id, period, zone) IN (SELECT object_type, record_id, period, zone FROM core_allowance_use WHERE spender_type = ? AND spender_id = ? AND returned_at IS NULL)",
-      [now, spender.object, spender.id],
+      "UPDATE core_allowance_period SET used = used - (SELECT u.units FROM core_allowance_use u WHERE u.spender_type = ? AND u.spender_id = ? AND u.returned_at IS NULL), updated_at = ? WHERE (object_type, record_id, period, zone) IN (SELECT object_type, record_id, period, zone FROM core_allowance_use WHERE spender_type = ? AND spender_id = ? AND returned_at IS NULL)",
+      [spender.object, spender.id, now, spender.object, spender.id],
     ),
     CompiledQuery.raw(
       "UPDATE core_allowance_use SET returned_at = ?, returned_by = ? WHERE spender_type = ? AND spender_id = ? AND returned_at IS NULL",
@@ -206,7 +209,7 @@ export function returnStatements(spender: RecordRef, by: Mover, now: string): Co
  * limit leaves what was spent.
  */
 export function rekeyStatements(
-  use: { id: string; holder: RecordRef; period: string; zone: string },
+  use: { id: string; holder: RecordRef; period: string; zone: string; units: number },
   to: { period: AllowancePeriod; zone: string },
   now: string,
 ): CompiledQuery[] {
@@ -214,12 +217,12 @@ export function rekeyStatements(
   return [
     periodInsert(holder, to.period, to.zone, now),
     CompiledQuery.raw(
-      "UPDATE core_allowance_period SET used = used - 1, updated_at = ? WHERE object_type = ? AND record_id = ? AND period = ? AND zone = ?",
-      [now, holder.object, holder.id, use.period, use.zone],
+      "UPDATE core_allowance_period SET used = used - CAST(? AS bigint), updated_at = ? WHERE object_type = ? AND record_id = ? AND period = ? AND zone = ?",
+      [use.units, now, holder.object, holder.id, use.period, use.zone],
     ),
     CompiledQuery.raw(
-      "UPDATE core_allowance_period SET used = used + 1, rekeyed = rekeyed + 1, updated_at = ? WHERE object_type = ? AND record_id = ? AND period = ? AND zone = ?",
-      [now, holder.object, holder.id, to.period.key, to.zone],
+      "UPDATE core_allowance_period SET used = used + CAST(? AS bigint), rekeyed = rekeyed + 1, updated_at = ? WHERE object_type = ? AND record_id = ? AND period = ? AND zone = ?",
+      [use.units, now, holder.object, holder.id, to.period.key, to.zone],
     ),
     CompiledQuery.raw("UPDATE core_allowance_use SET period = ?, zone = ? WHERE id = ?", [
       to.period.key,
@@ -247,7 +250,7 @@ export function dropAllowanceStatements(
   }
   return [
     CompiledQuery.raw(
-      "UPDATE core_allowance_period SET used = used - (SELECT count(*) FROM core_allowance_use u WHERE u.spender_type = ? AND u.returned_at IS NULL AND u.object_type = core_allowance_period.object_type AND u.record_id = core_allowance_period.record_id AND u.period = core_allowance_period.period AND u.zone = core_allowance_period.zone), updated_at = ? WHERE (object_type, record_id, period, zone) IN (SELECT object_type, record_id, period, zone FROM core_allowance_use WHERE spender_type = ? AND returned_at IS NULL)",
+      "UPDATE core_allowance_period SET used = used - (SELECT coalesce(sum(u.units), 0) FROM core_allowance_use u WHERE u.spender_type = ? AND u.returned_at IS NULL AND u.object_type = core_allowance_period.object_type AND u.record_id = core_allowance_period.record_id AND u.period = core_allowance_period.period AND u.zone = core_allowance_period.zone), updated_at = ? WHERE (object_type, record_id, period, zone) IN (SELECT object_type, record_id, period, zone FROM core_allowance_use WHERE spender_type = ? AND returned_at IS NULL)",
       [object, now, object],
     ),
     CompiledQuery.raw("DELETE FROM core_allowance_use WHERE spender_type = ?", [object]),

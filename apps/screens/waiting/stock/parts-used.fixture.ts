@@ -1,6 +1,5 @@
-// The sample data of PartsUsedView's frames (design/apps/trade.figcraft#119080), written by design/tools/gen.mjs
-// --fixture: each frame's rows and data as the design draws them, edited by the step into the
-// operation's output shape. A frames check draws the screen with each (design/frames.json).
+// The sample data of PartsUsedView's mock-ups: each one's rows and data, in the operation's output
+// shape.
 import type { PartsUsedViewProps } from "./parts-used.tsx";
 
 export const fixture = {
@@ -30,6 +29,7 @@ export const fixture = {
     value: "2",
     count: 2,
     title3: "PTFE tape",
+    onJobLabel: "PTFE tape",
     action: "Undo",
     message: "1 Cistern inlet valve used from Van 1",
   },
@@ -59,6 +59,7 @@ export const fixture = {
     value: "2",
     count: 2,
     title3: "PTFE tape",
+    onJobLabel: "PTFE tape",
     action: "Undo",
     message: "1 Cistern inlet valve used from Van 1",
     none: true,
@@ -92,6 +93,7 @@ export const fixture = {
     value: "2",
     count: 2,
     title3: "PTFE tape",
+    onJobLabel: "PTFE tape",
     action: "Undo",
     message: "1 Cistern inlet valve used from Van 1",
     used: true,
@@ -122,6 +124,7 @@ export const fixture = {
     value: "2",
     count: 2,
     title3: "PTFE tape",
+    onJobLabel: "PTFE tape",
     action: "Undo",
     message: "1 Cistern inlet valve used from Van 1",
     noSignal: true,
@@ -154,6 +157,7 @@ export const fixture = {
     value: "2",
     count: 2,
     title3: "PTFE tape",
+    onJobLabel: "PTFE tape",
     change: true,
   },
 } satisfies Record<string, Partial<PartsUsedViewProps>>;

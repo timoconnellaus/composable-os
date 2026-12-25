@@ -104,7 +104,9 @@ test("disqualify a lead with a reason", async ({ page }) => {
   await createLead(page, token, orgName);
   await page.getByRole("button", { name: "Disqualify" }).click();
   const dialog = page.getByRole("alertdialog");
-  await expect(dialog.getByRole("button", { name: "Disqualify" })).toBeDisabled();
+  // Pressed with no reason chosen, it says so at the field and nothing happens (ADR 1317).
+  await dialog.getByRole("button", { name: "Disqualify" }).click();
+  await expect(dialog.getByText("Choose one")).toBeVisible();
   await dialog.getByRole("combobox", { name: "Reason" }).click();
   await page.getByRole("option", { name: "No budget" }).click();
   await dialog.getByRole("button", { name: "Disqualify" }).click();

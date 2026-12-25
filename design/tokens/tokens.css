@@ -345,6 +345,8 @@
   --dark-native-buttonborder: var(--black-a0);
   --light-native-primarytext: var(--zinc-900);
   --dark-native-primarytext: var(--grey-50);
+  --light-native-child: var(--purple-500);
+  --dark-native-child: var(--purple-300);
   --brand-radius-sm: var(--corner-6);
   --brand-radius-md: var(--corner-8);
   --brand-radius-lg: var(--corner-10);
@@ -357,6 +359,7 @@
 }
 /* Brand · Tradies */
 [data-brand="Tradies"] {
+  --brand-of: "product";
   --light-background: var(--white-2);
   --dark-background: var(--stone-960);
   --light-foreground: var(--stone-950);
@@ -449,6 +452,7 @@
 }
 /* Brand · Gym */
 [data-brand="Gym"] {
+  --brand-of: "product";
   --light-background: var(--white-2);
   --dark-background: var(--navy-920);
   --light-foreground: var(--navy-910);
@@ -529,6 +533,7 @@
   --dark-native-buttonborder: var(--navy-420);
   --light-native-primarytext: var(--navy-910);
   --dark-native-primarytext: var(--lime-500);
+  --dark-native-child: var(--lavender-300);
   --brand-radius-sm: var(--corner-6);
   --brand-radius-md: var(--corner-8);
   --brand-radius-lg: var(--corner-10);
@@ -541,6 +546,7 @@
 }
 /* Brand · Ghetto Movement */
 [data-brand="Ghetto Movement"] {
+  --brand-of: "client";
   --light-background: var(--stone-120);
   --dark-background: var(--grey-950);
   --light-foreground: var(--grey-950);
@@ -782,6 +788,7 @@
   --map-landveil: var(--zinc-210-a90-2);
   --native-buttonborder: var(--light-native-buttonborder);
   --native-primarytext: var(--light-native-primarytext);
+  --native-child: var(--light-native-child);
   --native-onimage: var(--white-2);
 }
 /* Theme · Dark */
@@ -935,6 +942,7 @@
   --map-landveil: var(--zinc-910-a90-2);
   --native-buttonborder: var(--dark-native-buttonborder);
   --native-primarytext: var(--dark-native-primarytext);
+  --native-child: var(--dark-native-child);
   --native-onimage: var(--white-2);
 }
 /* Radius · Mode 1 */

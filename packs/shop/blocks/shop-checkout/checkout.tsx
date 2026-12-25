@@ -16,6 +16,8 @@ import {
   type AgreementsHooks,
   agreementRefusal,
   forgetAfter,
+  joinName,
+  type PayingOrder,
   purchaseErrorWords,
   type RefusedDocument,
   withAgreements,
@@ -57,6 +59,7 @@ import { useForgetOnLeave } from "../ui-hooks/use-forget-on-leave.ts";
 import { Input } from "../ui-input/input.tsx";
 import { RadioGroup, RadioGroupItem } from "../ui-radio-group/radio-group.tsx";
 import { GuestAgreementStep, MemberAgreementStep } from "../web-agree/agreement-step.tsx";
+import { type PayHooks, PayOrder } from "../web-pay/pay.tsx";
 
 /** The agreements hooks the inline step uses: a member's (due, accept) and a visitor's (words). */
 export type CheckoutAgreements = Pick<AgreementsHooks, "useDue" | "useAccept" | "useGuestVersions">;
@@ -67,10 +70,11 @@ export type CheckoutHooks = Pick<
   "useBasket" | "useQuote" | "useDeliveryOptions" | "useStartOrder" | "useCheckout"
 >;
 
-/** The address as typed, before it is whole. */
-type AddressForm = Required<PostalAddress>;
+/** The address as typed, before it is whole. Who it is for is two boxes, sent as one name. */
+type AddressForm = Required<Omit<PostalAddress, "name">> & { firstName: string; lastName: string };
 const EMPTY_ADDRESS: AddressForm = {
-  name: "",
+  firstName: "",
+  lastName: "",
   line1: "",
   line2: "",
   city: "",
@@ -82,8 +86,12 @@ const EMPTY_ADDRESS: AddressForm = {
 /** The address to send once it has what the host needs to read it (a name, a line, a country). */
 function wholeAddress(form: AddressForm): PostalAddress | null {
   const country = form.country.trim();
-  if (!form.name.trim() || !form.line1.trim() || !/^[A-Za-z]{2}$/.test(country)) return null;
-  const out: PostalAddress = { name: form.name.trim(), line1: form.line1.trim(), country };
+  if (!form.firstName.trim() || !form.line1.trim() || !/^[A-Za-z]{2}$/.test(country)) return null;
+  const out: PostalAddress = {
+    name: joinName(form.firstName, form.lastName),
+    line1: form.line1.trim(),
+    country,
+  };
   for (const key of ["line2", "city", "region", "postcode"] as const) {
     if (form[key].trim()) out[key] = form[key].trim();
   }
@@ -100,6 +108,7 @@ function wholeAddress(form: AddressForm): PostalAddress | null {
 export function Checkout({
   shop,
   agreements,
+  credit,
   signedIn,
   returnUrl,
   onStarted,
@@ -116,6 +125,11 @@ export function Checkout({
   rules?: AddressRules | undefined;
   shop: CheckoutHooks;
   agreements?: CheckoutAgreements;
+  /**
+   * For credit and gift cards, used before the card (`createCreditHooks`). Left out, the payment
+   * page opens straight away.
+   */
+  credit?: PayHooks | undefined;
   signedIn: boolean;
   returnUrl: string;
   onStarted?: (order: StartedOrder) => void;
@@ -130,6 +144,8 @@ export function Checkout({
   const [email, setEmail] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // The order started, when credit or a gift card may pay some of it first.
+  const [paying, setPaying] = useState<PayingOrder | null>(null);
   // What the host said must be agreed to first.
   const [due, setDue] = useState<RefusedDocument[] | null>(null);
   // A visitor's agreements: this component's state only, forgotten once the order starts and
@@ -155,6 +171,17 @@ export function Checkout({
     : null;
   const quote = shop.useQuote(basket.lines, delivery);
 
+  if (paying && credit) {
+    return (
+      <PayOrder
+        credit={credit}
+        order={paying}
+        returnUrl={returnUrl}
+        onBack={() => setPaying(null)}
+      />
+    );
+  }
+
   if (!basket.ready || options.isPending) return <p aria-busy="true">Loading checkout…</p>;
   if (!basket.lines.length) {
     return (
@@ -176,7 +203,8 @@ export function Checkout({
   // A field still empty is said at the field when Pay is pressed (E2), so it neither holds the
   // button back nor is listed here; the host's own word on the address is, once the fields are in.
   const fieldsMissing =
-    (option?.kind === "post" && [form.name, form.line1, form.country].some((v) => !v.trim())) ||
+    (option?.kind === "post" &&
+      [form.firstName, form.line1, form.country].some((v) => !v.trim())) ||
     (!signedIn && !email.trim());
   // What stops "Pay" that no field answers, in the buyer's words: the host's list.
   const toDo = [
@@ -217,6 +245,10 @@ export function Checkout({
       const order = outcome.value;
       setAgreed(null);
       onStarted?.(order);
+      if (credit) {
+        setPaying({ id: order.id, token: order.token });
+        return;
+      }
       const page = await checkout.mutateAsync({
         id: order.id,
         ...(order.token ? { token: order.token } : {}),
@@ -307,15 +339,26 @@ export function Checkout({
             Where should we post it?
           </FieldLegend>
           <FieldGroup className="gap-3">
-            <Field className="gap-1" need="required" missing="Add a name">
-              <FieldLabel htmlFor="address-name">Name</FieldLabel>
-              <Input
-                id="address-name"
-                autoComplete="name"
-                value={form.name}
-                onChange={(e) => setForm({ ...form, name: e.target.value })}
-              />
-            </Field>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Field className="gap-1" need="required" missing="Add a first name">
+                <FieldLabel htmlFor="address-first-name">First name</FieldLabel>
+                <Input
+                  id="address-first-name"
+                  autoComplete="given-name"
+                  value={form.firstName}
+                  onChange={(e) => setForm({ ...form, firstName: e.target.value })}
+                />
+              </Field>
+              <Field className="gap-1" need="optional">
+                <FieldLabel htmlFor="address-last-name">Last name</FieldLabel>
+                <Input
+                  id="address-last-name"
+                  autoComplete="family-name"
+                  value={form.lastName}
+                  onChange={(e) => setForm({ ...form, lastName: e.target.value })}
+                />
+              </Field>
+            </div>
             {/* The one address field (ADR 1690). What the host asks for is a first line and a
                 country (deliveryAddressSchema); it looks only where this delivery posts to. */}
             <AddressField

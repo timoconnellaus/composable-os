@@ -9,6 +9,7 @@
 // due, every limit (3 minutes idle, 20 in all) and every refusal are the host's. The page's own
 // timers only clear the screen sooner. Nothing typed, drawn or answered is kept beyond the Agree
 // form's own memory: no URL, storage or log. No navigation, history or list.
+// A tablet enrolled for check-in (stage 169) shows components/desk/check-in.tsx instead.
 // The Agree block, as the base layer ships it (blocks/web-agree): the same form, signature pad and
 // checks a member sees on the website.
 
@@ -21,6 +22,7 @@ import { pageWidthClass } from "@composable-os/ui/components/page-layout";
 import { cn } from "@composable-os/ui/lib/utils";
 import { createFileRoute } from "@tanstack/react-router";
 import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
+import { CheckIn } from "#/components/desk/check-in";
 import { deskCall, deskRule } from "#/lib/desk-api";
 import { Agree } from "../../../../blocks/web-agree/agree.tsx";
 
@@ -49,6 +51,7 @@ type Screen =
   | { kind: "loading" }
   | { kind: "not_enrolled" }
   | { kind: "other_use"; name: string }
+  | { kind: "check_in" }
   | { kind: "code"; name: string; notice: string | null }
   | { kind: "signing"; greeting: Greeting; items: DeskItem[]; copyTo: string | null }
   | { kind: "done"; business: string };
@@ -72,10 +75,13 @@ function DeskPage() {
   }, []);
 
   useEffect(() => {
-    deskCall<{ enrolled: boolean; name: string | null; use: string | null }>("desk.status")
+    deskCall<{ enrolled: boolean; name: string | null; use: string | null; role: string | null }>(
+      "desk.status",
+    )
       .then((status) => {
         if (!status.enrolled) return setScreen({ kind: "not_enrolled" });
         deviceName.current = status.name ?? "";
+        if (status.role === "host.checkin") return setScreen({ kind: "check_in" });
         if (status.use !== "signing")
           return setScreen({ kind: "other_use", name: deviceName.current });
         toCode();
@@ -91,6 +97,9 @@ function DeskPage() {
     [toCode],
   );
 
+  if (screen.kind === "check_in") {
+    return <CheckIn onNotEnrolled={() => setScreen({ kind: "not_enrolled" })} />;
+  }
   return (
     <main className={cn(pageWidthClass("narrow"), "flex min-h-svh flex-col gap-6 p-4 sm:p-10")}>
       {screen.kind === "loading" && <p className="text-muted-foreground">Getting ready…</p>}
@@ -103,7 +112,7 @@ function DeskPage() {
             An admin enrols the business's tablet in Settings, Devices, and types the code they are
             given on this device's enrol page.
           </p>
-          <a className="text-primary underline" href="/enrol">
+          <a className="text-primary-ink underline" href="/enrol">
             Enrol this device
           </a>
         </section>
@@ -112,7 +121,7 @@ function DeskPage() {
         <section className="grid gap-3">
           <h1 className="text-2xl font-semibold">{screen.name}</h1>
           <p className="text-muted-foreground">
-            This device is enrolled for something other than signing at the desk.
+            This device is enrolled for something other than signing or checking in.
           </p>
         </section>
       )}

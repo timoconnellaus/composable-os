@@ -414,6 +414,8 @@ describe("the coach role (ADR 0889)", () => {
         "x.stockkeeping.myPlaces",
         "x.stockkeeping.myStockAt",
         "x.stockkeeping.myStocktake",
+        "x.stockkeeping.myTransfers",
+        "x.stockkeeping.partsToAsk",
         // Knowledge's own list and confirm (anyStaff, ADR 0706): the host's ack.mine and
         // ack.confirm decide what is the account's.
         "x.knowledge.confirm",
@@ -443,6 +445,12 @@ describe("the coach role (ADR 0889)", () => {
     expect([...BOOKINGS_PART].filter((n) => n.startsWith("x.bookings.")).sort()).toEqual([
       // Booking someone in (stage 79 step 12).
       "x.bookings.bookFor",
+      // Their own one to ones: the list, one of them, marking it and booking the next (stage 152).
+      "x.bookings.coachBookNext",
+      "x.bookings.coachMark",
+      "x.bookings.coachOneToOne",
+      "x.bookings.coachOneToOnes",
+      "x.bookings.coachTimes",
       "x.bookings.day",
       "x.bookings.findPeople",
       "x.bookings.markAll",
@@ -903,7 +911,7 @@ describe("Members for a coach: anyone by name, with the basics (stage 79 step 12
       staff(kim),
     );
     expect(Object.keys(benBasics).sort()).toEqual(
-      ["bookings", "email", "holds", "id", "looksAfter", "name", "notes", "phone"].sort(),
+      ["bookings", "email", "holds", "id", "looksAfter", "name", "notes", "onHold", "phone"].sort(),
     );
     expect(benBasics).toMatchObject({ id: ben.personId, looksAfter: false, notes: null });
     expect(benBasics.bookings).toEqual([

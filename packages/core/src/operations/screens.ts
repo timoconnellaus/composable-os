@@ -29,6 +29,7 @@ import { loadStaffRights, personMayCall, type StaffRights } from "../pack-roles.
 import type { Role } from "../principals.ts";
 import { currentProduct, inProductWords } from "../product.ts";
 import { agreementDeskFind, agreementDeskStart } from "./agreement-desk.ts";
+import { doorLog, visitCheckIn, visitList } from "./door.ts";
 import { recordCreate, recordUpdate } from "./record.ts";
 
 const screenOut = z.object({
@@ -52,10 +53,23 @@ const screenOut = z.object({
    * which parts Today has for this person).
    */
   onToday: z.object({ lead: z.boolean(), order: z.number().int() }).nullable(),
+  /** The pack's own settings page, shown in Settings in place of its list of settings (ADR 2132). */
+  onSettings: z.boolean(),
   /** The screen's page in the admin: `/s/<pack>/<key>`. */
   route: z.string(),
-  /** A record screen: the object whose record page shows it as a tab, and the prop it is given. */
-  record: z.object({ object: z.string(), as: z.string() }).nullable(),
+  /**
+   * A record screen: the object whose record page shows it, the prop it is given, and whether it
+   * is in a tab or in the page's header beside the record's name (ADR 1880).
+   */
+  record: z
+    .object({
+      object: z.string(),
+      as: z.string(),
+      at: z.enum(["tab", "header"]),
+      /** Fields the screen shows itself: the page's Details leaves them out (ADR 2132). */
+      covers: z.array(z.string()),
+    })
+    .nullable(),
   /** The objects it edits (its `writes`): a record page of one links to it (U14). */
   writes: z.array(z.string()),
   /**
@@ -87,13 +101,29 @@ export function setBuiltScreens(fingerprints: Readonly<Record<string, string>> |
  * granted agreements:desk (a fixed-role account, ADR 0600 amended) finds it in their small shell.
  */
 export const CORE_SCREENS: Readonly<
-  Record<string, { label: string; place: { key: string; order: number }; opens: readonly string[] }>
+  Record<
+    string,
+    {
+      label: string;
+      place: { key: string; order: number };
+      opens: readonly string[];
+      /** Only on a host people come to: something books or holds a person (`hasDoor`). */
+      needs?: "door";
+    }
+  >
 > = Object.freeze({
   desk: {
     label: "Sign at the desk",
     // Signing is about a person: the neutral place people are found in (ADR 1000).
     place: { key: "people", order: 80 },
     opens: ["agreement.desk.start", "agreement.desk.find"],
+  },
+  // Who came, and checking someone in with nothing booked (stage 169, ADR 2290).
+  door: {
+    label: "Who's in now",
+    place: { key: "people", order: 85 },
+    opens: ["visit.checkIn", "visit.list", "door.log"],
+    needs: "door",
   },
 });
 
@@ -105,6 +135,10 @@ function placed(
   const order = place.order ?? 100;
   return { place: { key: place.key, order }, nav: { group: placeLabel(place.key), order } };
 }
+
+/** An object by which people come to the business: one that books a person, or lets one in. */
+export const hasDoor = (object: { personRules?: unknown; allowance?: unknown }): boolean =>
+  Boolean(object.personRules || object.allowance);
 
 /** Core's screens are under this name, which no extension may take as its id (reserved). */
 export const CORE_SCREEN_PACK = "core";
@@ -165,7 +199,17 @@ export function myScreens(
   // A screen that reads other packs (`uses`, ADR 1385) is listed only where each is installed.
   const installed = new Set(rows.map((row) => row.id));
   const screens: MyScreen[] = [];
+  const door = rows.some((row) => {
+    try {
+      return Object.values((jsonColumn(row.manifest) as ExtensionManifest).objects ?? {}).some(
+        hasDoor,
+      );
+    } catch {
+      return false; // Said once below.
+    }
+  });
   for (const [key, screen] of Object.entries(CORE_SCREENS)) {
+    if (screen.needs === "door" && !door) continue;
     const ops = screen.opens.map((name) => coreOperationNamed(name));
     if (!ops.every((op) => op && personMayCall(op, user, rights))) continue;
     screens.push({
@@ -174,6 +218,7 @@ export function myScreens(
       label: screen.label,
       ...placed(screen.place),
       onToday: null,
+      onSettings: false,
       route: screenRoute(CORE_SCREEN_PACK, key),
       record: null,
       writes: [],
@@ -201,8 +246,16 @@ export function myScreens(
           onToday: screen.onToday
             ? { lead: screen.onToday.lead === true, order: screen.onToday.order ?? 100 }
             : null,
+          onSettings: screen.onSettings === true,
           route: screenRoute(row.id, key),
-          record: screen.record ? { object: screen.record.object, as: screen.record.as } : null,
+          record: screen.record
+            ? {
+                object: screen.record.object,
+                as: screen.record.as,
+                at: screen.record.at ?? "tab",
+                covers: [...(screen.record.covers ?? [])],
+              }
+            : null,
           writes: [...(screen.writes ?? [])],
           page: screen.page ? { object: screen.page.object } : null,
         });
@@ -261,7 +314,10 @@ function coreOperationNamed(name: string): AnyOperation | undefined {
   return coreScreenGates.get(name);
 }
 const coreScreenGates = new Map<string, AnyOperation>(
-  [agreementDeskStart, agreementDeskFind].map((op) => [op.name, op as AnyOperation]),
+  [agreementDeskStart, agreementDeskFind, visitCheckIn, visitList, doorLog].map((op) => [
+    op.name,
+    op as AnyOperation,
+  ]),
 );
 
 export const screenOperations = [screensMine] as const;

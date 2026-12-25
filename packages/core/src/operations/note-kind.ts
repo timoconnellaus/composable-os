@@ -22,6 +22,7 @@ import { z } from "zod";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "../errors.ts";
 import { newId } from "../ids.ts";
 import { defineOperation, type HandlerContext } from "../operation.ts";
+import { inProductWords } from "../product.ts";
 import type { Reader } from "../visibility/index.ts";
 import { NOTE_LEVELS } from "../visibility/index.ts";
 
@@ -31,7 +32,7 @@ export const MAX_SECTIONS = 12;
 /** A note's body at most, written or made from its sections (activity.log's own limit). */
 export const MAX_NOTE_BODY = 100_000;
 
-export const LEVEL_RANK: Record<NoteLevel, number> = { staff: 0, coaches: 1, sensitive: 2 };
+export const LEVEL_RANK: Record<NoteLevel, number> = { staff: 0, carers: 1, sensitive: 2 };
 
 /** The levels a note of a kind may have: its lowest and every one above. */
 export function levelsFrom(lowest: NoteLevel): NoteLevel[] {
@@ -152,8 +153,8 @@ export function assertKindLevel(kind: NoteKind, level: NoteLevel): void {
 function levelWords(level: NoteLevel): string {
   return level === "staff"
     ? "the staff"
-    : level === "coaches"
-      ? "the client's coaches"
+    : level === "carers"
+      ? inProductWords("the client's {term:staffmembers}")
       : "the people allowed to read sensitive notes";
 }
 

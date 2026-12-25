@@ -9,8 +9,10 @@
 // too: while the host says a new member may end their membership for a full refund, the app says
 // until when and that it is done on the website; a membership ended that way says where its refund
 // is. The window is the host's, never the app's.
+import { say } from "@composable-os/client";
 import type { Holding, MembershipsHooks } from "@composable-os/pack-memberships/client";
 import {
+  agreedWords,
   allowsWords,
   changeWords,
   coolingOffClosedWords,
@@ -62,13 +64,16 @@ export function MyMembershipsScreen({
         onManage={onManage}
         empty={null}
         status={subscriptionStatus}
-        manageWords="Manage your membership on the gym's website."
+        manageWords={say("Manage your membership on the {term:business}'s website.")}
         about={(sub) => {
           const status = statusOf(sub.id);
           const words = status?.offered
-            ? `You can cancel for a full refund until the end of ${localDay(status.until)}, on the gym's website.`
+            ? say(
+                "You can cancel for a full refund until the end of {day}, on the {term:business}'s website.",
+                { day: localDay(status.until) },
+              )
             : (coolOffProgressWords(status, { amounts: false }) ?? coolingOffClosedWords(status));
-          return [changeWords(sub), words].filter(Boolean).join(" ") || null;
+          return [agreedWords(sub), changeWords(sub), words].filter(Boolean).join(" ") || null;
         }}
       />
       {cooledOff.map((sub) => (

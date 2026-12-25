@@ -354,7 +354,7 @@ client's id.
   holding page, and stage 75 step 5
   adds the client's published version. Since there is no Public Suffix listing of the fleet's
   domain, three rules keep clients apart there, and under every **product's domain** (stage 133,
-  [ADR 1810](adr/1810-a-products-domain-shared-by-its-customers.md): `registry_product_domains`,
+  [ADR 1820](adr/1820-a-products-domain-shared-by-its-customers.md): `registry_product_domains`,
   whose clients are at `<id>.<domain>` and `<id>-desk.<domain>` and nowhere else, held to that by
   the registry's triggers and again by the host as it reads): client code runs only on a client's
   own domain
@@ -676,7 +676,7 @@ How stage 3a built it ([ADR 0040](adr/0040-extension-runtime-build.md)):
 - **Products** (stage 81, ADR 1002; the menu is stage 79's preset, ADR 1000): what one kind of
   business runs, as a typed value in `products/<id>/product.ts` (`defineProduct`,
   `@composable-os/products`): its `packs`, its `menu`, its `glossary` (its own words for the platform's terms, filled when a label is read: ADR 1400) and its staff `theme` (ADR 1041
-  as amended 2026-12-11: one of `PRODUCT_THEMES`, `Gym` or `Tradies`, modes of the library's Brand;
+  as amended 2026-12-11: one of `PRODUCT_THEMES`, the brands `design/tokens/tokens.css` marks as a product's;
   left out, the default look). The server renders the staff app with the theme of the product the
   request runs under as `data-brand` on `<html>` (`apps/app/src/components/product-theme.tsx`), and
   `apps/app/src/styles.css` loads `design/tokens/tokens.css` once over packages/ui's theme, so the
@@ -737,7 +737,9 @@ How stage 3a built it ([ADR 0040](adr/0040-extension-runtime-build.md)):
   `test:products`), whose setup file gives the harness its runtime (the
   runner's host, install, setup runner and pipeline; `apps/runner/test/products/`), since core
   depends on the products package. `checkProduct` fails a product with no scenario unless it is on
-  `SCENARIOS_PENDING` (empty; only shrinks). **The catalogue is a build input** (stage 92 Part A, ADR 1180): `products/catalogue.ts` exports
+  `SCENARIOS_PENDING` (empty; only shrinks). `modulesTest`
+  (`@composable-os/products/testing/modules`, ADR 1910) tries every general pack on a gym and on a
+  trades business there, and reads each answer for another trade's words. **The catalogue is a build input** (stage 92 Part A, ADR 1180): `products/catalogue.ts` exports
   the build's `products` and `demos`, and `COS_PRODUCTS` names another `catalogue.ts` as
   `COS_HOST` names another host (`productsAlias()` in `packages/product/src/node.ts`, used by the
   runner's build, the app's Vite config, the shared vitest preset and `build-release.ts`, which
@@ -773,7 +775,9 @@ How stage 3a built it ([ADR 0040](adr/0040-extension-runtime-build.md)):
   adds to (`adopt`, which refuses by name a part named again), with what goes with the object
   (set-up objects, offered views and record tabs, settings) taken by `adoptAlongside`; no base
   table, no parent pack, nothing at run time. Staged (a pipeline, its stages, and the record's
-  stage fields wired to the `stages` behaviour) is taken by Deals and Jobs. The object carries a mark (`archetype: { name, fields }`, its field map) through its
+  stage fields wired to the `stages` behaviour) is taken by every object with stages: a deal, a job and
+  a Pipelines card, which leaves out the lost reason and the default pipeline (ADR 1920,
+  `products/test/staged-objects.test.ts`). The object carries a mark (`archetype: { name, fields }`, its field map) through its
   definition to `schema.objects`. Every shipped object's expanded manifest is snapshot-tested
   (`products/test/__snapshots__/expanded-objects.json`), so an archetype change shows its effect on
   each object; `pnpm lint` fails while it is stale (`scripts/check-generated.mjs`). **Parties**
@@ -806,7 +810,8 @@ How stage 3a built it ([ADR 0040](adr/0040-extension-runtime-build.md)):
   categories) as entries of kind `core`, each gated by the operations its page reads and writes
   with and suggesting a neutral place (General, the first group, for the business as a whole);
   a pack's settings route to its place's page,
-  `/settings/business/<place>`. Settings itself is listed only for an admin or a person who may
+  `/settings/business/<place>`, which draws the pack's own settings page when it has one
+  (`onSettings`, ADR 2132) and the host's form when not. Settings itself is listed only for an admin or a person who may
   change something there (U15). Two statements whatever is installed, as `screens.mine`;
   every pack role reaches it (`PACK_ROLE_CORE_READS`).
 - **Settings** (stage 79 step 11, ADR 1000 decision 7; `apps/app/src/routes/_app/settings/`): three
@@ -1087,7 +1092,8 @@ Stage 6a ([ADR 0110](adr/0110-integration-host-per-connection.md) to
   sent by the minute's step. A shipped pack declares the blanks a text about one of its records
   may hold (`messageBlanks`, ADR 1471): `text.send` takes the record (`about`), reads it as the
   caller, fills each blank and refuses a text with a blank it cannot fill; `text.blanks` lists
-  them for the writer. Admins and members hold both permissions; no other role can be given
+  them for the writer. The host's own details are the names and `{booking link}`, the site and
+  booking page of the routine email settings (ADR 1870). Admins and members hold both permissions; no other role can be given
   them and no AI caller has them. Screens draw a text only with the shared `Conversation`
   and write one only in the shared `MessageWriter` (`packages/ui`), joined to the host by the
   `web-conversation` block: the Inbox's Texts tab lists the people the business has texts with
@@ -1693,6 +1699,10 @@ How stage 4a built it:
   `apps/app/src/components/record/record-tabs.tsx`): the page gives core's sections by id, a
   pack's list or record screen is drawn there, a tab's URL value is its key, and a link from
   before named tabs (`?tab=timeline`, `?tab=x:<ext>.<name>`) opens the tab that holds it.
+  A pack's object may lay its own page out (`recordPage`,
+  [ADR 1880](adr/1880-a-pack-lays-out-its-own-record-page.md)): the order of its tabs, where the
+  host's fields, timeline and changes go, the field beside its name and the screen its link back
+  opens. A product's menu still orders and labels the tabs first.
 - **Describe a widget** ([ADR 0059](adr/0059-describe-a-widget.md)): `widget.describe` asks the
   `build` role for a widget, validates
   and previews it; without AI it says so.
@@ -1888,14 +1898,14 @@ As built (stage 22; ADRs [0410](adr/0410-the-seams-first-door-as-built.md),
   source every read of a record takes. Staff get the plain view. A customer gets a source holding
   only their rows and only the columns the object lists, and the public get none.
 - **The note scope** (stage 56, ADR [0830](adr/0830-note-levels-kept-out-of-every-bulk-path.md);
-  `visibility/notes.ts`). A note has a level: `staff`, `coaches` or `sensitive`. Levels 2 and 3
+  `visibility/notes.ts`). A note has a level: `staff`, `carers` or `sensitive`. Levels 2 and 3
   are not in `core_base_activities`, `rec_activity`, `rec_activity_link` or search (migration
   1230), so `query.sql`, dashboards, exports, embeddings and summaries never see them. Staff read
   them only through `visibleTable(ctx, "activity")`, which keeps the ones the caller may read:
   a person (never an AI actor) who wrote it, looks after its one Person (`core_person_carer`,
   ADR [0831](adr/0831-looks-after-a-person.md)), is an admin or holds `notes:clients` /
   `notes:sensitive` (ADR [0832](adr/0832-the-notes-permissions.md)). A read that returns a
-  `coaches` note's text writes an audit row naming its id (`ctx.auditRead`); a sensitive note is
+  `carers` note's text writes an audit row naming its id (`ctx.auditRead`); a sensitive note is
   listed locked and read with `note.open`, every opening audited. Its changes are audited by
   field name and are no automation event.
   A note has a **kind** (`core_note_kind`, migration 1232, ADR
@@ -2171,7 +2181,11 @@ A signal also starts automations (ADR 1370 as amended 2026-12-22): a trigger of 
 optionally only some signals, runs once for each signal a write recorded, with the Person as its
 record and the signal's id and record on the event; it is filed under `person`, which the
 automation must read. `journey.signals` lists what the installed packs declare. Pipelines moves
-a card this way and names no other pack: Bookings adds `appointmentBooked` for it.
+a card this way and names no other pack: Bookings adds `appointmentBooked` for it. A quote and an
+invoice declare theirs in the host's field registry (`packages/core/src/fields/invoice.ts`:
+`quote.sent`, `quote.accepted`, `quote.declined`, `quote.withdrawn`,
+`quote.expired`, `invoice.paid`), and the event names the record a
+revised one takes the place of.
 
 **Measures** (stage 82 step 1, [ADR 1020](adr/1020-rules-automations-a-business-edits-and-pipelines.md),
 `packages/sdk/src/measures.ts`, `packages/core/src/journeys/measures.ts`, migration 1610). A
@@ -2211,6 +2225,13 @@ a path may pass through two relations, every field on the way the declaring exte
 it adds to another pack's object counts, as Leads' fields on `deals.deal`), a number may
 be `{ field, setting }` (the field, else the extension's setting), read in the write; and
 `staffOnly` may list several booleans, a boolean formula among them.
+Since stage 153 ([ADR 2130](adr/2130-a-window-reads-a-clock-time-and-the-plan-someone-holds.md)) an
+end may name a time of day (`atMinute`), and a number what the person holds (`held`: a plan's own
+days, `allowance.holds.windows`, read by `allowance/held.ts`), the longest window winning.
+An object's `limits` ([ADR 2131](adr/2131-limits-on-how-much-one-person-books.md),
+`records/limits.ts`) refuse a customer's record past the most at once, the most in a day, two at the
+same time or two in a row, counted in the write's own batch (`core_limit_guard`); staff are not
+bound. `capacity.entry` answers both for a screen, `capacity.clashes` who a moved class puts in two.
 `states.create.in` lists states a record may be created in, with who may (a booking created
 `waiting` by a member, `pending` only by the host), not judged as moves from `initial`.
 
@@ -2238,6 +2259,27 @@ claim made, whatever the move spends spent), passes over a waiter whose spend is
 (`hostStep`): from it the gate never queues them. The last waiter leaving gives the holds back in
 its batch; an erase hands on the places it gives back; a waiter cannot change its record, and may
 take a free place itself where its object declares that customer move (never a hold). `waitlist.position` reads a waiter's place (a customer's own only).
+
+**`gives`** ([ADR 2141](adr/2141-a-link-only-people-booked-are-given.md),
+`packages/sdk/src/gives.ts`, `packages/core/src/visibility/gives.ts`). A value kept on the record a
+claimant points to (a class's online link) that its customer is given only while their record is in a
+`live` state and between `opens` and `closes`, by the host's clock. `my.given` alone answers it. The
+contract check refuses a value any outside read opens, and `capacity.get` tells anyone the two times,
+never the value. Beside it, `claims.unless`
+([ADR 2142](adr/2142-a-booking-that-holds-no-place.md)) names a tick box that has a record hold no
+place, settled when it is made and allowed only where the claimed record says so.
+
+**Whether a person may book** ([ADRs 2060](adr/2060-one-place-that-says-whether-a-person-may-book.md)
+to 2063, `packages/core/src/person-stops/`). An object whose records book a Person declares
+`personRules: { person, enter, at, zone?, what?, cancel?, anyway? }` (a shipped pack's only). Before
+such a record is made, promoted or given to another Person, the engine asks `personMay`: the live
+holds (`core_person_stop`), the reasons the host works out (money owed, off until
+`person_stop_owing_days` is set) and the limit on that one person (`core_person_limit`). It refuses with
+`person_on_hold` or `person_limited` and one sentence, before the agreements and the object's own
+windows, and the batch guards what it read. A person on the staff passes with `anyway: { reason }`,
+kept on the record. `person.hold.*` and `person.limit.*` need `people:hold` and a person;
+`person.may` answers other staff, packs and an AI without why; `me.may` answers a customer. The
+runner's minute step sends the emails of a hold, and nothing else waits for it.
 
 **Timed moves** ([ADR 0550](adr/0550-timed-moves-and-a-cancel-that-races-a-booking.md),
 `packages/core/src/operations/timed-moves.ts`). `states.after: [{ from, to, at, minutesAfter?,
@@ -2316,6 +2358,27 @@ stale or orphaned records. A tick makes at most 100 records, 25 per series run, 
 1000 queries a Worker invocation may make (ADR 0500). `horizonAtLeast` keeps the horizon at least the longest
 booking window; a series in Trash is handled as ended. The wall-clock helper is shared with
 subscriptions' `paidUpMoment` and stage 32b's allowances.
+
+**Getting in** ([ADRs 2290](adr/2290-a-visit-is-one-record.md) to 2293, `packages/core/src/door/`;
+stage 169). `mayComeIn` answers whether a Person may come in at a location now, for `me.getIn` (their
+phone), `visit.arrive` (the check-in tablet) and `visit.checkIn` (staff): `personMay`'s holds, the
+plans and passes they hold and when each gets in there (`core_door_plan`), what they have booked
+around now, the opening and staffed hours, their age, the documents at the points `door` and
+`door_alone`, and money owed. The first reason is said, with its step. A visit is a `core_visit` row,
+one for a Person in three hours, written by the host's own check-ins and by a move into the state an
+object names in `personRules.came`. The door code (`core_door.code_enc`) is encrypted with the
+person-code keys and opened by `door.code.get` and `me.getIn.code` only. The app's nightly step
+deletes `core_door_event` rows older than 90 days and reminds admins to change the code.
+
+**`keepsHours` and opening hours** ([ADR 2050](adr/2050-opening-hours-and-special-days.md),
+[ADR 2051](adr/2051-a-thing-that-keeps-hours.md), `packages/core/src/opening/`; stage 145). A
+location has weekly opening hours, weekly staffed hours and special days in core tables, and an
+object that declares `keepsHours: { field }` (Bookings' `room`) is open the same as the location,
+only while it is staffed, or at its own hours. `openingHours.now` answers what is open and staffed
+and when each next changes, to staff, customers and the public. Public holidays ship as data
+([ADR 2052](adr/2052-public-holidays-ship-as-data.md)). A special day that stops classes is a
+closure of the `recurring` behaviour above
+([ADR 2053](adr/2053-a-closure-and-a-special-day-are-one-thing.md)).
 
 **`staffed`** ([ADR 0621](adr/0621-the-staffed-behaviour-and-the-time-claim.md),
 [ADR 0622](adr/0622-warnings-in-a-writes-answer.md), `packages/core/src/staffing/`; stage 45
@@ -2438,6 +2501,17 @@ fly (`openRanges`, `openCovers`), merged where they touch; "not open" is time of
 Set, changed and removed by the person or a rosterer through the tool-only `staffing.hours.set`,
 `.clear` and `.list`; an AI's change waits for a person; at most 50 entries a person;
 `user.deactivate` removes a leaver's.
+
+**A customer's one to one** (stage 152, ADRs
+[2120](adr/2120-lengths-uses-and-paying-at-the-business.md) to
+[2123](adr/2123-one-to-ones-in-bookings.md)): `staffed.open.length.choice` lets a shift name another
+length of its kind; `allowance.spends.units` has it spend more than one use, kept on the record
+(`core_allowance_use.units`, migration 2320); `allowance.spends.owed` books it to be paid on the
+day where the business's field allows; `states.moves.customerWindow` gives a customer's own move its
+window; and the tool-only `allowance.options` says what would pay for a record not made yet, judged as
+its create would be. Bookings' tools (`packs/bookings/one-to-ones.ts`, `one-to-ones-setup.ts`) compose
+these for members, a coach's own day and the set-up screen, which a product files under a place's
+settings (`menu.settings.<place>.screens`).
 
 **Free times and the customer's check** (stage 49 step 4, ADRs
 [0762](adr/0762-open-hours-and-free-times.md) and
@@ -2599,7 +2673,8 @@ made it. A fetch answers while the account is active and may still call that too
 account's time claims from 14 days back to 120 days ahead (bounded, never the history); every other
 token gets the surface's own 404. Deactivation and a role, pack role or grant change that takes the
 tool away delete the row in their batch. Limited per address and per token; private, unindexed,
-no Referer. The file is written by `packages/calendar-file`, the zero-dependency iCalendar writer the
+no Referer. The file is written by `packages/calendar-file` (its code in `packages/sdk/src/calendar-file.ts`, which the
+typed client uses too), the zero-dependency iCalendar writer the
 email gatekeeper's calendar file (ADR 0571) shares. A tool may declare `redactResult`: answer keys
 never kept in the audit log, an approval or a stored idempotent reply.
 
@@ -2623,6 +2698,16 @@ window, one statement per declaring object. Since step 2, Bookings declares it o
 `bookings.booking` and Ticketing on `ticketing.ticket`, and the organisation's names setting
 (`calendarNames` on `customer.settings.*`, `customers/settings.ts`, default on) is read on every
 fetch: off, every title is "Booking at" the business.
+
+**The customer's calendar** (stage 142, [ADR 2020](adr/2020-one-calendar-for-everything-booked.md),
+`packages/core/src/customers/calendar.ts`, `operations/me-calendar.ts`): `me.calendar` answers the same
+declared entries to the customer themselves, from one day to another (at most 62), with the feed's query
+(`customers/calendar-entries.ts`), so the seam decides whose they are. It reads two more paths, `zone` and
+`who`, and gives each state the word its pack declares (`says`), so it also holds waitlisted, unpaid and
+past entries. Each names its kind and id, and its pack's account section. The logic of the month, the list
+and the kept copy for no signal is `packages/client/src/calendar.ts`; the screens are the base blocks
+`native-calendar` (the app gives it a page for each kind of entry, `openers`) and `web-calendar`. The host
+lists the base sections `calendar` and `calendarLink` while an active shipped pack declares an entry.
 
 **Checklists** (stage 45 step 4b, [ADR 0650](adr/0650-checklists-templates-runs-ticks-and-a-done-run-kept-unchanged.md),
 `packages/core/src/checklists/`, `operations/checklist.ts`, migration 0815): a platform piece any
@@ -2695,6 +2780,19 @@ A merge keeps the survivor's unless it has none; erase deletes it with the row. 
 rule (`birthdayPeople`) reads the People whose birthday is today in the business's zone (29
 February kept on the 28th in other years) through one indexed statement per page of 500, for step
 4's daily scan. My account's Your details blocks show it where the client holds `me.birthday.*`.
+
+**Date of birth and ages** (stage 144, ADRs [2040](adr/2040-a-date-of-birth-and-who-is-a-child.md)
+and [2041](adr/2041-ages-checked-wherever-someone-books-or-buys.md), `packages/core/src/ages/`,
+migration 2240): `core_person_birth_date` holds a Person's full date, in no `rec_*` view. Staff read
+and set it with `person.birthDate.*` (a person only) and lists with `person.ages` (today's whole
+years); a customer gives it once with `me.birthDate.set`, for themselves or a dependant. It sets the
+birthday's day and month. `core_person_child` says who is a child, by the date against the setting
+`age_signing` (18, or 16), else by a live family link; `personFacts`, `visibility/guardians.ts` and
+the agreement triggers all read it. An object declares `ages` (class type, one to one, plan, pass
+type) and a record someone is on declares `agesOf`; `enforceAgesEntry` (beside `enforceEntry`) and
+`enforceAgesPurchase` (beside `enforcePurchase`) check them for every caller, a class on its own day
+and in its own zone. The setting `age_join_from` is the youngest age where a thing gives none. A
+person on the staff may let one person past with `anyway` (`records/anyway.ts`), kept on the record.
 
 `sellable.moves` ([ADR 0560](adr/0560-a-paid-line-moves-a-record-that-exists.md),
 `packages/core/src/orders/moves.ts` and `refund-due.ts`) is a paid line that moves a record that
@@ -2801,7 +2899,9 @@ The organisation's own zone (`org_timezone`, UTC when none was chosen) is read a
 `settings.timezone` (`{ timezone, chosen }`), open to every staff account, a pack role's included,
 and to customers ([ADR 0402](adr/0402-staff-and-customers.md), amended 2026-12-22): the business's
 day for whoever asks (the Programs pack's tools count "today" in it for staff, coaches, members and
-the wall screens). `settings.get` stays staff only.
+the wall screens). `settings.get` stays staff only. `settings.memberApp` (`{ mode, offered }`) is
+the other setting customers read: whether the member's phone app is light or dark
+([ADR 2011](adr/2011-light-or-dark-is-the-gyms-choice.md)).
 A `country` field type and the checked `region` and `postcode` formats of a text field
 ([ADR 0023, note of 2026-12-01](adr/0023-extension-contract.md)): codes and formats are checked in
 the host (`packages/core/src/fields/places.ts`), the business's country fills an empty country on
@@ -2875,7 +2975,8 @@ hours ("try later", admins told once), checks the answers against the version, k
 one mailbox to one form in 24 hours as spam, and then writes in one batch, as the host's change:
 the submitter's Person by the shared address matcher (`personForAddress`, also `resolveBuyer`'s;
 certainty `account`, `staff` or `address`; only empty fields filled), the submission, a destination
-record and the notice to staff. Only the door creates a submission, and its form, version, answers,
+record (named after the form where nothing names it; a job is the first, `jobs.job`,
+[ADR 1860](adr/1860-a-booking-form-makes-a-job.md)) and the notice to staff. Only the door creates a submission, and its form, version, answers,
 certainty, via and rating are the host's alone on every path; who may answer, anonymity and the
 destination are read from the published version, as the questions are. An anonymous form keeps no Person, and the call forgets the
 customer (`ctx.anonymise`): no account or session in its audit row, marks or events. No client
@@ -2884,7 +2985,7 @@ also opened by its address (`intake.open { slug }`, step 3), or an old address o
 change kept as a redirect, and a form that does not take the caller's answers is not found by it,
 naming the address and never the id. A form may name a number
 setting of its pack, one a person approves, as the deployment's hourly cap (`hourlyCap`); a
-submission may name a boolean the host sets when a `marketing` consent line was ticked
+submission may name a boolean the host sets when a `marketing` consent line was answered yes
 (`marketing`), host-only as its other evidence. The Forms pack (`packs/forms`, step 3,
 [ADR 0726](adr/0726-the-forms-pack-forms-submissions-and-who-reads-them.md)) is the first to
 declare it: a form with no public scope (the public reads it only through `intake.open`), a
@@ -3061,6 +3162,15 @@ and Read status (`readStatus`). `publishable.staffNames` gives a staff reader th
 related record of the same pack with each published record (`names`: a procedure's section), and
 `content.staffGet` says whether the caller is served its pictures (`pictures`), so a coach's
 screens ask for nothing the host refuses.
+
+**The Levels pack** (stage 147, [ADR 2070](adr/2070-levels-and-skills-are-one-list.md),
+`packs/levels`). Sets of levels in order, or of one skill (`levels.set`, `levels.level`,
+`levels.skill`), and what each person reached (`levels.standing`, `levels.done`), made or undone and
+never rewritten. It requires no pack; its part `classes`, on beside Bookings, counts attended marks
+live. Its screens use three things the platform gained for it: a screen on another pack's record
+(ADR 2071), a condition on what a guardian reads (`guardians.when`, ADR 2072) and a set-up list that
+opens its own screen (ADR 2073). `x.levels.holds` answers whether a person has a level or skill
+today.
 
 **The Equipment pack** (stage 59 step 3, [ADR 0862](adr/0862-the-equipment-pack.md),
 `packs/equipment`). Items (`equipment.item`: a tag `unique` and folded among items in or out
@@ -3322,8 +3432,10 @@ record, read by the public as a person published it, ADR 0810), and one shared p
 **Bookings** (`packs/bookings`, stage 31a, step 3 the spine, steps 4 and 5 spending and the
 waitlist; [ADRs 0504](adr/0504-the-bookings-pack.md) and [0520](adr/0520-a-waitlist-on-a-claimant.md)):
 rooms, coaches, series (`recurring`, making classes in local time, the horizon at least the
-longest window a class type opens), classes (places shown exactly, public while scheduled),
-closures, and bookings: a claimant on its class, one live per Person per class, windows on its
+longest window a class type opens), classes (places shown as the business chose, public while
+scheduled or cancelled unless its class type is off the website or the timetable is for members, ADRs
+2140 and 2143), labels (the business's own words on a class type or a class, ADR 2145), closures, and
+bookings: a claimant on its class, one live per Person per class, windows on its
 create and its cancels worked out from the class type's own rule (its own `bookings.classtype`,
 Programs' until stage 78, ADR 0980) or the organisation's setting, a staff-only rule (the class type's, or a
 class not scheduled), the requested `cancel` the host resolves to in time or late, and an
@@ -3331,7 +3443,8 @@ allowance spender (`paidBy` the Memberships pack's `membership` and `pass`, the 
 its time, its class type and local weekday and minute copied; `waived` for a walk-in paid at the
 desk, [ADR 0506](adr/0506-a-spender-paid-another-way.md); `released: "cancelled_by_us"` for its
 bookings ahead when a membership ends by cooling off, ADR 0647). It requires no other pack. Its tools:
-`timetable`, `classGet` (public), `book` (joins a full class's waitlist unless asked not to),
+`timetable` (filtered by the host over the whole window, ADR 2145), `classGet` (public), `joinLink`
+(the online link, to someone booked, from the setting's minutes before, ADR 2141), `book` (joins a full class's waitlist unless asked not to),
 `cancel` (with `state.resolve`'s preview), `leaveWaitlist`, `mine` (with a waiter's position)
 (customers), `bookFor`, `cancelFor`, `day`, `classList` (staff). Hooks, web blocks (the timetable,
 the desk) and a native timetable marked `noPurchase`. The booking declares its waitlist
@@ -3387,9 +3500,9 @@ yet (step 6).
 
 **Courses** (`packs/courses`, stage 42; [ADR 0478](adr/0478-the-courses-pack.md)): themes,
 courses and bundles (publishable, sellable with a tax code, granting an enrolment), enrolments and
-progress, an outline of sections of lessons (video, text, a Programs session, a download) whose
-material is for holders. It requires Programs and Content (`requires`, checked at install; Content
-draws a text lesson, and `cos deploy` installs a required pack product.ts does not list); progress is
+progress, an outline of sections of lessons (video, text, a download) whose
+material is for holders. It requires no other pack; a lesson that is a training session is a part of it
+that needs Programs (`parts.sessionLesson`). Progress is
 written only with access (`customer.requireAccess`); a session lesson's program is assigned on the
 student's first open by an automation calling `x.programs.assign` (a tool's writes start
 automations, and a tool or an automation may call another extension's tool). Its tools ask the
@@ -3439,6 +3552,22 @@ subscription's plan, and what it grants (`followSubscriptionGrant`'s `planChange
 Memberships dashboard ([ADR 0532](adr/0532-the-memberships-dashboard-and-staff-side.md)) reads
 `rec_x_memberships_membership`, `rec_subscription`, `rec_order` and `rec_allowance_use`.
 
+**Plan prices** (stage 151; ADRs [2110](adr/2110-a-plans-prices-are-records.md) to
+[2113](adr/2113-a-plan-paid-once-upfront-is-an-order.md); migration 2310). A plan object may keep its
+prices as records of another object (`sellable.recurring.prices`; `memberships.price`): an amount,
+how often, how long, the price it moves to, whether members see it. `subscriptions/prices.ts` reads
+them through the visibility seam, so a price a member may not read cannot be bought by its id.
+`subscriptions/terms.ts` works out what joining means (today's payment, a shared payment day's first
+part, the contract's last day, the day the price moves), and both `subscription.quote` (what someone
+is shown) and `subscription.start` (what is asked and kept) use it. The checkout and then
+`core_subscription` keep what was agreed (`interval_count`, `committed_until`, `moves_at`, `then_*`),
+and a read must match it, the count included. `subscriptions/moves.ts` (the cron, every 5 minutes) asks the
+provider for a move near its day, in one `core_subscription_change` of kind `move`. A price paid
+`once` is an order (`orders/upfront.ts`): the line's `price_id` marks it, it grants what the plan's
+subscription grants, `core_order_grant.ends_at` ends it, and the order carries the period. Plans are
+made in the pack's plan editor (`memberships-plan-editor`), a screen with a phone beside it that
+shows what members see.
+
 **Ticketing** (`packs/ticketing`, stage 27) is the first pack that is not about a CRM: events,
 ticket types and tickets, built from these behaviours alone, with tools that compose the host's
 operations (`eventsOnSale`, `orderStart`, `myTickets`, `salesSummary`, `checkIn`, `undoCheckIn`)
@@ -3473,7 +3602,9 @@ travel only on the role's calls and the runs they start. A role a part of which 
 (`packages/core/src/operations/person-basics.ts`): anyone by name or email, and one person's name,
 email, primary phone, what they hold (the allowance holders, never a price) and bookings (the allowance
 spenders), their notes only for the People the holder looks after (stage 79 step 12, ADR 0436 as
-amended); nothing else of a Person.
+amended); nothing else of a Person. A role a part of which declares `uploads: true` (Jobs' crew) also
+reaches `file.checkUpload` and `file.upload`, for a waiting file of its holder's own that only a
+tool of its pack attaches to a record; it is served no file (ADR 0834, amended 2026-12-23).
 A role's `writes` ([ADR 1001](adr/1001-a-pack-role-that-makes-or-changes-records-itself.md)) names,
 by object of its pack, the records it makes or changes itself through the host's record operations:
 `where` values every such record holds, `create`, and `change` (`any` record holding `where`, those
@@ -3497,7 +3628,11 @@ lead to in its own query (one subquery, the account and the window bound once), 
 for a get or update or in a write's relation values (not found, as for a missing id), refuses creating the object or a naming record and any change to a field
 that decides the reach, and refuses any other operation
 ([ADR 0755](adr/0755-the-mine-reach-for-pack-roles.md): Jobs' crew on the jobs it has a crew place
-on, a week either side of the visit). A tool may name several permissions, any one of which opens it.
+on, a week either side of the visit). One change to a deciding field can be declared: a reach's
+`retime` lets a tool it names, called by the account as a person, move the window's times to a
+time ahead of now, inside the declared days, written with who moved it
+([ADR 1840](adr/1840-a-role-held-to-its-own-records-moves-a-time-through-one-tool.md): a tradie
+moving their own visit to an offered time). A tool may name several permissions, any one of which opens it.
 A pack may declare a tool permission **restricted**
 ([ADR 0625](adr/0625-restricted-pack-permissions.md)): a tool naming only restricted permissions is
 held by admins and by a grant of it, never by a member's or viewer's own role or by a pack role,
@@ -3660,19 +3795,32 @@ line's availability as `show` allows.
 function beside `applyVerifiedPayment` that writes a payment row the host makes (provider `host`,
 id `opy_…`) and moves the order through the same settle path (paid or part paid, the move hooks:
 grants, holds, `sellable.moves`, one-per-Person uses). Every payment row has a `method`:
-`provider`, `recorded` (with `recorded_kind`, `recorded_by`, `received_on`, `reference`), and
-`voucher` / `stored_value` for later steps, which the database refuses until their ledgers exist
-(migration 0952's guard also refuses a recorded row without who received it, a reversal that does
+`provider`, `recorded` (with `recorded_kind`, `recorded_by`, `received_on`, `reference`), `stored_value` (credit or a gift card, below) and `voucher` for a later step, which the database
+refuses until its ledger exists (migration 0952's guard also refuses a recorded row without who received it, a reversal that does
 not undo exactly one recorded payment, and any edit of a host row). Today one operation calls it:
 `order.recordPayment` (the restricted core permission `orders:payments`, human only), any amount up
 to what is owed, on the Person's timeline, admins told over `recordedPaymentNotice`.
 `order.reversePayment` undoes one entered in error with a second, negative row and moves a paid
 order back to `part_paid` (what it granted stays). A drop-in (`sellable.moves`) is paid in full or
 not at all, and its payment is reversed only once its booking is cancelled. Refunds go back the way the money came:
-`order.refund` sends only the provider's payments; a recorded one is paid back by a person and
+`order.refund` sends the provider's payments and puts credit's part back in the host; a recorded one is paid back by a person and
 recorded with `order.recordRefund` (`orders:refund`, human only, nothing sent). `rec_order_payment`
 and `rec_order_refund` report payments and refunds by method. Stage 35's invoices and the till's cash call the same function from
 their own operations.
+
+**Credit and gift cards** (stage 155, ADRs [2150](adr/2150-credit-is-a-ledger-that-only-grows.md)
+to [2154](adr/2154-what-the-business-owes-in-credit.md), `packages/core/src/stored-value/`,
+migration 2350). One ledger that only grows (`core_stored_value_entry`) behind one balance for each
+person and currency and one for each gift card; triggers keep the balance and refuse it below zero.
+`order.checkout` holds the buyer's credit (`stored-value/pay.ts`) and opens the page for the rest;
+the paid order spends it, a closed one gives it back, and an order it covers is paid with no page.
+`order.toPay` says what a checkout would charge, and the `web-pay` block shows it at every checkout.
+Not for a plan, an invoice or a gift card. Staff: `credit.get`, `credit.give` (over the limit in 30
+days it waits for an admin), `credit.takeBack`, `order.useCredit`, `order.refundAsCredit`,
+`credit.report`. The member: `credit.mine`, `giftCard.add`. Gift cards: `giftCard.forSale`, `giftCard.buy`,
+`order.applyGiftCard`, `giftCard.list`, `giftCard.resend`; the code is made as the email is sent and
+only its hash is kept. The minute's job (`runOrdersTick`) sends the cards that are due, takes off what
+ran out and gives back what a page nobody paid was holding.
 
 **Subscriptions** (stage 32a, ADRs [0485](adr/0485-recurring-billing-the-provider-runs-the-schedule.md)
 to [0487](adr/0487-the-payer-and-the-holder.md), `packages/core/src/subscriptions/`). The provider
@@ -3814,6 +3962,13 @@ gives confirmed stock back but a return. `stock.opening` and `stock.adjust` need
 what `show` allows; `stock.movements` and `rec_stock_movement` read the ledger. The reconciler
 refuses adding `stock` to an object that has records, or taking it off one, so every stock counter
 started with nothing on hand.
+A record sold from one place may be **counted as** a record kept at places
+([ADR 1930](adr/1930-a-thing-sold-is-counted-as-one-of-stocks-parts.md),
+`packages/core/src/stock/counted-as.ts`): `stock.countAs` points its counter at the other's through the
+pool columns and names in `core_capacity.sold_from` the place its sales come off first. Every read
+(`stock.get`, a quote, the view's values, the low-stock check) then answers with the other's
+numbers, a paid order's movements are written there, split over places when one is short, after a
+statement that locks the counters, and a CHECK refuses any movement on the record itself.
 
 **`stockMoves`** (stage 37 step 2, [ADR 0681](adr/0681-stock-moves-a-record-s-state-moves-stock.md),
 `packages/core/src/stock/moves.ts`). A record's state moves stock:
@@ -3821,7 +3976,8 @@ started with nothing on hand.
 When the record enters `when` (a state nothing leaves), the transition engine (`records/lifecycle.ts`)
 writes a movement of its `quantity` on the record `on` points to, in the move's batch, for every
 actor: a receipt `received` adds (`received`, with its unit cost), a write-off removes
-(`written_off` or `used`), a count line sets on hand to the number counted (`counted`, the
+(`written_off` or `used`), a transfer between places removes where it leaves and adds where it
+arrives (`moved_out`, `moved_in`, ADR 1890), a count line sets on hand to the number counted (`counted`, the
 difference from on hand worked out as the batch commits). With `through`, the state is another
 record's (a count's `applied`) and all its live lines move at once. Three statements whatever the
 number of lines (up to 500), the lines as one JSON parameter; too few on hand, or a count below what
@@ -3936,7 +4092,7 @@ and delete them when an order closes unpaid. Step 4 (migration 0854,
 acceptance never changes); triggers make the row when a person agrees (to the acceptance's own
 address) and when a guest's acceptance settles to its purchase (to the address it was bought
 with), and `agreement.copy.send` makes one for a paper form (an adult's to the Person's own address; a child's to the live parent or guardian staff pick, recorded as `guardian_id`, at that guardian's own address, ADR 0648, migration 0857; shown first by `agreement.copy.preview` and confirmed; a person
-with `agreements:paper`); no caller names an address and none can be changed. Erasing that guardian clears their address from the child's copy and owes its scrub; erasing the child never takes the guardian's address. Idempotency keys are kept apart by the class of queue sending (`hostPurpose`), and an ordinary caller's by the caller the host names (`callerKeySpace`, issue #286), the copy's refused to any other, and a caller's `listSent` never shows the host's agreements, sign-in or orders mail.
+with `agreements:paper`); no caller names an address and none can be changed. Erasing that guardian clears their address from the child's copy and owes its scrub; erasing the child never takes the guardian's address. Idempotency keys are kept apart by the class of queue sending (`hostPurpose`), and an ordinary caller's by the caller the host names (`callerKeySpace`, issue #286), the copy's refused to any other, and a caller's `listSent` never shows the host's agreements, sign-in, orders or gift card mail.
 `agreements/copy.ts` sends it after the commit, and the minute cron sends what did not go, through
 `callAsHost` with purpose `agreements`: the host's own mail, applied unless the deploy-time floor
 denies it, with a system origin so no AI's outbound check reads it, and the idempotency key
@@ -3955,13 +4111,21 @@ in the typed client's runtime (`packages/client/src/agreements.ts`: `createAgree
 once more on `agreements_changed`, the form's checks and input, and `StrokeRecorder`, which records
 a drawn signature in the host's stroke format within its limits). `web-agree` and `native-agree`
 (the Agree form, the signature pad on pointer events or React Native's touch responder, and the
-inline step), `web-agreements-due` and `native-agreements-due` ("Before you go on") and
+inline step; on a phone, each document on a screen of its own before the booking), `web-agreements-due` and `native-agreements-due` ("Before you go on") and
 `web-my-agreements` and `native-my-agreements`. Bookings' drop-in and timetable blocks (web and
 native), Memberships' passes and plans blocks, Ticketing's checkout and Courses' course page and
 subscribe blocks (web; issue #292) show the step inline when the host refuses "Pay", "Book", "Buy",
 "Join" or "Subscribe" with what is due; a visitor reads the words through
 `agreement.guestVersions` (open to the public: only the versions in effect a guest is asked) and their
 acceptances travel in the buying call.
+A **child's ask** (migration 2080, `agreements/ask.ts`, `operations/agreement-ask.ts`,
+[ADR 1900](adr/1900-a-child-asks-a-parent-to-agree.md)): `core_agreement_ask` holds one open ask for
+each minor and `core_agreement_ask_mail` its emails, sent after the commit and by the minute cron
+through the agreements queue; `settleAgreementAsks` closes an ask when nothing it named is due and
+tells the child. A version's tick label and questions may have words for a parent
+(`childTickLabel`, `childText`, with `{name}`), put together by `wordedForChild`
+(`packages/sdk/src/display.ts`) for every screen and the PDF; who reads an answer outside the staff
+is `mayReadAnswers` (`agreements/answers.ts`).
 Step 8 (migration 0855,
 [ADR 0646](adr/0646-erase-merge-and-retention-for-agreements.md)) is **erase, merge and
 retention**: erase (`agreements/people.ts`) deletes an erased Person's health answers, minor mark,
@@ -4153,6 +4317,14 @@ a void, or a credit note crediting a line in full, releases them (unbilled again
 `invoicedAt` once no live invoice holds any (`withdraws`, ADR 0750 amended), telling the office. A
 move hook refuses taking a claimed record out of its claimable state (`on_invoice`).
 
+**Quoted records** (stage 104 step 18, [ADR 1850](adr/1850-a-customer-accepting-a-quote-accepts-the-record-it-is-about.md),
+`packages/core/src/invoices/quoted.ts`, SDK `quoted.ts`). An object declaring `quoted` (a job) is
+accepted by its customer accepting a quote about it. In the acceptance's own batch the host sets
+the record's accepted fact and moves the lines the quote carried (matched by words, quantity and
+price) from draft to the state `billable` may invoice. A record already accepted another way is
+left alone, and the acceptance is never refused for it. Jobs' automation `quoteAccepted` then moves
+the job to the next stage that needs it accepted.
+
 **Accounting sync** (stage 61, [spec](stages/61-accounting-sync.md)) sends the host's own money
 to the books a human admin connected, through the accounting contract (ADR 0880); core owns it
 (`packages/core/src/accounting/`), not a pack, and never names a system. Step 2 built its records
@@ -4232,13 +4404,12 @@ calculates a price, checks a capacity or checks a permission, a block whose `dep
 match the blocks its files import, and a native block whose text or
 spinner takes no colour from `native-base/theme.ts` or that names a colour of its own (ADR 0424,
 amended 2026-11-24): a dark theme is the theme changed. A block may depend on a block of a pack its
-pack requires (the Courses players on Content's rich text); `cos add` and `cos deploy` read each
+pack requires, or on any block that calls no operation (the Courses players on Content's rich text,
+ADR 0708); `cos add` and `cos deploy` read each
 pack's `requires` from the release's `roles.json`. Packs are in two tiers (stage 78,
 [ADR 0980](adr/0980-general-and-domain-packs.md)): a **general** pack, which a business of another
 kind would install unchanged, never requires a **domain** pack, which serves one kind (Programs, a
-gym's training, requires Bookings; Bookings requires nothing). Courses still requires Programs
-until its session lesson is optional (stage 78 step 6), by an explicit, dated exception
-(`TIER_EXCEPTIONS`, `packages/sdk/src/tier.ts`). Each manifest declares its `tier` (stage 78 step 4):
+gym's training, requires Bookings; Bookings requires nothing), with no exception. Each manifest declares its `tier` (stage 78 step 4):
 `pnpm lint` refuses a shipped pack without one (`scripts/check-pack-tiers.mjs`), and `cos ext check`
 and the install check (`tierIssues`, against the installed packs and those beside it) refuse a
 general pack that requires a domain pack or names a domain pack's object outside a part that needs
@@ -4270,7 +4441,7 @@ for its contract files, its roles file (which lists each pack's parts with `need
 
 **Screens in the admin** (stage 47, [ADR 0660](adr/0660-pack-screens-in-the-admin.md)): a shipped
 pack declares its staff screens (`screens` in its manifest: label, web block and export, the
-`place` it suggests, `onToday` when it is a part of Today's page (ADR 1410), the tools in `opens` that gate it, and `record` for a tab on a record page);
+`place` it suggests, `onToday` when it is a part of Today's page (ADR 1410), the tools in `opens` that gate it, and `record` for a section of a record page's tab, or its header, ADR 1880);
 a runtime extension declaring any is refused. `apps/app/screens-plugin.ts` reads every pack's declaration at build
 time and emits `virtual:cos-screens`, one lazy chunk per screen (a missing block or export fails
 the build; the server's build holds none), so the admin's source names no pack. The core read
@@ -4446,16 +4617,17 @@ client's copy of its block exports what the release declares, says which copy is
 | Ticketing | `states`, `capacity`, `sellable`, `customer`, `public`, `customerVia`, a `timezone` field, a pack role, payments | stage 27: objects, tools, check-in and the door role built |
 | Programs | `document`, `publishable` (no public half), `states`, `customer`, `signedIn`, `unique`, `requires: ["bookings"]` (a domain pack on a general one, stage 78, ADR 0980) | stage 41: steps 1 to 6 built (the spine, the dashboard, views and Person tab, hooks and blocks, the draft), and programs saved and read as data (`programSave`, `programGet`; no text form, 2026-12-09); the first client's app is step 7 |
 | Content | `publishable`, rich text, slugs, media | stage 28: steps 1 to 6 built (rich text, `publishable` completed, public reads, media, the editor, the pack: posts and categories, hooks, web and native renderers); the first client's import and blog routes are its own repository's |
-| Courses | `publishable`, `sellable` (grants and a tax code), `access` and holders' parts, `states`, `customer` with `requireAccess`, `requires: ["programs", "content"]`, video media and `media.play` | stage 42: steps 1 to 4, 6, 7 and the draft built ([ADR 0478](adr/0478-the-courses-pack.md)); the import and the first client to come |
+| Courses | `publishable`, `sellable` (grants and a tax code), `access` and holders' parts, `states`, `customer` with `requireAccess`, `parts` (a training session as a lesson, while Programs is on; it requires no other pack, stage 78 step 6), video media and `media.play` | stage 42: steps 1 to 4, 6, 7 and the draft built ([ADR 0478](adr/0478-the-courses-pack.md)); the import and the first client to come |
 | Bookings | `recurring`, `capacity` and `claims` with a waitlist, `unique`, `staffed` (a class is its coach's shift, stage 45), `occupies` (a class takes a room marked "one booking at a time", stage 49 step 2, [ADR 0765](adr/0765-occupies-the-claim-on-a-thing.md)), `states` with windows, staff-only rules and a requested cancel, `allowance` (spender, `waived`), `public`, `customer` with `guardians`, `customerVia`, `bookings.classtype` its own (it requires no other pack, stage 78, ADR 0980) | stage 31a: steps 1 to 6 built (the behaviours, the pack's spine, [ADR 0504](adr/0504-the-bookings-pack.md); spending with the Memberships pack's memberships and passes, and the waitlist with promotion, [ADR 0520](adr/0520-a-waitlist-on-a-claimant.md); parents booking for their children, [ADR 0540](adr/0540-the-family-link.md)); step 7, attendance, moves and cancelling a class; step 8, drop-ins with `sellable.moves`, [ADR 0560](adr/0560-a-paid-line-moves-a-record-that-exists.md)); step 9, messages, the reminder, the dashboard and the coach's app screen, [ADR 0572](adr/0572-bookings-messages-the-dashboard-and-the-coachs-app-screen.md); step 10 to come. Stage 29 step 5: feedback after a class (`bookings.feedback`, a personal link to a Forms form, [ADR 0724](adr/0724-the-receipt-and-the-form-link-slot.md)) |
 | Rostering | `recurring` (duty series, a horizon from its setting), `staffed` (a duty shift is its person's shift), `states`, a pack role (`rostering.team`), grantable and restricted permissions, the roster's rules (`staffing`), the host's tool-only `staffing.*` operations | stage 45: step 4 built (duties, duty series and shifts, the team role, the roster's tools, settings, [ADR 0626](adr/0626-the-rostering-pack-and-bookings-additions.md)); step 6 built (pay periods: `rostering:pay`, restricted and a person's only, who is counted, totals, the not-worked mark, lock, reopen and export, [ADR 0627](adr/0627-pay-periods-the-basis-the-totals-the-lock-and-the-export.md)); step 5 built (each person's private calendar feed: `feed`, `feedRotate`, `feedRevoke`, [ADR 0628](adr/0628-the-staff-calendar-feed-and-the-shared-calendar-writer.md)); step 7 built (the screens as blocks over `@composable-os/pack-rostering/client`, my calendar among them, role clients with grants, `cos rostering import`, [ADR 0629](adr/0629-the-rosters-screens-role-clients-with-grants-and-the-roster-import.md)); checklists (4b) built (a duty's checklist, [ADR 0650](adr/0650-checklists-templates-runs-ticks-and-a-done-run-kept-unchanged.md)) |
 | Daily checklists | no objects: screens and tools over the host's tool-only day-run operations (`checklist.today`, `.day`, `.dayTick`, `.dayDone`, `.days`), tools open to every staff account (`anyStaff`) or held to `checklists:write` (`corePermission`) | built (checklists on their own, [ADR 0651](adr/0651-checklists-on-their-own-a-schedule-a-run-a-day-and-who-may-do-it.md), [ADR 0652](adr/0652-a-tool-for-every-staff-account-and-a-tool-held-to-a-core-permission.md)): Today's checklists (web and the app) and Checklist history; requires nothing |
 | Invoicing | no objects: the Invoices screen and two reads (`x.invoicing.invoices`, `x.invoicing.invoice`) over the host's `invoice.list`, `invoice.get` and `invoice.settings.get`; the screen calls the host's `invoice.issue`, `invoice.send` and `invoice.recordPayment` as the person at it | in progress (stage 35 step 10): To send, Unpaid and Paid, one invoice as its sheet, a payment recorded; the price list, editor, quotes and credit notes not built; requires nothing |
 | Forms | `publishable` with a slug and no public half, `intake` (form and submission), `states` (moves into and out of spam only by `personApproves` tools), a status, dates, cap and address a person approves, an old address that redirects, a setting a person approves, a low-rating automation, routine mail (the receipt) | stage 29: step 3 built (forms and submissions, the inbox's tools, views among them "Asked to hear from us", the hourly cap setting, the low-rating notice, the staff form kind, [ADR 0726](adr/0726-the-forms-pack-forms-submissions-and-who-reads-them.md)); step 5 built (personal links, answered with `link` or `linkId`, and the receipt, ADRs 0723 and 0724); step 4 built (the form page `/f/<slug>` and `/form` on the host and through the binding, the `forms-form` and `forms-native-form` blocks and the headless entry, ADR 0728); Leads as a destination, erase, and the screens and dashboard to come |
 | Shop | `sellable.goods` (sold where its item says) with `stock` and a reorder level told to `shop:stock`, `sellable.delivery` with seeded options and a shipment `grants`, `publishable` items, `public` with a list of conditions and `via` alone, a buyer's `customer` read of their shipments, prices a person approves, supplier fields on Organisation, a pack role (`shop.stockroom`), grantable permissions | stage 37: step 5 built (items, variants, delivery options, shipments, supplier fields, the stockroom role, the country setting, views, the Shop dashboard, the stock and shipment tools, [ADR 0689](adr/0689-the-shop-pack-and-public-reads-through-a-public-record.md)); purchase orders, receipts, counts and write-offs, recorded returns and routine mail, blocks and screens, and the import to come |
+| Levels | `customer` with `guardians.when`, `signedIn` joined by a part's own fields (`readWith`), `unique` over a state (one given standing a level, one done tick a skill), `states`, a pack role and a grantable permission, a record screen on another pack's object | stage 147 built; stopping a booking by level and grading days to come |
 | Equipment | `unique` (an item's tag), `states` whose moves only the pack's tools make (out of service by `takeOut` and `reportFault`, `personApproves`; back by `putBack`, `humanOnly`; retired by `retire`; a fault's triage), grantable and restricted permissions (`equipment:report`, `equipment:manage`) | stage 59: step 1 built (the interval rule in `recurring`, [ADR 0860](adr/0860-the-interval-rule-in-recurring.md)); step 3 built (items, faults, the tag, out of service and back, the staff tools, [ADR 0862](adr/0862-the-equipment-pack.md)); step 5 built (the member's report, the listed items members read, My reports, the notice of a member's report); overseers, service plans, maintenance and inspections, the other automations, the dashboard and the blocks to come |
 | Stock (`stockkeeping`) | `stock` kept in several places (`stock: { places }`, a part at each stock place), `stockMoves` with `set`, `through` and `place` (a count line sets its stocktake's place when the stocktake is finished), `unique` over states (one stocktake not finished for a place), `states` moved only by `personApproves` tools, a pack role (`stockkeeping.stockroom`), tools open to every staff account that answer only for a place the caller holds (`anyStaff`), the host read `stock.levels` |
-| Jobs | `stages` with host facts (ADR 0750), `staffed` with `timesFrom` (ADR 0751), `billable` lines (ADR 0757), `states` whose moves only the pack's tools or the host make (visits, crew places, lines, variations) with `follows`, `checklists`, `unique`, read-only fields only the tools write, a pack role with `mine` (`jobs.crew`, ADR 0755), restricted and grantable `jobs:prices`, a read tool audited on every call | stage 39: steps 1 to 3 built (host facts, times that follow, the mine reach); step 5 built (the pack's spine, [ADR 0756](adr/0756-the-jobs-pack.md)); step 8 built (`billable`, [ADR 0757](adr/0757-billable-lines-taken-once-released-on-void.md)); time, the acceptance of a record, the customer's link and screens to come |
+| Jobs | `stages` with host facts (ADR 0750), `staffed` with `timesFrom` (ADR 0751), `billable` lines (ADR 0757), `quoted` (ADR 1850), `states` whose moves only the pack's tools or the host make (visits, crew places, lines, variations) with `follows`, `checklists`, `unique`, read-only fields only the tools write, a pack role with `mine` (`jobs.crew`, ADR 0755), restricted and grantable `jobs:prices`, a read tool audited on every call | stage 39: steps 1 to 3 built (host facts, times that follow, the mine reach); step 5 built (the pack's spine, [ADR 0756](adr/0756-the-jobs-pack.md)); step 8 built (`billable`, [ADR 0757](adr/0757-billable-lines-taken-once-released-on-void.md)); time, the acceptance of a record, the customer's link and screens to come |
 | Memberships | `allowance` (holders, paying for Bookings' classes and, when they say they pay for sessions, its appointments by service: stage 49, [ADR 0764](adr/0764-appointments-in-the-bookings-pack.md)), recurring billing with `recurring.grants` and `recurring.pause`, `sellable.onePerPerson`, `humanOnly` tools, `requires: ["bookings"]` | stage 32b: steps 5 to 7 built (the behaviour, the pack, plan changes and pauses, the dashboard, views and blocks); the import (step 8) to come |
 
 ### Client repos

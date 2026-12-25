@@ -64,7 +64,7 @@ describe("the Forms pack (test host)", () => {
     for (const field of ["status", "opensAt", "closesAt", "dailyCap", "slug"]) {
       expect(form?.fields[field]?.personApproves, field).toBe(true);
     }
-    // No destination can be chosen until a pack's record takes a form's answers (step 6).
+    // The destination is the name of another pack's record that takes a form's answers: no list.
     expect(form?.fields.destination?.options).toBeUndefined();
     expect(host.manifest.settings.hourlyCap).toMatchObject({ default: 200, personApproves: true });
     // The pack gives no role any reach: a coach or the door reads none of it.

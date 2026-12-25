@@ -30,7 +30,7 @@ It requires no other pack.
   quantity, and usual supplier. Active or retired. An item with one version has one variant. Its
   name is what the buyer's order shows, so it is the whole name ("Club hoodie, Large / Black").
 - **Stock**: on hand, held by orders being paid for, and available, kept by the host from a ledger
-  nobody edits.
+  nobody edits. A variant is counted in one place, or as one of Stock's parts.
 - **Delivery option** (`shop.delivery`): a way an order reaches its buyer, of a kind: post (to an
   address in its countries, or `*` for everywhere else), collect (where to collect it), or take it
   now (bought in person). Each has a price, which may be 0, and may be free over an amount.
@@ -53,6 +53,11 @@ It requires no other pack.
   what is available. Staff enter opening stock and corrections with `stock.opening` and
   `stock.adjust`. When on hand falls to the reorder level, the staff who hold `shop:stock` are told
   once.
+- **One count with Stock (ADR 1930).** A business that also has the [Stock](/packs/stockkeeping/) pack
+  can count a variant as one of its parts with `stock.countAs`, naming the place its sales come off
+  first. What the variant has moves to the part, and from then on both show the part's numbers
+  across every place. Opening stock and corrections are made on the part. `as: null` ends it: the
+  count stays with the part and the variant starts at none. Without Stock nothing changes.
 - **Postage is the host's.** The buyer chooses a delivery option in `order.start`; the host adds it
   to the order, needs an address for post in one of its countries, and prices it, nothing at or
   over its free over. `order.quote` gives the same numbers for a basket without holding anything.
@@ -84,7 +89,7 @@ about too. Where they sit is the client's preset's (the gym's Shop), each place 
 
 ## Main flows
 
-1. **Set up the shop.** A new shop has "Collect at the gym" and "Take it now" at no charge, and
+1. **Set up the shop.** A new shop has "Collect at the business" (in a gym, "Collect at the gym") and "Take it now" at no charge, and
    "Standard post" and "International post", off until the business gives them a price (and
    Standard post its country, also the `country` setting new post options start with) and turns
    them on.
@@ -120,7 +125,7 @@ Shop dashboard, and the tools `stockLevels`, `shipmentsToSend`, `markPacked`, `m
 `shop-checkout`.
 
 Not in the code yet: purchase orders, receipts, quick stock-in, counts and write-offs; returns
-recorded by staff and the buyer's emails; the native blocks, the "At the gym" page, my orders and
+recorded by staff and the buyer's emails; the native blocks, the page for buying on the spot (in a gym, "At the gym"), my orders and
 the staff screens; the item editor; the import from a spreadsheet; postage by weight; a tax
 setting per item; carriers.
 

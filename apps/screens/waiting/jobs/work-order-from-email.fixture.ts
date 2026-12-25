@@ -1,6 +1,5 @@
-// The sample data of WorkOrderFromEmailView's frames (design/apps/trade.figcraft#15904), written by design/tools/gen.mjs
-// --fixture: each frame's rows and data as the design draws them, edited by the step into the
-// operation's output shape. A frames check draws the screen with each (design/frames.json).
+// The sample data of WorkOrderFromEmailView's mock-ups: each one's rows and data, in the
+// operation's output shape.
 import type { WorkOrderFromEmailViewProps } from "./work-order-from-email.tsx";
 
 export const fixture = {
@@ -205,7 +204,8 @@ export const fixture = {
     property: "17 Albermarle Street, Newtown",
     whatIsWrong:
       "Hot water system leaking at the base. Tenant reports water pooling in the laundry.",
-    tenant: "Jack Morrison",
+    tenantFirstName: "Jack",
+    tenantLastName: "Morrison",
     tenantsMobile: "0423 555 761",
     value: 50000,
     currency: "AUD",

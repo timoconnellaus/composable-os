@@ -1,5 +1,5 @@
 // Today's classes for the front desk (stage 96 step 7): the day view split into still to run and
-// done, as the generated view draws them.
+// done, as the view draws them.
 import { describe, expect, it } from "vitest";
 import { deskGroups, ownerGroups } from "../blocks/bookings-today/today-groups.ts";
 
@@ -20,7 +20,14 @@ const klass = (id: string, start: string, end: string, extra: Record<string, unk
   available: 5,
   state: "scheduled",
   staffOnly: false,
+  ages: null,
   weekly: false,
+  standsInFor: null,
+  membersReason: null,
+  notes: null,
+  wetPlace: null,
+  labels: [],
+  online: { own: null, mode: "in_person" as const, link: null },
   ...extra,
 });
 

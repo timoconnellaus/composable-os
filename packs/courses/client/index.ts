@@ -5,8 +5,15 @@
 // Nothing here decides who may watch, what is for sale or what a course costs. A lesson's material
 // arrives only for a holder (the host removes it for everyone else), and a video plays only with a
 // token the host signs in `media.play`, which `usePlayback` asks for again before it expires.
-import { accountDay, type ClientHolding, type PackClient, packHooks } from "@composable-os/client";
-import type { z } from "@composable-os/sdk";
+import {
+  accountDay,
+  type ClientHolding,
+  eachWords,
+  type PackClient,
+  packHooks,
+  say,
+} from "@composable-os/client";
+import type { DocumentSchema, z } from "@composable-os/sdk";
 import {
   LESSON_KINDS,
   type Lesson,
@@ -90,6 +97,7 @@ export interface CourseSubscription {
   amount: number;
   currency: string;
   interval: "week" | "month" | "year";
+  intervalCount: number;
   trialEnd: string | null;
   currentPeriodEnd: string | null;
   cancelAtPeriodEnd: boolean;
@@ -107,7 +115,9 @@ export type NoTrial = "sign_in" | "used" | "permission" | "held" | "unconfirmed"
 export function noTrialWords(reason: NoTrial): string {
   switch (reason) {
     case "sign_in":
-      return "The free trial is for signed-in members. Sign in for it, or continue and pay from today.";
+      return say(
+        "The free trial is for signed-in {term:customers}. Sign in for it, or continue and pay from today.",
+      );
     case "used":
       return "You have had your free trial on this plan, so this one is paid from today.";
     case "held":
@@ -164,6 +174,7 @@ export interface StartedSubscription {
   amount: number;
   currency: string;
   interval: "week" | "month" | "year";
+  intervalCount: number;
   trialDays: number | null;
   /** Free until this moment (a continuation offer taken), then charged. */
   freeUntil: string | null;
@@ -270,6 +281,13 @@ export type CoursesOperations = {
     input: { object: string; filter?: unknown; limit?: number };
     output: { items: { id: string; title?: string | null; values: Record<string, unknown> }[] };
   };
+  "schema.objects": {
+    kind: "query";
+    input: { object?: string };
+    output: {
+      objects: { fields: { name: string; options: Record<string, unknown> | null }[] }[];
+    };
+  };
 };
 
 type In<N extends keyof CoursesOperations> = CoursesOperations[N]["input"];
@@ -278,6 +296,22 @@ type Out<N extends keyof CoursesOperations> = CoursesOperations[N]["output"];
 export type CoursesClient = PackClient<CoursesOperations>;
 
 // --- Plain functions ------------------------------------------------------------------------------
+
+/**
+ * The kinds of lesson a course may hold on this host now: the outline's own, and those of the
+ * pack's parts that are on (a training session, while Programs is). Read from the host's schema,
+ * which is what a save is checked against. Null when the schema does not say.
+ */
+export function lessonKindsOf(schema: Out<"schema.objects">): string[] | null {
+  const outline = schema.objects[0]?.fields.find((f) => f.name === "outline");
+  const document = outline?.options?.document as { schema?: DocumentSchema } | undefined;
+  const root = document?.schema?.root;
+  const sections = root?.type === "object" ? root.fields.sections : undefined;
+  const section = sections?.type === "array" ? sections.of : undefined;
+  const lessons = section?.type === "object" ? section.fields.lessons : undefined;
+  const lesson = lessons?.type === "array" ? lessons.of : undefined;
+  return lesson?.type === "union" ? Object.keys(lesson.variants) : null;
+}
 
 /** A token is asked for again this long before it expires. */
 export const PLAYBACK_REFRESH_BEFORE_MS = 5 * 60_000;
@@ -303,7 +337,7 @@ export function subscriptionStatus(sub: CourseSubscription): string {
       // A trial, or a continuation's free time until its paid-up date: both are free until then.
       return ends
         ? `Free, ending on ${accountDay(ends)}: nothing will be charged`
-        : `Free until ${accountDay(sub.trialEnd ?? sub.currentPeriodEnd)}, then charged each ${sub.interval}`;
+        : `Free until ${accountDay(sub.trialEnd ?? sub.currentPeriodEnd)}, then charged ${eachWords({ interval: sub.interval, count: sub.intervalCount })}`;
     case "active":
       return ends
         ? `Active until ${accountDay(ends)}, then it ends`
@@ -506,6 +540,7 @@ export const COURSES_HOOKS_CALL = {
   usePublishCourse: ["record.publish"],
   useLibraryVideos: ["media.list"],
   usePublishedPrograms: ["record.list"],
+  useCourseSchema: ["schema.objects"],
 } as const;
 
 /**
@@ -703,6 +738,10 @@ function allCoursesHooks(
           limit: 100,
         }),
       );
+    },
+    /** Staff: what a course holds on this host now, for `lessonKindsOf`. */
+    useCourseSchema() {
+      return useQuery(api.query("schema.objects", { object: "courses.course" }));
     },
     /** Staff: the published Programs programs, to pick a session lesson's program. */
     usePublishedPrograms() {

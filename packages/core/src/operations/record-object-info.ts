@@ -125,7 +125,7 @@ export const objectInfoSchema = z.object({
     .nullable(),
   /**
    * The archetype it took (stage 89, ADR 1140): its name, and which of its fields plays each of
-   * the archetype's parts where the names differ (a part not listed is the field of its name),
+   * the archetype's parts where the names differ (a part not listed is the field of its name, or one the object left out),
    * and, with a states map, which of the archetype's states each of its own states plays where
    * they differ (an appointment's `booked`, `pending` and `unpaid` each play `scheduled`; a state
    * not listed plays the one of its name). Null: written by hand.

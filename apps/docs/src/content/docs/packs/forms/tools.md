@@ -12,7 +12,7 @@ Each tool is called as `x.forms.<tool>`. Its description is the one a model read
 
 ### form
 
-A form by its address, as the caller may answer it now: its version, title, questions and thank-you words, whether it is anonymous, whether a Turnstile token is needed, and the host's token of when it was shown (send it back with the answers). A form that is not open to the caller now (a draft, closed, not published, out of its dates, for signed-in customers only, or no such address) is not found, the same answer whatever the reason. Or open the form a personal link is for: `link`, the token from its email (no sign-in needed; a signed-in member's own link from Needs your attention is `linkedForm`). A link that cannot be used (used, expired, unknown) is one answer whatever is wrong, and opening it uses nothing. Read-only.
+A form by its address, as the caller may answer it now: its version, title, questions and thank-you words, whether it is anonymous, whether a Turnstile token is needed, and the host's token of when it was shown (send it back with the answers). A form that is not open to the caller now (a draft, closed, not published, out of its dates, for signed-in customers only, or no such address) is not found, the same answer whatever the reason. Or open the form a personal link is for: `link`, the token from its email (no sign-in needed; a signed-in customer's own link from Needs your attention is `linkedForm`). A link that cannot be used (used, expired, unknown) is one answer whatever is wrong, and opening it uses nothing. Read-only.
 
 |  |  |
 | --- | --- |
@@ -57,7 +57,7 @@ Send answers to a form the caller may answer (from `form`). The host checks the 
 | --- | --- | --- | --- | --- |
 | `id` | string | yes | min length 1, max length 64 | The form (forms.form record id) |
 | `version` | integer | yes | &gt; 0, ≤ 9007199254740991 | The version `form` showed |
-| `answers` | map of any | yes |   | The answers by question key: text, email, phone and date as strings (a date YYYY-MM-DD), number and rating as numbers, a choice as a string or a list of strings, yes/no and a tick box as true or false. Leave out what was not answered. |
+| `answers` | map of any | yes |   | The answers by question key: text, email, phone and date as strings (a date YYYY-MM-DD), number and rating as numbers, a choice as a string or a list of strings, yes/no and a consent line as true or false. Leave out what was not answered. |
 | `via` | `"site"`, `"app"`, `"page"` |   |   | Which way in: the business's website, its app, or the form's own page |
 | `turnstileToken` | string |   | max length 4096 | A visitor's Turnstile token |
 | `shown` | string |   | max length 200 | `form`'s shown token |
@@ -72,7 +72,7 @@ Send answers to a form the caller may answer (from `form`). The host checks the 
 
 ### linkedForm
 
-The form a signed-in member's own personal link is for (or a child's they are a guardian of): `linkId` is the id Needs your attention gives (me.attention, kind form_to_fill). As `form` gives it; a link that cannot be used is one answer. Read-only.
+The form a signed-in customer's own personal link is for (or a child's they are a guardian of): `linkId` is the id Needs your attention gives (me.attention, kind form_to_fill). As `form` gives it; a link that cannot be used is one answer. Read-only.
 
 |  |  |
 | --- | --- |
@@ -101,7 +101,7 @@ The form a signed-in member's own personal link is for (or a child's they are a 
 
 ### submitLinked
 
-Send answers by a signed-in member's own personal link (or a child's they are a guardian of), from Needs your attention: `linkId` as `linkedForm` opened it. The answers are the link's person's, once; a link that cannot be used is one answer, the same as for a token.
+Send answers by a signed-in customer's own personal link (or a child's they are a guardian of), from Needs your attention: `linkId` as `linkedForm` opened it. The answers are the link's person's, once; a link that cannot be used is one answer, the same as for a token.
 
 |  |  |
 | --- | --- |
@@ -116,7 +116,7 @@ Send answers by a signed-in member's own personal link (or a child's they are a 
 | `linkId` | string | yes | min length 1, max length 64 | The personal link's id, from Needs your attention |
 | `id` | string | yes | min length 1, max length 64 | The form (forms.form record id) |
 | `version` | integer | yes | &gt; 0, ≤ 9007199254740991 | The version `linkedForm` showed |
-| `answers` | map of any | yes |   | The answers by question key: text, email, phone and date as strings (a date YYYY-MM-DD), number and rating as numbers, a choice as a string or a list of strings, yes/no and a tick box as true or false. Leave out what was not answered. |
+| `answers` | map of any | yes |   | The answers by question key: text, email, phone and date as strings (a date YYYY-MM-DD), number and rating as numbers, a choice as a string or a list of strings, yes/no and a consent line as true or false. Leave out what was not answered. |
 | `honeypot` | string |   | max length 1000 | The hidden field a person leaves empty |
 
 #### Output
@@ -127,7 +127,7 @@ Send answers by a signed-in member's own personal link (or a child's they are a 
 
 ### enter
 
-Enter answers on someone's behalf (a phone call, a paper form) or fill in a staff form (an incident report), for any published form. The submission is marked as entered by staff, and the person is found or made from the email answered, filling only their empty fields. Staff cannot tick a 'keep me updated' line for someone: only the person can.
+Enter answers on someone's behalf (a phone call, a paper form) or fill in a staff form (an incident report), for any published form. The submission is marked as entered by staff, and the person is found or made from the email answered, filling only their empty fields. Staff cannot say yes to a 'keep me updated' line for someone: only the person can.
 
 |  |  |
 | --- | --- |
@@ -141,7 +141,7 @@ Enter answers on someone's behalf (a phone call, a paper form) or fill in a staf
 | Field | Type | Required | Limits | Description |
 | --- | --- | --- | --- | --- |
 | `formId` | string | yes | min length 1, max length 64 | The form (forms.form record id) |
-| `answers` | map of any | yes |   | The answers by question key: text, email, phone and date as strings (a date YYYY-MM-DD), number and rating as numbers, a choice as a string or a list of strings, yes/no and a tick box as true or false. Leave out what was not answered. |
+| `answers` | map of any | yes |   | The answers by question key: text, email, phone and date as strings (a date YYYY-MM-DD), number and rating as numbers, a choice as a string or a list of strings, yes/no and a consent line as true or false. Leave out what was not answered. |
 
 #### Output
 

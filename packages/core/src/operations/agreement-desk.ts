@@ -20,6 +20,7 @@
 import { sql } from "kysely";
 import { z } from "zod";
 import { planAcceptance } from "../agreements/accept.ts";
+import { settleAsksNow } from "../agreements/ask.ts";
 import { answersSchema, signatureSchema, typedNameSchema } from "../agreements/capture.ts";
 import { businessName, paperCopyAddress, sendCopiesNow } from "../agreements/copy.ts";
 import {
@@ -84,7 +85,7 @@ async function liveDependants(ctx: HandlerContext, personId: string) {
 
 /** Titles of what one Person has due now (nothing else of their record). */
 async function dueTitles(ctx: HandlerContext, personId: string): Promise<string[]> {
-  const facts = await personFacts(ctx.db, personId);
+  const facts = await personFacts(ctx.db, personId, ctx.now);
   const { documents } = await standing(ctx, personId, facts);
   return documents.filter((d) => d.status === "due").map((d) => d.title);
 }
@@ -187,7 +188,7 @@ export const agreementDeskPrepare = defineOperation({
   auditReads: true,
   auditSummary: (_output, input) => ({ personId: input.personId }),
   async handler(input, ctx) {
-    const facts = await personFacts(ctx.db, input.personId);
+    const facts = await personFacts(ctx.db, input.personId, ctx.now);
     if (!facts.exists || facts.inTrash) throw new NotFoundError("person", input.personId);
     const row = await ctx.db
       .selectFrom("core_person")
@@ -322,7 +323,7 @@ export const agreementDeskStart = defineOperation({
     "single use, good for 2 minutes, to type on that tablet. Refused for a Person in the Trash, a " +
     "minor for themselves (start it for their parent or guardian), a signer with no email " +
     "address (the copy goes there every time), a child not linked to them now, and a revoked " +
-    "device. Records no acceptance: the member signs. A person on the staff with agreements:desk.",
+    "device. Records no acceptance: the signer signs. A person on the staff with agreements:desk.",
   input: z
     .object({
       personId: id("Who signs (per_…)"),
@@ -349,7 +350,7 @@ export const agreementDeskStart = defineOperation({
   async handler(input, ctx) {
     person(ctx);
     const desk = deskOf(ctx);
-    const facts = await personFacts(ctx.db, input.personId);
+    const facts = await personFacts(ctx.db, input.personId, ctx.now);
     if (!facts.exists || facts.inTrash) throw new NotFoundError("person", input.personId);
     if (isMinor(facts)) {
       throw new ForbiddenError(
@@ -540,7 +541,7 @@ async function sessionDue(
   const names = await givenNames(ctx, [signer, ...children]);
   const items: z.infer<typeof deskItem>[] = [];
   for (const whom of [signer, ...children]) {
-    const facts = await personFacts(ctx.db, whom);
+    const facts = await personFacts(ctx.db, whom, ctx.now);
     if (!facts.exists || facts.inTrash) continue;
     const { documents } = await standing(ctx, whom, facts);
     const due = documents.filter((d) => d.status === "due");
@@ -659,6 +660,7 @@ export const deskAccept = defineOperation({
     const integrations = ctx.integrations;
     return ctx.afterCommit(async () => {
       await sendCopiesNow({ db: ctx.db, integrations }, [planned.id]);
+      if (guardian) await settleAsksNow({ db: ctx.db, integrations }, forPerson);
       return output;
     });
   },

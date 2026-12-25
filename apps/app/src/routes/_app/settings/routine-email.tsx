@@ -3,6 +3,7 @@
 // switch and what it sent in the last week; the business's own site, the only place they link
 // to; and the log of what went out on its own and what was held for a person. Changing a switch
 // or the site is a human admin's only (routineMail.settings.update).
+import { say } from "@composable-os/client";
 import { Badge } from "@composable-os/ui/components/badge";
 import { Button } from "@composable-os/ui/components/button";
 import {
@@ -36,7 +37,9 @@ function RoutineEmailPage() {
     <PageLayout
       title="Routine email"
       back={{ to: "/settings", label: "Settings" }}
-      description="The fixed emails your packs send members on their own: confirmations, changes, cancellations and reminders."
+      description={say(
+        "The fixed emails your packs send {term:customers} on their own: confirmations, changes, cancellations and reminders.",
+      )}
     >
       {isAdmin ? (
         <div className="grid gap-6">
@@ -213,12 +216,15 @@ function SiteCard() {
   const state = useOp("routineMail.get", {});
   const update = useOpMutation("routineMail.settings.update");
   const site = state.data?.siteOrigin;
+  const page = state.data?.bookingPage;
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const value = String(new FormData(event.currentTarget).get("siteOrigin") ?? "").trim();
+    const form = new FormData(event.currentTarget);
+    const value = String(form.get("siteOrigin") ?? "").trim();
+    const page = String(form.get("bookingPage") ?? "").trim();
     try {
-      await update.mutateAsync({ siteOrigin: value || null });
+      await update.mutateAsync({ siteOrigin: value || null, bookingPage: page || null });
       toast.success(value ? "Saved. Routine email links only there." : "Removed: no links");
     } catch (error) {
       toast.error(errorMessage(error));
@@ -238,8 +244,12 @@ function SiteCard() {
         {state.isPending ? (
           <Skeleton className="h-10" />
         ) : (
-          <form onSubmit={onSubmit} className="flex items-end gap-2" key={site ?? ""}>
-            <Field className="grid flex-1 gap-2">
+          <form
+            onSubmit={onSubmit}
+            className="flex flex-wrap items-end gap-2"
+            key={`${site} ${page}`}
+          >
+            <Field className="grid flex-1 basis-64 gap-2">
               <FieldLabel htmlFor="routine-site">Site address</FieldLabel>
               <Input
                 id="routine-site"
@@ -247,6 +257,15 @@ function SiteCard() {
                 type="url"
                 placeholder="https://www.example.com"
                 defaultValue={site ?? ""}
+              />
+            </Field>
+            <Field need="optional" className="grid flex-1 basis-40 gap-2">
+              <FieldLabel htmlFor="routine-booking-page">Booking page</FieldLabel>
+              <Input
+                id="routine-booking-page"
+                name="bookingPage"
+                placeholder="/book"
+                defaultValue={page ?? ""}
               />
             </Field>
             <Button type="submit" variant="outline" disabled={update.isPending}>
@@ -284,8 +303,9 @@ function ReplyToCard() {
       <CardHeader>
         <CardTitle>Replies</CardTitle>
         <CardDescription>
-          Where a member's reply to a routine email goes. Empty: the emails carry no reply address.
-          Sign-in codes never carry one.
+          {say(
+            "Where a {term:customer}'s reply to a routine email goes. Empty: the emails carry no reply address. Sign-in codes never carry one.",
+          )}
         </CardDescription>
       </CardHeader>
       <CardContent>

@@ -56,6 +56,13 @@ export const MODULE_STATE = {
   "apps/app/src/routes/_app/settings/checklists.tsx#nextKey": ["call", BROWSER],
   "apps/app/src/routes/_app/settings/notes.tsx#nextRow": ["call", BROWSER],
   "apps/app/src/routes/blocks.tsx#linkedFormBlock": ["call", BROWSER],
+  // The plan editor's keys of the prices just added, never saved (stage 151).
+  "packs/memberships/client/plan-form.ts#made": ["call", BROWSER],
+  // What the plan editor just saved, said once on the list that opens in its place (stage 151).
+  "packs/memberships/blocks/memberships-plan-editor/plans-and-passes.tsx#justSaved": [
+    "call",
+    BROWSER,
+  ],
 
   // --- apps/app: the server's --------------------------------------------------------------
   "apps/app/src/server/live/upgrade.ts#offers": [
@@ -260,6 +267,10 @@ export const MODULE_STATE = {
     "independent",
     "a lookup function set at load; what it reads is the client's schema",
   ],
+  "packages/core/src/extensions/schema.ts#schemaReads": [
+    "independent",
+    "keyed by a loaded definition, which one client's registry made and holds",
+  ],
   "packages/core/src/extensions/tools.ts#cache": [
     "independent",
     "a pure function of its key, the whole declaration the operation is made from",
@@ -277,6 +288,7 @@ export const MODULE_STATE = {
   ],
   "packages/core/src/operations/screens.ts#unreadable": ["independent", LOG],
   "packages/core/src/orders/moves.ts#movingNow": ["client", PER_CALL],
+  "packages/core/src/person-stops/may.ts#computed": ["independent", CODE],
   "packages/core/src/public-limits.ts#loggedAt": ["independent", LOG],
   "packages/core/src/rate-limit.ts#warned": ["independent", LOG],
   "packages/core/src/records/follows.ts#budgets": ["client", PER_CALL],
@@ -406,6 +418,10 @@ export const MODULE_STATE = {
   "packages/product/src/index.ts#clientLabel": [
     "independent",
     "code registered at load: reads the label of the scope the code runs in (core's AsyncLocalStorage), holds none itself",
+  ],
+  "apps/app/src/components/product-glossary.ts#read": [
+    "independent",
+    "the product's words as the open page carries them, read once in the browser; the server never writes it (it asks currentGlossary per request)",
   ],
   "packages/sdk/src/testing.ts#sequence": [
     "independent",

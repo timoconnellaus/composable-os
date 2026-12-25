@@ -86,8 +86,8 @@ export interface IntakeFormSpec {
  *   submission the host keeps as spam is created in.
  * - `via` (a select among `INTAKE_VIAS`) and `rating` (a number field: the first rating answer,
  *   for dashboards) are optional.
- * - `marketing` (optional, a boolean field): set by the host when the person ticked a `marketing`
- *   consent line of the version answered ("keep me updated", decision 10), so a list can find
+ * - `marketing` (optional, a boolean field): set by the host when the person said yes to a
+ *   `marketing` consent line of the version answered ("keep me updated", decision 10), so a list can find
  *   them. The words they saw are the version's.
  * - `about` and `aboutObject` (optional, together, text fields): set by the host when the answers
  *   came by a personal link about a record (a booking, ADR 0723): the record's id and its object's
@@ -119,6 +119,11 @@ export interface IntakeDestinationSpec {
   person: string;
   fields: readonly string[];
   source?: string;
+  /**
+   * The line on the record's timeline that says it came from a form, e.g. "Booking request from
+   * the website". The host adds what the person answered about marketing, where the form asked.
+   */
+  history?: string;
 }
 
 export type IntakeSpec = IntakeFormSpec | IntakeSubmissionSpec | IntakeDestinationSpec;
@@ -163,6 +168,7 @@ export const intakeManifestSchema = z.discriminatedUnion("role", [
       person: fieldName,
       fields: z.array(fieldName).min(1).max(40),
       source: fieldName.optional(),
+      history: z.string().trim().min(1).max(120).optional(),
     })
     .strict(),
 ]);

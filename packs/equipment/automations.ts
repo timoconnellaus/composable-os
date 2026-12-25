@@ -22,9 +22,9 @@ const SEVERITY_WORDS: Record<string, string> = {
 };
 
 export const memberReport = defineAutomation({
-  label: "Tell of a member's report",
+  label: "Tell of a {term:customer}'s report",
   description:
-    "When a signed-in member reports a fault, tells the item's keeper, or the admins when it has " +
+    "When a signed-in {term:customer} reports a fault, tells the item's keeper, or the admins when it has " +
     "none, at once. A safety risk says so first. Nothing is taken out of service: a person " +
     "decides.",
   trigger: { type: "record", object: FAULT, on: ["created"] },
@@ -35,7 +35,7 @@ export const memberReport = defineAutomation({
       label: "Tell the keeper, or the admins",
       reads: [ITEM],
       calls: ["fieldOptions.list"],
-      notifies: [{ to: "admins", message: "A member reported a fault: {record}" }],
+      notifies: [{ to: "admins", message: "A {term:customer} reported a fault: {record}" }],
     },
   ],
   async run(event, step, ctx) {
@@ -55,8 +55,8 @@ export const memberReport = defineAutomation({
       await ctx.notify(typeof keeper === "string" && keeper ? { userId: keeper } : "admins", {
         title:
           severity === "safety_risk"
-            ? `Safety risk reported by a member: ${name}`
-            : `A member reported a fault: ${name}`,
+            ? `Safety risk reported by a {term:customer}: ${name}`
+            : `A {term:customer} reported a fault: ${name}`,
         body: `${words}${location ? `, ${location}` : ""}: ${String(fault.data?.description ?? "")}`.slice(
           0,
           1000,

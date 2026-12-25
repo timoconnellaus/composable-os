@@ -80,7 +80,7 @@ export interface RecordChange {
    */
   warnings?: readonly { code: string; account: string | null; message: string }[] | undefined;
   /**
-   * A change to a row kept from the whole staff (stage 56, ADR 0830: a note at level `coaches` or
+   * A change to a row kept from the whole staff (stage 56, ADR 0830: a note at level `carers` or
    * `sensitive`, before or after): it is no automation event, and no AI actor lists its audit
    * rows. Its diff names fields, never their text (the handler redacts it).
    */
@@ -234,7 +234,7 @@ export interface HandlerContext {
    */
   readonly signIn?: (() => Promise<CustomerSignIn | null>) | undefined;
   /**
-   * A read that returned text kept from the whole staff (stage 56, ADR 0830: a `coaches` note):
+   * A read that returned text kept from the whole staff (stage 56, ADR 0830: a `carers` note):
    * this call writes an audit row, a person's included, holding `summary` (ids, never the text),
    * as `auditReads` does for every call of an operation. Absent on a call that is not a staff read.
    */
@@ -724,7 +724,12 @@ export interface OperationDefinition<
    * pending action. Such a review is the operation's own rule, so the adjudicator never
    * approves it; a `deny` still applies.
    */
-  reviewWhen?: (input: z.output<In>, db: Kysely<CoreDatabase>) => Promise<boolean>;
+  reviewWhen?: (
+    input: z.output<In>,
+    db: Kysely<CoreDatabase>,
+    /** Who is asking, for a limit of their own (credit.give, ADR 2153), and when. */
+    caller: { userId: string; now: string },
+  ) => Promise<boolean>;
   /**
    * A read that writes an audit row for every successful call, a person's included (stage 44,
    * ADR 0643: who read whose health answers). The row holds `auditSummary`'s result, never the
@@ -755,6 +760,12 @@ export interface OperationDefinition<
     input: z.output<In>,
     ctx: HandlerContext,
   ) => Promise<import("./errors.ts").OperationError | null>;
+  /**
+   * For a customer's or the public's call that also moves staff's records (a quote accepted moves
+   * its job's lines, ADR 1850): when one of them moved a moment before, nothing was written and
+   * the call runs again from the start, a few times, rather than asking the customer to.
+   */
+  readAgain?: true;
   mcp?: McpOptions;
   /**
    * A builder tool (stage 87, ADR 1090): how its change is labelled, worded and undone once live.
@@ -902,7 +913,11 @@ export function operationProblems(op: AnyOperation): string[] {
   }
   if (op.publicLimit !== undefined) {
     const limit = op.publicLimit;
-    if (!audiencesOf(op).includes("public")) {
+    // One that checks a code someone could guess is counted for signed-in customers too.
+    if (
+      !audiencesOf(op).includes("public") &&
+      !(limit.guesses !== undefined && audiencesOf(op).includes("customer"))
+    ) {
       problems.push("publicLimit is for an operation open to the public");
     }
     if (!PUBLIC_LIMIT_TIERS.includes(limit.tier)) problems.push("publicLimit.tier is unknown");

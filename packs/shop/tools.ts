@@ -379,9 +379,9 @@ interface PublicPage {
   currency?: string | null;
 }
 
-/** Sold online: the online shop's items (an item sold only at the desk is "At the gym"'s). */
+/** Sold online: the online shop's items (one sold only at the desk is not). */
 const ONLINE = ["online", "both"];
-/** The ways an online order reaches its buyer: posted or collected (take it now is at the gym). */
+/** The ways an online order reaches its buyer: posted or collected (take it now is on the spot). */
 const ONLINE_DELIVERY = ["post", "collect"];
 /** The most variants of one item read. An item has a handful (three sizes in two colours). */
 const VARIANTS_PER_ITEM = 100;
@@ -518,7 +518,7 @@ export const deliveryOptions = defineTool({
   description:
     "The ways an online order can reach its buyer, for a checkout's choice: each active post " +
     "option (its price, free over an amount, the countries it posts to) and each collect option " +
-    "(where to collect). An option with no price yet is not offered. Take it now is for buying at the gym, not here. Prices are in the major " +
+    "(where to collect). An option with no price yet is not offered. Take it now is for buying at the business, not here. Prices are in the major " +
     "unit of `currency`, shown as set: order.quote prices the order with the option chosen, and " +
     "the host refuses an option that is off or does not post to the address. Read-only.",
   input: z.object({}),

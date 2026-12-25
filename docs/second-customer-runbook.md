@@ -1,7 +1,7 @@
 # Adding a second customer to a live system
 
 How to add another customer of a product to a fleet that already serves one, each on its own
-address under the product's domain ([ADR 1810](adr/1810-a-products-domain-shared-by-its-customers.md)).
+address under the product's domain ([ADR 1820](adr/1820-a-products-domain-shared-by-its-customers.md)).
 The commands and what each does on AWS are in [Deploying to AWS](deploying-to-aws.md). The names
 here are made up: `gymproduct.example` is the gym product's domain, `gym-a` is on it, `gym-b` is new.
 

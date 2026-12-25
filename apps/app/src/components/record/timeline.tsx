@@ -283,7 +283,8 @@ export function TimelineEntry({
   /** An AI one-line summary of a long body (useActivityLines). */
   aiLine?: string;
 }) {
-  const Icon = TYPE_ICON[item.type] ?? SparklesIcon;
+  // A line that says the record came in from a form (its host line is a system one).
+  const Icon = item.payload.kind === "intake" ? MailIcon : (TYPE_ICON[item.type] ?? SparklesIcon);
   const summary = payloadSummary(item);
   const links = showLinks ? item.links.filter((l) => LINK_ROUTE[l.object]) : [];
   return (
@@ -592,7 +593,7 @@ export interface ActivityComposerProps {
   isPending?: boolean;
   /**
    * The record whose timeline this is. A note on anything but a Person is kept to the staff: the
-   * host refuses a client's coaches or sensitive on it (`note_one_person`), so they are not offered.
+   * host refuses `carers` or sensitive on it (`note_one_person`), so they are not offered.
    */
   on: RecordRef;
   /**

@@ -16,7 +16,9 @@
 //     held while an order is paid for, sold in the paid batch, never sold past what is there; a
 //     refund does not restock. Staff record opening stock and corrections with the host's
 //     `stock.opening` and `stock.adjust`; receipts, counts and write-offs (step 6) move it through
-//     `stockMoves`. Falling to the reorder level tells the holders of `shop:stock` once (ADR 0681);
+//     `stockMoves`. Falling to the reorder level tells the holders of `shop:stock` once (ADR 0681).
+//     A variant may instead be counted as a record another pack keeps at places (Stock's part), so a
+//     thing both sold and used has one number: the host's `stock.countAs` (ADR 1930);
 //   - a delivery option is `sellable.delivery` (ADRs 0682, 0685): post (an address in its
 //     countries), collect, or take it now; the host prices it, free over an amount, and a paid post
 //     or collect line grants a shipment; take it now grants nothing;
@@ -142,7 +144,7 @@ export default defineExtension({
           personApproves: true,
           track: "timeline",
           description:
-            "Online (posted or collected), in person (bought at the gym with Take it now), or " +
+            "Online (posted or collected), in person (bought at the {term:business} with Take it now), or " +
             "both. A fridge drink is in person only.",
         },
         option1Name: {
@@ -319,7 +321,7 @@ export default defineExtension({
       // Made by hand in the admin (ADR 1050): the New button's words and what it asks.
       byHand: { label: "New delivery option", fields: ["name", "kind", "price"] },
       description:
-        "A way an order's goods reach the buyer: posted, collected, or taken now at the gym. Its " +
+        "A way an order's goods reach the buyer: posted, collected, or taken now at the {term:business}. Its " +
         "price is the host's postage; a paid post or collect order gets a shipment to pack.",
       navigation: "settings",
       place: { key: "shop" },
@@ -403,7 +405,7 @@ export default defineExtension({
       // country, which no seed can know: new options take it from the `country` setting).
       seed: {
         collect: {
-          name: "Collect at the gym",
+          name: "Collect at the {term:business}",
           kind: "collect",
           price: 0,
           collectAt: "The front desk",

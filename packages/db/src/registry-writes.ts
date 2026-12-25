@@ -145,7 +145,7 @@ export function newClientProblems(
   return problems;
 }
 
-// --- Products' domains (stage 133, ADR 1810) ------------------------------------------------
+// --- Products' domains (stage 133, ADR 1820) ------------------------------------------------
 
 /**
  * Every product's domains, the current one of each first. None on a registry made before stage 133

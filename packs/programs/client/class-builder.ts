@@ -26,7 +26,8 @@ import {
   type Week,
 } from "../layout.ts";
 import { t } from "../messages/en.ts";
-import { restText } from "./builder.ts";
+import { WEEKDAYS } from "../timetable.ts";
+import { dayName, restText } from "./builder.ts";
 
 /** The most weeks a program holds (the schema's), for a screen that adds them. */
 export { MAX_WEEKS } from "../layout.ts";
@@ -954,8 +955,6 @@ export const changeWords = {
   madeDifferent: (week: number) => t("gym.programs.weekMadeDifferent", { n: week + 1 }),
   weekAdded: () => t("gym.programs.aWeekAdded"),
   weekRemoved: (week: number) => t("gym.programs.weekNRemoved", { n: week + 1 }),
-  sessionAdded: (n: number) => t("gym.programs.sessionNAdded", { n }),
-  sessionRemoved: (n: number) => t("gym.programs.sessionNRemoved", { n }),
   /** A card's summary changed: `Compression lift 3 × 8 → 3 × 10`. */
   card: (name: string, before: Prescription, after: Prescription, inRounds = false) =>
     changeWords.value(name, cardSummary(before, inRounds).text, cardSummary(after, inRounds).text),
@@ -991,13 +990,15 @@ export interface PublishChange {
  * 58): weeks and phases, sessions added or taken out (once, as they are in every week), and in
  * each week's sessions the cards added, taken out, moved or changed, a changed card with its
  * summary before and after. Repeating weeks are compared as they run. `name` gives an exercise's
- * (or a progression's, `progression:<id>`) name and `phase` a phase's.
+ * (or a progression's, `progression:<id>`) name, `phase` a phase's, and `session` what a session's tab
+ * reads: the day the class runs it, or its number.
  */
 export function publishChanges(
   published: Layout | null,
   working: Layout,
   name: (id: string) => string,
   phase: (id: string) => string = (id) => id,
+  session: (index: number) => string = (n) => t("gym.programs.sessionN", { n: n + 1 }),
 ): PublishChange[] {
   const out: PublishChange[] = [];
   const before = published ?? { weeks: [] };
@@ -1028,14 +1029,14 @@ export function publishChanges(
       id: `session-${n}`,
       // A session is added or removed in every week.
       where: t("gym.programs.builder.everyWeek"),
-      what: changeWords.sessionRemoved(n + 1),
+      what: changeWords.removed(session(n)),
     });
   for (let n = sa; n < sb; n += 1)
     out.push({
       id: `session-${n}`,
       // A session is added or removed in every week.
       where: t("gym.programs.builder.everyWeek"),
-      what: changeWords.sessionAdded(n + 1),
+      what: changeWords.added(session(n)),
     });
   // Each week's sessions, as they run.
   const weeks = Math.min(before.weeks.length, working.weeks.length);
@@ -1055,7 +1056,7 @@ export function publishChanges(
     for (let s = 0; s < Math.min(runA.length, runB.length); s += 1) {
       const a = runA[s] as Session;
       const b = runB[s] as Session;
-      const where = `${week(w)} · ${t("gym.programs.sessionN", { n: s + 1 })}`;
+      const where = `${week(w)} · ${session(s)}`;
       if ((a.name ?? "") !== (b.name ?? ""))
         out.push({
           id: `w${w}s${s}-name`,
@@ -1571,18 +1572,10 @@ export interface PickerRow {
 
 /**
  * A picker row's key: what it adds, never the list it is in. An exercise shown under both Recent
- * and All is one row ticked in both places, so it is added once (issue #910).
+ * and All is one row (issue #910).
  */
 export function pickerKey(row: PickerRow): string {
   return row.kind === "progression" ? `p:${row.id}` : row.id;
-}
-
-/** The rows ticked once `row` is ticked or unticked, in the order they were ticked. */
-export function pickerTick<R extends PickerRow>(ticked: readonly R[], row: R): R[] {
-  const key = pickerKey(row);
-  return ticked.some((r) => pickerKey(r) === key)
-    ? ticked.filter((r) => pickerKey(r) !== key)
-    : [...ticked, row];
 }
 
 /**
@@ -1602,4 +1595,42 @@ export function nextRuns(
       next.set(r.program, { startDate: r.startDate, endDate: r.endDate });
   }
   return next;
+}
+
+// --- A class's days ------------------------------------------------------------------------------
+
+/**
+ * The days a class runs a session on, from its weekly classes (`x.programs.classQueue`): session 1
+ * of a Tuesday and Thursday class whose Tuesday runs 1 is `Tuesday`. Each day once, Monday first.
+ * Null when no weekly class runs that number, so the session is named by its number.
+ */
+export function classDays(
+  series: readonly { weekdays: readonly string[]; number: number }[],
+  index: number,
+): { short: string; long: string } | null {
+  const on = new Set(series.filter((s) => s.number === index + 1).flatMap((s) => s.weekdays));
+  const days = WEEKDAYS.flatMap((day, i) => (on.has(day) ? [i + 1] : []));
+  if (!days.length) return null;
+  return {
+    short: days.map((d) => dayName(d, true)).join(", "),
+    long: days.map((d) => dayName(d)).join(", "),
+  };
+}
+
+/**
+ * What a session is called where it is written about: the day it runs (`day`), with its number when
+ * another of the `count` sessions runs that day too (`Tuesday, session 2`), or its number alone.
+ */
+export function sessionPlace(
+  day: (index: number) => string | null,
+  index: number,
+  count: number,
+): string {
+  const n = index + 1;
+  const own = day(index);
+  if (!own) return t("gym.programs.sessionN", { n });
+  const shared = Array.from({ length: count }, (_, i) => i).some(
+    (i) => i !== index && day(i) === own,
+  );
+  return shared ? t("gym.programs.builder.daySessionN", { day: own, n }) : own;
 }

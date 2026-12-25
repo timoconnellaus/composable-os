@@ -41,7 +41,12 @@ type Hooks = Pick<RosteringHooks, "useMe" | "useWeek"> &
   Partial<Pick<RosteringHooks, "usePeople">>;
 type Jobs = Pick<
   JobsHooks,
-  "useVisits" | "useMoveVisit" | "useJobSummary" | "useAssignCrew" | "useRemoveCrew"
+  | "useVisits"
+  | "useMoveVisit"
+  | "useMoveTimes"
+  | "useJobSummary"
+  | "useAssignCrew"
+  | "useRemoveCrew"
 > &
   // The crews are the rows; a client without them (an older app) has one row a person.
   // With the crews' days, a day's box says who of the crew does not work it.
@@ -327,7 +332,12 @@ export function ScheduleWeek({
           visit={moving}
           open={moving !== null}
           onOpenChange={(o) => !o && setMoving(null)}
-          onMoved={onMoved}
+          onMoved={(to) => {
+            // The visit's sheet, opened at the old time, closes with the move: the page's note of
+            // the move, with its Undo, is behind it.
+            setOpened(null);
+            onMoved?.(to);
+          }}
         />
       )}
       {refusal && <FieldError>{refusal}</FieldError>}
@@ -416,6 +426,7 @@ export function ScheduleWeek({
                     startsAt: openVisit.starts as string,
                     endsAt: openVisit.ends as string,
                     zone,
+                    arrivalWindow: openVisit.arrivalWindow,
                   }),
               }
             : { disabled: true }

@@ -30,6 +30,7 @@ import { occupiesIndexColumns } from "../occupies/sql.ts";
 import { partiesCarries } from "../records/parties.ts";
 import { dropRecurringStatements } from "../recurring/bookkeeping.ts";
 import { loadGeneralSettings, ORG_TIMEZONE_SETTING } from "../settings.ts";
+import { untieAllStatement } from "../stock/counted-as.ts";
 import {
   columnName,
   fitName,
@@ -45,6 +46,7 @@ import {
   allowanceBackfill,
   capacityBackfill,
   exceptionCleanup,
+  planPriceBackfill,
   signalCleanup,
   titleBackfill,
 } from "./reconcile/backfills.ts";
@@ -54,6 +56,10 @@ import {
   columnDdl,
   hasColumn,
   jsonIds,
+  numberingDdl,
+  numberingDefault,
+  numberingOwner,
+  numberingRename,
   objectTableColumns,
   postgresColumnType,
   raw,
@@ -112,6 +118,7 @@ function objectSignals(manifest: ExtensionManifest, local: string): { signals?: 
       ...(signal.counted ? { counted: true } : {}),
       ...(signal.leaves ? { leaves: [...signal.leaves] } : {}),
       ...(signal.day ? { day: signal.day } : {}),
+      ...(signal.says ? { says: signal.says } : {}),
     }));
   return signals.length ? { signals } : {};
 }
@@ -211,19 +218,26 @@ export function planFromState(
       ...(object.allowance ? { allowance: object.allowance } : {}),
       ...(object.discount ? { discount: object.discount } : {}),
       ...(object.agreements ? { agreements: object.agreements } : {}),
+      ...(object.ages ? { ages: object.ages } : {}),
+      ...(object.agesOf ? { agesOf: object.agesOf } : {}),
       ...(object.healthNotes ? { healthNotes: object.healthNotes } : {}),
+      ...(object.personRules ? { personRules: object.personRules } : {}),
       ...(object.states ? { states: object.states } : {}),
       ...objectSignals(manifest, local),
       ...(object.claims ? { claims: object.claims } : {}),
       ...(object.unique?.length ? { unique: object.unique } : {}),
+      ...(object.limits ? { limits: object.limits } : {}),
       ...(object.recurring ? { recurring: object.recurring } : {}),
       ...(object.staffed ? { staffed: object.staffed } : {}),
       ...(object.workedOn ? { workedOn: object.workedOn } : {}),
       ...(object.billable ? { billable: object.billable } : {}),
+      ...(object.quoted ? { quoted: object.quoted } : {}),
       ...(object.occupies ? { occupies: object.occupies } : {}),
+      ...(object.keepsHours ? { keepsHours: object.keepsHours } : {}),
       ...(object.located ? { located: object.located } : {}),
       ...(object.agree?.length ? { agree: object.agree } : {}),
       ...(object.calendarEntry ? { calendarEntry: object.calendarEntry } : {}),
+      ...(object.gives ? { gives: object.gives } : {}),
       ...(object.intake ? { intake: object.intake } : {}),
       ...(object.checklists ? { checklists: object.checklists } : {}),
       ...(object.owner ? { owner: object.owner } : {}),
@@ -238,6 +252,7 @@ export function planFromState(
       ...(object.replacedBy ? { replacedBy: object.replacedBy } : {}),
       ...(object.titleDefault ? { titleDefault: object.titleDefault } : {}),
       ...(object.byHand ? { byHand: object.byHand } : {}),
+      ...(object.brief ? { brief: object.brief } : {}),
       ...(object.calendar ? { calendar: object.calendar } : {}),
       ...(object.archetype ? { archetype: object.archetype } : {}),
       ...(object.parties ? { parties: { roles: object.parties.roles } } : {}),
@@ -279,6 +294,12 @@ export function planFromState(
         }
         for (const field of next.fields) {
           if (field.object === oldName) {
+            if (field.tableName === old.tableName && field.columnName) {
+              const { columnName: column, definition } = field;
+              tableDdl.push(
+                ...numberingRename([old.tableName, column], [table, column], definition),
+              );
+            }
             field.object = name;
             if (field.tableName === old.tableName) field.tableName = table;
             field.updatedAt = now;
@@ -307,11 +328,17 @@ export function planFromState(
       continue;
     }
     const table = objectTable(ext, local);
-    const columns = Object.entries(object.fields)
-      .filter(([, field]) => hasColumn(field))
-      .map(([field, spec]) => columnDdl(columnName(field), spec) + stateDefault(object, field));
+    const held = Object.entries(object.fields).filter(([, field]) => hasColumn(field));
+    const columns = held.map(
+      ([field, spec]) =>
+        columnDdl(columnName(field), spec) +
+        stateDefault(object, field) +
+        numberingDefault(table, columnName(field), spec),
+    );
+    tableDdl.push(...held.flatMap(([field, spec]) => numberingDdl(table, columnName(field), spec)));
     tableDdl.push(
       `CREATE TABLE ${table} (${objectTableColumns()}${columns.length ? `, ${columns.join(", ")}` : ""})`,
+      ...held.flatMap(([field, spec]) => numberingOwner(table, columnName(field), spec)),
     );
     knownTables.add(table);
     next.objects.push({
@@ -424,6 +451,11 @@ export function planFromState(
             const column = columnName(local);
             tableDdl.push(
               `ALTER TABLE ${ident(old.tableName)} RENAME COLUMN ${ident(old.columnName)} TO ${column}`,
+              ...numberingRename(
+                [old.tableName, old.columnName],
+                [old.tableName, column],
+                old.definition,
+              ),
             );
             old.columnName = column;
           }
@@ -471,6 +503,16 @@ export function planFromState(
           existing.status = "active";
           existing.hiddenAt = null;
           changes.push({ kind: "restore_field", object: target, field: name });
+        }
+        if (JSON.stringify(existing.definition.numbered) !== JSON.stringify(spec.numbered)) {
+          // The column fills itself from a sequence made with it (ADR 1870).
+          issues.push({
+            code: "lossy_type_change",
+            path: `${path}.numbered`,
+            message: `The numbering of ${target}.${name} is set when the field is added`,
+            suggestion: "Add a new numbered field instead",
+          });
+          continue;
         }
         if (existing.type !== spec.type) {
           const formulaSwap = (existing.type === "formula") !== (spec.type === "formula");
@@ -543,7 +585,9 @@ export function planFromState(
         }
         const declaring = own ? manifest.objects[target.slice(ext.length + 1)] : undefined;
         tableDdl.push(
-          `ALTER TABLE ${table} ADD COLUMN ${columnDdl(column, spec)}${stateDefault(declaring, local)}`,
+          ...numberingDdl(table, column, spec),
+          `ALTER TABLE ${table} ADD COLUMN ${columnDdl(column, spec)}${stateDefault(declaring, local)}${numberingDefault(table, column, spec)}`,
+          ...numberingOwner(table, column, spec),
         );
         // A time zone added to records that already exist is the deployment's zone, as a new
         // record's is (ADR 0460): no record is left without one, so a required zone never makes
@@ -786,6 +830,7 @@ export function planFromState(
       ...seedWrites,
       ...capacityBackfill(next, ext, now, pg),
       ...allowanceBackfill(next, ext, orgZone, now),
+      ...planPriceBackfill(current, next, ext, now),
       ...titleBackfill(next, ext),
       ...exceptionCleanup(next, ext),
       ...signalCleanup(current, next, ext),
@@ -965,7 +1010,9 @@ export async function planDropHidden(
   const capacityDrops = droppedObjects
     .filter((o) => o.definition.capacity || o.definition.stock)
     .flatMap((o) => [
-      ...dropCapacityStatements(o.name),
+      // What was counted as its records counts for itself again (ADR 1930).
+      ...(o.definition.stock?.places ? [untieAllStatement(o.name, options.now)] : []),
+      ...dropCapacityStatements(o.name, options.now),
       // And whether its records were low (ADR 0681).
       ...(o.definition.stock
         ? [CompiledQuery.raw("DELETE FROM core_stock_low WHERE object_type = ?", [o.name])]

@@ -1,0 +1,41 @@
+{
+  "name": "One part came short",
+  "description": "Eleven of twelve power points arrived: Sam sets the number on its row, then receives the load with one short.",
+  "steps": [
+    {
+      "wait": 1200
+    },
+    {
+      "click": "css:[data-name=\"load list row\"]",
+      "pause": 1500
+    },
+    {
+      "click": "css:[data-name=\"Double power point 10 A\"]",
+      "pause": 1200
+    },
+    {
+      "click": "css:[aria-label=\"One fewer\"]",
+      "pause": 1200
+    },
+    {
+      "click": "css:[data-name=\"save arrived button\"]",
+      "pause": 2000
+    },
+    {
+      "click": "css:[data-name=\"receive button\"]",
+      "pause": 3500
+    }
+  ],
+  "video": {
+    "seconds": 17,
+    "w": 554,
+    "h": 1080,
+    "recordedAt": "2026-12-24T09:18:57.162Z",
+    "flow": "23a0d2d6f9e35d16c2f4e14056f9b269361ab912b041a153733e2be0c2bb8da7",
+    "files": {
+      "mockups/shared/assets/3100e775e8616cd2.woff2": "3100e775e8616cd2611beecfa23a4263d7037586789b43f035236a2e6fbd4c62",
+      "mockups/shared/css/a58bb3260c40fd39.css": "a58bb3260c40fd3910659a950907bcec57233de59a0cf97d53a42c2d6f02d729",
+      "mockups/trade/crew-app-transfer/moving-stock-on-the-phone.html": "bbfed9a18d3d7b8fa1031873a8f304792572962c977ef7b8b2ec1d091d8d1607"
+    }
+  }
+}

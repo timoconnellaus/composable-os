@@ -1,11 +1,11 @@
 // The block lint (stage 24, acceptance criterion 12): a fixture block with a price calculation
 // fails, a clean one passes, and so does every block the platform ships.
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { PURCHASE_OPERATION } from "../packages/create-composable-os/src/purchase-rules.ts";
 import {
   blockFolders,
   lintBillingNames,
@@ -16,6 +16,7 @@ import {
   lintSource,
   lintUnlisted,
 } from "./check-blocks.mjs";
+import { scratchDir } from "./scratch-dir.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, "..");
@@ -106,12 +107,17 @@ test("a billing operation named as a string, in a subfolder, and unlisted is cau
   assert.deepEqual(lintUnlisted('call("x.courses.buy")', ["x.courses.buy"]), []);
 });
 
+// The one to ones say what a service given in person costs, paid for at the business (ADR 2122):
+// not marked, so held to buying nothing by its operations here.
+const SAYS_A_PRICE = /bookings-native-one-to-ones$/;
+
 test("every native bookings block is marked noPurchase, and none can buy a drop-in", async () => {
   const { readFileSync } = await import("node:fs");
   const natives = blockFolders(root).filter((dir) => /bookings-native-/.test(dir));
   assert.ok(natives.length >= 1);
   for (const dir of natives) {
-    assert.equal(JSON.parse(readFileSync(join(dir, "block.json"), "utf8")).noPurchase, true, dir);
+    const spec = JSON.parse(readFileSync(join(dir, "block.json"), "utf8"));
+    if (!SAYS_A_PRICE.test(dir)) assert.equal(spec.noPurchase, true, dir);
   }
   // Booking with a use already held is not a purchase; paying for a drop-in (x.bookings.buy, step
   // 8) is, and a noPurchase block may not name it, in its code or its operations.
@@ -119,7 +125,7 @@ test("every native bookings block is marked noPurchase, and none can buy a drop-
   assert.equal(lintNoPurchase("const go = bookings.useBuy();")[0]?.rule, "no-purchase");
   for (const dir of natives) {
     const ops = JSON.parse(readFileSync(join(dir, "block.json"), "utf8")).operations ?? [];
-    assert.ok(!ops.includes("x.bookings.buy") && !ops.includes("order.checkout"), dir);
+    assert.ok(!ops.some((op) => PURCHASE_OPERATION.test(op)), dir);
   }
   // The web drop-in block is the one that buys.
   const dropIn = blockFolders(root).find((dir) => /bookings-drop-in$/.test(dir));
@@ -229,15 +235,15 @@ test("a native block's text names the theme's font (React Native has no default 
 
 // dependsOn is what cos add copies with a block (issue #577): it matches the block's imports.
 function blocksOf(files) {
-  const dir = mkdtempSync(join(tmpdir(), "blocks-"));
+  const dir = scratchDir("blocks-");
   for (const [path, text] of Object.entries(files)) {
     mkdirSync(dirname(join(dir, "blocks", path)), { recursive: true });
     writeFileSync(join(dir, "blocks", path), text);
   }
   return dir;
 }
-const manifest = (name, dependsOn) =>
-  JSON.stringify({ name, pack: null, skin: "web", operations: [], files: [], dependsOn });
+const manifest = (name, dependsOn, files = []) =>
+  JSON.stringify({ name, pack: null, skin: "web", operations: [], files, dependsOn });
 
 test("a block that imports a block it does not list fails, at the import", () => {
   const dir = blocksOf({
@@ -245,7 +251,7 @@ test("a block that imports a block it does not list fails, at the import", () =>
     "ui-select/select.tsx": "export const Select = () => null;",
     "ui-button/block.json": manifest("ui-button", []),
     "ui-button/button.tsx": "export const Button = () => null;",
-    "web-form/block.json": manifest("web-form", ["ui-button"]),
+    "web-form/block.json": manifest("web-form", ["ui-button"], ["form.tsx", "parts/row.tsx"]),
     "web-form/form.tsx": [
       'import { Button } from "../ui-button/button.tsx";',
       '// import { Old } from "../ui-old/old.tsx";',
@@ -286,4 +292,18 @@ test("a block listed and never imported fails, unless it is given as a prop and 
     lintDependsOn(player, spec, names, stale)[1].message,
     /is in GIVEN for ui-button, which it imports/,
   );
+});
+
+test("a block and its block.json list the same files: one missing from either fails, naming it", () => {
+  const dir = blocksOf({
+    "web-form/block.json": manifest("web-form", [], ["form.tsx", "gone.tsx", "LICENSE"]),
+    "web-form/form.tsx": 'import { Row } from "./parts/row.tsx";',
+    "web-form/parts/row.tsx": "export const Row = () => null;",
+    "web-form/form.css": ".form {}",
+  });
+  const problems = lintBlocks([join(dir, "blocks", "web-form")], dir);
+  assert.equal(problems.length, 3, problems.join("\n"));
+  assert.match(problems[2], /lists gone\.tsx in files, which is not in the block/);
+  assert.match(problems[0], /web-form\/block\.json:1: files: the block has form\.css/);
+  assert.match(problems[1], /has parts\/row\.tsx, which its block\.json does not list in files/);
 });

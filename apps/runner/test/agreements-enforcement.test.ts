@@ -19,6 +19,7 @@
 
 import {
   type ActingUser,
+  askAbout,
   type CustomerPrincipal,
   type ExtensionHost,
   type InvocationContext,
@@ -35,7 +36,7 @@ import Runner from "../src/runner.ts";
 import { setPreset } from "./automation-fixture.ts";
 import { rawSql } from "./database.ts";
 import { executionContext } from "./execution-context.ts";
-import { createAdmin, db, host, unique } from "./helpers.ts";
+import { createAdmin, createMonthlyPlan, db, host, unique } from "./helpers.ts";
 import { waitDelivered } from "./jobs.ts";
 
 const packFiles = (glob: Record<string, string>) =>
@@ -326,7 +327,7 @@ beforeAll(async () => {
     validDays: 60,
     status: "on_sale",
   });
-  plan = await create(PLAN, {
+  plan = await createMonthlyPlan(staff(), {
     title: unique("Unlimited "),
     price: 50,
     uses: 30,
@@ -631,6 +632,36 @@ describe("the review of PR #280 on the shipped packs", () => {
     expect(
       (await refusal(run("x.bookings.book", { classId: next }, as(kid.principal)))).details.rule,
     ).toBe("agreements_due");
+  });
+
+  it("a class a child asked a parent about is known to be full by the time they agree", async () => {
+    const child = await member("asks");
+    const other = await member("quick");
+    for (const doc of [waiver, terms, health]) await accept(other, doc);
+    const id = await klass(yoga, 5 * HOUR, 1);
+    const about = () =>
+      askAbout(db.query, child.principal, { object: CLASS, id }, new Date().toISOString());
+    expect(await about()).toMatchObject({ zone: "UTC", open: "yes" });
+    // An ask holds nothing: someone else takes the only place.
+    await run(
+      "x.memberships.givePass",
+      { personId: other.principal.personId, passTypeId: passType, reason: "Fixture reason" },
+      staff(),
+    );
+    expect(
+      (await run<{ result: string }>("x.bookings.book", { classId: id }, as(other.principal)))
+        .result,
+    ).toBe("booked");
+    expect(await about()).toMatchObject({ open: "full" });
+    // Never a record they may not read.
+    expect(
+      await askAbout(
+        db.query,
+        child.principal,
+        { object: "crm.person", id: other.principal.personId },
+        new Date().toISOString(),
+      ),
+    ).toBeNull();
   });
 
   it("a guardian's drop-in for a child, paid after it expired, is never honoured", async () => {

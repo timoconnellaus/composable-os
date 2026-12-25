@@ -98,7 +98,7 @@ export const FLEET_USAGE = `cos fleet: a host of many clients on AWS (stage 70, 
                  functions only and reads, changes or creates none; the conformance suite through
                  the client's function. PASS or FAIL each; exits 1 on any failure
   cos fleet product-domain list | set <product> <domain> | remove <domain>   [--env <e>]
-                 the domain a product's customers share (ADR 1810): each new client of the
+                 the domain a product's customers share (ADR 1820): each new client of the
                  product gets <id>.<domain>, and <id>-desk.<domain> for its TV. set makes it the
                  product's current one and prints how to move each client to it; the one before
                  stays until removed, which is refused while a client is still on it

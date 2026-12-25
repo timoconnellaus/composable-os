@@ -245,7 +245,7 @@ beforeAll(async () => {
     },
     staff(admin),
   );
-  collect = await seeded("Collect at the gym");
+  collect = await seeded("Collect at the business");
   here = await seeded("Take it now");
 
   member = await newCustomer(staff(admin), "member", { domain: "members.test" });
@@ -262,7 +262,11 @@ describe("the pack in a product (criterion 1)", () => {
   it("installs with collect and take it now at no charge, and posting off until priced", async () => {
     const options = await run<Page>("record.list", { object: DELIVERY, limit: 20 }, staff(admin));
     const byName = Object.fromEntries(options.items.map((o) => [o.values.name, o.values]));
-    expect(byName["Collect at the gym"]).toMatchObject({ kind: "collect", price: 0, active: true });
+    expect(byName["Collect at the business"]).toMatchObject({
+      kind: "collect",
+      price: 0,
+      active: true,
+    });
     expect(byName["Take it now"]).toMatchObject({ kind: "here", price: 0, active: true });
     expect(byName["International post"]).toMatchObject({
       kind: "post",

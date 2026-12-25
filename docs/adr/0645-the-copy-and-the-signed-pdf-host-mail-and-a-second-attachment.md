@@ -213,3 +213,11 @@ bytes did not change: a golden test pins them.
   ever carried those keys: they and the fallback came after v0.1.0-beta.11, the last release, so no
   host has any to find.
 
+
+## Amended 2026-12-24 (ADR 1900): the withheld answers' line
+
+The signed PDF's line where a health form's answers are withheld now says "The answers are shown
+only to whoever gave them and to staff who may read health forms.", because another guardian's
+answers and a guardian's to the child are withheld too (ADR 0643). The golden hash of that fixture
+changed with it and no other did. An emailed copy never carried the line: it says the answers are in
+the app.

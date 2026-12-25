@@ -180,7 +180,7 @@ Pair a TV as one of the business's screens: type the 6-character code it shows a
 | Field | Type | Required | Limits | Description |
 | --- | --- | --- | --- | --- |
 | `code` | string | yes | min length 1, max length 20 | The code the TV shows |
-| `name` | string | yes | min length 1, max length 80 | What the screen is called ("Gym floor TV") |
+| `name` | string | yes | min length 1, max length 80 | What the screen is called ("Front desk TV") |
 
 ### Output
 

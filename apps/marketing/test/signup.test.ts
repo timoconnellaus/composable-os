@@ -94,6 +94,12 @@ describe("POST /api/signup", () => {
     ]);
   });
 
+  it("keeps the first and last name as one name, and a first name alone", async () => {
+    await post({ email: "ada@example.com", first_name: " Ada ", last_name: "Lovelace" });
+    await post({ email: "sam@example.com", first_name: "Sam", last_name: "" });
+    expect((await rows()).map((row) => row.name)).toEqual(["Ada Lovelace", "Sam"]);
+  });
+
   it("refuses an invalid email and stores nothing", async () => {
     const browser = await post({ email: "not-an-email" });
     expect(browser.status).toBe(303);

@@ -1,6 +1,5 @@
-// The sample data of DeliveriesView's frames (design/apps/trade.figcraft#124538), written by design/tools/gen.mjs
-// --fixture: each frame's rows and data as the design draws them, edited by the step into the
-// operation's output shape. A frames check draws the screen with each (design/frames.json).
+// The sample data of DeliveriesView's mock-ups: each one's rows and data, in the operation's output
+// shape.
 import type { DeliveriesViewProps } from "./deliveries.tsx";
 
 export const fixture = {
@@ -14,12 +13,14 @@ export const fixture = {
       {
         id: "1",
         title: "Tempering valve 15 mm",
+        stepperLabel: "Tempering valve 15 mm",
         value: 2,
         divider: false,
       },
       {
         id: "2",
         title: "Pressure limiting valve 500 kPa",
+        stepperLabel: "Pressure limiting valve 500 kPa",
         value: 2,
         divider: true,
       },
@@ -70,12 +71,14 @@ export const fixture = {
       {
         id: "1",
         title: "Tempering valve 15 mm",
+        stepperLabel: "Tempering valve 15 mm",
         value: 2,
         divider: false,
       },
       {
         id: "2",
         title: "Pressure limiting valve 500 kPa",
+        stepperLabel: "Pressure limiting valve 500 kPa",
         value: 2,
         divider: true,
       },
@@ -163,12 +166,14 @@ export const fixture = {
       {
         id: "1",
         title: "Tempering valve 15 mm",
+        stepperLabel: "Tempering valve 15 mm",
         value: 2,
         divider: false,
       },
       {
         id: "2",
         title: "Pressure limiting valve 500 kPa",
+        stepperLabel: "Pressure limiting valve 500 kPa",
         value: 2,
         divider: true,
       },

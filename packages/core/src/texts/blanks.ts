@@ -24,6 +24,7 @@ import { ConflictError, NotFoundError } from "../errors.ts";
 import { getObject } from "../fields/index.ts";
 import type { ObjectDefinition } from "../fields/types.ts";
 import { loadRecord } from "../operations/record.ts";
+import { inProductWords } from "../product.ts";
 import type { Reader } from "../visibility/index.ts";
 
 type Db = Kysely<CoreDatabase>;
@@ -64,7 +65,7 @@ async function declarations(
   for (const row of await query.execute()) {
     if (row.messageBlanks == null) continue;
     try {
-      out.set(row.id, jsonColumn<MessageBlanksManifest>(row.messageBlanks));
+      out.set(row.id, inProductWords(jsonColumn<MessageBlanksManifest>(row.messageBlanks)));
     } catch {
       // A manifest that cannot be read declares nothing.
     }
@@ -197,6 +198,28 @@ export async function textBlanks(
     });
   }
   return blanks;
+}
+
+/**
+ * Why nothing more is sent by itself about a record, or null: its pack says some of its states end
+ * the matter (`over`), and it is in one of them or in the Trash. A record whose pack says nothing
+ * is never over here. Read as the host: nobody is at the keyboard.
+ */
+export async function recordOver(reader: Reader, about: TextAbout): Promise<string | null> {
+  const definition = getObject(about.object);
+  const extension = definition?.extension;
+  if (!definition || !extension) return null;
+  const local = about.object.slice(extension.length + 1);
+  const declared = (await declarations(reader.db, extension)).get(extension)?.[local];
+  const field = definition.states?.field;
+  if (!declared?.over?.length || !field) return null;
+  const record = await loadRecord(reader, definition, about.id);
+  if (!record) return `${definition.label} deleted`;
+  const state = String(record.values[field] ?? "");
+  if (!declared.over.includes(state)) return null;
+  const options = definition.fields.find((f) => f.name === field)?.options?.choices ?? [];
+  const label = options.find((choice) => choice.value === state)?.label ?? state;
+  return `${definition.label} marked ${label}`;
 }
 
 const BLANK = /\{([a-z ]{1,40})\}/g;

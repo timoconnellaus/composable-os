@@ -124,7 +124,7 @@ export default defineExtension({
           label: "Must read",
           schema: MUST_READ_SCHEMA,
           description:
-            "Who is asked to confirm it: everyone, or some staff roles, pack roles (a coach, a " +
+            "Who is asked to confirm it: everyone, or some staff roles, pack roles (a manager, a " +
             "cleaner) and granted permissions (the front desk). Every staff account may read it " +
             "either way. Changing it counts at once.",
         },

@@ -1,7 +1,6 @@
-// The sheet's two drawings (design/apps/gym.figcraft, "Program sheet parts": Sparkline and
-// History chart), written by hand as every drawing part is: a person's figures on one exercise,
-// oldest first, as a small line beside the exercise and as a wider one over its area in the
-// history. They scale the figures to their own box and draw nothing for fewer than two.
+// The sheet's two drawings: a person's figures on one exercise, oldest first, as a small line
+// beside the exercise and as a wider one over its area in the history. They scale the figures to
+// their own box and draw nothing for fewer than two.
 import type { ComponentProps } from "react";
 import { cn } from "../ui-utils/utils.ts";
 

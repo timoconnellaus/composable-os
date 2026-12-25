@@ -5,6 +5,7 @@
 // The host holds each setting and applies it when a text is due (`followUp.settings.*`); only an
 // admin, and only a person, changes one.
 import {
+  capital,
   type PipelinesHooks,
   type PipelinesWords,
   refusalOf,
@@ -120,7 +121,7 @@ export function MessageSettings({
               />
             </section>
             <section className="grid gap-1" data-cos="part:pipelines.offersByText">
-              <h2 className="text-sm font-medium">Offers by text</h2>
+              <h2 className="text-sm font-medium">{capital(words.offers)}</h2>
               <p className="text-sm">Forms and staff ask: “{words.offersQuestion}”</p>
               <SettingSentence
                 control="switch"
@@ -130,7 +131,7 @@ export function MessageSettings({
                     : "Accepting the terms does not count as a yes."
                 }
                 hasSays
-                says="A No thanks or a STOP always beats the terms."
+                says={`“${words.no}” or a STOP always beats the terms.`}
                 switchProps={{
                   checked: data.termsCount,
                   disabled: update.isPending,

@@ -26,7 +26,7 @@ export type Operations = {
   "agreement.guestVersions": {
     kind: "query";
     input: { versionIds: string[] };
-    output: { versions: ({ id: string; documentId: string; number: number; kind: string; title: string; body: unknown; tickLabel: string; questions: ({ key: string; text: string; noteOnYes: boolean }[]) | (null); how: ("typed") | ("drawn"); effectiveFrom: string; hash: string })[] };
+    output: { versions: ({ id: string; documentId: string; number: number; kind: string; title: string; body: unknown; tickLabel: string; childTickLabel: (string) | (null); questions: ({ key: string; text: string; childText?: string; noteOnYes: boolean }[]) | (null); how: ("typed") | ("drawn"); effectiveFrom: string; hash: string })[] };
   };
   /**
    * How many uses a pass, membership or other allowance holder has spent and has left, in the period containing `at` (default now): this week or month (from Monday, or the 1st, in its time zone), or in all for a pass of N. Staff also get its uses per period (null is unlimited), whether it can be spent (live), and the dates it is valid between; a signed-in customer reads their own only, with the terms their own record shows them. Anyone else's is not found. Read-only: uses are spent by booking.
@@ -37,7 +37,7 @@ export type Operations = {
     output: { object: string; id: string; personId?: (string) | (null); uses?: (number) | (null); per?: ("total") | ("week") | ("month"); zone?: string; validFrom?: (string) | (null); validUntil?: (string) | (null); live?: boolean; at: string; payable: boolean; period: { key: string; startsAt: string; endsAt: string; used: number; left: (number) | (null) } };
   };
   /**
-   * allowance.get for up to 50 holders of one object at once (a member's passes): each one's numbers in the period containing `at` (default now), and whether it can pay then. Staff any; a signed-in customer their own only: an id they cannot see is left out. Read-only.
+   * allowance.get for up to 50 holders of one object at once (a customer's passes): each one's numbers in the period containing `at` (default now), and whether it can pay then. Staff any; a signed-in customer their own only: an id they cannot see is left out. Read-only.
    */
   "allowance.list": {
     kind: "query";
@@ -45,12 +45,20 @@ export type Operations = {
     output: { items: ({ object: string; id: string; personId?: (string) | (null); uses?: (number) | (null); per?: ("total") | ("week") | ("month"); zone?: string; validFrom?: (string) | (null); validUntil?: (string) | (null); live?: boolean; at: string; payable: boolean; period: { key: string; startsAt: string; endsAt: string; used: number; left: (number) | (null) } })[] };
   };
   /**
+   * When a person may take a place on each of some records (classes), and which booking limits taking one would pass: opensAt and closesAt (ISO 8601) by the class's own rules, the organisation's, and the plan or pass the person holds; limits as the most at once, the most in a day, two at the same time, two in a row. Staff may name any person, and are not bound by either; a signed-in customer asks about themselves or a child they act for; the public get the times for someone holding nothing. Read-only.
+   */
+  "capacity.entry": {
+    kind: "query";
+    input: { object: string; ids: string[]; person?: string; leaving?: string };
+    output: { entries: ({ id: string; opensAt: (string) | (null); closesAt: (string) | (null); opens: { holds: boolean; days: (number) | (null); holderDays: (number) | (null) }; limits: ({ rule: ("overlap") | ("in_row") | ("in_day") | ("at_once"); most: number; count: number; other?: { id: string; title: (string) | (null); startsAt: string; endsAt: string } })[] })[] };
+  };
+  /**
    * How many places a record of an object with a capacity has left (a ticket type, a class). Staff get places, held (while someone pays), taken (paid), available, and the pool's numbers when the record draws on a parent's places. Customers and the public get only what the object shows: the number left, a low-stock warning, or available / sold out. A record something can wait for (a class) also says how many wait, never who, and when its waitlist stops moving people in, and until when a place taken now may be cancelled in time. With show exact, outsiders are also told how many places it has. Read-only; claims nothing.
    */
   "capacity.get": {
     kind: "query";
     input: { object: string; id: string };
-    output: { object: string; id: string; status: ("available") | ("low") | ("sold_out"); available?: (number) | (null); places?: (number) | (null); held?: number; taken?: number; show?: ("exact") | ("low") | ("availability"); lowAt?: (number) | (null); pool?: ({ object: string; id: string; places: (number) | (null); held: number; taken: number; available: (number) | (null) }) | (null); waitlist?: { waiting: number; closesAt: (string) | (null) }; requests?: Record<string, (string) | (null)> };
+    output: { object: string; id: string; status: ("available") | ("low") | ("sold_out"); available?: (number) | (null); places?: (number) | (null); held?: number; taken?: number; show?: ("exact") | ("low") | ("availability"); lowAt?: (number) | (null); pool?: ({ object: string; id: string; places: (number) | (null); held: number; taken: number; available: (number) | (null) }) | (null); waitlist?: { waiting: number; closesAt: (string) | (null) }; requests?: Record<string, (string) | (null)>; gives?: Record<string, { opensAt: (string) | (null); closesAt: (string) | (null) }> };
   };
   /**
    * The one-tap stop in an email: turns off the one kind of message, on the one channel, that the link's token names, for the one Person it names. It can only turn something off. The answer is the same whether the token was good or not.
@@ -93,12 +101,44 @@ export type Operations = {
     output: { items: ({ object: string; id: string; slug: string; title: (string) | (null); titleHighlight: { text: string; match: boolean }[]; version: number; section: { field: string; anchor: (string) | (null); heading: string; headingHighlight: { text: string; match: boolean }[] }; snippet: ({ text: string; match: boolean }[]) | (null) })[]; nextCursor: (string) | (null) };
   };
   /**
-   * Check a promo code against a basket before an order is started: whether it applies to these lines for this caller, and what it would take off each. Nothing is held: the code's uses are kept only once an order is started (order.start, order.applyCode). A code that does not apply gets one answer, whatever the reason (unknown, ended, used up, not for this buyer, not for these items): valid false and the same message. `better` says that a price applying by itself (a member's) takes more off, so the code would not be the order's deal. A guest is nobody proved: a code for members, new customers or one per person is not valid for them. Amounts are in the currency's minor unit. Read-only.
+   * Your own credit with the business, as a signed-in customer, and that of each child you act for: what there is to spend, what is kept for an order not paid yet, the next amount to run out, and what went in and out in plain words. What it would pay of an order is order.toPay. Never anyone else's. Read-only.
+   */
+  "credit.mine": {
+    kind: "query";
+    input: Record<string, unknown>;
+    output: { currency: (string) | (null); people: ({ balance: number; held: number; nextExpiry: ({ amount: number; useBy: string }) | (null); personId: string; name: string; self: boolean; history: ({ id: string; at: string; amount: number; words: string; useBy: (string) | (null) })[] })[]; giftCards: boolean };
+  };
+  /**
+   * Check a promo code against a basket before an order is started: whether it applies to these lines for this caller, and what it would take off each. Nothing is held: the code's uses are kept only once an order is started (order.start, order.applyCode). A code that does not apply gets one answer, whatever the reason (unknown, ended, used up, not for this buyer, not for these items): valid false and the same message. `better` says that a price applying by itself (a membership's) takes more off, so the code would not be the order's deal. A guest is nobody proved: a code for membership holders, new customers or one per person is not valid for them. Amounts are in the currency's minor unit. Read-only.
    */
   "discount.check": {
     kind: "query";
-    input: { code: string; lines: { object: string; id: string; quantity?: number }[] };
+    input: { code: string; lines: { object: string; id: string; quantity?: number; priceId?: string }[] };
     output: { valid: boolean; message: (string) | (null); title: (string) | (null); amount: number; lines: { position: number; discount: number }[]; better: boolean; reason?: string };
+  };
+  /**
+   * Add what is left on a gift card to someone's credit, by its code: a signed-in customer's own, or a child's they act for (forPersonId); staff name the person. A card is added once. It keeps the date it had to run out. A code that doesn't work has one answer, rule gift_code_not_valid, whatever the reason. Returns what was added.
+   */
+  "giftCard.add": {
+    kind: "mutation";
+    input: { code: string; forPersonId?: string };
+    output: { amount: number; currency: string };
+  };
+  /**
+   * Start an order for a gift card: one of the amounts sold here, who it is for, their email address, an optional message, and the day it is sent (today when left out). Pay for it with order.checkout; the card is emailed to them on its day once it is paid. A discount never applies, and credit cannot pay for one. A guest gives their own email address and gets a token, shown once; staff give the buyer's. Returns the order's id and total.
+   */
+  "giftCard.buy": {
+    kind: "mutation";
+    input: { amount: number; toName: string; toEmail: string; fromName: string; message?: string; sendOn?: string; email?: string };
+    output: { orderId: string; total: number; currency: string; sendOn: string; token: (string) | (null) };
+  };
+  /**
+   * Whether gift cards are sold here, and for what amounts (in the currency's minor unit), and how many years one lasts. No amounts: they are not sold. Read-only.
+   */
+  "giftCard.forSale": {
+    kind: "query";
+    input: Record<string, unknown>;
+    output: { currency: (string) | (null); amounts: number[]; years: number; maxDaysAhead: number };
   };
   /**
    * Open the payment provider's own page to pay an invoice from its link, and get its address to send the customer to: give the invoice's id and the link's token (or, for a quote's deposit invoice, the quote's id and token). The host says what is charged: what the invoice still owes, or, when the business allowed part payments, a part of it of at least the set minimum (`amount`, in the currency's minor unit). The customer comes back to `returnUrl`, which must be on one of the deployment's listed sites; coming back marks nothing paid: only the provider's confirmation does, and it is applied once. An invoice that owes nothing is refused, so it is never paid twice.
@@ -122,7 +162,31 @@ export type Operations = {
   "me.agreements.accept": {
     kind: "mutation";
     input: { versionId: string; forPersonId?: string; typedName: string; signature?: { width: 1000; height: 400; strokes: [number, number][][] }; answers?: { key: string; yes: boolean; note?: string }[] };
-    output: { id: string; documentId: string; versionNumber: number; acceptedAt: string; copyTo: (string) | (null) };
+    output: { id: string; documentId: string; versionNumber: number; acceptedAt: string; copyTo: (string) | (null); told: boolean };
+  };
+  /**
+   * As a signed-in customer a parent or guardian agrees for: ask every parent or guardian linked to you, by email, to agree to what is due for you. You are emailed once nothing you asked for is due. Asking again sends nothing until askAgainFrom, unless something new is due or someone new is linked. It agrees to nothing and holds no place.
+   */
+  "me.agreements.ask": {
+    kind: "mutation";
+    input: { documentIds?: string[]; about?: { object: string; id: string } };
+    output: { needsGuardian: boolean; guardians: { name: string; reachable: boolean; asked: boolean }[]; ask: ({ documentIds: string[]; about: ({ object: string; id: string }) | (null); askedAt: string; againAt: (string) | (null); askAgainFrom: string }) | (null); businessAskedAt: (string) | (null); agreed: ({ about: { object: string; id: string }; at: string }) | (null) };
+  };
+  /**
+   * As a signed-in customer a parent or guardian agrees for, with nobody linked to you: tell the staff who can link one. Again at most once a day; a repeat sooner tells nobody.
+   */
+  "me.agreements.askBusiness": {
+    kind: "mutation";
+    input: Record<string, never>;
+    output: { needsGuardian: boolean; guardians: { name: string; reachable: boolean; asked: boolean }[]; ask: ({ documentIds: string[]; about: ({ object: string; id: string }) | (null); askedAt: string; againAt: (string) | (null); askAgainFrom: string }) | (null); businessAskedAt: (string) | (null); agreed: ({ about: { object: string; id: string }; at: string }) | (null) };
+  };
+  /**
+   * For a signed-in customer a parent or guardian agrees for: the parents and guardians linked to you, whether each can be asked by email, and what you asked already with me.agreements.ask. Names only, never an address. Read-only.
+   */
+  "me.agreements.asked": {
+    kind: "query";
+    input: Record<string, never>;
+    output: { needsGuardian: boolean; guardians: { name: string; reachable: boolean; asked: boolean }[]; ask: ({ documentIds: string[]; about: ({ object: string; id: string }) | (null); askedAt: string; againAt: (string) | (null); askAgainFrom: string }) | (null); businessAskedAt: (string) | (null); agreed: ({ about: { object: string; id: string }; at: string }) | (null) };
   };
   /**
    * What you, as a signed-in customer, and each child linked to you still have to agree to: each due document's version in effect, to read and agree to with me.agreements.accept. canAgree is false for someone a parent or guardian agrees for. Read-only.
@@ -130,15 +194,15 @@ export type Operations = {
   "me.agreements.due": {
     kind: "query";
     input: Record<string, unknown>;
-    output: { people: ({ personId: string; name: string; self: boolean; canAgree: boolean; due: ({ documentId: string; kind: string; title: string; reason: ("never") | ("agree_again") | ("ask_again") | ("guardian"); version: { id: string; documentId: string; number: number; kind: string; title: string; body: unknown; tickLabel: string; questions: ({ key: string; text: string; noteOnYes: boolean }[]) | (null); how: ("typed") | ("drawn"); effectiveFrom: string; hash: string } })[] })[] };
+    output: { people: ({ personId: string; name: string; firstName: (string) | (null); self: boolean; canAgree: boolean; due: ({ documentId: string; kind: string; title: string; reason: ("never") | ("agree_again") | ("ask_again") | ("guardian"); version: { id: string; documentId: string; number: number; kind: string; title: string; body: unknown; tickLabel: string; childTickLabel: (string) | (null); questions: ({ key: string; text: string; childText?: string; noteOnYes: boolean }[]) | (null); how: ("typed") | ("drawn"); effectiveFrom: string; hash: string } })[] })[] };
   };
   /**
-   * One of your acceptances, or a linked child's, as a signed-in customer: the version as you were shown it, a health form's answers, and the name typed and the signature drawn when you are the one who agreed (another guardian's are not shown). Read-only.
+   * One of your acceptances, or a linked child's, as a signed-in customer: the version as you were shown it, and the name typed, the signature drawn and a health form's answers when you are the one who gave them (another guardian's are not shown, nor a guardian's to the child; a child's paper form's answers are shown to a parent or guardian linked to them). Read-only.
    */
   "me.agreements.get": {
     kind: "query";
     input: { id: string };
-    output: { id: string; documentId: string; title: string; kind: string; versionId: string; versionNumber: number; personId: (string) | (null); by: ("self") | ("guardian") | ("guest") | ("paper"); how: ("typed") | ("drawn") | ("paper"); channel: ("web") | ("app") | ("paper") | ("desk") | ("link"); acceptedAt: string; agentPersonId: (string) | (null); recordedBy: (string) | (null); signedOn: (string) | (null); counts: boolean; version: { id: string; documentId: string; number: number; kind: string; title: string; body: unknown; tickLabel: string; questions: ({ key: string; text: string; noteOnYes: boolean }[]) | (null); how: ("typed") | ("drawn"); effectiveFrom: string; hash: string }; typedName: (string) | (null); signature: ({ width: number; height: number; strokes: number[][][] }) | (null); answers: ({ key: string; yes: boolean; note?: string }[]) | (null) };
+    output: { id: string; documentId: string; title: string; kind: string; versionId: string; versionNumber: number; personId: (string) | (null); by: ("self") | ("guardian") | ("guest") | ("paper"); how: ("typed") | ("drawn") | ("paper"); channel: ("web") | ("app") | ("paper") | ("desk") | ("link"); acceptedAt: string; agentPersonId: (string) | (null); recordedBy: (string) | (null); signedOn: (string) | (null); counts: boolean; version: { id: string; documentId: string; number: number; kind: string; title: string; body: unknown; tickLabel: string; childTickLabel: (string) | (null); questions: ({ key: string; text: string; childText?: string; noteOnYes: boolean }[]) | (null); how: ("typed") | ("drawn"); effectiveFrom: string; hash: string }; typedName: (string) | (null); signature: ({ width: number; height: number; strokes: number[][][] }) | (null); answers: ({ key: string; yes: boolean; note?: string }[]) | (null); answersWithheld: boolean; childName: (string) | (null) };
   };
   /**
    * Your agreements, as a signed-in customer, and those of each child linked to you: every acceptance, newest first, with the document, the version, who agreed and how, and whether it is the one that counts now. me.agreements.get reads one. Read-only.
@@ -149,7 +213,7 @@ export type Operations = {
     output: { items: ({ id: string; documentId: string; title: string; kind: string; versionId: string; versionNumber: number; personId: (string) | (null); by: ("self") | ("guardian") | ("guest") | ("paper"); how: ("typed") | ("drawn") | ("paper"); channel: ("web") | ("app") | ("paper") | ("desk") | ("link"); acceptedAt: string; agentPersonId: (string) | (null); recordedBy: (string) | (null); signedOn: (string) | (null); counts: boolean })[] };
   };
   /**
-   * The signed PDF of one of your acceptances, as a signed-in customer, or a linked child's: the version as you were shown it and the record of who agreed, how and when, with a health form's answers. The name typed and the signature drawn are in it when you are the one who agreed. Built when asked, never stored. Read-only.
+   * The signed PDF of one of your acceptances, as a signed-in customer, or a linked child's: the version as you were shown it and the record of who agreed, how and when. The name typed, the signature drawn and a health form's answers are in it when you are the one who gave them. Built when asked, never stored. Read-only.
    */
   "me.agreements.pdf": {
     kind: "query";
@@ -163,6 +227,22 @@ export type Operations = {
     kind: "query";
     input: Record<string, unknown>;
     output: { days: number; items: ({ key: string; kind: ("agree") | ("card_failing") | ("confirm_payment") | ("balance_due") | ("finish_paying") | ("pass_expiring") | ("pass_used_up") | ("trial_ending") | ("form_to_fill"); person: { id: string; name: string; self: boolean }; record: { object: string; id: string; title: string }; at: (string) | (null); amount: (number) | (null); currency: (string) | (null); usesLeft: (number) | (null); link: (string) | (null) })[] };
+  };
+  /**
+   * Your own date of birth as the business has it, or that of someone you act for, as a signed-in customer. Null when none is held. Read-only.
+   */
+  "me.birthDate.get": {
+    kind: "query";
+    input: { personId?: string };
+    output: { birthDate: (string) | (null); age: (number) | (null) };
+  };
+  /**
+   * Give your date of birth, or that of someone you act for, as a signed-in customer. Given once: the business changes it after that. Your birthday's day and month follow it.
+   */
+  "me.birthDate.set": {
+    kind: "mutation";
+    input: { birthDate: string; personId?: string };
+    output: { birthDate: (string) | (null); age: (number) | (null) };
   };
   /**
    * Your birthday as the business has it, as a signed-in customer: day and month only, or null when none is recorded. Read-only.
@@ -179,6 +259,14 @@ export type Operations = {
     kind: "mutation";
     input: { birthday: ({ day: number; month: number }) | (null) };
     output: { birthday: ({ day: number; month: number }) | (null) };
+  };
+  /**
+   * Everything booked for you and the children you act for, as a signed-in customer, in time order: classes, one to ones, event tickets and whatever else can be booked, with whose each is, when, where and how it stands. Past ones say whether you came. From one date to another, both included, at most 62 days. Read-only.
+   */
+  "me.calendar": {
+    kind: "query";
+    input: { from: string; until: string };
+    output: { entries: ({ kind: string; label: string; id: string; title: string; startsAt: string; endsAt: string; timeZone: string; place: (string) | (null); who: (string) | (null); person: { id: string; self: boolean; name: (string) | (null) }; state: ("booked") | ("waiting") | ("to_pay") | ("came") | ("missed") | ("cancelled") | ("called_off"); section: (string) | (null) })[]; more: boolean; children: { id: string; name: string }[]; timeZone: string };
   };
   /**
    * Turn off your private calendar link, as a signed-in customer: it then answers as if it never existed (a calendar app subscribed to it keeps what it last fetched, and gets no more). Make a new one with me.calendarFeed.rotate.
@@ -205,7 +293,7 @@ export type Operations = {
     output: { active: boolean; createdAt: (string) | (null) };
   };
   /**
-   * Your check-in code, as a signed-in customer: the code to hold up at the gym's check-in tablet, and one for each child linked to you (by their given name), each changing every 30 seconds. It works only while this sign-in lasts. In the native app it also carries the secret the app makes the code from offline. Made the first time it is asked for on a sign-in.
+   * Your check-in code, as a signed-in customer: the code to hold up at the business's check-in tablet, and one for each child linked to you (by their given name), each changing every 30 seconds. It works only while this sign-in lasts. In the native app it also carries the secret the app makes the code from offline. Made the first time it is asked for on a sign-in.
    */
   "me.code": {
     kind: "mutation";
@@ -234,7 +322,7 @@ export type Operations = {
   "me.deleteAccount": {
     kind: "mutation";
     input: { confirm?: boolean; expect?: string };
-    output: ({ subscriptions: ({ id: string; title: string; amount: number; currency: string; interval: string; endsAt: (string) | (null); ending: ("period_end") | ("already") | ("cooling_off") })[]; orders: { id: string; total: number; currency: string; createdAt: string; lines: string[] }[]; leftForStaff: { records: { object: string; label: string; count: number }[]; partPaidOrders: number; moreUnpaidOrders: number; invoicesOwed: number; subscriptions: ({ id: string; title: string; state: string; why: ("end_date_later") | ("state") | ("more") })[]; dependantsWithoutGuardian: number }; eraseDueAt: string; expect: string; deleted: false }) | ({ deleted: true; disabled: true; sessionsEnded: number; subscriptionsEnding: number; ordersCancelled: number; eraseRequest: { requestedAt: string; dueAt: string } });
+    output: ({ subscriptions: ({ id: string; title: string; amount: number; currency: string; interval: ("week") | ("month") | ("year"); intervalCount: number; endsAt: (string) | (null); ending: ("period_end") | ("already") | ("cooling_off") })[]; orders: { id: string; total: number; currency: string; createdAt: string; lines: string[] }[]; leftForStaff: { records: { object: string; label: string; count: number }[]; partPaidOrders: number; moreUnpaidOrders: number; invoicesOwed: number; subscriptions: ({ id: string; title: string; state: string; why: ("end_date_later") | ("state") | ("more") })[]; dependantsWithoutGuardian: number }; credit: ({ amount: number; currency: string }) | (null); eraseDueAt: string; expect: string; deleted: false }) | ({ deleted: true; disabled: true; sessionsEnded: number; subscriptionsEnding: number; ordersCancelled: number; eraseRequest: { requestedAt: string; dueAt: string } });
   };
   /**
    * Read one note the business shared with you (or with a child linked to you), or one you sent: its text and the names of its files. Opening a shared note marks it as seen, so it is no longer listed as new. A note that is not shared with you now is not found.
@@ -269,7 +357,7 @@ export type Operations = {
     output: { signInEmail: string; sessionsEnded: number };
   };
   /**
-   * Your family, as a signed-in customer: yourself, the dependants (children) the gym has linked to you, whom you may book for, and the guardians linked to you, each with their name and id. Only live links; the gym's staff make and end them. Read-only.
+   * Your family, as a signed-in customer: yourself, the dependants (children) the business has linked to you, whom you may book for, and the guardians linked to you, each with their name and id. Only live links; the business's staff make and end them. Read-only.
    */
   "me.family": {
     kind: "query";
@@ -283,6 +371,30 @@ export type Operations = {
     kind: "query";
     input: Record<string, unknown>;
     output: { id: string; displayName: string; givenName: (string) | (null); familyName: (string) | (null); primaryEmail: (string) | (null); primaryPhone: (string) | (null); signInEmail: string; signInEmailVerified: boolean };
+  };
+  /**
+   * Whether you, a signed-in customer, may come in right now, and if not the first reason and what to do about it. way says how you get in: code (one door code, from me.getIn.code), tablet (hold your own check-in code up to the tablet) or null (staff let you in: show no button). button says whether to show Get in at all. help is what to know when nobody is on. Never the code. Read-only.
+   */
+  "me.getIn": {
+    kind: "query";
+    input: { location?: string };
+    output: { location: { id: string; name: string; timezone: string }; way: (("code") | ("tablet")) | (null); button: boolean; comeIn: boolean; reason: ({ code: ("on_hold") | ("paused") | ("no_plan") | ("not_here") | ("closed") | ("plan_hours") | ("bookings_only") | ("staffed_only") | ("birth_date_needed") | ("too_young") | ("sign_alone") | ("sign") | ("owing"); words: string; step: ("message") | ("pay") | ("sign") | ("birth_date") | ("book") | ("plans") | ("wait"); from: (string) | (null); documentIds: string[] }) | (null); at: string; open: (boolean) | (null); nobodyOn: boolean; staffFrom: (string) | (null); help: ({ emergency: (string) | (null); phone: (string) | (null); defibrillator: (string) | (null); firstAid: (string) | (null); address: (string) | (null) }) | (null) };
+  };
+  /**
+   * The door code, as a signed-in customer who may come in right now; otherwise the first reason why not. Judged afresh on every call: show the code only for showFor seconds, ask again, and hide it if the answer changes. Each showing is recorded, and counts as coming in. warning is said the first time: what bringing someone in leads to.
+   */
+  "me.getIn.code": {
+    kind: "mutation";
+    input: { location?: string };
+    output: { code: (string) | (null); showFor: (number) | (null); warning: (string) | (null); reason: ({ code: ("on_hold") | ("paused") | ("no_plan") | ("not_here") | ("closed") | ("plan_hours") | ("bookings_only") | ("staffed_only") | ("birth_date_needed") | ("too_young") | ("sign_alone") | ("sign") | ("owing"); words: string; step: ("message") | ("pay") | ("sign") | ("birth_date") | ("book") | ("plans") | ("wait"); from: (string) | (null); documentIds: string[] }) | (null) };
+  };
+  /**
+   * Whether you may book and come in right now, as a signed-in customer, or a child linked to you may (forPersonId): when your bookings are on hold, until when, why and what to do. Your account, what you owe and your messages stay open either way. Read-only.
+   */
+  "me.may": {
+    kind: "query";
+    input: { forPersonId?: string };
+    output: { book: boolean; comeIn: boolean; bookFrom: (string) | (null); comeInFrom: (string) | (null); limited: boolean; message: (string) | (null); doorMessage: (string) | (null); steps: (("message") | ("pay"))[]; limitMessage: (string) | (null) };
   };
   /**
    * Checks the code a text sent to one of your own numbers (me.phone.startCheck). A match marks the number as checked: your routine texts may go to it.
@@ -309,7 +421,7 @@ export type Operations = {
     output: { cleared: boolean };
   };
   /**
-   * Choose your 4-digit PIN, as a signed-in customer, to check in at the gym's tablet by typing your full name and the PIN when you do not have your phone. The most common PINs (1234, 0000 and the like) are refused. Setting it again replaces it, and turns it back on after too many wrong tries turned it off.
+   * Choose your 4-digit PIN, as a signed-in customer, to check in at the business's tablet by typing your full name and the PIN when you do not have your phone. The most common PINs (1234, 0000 and the like) are refused. Setting it again replaces it, and turns it back on after too many wrong tries turned it off.
    */
   "me.pin.set": {
     kind: "mutation";
@@ -381,6 +493,14 @@ export type Operations = {
     output: { object: string; id: string; values: Record<string, unknown>; currency?: (string) | (null) };
   };
   /**
+   * What you are given for one of your own records (a booked class's online link), as a signed-in customer: the value from the moment it opens until it closes, by the host's clock, and both moments; the value is null before, after and when the business has filled in none. Not found for a record that is not yours or no longer gives it (a cancelled booking). Read-only.
+   */
+  "my.given": {
+    kind: "query";
+    input: { object: string; id: string; key: string };
+    output: { value: (string) | (null); opensAt: (string) | (null); closesAt: (string) | (null) };
+  };
+  /**
    * A page of your own records of an object, as a signed-in customer (and the records every signed-in customer may read, where the object shares some, and the ones a record of yours points to, such as your ticket's event): only the records that are yours and only the fields you may see. Filter and sort on those fields; pass nextCursor back as cursor for the next page. Read-only.
    */
   "my.list": {
@@ -389,12 +509,28 @@ export type Operations = {
     output: { items: { object: string; id: string; values: Record<string, unknown> }[]; nextCursor: (string) | (null); currency?: (string) | (null) };
   };
   /**
-   * Put a promo code on a pending order whose payment page has not opened. The host works out what it takes off from the discount it names, for the order's own buyer and lines: the better for the buyer of the code and any price that applies by itself (a member's) is the deal, and only one deal is on an order (a staff discount may be added on top). A code that does not apply is refused with one answer, rule code_not_valid, whatever the reason (unknown, ended, used up, not for this buyer or these items), and nothing changes. A code never makes an order free. A signed-in customer changes their own orders; a guest passes the order's token. Returns the order, its deal and whether the code is it.
+   * Whether a location is open at this moment, whether someone is on, whether each room is open, and when each next changes; the usual week; and the special days coming up. null means the business has not said. A room that is shut says why: staffed (it is open only while someone is on) or closed. Open to customers and the public. Read-only.
+   */
+  "openingHours.now": {
+    kind: "query";
+    input: { location?: string };
+    output: { location: { id: string; name: string; timezone: string }; at: string; today: { date: string; name: (string) | (null); open: ({ from: string; to: string }[]) | (null); staffed: ({ from: string; to: string }[]) | (null) }; open: { now: (boolean) | (null); changesAt: (string) | (null); always: boolean }; staffed: { now: (boolean) | (null); changesAt: (string) | (null); always: boolean }; week: { open: ({ from: string; to: string; days: unknown }[]) | (null); staffed: ({ from: string; to: string; days: unknown }[]) | (null) }; things: ({ object: string; id: string; name: string; label: string; plural: string; as: ("business") | ("staffed") | ("own"); own: ({ from: string; to: string; days: unknown }[]) | (null); now: (boolean) | (null); changesAt: (string) | (null); why: (("staffed") | ("closed")) | (null) })[]; comingUp: ({ date: string; until: string; name: (string) | (null); open: { as: ("usual") | ("hours") | ("closed"); hours: { from: string; to: string }[] }; staffed: { as: ("usual") | ("hours") | ("closed"); hours: { from: string; to: string }[] }; classes: boolean })[] };
+  };
+  /**
+   * Put a promo code on a pending order whose payment page has not opened. The host works out what it takes off from the discount it names, for the order's own buyer and lines: the better for the buyer of the code and any price that applies by itself (a membership's) is the deal, and only one deal is on an order (a staff discount may be added on top). A code that does not apply is refused with one answer, rule code_not_valid, whatever the reason (unknown, ended, used up, not for this buyer or these items), and nothing changes. A code never makes an order free. A signed-in customer changes their own orders; a guest passes the order's token. Returns the order, its deal and whether the code is it.
    */
   "order.applyCode": {
     kind: "mutation";
     input: { id: string; token?: string; code: string };
-    output: { id: string; state: ("pending") | ("part_paid") | ("paid") | ("cancelled") | ("expired") | ("refunded"); currency: string; total: number; paid: number; balance: number; refunded: number; pay: ("full") | ("deposit"); deposit: (number) | (null); balanceDueAt: (string) | (null); expiresAt: (string) | (null); paidAt: (string) | (null); createdAt: string; taxAmount: number; taxRefunded: number; taxCountry: (string) | (null); discount: number; lines: { id: string; position: number; object: string; recordId: string; title: string; quantity: number; unitPrice: number; total: number; taxAmount: number; discount: number }[]; adjustments?: ({ id: string; lineId: (string) | (null); kind: ("code") | ("automatic") | ("staff") | ("referral"); amount: number; percent: (number) | (null); reason: (string) | (null); givenBy: (string) | (null); approval: (string) | (null); createdAt: string })[]; personId?: (string) | (null); email?: (string) | (null); placedAs?: ("customer") | ("public") | ("staff"); deal: ({ kind: ("code") | ("automatic"); title: string; amount: number }) | (null); codeApplied: (boolean) | (null) };
+    output: { id: string; state: ("pending") | ("part_paid") | ("paid") | ("cancelled") | ("expired") | ("refunded"); currency: string; total: number; paid: number; balance: number; refunded: number; pay: ("full") | ("deposit"); deposit: (number) | (null); balanceDueAt: (string) | (null); expiresAt: (string) | (null); paidAt: (string) | (null); createdAt: string; taxAmount: number; taxRefunded: number; taxCountry: (string) | (null); discount: number; lines: { id: string; position: number; object: string; recordId: string; title: string; quantity: number; unitPrice: number; total: number; taxAmount: number; discount: number }[]; adjustments?: ({ id: string; lineId: (string) | (null); kind: ("code") | ("automatic") | ("staff") | ("referral"); amount: number; percent: (number) | (null); reason: (string) | (null); givenBy: (string) | (null); approval: (string) | (null); createdAt: string })[]; giftCard?: number; personId?: (string) | (null); email?: (string) | (null); placedAs?: ("customer") | ("public") | ("staff"); deal: ({ kind: ("code") | ("automatic"); title: string; amount: number }) | (null); codeApplied: (boolean) | (null) };
+  };
+  /**
+   * Use a gift card's code on an order nothing has been paid on: what is on the card is kept for the order, up to what it costs, and order.checkout then asks for the rest. The money leaves the card when the order is paid, and goes back if it is not. A code that doesn't work has one answer, rule gift_code_not_valid, whatever the reason. Never for a plan or another gift card. A guest passes the order's token. Returns the order, with `giftCard`.
+   */
+  "order.applyGiftCard": {
+    kind: "mutation";
+    input: { id: string; token?: string; code: string };
+    output: { id: string; state: ("pending") | ("part_paid") | ("paid") | ("cancelled") | ("expired") | ("refunded"); currency: string; total: number; paid: number; balance: number; refunded: number; pay: ("full") | ("deposit"); deposit: (number) | (null); balanceDueAt: (string) | (null); expiresAt: (string) | (null); paidAt: (string) | (null); createdAt: string; taxAmount: number; taxRefunded: number; taxCountry: (string) | (null); discount: number; lines: { id: string; position: number; object: string; recordId: string; title: string; quantity: number; unitPrice: number; total: number; taxAmount: number; discount: number }[]; adjustments?: ({ id: string; lineId: (string) | (null); kind: ("code") | ("automatic") | ("staff") | ("referral"); amount: number; percent: (number) | (null); reason: (string) | (null); givenBy: (string) | (null); approval: (string) | (null); createdAt: string })[]; giftCard?: number; personId?: (string) | (null); email?: (string) | (null); placedAs?: ("customer") | ("public") | ("staff") };
   };
   /**
    * Cancel an order. A signed-in customer can cancel their own order while nothing has been paid on it. Staff can also cancel an order that is part paid (a deposit was paid): that gives up its places, and refunding what was paid is a separate step. A paid order is refunded, not cancelled. Returns the order.
@@ -402,15 +538,15 @@ export type Operations = {
   "order.cancel": {
     kind: "mutation";
     input: { id: string };
-    output: { id: string; state: ("pending") | ("part_paid") | ("paid") | ("cancelled") | ("expired") | ("refunded"); currency: string; total: number; paid: number; balance: number; refunded: number; pay: ("full") | ("deposit"); deposit: (number) | (null); balanceDueAt: (string) | (null); expiresAt: (string) | (null); paidAt: (string) | (null); createdAt: string; taxAmount: number; taxRefunded: number; taxCountry: (string) | (null); discount: number; lines: { id: string; position: number; object: string; recordId: string; title: string; quantity: number; unitPrice: number; total: number; taxAmount: number; discount: number }[]; adjustments?: ({ id: string; lineId: (string) | (null); kind: ("code") | ("automatic") | ("staff") | ("referral"); amount: number; percent: (number) | (null); reason: (string) | (null); givenBy: (string) | (null); approval: (string) | (null); createdAt: string })[]; personId?: (string) | (null); email?: (string) | (null); placedAs?: ("customer") | ("public") | ("staff") };
+    output: { id: string; state: ("pending") | ("part_paid") | ("paid") | ("cancelled") | ("expired") | ("refunded"); currency: string; total: number; paid: number; balance: number; refunded: number; pay: ("full") | ("deposit"); deposit: (number) | (null); balanceDueAt: (string) | (null); expiresAt: (string) | (null); paidAt: (string) | (null); createdAt: string; taxAmount: number; taxRefunded: number; taxCountry: (string) | (null); discount: number; lines: { id: string; position: number; object: string; recordId: string; title: string; quantity: number; unitPrice: number; total: number; taxAmount: number; discount: number }[]; adjustments?: ({ id: string; lineId: (string) | (null); kind: ("code") | ("automatic") | ("staff") | ("referral"); amount: number; percent: (number) | (null); reason: (string) | (null); givenBy: (string) | (null); approval: (string) | (null); createdAt: string })[]; giftCard?: number; personId?: (string) | (null); email?: (string) | (null); placedAs?: ("customer") | ("public") | ("staff") };
   };
   /**
-   * Open the payment provider's own page to pay for an order, and get its address to send the buyer to. The host says what is charged: the whole price or the deposit for an order with nothing paid (no amount may be given), or, for a part-paid order, the balance or a part of it of at least the set minimum (`amount`, in the currency's minor unit). The buyer comes back to `returnUrl`, which must be on one of the deployment's listed sites; coming back does not mark anything paid. Only the provider's confirmation does. A guest passes the order's token; a signed-in customer pays their own orders.
+   * Open the payment provider's own page to pay for an order, and get its address to send the buyer to. The host says what is charged: the whole price or the deposit for an order with nothing paid (no amount may be given), or, for a part-paid order, the balance or a part of it of at least the set minimum (`amount`, in the currency's minor unit). The buyer comes back to `returnUrl`, which must be on one of the deployment's listed sites; coming back does not mark anything paid. Only the provider's confirmation does. The buyer's credit, and any gift card on the order, is used first and the page asks for the rest; when they cover everything the order is paid at once and no page opens. Never for a plan. A guest passes the order's token; a signed-in customer pays their own orders.
    */
   "order.checkout": {
     kind: "mutation";
-    input: { id: string; token?: string; returnUrl: string; amount?: number };
-    output: { url: string; amount: number; currency: string; kind: ("full") | ("deposit") | ("balance") | ("part"); expiresAt: (string) | (null) };
+    input: { id: string; token?: string; returnUrl: string; amount?: number; credit?: boolean };
+    output: { url: string; amount: number; currency: string; kind: ("full") | ("deposit") | ("balance") | ("part"); expiresAt: (string) | (null); credit: number };
   };
   /**
    * How one order's goods get to the buyer: the delivery option chosen, its kind (post, collect, or here: taken now in person), whether the order is online or in person, and for a post delivery the address. One order at a time: addresses are in no list, view, export or search. Staff read any order's (each read is on record in the audit log); a signed-in customer their own; a guest with the order's token. An order without goods has none (not found). Read-only.
@@ -426,31 +562,47 @@ export type Operations = {
   "order.get": {
     kind: "query";
     input: { id: string };
-    output: { id: string; state: ("pending") | ("part_paid") | ("paid") | ("cancelled") | ("expired") | ("refunded"); currency: string; total: number; paid: number; balance: number; refunded: number; pay: ("full") | ("deposit"); deposit: (number) | (null); balanceDueAt: (string) | (null); expiresAt: (string) | (null); paidAt: (string) | (null); createdAt: string; taxAmount: number; taxRefunded: number; taxCountry: (string) | (null); discount: number; lines: { id: string; position: number; object: string; recordId: string; title: string; quantity: number; unitPrice: number; total: number; taxAmount: number; discount: number }[]; adjustments?: ({ id: string; lineId: (string) | (null); kind: ("code") | ("automatic") | ("staff") | ("referral"); amount: number; percent: (number) | (null); reason: (string) | (null); givenBy: (string) | (null); approval: (string) | (null); createdAt: string })[]; personId?: (string) | (null); email?: (string) | (null); placedAs?: ("customer") | ("public") | ("staff") };
+    output: { id: string; state: ("pending") | ("part_paid") | ("paid") | ("cancelled") | ("expired") | ("refunded"); currency: string; total: number; paid: number; balance: number; refunded: number; pay: ("full") | ("deposit"); deposit: (number) | (null); balanceDueAt: (string) | (null); expiresAt: (string) | (null); paidAt: (string) | (null); createdAt: string; taxAmount: number; taxRefunded: number; taxCountry: (string) | (null); discount: number; lines: { id: string; position: number; object: string; recordId: string; title: string; quantity: number; unitPrice: number; total: number; taxAmount: number; discount: number }[]; adjustments?: ({ id: string; lineId: (string) | (null); kind: ("code") | ("automatic") | ("staff") | ("referral"); amount: number; percent: (number) | (null); reason: (string) | (null); givenBy: (string) | (null); approval: (string) | (null); createdAt: string })[]; giftCard?: number; personId?: (string) | (null); email?: (string) | (null); placedAs?: ("customer") | ("public") | ("staff") };
   };
   /**
-   * Price a basket without starting an order: the host's price of each line, the delivery (its postage, nothing when the goods reach the option's free-over amount), the total and what is available, exactly as order.start would charge. Holds nothing and writes nothing: stock is held only once an order is started. Refuses what order.start refuses (not for sale, not sold that way, an address outside the option's countries) and reports, in `problems`, what the buyer still has to do (choose a delivery, give an address) and what is sold out or short; `ready` is true when none is left. Money off is worked out as order.start would: a member's price by itself, and `code` (the better of the two), without holding a use of it; a code that does not apply is reported as code_not_valid. Amounts are in the currency's minor unit. Read-only.
+   * Price a basket without starting an order: the host's price of each line, the delivery (its postage, nothing when the goods reach the option's free-over amount), the total and what is available, exactly as order.start would charge. Holds nothing and writes nothing: stock is held only once an order is started. Refuses what order.start refuses (not for sale, not sold that way, an address outside the option's countries) and reports, in `problems`, what the buyer still has to do (choose a delivery, give an address) and what is sold out or short; `ready` is true when none is left. Money off is worked out as order.start would: a membership's price by itself, and `code` (the better of the two), without holding a use of it; a code that does not apply is reported as code_not_valid. Amounts are in the currency's minor unit. Read-only.
    */
   "order.quote": {
     kind: "query";
-    input: { lines: { object: string; id: string; quantity?: number }[]; delivery?: { object: string; id: string; address?: { name: string; line1: string; line2?: string; city?: string; region?: string; postcode?: string; country: string } }; code?: string };
+    input: { lines: { object: string; id: string; quantity?: number; priceId?: string }[]; delivery?: { object: string; id: string; address?: { name: string; line1: string; line2?: string; city?: string; region?: string; postcode?: string; country: string } }; code?: string };
     output: { currency: string; channel: (("online") | ("in_person")) | (null); lines: ({ position: number; object: string; recordId: string; title: string; quantity: number; unitPrice: number; total: number; discount: number; goods: boolean; availability: ({ status: ("in_stock") | ("low") | ("sold_out"); available?: number; onHand?: number; held?: number }) | (null) })[]; delivery: ({ object: string; recordId: string; title: string; kind: ("post") | ("collect") | ("here"); price: number; freeOver: (number) | (null); free: boolean; charged: number }) | (null); goodsTotal: number; discount: number; deal: ({ kind: ("code") | ("automatic"); title: string; amount: number }) | (null); codeApplied: (boolean) | (null); total: number; ready: boolean; problems: ({ rule: ("delivery_needed") | ("address_needed") | ("sold_out") | ("not_enough") | ("code_not_valid"); message: string; line?: number })[] };
   };
   /**
-   * Take the promo code off a pending order whose payment page has not opened: the order is priced again without it (a price that applies by itself, such as a member's, still does). Refused (rule no_code) when the order has no code. A signed-in customer changes their own orders; a guest passes the order's token. Returns the order and its deal.
+   * Take the promo code off a pending order whose payment page has not opened: the order is priced again without it (a price that applies by itself, such as a membership's, still does). Refused (rule no_code) when the order has no code. A signed-in customer changes their own orders; a guest passes the order's token. Returns the order and its deal.
    */
   "order.removeCode": {
     kind: "mutation";
     input: { id: string; token?: string };
-    output: { id: string; state: ("pending") | ("part_paid") | ("paid") | ("cancelled") | ("expired") | ("refunded"); currency: string; total: number; paid: number; balance: number; refunded: number; pay: ("full") | ("deposit"); deposit: (number) | (null); balanceDueAt: (string) | (null); expiresAt: (string) | (null); paidAt: (string) | (null); createdAt: string; taxAmount: number; taxRefunded: number; taxCountry: (string) | (null); discount: number; lines: { id: string; position: number; object: string; recordId: string; title: string; quantity: number; unitPrice: number; total: number; taxAmount: number; discount: number }[]; adjustments?: ({ id: string; lineId: (string) | (null); kind: ("code") | ("automatic") | ("staff") | ("referral"); amount: number; percent: (number) | (null); reason: (string) | (null); givenBy: (string) | (null); approval: (string) | (null); createdAt: string })[]; personId?: (string) | (null); email?: (string) | (null); placedAs?: ("customer") | ("public") | ("staff"); deal: ({ kind: ("code") | ("automatic"); title: string; amount: number }) | (null); codeApplied: (boolean) | (null) };
+    output: { id: string; state: ("pending") | ("part_paid") | ("paid") | ("cancelled") | ("expired") | ("refunded"); currency: string; total: number; paid: number; balance: number; refunded: number; pay: ("full") | ("deposit"); deposit: (number) | (null); balanceDueAt: (string) | (null); expiresAt: (string) | (null); paidAt: (string) | (null); createdAt: string; taxAmount: number; taxRefunded: number; taxCountry: (string) | (null); discount: number; lines: { id: string; position: number; object: string; recordId: string; title: string; quantity: number; unitPrice: number; total: number; taxAmount: number; discount: number }[]; adjustments?: ({ id: string; lineId: (string) | (null); kind: ("code") | ("automatic") | ("staff") | ("referral"); amount: number; percent: (number) | (null); reason: (string) | (null); givenBy: (string) | (null); approval: (string) | (null); createdAt: string })[]; giftCard?: number; personId?: (string) | (null); email?: (string) | (null); placedAs?: ("customer") | ("public") | ("staff"); deal: ({ kind: ("code") | ("automatic"); title: string; amount: number }) | (null); codeApplied: (boolean) | (null) };
   };
   /**
-   * Start an order for one or more records that are for sale, as a signed-in customer, a guest (with an email address) or staff. The host prices it from the records: a caller never sends a price or a total. The order starts pending and is not paid: paying happens on the payment provider's page (order.checkout), and only the provider's confirmation marks it paid. An unpaid order expires after a few minutes. Nobody buys without the agreements the business needs for what is bought: refused with rule agreements_due and the documents while any is due (a guest passes their acceptances in `agreements`; a signed-in customer agrees first; staff send a link, sign at the desk or record paper). Goods (things posted, collected or taken now) need a `delivery`: the host adds it as the last line, priced by the host, and refuses goods not sold that way (rule not_sold_here), a post delivery with no address or one outside the option's countries, and what is sold out. order.quote gives the same prices without starting anything. Money off is the host's: a member's price applies by itself, and `code` is a promo code the buyer typed; the one that takes more off applies (rule code_not_valid, one answer whatever the reason, when the code does not). Returns the order with its lines and amounts in the currency's minor unit; a guest also gets `token`, shown once, which is the only way back to the order (order.view).
+   * Take the gift cards off an order nothing has been paid on, before its payment page opens: what was kept goes back on them. A guest passes the order's token. Returns the order.
+   */
+  "order.removeGiftCard": {
+    kind: "mutation";
+    input: { id: string; token?: string };
+    output: { id: string; state: ("pending") | ("part_paid") | ("paid") | ("cancelled") | ("expired") | ("refunded"); currency: string; total: number; paid: number; balance: number; refunded: number; pay: ("full") | ("deposit"); deposit: (number) | (null); balanceDueAt: (string) | (null); expiresAt: (string) | (null); paidAt: (string) | (null); createdAt: string; taxAmount: number; taxRefunded: number; taxCountry: (string) | (null); discount: number; lines: { id: string; position: number; object: string; recordId: string; title: string; quantity: number; unitPrice: number; total: number; taxAmount: number; discount: number }[]; adjustments?: ({ id: string; lineId: (string) | (null); kind: ("code") | ("automatic") | ("staff") | ("referral"); amount: number; percent: (number) | (null); reason: (string) | (null); givenBy: (string) | (null); approval: (string) | (null); createdAt: string })[]; giftCard?: number; personId?: (string) | (null); email?: (string) | (null); placedAs?: ("customer") | ("public") | ("staff") };
+  };
+  /**
+   * Start an order for one or more records that are for sale, as a signed-in customer, a guest (with an email address) or staff. The host prices it from the records: a caller never sends a price or a total. The order starts pending and is not paid: paying happens on the payment provider's page (order.checkout), and only the provider's confirmation marks it paid. An unpaid order expires after a few minutes. Nobody buys without the agreements the business needs for what is bought: refused with rule agreements_due and the documents while any is due (a guest passes their acceptances in `agreements`; a signed-in customer agrees first; staff send a link, sign at the desk or record paper). Goods (things posted, collected or taken now) need a `delivery`: the host adds it as the last line, priced by the host, and refuses goods not sold that way (rule not_sold_here), a post delivery with no address or one outside the option's countries, and what is sold out. order.quote gives the same prices without starting anything. Money off is the host's: a membership's price applies by itself, and `code` is a promo code the buyer typed; the one that takes more off applies (rule code_not_valid, one answer whatever the reason, when the code does not). Returns the order with its lines and amounts in the currency's minor unit; a guest also gets `token`, shown once, which is the only way back to the order (order.view).
    */
   "order.start": {
     kind: "mutation";
-    input: { lines: { object: string; id: string; quantity?: number }[]; pay?: ("full") | ("deposit"); email?: string; agreements?: { versionId: string; typedName: string; signature?: { width: 1000; height: 400; strokes: [number, number][][] }; answers?: { key: string; yes: boolean; note?: string }[] }[]; code?: string; delivery?: { object: string; id: string; address?: { name: string; line1: string; line2?: string; city?: string; region?: string; postcode?: string; country: string } } };
-    output: { id: string; state: ("pending") | ("part_paid") | ("paid") | ("cancelled") | ("expired") | ("refunded"); currency: string; total: number; paid: number; balance: number; refunded: number; pay: ("full") | ("deposit"); deposit: (number) | (null); balanceDueAt: (string) | (null); expiresAt: (string) | (null); paidAt: (string) | (null); createdAt: string; taxAmount: number; taxRefunded: number; taxCountry: (string) | (null); discount: number; lines: { id: string; position: number; object: string; recordId: string; title: string; quantity: number; unitPrice: number; total: number; taxAmount: number; discount: number }[]; adjustments?: ({ id: string; lineId: (string) | (null); kind: ("code") | ("automatic") | ("staff") | ("referral"); amount: number; percent: (number) | (null); reason: (string) | (null); givenBy: (string) | (null); approval: (string) | (null); createdAt: string })[]; personId?: (string) | (null); email?: (string) | (null); placedAs?: ("customer") | ("public") | ("staff"); token: (string) | (null); deal: ({ kind: ("code") | ("automatic"); title: string; amount: number }) | (null); codeApplied: (boolean) | (null) };
+    input: { lines: { object: string; id: string; quantity?: number; priceId?: string }[]; pay?: ("full") | ("deposit"); email?: string; agreements?: { versionId: string; typedName: string; signature?: { width: 1000; height: 400; strokes: [number, number][][] }; answers?: { key: string; yes: boolean; note?: string }[] }[]; anyway?: { rules: (("ages") | ("birth_date_needed") | ("person_on_hold") | ("person_limited") | ("not_open") | ("closed") | ("overlap") | ("in_row") | ("most_in_day") | ("most_at_once"))[]; reason?: string }; code?: string; delivery?: { object: string; id: string; address?: { name: string; line1: string; line2?: string; city?: string; region?: string; postcode?: string; country: string } } };
+    output: { id: string; state: ("pending") | ("part_paid") | ("paid") | ("cancelled") | ("expired") | ("refunded"); currency: string; total: number; paid: number; balance: number; refunded: number; pay: ("full") | ("deposit"); deposit: (number) | (null); balanceDueAt: (string) | (null); expiresAt: (string) | (null); paidAt: (string) | (null); createdAt: string; taxAmount: number; taxRefunded: number; taxCountry: (string) | (null); discount: number; lines: { id: string; position: number; object: string; recordId: string; title: string; quantity: number; unitPrice: number; total: number; taxAmount: number; discount: number }[]; adjustments?: ({ id: string; lineId: (string) | (null); kind: ("code") | ("automatic") | ("staff") | ("referral"); amount: number; percent: (number) | (null); reason: (string) | (null); givenBy: (string) | (null); approval: (string) | (null); createdAt: string })[]; giftCard?: number; personId?: (string) | (null); email?: (string) | (null); placedAs?: ("customer") | ("public") | ("staff"); token: (string) | (null); deal: ({ kind: ("code") | ("automatic"); title: string; amount: number }) | (null); codeApplied: (boolean) | (null) };
+  };
+  /**
+   * What paying for an order now would take, before its payment page opens: what is due, what a gift card on it pays, what the buyer's credit pays, and what is left for the card. `amount` and `credit` as in order.checkout, which charges the same. Holds nothing. A guest passes the order's token and has no credit; a signed-in customer's own orders only. Read-only.
+   */
+  "order.toPay": {
+    kind: "query";
+    input: { id: string; token?: string; amount?: number; credit?: boolean };
+    output: { currency: string; due: number; giftCard: number; credit: number; card: number; creditToUse: number; takesGiftCard: boolean };
   };
   /**
    * See one order with the token it was started with (a guest's link from order.start or the confirmation email). The token opens that order only, while it is open and for 30 days after it closes. A wrong id, a wrong token and an old link are all not found. Read-only.
@@ -458,7 +610,15 @@ export type Operations = {
   "order.view": {
     kind: "query";
     input: { id: string; token: string };
-    output: { id: string; state: ("pending") | ("part_paid") | ("paid") | ("cancelled") | ("expired") | ("refunded"); currency: string; total: number; paid: number; balance: number; refunded: number; pay: ("full") | ("deposit"); deposit: (number) | (null); balanceDueAt: (string) | (null); expiresAt: (string) | (null); paidAt: (string) | (null); createdAt: string; taxAmount: number; taxRefunded: number; taxCountry: (string) | (null); discount: number; lines: { id: string; position: number; object: string; recordId: string; title: string; quantity: number; unitPrice: number; total: number; taxAmount: number; discount: number }[]; adjustments?: ({ id: string; lineId: (string) | (null); kind: ("code") | ("automatic") | ("staff") | ("referral"); amount: number; percent: (number) | (null); reason: (string) | (null); givenBy: (string) | (null); approval: (string) | (null); createdAt: string })[]; personId?: (string) | (null); email?: (string) | (null); placedAs?: ("customer") | ("public") | ("staff") };
+    output: { id: string; state: ("pending") | ("part_paid") | ("paid") | ("cancelled") | ("expired") | ("refunded"); currency: string; total: number; paid: number; balance: number; refunded: number; pay: ("full") | ("deposit"); deposit: (number) | (null); balanceDueAt: (string) | (null); expiresAt: (string) | (null); paidAt: (string) | (null); createdAt: string; taxAmount: number; taxRefunded: number; taxCountry: (string) | (null); discount: number; lines: { id: string; position: number; object: string; recordId: string; title: string; quantity: number; unitPrice: number; total: number; taxAmount: number; discount: number }[]; adjustments?: ({ id: string; lineId: (string) | (null); kind: ("code") | ("automatic") | ("staff") | ("referral"); amount: number; percent: (number) | (null); reason: (string) | (null); givenBy: (string) | (null); approval: (string) | (null); createdAt: string })[]; giftCard?: number; personId?: (string) | (null); email?: (string) | (null); placedAs?: ("customer") | ("public") | ("staff") };
+  };
+  /**
+   * Which of some records with ages (plans, passes, class types) fit a person today. fits is true, false, or null when it has ages and the person has no date of birth. words says the ages in force, null when anyone may. Staff ask about anyone they see; a customer about themselves or someone they act for. Read-only.
+   */
+  "person.agesFit": {
+    kind: "query";
+    input: { object: string; ids: string[]; personId?: string };
+    output: { person: { id: string; name: string; self: boolean; age: (number) | (null) }; items: ({ id: string; words: (string) | (null); fits: (boolean) | (null) })[] };
   };
   /**
    * Accept a quote from its link, as its customer: give the quote's id and the link's token, the version of the business's quote terms you read, the name you type, and a signature when the terms are agreed to by drawing. Recorded for good as the customer's acceptance of the terms, with the quote as it was shown; a copy is emailed. A quote that asks for a deposit has its deposit invoice issued at once and emailed with its PDF. A quote past its valid-until cannot be accepted.
@@ -482,7 +642,15 @@ export type Operations = {
   "quote.view": {
     kind: "query";
     input: { quoteId: string; token: string };
-    output: { id: string; number: (string) | (null); currency: string; taxMode: ("exclusive") | ("inclusive"); billTo: { name: (string) | (null); address: (string) | (null); taxNumber: (string) | (null) }; siteAddress: (string) | (null); title: (string) | (null); notes: (string) | (null); lines: ({ position: number; description: string; quantity: number; unit: (string) | (null); unitPrice: number; taxRate: ({ label: string; rate: number }) | (null); discount: number; net: number; tax: number; total: number; deduction: boolean })[]; netTotal: number; taxTotal: number; total: number; taxByRate: { key: string; label: string; rate: number; net: number; tax: number; total: number }[]; business: { name: string; details: { legalName: (string) | (null); addressLines: string[]; taxNumber: (string) | (null); taxNumberLabel: (string) | (null) }; bank: { label: string; value: string }[]; footer: (string) | (null) }; state: ("sent") | ("accepted") | ("declined") | ("expired"); sentAt: (string) | (null); validUntil: (string) | (null); canDecide: boolean; deposit: { kind: ("none") | ("amount") | ("percent"); value: (number) | (null); amount: number }; terms: ({ id: string; documentId: string; number: number; kind: string; title: string; body: unknown; tickLabel: string; questions: ({ key: string; text: string; noteOnYes: boolean }[]) | (null); how: ("typed") | ("drawn"); effectiveFrom: string; hash: string })[]; acceptedAt: (string) | (null); declinedAt: (string) | (null); depositInvoice: ({ id: string; number: (string) | (null); state: ("issued") | ("sent") | ("part_paid") | ("paid") | ("credited"); total: number; dueOn: (string) | (null); money: { paid: number; credited: number; balance: number } }) | (null); payOnline: boolean };
+    output: { id: string; number: (string) | (null); currency: string; taxMode: ("exclusive") | ("inclusive"); billTo: { name: (string) | (null); address: (string) | (null); taxNumber: (string) | (null) }; siteAddress: (string) | (null); title: (string) | (null); notes: (string) | (null); lines: ({ position: number; description: string; quantity: number; unit: (string) | (null); unitPrice: number; taxRate: ({ label: string; rate: number }) | (null); discount: number; net: number; tax: number; total: number; deduction: boolean })[]; netTotal: number; taxTotal: number; total: number; taxByRate: { key: string; label: string; rate: number; net: number; tax: number; total: number }[]; business: { name: string; details: { legalName: (string) | (null); addressLines: string[]; taxNumber: (string) | (null); taxNumberLabel: (string) | (null) }; bank: { label: string; value: string }[]; footer: (string) | (null) }; state: ("sent") | ("accepted") | ("declined") | ("expired"); sentAt: (string) | (null); validUntil: (string) | (null); canDecide: boolean; deposit: { kind: ("none") | ("amount") | ("percent"); value: (number) | (null); amount: number }; terms: ({ id: string; documentId: string; number: number; kind: string; title: string; body: unknown; tickLabel: string; childTickLabel: (string) | (null); questions: ({ key: string; text: string; childText?: string; noteOnYes: boolean }[]) | (null); how: ("typed") | ("drawn"); effectiveFrom: string; hash: string })[]; acceptedAt: (string) | (null); declinedAt: (string) | (null); depositInvoice: ({ id: string; number: (string) | (null); state: ("issued") | ("sent") | ("part_paid") | ("paid") | ("credited"); total: number; dueOn: (string) | (null); money: { paid: number; credited: number; balance: number } }) | (null); payOnline: boolean };
+  };
+  /**
+   * Get whether the phone app the business's customers use is light or dark. mode is null when nobody chose, and the app then keeps the look it was built with. offered says whether this kind of business has such an app. Nothing else from the settings. Read-only.
+   */
+  "settings.memberApp": {
+    kind: "query";
+    input: Record<string, never>;
+    output: { mode: (("light") | ("dark")) | (null); offered: boolean };
   };
   /**
    * Get the organisation's time zone (IANA, e.g. Australia/Sydney), the zone its days and weeks are counted in, and whether one was chosen: an organisation that never chose one counts in UTC. Nothing else from the settings. Read-only.
@@ -493,12 +661,12 @@ export type Operations = {
     output: { timezone: string; chosen: boolean };
   };
   /**
-   * How many of a thing in stock there are (a variant of an item in a shop). Staff get on hand (sold ones gone), held (by orders being paid for), available (on hand less held) and the reorder level, and the last five movements. Customers and the public get only what the object shows: in stock or sold out, a low-stock warning, or the number available. Read-only; holds nothing.
+   * How many of a thing in stock there are (a variant of an item in a shop). Staff get on hand (sold ones gone), held (by orders being paid for), available (on hand less held) and the reorder level, and the last five movements. A thing counted as another record (stock.countAs) has that record's numbers, and countedAs names it. Customers and the public get only what the object shows: in stock or sold out, a low-stock warning, or the number available. Read-only; holds nothing.
    */
   "stock.get": {
     kind: "query";
     input: { object: string; id: string };
-    output: { object: string; id: string; status: ("in_stock") | ("low") | ("sold_out"); available?: number; onHand?: number; held?: number; reorderAt?: (number) | (null); reorderQty?: (number) | (null); atReorderLevel?: boolean; show?: ("exact") | ("low") | ("availability"); lowAt?: (number) | (null); places?: { place: string; onHand: number }[]; recent?: ({ id: string; kind: string; quantity: number; place: string; at: string; note: (string) | (null) })[] };
+    output: { object: string; id: string; status: ("in_stock") | ("low") | ("sold_out"); available?: number; onHand?: number; held?: number; reorderAt?: (number) | (null); reorderQty?: (number) | (null); atReorderLevel?: boolean; show?: ("exact") | ("low") | ("availability"); lowAt?: (number) | (null); places?: { place: string; onHand: number }[]; recent?: ({ id: string; kind: string; quantity: number; place: string; at: string; note: (string) | (null) })[]; countedAs?: { object: string; id: string; soldFrom: string } };
   };
   /**
    * End a subscription when its current paid period (or trial) ends: nothing more is charged, and what it gives lasts until then. A signed-in customer cancels their own; staff any, with the subscriptions:manage permission. Nothing is refunded (a period's refund is order.refund). It can be undone until the period ends (subscription.resume). Asked of the payment provider: the subscription shows it once the provider confirms. Staff can instead end it at once (`now: true`): nothing more is charged, nothing is refunded and what it gives stops when the provider confirms; a customer cannot. A person decides, not an AI assistant.
@@ -509,15 +677,15 @@ export type Operations = {
     output: { id: string; requested: true };
   };
   /**
-   * Move a subscription to another plan of the same kind (a membership from 3 a week to unlimited). A dearer plan is an upgrade: it takes effect now, and the payment provider charges the rest of the current period at once, prorated; the new plan applies only once that charge is paid, so nothing is given that was not paid for. A cheaper (or same-priced) plan is a downgrade: nothing is refunded or prorated, the member keeps the current plan until its period ends, and the new price is charged from the next period. What the subscription grants (a membership's classes) follows the plan when it takes effect. Only an active subscription not set to end, with no other change waiting. A signed-in customer changes their own, to a plan on sale; staff any, with subscriptions:manage. Asked of the payment provider: the subscription shows the change once the provider confirms it. A person decides, not an AI assistant.
+   * Move a subscription to another plan of the same kind (a membership from 3 a week to unlimited). A dearer plan is an upgrade: it takes effect now, and the payment provider charges the rest of the current period at once, prorated; the new plan applies only once that charge is paid, so nothing is given that was not paid for. A cheaper (or same-priced) plan, or one paid at another time (monthly instead of every 2 weeks), is a downgrade: nothing is refunded or prorated, the customer keeps the current plan until its period ends, and the new price is charged from the next period. What the subscription grants (a membership's classes) follows the plan when it takes effect. Only an active subscription not set to end, with no other change waiting. A signed-in customer changes their own, to a plan on sale; staff any, with subscriptions:manage. Asked of the payment provider: the subscription shows the change once the provider confirms it. A person decides, not an AI assistant.
    */
   "subscription.change": {
     kind: "mutation";
-    input: { id: string; planId: string; reason?: string };
-    output: { id: string; changeId: string; kind: ("upgrade") | ("downgrade"); effectiveAt: (string) | (null); amount: number; currency: string; asked: ("sent") | ("pending") | ("unknown") | ("not_needed"); requested: true };
+    input: { id: string; planId: string; priceId?: string; reason?: string; anyway?: { rules: (("ages") | ("birth_date_needed") | ("person_on_hold") | ("person_limited") | ("not_open") | ("closed") | ("overlap") | ("in_row") | ("most_in_day") | ("most_at_once"))[]; reason?: string } };
+    output: { id: string; changeId: string; kind: ("upgrade") | ("downgrade"); effectiveAt: (string) | (null); amount: number; interval: ("week") | ("month") | ("year"); intervalCount: number; currency: string; asked: ("sent") | ("pending") | ("unknown") | ("not_needed"); requested: true };
   };
   /**
-   * End a subscription in its cooling-off period, for a full refund of what was paid in it (subscription.coolingOff says whether it may be, and what it owes). Ended at the payment provider now: nothing more is charged, and what it gives stops once the provider confirms. Then each order paid up to the end of the period, and between the ask and the end, is owed back in full, whatever was used; each waits for a person with orders:refund to approve it. The bookings ahead the membership paid for are cancelled as the business's. Refused for a plan with no cooling off, a membership moved over with a continuation offer, a member who has cooled off before, while nothing has been paid (a free trial: cancel instead), and after the period unless one was asked in it. An ask inside the period opens it for 7 days; any end in that time is the cooling off's, and at its deadline it lapses (the ordinary cancel works again). A signed-in customer ends their own (the one they pay for, a child's included) and asks again only inside the period; staff any, with subscriptions:manage, ask again until the deadline, and finish a lapsed one (only what was paid in the period is owed, once the provider confirms the membership ended). Each ask reads the provider first and is a new request to it; nothing is done twice. Refused while a cancel of it waits for a person at the payments gatekeeper. A person decides, never an AI assistant.
+   * End a subscription in its cooling-off period, for a full refund of what was paid in it (subscription.coolingOff says whether it may be, and what it owes). Ended at the payment provider now: nothing more is charged, and what it gives stops once the provider confirms. Then each order paid up to the end of the period, and between the ask and the end, is owed back in full, whatever was used; each waits for a person with orders:refund to approve it. The bookings ahead the membership paid for are cancelled as the business's. Refused for a plan with no cooling off, a membership moved over with a continuation offer, a customer who has cooled off before, while nothing has been paid (a free trial: cancel instead), and after the period unless one was asked in it. An ask inside the period opens it for 7 days; any end in that time is the cooling off's, and at its deadline it lapses (the ordinary cancel works again). A signed-in customer ends their own (the one they pay for, a child's included) and asks again only inside the period; staff any, with subscriptions:manage, ask again until the deadline, and finish a lapsed one (only what was paid in the period is owed, once the provider confirms the membership ended). Each ask reads the provider first and is a new request to it; nothing is done twice. Refused while a cancel of it waits for a person at the payments gatekeeper. A person decides, never an AI assistant.
    */
   "subscription.coolOff": {
     kind: "mutation";
@@ -525,7 +693,7 @@ export type Operations = {
     output: { id: string; state: ("asked") | ("ended") | ("lapsed"); asked: (("sent") | ("pending") | ("unknown")) | (null); refund: number; currency: string };
   };
   /**
-   * Whether each subscription may be ended in its cooling-off period for a full refund: the business's setting (whole days, 0 off), counted from when the payment provider confirmed it to the end of the last day in the business's time zone, for a new member's membership only (not a pass, not one moved over with a continuation offer), once per member. Also says how far a cooling off asked for has got and where its refunds are. The host decides; an app shows the button only when `offered`. A signed-in customer asks about the subscriptions they pay for only; another's is not found. Read-only.
+   * Whether each subscription may be ended in its cooling-off period for a full refund: the business's setting (whole days, 0 off), counted from when the payment provider confirmed it to the end of the last day in the business's time zone, for a membership started as new only (not a pass, not one moved over with a continuation offer), once per person. Also says how far a cooling off asked for has got and where its refunds are. The host decides; an app shows the button only when `offered`. A signed-in customer asks about the subscriptions they pay for only; another's is not found. Read-only.
    */
   "subscription.coolingOff": {
     kind: "query";
@@ -538,7 +706,7 @@ export type Operations = {
   "subscription.get": {
     kind: "query";
     input: { id: string };
-    output: { id: string; state: ("incomplete") | ("expired") | ("trialing") | ("active") | ("past_due") | ("unpaid") | ("paused") | ("ended"); planObject: string; planId: string; planTitle: string; amount: number; currency: string; interval: ("week") | ("month") | ("year"); taxed: boolean; trialEnd: (string) | (null); currentPeriodStart: (string) | (null); currentPeriodEnd: (string) | (null); cancelAtPeriodEnd: boolean; cancelAt: (string) | (null); canceledAt: (string) | (null); endedAt: (string) | (null); actionUrl: (string) | (null); createdAt: string; holderPersonId: (string) | (null); payerPersonId?: (string) | (null); email?: (string) | (null); endReason?: (string) | (null); failingSince?: (string) | (null); change?: ({ id: string; kind: ("upgrade") | ("downgrade") | ("pause"); state: ("requested") | ("waiting") | ("applied") | ("lapsed") | ("withdrawn"); toPlanId: (string) | (null); toPlanTitle: (string) | (null); toAmount: (number) | (null); pauseFrom: (string) | (null); pauseUntil: (string) | (null); effectiveAt: (string) | (null); requestedAt: string; callOutcome: (("sent") | ("pending") | ("unknown") | ("refused")) | (null); actionUrl: (string) | (null); endOutcome: (("sent") | ("pending") | ("unknown") | ("refused")) | (null) }) | (null) };
+    output: { id: string; state: ("incomplete") | ("expired") | ("trialing") | ("active") | ("past_due") | ("unpaid") | ("paused") | ("ended"); planObject: string; planId: string; planTitle: string; amount: number; currency: string; interval: ("week") | ("month") | ("year"); intervalCount: number; priceId: (string) | (null); committedUntil: (string) | (null); movesAt: (string) | (null); movesTo: ({ amount: number; interval: ("week") | ("month") | ("year"); intervalCount: number }) | (null); taxed: boolean; trialEnd: (string) | (null); currentPeriodStart: (string) | (null); currentPeriodEnd: (string) | (null); cancelAtPeriodEnd: boolean; cancelAt: (string) | (null); canceledAt: (string) | (null); endedAt: (string) | (null); actionUrl: (string) | (null); createdAt: string; holderPersonId: (string) | (null); payerPersonId?: (string) | (null); email?: (string) | (null); endReason?: (string) | (null); failingSince?: (string) | (null); change?: ({ id: string; kind: ("upgrade") | ("downgrade") | ("pause") | ("move"); state: ("requested") | ("waiting") | ("applied") | ("lapsed") | ("withdrawn"); toPlanId: (string) | (null); toPlanTitle: (string) | (null); toAmount: (number) | (null); toInterval: (("week") | ("month") | ("year")) | (null); toIntervalCount: (number) | (null); pauseFrom: (string) | (null); pauseUntil: (string) | (null); effectiveAt: (string) | (null); requestedAt: string; callOutcome: (("sent") | ("pending") | ("unknown") | ("refused")) | (null); actionUrl: (string) | (null); endOutcome: (("sent") | ("pending") | ("unknown") | ("refused")) | (null) }) | (null) };
   };
   /**
    * A page of subscriptions, newest first unless sorted otherwise. Filter on state, planObject, planId, payerPersonId, holderPersonId, cancelAtPeriodEnd, currentPeriodEnd, failingSince, changeKind, changeState, pauseUntil. Each shows its plan change or pause (`change`). A signed-in customer sees the ones they pay for only. Pass nextCursor back as cursor for the next page. Read-only.
@@ -546,10 +714,10 @@ export type Operations = {
   "subscription.list": {
     kind: "query";
     input: { filter?: ({ field: string; op: ("eq") | ("neq") | ("lt") | ("lte") | ("gt") | ("gte") | ("between") | ("in") | ("not_in") | ("contains") | ("not_contains") | ("starts_with") | ("ends_with") | ("is_null") | ("is_not_null"); value?: unknown }) | ({ and: (({ field: string; op: ("eq") | ("neq") | ("lt") | ("lte") | ("gt") | ("gte") | ("between") | ("in") | ("not_in") | ("contains") | ("not_contains") | ("starts_with") | ("ends_with") | ("is_null") | ("is_not_null"); value?: unknown }) | ({ and: (({ field: string; op: ("eq") | ("neq") | ("lt") | ("lte") | ("gt") | ("gte") | ("between") | ("in") | ("not_in") | ("contains") | ("not_contains") | ("starts_with") | ("ends_with") | ("is_null") | ("is_not_null"); value?: unknown }) | ({ and: unknown[] }) | ({ or: unknown[] }))[] }) | ({ or: (({ field: string; op: ("eq") | ("neq") | ("lt") | ("lte") | ("gt") | ("gte") | ("between") | ("in") | ("not_in") | ("contains") | ("not_contains") | ("starts_with") | ("ends_with") | ("is_null") | ("is_not_null"); value?: unknown }) | ({ and: unknown[] }) | ({ or: unknown[] }))[] }))[] }) | ({ or: (({ field: string; op: ("eq") | ("neq") | ("lt") | ("lte") | ("gt") | ("gte") | ("between") | ("in") | ("not_in") | ("contains") | ("not_contains") | ("starts_with") | ("ends_with") | ("is_null") | ("is_not_null"); value?: unknown }) | ({ and: (({ field: string; op: ("eq") | ("neq") | ("lt") | ("lte") | ("gt") | ("gte") | ("between") | ("in") | ("not_in") | ("contains") | ("not_contains") | ("starts_with") | ("ends_with") | ("is_null") | ("is_not_null"); value?: unknown }) | ({ and: unknown[] }) | ({ or: unknown[] }))[] }) | ({ or: (({ field: string; op: ("eq") | ("neq") | ("lt") | ("lte") | ("gt") | ("gte") | ("between") | ("in") | ("not_in") | ("contains") | ("not_contains") | ("starts_with") | ("ends_with") | ("is_null") | ("is_not_null"); value?: unknown }) | ({ and: unknown[] }) | ({ or: unknown[] }))[] }))[] }); sort?: { field: string; direction?: ("asc") | ("desc") }; cursor?: string; limit?: number };
-    output: { items: ({ id: string; state: ("incomplete") | ("expired") | ("trialing") | ("active") | ("past_due") | ("unpaid") | ("paused") | ("ended"); planObject: string; planId: string; planTitle: string; amount: number; currency: string; interval: ("week") | ("month") | ("year"); taxed: boolean; trialEnd: (string) | (null); currentPeriodStart: (string) | (null); currentPeriodEnd: (string) | (null); cancelAtPeriodEnd: boolean; cancelAt: (string) | (null); canceledAt: (string) | (null); endedAt: (string) | (null); actionUrl: (string) | (null); createdAt: string; holderPersonId: (string) | (null); payerPersonId?: (string) | (null); email?: (string) | (null); endReason?: (string) | (null); failingSince?: (string) | (null); change?: ({ id: string; kind: ("upgrade") | ("downgrade") | ("pause"); state: ("requested") | ("waiting") | ("applied") | ("lapsed") | ("withdrawn"); toPlanId: (string) | (null); toPlanTitle: (string) | (null); toAmount: (number) | (null); pauseFrom: (string) | (null); pauseUntil: (string) | (null); effectiveAt: (string) | (null); requestedAt: string; callOutcome: (("sent") | ("pending") | ("unknown") | ("refused")) | (null); actionUrl: (string) | (null); endOutcome: (("sent") | ("pending") | ("unknown") | ("refused")) | (null) }) | (null) })[]; nextCursor: (string) | (null) };
+    output: { items: ({ id: string; state: ("incomplete") | ("expired") | ("trialing") | ("active") | ("past_due") | ("unpaid") | ("paused") | ("ended"); planObject: string; planId: string; planTitle: string; amount: number; currency: string; interval: ("week") | ("month") | ("year"); intervalCount: number; priceId: (string) | (null); committedUntil: (string) | (null); movesAt: (string) | (null); movesTo: ({ amount: number; interval: ("week") | ("month") | ("year"); intervalCount: number }) | (null); taxed: boolean; trialEnd: (string) | (null); currentPeriodStart: (string) | (null); currentPeriodEnd: (string) | (null); cancelAtPeriodEnd: boolean; cancelAt: (string) | (null); canceledAt: (string) | (null); endedAt: (string) | (null); actionUrl: (string) | (null); createdAt: string; holderPersonId: (string) | (null); payerPersonId?: (string) | (null); email?: (string) | (null); endReason?: (string) | (null); failingSince?: (string) | (null); change?: ({ id: string; kind: ("upgrade") | ("downgrade") | ("pause") | ("move"); state: ("requested") | ("waiting") | ("applied") | ("lapsed") | ("withdrawn"); toPlanId: (string) | (null); toPlanTitle: (string) | (null); toAmount: (number) | (null); toInterval: (("week") | ("month") | ("year")) | (null); toIntervalCount: (number) | (null); pauseFrom: (string) | (null); pauseUntil: (string) | (null); effectiveAt: (string) | (null); requestedAt: string; callOutcome: (("sent") | ("pending") | ("unknown") | ("refused")) | (null); actionUrl: (string) | (null); endOutcome: (("sent") | ("pending") | ("unknown") | ("refused")) | (null) }) | (null) })[]; nextCursor: (string) | (null) };
   };
   /**
-   * The signed-in customer's own continuation offers they can still take: a plan, free until the date they have paid up to on another platform, then charged. Take one with subscription.start { offerId }. chargedNow: under 48 hours are left, so taking it now is charged at once. askUs: its plan is no longer on sale and there is no single other to follow to; the member asks the company. Read-only.
+   * The signed-in customer's own continuation offers they can still take: a plan, free until the date they have paid up to on another platform, then charged. Take one with subscription.start { offerId }. chargedNow: under 48 hours are left, so taking it now is charged at once. askUs: its plan is no longer on sale and there is no single other to follow to; the customer asks the business. Read-only.
    */
   "subscription.offer.mine": {
     kind: "query";
@@ -573,6 +741,14 @@ export type Operations = {
     output: { url: string };
   };
   /**
+   * What a plan costs at one of its prices, before anyone pays: what is taken today, every payment after it in order (the days before a shared payment day, the price, the last days of a short price, the price it moves to), the contract's last day, and, for a plan paid once upfront (`once`), when it ends. The same answer subscription.start keeps to. A signed-in customer's own trial is counted; a guest has none. Read-only.
+   */
+  "subscription.quote": {
+    kind: "query";
+    input: { plan: { object: string; id: string }; priceId?: string; once?: boolean };
+    output: { planId: string; planTitle: string; priceId: (string) | (null); currency: string; amount: number; every: ({ interval: ("week") | ("month") | ("year"); count: number }) | (null); today: number; trialDays: (number) | (null); freeUntil: (string) | (null); payments: ({ amount: number; from: string; every: ({ interval: ("week") | ("month") | ("year"); count: number }) | (null); times: (number) | (null) })[]; committedUntil: (string) | (null); movesAt: (string) | (null); endsAt: (string) | (null) };
+  };
+  /**
    * Keep a subscription going that was set to end when its period does, before that happens: the provider charges the next period as usual. A signed-in customer resumes their own; staff any, with the subscriptions:manage permission. An end date set at the provider another way is refused: staff change it there. Asked of the payment provider: the subscription shows it once the provider confirms. A person decides, not an AI assistant.
    */
   "subscription.resume": {
@@ -581,12 +757,12 @@ export type Operations = {
     output: { id: string; requested: true };
   };
   /**
-   * Start a subscription to a plan (a record of an object sold every week, month or year), as a signed-in customer, a guest (with an email address) or staff for someone. Opens the payment provider's own page, which takes the card; the provider charges each period on its own schedule, after the plan's free trial when it has one. A trial is one per person per plan, and only for a signed-in customer (or staff with subscriptions:manage starting it for a person): a guest is charged from the start, and `noTrial` says why no trial was given. Starting again while the page you opened with a trial is still open gives that page. A signed-in customer with a continuation offer (moving their subscription from another platform) takes it with `offerId`: free until their paid-up date, then charged, with no trial on top; with under 48 hours left it is charged at once. Nobody starts one without the agreements the business needs for the plan (its terms, a waiver): refused with rule agreements_due and the documents while any is due, a continuation offer included (a guest passes their acceptances in `agreements`; a signed-in customer agrees first; staff send a link or record paper). The host prices it from the plan: no price is sent. Coming back to `returnUrl` changes nothing: the subscription exists once the provider confirms it. Returns the page's address and what will be charged, in minor units.
+   * Start a subscription to a plan (a record of an object sold every week, month or year), as a signed-in customer, a guest (with an email address) or staff for someone. Opens the payment provider's own page, which takes the card; the provider charges each period on its own schedule, after the plan's free trial when it has one. A trial is one per person per plan, and only for a signed-in customer (or staff with subscriptions:manage starting it for a person): a guest is charged from the start, and `noTrial` says why no trial was given. Starting again while the page you opened with a trial is still open gives that page. A signed-in customer with a continuation offer (moving their subscription from another platform) takes it with `offerId`: free until their paid-up date, then charged, with no trial on top; with under 48 hours left it is charged at once. Nobody starts one without the agreements the business needs for the plan (its terms, a waiver): refused with rule agreements_due and the documents while any is due, a continuation offer included (a guest passes their acceptances in `agreements`; a signed-in customer agrees first; staff send a link or record paper). The host prices it from the plan: no price is sent, only which of the plan's prices (`priceId`) when it has several, kept as it is now whatever happens to the plan later. Coming back to `returnUrl` changes nothing: the subscription exists once the provider confirms it. Returns the page's address and what will be charged, in minor units.
    */
   "subscription.start": {
     kind: "mutation";
-    input: { plan: { object: string; id: string }; returnUrl: string; email?: string; offerId?: string; holderPersonId?: string; agreements?: { versionId: string; typedName: string; signature?: { width: 1000; height: 400; strokes: [number, number][][] }; answers?: { key: string; yes: boolean; note?: string }[] }[] };
-    output: { subscriptionId: string; url: string; amount: number; currency: string; interval: ("week") | ("month") | ("year"); trialDays: (number) | (null); freeUntil: (string) | (null); noTrial: (("sign_in") | ("used") | ("permission") | ("held") | ("unconfirmed") | ("continuation")) | (null); expiresAt: (string) | (null) };
+    input: { plan: { object: string; id: string }; priceId?: string; returnUrl: string; email?: string; offerId?: string; holderPersonId?: string; agreements?: { versionId: string; typedName: string; signature?: { width: 1000; height: 400; strokes: [number, number][][] }; answers?: { key: string; yes: boolean; note?: string }[] }[]; anyway?: { rules: (("ages") | ("birth_date_needed") | ("person_on_hold") | ("person_limited") | ("not_open") | ("closed") | ("overlap") | ("in_row") | ("most_in_day") | ("most_at_once"))[]; reason?: string } };
+    output: { subscriptionId: string; url: string; amount: number; currency: string; interval: ("week") | ("month") | ("year"); intervalCount: number; today: number; committedUntil: (string) | (null); trialDays: (number) | (null); freeUntil: (string) | (null); noTrial: (("sign_in") | ("used") | ("permission") | ("held") | ("unconfirmed") | ("continuation")) | (null); expiresAt: (string) | (null) };
   };
   /**
    * Where a waiting record (a booking on a class's waitlist) stands: its position (1 is next) and how many are waiting. Staff any; a signed-in customer only their own record (anyone else's is not found). Never who the others are. Null position when it is not waiting.
@@ -605,74 +781,96 @@ export const operations = {
   "agreement.guestVersions": { kind: "query", invalidates: [] },
   "allowance.get": { kind: "query", invalidates: [] },
   "allowance.list": { kind: "query", invalidates: [] },
+  "capacity.entry": { kind: "query", invalidates: [] },
   "capacity.get": { kind: "query", invalidates: [] },
   "contact.stop": { kind: "mutation", invalidates: [] },
   "content.get": { kind: "query", invalidates: [] },
   "content.list": { kind: "query", invalidates: [] },
   "content.preview": { kind: "query", invalidates: [] },
   "content.search": { kind: "query", invalidates: [] },
+  "credit.mine": { kind: "query", invalidates: [] },
   "discount.check": { kind: "query", invalidates: [] },
+  "giftCard.add": { kind: "mutation", invalidates: ["giftCard.forSale"] },
+  "giftCard.buy": { kind: "mutation", invalidates: ["giftCard.forSale"] },
+  "giftCard.forSale": { kind: "query", invalidates: [] },
   "invoice.checkout": { kind: "mutation", invalidates: ["invoice.view"] },
   "invoice.view": { kind: "query", invalidates: [] },
-  "me.agreements.accept": { kind: "mutation", invalidates: ["me.agreements.due","me.agreements.get","me.agreements.list","me.agreements.pdf","me.attention","me.birthday.get","me.calendarFeed.status","me.contact.choices","me.documents.get","me.documents.list","me.family","me.get","me.portal","me.sessions.list","my.get","my.list"] },
+  "me.agreements.accept": { kind: "mutation", invalidates: ["me.agreements.asked","me.agreements.due","me.agreements.get","me.agreements.list","me.agreements.pdf","me.attention","me.birthDate.get","me.birthday.get","me.calendar","me.calendarFeed.status","me.contact.choices","me.documents.get","me.documents.list","me.family","me.get","me.getIn","me.may","me.portal","me.sessions.list","my.get","my.given","my.list"] },
+  "me.agreements.ask": { kind: "mutation", invalidates: ["me.agreements.asked","me.agreements.due","me.agreements.get","me.agreements.list","me.agreements.pdf","me.attention","me.birthDate.get","me.birthday.get","me.calendar","me.calendarFeed.status","me.contact.choices","me.documents.get","me.documents.list","me.family","me.get","me.getIn","me.may","me.portal","me.sessions.list","my.get","my.given","my.list"] },
+  "me.agreements.askBusiness": { kind: "mutation", invalidates: ["me.agreements.asked","me.agreements.due","me.agreements.get","me.agreements.list","me.agreements.pdf","me.attention","me.birthDate.get","me.birthday.get","me.calendar","me.calendarFeed.status","me.contact.choices","me.documents.get","me.documents.list","me.family","me.get","me.getIn","me.may","me.portal","me.sessions.list","my.get","my.given","my.list"] },
+  "me.agreements.asked": { kind: "query", invalidates: [] },
   "me.agreements.due": { kind: "query", invalidates: [] },
   "me.agreements.get": { kind: "query", invalidates: [] },
   "me.agreements.list": { kind: "query", invalidates: [] },
   "me.agreements.pdf": { kind: "query", invalidates: [] },
   "me.attention": { kind: "query", invalidates: [] },
+  "me.birthDate.get": { kind: "query", invalidates: [] },
+  "me.birthDate.set": { kind: "mutation", invalidates: ["me.agreements.asked","me.agreements.due","me.agreements.get","me.agreements.list","me.agreements.pdf","me.attention","me.birthDate.get","me.birthday.get","me.calendar","me.calendarFeed.status","me.contact.choices","me.documents.get","me.documents.list","me.family","me.get","me.getIn","me.may","me.portal","me.sessions.list","my.get","my.given","my.list"] },
   "me.birthday.get": { kind: "query", invalidates: [] },
-  "me.birthday.set": { kind: "mutation", invalidates: ["me.agreements.due","me.agreements.get","me.agreements.list","me.agreements.pdf","me.attention","me.birthday.get","me.calendarFeed.status","me.contact.choices","me.documents.get","me.documents.list","me.family","me.get","me.portal","me.sessions.list","my.get","my.list"] },
-  "me.calendarFeed.revoke": { kind: "mutation", invalidates: ["me.agreements.due","me.agreements.get","me.agreements.list","me.agreements.pdf","me.attention","me.birthday.get","me.calendarFeed.status","me.contact.choices","me.documents.get","me.documents.list","me.family","me.get","me.portal","me.sessions.list","my.get","my.list"] },
-  "me.calendarFeed.rotate": { kind: "mutation", invalidates: ["me.agreements.due","me.agreements.get","me.agreements.list","me.agreements.pdf","me.attention","me.birthday.get","me.calendarFeed.status","me.contact.choices","me.documents.get","me.documents.list","me.family","me.get","me.portal","me.sessions.list","my.get","my.list"] },
+  "me.birthday.set": { kind: "mutation", invalidates: ["me.agreements.asked","me.agreements.due","me.agreements.get","me.agreements.list","me.agreements.pdf","me.attention","me.birthDate.get","me.birthday.get","me.calendar","me.calendarFeed.status","me.contact.choices","me.documents.get","me.documents.list","me.family","me.get","me.getIn","me.may","me.portal","me.sessions.list","my.get","my.given","my.list"] },
+  "me.calendar": { kind: "query", invalidates: [] },
+  "me.calendarFeed.revoke": { kind: "mutation", invalidates: ["me.agreements.asked","me.agreements.due","me.agreements.get","me.agreements.list","me.agreements.pdf","me.attention","me.birthDate.get","me.birthday.get","me.calendar","me.calendarFeed.status","me.contact.choices","me.documents.get","me.documents.list","me.family","me.get","me.getIn","me.may","me.portal","me.sessions.list","my.get","my.given","my.list"] },
+  "me.calendarFeed.rotate": { kind: "mutation", invalidates: ["me.agreements.asked","me.agreements.due","me.agreements.get","me.agreements.list","me.agreements.pdf","me.attention","me.birthDate.get","me.birthday.get","me.calendar","me.calendarFeed.status","me.contact.choices","me.documents.get","me.documents.list","me.family","me.get","me.getIn","me.may","me.portal","me.sessions.list","my.get","my.given","my.list"] },
   "me.calendarFeed.status": { kind: "query", invalidates: [] },
-  "me.code": { kind: "mutation", invalidates: ["me.agreements.due","me.agreements.get","me.agreements.list","me.agreements.pdf","me.attention","me.birthday.get","me.calendarFeed.status","me.contact.choices","me.documents.get","me.documents.list","me.family","me.get","me.portal","me.sessions.list","my.get","my.list"] },
+  "me.code": { kind: "mutation", invalidates: ["me.agreements.asked","me.agreements.due","me.agreements.get","me.agreements.list","me.agreements.pdf","me.attention","me.birthDate.get","me.birthday.get","me.calendar","me.calendarFeed.status","me.contact.choices","me.documents.get","me.documents.list","me.family","me.get","me.getIn","me.may","me.portal","me.sessions.list","my.get","my.given","my.list"] },
   "me.contact.choices": { kind: "query", invalidates: [] },
-  "me.contact.setChoices": { kind: "mutation", invalidates: ["me.agreements.due","me.agreements.get","me.agreements.list","me.agreements.pdf","me.attention","me.birthday.get","me.calendarFeed.status","me.contact.choices","me.documents.get","me.documents.list","me.family","me.get","me.portal","me.sessions.list","my.get","my.list"] },
-  "me.deleteAccount": { kind: "mutation", invalidates: ["me.agreements.due","me.agreements.get","me.agreements.list","me.agreements.pdf","me.attention","me.birthday.get","me.calendarFeed.status","me.contact.choices","me.documents.get","me.documents.list","me.family","me.get","me.portal","me.sessions.list","my.get","my.list"] },
+  "me.contact.setChoices": { kind: "mutation", invalidates: ["me.agreements.asked","me.agreements.due","me.agreements.get","me.agreements.list","me.agreements.pdf","me.attention","me.birthDate.get","me.birthday.get","me.calendar","me.calendarFeed.status","me.contact.choices","me.documents.get","me.documents.list","me.family","me.get","me.getIn","me.may","me.portal","me.sessions.list","my.get","my.given","my.list"] },
+  "me.deleteAccount": { kind: "mutation", invalidates: ["me.agreements.asked","me.agreements.due","me.agreements.get","me.agreements.list","me.agreements.pdf","me.attention","me.birthDate.get","me.birthday.get","me.calendar","me.calendarFeed.status","me.contact.choices","me.documents.get","me.documents.list","me.family","me.get","me.getIn","me.may","me.portal","me.sessions.list","my.get","my.given","my.list"] },
   "me.documents.get": { kind: "query", invalidates: [] },
   "me.documents.list": { kind: "query", invalidates: [] },
-  "me.email.change": { kind: "mutation", invalidates: ["me.agreements.due","me.agreements.get","me.agreements.list","me.agreements.pdf","me.attention","me.birthday.get","me.calendarFeed.status","me.contact.choices","me.documents.get","me.documents.list","me.family","me.get","me.portal","me.sessions.list","my.get","my.list"] },
-  "me.email.confirm": { kind: "mutation", invalidates: ["me.agreements.due","me.agreements.get","me.agreements.list","me.agreements.pdf","me.attention","me.birthday.get","me.calendarFeed.status","me.contact.choices","me.documents.get","me.documents.list","me.family","me.get","me.portal","me.sessions.list","my.get","my.list"] },
+  "me.email.change": { kind: "mutation", invalidates: ["me.agreements.asked","me.agreements.due","me.agreements.get","me.agreements.list","me.agreements.pdf","me.attention","me.birthDate.get","me.birthday.get","me.calendar","me.calendarFeed.status","me.contact.choices","me.documents.get","me.documents.list","me.family","me.get","me.getIn","me.may","me.portal","me.sessions.list","my.get","my.given","my.list"] },
+  "me.email.confirm": { kind: "mutation", invalidates: ["me.agreements.asked","me.agreements.due","me.agreements.get","me.agreements.list","me.agreements.pdf","me.attention","me.birthDate.get","me.birthday.get","me.calendar","me.calendarFeed.status","me.contact.choices","me.documents.get","me.documents.list","me.family","me.get","me.getIn","me.may","me.portal","me.sessions.list","my.get","my.given","my.list"] },
   "me.family": { kind: "query", invalidates: [] },
   "me.get": { kind: "query", invalidates: [] },
-  "me.phone.check": { kind: "mutation", invalidates: ["me.agreements.due","me.agreements.get","me.agreements.list","me.agreements.pdf","me.attention","me.birthday.get","me.calendarFeed.status","me.contact.choices","me.documents.get","me.documents.list","me.family","me.get","me.portal","me.sessions.list","my.get","my.list"] },
-  "me.phone.startCheck": { kind: "mutation", invalidates: ["me.agreements.due","me.agreements.get","me.agreements.list","me.agreements.pdf","me.attention","me.birthday.get","me.calendarFeed.status","me.contact.choices","me.documents.get","me.documents.list","me.family","me.get","me.portal","me.sessions.list","my.get","my.list"] },
-  "me.pin.clear": { kind: "mutation", invalidates: ["me.agreements.due","me.agreements.get","me.agreements.list","me.agreements.pdf","me.attention","me.birthday.get","me.calendarFeed.status","me.contact.choices","me.documents.get","me.documents.list","me.family","me.get","me.portal","me.sessions.list","my.get","my.list"] },
-  "me.pin.set": { kind: "mutation", invalidates: ["me.agreements.due","me.agreements.get","me.agreements.list","me.agreements.pdf","me.attention","me.birthday.get","me.calendarFeed.status","me.contact.choices","me.documents.get","me.documents.list","me.family","me.get","me.portal","me.sessions.list","my.get","my.list"] },
+  "me.getIn": { kind: "query", invalidates: [] },
+  "me.getIn.code": { kind: "mutation", invalidates: ["me.agreements.asked","me.agreements.due","me.agreements.get","me.agreements.list","me.agreements.pdf","me.attention","me.birthDate.get","me.birthday.get","me.calendar","me.calendarFeed.status","me.contact.choices","me.documents.get","me.documents.list","me.family","me.get","me.getIn","me.may","me.portal","me.sessions.list","my.get","my.given","my.list"] },
+  "me.may": { kind: "query", invalidates: [] },
+  "me.phone.check": { kind: "mutation", invalidates: ["me.agreements.asked","me.agreements.due","me.agreements.get","me.agreements.list","me.agreements.pdf","me.attention","me.birthDate.get","me.birthday.get","me.calendar","me.calendarFeed.status","me.contact.choices","me.documents.get","me.documents.list","me.family","me.get","me.getIn","me.may","me.portal","me.sessions.list","my.get","my.given","my.list"] },
+  "me.phone.startCheck": { kind: "mutation", invalidates: ["me.agreements.asked","me.agreements.due","me.agreements.get","me.agreements.list","me.agreements.pdf","me.attention","me.birthDate.get","me.birthday.get","me.calendar","me.calendarFeed.status","me.contact.choices","me.documents.get","me.documents.list","me.family","me.get","me.getIn","me.may","me.portal","me.sessions.list","my.get","my.given","my.list"] },
+  "me.pin.clear": { kind: "mutation", invalidates: ["me.agreements.asked","me.agreements.due","me.agreements.get","me.agreements.list","me.agreements.pdf","me.attention","me.birthDate.get","me.birthday.get","me.calendar","me.calendarFeed.status","me.contact.choices","me.documents.get","me.documents.list","me.family","me.get","me.getIn","me.may","me.portal","me.sessions.list","my.get","my.given","my.list"] },
+  "me.pin.set": { kind: "mutation", invalidates: ["me.agreements.asked","me.agreements.due","me.agreements.get","me.agreements.list","me.agreements.pdf","me.attention","me.birthDate.get","me.birthday.get","me.calendar","me.calendarFeed.status","me.contact.choices","me.documents.get","me.documents.list","me.family","me.get","me.getIn","me.may","me.portal","me.sessions.list","my.get","my.given","my.list"] },
   "me.portal": { kind: "query", invalidates: [] },
   "me.sessions.list": { kind: "query", invalidates: [] },
-  "me.sessions.revoke": { kind: "mutation", invalidates: ["me.agreements.due","me.agreements.get","me.agreements.list","me.agreements.pdf","me.attention","me.birthday.get","me.calendarFeed.status","me.contact.choices","me.documents.get","me.documents.list","me.family","me.get","me.portal","me.sessions.list","my.get","my.list"] },
-  "me.signOut": { kind: "mutation", invalidates: ["me.agreements.due","me.agreements.get","me.agreements.list","me.agreements.pdf","me.attention","me.birthday.get","me.calendarFeed.status","me.contact.choices","me.documents.get","me.documents.list","me.family","me.get","me.portal","me.sessions.list","my.get","my.list"] },
-  "me.update": { kind: "mutation", invalidates: ["me.agreements.due","me.agreements.get","me.agreements.list","me.agreements.pdf","me.attention","me.birthday.get","me.calendarFeed.status","me.contact.choices","me.documents.get","me.documents.list","me.family","me.get","me.portal","me.sessions.list","my.get","my.list"] },
+  "me.sessions.revoke": { kind: "mutation", invalidates: ["me.agreements.asked","me.agreements.due","me.agreements.get","me.agreements.list","me.agreements.pdf","me.attention","me.birthDate.get","me.birthday.get","me.calendar","me.calendarFeed.status","me.contact.choices","me.documents.get","me.documents.list","me.family","me.get","me.getIn","me.may","me.portal","me.sessions.list","my.get","my.given","my.list"] },
+  "me.signOut": { kind: "mutation", invalidates: ["me.agreements.asked","me.agreements.due","me.agreements.get","me.agreements.list","me.agreements.pdf","me.attention","me.birthDate.get","me.birthday.get","me.calendar","me.calendarFeed.status","me.contact.choices","me.documents.get","me.documents.list","me.family","me.get","me.getIn","me.may","me.portal","me.sessions.list","my.get","my.given","my.list"] },
+  "me.update": { kind: "mutation", invalidates: ["me.agreements.asked","me.agreements.due","me.agreements.get","me.agreements.list","me.agreements.pdf","me.attention","me.birthDate.get","me.birthday.get","me.calendar","me.calendarFeed.status","me.contact.choices","me.documents.get","me.documents.list","me.family","me.get","me.getIn","me.may","me.portal","me.sessions.list","my.get","my.given","my.list"] },
   "media.play": { kind: "query", invalidates: [] },
   "media.serve": { kind: "query", invalidates: [] },
   "my.get": { kind: "query", invalidates: [] },
+  "my.given": { kind: "query", invalidates: [] },
   "my.list": { kind: "query", invalidates: [] },
-  "order.applyCode": { kind: "mutation", invalidates: ["order.delivery.get","order.get","order.quote","order.view"] },
-  "order.cancel": { kind: "mutation", invalidates: ["order.delivery.get","order.get","order.quote","order.view"] },
-  "order.checkout": { kind: "mutation", invalidates: ["order.delivery.get","order.get","order.quote","order.view"] },
+  "openingHours.now": { kind: "query", invalidates: [] },
+  "order.applyCode": { kind: "mutation", invalidates: ["order.delivery.get","order.get","order.quote","order.toPay","order.view"] },
+  "order.applyGiftCard": { kind: "mutation", invalidates: ["order.delivery.get","order.get","order.quote","order.toPay","order.view"] },
+  "order.cancel": { kind: "mutation", invalidates: ["order.delivery.get","order.get","order.quote","order.toPay","order.view"] },
+  "order.checkout": { kind: "mutation", invalidates: ["order.delivery.get","order.get","order.quote","order.toPay","order.view"] },
   "order.delivery.get": { kind: "query", invalidates: [] },
   "order.get": { kind: "query", invalidates: [] },
   "order.quote": { kind: "query", invalidates: [] },
-  "order.removeCode": { kind: "mutation", invalidates: ["order.delivery.get","order.get","order.quote","order.view"] },
-  "order.start": { kind: "mutation", invalidates: ["order.delivery.get","order.get","order.quote","order.view"] },
+  "order.removeCode": { kind: "mutation", invalidates: ["order.delivery.get","order.get","order.quote","order.toPay","order.view"] },
+  "order.removeGiftCard": { kind: "mutation", invalidates: ["order.delivery.get","order.get","order.quote","order.toPay","order.view"] },
+  "order.start": { kind: "mutation", invalidates: ["order.delivery.get","order.get","order.quote","order.toPay","order.view"] },
+  "order.toPay": { kind: "query", invalidates: [] },
   "order.view": { kind: "query", invalidates: [] },
+  "person.agesFit": { kind: "query", invalidates: [] },
   "quote.accept": { kind: "mutation", invalidates: ["quote.view"] },
   "quote.decline": { kind: "mutation", invalidates: ["quote.view"] },
   "quote.view": { kind: "query", invalidates: [] },
+  "settings.memberApp": { kind: "query", invalidates: [] },
   "settings.timezone": { kind: "query", invalidates: [] },
   "stock.get": { kind: "query", invalidates: [] },
-  "subscription.cancel": { kind: "mutation", invalidates: ["subscription.coolingOff","subscription.get","subscription.list","subscription.offer.mine","subscription.payments","subscription.portal"] },
-  "subscription.change": { kind: "mutation", invalidates: ["subscription.coolingOff","subscription.get","subscription.list","subscription.offer.mine","subscription.payments","subscription.portal"] },
-  "subscription.coolOff": { kind: "mutation", invalidates: ["subscription.coolingOff","subscription.get","subscription.list","subscription.offer.mine","subscription.payments","subscription.portal"] },
+  "subscription.cancel": { kind: "mutation", invalidates: ["subscription.coolingOff","subscription.get","subscription.list","subscription.offer.mine","subscription.payments","subscription.portal","subscription.quote"] },
+  "subscription.change": { kind: "mutation", invalidates: ["subscription.coolingOff","subscription.get","subscription.list","subscription.offer.mine","subscription.payments","subscription.portal","subscription.quote"] },
+  "subscription.coolOff": { kind: "mutation", invalidates: ["subscription.coolingOff","subscription.get","subscription.list","subscription.offer.mine","subscription.payments","subscription.portal","subscription.quote"] },
   "subscription.coolingOff": { kind: "query", invalidates: [] },
   "subscription.get": { kind: "query", invalidates: [] },
   "subscription.list": { kind: "query", invalidates: [] },
   "subscription.offer.mine": { kind: "query", invalidates: [] },
   "subscription.payments": { kind: "query", invalidates: [] },
   "subscription.portal": { kind: "query", invalidates: [] },
-  "subscription.resume": { kind: "mutation", invalidates: ["subscription.coolingOff","subscription.get","subscription.list","subscription.offer.mine","subscription.payments","subscription.portal"] },
-  "subscription.start": { kind: "mutation", invalidates: ["subscription.coolingOff","subscription.get","subscription.list","subscription.offer.mine","subscription.payments","subscription.portal"] },
+  "subscription.quote": { kind: "query", invalidates: [] },
+  "subscription.resume": { kind: "mutation", invalidates: ["subscription.coolingOff","subscription.get","subscription.list","subscription.offer.mine","subscription.payments","subscription.portal","subscription.quote"] },
+  "subscription.start": { kind: "mutation", invalidates: ["subscription.coolingOff","subscription.get","subscription.list","subscription.offer.mine","subscription.payments","subscription.portal","subscription.quote"] },
   "waitlist.position": { kind: "query", invalidates: [] },
 } as const;
 

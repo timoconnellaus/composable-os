@@ -23,3 +23,4 @@ export * from "./sellable.ts";
 export * from "./settings.ts";
 export * from "./staff-discounts.ts";
 export * from "./tax.ts";
+export * from "./upfront.ts";

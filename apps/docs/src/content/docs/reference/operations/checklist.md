@@ -698,7 +698,7 @@ No fields.
 
 ## checklist.whoChoices
 
-Who a checklist done on its own can be for (ADR 0651), for the form that writes one: the roles (admins, members, and the fixed roles installed packs give, such as a cleaner's or a coach's) and the permissions an admin can grant one by one, each with its label. Names no account. For those who write checklists, a person's own read (the grantable permissions are otherwise an admin's to read). Read-only.
+Who a checklist done on its own can be for (ADR 0651), for the form that writes one: the roles (admins, members, and the fixed roles installed packs give, such as a cleaner's) and the permissions an admin can grant one by one, each with its label. Names no account. For those who write checklists, a person's own read (the grantable permissions are otherwise an admin's to read). Read-only.
 
 |  |  |
 | --- | --- |

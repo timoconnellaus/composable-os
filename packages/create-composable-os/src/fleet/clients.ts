@@ -260,7 +260,7 @@ export function ownStaffDomain(
 
 /**
  * Why a client running `product` cannot have `hostname` under a product's domain, or null: the
- * domain is another product's (stage 133, ADR 1810). Its exact form there is the registry's rule
+ * domain is another product's (stage 133, ADR 1820). Its exact form there is the registry's rule
  * (`productHostnameProblem`).
  */
 export function otherProductProblem(
@@ -641,7 +641,7 @@ export function additionsFrom(
  * it takes over and the fallback goes). `--desk` then gives the desk hostname beside it on the
  * client's own domain (`deskHostnameBeside`), unverified, with no fallback.
  *
- * A client of a product with a current domain (`domains`, stage 133, ADR 1810) gets its staff
+ * A client of a product with a current domain (`domains`, stage 133, ADR 1820) gets its staff
  * hostname there, `<id>.<product domain>`, unless one is named, in the same way: unverified, with
  * the fallback; its desk hostname there is `<id>-desk.<product domain>`.
  */
@@ -1033,7 +1033,7 @@ export async function awaitReachable(ctx: FleetContext, hostnames: string[]): Pr
 /**
  * Refuses a hostname on the client's own domain (web, staff or desk) whose registrable domain
  * another client already has a hostname under: whoever holds a domain's DNS holds every name under
- * it, so one domain is one client's. A product's domain is the exception (stage 133, ADR 1810):
+ * it, so one domain is one client's. A product's domain is the exception (stage 133, ADR 1820):
  * its DNS is ours, and each client there has only its own fixed name.
  */
 async function refuseSharedDomain(

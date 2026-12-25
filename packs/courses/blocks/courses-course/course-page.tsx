@@ -13,9 +13,11 @@ import {
   type AgreementsHooks,
   agreementRefusal,
   forgetAfter,
+  type PayingOrder,
   plural,
   purchaseErrorWords,
   type RefusedDocument,
+  say,
   withAgreements,
 } from "@composable-os/client";
 import type { CoursesHooks } from "@composable-os/pack-courses/client";
@@ -29,6 +31,7 @@ import { SalePage, SalePageStars } from "../ui-sale-page/sale-page.tsx";
 import { Textarea } from "../ui-textarea/textarea.tsx";
 import { ToggleGroup, ToggleGroupItem } from "../ui-toggle-group/toggle-group.tsx";
 import { GuestAgreementStep, MemberAgreementStep } from "../web-agree/agreement-step.tsx";
+import { type PayHooks, PayOrder } from "../web-pay/pay.tsx";
 
 /** The agreements hooks the inline step uses: a member's (due, accept) and a visitor's (words). */
 export type CourseAgreements = Pick<AgreementsHooks, "useDue" | "useAccept" | "useGuestVersions">;
@@ -36,6 +39,7 @@ export type CourseAgreements = Pick<AgreementsHooks, "useDue" | "useAccept" | "u
 export function CoursePage({
   courses,
   agreements,
+  credit,
   slug,
   returnUrl,
   signedIn,
@@ -46,6 +50,11 @@ export function CoursePage({
     Partial<Pick<CoursesHooks, "useMyReview" | "useWriteReview">>;
   /** For what must be agreed to first, shown inline. Without it, the refusal is only named. */
   agreements?: CourseAgreements;
+  /**
+   * For credit and gift cards, used before the card (`createCreditHooks`). Left out, the payment
+   * page opens straight away.
+   */
+  credit?: PayHooks | undefined;
   slug: string;
   /** Where the provider's page sends the buyer back to (one of the host's listed origins). */
   returnUrl: string;
@@ -67,6 +76,8 @@ export function CoursePage({
   const [email, setEmail] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // The order started, when credit or a gift card may pay some of it first.
+  const [paying, setPaying] = useState<PayingOrder | null>(null);
   // What the host said must be agreed to first.
   const [due, setDue] = useState<RefusedDocument[] | null>(null);
   // A visitor's agreements: this component's state only, kept if the order does not start
@@ -108,6 +119,10 @@ export function CoursePage({
       const order = outcome.value;
       // Recorded with the order: nothing of it is kept here any more.
       setAgreed(null);
+      if (credit) {
+        setPaying({ id: order.id, token: order.token });
+        return;
+      }
       const checkout = await buy.checkout.mutateAsync({
         id: order.id,
         ...(order.token ? { token: order.token } : {}),
@@ -159,6 +174,17 @@ export function CoursePage({
     );
   }
 
+  if (paying && credit) {
+    return (
+      <PayOrder
+        credit={credit}
+        order={paying}
+        returnUrl={returnUrl}
+        onBack={() => setPaying(null)}
+      />
+    );
+  }
+
   const { sale } = course;
   const lessons = course.sections.flatMap((section) => section.lessons);
   const next = lessons.find((l) => !course.done.includes(l.key)) ?? lessons[0];
@@ -186,7 +212,7 @@ export function CoursePage({
       labels={{
         whoFor: "Who it's for",
         byTheEnd: "By the end",
-        coach: "Your coach",
+        coach: say("Your {term:staffmember}"),
         inside: "What's inside",
         sample: "Try a session",
         reviews: "Reviews",

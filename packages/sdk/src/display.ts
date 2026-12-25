@@ -108,6 +108,59 @@ export function formatMinor(
   return formatMajor(minor / 10 ** currencyDigits(currency), currency, options);
 }
 
+// --- What is paid again and again -------------------------------------------------------------------
+
+/** How often a price is paid: every `count` weeks, months or years. Null: paid once, upfront. */
+export type PaidEvery = { interval: "week" | "month" | "year"; count: number };
+
+/** "a week", "every 2 weeks", "a month", "every 3 months", "a year"; "once" for one paid upfront. */
+export function everyWords(every: PaidEvery | null): string {
+  if (!every) return "once";
+  return every.count === 1 ? `a ${every.interval}` : `every ${every.count} ${every.interval}s`;
+}
+
+/** "each month", "every 2 weeks": how often someone is charged, after "then charged". */
+export const eachWords = (every: PaidEvery): string =>
+  every.count === 1 ? `each ${every.interval}` : everyWords(every);
+
+/**
+ * A price beside how often it is paid, in the major unit: `$64`, and `$64.50` when it has cents.
+ * A total to be taken (today's payment, an invoice) is `formatMajor`, cents and all.
+ */
+export function formatRate(
+  amount: number | null | undefined,
+  currency: string | null | undefined,
+  options: Omit<MoneyOptions, "digits"> = {},
+): string {
+  const whole = typeof amount === "number" && Number.isInteger(amount);
+  return formatMajor(amount, currency, whole ? { ...options, digits: 0 } : options);
+}
+
+/** A price in one line: `$64 every 2 weeks`, `$89 a month`, `$420 once`. In the major unit. */
+export function priceWords(
+  amount: number,
+  currency: string | null | undefined,
+  every: PaidEvery | null,
+): string {
+  return `${formatRate(amount, currency)} ${everyWords(every)}`;
+}
+
+/** Weeks in a month and in a year of the calendar's 400-year round (146,097 days). */
+const WEEKS_IN = { week: 1, month: 146_097 / 4800 / 7, year: 146_097 / 400 / 7 } as const;
+
+/**
+ * A week's worth of a price, rounded to the currency's smallest unit: $64 every 2 weeks is $32,
+ * $89 a month is $20.47. To show and to compare, never what anyone is charged.
+ */
+export function weeksWorth(
+  amount: number,
+  every: PaidEvery,
+  currency: string | null | undefined,
+): number {
+  const unit = 10 ** currencyDigits(currency);
+  return Math.round((amount / (WEEKS_IN[every.interval] * every.count)) * unit) / unit;
+}
+
 // --- Zones and calendar dates ----------------------------------------------------------------------
 
 /** The viewer's own IANA time zone, as their device reports it, else UTC. */
@@ -476,4 +529,66 @@ export function missingWords(label: string, how: "add" | "choose" = "add"): stri
       !/^(?:one|once|eu)/i.test(named);
   const verb = how === "choose" ? "Choose" : "Add";
   return many ? `${verb} ${named}` : `${verb} ${an ? "an" : "a"} ${named}`;
+}
+
+// --- An agreement's words when a parent or guardian agrees for a child ------------------------
+
+/** Where a child's first name goes in the wording written for their parent or guardian. */
+export const CHILD_NAME = "{name}";
+/** The longest first name put into a sentence; a longer one is cut. */
+export const CHILD_NAME_MAX = 60;
+
+/** A child's first name as a sentence says it: one line, nothing invisible, "" when there is none. */
+export function childFirstName(name: string | null | undefined): string {
+  const clean = (name ?? "")
+    .replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\s]+/gu, " ")
+    .replace(/[{}]/g, "")
+    .trim();
+  return [...clean].slice(0, CHILD_NAME_MAX).join("").trim();
+}
+
+/** `template` with the child's first name in it ("your child" when they have none). */
+export function sayChildName(template: string, name: string | null | undefined): string {
+  const child = childFirstName(name);
+  const parts = template.split(CHILD_NAME);
+  return parts
+    .slice(1)
+    .reduce(
+      (said, part) =>
+        `${said}${child || (/(^|[.!?]\s+)$/.test(said) ? "Your child" : "your child")}${part}`,
+      parts[0] ?? "",
+    );
+}
+
+/** The parts of a version whose words change when a parent or guardian agrees for a child. */
+export interface ChildWording {
+  tickLabel: string;
+  /** The tick's words for a parent or guardian, with `{name}`; without it, the usual ones. */
+  childTickLabel?: string | null;
+  questions?: readonly { text: string; childText?: string }[] | null;
+}
+
+/**
+ * A version as a parent or guardian agreeing for `name` reads it: each question, and the words
+ * beside the box, as the business wrote them for a child, or the usual words marked with whom they
+ * are about. Everything else, and every key, is as it was.
+ */
+export function wordedForChild<V extends ChildWording>(
+  version: V,
+  name: string | null | undefined,
+): V {
+  const about = (text: string, forChild: string | null | undefined, lead: string) =>
+    sayChildName(forChild || `${lead} ${CHILD_NAME}: ${text.replaceAll(CHILD_NAME, "")}`, name);
+  return {
+    ...version,
+    tickLabel: about(version.tickLabel, version.childTickLabel, "For"),
+    ...(version.questions
+      ? {
+          questions: version.questions.map((q) => ({
+            ...q,
+            text: about(q.text, q.childText, "About"),
+          })),
+        }
+      : {}),
+  };
 }

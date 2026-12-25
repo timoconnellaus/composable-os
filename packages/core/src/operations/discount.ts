@@ -23,8 +23,8 @@ export const discountCheck = defineOperation({
     "uses are kept only once an order is started (order.start, order.applyCode). A code that " +
     "does not apply gets one answer, whatever the reason (unknown, ended, used up, not for this " +
     "buyer, not for these items): valid false and the same message. `better` says that a price " +
-    "applying by itself (a member's) takes more off, so the code would not be the order's deal. " +
-    "A guest is nobody proved: a code for members, new customers or one per person is not valid " +
+    "applying by itself (a membership's) takes more off, so the code would not be the order's deal. " +
+    "A guest is nobody proved: a code for membership holders, new customers or one per person is not valid " +
     "for them. Amounts are in the currency's minor unit. Read-only.",
   input: z.object({
     code: codeSchema,
@@ -70,7 +70,11 @@ export const discountCheck = defineOperation({
     const caller = ctx.principal;
     const worked = await workOutDeal(
       ctx.db,
-      priced.map((line) => ({ ...line, delivery: Boolean(line.delivery) })),
+      priced.map((line) => ({
+        ...line,
+        delivery: Boolean(line.delivery),
+        plan: Boolean(line.upfront),
+      })),
       caller.kind === "customer"
         ? { personId: caller.personId, placedAs: "customer" }
         : { personId: null, placedAs: caller.kind === "staff" ? "staff" : "public" },

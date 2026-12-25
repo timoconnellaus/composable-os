@@ -23,6 +23,7 @@ import { saltedHash, suppress, suppressed, unsuppress } from "../contact/suppres
 import { newId } from "../ids.ts";
 import type { IntegrationRuntime } from "../integrations/runtime.ts";
 import { notifyStatements } from "../notifications/send.ts";
+import { inProductWords } from "../product.ts";
 import { isTimezone } from "../settings.ts";
 import { recordReceivedText, recordSentText, settleSentText } from "../texts/history.ts";
 import { loadRoutineMailSettings, routineKinds } from "./index.ts";
@@ -128,15 +129,19 @@ export async function textReach(db: Db, personId: string): Promise<Reached> {
   const standing = mark?.standing;
   if (!checked && (standing === "ai" || (chosen.primary && primaryMark?.standing === "ai"))) {
     return {
-      reason: "an AI added or chose this number: a person must add it, or the member check it",
+      reason: inProductWords(
+        "an AI added or chose this number: a person must add it, or the {term:customer} check it",
+      ),
     };
   }
   if (!checked && standing !== "person" && standing !== "default") {
     return {
       reason:
         standing === "customer"
-          ? "the member's own number, not yet checked by a code"
-          : "nobody stands behind this number: a person must add it, or the member check it",
+          ? inProductWords("the {term:customer}'s own number, not yet checked by a code")
+          : inProductWords(
+              "nobody stands behind this number: a person must add it, or the {term:customer} check it",
+            ),
     };
   }
   if (await suppressed(db, "text", key))

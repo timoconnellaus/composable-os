@@ -19,6 +19,8 @@ const INTER = [
   [500, "500Medium/Inter_500Medium.ttf"],
   [600, "600SemiBold/Inter_600SemiBold.ttf"],
   [700, "700Bold/Inter_700Bold.ttf"],
+  // The Gym brand's headings.
+  [800, "800ExtraBold/Inter_800ExtraBold.ttf"],
 ] as const;
 const interPath = (file: string) => `./node_modules/@expo-google-fonts/inter/${file}`;
 
@@ -43,6 +45,8 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     scheme: build.scheme,
     version: build.version,
     orientation: "portrait",
+    // The app says light or dark itself as it opens (App.tsx), whatever the phone is set to.
+    userInterfaceStyle: "automatic",
     // Every screen is drawn in Inter, the family "Inter" (theme.font.family in
     // src/blocks/native-base/theme.ts), with fontWeight choosing among these files. A company's own
     // font replaces both.
@@ -79,6 +83,12 @@ export default ({ config }: ConfigContext): ExpoConfig => {
             supportsTablet: false,
             // The app uses only the platform's own encryption (HTTPS): no export paperwork.
             config: { usesNonExemptEncryption: false },
+            // iOS 16 asks before the app opens the "new event" page (src/calendar.ts); the store
+            // wants these words whichever iOS a phone runs.
+            infoPlist: {
+              NSCalendarsUsageDescription:
+                "To put a booking in your calendar when you press Add to phone calendar.",
+            },
           },
           android: {
             package: store.ids.android,

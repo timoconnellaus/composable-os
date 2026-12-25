@@ -47,12 +47,259 @@ const CALENDAR = {
   link: "link",
 } as const;
 
+/** What every message reads of a one to one (stage 152), and the link to the member's bookings. */
+const ONE_TO_ONE_SLOTS = {
+  session: { field: "service.title" },
+  when: { field: "startsAt", format: "datetime", zone: "timezone" },
+  coach: { field: "staffMember.name", optional: true },
+  room: { field: "room.name", optional: true },
+  video: { flag: true },
+  link: { link: "bookingsUrl" },
+  day: { field: "startsAt", format: "date", zone: "timezone" },
+  time: { field: "startsAt", format: "time", zone: "timezone" },
+  short: { field: "service.title", max: 40 },
+} satisfies Record<string, RoutineSlotSpec>;
+
+/** What every one to one kind says of its text and push. */
+const ONE_TO_ONE_PHONE = {
+  channels: ["email", "text", "push"],
+  until: "startsAt",
+  open: { screen: "timetable" },
+} as const;
+
+/** A one to one on the member's calendar. */
+const ONE_TO_ONE_CALENDAR = {
+  start: "startsAt",
+  end: "endsAt",
+  title: "service.title",
+  location: "room.name",
+  link: "link",
+} as const;
+
+/** Where to meet, for one by video: the link itself is in the app, never in an email. */
+const BY_VIDEO = "[{video}It is by video. The link is in your booking when you sign in.]";
+
+/** The messages about one to ones (stage 152): booked or moved, changed, cancelled, a reminder. */
+const oneToOneMail = {
+  oneToOneConfirmation: {
+    label: "One to one confirmations",
+    description:
+      "When a one to one is booked or moved, by the {term:customer}, a parent or staff. To the " +
+      "{term:customer} and their parents or guardians, with an add-to-calendar file.",
+    about: "appointment",
+    ...ONE_TO_ONE_PHONE,
+    slots: {
+      ...ONE_TO_ONE_SLOTS,
+      oldWhen: {
+        field: "movedFrom.startsAt",
+        format: "datetime",
+        zone: "movedFrom.timezone",
+        optional: true,
+      },
+    },
+    messages: {
+      booked: {
+        subject: "Booked: {session}",
+        text: [
+          "You are booked for {session}[ with {coach}] on {when}[, in {room}].",
+          BY_VIDEO,
+          "",
+          "The attached file adds it to your calendar.",
+          SIGN_IN,
+        ].join("\n"),
+        textMessage: "Booked: {session}, {day} at {time}.",
+        push: { title: "Booked for {day}", body: "{session} at {time}." },
+        guardian: {
+          subject: "Booked: {session} ({member})",
+          text: [
+            "{member} is booked for {session}[ with {coach}] on {when}[, in {room}].",
+            BY_VIDEO,
+            "",
+            "The attached file adds it to your calendar.",
+            SIGN_IN,
+          ].join("\n"),
+          textMessage: "{member} is booked for {short}, {day} at {time}.",
+          push: { title: "Booked for {day}", body: "{member}: {short} at {time}." },
+        },
+        calendar: ONE_TO_ONE_CALENDAR,
+      },
+      moved: {
+        subject: "Moved: {session}",
+        text: [
+          "{session} has moved[ from {oldWhen}] to {when}[, with {coach}][, in {room}].",
+          BY_VIDEO,
+          "",
+          "The attached files take the old time off your calendar and add the new one.",
+          SIGN_IN,
+        ].join("\n"),
+        textMessage: "{session} has moved to {day} at {time}.",
+        push: { title: "Moved to {day}", body: "{session} at {time}." },
+        guardian: {
+          subject: "Moved: {session} ({member})",
+          text: [
+            "{member}'s {session} has moved[ from {oldWhen}] to {when}[, with {coach}][, in {room}].",
+            BY_VIDEO,
+            "",
+            "The attached files take the old time off your calendar and add the new one.",
+            SIGN_IN,
+          ].join("\n"),
+          textMessage: "{member}'s {short} has moved to {day} at {time}.",
+          push: { title: "Moved to {day}", body: "{member}: {short} at {time}." },
+        },
+        calendar: [
+          {
+            uid: "movedFrom",
+            start: "movedFrom.startsAt",
+            end: "movedFrom.endsAt",
+            title: "movedFrom.service.title",
+            location: "movedFrom.room.name",
+            cancelled: true,
+            update: true,
+          },
+          { ...ONE_TO_ONE_CALENDAR, update: true },
+        ],
+      },
+    },
+  },
+
+  oneToOneChange: {
+    label: "One to one changes",
+    description:
+      "When staff change who gives a one to one, or its room. To the {term:customer} and their " +
+      "parents or guardians, with an updated add-to-calendar file.",
+    about: "appointment",
+    ...ONE_TO_ONE_PHONE,
+    slots: ONE_TO_ONE_SLOTS,
+    messages: {
+      changed: {
+        subject: "Changed: {session}",
+        text: [
+          "{session} on {when} has changed. It is now[ with {coach}][, in {room}].",
+          "The time is the same. If this does not suit, move it or cancel it when you sign in.",
+          BY_VIDEO,
+          "",
+          "The attached file updates it in your calendar.",
+          SIGN_IN,
+        ].join("\n"),
+        textMessage: "{session}, {day} at {time}, has changed. The email has the details.",
+        push: { title: "Your booking changed", body: "{short}, {day} at {time}." },
+        guardian: {
+          subject: "Changed: {session} ({member})",
+          text: [
+            "{member}'s {session} on {when} has changed. It is now[ with {coach}][, in {room}].",
+            "The time is the same. If this does not suit, move it or cancel it when you sign in.",
+            BY_VIDEO,
+            "",
+            "The attached file updates it in your calendar.",
+            SIGN_IN,
+          ].join("\n"),
+          textMessage:
+            "{member}'s {short}, {day} at {time}, has changed. The email has the details.",
+          push: { title: "A booking changed", body: "{member}: {short} at {time}." },
+        },
+        calendar: { ...ONE_TO_ONE_CALENDAR, update: true },
+      },
+    },
+  },
+
+  oneToOneCancellation: {
+    label: "One to one cancellations",
+    description:
+      "When the {term:business} cancels a one to one. To the {term:customer} and their parents or " +
+      "guardians, saying what they get back, with a file that takes it off their calendar.",
+    about: "appointment",
+    // One cancelled close to its time may go during quiet hours, as a class's does (ADR 0676).
+    urgent: true,
+    ...ONE_TO_ONE_PHONE,
+    slots: {
+      ...ONE_TO_ONE_SLOTS,
+      money: {
+        choice: {
+          returned: "You have not lost a session for it.",
+          unpaid: "You have nothing to pay.",
+          paid: "You have already paid for it. The {term:business} will be in touch about the money.",
+        },
+        guardian: { returned: "They have not lost a session for it." },
+      },
+    },
+    messages: {
+      cancelled: {
+        subject: "Cancelled by the {term:business}: {session}",
+        text: [
+          "The {term:business} has cancelled {session}[ with {coach}] on {when}.",
+          "{money}",
+          "You can book another time when you sign in.",
+          "",
+          "The attached file takes it off your calendar.",
+          SIGN_IN,
+        ].join("\n"),
+        textMessage:
+          "Cancelled by the {term:business}: {session}, {day} at {time}. The email has the details.",
+        push: { title: "Your booking is cancelled", body: "{short}, {day} at {time}." },
+        guardian: {
+          subject: "Cancelled by the {term:business}: {session} ({member})",
+          text: [
+            "The {term:business} has cancelled {member}'s {session}[ with {coach}] on {when}.",
+            "{money}",
+            "You can book another time when you sign in.",
+            "",
+            "The attached file takes it off your calendar.",
+            SIGN_IN,
+          ].join("\n"),
+          textMessage: "Cancelled by the {term:business}: {member}'s {short}, {day} at {time}.",
+          push: { title: "Cancelled for {day}", body: "{member}: {short} at {time}." },
+        },
+        calendar: { ...ONE_TO_ONE_CALENDAR, cancelled: true, update: true },
+      },
+    },
+  },
+
+  oneToOneReminder: {
+    label: "One to one reminders",
+    description:
+      "Before each one to one (24 hours by default). To the {term:customer} and their parents or " +
+      "guardians.",
+    about: "appointment",
+    essential: false,
+    ...ONE_TO_ONE_PHONE,
+    slots: ONE_TO_ONE_SLOTS,
+    messages: {
+      reminder: {
+        subject: "Reminder: {session}",
+        text: [
+          "You are booked for {session}[ with {coach}] on {when}[, in {room}].",
+          BY_VIDEO,
+          "If you cannot come, move it or cancel it when you sign in.",
+          "",
+          SIGN_IN,
+        ].join("\n"),
+        textMessage: "Reminder: {session}, {day} at {time}.",
+        push: { title: "Reminder for {day}", body: "{session} at {time}." },
+        guardian: {
+          subject: "Reminder: {session} ({member})",
+          text: [
+            "{member} is booked for {session}[ with {coach}] on {when}[, in {room}].",
+            BY_VIDEO,
+            "If they cannot come, move it or cancel it when you sign in.",
+            "",
+            SIGN_IN,
+          ].join("\n"),
+          textMessage: "Reminder: {member} is booked for {short}, {day} at {time}.",
+          push: { title: "Reminder for {day}", body: "{member}: {short} at {time}." },
+        },
+      },
+    },
+  },
+} satisfies Record<string, RoutineMailSpec>;
+
 export const bookingsRoutineMail = {
+  ...oneToOneMail,
+
   confirmation: {
     label: "Booking confirmations",
     description:
-      "When a booking becomes booked: made by the member, a parent or staff, a drop-in paid " +
-      "for, moved in from the waiting list, or moved by staff to another class. To the member " +
+      "When a booking becomes booked: made by the {term:customer}, a parent or staff, a drop-in paid " +
+      "for, moved in from the waiting list, or moved by staff to another class. To the {term:customer} " +
       "and their parents or guardians, with an add-to-calendar file.",
     about: "booking",
     ...PHONE,
@@ -139,7 +386,7 @@ export const bookingsRoutineMail = {
       moved: {
         subject: "Booking moved: {class}",
         text: [
-          "The gym moved your booking[ from {oldClass}][ on {oldWhen}] to {class} on {when}[, in {room}].",
+          "The {term:business} moved your booking[ from {oldClass}][ on {oldWhen}] to {class} on {when}[, in {room}].",
           "",
           "The attached files take the old class off your calendar and add the new one.",
           SIGN_IN,
@@ -149,7 +396,7 @@ export const bookingsRoutineMail = {
         guardian: {
           subject: "Booking moved: {class} ({member})",
           text: [
-            "The gym moved {member}'s booking[ from {oldClass}][ on {oldWhen}] to {class} on {when}[, in {room}].",
+            "The {term:business} moved {member}'s booking[ from {oldClass}][ on {oldWhen}] to {class} on {when}[, in {room}].",
             "",
             "The attached files take the old class off your calendar and add the new one.",
             SIGN_IN,
@@ -189,6 +436,8 @@ export const bookingsRoutineMail = {
           noUsesLeft: "there are no classes left on the membership or pass for that week",
           notLive: "no membership or pass covers the class's date (ended, or paused)",
           notCovered: "the membership or pass does not cover this class",
+          onHold: "bookings are on hold for now",
+          limited: "the desk needs to talk about this class before it is booked",
           other: "nothing held could pay for it",
         },
       },
@@ -198,7 +447,7 @@ export const bookingsRoutineMail = {
         subject: "A place came free: {class}",
         text: [
           "A place came free on {class} on {when}, but we could not move you in: {why}.",
-          "You are still on the waiting list, and will be moved in when the next place comes free if it can be paid for then.",
+          "You are still on the waiting list for the next place that comes free.",
           "",
           SIGN_IN,
         ].join("\n"),
@@ -209,7 +458,7 @@ export const bookingsRoutineMail = {
           subject: "A place came free: {class} ({member})",
           text: [
             "A place came free on {class} on {when}, but we could not move {member} in: {why}.",
-            "{member} is still on the waiting list, and will be moved in when the next place comes free if it can be paid for then.",
+            "{member} is still on the waiting list for the next place that comes free.",
             "",
             SIGN_IN,
           ].join("\n"),
@@ -247,8 +496,8 @@ export const bookingsRoutineMail = {
   change: {
     label: "Class changes",
     description:
-      "When staff change a scheduled class's time, day, end or room (a coach swap sends " +
-      "nothing). To everyone booked or waiting and their parents or guardians, with an updated " +
+      "When staff change a scheduled class's time, day, end or room (a {term:staffmember} swap is " +
+      "its own kind, below). To everyone booked or waiting and their parents or guardians, with an updated " +
       "add-to-calendar file for those booked.",
     about: "booking",
     ...PHONE,
@@ -302,10 +551,47 @@ export const bookingsRoutineMail = {
     },
   },
 
+  // Somebody else takes the class (stage 154, amending stage 31's decision 16): only where the
+  // business chose to tell people (the pack's setting `tellCoachChange`, off to begin with).
+  coachChange: {
+    label: "{Term:staffmember} changes",
+    description:
+      "When somebody else takes a scheduled class, and the {term:business} chose to tell people booked " +
+      "(Classes settings). To everyone booked and their parents or guardians.",
+    about: "booking",
+    essential: false,
+    ...PHONE,
+    slots: { ...CLASS_SLOTS, taker: { field: "class.staffMember.name", max: 40 } },
+    messages: {
+      changed: {
+        subject: "{taker} is taking {class}",
+        text: [
+          "{taker} is now taking {class} on {when}[, in {room}].",
+          "Your booking stays as it is. If the change does not suit, cancel it when you sign in.",
+          "",
+          SIGN_IN,
+        ].join("\n"),
+        textMessage: "{taker} is now taking {short}, {day} at {time}. Your booking stays as it is.",
+        push: { title: "Who is taking your class", body: "{taker}: {short} at {time}." },
+        guardian: {
+          subject: "{taker} is taking {class} ({member})",
+          text: [
+            "{taker} is now taking {class} on {when}[, in {room}], which {member} is booked into.",
+            "The booking stays as it is. If the change does not suit, cancel it when you sign in.",
+            "",
+            SIGN_IN,
+          ].join("\n"),
+          textMessage: "{taker} is now taking {member}'s class, {short}, {day} at {time}.",
+          push: { title: "Who is taking the class", body: "{taker}: {short} at {time}." },
+        },
+      },
+    },
+  },
+
   cancellation: {
     label: "Class cancellations",
     description:
-      "When the gym cancels a class (staff, a closure, or a series ended). To everyone whose " +
+      "When the {term:business} cancels a class (staff, a closure, or a series ended). To everyone whose " +
       "booking it cancelled and their parents or guardians: the reason, that nothing was used " +
       "or that a paid drop-in's money goes back once approved, with a file that takes it off " +
       "their calendar.",
@@ -315,38 +601,40 @@ export const bookingsRoutineMail = {
     ...PHONE,
     slots: {
       ...CLASS_SLOTS,
-      reason: { field: "class.cancelledReason", max: 200, optional: true },
+      // What staff wrote for members, never their own reason beside it (stage 154).
+      reason: { field: "class.membersReason", max: 200, optional: true },
       money: {
         choice: {
           refund:
-            "The money paid for it goes back to the card it was paid with, once the gym approves the refund: you will get an email when it has been made.",
+            "The money paid for it goes back to the card it was paid with, once the {term:business} approves the refund: you will get an email when it has been made.",
           unpaid: "Nothing was charged.",
           membership: "Nothing was used from your membership or pass.",
         },
         guardian: {
           refund:
-            "The money paid for it goes back to the card it was paid with, once the gym approves the refund.",
+            "The money paid for it goes back to the card it was paid with, once the {term:business} approves the refund.",
           membership: "Nothing was used from their membership or pass.",
         },
       },
     },
     messages: {
       cancelled: {
-        subject: "Cancelled by the gym: {class}",
+        subject: "Cancelled by the {term:business}: {class}",
         text: [
-          "The gym has cancelled {class} on {when}.",
+          "The {term:business} has cancelled {class} on {when}.",
           "[The reason: {reason}]",
           "{money}",
           "",
           "The attached file takes it off your calendar.",
           SIGN_IN,
         ].join("\n"),
-        textMessage: "Cancelled by the gym: {class}, {day} at {time}. The email has the details.",
+        textMessage:
+          "Cancelled by the {term:business}: {class}, {day} at {time}. The email has the details.",
         push: { title: "Class cancelled", body: "{short}, {day} at {time}." },
         guardian: {
-          subject: "Cancelled by the gym: {class} ({member})",
+          subject: "Cancelled by the {term:business}: {class} ({member})",
           text: [
-            "The gym has cancelled {class} on {when}, which {member} was booked into.",
+            "The {term:business} has cancelled {class} on {when}, which {member} was booked into.",
             "[The reason: {reason}]",
             "{money}",
             "",
@@ -354,7 +642,7 @@ export const bookingsRoutineMail = {
             SIGN_IN,
           ].join("\n"),
           textMessage:
-            "Cancelled by the gym: {short}, {day} at {time}, which {member} was booked into.",
+            "Cancelled by the {term:business}: {short}, {day} at {time}, which {member} was booked into.",
           push: { title: "Class cancelled", body: "{member}: {short} at {time}." },
         },
         calendar: { ...CALENDAR, cancelled: true, update: true },
@@ -426,7 +714,7 @@ export const bookingsRoutineMail = {
       held: {
         subject: "Payment received",
         text: [
-          "Payment received for {what}. Your place is held: the gym confirms it shortly, and you will get an email when it has.",
+          "Payment received for {what}. Your place is held: the {term:business} confirms it shortly, and you will get an email when it has.",
           "",
           SIGN_IN,
         ].join("\n"),
@@ -449,10 +737,10 @@ export const bookingsRoutineMail = {
   feedback: {
     label: "Feedback after a class",
     description:
-      "A few hours after a member is ticked as come (3 by default), when a feedback form is " +
+      "A few hours after a {term:customer} is ticked as come (3 by default), when a feedback form is " +
       "chosen in the settings: a short email asking how the class was, with a link to the form " +
-      "that works once and for a week. At most once a month to a member; a child's goes to their " +
-      "parent or guardian. Members can stop these emails with one tap.",
+      "that works once and for a week. At most once a month to a {term:customer}; a child's goes to their " +
+      "parent or guardian. {Term:customers} can stop these emails with one tap.",
     about: "booking",
     purpose: "follow_up",
     slots: {

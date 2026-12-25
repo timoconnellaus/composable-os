@@ -14,24 +14,32 @@ import {
   agreeInput,
   agreeProblems,
   boxPoint,
+  childFirstName,
   documentBlocks,
   emptyAgreeForm,
   type AgreeForm as Form,
   runText,
   StrokeRecorder,
   strokePath,
+  wordedForChild,
 } from "@composable-os/client";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 
 export function AgreeForm({
-  version,
+  version: asked,
   forName,
+  forFirstName,
   onAgree,
 }: {
   version: AgreementVersion;
+  /** A child's name when a parent or guardian agrees for them. */
   forName: string | null;
+  /** The child's first name, which the words say; without it, their name as given. */
+  forFirstName?: string | null;
   onAgree: (input: AgreeInput) => Promise<void>;
 }) {
+  const child = forName ? childFirstName(forFirstName || forName) || "your child" : null;
+  const version = child === null ? asked : wordedForChild(asked, forFirstName || forName);
   const [form, setForm] = useState<Form>(() => emptyAgreeForm(version));
   const recorder = useRef(new StrokeRecorder());
   const pad = useRef<SVGSVGElement>(null);
@@ -146,14 +154,25 @@ export function AgreeForm({
         />{" "}
         {version.tickLabel}
       </label>
-      <label style={{ display: "grid" }}>
-        Your full name
-        <input
-          autoComplete="name"
-          value={form.typedName}
-          onChange={(e) => setForm({ ...form, typedName: e.target.value })}
-        />
-      </label>
+      <fieldset style={{ display: "grid", gap: 8 }}>
+        <legend>{child ? `Your name, as ${child}'s parent or guardian` : "Your full name"}</legend>
+        <label style={{ display: "grid" }}>
+          First name
+          <input
+            autoComplete="given-name"
+            value={form.firstName}
+            onChange={(e) => setForm({ ...form, firstName: e.target.value })}
+          />
+        </label>
+        <label style={{ display: "grid" }}>
+          Last name (optional)
+          <input
+            autoComplete="family-name"
+            value={form.lastName}
+            onChange={(e) => setForm({ ...form, lastName: e.target.value })}
+          />
+        </label>
+      </fieldset>
       {version.how === "drawn" ? (
         <div style={{ display: "grid", gap: 4 }}>
           <span>Draw your signature in the box</span>

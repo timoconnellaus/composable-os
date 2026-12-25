@@ -66,7 +66,7 @@ cast and the model are in [`README.md`](README.md); the options are in [`OPTIONS
 49. Should the count be made without seeing the recorded number? (`stock-take`)
 50. With no signal, parts used are kept on the phone and sent later. Is that enough, or must receiving and stocktakes work without signal too? (`use-part`, `receive-delivery`)
 51. Do you say "items" for the total count ("3 parts, 7 items")? (`transfer`, `transfers`)
-52. My day is drawn on the Scheduling page of `design/apps/trade.figcraft`; its guesses are that work's to list here.
+52. (Nothing to ask yet about the crew's My day.)
 53. On the phone the storeperson's Stock tab shows what the Warehouse holds, the parts below minimum first, and a part opens to what each place holds. Is looking enough there, or does Pat order from the supplier on the phone too? (phone `stock`)
 54. Which rules does the office change itself? Jobs settings holds the fallback spending limit, when a tenant counts as not answering, when an approval is late, the visit window, the texts to tenants, payment terms, reminders and the three prices. Stock settings holds load lists, how often each place is counted, and how a part is priced on an invoice. (`jobs-settings`, `stock-settings`)
 55. Is a part with no price of its own charged at cost plus a set percentage? The design says 40%. (`stock-settings`)
@@ -80,7 +80,7 @@ cast and the model are in [`README.md`](README.md); the options are in [`OPTIONS
 63. When time off is approved for a day with visits booked, do the visits go back to Visits to arrange? The design says so in the undo message. (`team-time-off`)
 64. Are a type of work's licence, usual length and price basis what the office sets for it? And is a stock place a van or the warehouse with one person who answers for it? (`jobs-settings`, `stock-settings`)
 65. Does a shift carry an unpaid break, so that 7 am to 3:30 pm is 8 h paid? The form to add a shift has the field, and the roster's hours assume it. (`team-roster-add-a-shift`)
-66. Is a shift refused on a day the person is away (TAFE, leave), or only warned about? The design refuses it and names the reason under the day. (`team-roster-refused-liam-is-at-tafe-that-day`)
+66. Is a shift refused on a day the person is away (TAFE, leave), or only warned about? Answered 22 Dec 2026: only warned about. The design names the reason under the day and the button is Add anyway. (`team-roster-refused-liam-is-at-tafe-that-day`)
 67. When the office adds time off for someone, is it approved at once with no request to answer, and is the person told? The design says yes to both. (`team-time-off-add-time-off`)
 68. Does time off say what happens to the person's van ("Van 1 off the road") and count the visits booked on those days? The form has a Cover field for it. (`team-time-off-add-time-off`)
 69. Is one total wanted beside the title of Transfers and of Stocktakes, and of what? A page count counts the rows shown (U51), and these pages are groups that each carry their own count (3 vans to restock, 2 transfers not received), so the design has no count beside the title. (`transfers`, `stocktakes`)

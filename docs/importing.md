@@ -322,8 +322,8 @@ ignored:
 
 ### What the host needs
 
-- The Courses pack (and Programs, which it requires) installed, and the students already imported
-  as people.
+- The Courses pack (and Programs, when a lesson is a training session) installed, and the students
+  already imported as people.
 - You are staff. `--publish` needs the publish permission.
 - Stream configured on the host ([docs/stream-runbook.md](stream-runbook.md)).
 

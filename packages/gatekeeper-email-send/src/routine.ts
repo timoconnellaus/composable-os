@@ -17,7 +17,7 @@
 //
 // No imports: cos-runner's fake outbox uses this same module, so the two decide identically.
 
-export const ROUTINE_KIND = { tag: "email.routine", label: "Send members' routine email" } as const;
+export const ROUTINE_KIND = { tag: "email.routine", label: "Send routine email" } as const;
 
 /** The parts of a message the rule reads (an EmailSendMessage, or the fake outbox's). */
 export interface RoutineCandidate {

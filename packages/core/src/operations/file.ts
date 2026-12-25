@@ -17,7 +17,8 @@
 // note or the record through the visibility seam on every call (a note's level, a private
 // activity's owner, the Trash), so a file of a note or record the caller may not read, of one in
 // the Trash, of none yet, or of no file at all is the one not-found. Serves of a file on a
-// `coaches` or `sensitive` note are audited, ids only. No pack role reaches a file operation.
+// `carers` or `sensitive` note are audited, ids only. A pack role reaches a waiting upload,
+// and nothing else of files, only when it declares `uploads` (amended 2026-12-23).
 //
 // The bytes never pass through an operation's input: the route (`/api/files`, http/files.ts)
 // reads the body and hands it to `file.upload` as `ctx.upload`, as `media.upload` does. They are

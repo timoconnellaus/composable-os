@@ -16,12 +16,19 @@ import type { ExtensionManifest, FieldManifest, ObjectManifest } from "./manifes
  * - `place` (optional): a text path, the event's place (`class.room.name`).
  * - `live`: the states of the object's `states` in which the record shows. A record in any other
  *   state (cancelled, moved), or in the Trash, drops out on the next fetch.
+ * - `zone` (optional): a text path, the IANA zone the times are read in (`class.timezone`); else
+ *   the business's own.
+ * - `who` (optional): a text path, who runs it (`class.staffMember.name`), public as a title is.
+ * - `says` (optional): what each state is called in the customer's own list (`me.calendar`, ADR
+ *   2020), which also shows what the feed leaves out: a place waited for, a booking to pay, what
+ *   they came to or missed, what was cancelled. A live state not named is `booked`; any other
+ *   state not named is in no list. It changes nothing in the feed, which shows `live` alone.
  *
  * The object declares a `customer` (whose feed it is in, and, where it opens to guardians, a live
  * guardian's too), and its customer's read list holds the states field and each path's first
- * field. A field of `title` or `place` one relation or more away must be one that object makes
+ * field. A field of `title`, `place` or `who` one relation or more away must be one that object makes
  * `public` or `signedIn` (a class's own title may name another member: never in a bearer link). A
- * field of `starts` or `ends` may also be, one relation away, what its `customerVia` from this
+ * field of `starts`, `ends` or `zone` may also be, one relation away, what its `customerVia` from this
  * object lists (a booking's class's times). A shipped pack's declaration only: a runtime extension
  * declaring it fails the check.
  */
@@ -31,7 +38,25 @@ export interface CalendarEntrySpec {
   title: string;
   place?: string;
   live: readonly string[];
+  zone?: string;
+  who?: string;
+  says?: Readonly<Record<string, CalendarWord>>;
 }
+
+/**
+ * Where a customer's entry stands, one fixed set for every pack (ADR 2020): `called_off` is
+ * cancelled by the business, `cancelled` by the customer.
+ */
+export const CALENDAR_WORDS = [
+  "booked",
+  "waiting",
+  "to_pay",
+  "came",
+  "missed",
+  "cancelled",
+  "called_off",
+] as const;
+export type CalendarWord = (typeof CALENDAR_WORDS)[number];
 
 const path = z.string().min(1).max(122);
 
@@ -42,6 +67,9 @@ export const calendarEntryManifestSchema = z
     title: path,
     place: path.optional(),
     live: z.array(z.string().min(1).max(100)).min(1).max(20),
+    zone: path.optional(),
+    who: path.optional(),
+    says: z.record(z.string().min(1).max(100), z.enum(CALENDAR_WORDS)).optional(),
   })
   .strict();
 export type CalendarEntryManifest = z.infer<typeof calendarEntryManifestSchema>;
@@ -55,10 +83,14 @@ export const CALENDAR_PATH_TYPES = {
   ends: ["datetime"],
   title: ["text", "select"],
   place: ["text", "select"],
-} as const satisfies Record<"starts" | "ends" | "title" | "place", readonly string[]>;
+  zone: ["text", "timezone"],
+  who: ["text", "select"],
+} as const satisfies Record<string, readonly string[]>;
+/** The keys of an entry that are paths. */
+export const CALENDAR_PATH_KEYS = ["starts", "ends", "title", "place", "zone", "who"] as const;
 
 /** The keys whose fields past the first must be public (shown text, never only a time). */
-export const CALENDAR_PUBLIC_ONLY_KEYS: ReadonlySet<string> = new Set(["title", "place"]);
+export const CALENDAR_PUBLIC_ONLY_KEYS: ReadonlySet<string> = new Set(["title", "place", "who"]);
 const PUBLIC_ONLY = CALENDAR_PUBLIC_ONLY_KEYS;
 
 /** One field, as the walker needs it. */
@@ -220,6 +252,9 @@ export function checkObjectCalendarEntry(
     for (const state of entry.live) {
       if (!values.has(state)) contract(`${at}.live`, `"${state}" is not a state of ${name}`);
     }
+    for (const state of Object.keys(entry.says ?? {})) {
+      if (!values.has(state)) contract(`${at}.says`, `"${state}" is not a state of ${name}`);
+    }
     if (new Set(entry.live).size !== entry.live.length) {
       contract(`${at}.live`, "List each state once");
     }
@@ -240,7 +275,7 @@ export function checkObjectCalendarEntry(
       ? manifestPathObject(m.id, local, m.objects[local] as ObjectManifest)
       : null;
   };
-  for (const key of ["starts", "ends", "title", "place"] as const) {
+  for (const key of CALENDAR_PATH_KEYS) {
     const declared = entry[key];
     if (declared === undefined) continue;
     const result = walkCalendarPath(origin, read, declared, lookup, PUBLIC_ONLY.has(key));

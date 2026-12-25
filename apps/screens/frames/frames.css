@@ -1,5 +1,5 @@
-/* The frames check's page (design/tools/frames.mjs, stage 96): packages/ui's own theme, with no
-   client template over it, and over it the library's Brand and Theme modes (design/tokens), so a
+/* The mock-ups' page (design/tools/mockups.mjs): packages/ui's own theme, with no
+   client template over it, and over it the brands and themes (design/tokens), so a
    frame is drawn in the brand and theme it is designed in: data-brand and data-theme on the
    document, and .dark for a dark frame. The code has one brand of its own (design/tokens/README.md). */
 @import "../../../packages/ui/src/styles/globals.css";
@@ -8,6 +8,7 @@
 @source "../../../packages/ui/src";
 @source "../../../apps/app/src/components";
 @source "../../../packs";
+@source "../../../blocks";
 @source "../waiting";
 
 html,

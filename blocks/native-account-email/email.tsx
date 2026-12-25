@@ -21,7 +21,7 @@ import {
 import { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { Button } from "../native-base/button.tsx";
-import { Field } from "../native-base/field.tsx";
+import { Field, Form } from "../native-base/field.tsx";
 import { theme } from "../native-base/theme.ts";
 
 type Hooks = Pick<AccountHooks, "useMe" | "useChangeEmail" | "useConfirmEmail">;
@@ -125,19 +125,18 @@ export function ChangeSignInAddress({
         <Text style={styles.body}>
           {`We emailed a code to ${step.newEmail}. Enter it here within 15 minutes. Until you do, you still sign in with ${current}.`}
         </Text>
-        <Field
-          label="The code we emailed to the new address"
-          value={code}
-          keyboardType="number-pad"
-          textContentType="oneTimeCode"
-          onChangeText={setCode}
-        />
-        <Button
-          label="Change my sign-in address"
-          busy={confirm.isPending}
-          disabled={!code.trim()}
-          onPress={() => void enter(step)}
-        />
+        <Form onSubmit={() => void enter(step)}>
+          <Field
+            label="The code we emailed to the new address"
+            need="required"
+            missing="Enter the code"
+            value={code}
+            keyboardType="number-pad"
+            textContentType="oneTimeCode"
+            onChangeText={setCode}
+          />
+          <Button label="Change my sign-in address" busy={confirm.isPending} submit />
+        </Form>
         <Button
           quiet
           label="Use another address"
@@ -228,21 +227,20 @@ export function SignInAgain({
   return (
     <View style={styles.part}>
       <Text style={styles.body}>{SIGN_IN_AGAIN_WORDS}</Text>
-      {sent ? (
-        <Field
-          label={`The code we emailed to ${email}`}
-          value={code}
-          keyboardType="number-pad"
-          textContentType="oneTimeCode"
-          onChangeText={setCode}
-        />
-      ) : null}
-      <Button
-        label={sent ? "Sign in and carry on" : "Email me a code"}
-        busy={busy}
-        disabled={sent && !code.trim()}
-        onPress={() => void submit()}
-      />
+      <Form onSubmit={() => void submit()}>
+        {sent ? (
+          <Field
+            need="required"
+            missing="Enter the code"
+            label={`The code we emailed to ${email}`}
+            value={code}
+            keyboardType="number-pad"
+            textContentType="oneTimeCode"
+            onChangeText={setCode}
+          />
+        ) : null}
+        <Button label={sent ? "Sign in and carry on" : "Email me a code"} busy={busy} submit />
+      </Form>
       <Button quiet label="Not now" onPress={onCancel} />
       {problem ? (
         <Text style={styles.problem} accessibilityRole="alert">

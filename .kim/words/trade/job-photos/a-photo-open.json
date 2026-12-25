@@ -1,0 +1,14 @@
+{
+  "checks": [
+    {
+      "hash": "fd37ee64e53cb5bf78de30aea2c578dec145d6bf4b83b280be98d9ce36207720",
+      "at": "2026-12-23T14:34:15.569Z",
+      "note": "Read every word: the Photos tab, the visit headings (day and who), the times, 'No photos yet', and on the open photo 'Photo', 'Taken', 'Taken by', 'Visit'. Short and plain; nothing to change."
+    },
+    {
+      "hash": "5a90d936109e2be841d045ada1b4518ba43f2a72328fd291ce43d5ff6753d194",
+      "at": "2026-12-23T21:36:18.340Z",
+      "note": "Read every word in each state: 'Photo', 'Previous', '1 of 3', 'Next', 'Taken', 'Taken by', 'Visit', 'Download', the headings and the times. Added Previous, Next, the count and Download. The visit's times now read as the app writes a range ('7:30 am–8:30 am'). Nothing else to change."
+    }
+  ]
+}

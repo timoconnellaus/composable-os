@@ -1,4 +1,4 @@
-// The registry's rules for a product's domain (stage 133, ADR 1810): what each client's hostnames
+// The registry's rules for a product's domain (stage 133, ADR 1820): what each client's hostnames
 // and sender domains under it may be, whichever order the rows come in, and a registry made before
 // the stage given the rules by the next upgrade.
 import { CompiledQuery } from "kysely";

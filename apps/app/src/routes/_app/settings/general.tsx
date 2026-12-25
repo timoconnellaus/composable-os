@@ -1,6 +1,7 @@
 // Settings → General: the deployment's base currency (ADR 0101). Every currency field without its
 // own currency (deal values, budgets) is shown in it. Admins change it; everyone can see it.
 import { COMMON_CURRENCIES, COUNTRY_CODES } from "@composable-os/core/client";
+import { renderTerms } from "@composable-os/sdk/messages";
 import { Button } from "@composable-os/ui/components/button";
 import {
   Card,
@@ -9,7 +10,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@composable-os/ui/components/card";
-import { FieldLabel } from "@composable-os/ui/components/field";
+import { Field, FieldLabel, Form } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
 import { CountryPicker } from "@composable-os/ui/components/place-inputs";
 import {
@@ -19,6 +20,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@composable-os/ui/components/select";
+import { SettingSentence } from "@composable-os/ui/components/setting-sentence";
 import { Skeleton } from "@composable-os/ui/components/skeleton";
 import { countryName, countryOfZone } from "@composable-os/ui/lib/places";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
@@ -26,6 +28,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { PageLayout, SaveBar } from "#/components/layout/page-layout";
 import { DemoDataCard } from "#/components/settings/demo-data-card";
+import { useGlossary } from "#/lib/places";
 import { errorMessage, useOp, useOpMutation } from "#/lib/query";
 
 export const Route = createFileRoute("/_app/settings/general")({
@@ -130,6 +133,7 @@ function GeneralPage() {
         )}
       </Card>
       <CountryCard isAdmin={isAdmin} />
+      <MemberAppCard isAdmin={isAdmin} />
       {ai && <AssistantNameCard isAdmin={isAdmin} />}
       {isAdmin && <SetupCard />}
       {isAdmin && <DemoDataCard />}
@@ -199,6 +203,61 @@ function CountryCard({ isAdmin }: { isAdmin: boolean }) {
   );
 }
 
+const LOOKS = [
+  { key: "light", label: "light" },
+  { key: "dark", label: "dark" },
+] as const;
+
+/**
+ * Whether the customers' phone app is light or dark (stage 141, ADR 2011), for a kind of business
+ * that has one. Until someone chooses, the app keeps the look it was built with, and this says so.
+ */
+function MemberAppCard({ isAdmin }: { isAdmin: boolean }) {
+  const app = useOp("settings.memberApp", {});
+  const glossary = useGlossary();
+  const name = renderTerms("{term:customer} app", glossary);
+  const update = useOpMutation("settings.update", { invalidates: ["settings."] });
+  if (!app.data?.offered) return null;
+  const { mode } = app.data;
+  async function choose(next: string) {
+    const look = LOOKS.find((l) => l.key === next);
+    if (!look || look.key === mode) return;
+    try {
+      await update.mutateAsync({ memberApp: look.key });
+      toast.success(`The ${name} is ${look.label}`);
+    } catch (error) {
+      toast.error(errorMessage(error));
+    }
+  }
+  return (
+    <Card className="mt-4">
+      <CardHeader>
+        <CardTitle>{renderTerms("{Term:customer} app", glossary)}</CardTitle>
+      </CardHeader>
+      <CardContent className="grid gap-1.5">
+        <SettingSentence
+          before={`The ${name} is`}
+          hasAfter={false}
+          value={mode ?? "as it was built"}
+          selectTriggerProps={{
+            value: mode ?? "",
+            onValueChange: (next) => void choose(next),
+            disabled: !isAdmin || update.isPending,
+          }}
+          selectTriggerChildren={LOOKS.map((look) => (
+            <SelectItem key={look.key} value={look.key}>
+              {look.label}
+            </SelectItem>
+          ))}
+          hasSays
+          says="A phone shows a change the second time the app is opened after it."
+        />
+        {!isAdmin && <p className="text-xs text-muted-foreground">Only admins can change it.</p>}
+      </CardContent>
+    </Card>
+  );
+}
+
 /** The in-app assistant's display name (ADR 0200). Never "Claude"; the default is "Assistant". */
 function AssistantNameCard({ isAdmin }: { isAdmin: boolean }) {
   const settings = useOp("settings.get", {});
@@ -207,6 +266,7 @@ function AssistantNameCard({ isAdmin }: { isAdmin: boolean }) {
   const current = settings.data?.assistantName ?? "Assistant";
   const value = name ?? current;
   async function onSave() {
+    if (value.trim() === current) return;
     try {
       await update.mutateAsync({ assistantName: value.trim() });
       toast.success(`The assistant is now called ${value.trim()}`);
@@ -224,23 +284,32 @@ function AssistantNameCard({ isAdmin }: { isAdmin: boolean }) {
           chosen for the assistant role in Settings → AI.
         </CardDescription>
       </CardHeader>
-      <CardContent className="grid gap-1.5">
-        <FieldLabel htmlFor="assistant-name">Name</FieldLabel>
-        <div className="flex flex-wrap gap-2">
-          <Input
-            id="assistant-name"
-            value={value}
-            maxLength={40}
-            onChange={(event) => setName(event.target.value)}
-            disabled={!isAdmin}
-            className="w-full sm:w-72"
-          />
-          {isAdmin && name !== null && name.trim() !== current && (
-            <Button onClick={onSave} disabled={!name.trim() || update.isPending}>
-              Save
-            </Button>
-          )}
-        </div>
+      <CardContent>
+        <Form
+          onSubmit={(event) => {
+            event.preventDefault();
+            void onSave();
+          }}
+        >
+          <Field className="grid gap-1.5" need="required" missing="Add a name">
+            <FieldLabel htmlFor="assistant-name">Name</FieldLabel>
+            <div className="flex flex-wrap gap-2">
+              <Input
+                id="assistant-name"
+                value={value}
+                maxLength={40}
+                onChange={(event) => setName(event.target.value)}
+                disabled={!isAdmin}
+                className="w-full sm:w-72"
+              />
+              {isAdmin && name !== null && name.trim() !== current && (
+                <Button type="submit" disabled={update.isPending}>
+                  Save
+                </Button>
+              )}
+            </div>
+          </Field>
+        </Form>
       </CardContent>
     </Card>
   );

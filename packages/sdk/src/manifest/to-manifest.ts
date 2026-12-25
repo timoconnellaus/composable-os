@@ -170,6 +170,7 @@ export function toManifest(extension: Extension): ExtensionManifest {
                       },
                     }
                   : {}),
+                ...(screen.onSettings ? { onSettings: true } : {}),
                 opens: [...(screen.opens ?? [])],
                 ...(screen.writes?.length ? { writes: [...screen.writes] } : {}),
                 ...(screen.uses?.length ? { uses: [...screen.uses] } : {}),
@@ -181,6 +182,13 @@ export function toManifest(extension: Extension): ExtensionManifest {
                         as: screen.record.as,
                         // A pack compiled before ADR 1000 names no tab: the check says what to write.
                         ...(screen.record.tab !== undefined ? { tab: screen.record.tab } : {}),
+                        ...(screen.record.at !== undefined ? { at: screen.record.at } : {}),
+                        ...(screen.record.order !== undefined
+                          ? { order: screen.record.order }
+                          : {}),
+                        ...(screen.record.covers?.length
+                          ? { covers: [...screen.record.covers] }
+                          : {}),
                       },
                     }
                   : {}),
@@ -297,6 +305,7 @@ export function toManifest(extension: Extension): ExtensionManifest {
           read: [...role.read],
           ...(role.today ? { today: { ...role.today } } : {}),
           ...(role.people ? { people: role.people } : {}),
+          ...(role.uploads ? { uploads: true as const } : {}),
           ...(role.writes ? { writes: JSON.parse(JSON.stringify(role.writes)) } : {}),
           ...(role.looksAfter ? { looksAfter: { ...role.looksAfter } } : {}),
           // Plain data: copied so the manifest shares nothing with the definition.

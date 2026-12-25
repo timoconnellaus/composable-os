@@ -42,6 +42,129 @@ Agree to a version of a document, as a signed-in customer: for yourself, or with
 | `versionNumber` | number | yes |   |   |
 | `acceptedAt` | string | yes |   |   |
 | `copyTo` | string or null | yes |   | The address the copy is emailed to (your sign-in address), or null for none |
+| `told` | boolean | yes |   | They had asked for this, it was the last of it, and an email now tells them |
+
+## me.agreements.ask
+
+As a signed-in customer a parent or guardian agrees for: ask every parent or guardian linked to you, by email, to agree to what is due for you. You are emailed once nothing you asked for is due. Asking again sends nothing until askAgainFrom, unless something new is due or someone new is linked. It agrees to nothing and holds no place.
+
+|  |  |
+| --- | --- |
+| Permission | `records:write` |
+| Risk | `write` |
+| Audiences | `customer` |
+| Also | host-internal (`hostInternal`); not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `documentIds` | array of string |   | at least 1, at most 50 | The documents that stopped you (an agreements_due refusal's); left out: all due |
+| `about` | object |   |   | What you were on when it stopped you, such as a class |
+| `about.object` | string | yes | min length 1, max length 80 | The object, such as a class |
+| `about.id` | string | yes | min length 1, max length 64 | The record's id |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `needsGuardian` | boolean | yes |   | A parent or guardian agrees for you |
+| `guardians` | array of object | yes |   | The parents and guardians linked to you now |
+| `guardians[].name` | string | yes |   |   |
+| `guardians[].reachable` | boolean | yes |   | The business can email them |
+| `guardians[].asked` | boolean | yes |   | The open ask was sent, or is on its way, to them |
+| `ask` | object or null | yes |   | Your open ask, until someone has agreed to all of it |
+| `ask.documentIds` | array of string | yes |   |   |
+| `ask.about` | object or null | yes |   |   |
+| `ask.about.object` | string | yes | min length 1, max length 80 | The object, such as a class |
+| `ask.about.id` | string | yes | min length 1, max length 64 | The record's id |
+| `ask.askedAt` | string | yes |   |   |
+| `ask.againAt` | string or null | yes |   |   |
+| `ask.askAgainFrom` | string | yes |   | From when me.agreements.ask sends it again |
+| `businessAskedAt` | string or null | yes |   | When you last asked the business to link a parent or guardian, while nobody is |
+| `agreed` | object or null | yes |   | What you were on when you last asked, once all of it has been agreed to |
+| `agreed.about` | object | yes |   |   |
+| `agreed.about.object` | string | yes | min length 1, max length 80 | The object, such as a class |
+| `agreed.about.id` | string | yes | min length 1, max length 64 | The record's id |
+| `agreed.at` | string | yes |   |   |
+
+## me.agreements.askBusiness
+
+As a signed-in customer a parent or guardian agrees for, with nobody linked to you: tell the staff who can link one. Again at most once a day; a repeat sooner tells nobody.
+
+|  |  |
+| --- | --- |
+| Permission | `records:write` |
+| Risk | `write` |
+| Audiences | `customer` |
+| Also | host-internal (`hostInternal`); not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+No fields.
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `needsGuardian` | boolean | yes |   | A parent or guardian agrees for you |
+| `guardians` | array of object | yes |   | The parents and guardians linked to you now |
+| `guardians[].name` | string | yes |   |   |
+| `guardians[].reachable` | boolean | yes |   | The business can email them |
+| `guardians[].asked` | boolean | yes |   | The open ask was sent, or is on its way, to them |
+| `ask` | object or null | yes |   | Your open ask, until someone has agreed to all of it |
+| `ask.documentIds` | array of string | yes |   |   |
+| `ask.about` | object or null | yes |   |   |
+| `ask.about.object` | string | yes | min length 1, max length 80 | The object, such as a class |
+| `ask.about.id` | string | yes | min length 1, max length 64 | The record's id |
+| `ask.askedAt` | string | yes |   |   |
+| `ask.againAt` | string or null | yes |   |   |
+| `ask.askAgainFrom` | string | yes |   | From when me.agreements.ask sends it again |
+| `businessAskedAt` | string or null | yes |   | When you last asked the business to link a parent or guardian, while nobody is |
+| `agreed` | object or null | yes |   | What you were on when you last asked, once all of it has been agreed to |
+| `agreed.about` | object | yes |   |   |
+| `agreed.about.object` | string | yes | min length 1, max length 80 | The object, such as a class |
+| `agreed.about.id` | string | yes | min length 1, max length 64 | The record's id |
+| `agreed.at` | string | yes |   |   |
+
+## me.agreements.asked
+
+For a signed-in customer a parent or guardian agrees for: the parents and guardians linked to you, whether each can be asked by email, and what you asked already with me.agreements.ask. Names only, never an address. Read-only.
+
+|  |  |
+| --- | --- |
+| Permission | `records:read` |
+| Risk | `read` |
+| Audiences | `customer` |
+| Also | host-internal (`hostInternal`); not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+No fields.
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `needsGuardian` | boolean | yes |   | A parent or guardian agrees for you |
+| `guardians` | array of object | yes |   | The parents and guardians linked to you now |
+| `guardians[].name` | string | yes |   |   |
+| `guardians[].reachable` | boolean | yes |   | The business can email them |
+| `guardians[].asked` | boolean | yes |   | The open ask was sent, or is on its way, to them |
+| `ask` | object or null | yes |   | Your open ask, until someone has agreed to all of it |
+| `ask.documentIds` | array of string | yes |   |   |
+| `ask.about` | object or null | yes |   |   |
+| `ask.about.object` | string | yes | min length 1, max length 80 | The object, such as a class |
+| `ask.about.id` | string | yes | min length 1, max length 64 | The record's id |
+| `ask.askedAt` | string | yes |   |   |
+| `ask.againAt` | string or null | yes |   |   |
+| `ask.askAgainFrom` | string | yes |   | From when me.agreements.ask sends it again |
+| `businessAskedAt` | string or null | yes |   | When you last asked the business to link a parent or guardian, while nobody is |
+| `agreed` | object or null | yes |   | What you were on when you last asked, once all of it has been agreed to |
+| `agreed.about` | object | yes |   |   |
+| `agreed.about.object` | string | yes | min length 1, max length 80 | The object, such as a class |
+| `agreed.about.id` | string | yes | min length 1, max length 64 | The record's id |
+| `agreed.at` | string | yes |   |   |
 
 ## me.agreements.due
 
@@ -65,6 +188,7 @@ No fields.
 | `people` | array of object | yes |   |   |
 | `people[].personId` | string | yes |   |   |
 | `people[].name` | string | yes |   |   |
+| `people[].firstName` | string or null | yes |   | A child's first name, for the words a parent agrees to; null for yourself |
 | `people[].self` | boolean | yes |   |   |
 | `people[].canAgree` | boolean | yes |   | False when a parent or guardian agrees for them |
 | `people[].due` | array of object | yes |   |   |
@@ -80,9 +204,11 @@ No fields.
 | `people[].due[].version.title` | string | yes |   |   |
 | `people[].due[].version.body` | any | yes |   |   |
 | `people[].due[].version.tickLabel` | string | yes |   |   |
+| `people[].due[].version.childTickLabel` | string or null | yes |   | The tick label for a parent or guardian agreeing for a child, {name} for the child |
 | `people[].due[].version.questions` | array of object or null | yes |   |   |
 | `people[].due[].version.questions.key` | string | yes |   |   |
 | `people[].due[].version.questions.text` | string | yes |   |   |
+| `people[].due[].version.questions.childText` | string |   |   | As a parent or guardian is asked it, {name} where the child's first name goes |
 | `people[].due[].version.questions.noteOnYes` | boolean | yes |   |   |
 | `people[].due[].version.how` | `"typed"`, `"drawn"` | yes |   |   |
 | `people[].due[].version.effectiveFrom` | string | yes |   |   |
@@ -90,7 +216,7 @@ No fields.
 
 ## me.agreements.get
 
-One of your acceptances, or a linked child's, as a signed-in customer: the version as you were shown it, a health form's answers, and the name typed and the signature drawn when you are the one who agreed (another guardian's are not shown). Read-only.
+One of your acceptances, or a linked child's, as a signed-in customer: the version as you were shown it, and the name typed, the signature drawn and a health form's answers when you are the one who gave them (another guardian's are not shown, nor a guardian's to the child; a child's paper form's answers are shown to a parent or guardian linked to them). Read-only.
 
 |  |  |
 | --- | --- |
@@ -132,9 +258,11 @@ One of your acceptances, or a linked child's, as a signed-in customer: the versi
 | `version.title` | string | yes |   |   |
 | `version.body` | any | yes |   |   |
 | `version.tickLabel` | string | yes |   |   |
+| `version.childTickLabel` | string or null | yes |   | The tick label for a parent or guardian agreeing for a child, {name} for the child |
 | `version.questions` | array of object or null | yes |   |   |
 | `version.questions.key` | string | yes |   |   |
 | `version.questions.text` | string | yes |   |   |
+| `version.questions.childText` | string |   |   | As a parent or guardian is asked it, {name} where the child's first name goes |
 | `version.questions.noteOnYes` | boolean | yes |   |   |
 | `version.how` | `"typed"`, `"drawn"` | yes |   |   |
 | `version.effectiveFrom` | string | yes |   |   |
@@ -148,6 +276,8 @@ One of your acceptances, or a linked child's, as a signed-in customer: the versi
 | `answers.key` | string | yes |   |   |
 | `answers.yes` | boolean | yes |   |   |
 | `answers.note` | string |   |   |   |
+| `answersWithheld` | boolean | yes |   | There are answers, and you did not give them: only that they exist is shown |
+| `childName` | string or null | yes |   | The child's first name when you agreed for them, for the words you agreed to |
 
 ## me.agreements.list
 
@@ -187,7 +317,7 @@ No fields.
 
 ## me.agreements.pdf
 
-The signed PDF of one of your acceptances, as a signed-in customer, or a linked child's: the version as you were shown it and the record of who agreed, how and when, with a health form's answers. The name typed and the signature drawn are in it when you are the one who agreed. Built when asked, never stored. Read-only.
+The signed PDF of one of your acceptances, as a signed-in customer, or a linked child's: the version as you were shown it and the record of who agreed, how and when. The name typed, the signature drawn and a health form's answers are in it when you are the one who gave them. Built when asked, never stored. Read-only.
 
 |  |  |
 | --- | --- |
@@ -269,6 +399,57 @@ No fields.
 | `items[].usesLeft` | number or null | yes |   | A pass's uses left; null for other kinds |
 | `items[].link` | string or null | yes |   | form_to_fill: the personal link's id, sent back as linkId to open and answer the form (signed in only); null for other kinds |
 
+## me.birthDate.get
+
+Your own date of birth as the business has it, or that of someone you act for, as a signed-in customer. Null when none is held. Read-only.
+
+|  |  |
+| --- | --- |
+| Permission | `records:read` |
+| Risk | `read` |
+| Audiences | `customer` |
+| Actors | `human` |
+| Also | host-internal (`hostInternal`); not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `personId` | string |   | min length 1, max length 64 | Someone you act for (per_…); leave out for yourself |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `birthDate` | string or null | yes |   | YYYY-MM-DD; null when none is held |
+| `age` | integer or null | yes |   | Age today, in whole years |
+
+## me.birthDate.set
+
+Give your date of birth, or that of someone you act for, as a signed-in customer. Given once: the business changes it after that. Your birthday's day and month follow it.
+
+|  |  |
+| --- | --- |
+| Permission | `records:write` |
+| Risk | `write` |
+| Audiences | `customer` |
+| Actors | `human` |
+| Also | host-internal (`hostInternal`); not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `birthDate` | string | yes |   | A date of birth, YYYY-MM-DD |
+| `personId` | string |   | min length 1, max length 64 | Someone you act for (per_…); leave out for yourself |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `birthDate` | string or null | yes |   | YYYY-MM-DD; null when none is held |
+| `age` | integer or null | yes |   | Age today, in whole years |
+
 ## me.birthday.get
 
 Your birthday as the business has it, as a signed-in customer: day and month only, or null when none is recorded. Read-only.
@@ -318,6 +499,50 @@ Give your birthday, as a signed-in customer: day and month only, never a year; n
 | `birthday` | object or null | yes |   | Day and month; null when none is recorded |
 | `birthday.day` | integer | yes | ≥ 1, ≤ 31 | Day of the month, 1 to 31 |
 | `birthday.month` | integer | yes | ≥ 1, ≤ 12 | Month, 1 (January) to 12 (December) |
+
+## me.calendar
+
+Everything booked for you and the children you act for, as a signed-in customer, in time order: classes, one to ones, event tickets and whatever else can be booked, with whose each is, when, where and how it stands. Past ones say whether you came. From one date to another, both included, at most 62 days. Read-only.
+
+|  |  |
+| --- | --- |
+| Permission | `records:read` |
+| Risk | `read` |
+| Audiences | `customer` |
+| Also | host-internal (`hostInternal`); not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `from` | string (date) | yes | pattern `^(?:(?:\d\d[2468][048]\|\d\d[13579][26]\|\d\d0[48]\|[02468][048]00\|[13579][26]00)-02-29\|\d{4}-(?:(?:0[13578]\|1[02])-(?:0[1-9]\|[12]\d\|3[01])\|(?:0[469]\|11)-(?:0[1-9]\|[12]\d\|30)\|(?:02)-(?:0[1-9]\|1\d\|2[0-8])))$` | The first day, YYYY-MM-DD |
+| `until` | string (date) | yes | pattern `^(?:(?:\d\d[2468][048]\|\d\d[13579][26]\|\d\d0[48]\|[02468][048]00\|[13579][26]00)-02-29\|\d{4}-(?:(?:0[13578]\|1[02])-(?:0[1-9]\|[12]\d\|3[01])\|(?:0[469]\|11)-(?:0[1-9]\|[12]\d\|30)\|(?:02)-(?:0[1-9]\|1\d\|2[0-8])))$` | The last day, included, YYYY-MM-DD |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `entries` | array of object | yes |   |   |
+| `entries[].kind` | string | yes |   | What it is a record of (bookings.booking, ticketing.ticket) |
+| `entries[].label` | string | yes |   | What that is called (Booking, Ticket) |
+| `entries[].id` | string | yes |   |   |
+| `entries[].title` | string | yes |   |   |
+| `entries[].startsAt` | string | yes |   |   |
+| `entries[].endsAt` | string | yes |   |   |
+| `entries[].timeZone` | string | yes |   | The time zone its times are read in |
+| `entries[].place` | string or null | yes |   |   |
+| `entries[].who` | string or null | yes |   | Who runs it, where the pack says |
+| `entries[].person` | object | yes |   |   |
+| `entries[].person.id` | string | yes |   |   |
+| `entries[].person.self` | boolean | yes |   | Yours; otherwise a child's you act for |
+| `entries[].person.name` | string or null | yes |   | The child's first name; null for yours |
+| `entries[].state` | `"booked"`, `"waiting"`, `"to_pay"`, `"came"`, `"missed"`, `"cancelled"`, `"called_off"` | yes |   | booked; waiting (on the waitlist); to_pay (held until paid); came; missed; cancelled (by you, shown once its time has passed); called_off (by the business) |
+| `entries[].section` | string or null | yes |   | The section of your account it is under (me.portal) |
+| `more` | boolean | yes |   | There were more than one answer holds: ask for fewer days |
+| `children` | array of object | yes |   | The children you act for, by first name |
+| `children[].id` | string | yes |   |   |
+| `children[].name` | string | yes |   |   |
+| `timeZone` | string | yes |   | The business's time zone |
 
 ## me.calendarFeed.revoke
 
@@ -387,7 +612,7 @@ No fields.
 
 ## me.code
 
-Your check-in code, as a signed-in customer: the code to hold up at the gym's check-in tablet, and one for each child linked to you (by their given name), each changing every 30 seconds. It works only while this sign-in lasts. In the native app it also carries the secret the app makes the code from offline. Made the first time it is asked for on a sign-in.
+Your check-in code, as a signed-in customer: the code to hold up at the business's check-in tablet, and one for each child linked to you (by their given name), each changing every 30 seconds. It works only while this sign-in lasts. In the native app it also carries the secret the app makes the code from offline. Made the first time it is asked for on a sign-in.
 
 |  |  |
 | --- | --- |
@@ -637,7 +862,7 @@ Finish changing your sign-in address with the code emailed to the new address, a
 
 ## me.family
 
-Your family, as a signed-in customer: yourself, the dependants (children) the gym has linked to you, whom you may book for, and the guardians linked to you, each with their name and id. Only live links; the gym's staff make and end them. Read-only.
+Your family, as a signed-in customer: yourself, the dependants (children) the business has linked to you, whom you may book for, and the guardians linked to you, each with their name and id. Only live links; the business's staff make and end them. Read-only.
 
 |  |  |
 | --- | --- |
@@ -691,6 +916,113 @@ No fields.
 | `primaryPhone` | string or null | yes |   |   |
 | `signInEmail` | string | yes |   | The address you sign in with: the one the emailed code verified, lower-cased. Not the Person's contact email (primaryEmail), which staff can change. The only address to trust when linking records kept elsewhere to this customer. |
 | `signInEmailVerified` | boolean | yes |   | Whether signInEmail was verified by an emailed code. True for every signed-in customer. |
+
+## me.getIn
+
+Whether you, a signed-in customer, may come in right now, and if not the first reason and what to do about it. way says how you get in: code (one door code, from me.getIn.code), tablet (hold your own check-in code up to the tablet) or null (staff let you in: show no button). button says whether to show Get in at all. help is what to know when nobody is on. Never the code. Read-only.
+
+|  |  |
+| --- | --- |
+| Permission | `records:read` |
+| Risk | `read` |
+| Audiences | `customer` |
+| Also | host-internal (`hostInternal`); not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `location` | string |   | min length 1, max length 64 | The location (loc_…); left out, the main one |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `location` | object | yes |   |   |
+| `location.id` | string | yes |   |   |
+| `location.name` | string | yes |   |   |
+| `location.timezone` | string | yes |   |   |
+| `way` | `"code"`, `"tablet"` or null | yes |   |   |
+| `button` | boolean | yes |   |   |
+| `comeIn` | boolean | yes |   |   |
+| `reason` | object or null | yes |   |   |
+| `reason.code` | `"on_hold"`, `"paused"`, `"no_plan"`, `"not_here"`, `"closed"`, `"plan_hours"`, `"bookings_only"`, `"staffed_only"`, `"birth_date_needed"`, `"too_young"`, `"sign_alone"`, `"sign"`, `"owing"` | yes |   |   |
+| `reason.words` | string | yes |   |   |
+| `reason.step` | `"message"`, `"pay"`, `"sign"`, `"birth_date"`, `"book"`, `"plans"`, `"wait"` | yes |   |   |
+| `reason.from` | string or null | yes |   |   |
+| `reason.documentIds` | array of string | yes |   | For sign: what to sign, by document |
+| `at` | string | yes |   |   |
+| `open` | boolean or null | yes |   | Null: the business has not said |
+| `nobodyOn` | boolean | yes |   |   |
+| `staffFrom` | string or null | yes |   | When staff are next here, when nobody is on |
+| `help` | object or null | yes |   | Null while staff are here |
+| `help.emergency` | string or null | yes |   | Who to call when someone is hurt: 000 in Australia |
+| `help.phone` | string or null | yes |   |   |
+| `help.defibrillator` | string or null | yes |   |   |
+| `help.firstAid` | string or null | yes |   |   |
+| `help.address` | string or null | yes |   |   |
+
+## me.getIn.code
+
+The door code, as a signed-in customer who may come in right now; otherwise the first reason why not. Judged afresh on every call: show the code only for showFor seconds, ask again, and hide it if the answer changes. Each showing is recorded, and counts as coming in. warning is said the first time: what bringing someone in leads to.
+
+|  |  |
+| --- | --- |
+| Permission | `records:read` |
+| Risk | `write` |
+| Audiences | `customer` |
+| Also | host-internal (`hostInternal`); not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `location` | string |   | min length 1, max length 64 | The location (loc_…); left out, the main one |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `code` | string or null | yes |   |   |
+| `showFor` | number or null | yes |   | Seconds |
+| `warning` | string or null | yes |   |   |
+| `reason` | object or null | yes |   |   |
+| `reason.code` | `"on_hold"`, `"paused"`, `"no_plan"`, `"not_here"`, `"closed"`, `"plan_hours"`, `"bookings_only"`, `"staffed_only"`, `"birth_date_needed"`, `"too_young"`, `"sign_alone"`, `"sign"`, `"owing"` | yes |   |   |
+| `reason.words` | string | yes |   |   |
+| `reason.step` | `"message"`, `"pay"`, `"sign"`, `"birth_date"`, `"book"`, `"plans"`, `"wait"` | yes |   |   |
+| `reason.from` | string or null | yes |   |   |
+| `reason.documentIds` | array of string | yes |   | For sign: what to sign, by document |
+
+## me.may
+
+Whether you may book and come in right now, as a signed-in customer, or a child linked to you may (forPersonId): when your bookings are on hold, until when, why and what to do. Your account, what you owe and your messages stay open either way. Read-only.
+
+|  |  |
+| --- | --- |
+| Permission | `records:read` |
+| Risk | `read` |
+| Audiences | `customer` |
+| Also | host-internal (`hostInternal`); not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `forPersonId` | string |   | min length 1, max length 64 | A child linked to you; left out: yourself |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `book` | boolean | yes |   | They may book now |
+| `comeIn` | boolean | yes |   | They may come in now |
+| `bookFrom` | string or null | yes |   | When they may book again, when a date is known |
+| `comeInFrom` | string or null | yes |   |   |
+| `limited` | boolean | yes |   | They can book only some things, or only at some hours |
+| `message` | string or null | yes |   | What stops them from booking, in a sentence; null when nothing does |
+| `doorMessage` | string or null | yes |   | What stops them from coming in, in a sentence |
+| `steps` | array of `"message"`, `"pay"` | yes |   | What to do about it |
+| `limitMessage` | string or null | yes |   | Said of what a limit keeps from them |
 
 ## me.phone.check
 
@@ -764,7 +1096,7 @@ No fields.
 
 ## me.pin.set
 
-Choose your 4-digit PIN, as a signed-in customer, to check in at the gym's tablet by typing your full name and the PIN when you do not have your phone. The most common PINs (1234, 0000 and the like) are refused. Setting it again replaces it, and turns it back on after too many wrong tries turned it off.
+Choose your 4-digit PIN, as a signed-in customer, to check in at the business's tablet by typing your full name and the PIN when you do not have your phone. The most common PINs (1234, 0000 and the like) are refused. Setting it again replaces it, and turns it back on after too many wrong tries turned it off.
 
 |  |  |
 | --- | --- |

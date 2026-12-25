@@ -2,7 +2,7 @@
 // its name and summary, who it is for, what they can do by the end, the coach, what is inside
 // with lesson titles and minutes, and members' reviews; "open" for a holder and a free preview. No price and no buy button: buying is on
 // the web only (`noPurchase`). Whether the student holds the course is the host's (`useCourse`).
-import { plural } from "@composable-os/client";
+import { plural, say } from "@composable-os/client";
 import type { CoursesHooks } from "@composable-os/pack-courses/client";
 import { minutes } from "@composable-os/pack-courses/client";
 import { View } from "react-native";
@@ -73,7 +73,7 @@ export function CourseScreen({
           ) : null}
           {course.sale.coachName ? (
             <View>
-              <GroupHeading label="Your coach" hasCount={false} />
+              <GroupHeading label={say("Your {term:staffmember}")} hasCount={false} />
               <Row title={course.sale.coachName} detail={course.sale.coachAbout} />
             </View>
           ) : null}

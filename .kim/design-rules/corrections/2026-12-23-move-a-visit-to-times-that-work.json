@@ -3,6 +3,6 @@
   "product": "tradies",
   "wrong": "A visit could be moved to any time, whatever else the crew had on.",
   "lesson": "Moving a booking takes the person's other jobs, days off, hours and travel into account, and offers only times that work. Choosing another time anyway is a separate, deliberate step.",
-  "status": "open",
-  "where": "Drawn in trade/move-a-visit/times-that-work.html and waiting to be agreed. trade/move-my-visit still lets any time be picked. Main has the rule in the host and no screen for it."
+  "status": "done",
+  "where": "Agreed by the owner on 2026-12-24 and built: the office's Move sheet (packs/jobs/blocks/jobs-schedule/move.tsx) offers only times the host says work, refuses a clash with no override, and needs the Move anyway tick for anything less. Drawn in trade/move-a-visit/times-that-work.html and in the crew app mockup. The phone's Move visit screen is not built yet."
 }

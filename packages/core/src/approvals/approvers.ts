@@ -184,7 +184,10 @@ const AFTER_ROSTER: readonly Rule[] = [
   // An AI's opening stock or correction (stage 37, ADR 0680): approved only by a person who may
   // change stock themselves, so stock is never changed by an AI alone.
   personHolding(
-    (t) => t.operation === "stock.adjust" || t.operation === "stock.opening",
+    (t) =>
+      t.operation === "stock.adjust" ||
+      t.operation === "stock.opening" ||
+      t.operation === "stock.countAs",
     "A stock change is approved by a person",
     "stock:adjust",
     "Approving a stock change needs the stock permission (stock:adjust)",
@@ -197,6 +200,18 @@ const AFTER_ROSTER: readonly Rule[] = [
     "A discount is approved by a person",
     "settings:manage",
     "Approving a discount over the limit needs an admin",
+  ),
+  // Credit over a member of staff's limit, or asked by an AI, and a gift card sent to another
+  // address (stage 155, ADRs 2152 and 2153): each hands someone money to spend, so whoever asked
+  // cannot approve it for themselves unless they are an admin.
+  personWhoseRole(
+    (t) =>
+      t.operation === "credit.give" ||
+      t.operation === "credit.takeBack" ||
+      t.operation === "giftCard.resend",
+    "Credit is approved by a person",
+    "settings:manage",
+    "Approving credit or a gift card's new address needs an admin",
   ),
 ];
 

@@ -313,7 +313,7 @@ function frozen<T>(value: T): T {
  * the client's own hostnames cos-app serves (its staff, desk and preview addresses, which since
  * stage 67 step 13 may be on its own domain); anything that is not an http(s) origin is left for
  * the surface's own parser to refuse. Every origin under one of `productDomains` goes too: a
- * sibling there is another client's (stage 133, ADR 1810).
+ * sibling there is another client's (stage 133, ADR 1820).
  */
 export function withoutFleetOrigins(
   value: string,

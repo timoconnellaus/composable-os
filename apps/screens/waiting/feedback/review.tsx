@@ -229,7 +229,7 @@ export function ReviewView({ rows, dialog, hover, composing, pins, panel }: Revi
               name={hover?.target === "new" ? hover.name : undefined}
               pin={pinOn(pins, "new")}
             >
-              <Button>
+              <Button className="max-md:h-11">
                 <PlusIcon />
                 New weekly class
               </Button>

@@ -1,0 +1,171 @@
+// What the One to ones set-up screen holds while it is being changed: every number as typed, so a
+// half-written one is never lost, and turned into what the host saves when it is.
+import type { OneToOneSave, OneToOneSetupService } from "@composable-os/pack-bookings/client";
+import { t } from "@composable-os/pack-bookings/messages";
+
+export interface DraftLength {
+  key: string;
+  /** One of its other lengths, once saved; null for the first or a new one. */
+  id: string | null;
+  minutes: string;
+  price: string;
+  uses: string;
+}
+
+export interface Draft {
+  serviceId: string | null;
+  title: string;
+  description: string;
+  lengths: DraftLength[];
+  /** Who gives it, and what each costs on top. */
+  staff: { id: string; extra: string }[];
+  roomIds: string[];
+  gapAfter: number;
+  /** Null: the business's own setting. */
+  opensDays: number | null;
+  closesMinutes: number | null;
+  lateMinutes: number | null;
+  membersOnly: boolean;
+  payThere: boolean;
+  video: boolean;
+  videoLink: string;
+  online: boolean;
+}
+
+const typed = (value: number | null) => (value === null ? "" : String(value));
+
+export const blankLength = (): DraftLength => ({
+  key: crypto.randomUUID(),
+  id: null,
+  minutes: "",
+  price: "",
+  uses: "1",
+});
+
+/** A new one: nobody gives it and nothing is paid at the business until someone says so. */
+export const blankDraft = (): Draft => ({
+  serviceId: null,
+  title: "",
+  description: "",
+  lengths: [blankLength()],
+  staff: [],
+  roomIds: [],
+  gapAfter: 0,
+  opensDays: null,
+  closesMinutes: null,
+  lateMinutes: null,
+  membersOnly: false,
+  payThere: false,
+  video: false,
+  videoLink: "",
+  online: true,
+});
+
+export const draftOf = (service: OneToOneSetupService): Draft => ({
+  serviceId: service.id,
+  title: service.title,
+  description: service.description ?? "",
+  lengths: service.lengths.map((l) => ({
+    key: l.id ?? "first",
+    id: l.id,
+    minutes: String(l.minutes),
+    price: typed(l.price),
+    uses: String(l.uses),
+  })),
+  staff: service.staff.map((s) => ({ id: s.staffMemberId, extra: typed(s.extra || null) })),
+  roomIds: service.roomIds,
+  gapAfter: service.gapAfter,
+  opensDays: service.opensDays,
+  closesMinutes: service.closesMinutes,
+  lateMinutes: service.lateMinutes,
+  membersOnly: service.whoBooks === "members",
+  payThere: service.payThere,
+  video: service.video,
+  videoLink: service.videoLink ?? "",
+  online: service.online,
+});
+
+/** A typed amount: null when empty, undefined when it is not one. */
+export function amountOf(value: string): number | null | undefined {
+  const text = value.trim().replace(/^\$/, "").replaceAll(",", "");
+  if (!text) return null;
+  const amount = Number(text);
+  return Number.isFinite(amount) && amount >= 0 ? amount : undefined;
+}
+
+/** A typed length in minutes the host takes, or null. */
+export function minutesOf(value: string): number | null {
+  const minutes = Number(value.trim());
+  return value.trim() &&
+    Number.isInteger(minutes) &&
+    minutes >= 5 &&
+    minutes <= 480 &&
+    minutes % 5 === 0
+    ? minutes
+    : null;
+}
+
+export interface Problems {
+  lengths?: string;
+  staff?: string;
+  video?: string;
+}
+
+/** What has to be put right before it is saved, each beside what it is about. */
+export function problemsOf(draft: Draft): Problems {
+  const minutes = draft.lengths.map((l) => minutesOf(l.minutes));
+  const prices = draft.lengths.map((l) => amountOf(l.price));
+  const lengths = minutes.includes(null)
+    ? t("gym.setUp.badLength")
+    : new Set(minutes).size < minutes.length
+      ? t("gym.setUp.sameLength")
+      : prices.includes(undefined)
+        ? t("gym.setUp.badPrice")
+        : draft.payThere && prices.includes(null)
+          ? t("gym.setUp.noPrice")
+          : null;
+  const staff = draft.staff.some((s) => amountOf(s.extra) === undefined)
+    ? t("gym.setUp.badPrice")
+    : null;
+  const link = draft.videoLink.trim();
+  const video =
+    draft.video && link && !/^https:\/\/\S+\.\S+$/.test(link) ? t("gym.setUp.badLink") : null;
+  return {
+    ...(lengths ? { lengths } : {}),
+    ...(staff ? { staff } : {}),
+    ...(video ? { video } : {}),
+  };
+}
+
+/** What the host is asked to save. Only for a draft `problemsOf` finds nothing in. */
+export const saveOf = (draft: Draft): OneToOneSave => ({
+  ...(draft.serviceId ? { serviceId: draft.serviceId } : {}),
+  title: draft.title.trim(),
+  description: draft.description.trim() || null,
+  lengths: draft.lengths.map((l) => ({
+    id: l.id,
+    minutes: minutesOf(l.minutes) ?? 0,
+    price: amountOf(l.price) ?? null,
+    uses: Number(l.uses) || 1,
+  })),
+  staff: draft.staff.map((s) => ({ staffMemberId: s.id, extra: amountOf(s.extra) ?? 0 })),
+  roomIds: draft.roomIds,
+  gapAfter: draft.gapAfter,
+  opensDays: draft.opensDays,
+  closesMinutes: draft.closesMinutes,
+  lateMinutes: draft.lateMinutes,
+  whoBooks: draft.membersOnly ? "members" : "members_visitors",
+  payThere: draft.payThere,
+  video: draft.video,
+  videoLink: draft.video ? draft.videoLink.trim() || null : null,
+  online: draft.online,
+});
+
+/** "12 hours", "2 days", "45 minutes": how long before, in the largest whole unit. */
+export function howLong(minutes: number): string {
+  if (minutes >= 2880 && minutes % 1440 === 0) {
+    return t("gym.setUp.days", { count: minutes / 1440 });
+  }
+  if (minutes >= 60 && minutes % 60 === 0) return t("gym.setUp.hours", { count: minutes / 60 });
+  return t("gym.setUp.minutes", { count: minutes });
+}

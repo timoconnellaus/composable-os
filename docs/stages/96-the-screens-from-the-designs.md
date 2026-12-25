@@ -1,5 +1,10 @@
 # Stage 96: The screens, from the designs
 
+**Note, 2026-12-23:** a record of its time. The design files, the generator and the frames check are
+gone, and the views it wrote are hand-owned code
+([ADR 1830](../adr/1830-figcraft-is-retired-and-every-view-is-hand-owned.md)). A screen is built from
+the mock-up the owner agreed (ADR 1770).
+
 Read first: [`AGENTS.md`](../../AGENTS.md), [`CONTEXT.md`](../../CONTEXT.md),
 [ADR 1220](../adr/1220-screens-generated-from-their-frames.md) (this stage's decision),
 [ADR 1210](../adr/1210-design-and-code-kept-in-step-by-three-checks.md) and stage
@@ -661,7 +666,8 @@ parallel).
   host's); a refused PIN has no words in the design. After design/figcraft-gym e3807108f (keyed
   words take their names as values), 82876 counts the wrong tries: waiting too, since the host
   keeps none per member (ADR 0782 locks a device's name entry), so `CheckInPinScreen` gives
-  `count={0}`, never shown. After the gym editor's fixes (merged 7cd5dbdec,
+  `count={0}`, never shown. (2026-12-23: both views are taken over by hand, ADR 1770, for the
+  members' app; a refused PIN shows the host's reason, and the frames are not checked.) After the gym editor's fixes (merged 7cd5dbdec,
   9fbcdcc31; regenerated e92adee87, 41e9ef841, 0c27e1b57; generator 98bc12a24, 581a146c5,
   5844ed1d9, 26f817dbb): the pause sheet 95309 passes; PinDots draws 1 to 4; the Kiosk part has its
   screen slot. The website's My code (9ad889675, docs ba37a0049), a Bookings block

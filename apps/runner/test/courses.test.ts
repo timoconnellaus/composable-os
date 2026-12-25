@@ -1,8 +1,8 @@
 // Stage 42, build steps 4, 6 and 8 (the assistant's draft): the Courses pack (packs/courses) in
-// the real host, beside Programs, installed as shipped, with real Postgres, the real payments gatekeeper
-// and its fake provider, and the fake Stream (the video host, ADR 0475).
+// the real host, installed as shipped, first alone and then beside Programs, with real Postgres, the
+// real payments gatekeeper and its fake provider, and the fake Stream (the video host, ADR 0475).
 //
-// Acceptance criteria: 1 (without the pack, none of it; it requires Programs), 4 (buying a course
+// Acceptance criteria: 1 (without the pack, none of it; without Programs, no session lessons, ADR 1130), 4 (buying a course
 // grants one enrolment in the paid batch; the buyer reads the holders' parts and plays a lesson's
 // video; a full refund, approved by a person, voids it in the refund's batch and the next lesson
 // read is not found; past its `until` nothing), 5 (a bundle reaches its courses and no other; a
@@ -21,6 +21,7 @@ import {
   extensionDashboardId,
   getObject,
   type InvocationContext,
+  type ObjectDefinition,
   type OutsideInvocationContext,
   refreshSchemaRegistry,
   setVideoHost,
@@ -28,9 +29,11 @@ import {
 import { jsonColumn } from "@composable-os/db";
 import { env } from "@composable-os/db/testing/env";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { republishedMediaWrites } from "../../../packages/core/src/records/publish.ts";
 import {
   COURSES_HOOKS_CALL,
   createCoursesHooks,
+  lessonKindsOf,
   refreshInMs,
 } from "../../../packs/courses/client/index.ts";
 import type { Outline } from "../../../packs/courses/outline.ts";
@@ -231,23 +234,33 @@ beforeAll(async () => {
   admin = await createAdmin();
   await setPreset("balanced");
 
-  // Courses requires Programs: installed first, it is refused and says so.
+  // Courses needs no other pack (stage 78 step 6): it is installed first, alone.
   await refreshSchemaRegistry(db.query);
   expect(getObject(COURSE)).toBeUndefined();
+  await run("extension.install", { id: "courses", shipped: true }, staff(admin));
+  await refreshSchemaRegistry(db.query);
+  expect(getObject(COURSE)).toBeDefined();
+  // A lesson that is a training session is a part of it, off until Programs is here: no such
+  // lesson can be saved, and nothing starts one.
+  const session = { kind: "session", key: "day-1", title: "Day one", program: "rec_none" };
   const early = await refusal(
-    run("extension.install", { id: "courses", shipped: true }, staff(admin)),
+    create(COURSE, {
+      title: "Session first",
+      slug: "session-first",
+      outline: {
+        sections: [{ key: "s", title: "S", lessons: [{ ...session, week: 1, session: 0 }] }],
+      },
+    }),
   );
-  expect(JSON.stringify(early)).toContain("requires the programs extension");
+  expect(early.code).toBe("invalid_input");
+  expect(JSON.stringify(early)).toContain("lessons");
+  const start = await refusal(
+    run("x.courses.startSession", { courseId: "rec_none", lessonKey: "day-1" }, staff(admin)),
+  );
+  expect(start.code).toBe("unknown_operation");
   // Programs requires Bookings (stage 78, ADR 0980), whose class types it assigns to.
   await run("extension.install", { id: "bookings", shipped: true }, staff(admin));
   await run("extension.install", { id: "programs", shipped: true }, staff(admin));
-  // And Content, whose rich text blocks draw a text lesson: without it, refused again.
-  const second = await refusal(
-    run("extension.install", { id: "courses", shipped: true }, staff(admin)),
-  );
-  expect(JSON.stringify(second)).toContain("requires the content extension");
-  await run("extension.install", { id: "content", shipped: true }, staff(admin));
-  await run("extension.install", { id: "courses", shipped: true }, staff(admin));
   await refreshSchemaRegistry(db.query);
   // Enrolments for a course, for a bundle, a course subscription (stage 32a, ADR 0488), and a
   // membership whose plan includes online courses (ADR 1280; nothing here without Memberships).
@@ -1207,5 +1220,154 @@ describe("the Courses dashboard and stats on the progress above (stage 67)", () 
     // Each week is the Monday it starts, and the weeks hold every lesson done.
     expect(stats.byWeek.every((w) => new Date(`${w.week}T00:00:00Z`).getUTCDay() === 1)).toBe(true);
     expect(stats.byWeek.reduce((n, w) => n + w.done, 0)).toBe(done);
+  });
+});
+
+describe("Programs switched off (stage 78 step 6, ADR 1130)", () => {
+  const lessonKeys = async (me: Awaited<ReturnType<typeof as>>) => {
+    const course = await run<{ sections: { lessons: { key: string }[] }[] }>(
+      "x.courses.course",
+      { slug: "handstands-101" },
+      me,
+    );
+    return course.sections.flatMap((s) => s.lessons.map((l) => l.key));
+  };
+
+  const kinds = async () =>
+    lessonKindsOf(await run("schema.objects", { object: COURSE }, staff(admin)));
+
+  it("a student keeps the course without its session lessons, which come back with Programs", async () => {
+    const student = await createCustomer("programs-off");
+    await run(
+      "x.courses.enrol",
+      { personId: student.principal.personId, courseId, reason: "Programs off" },
+      staff(admin),
+    );
+    const me = as(student.principal);
+    const before = await lessonKeys(me);
+    expect(before).toContain("day-1");
+
+    await run("extension.disable", { id: "programs" }, staff(admin));
+    await refreshSchemaRegistry(db.query);
+    expect(await lessonKeys(me)).toEqual(before.filter((key) => key !== "day-1"));
+    // The course builder and `cos courses import` read what a course may hold from the schema.
+    expect((await kinds())?.sort()).toEqual(["download", "text", "video"]);
+    const read = await run<{ lesson: { kind: string } }>(
+      "x.courses.lesson",
+      { courseId, lessonKey: "wrists" },
+      me,
+    );
+    expect(read).toBeTruthy();
+    expect(
+      (await refusal(run("x.courses.startSession", { courseId, lessonKey: "day-1" }, me))).code,
+    ).toBe("unknown_operation");
+
+    await run("extension.enable", { id: "programs" }, staff(admin));
+    await refreshSchemaRegistry(db.query);
+    expect(await lessonKeys(me)).toEqual(before);
+    expect(await kinds()).toContain("session");
+  });
+
+  it("a course published meanwhile plays its session lessons' videos once Programs is back", async () => {
+    const student = await createCustomer("published-meanwhile");
+    const me = as(student.principal);
+    const followAlong = await readyVideo("follow-along.mp4");
+    const sections = outline(lessonVideo).sections.map((section) => ({
+      ...section,
+      lessons: section.lessons.map((l) =>
+        l.kind === "session" ? { ...l, video: { media: followAlong } } : l,
+      ),
+    }));
+    const id = await create(COURSE, {
+      title: "Published meanwhile",
+      price: 20,
+      outline: { sections },
+    });
+    await publish(COURSE, id);
+    await run(
+      "x.courses.enrol",
+      { personId: student.principal.personId, courseId: id, reason: "Published meanwhile" },
+      staff(admin),
+    );
+    const watch = () =>
+      run<{ hls: string }>(
+        "media.play",
+        { id: followAlong, record: { object: COURSE, id }, field: "outline" },
+        me,
+      );
+    expect((await watch()).hls).toBeTruthy();
+    // Every answer cached for the public is of the outline as it was: the generation moves on.
+    const generation = async () =>
+      (
+        await rawSql.first<{ generation: number }>(
+          "SELECT generation FROM core_content_generation WHERE object_type = ?",
+          COURSE,
+        )
+      )?.generation ?? 0;
+    const before = await generation();
+
+    await run("extension.disable", { id: "programs" }, staff(admin));
+    expect(await generation()).toBeGreaterThan(before);
+    await refreshSchemaRegistry(db.query);
+    await run(
+      "record.update",
+      { object: COURSE, id, values: { title: "Published while it was off" } },
+      staff(admin),
+    );
+    await publish(COURSE, id);
+    expect((await refusal(watch())).code).toBe("not_found");
+
+    const off = await generation();
+    await run("extension.enable", { id: "programs" }, staff(admin));
+    expect(await generation()).toBeGreaterThan(off);
+    await refreshSchemaRegistry(db.query);
+    expect((await watch()).hls).toBeTruthy();
+  });
+
+  it("Courses switched off meanwhile takes its parts as they are when it is back", async () => {
+    const turn = async (id: string, on: boolean) => {
+      await run(on ? "extension.enable" : "extension.disable", { id }, staff(admin));
+      await refreshSchemaRegistry(db.query);
+    };
+    // Programs goes while Courses is off: no session lesson once Courses is back.
+    await turn("courses", false);
+    await turn("programs", false);
+    await turn("courses", true);
+    expect(await kinds()).not.toContain("session");
+    // And comes back while it is off.
+    await turn("courses", false);
+    await turn("programs", true);
+    await turn("courses", true);
+    expect(await kinds()).toContain("session");
+  });
+
+  it("a publish that lands while the part turns on keeps its own media", async () => {
+    const [first, second] = [await readyVideo("first.mp4"), await readyVideo("second.mp4")];
+    const shown = (media: string) => ({
+      sections: [
+        {
+          key: "s",
+          title: "S",
+          lessons: [{ kind: "video", key: "v", title: "V", preview: true, video: { media } }],
+        },
+      ],
+    });
+    const id = await create(COURSE, { title: "Raced", price: 5, outline: shown(first) });
+    await publish(COURSE, id);
+    const definition = getObject(COURSE) as ObjectDefinition;
+    const late = await republishedMediaWrites(db.query, [definition]);
+    await run(
+      "record.update",
+      { object: COURSE, id, values: { outline: shown(second) } },
+      staff(admin),
+    );
+    await publish(COURSE, id);
+    // Refused whole: the publish found its media with the schema before (issue #1152).
+    await expect(db.batch(late)).rejects.toThrow("core_moved_meanwhile");
+    const rows = await rawSql.all<{ media_id: string }>(
+      "SELECT media_id FROM core_published_media WHERE record_id = ?",
+      id,
+    );
+    expect(rows.map((r) => r.media_id)).toEqual([second]);
   });
 });

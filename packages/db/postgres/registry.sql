@@ -326,10 +326,10 @@ CREATE TRIGGER registry_sender_domains_12_one_tree_update BEFORE UPDATE OF domai
 
 -- registry:upgrade
 -- Everything after the line above runs again on a registry that is already made, at every upgrade
--- (`prepareFleetDatabase`; stage 133, ADR 1810). So each statement here can run any number of times
+-- (`prepareFleetDatabase`; stage 133, ADR 1820). So each statement here can run any number of times
 -- (IF NOT EXISTS, OR REPLACE), and only adds: the release before may still be running on it.
 
--- The domains of the products (stage 133, ADR 1810): many clients of one product share one, each on
+-- The domains of the products (stage 133, ADR 1820): many clients of one product share one, each on
 -- its own name below it. One is the product's current domain; an older one stays, and stays
 -- protected, until every client has left it.
 CREATE TABLE IF NOT EXISTS registry_product_domains (

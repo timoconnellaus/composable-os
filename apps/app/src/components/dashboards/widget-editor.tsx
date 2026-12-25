@@ -18,7 +18,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@composable-os/ui/components/dialog";
-import { Field, FieldError, FieldLabel } from "@composable-os/ui/components/field";
+import { Field, FieldError, FieldLabel, Form } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
 import {
   Select,
@@ -30,7 +30,7 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@composable-os/ui/components/tabs";
 import { Textarea } from "@composable-os/ui/components/textarea";
 import { SparklesIcon } from "lucide-react";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useAiOn } from "#/lib/ai";
 import { callOp } from "#/lib/operations";
 import { errorMessage } from "#/lib/query";
@@ -159,7 +159,11 @@ export function WidgetEditor({
     }
   }
 
+  const formId = useId();
+
   async function save() {
+    // Its title is on the other tab: go there, where it is asked for.
+    if (!widget.title.trim()) return setTab("manual");
     const spec = withClickThrough();
     if (!spec) return;
     if (spec.type !== "markdown" && !(await runPreview(spec))) return;
@@ -205,23 +209,38 @@ export function WidgetEditor({
             </TabsList>
           )}
           <TabsContent value="describe" className="grid gap-3 pt-3">
-            <FieldLabel htmlFor="widget-prompt">What should it show?</FieldLabel>
-            <Textarea
-              id="widget-prompt"
-              value={prompt}
-              onChange={(e) => setPrompt(e.target.value)}
-              placeholder="e.g. a bar chart of tasks by status"
-              rows={3}
-            />
-            <Button
-              className="justify-self-start"
-              disabled={busy || prompt.trim().length < 3}
-              onClick={() => void describeWidget()}
-              data-testid="describe-widget"
+            <Form
+              className="grid gap-3"
+              onSubmit={(event) => {
+                event.preventDefault();
+                void describeWidget();
+              }}
             >
-              <SparklesIcon />
-              {busy ? "Building…" : "Build widget"}
-            </Button>
+              <Field
+                className="grid gap-3"
+                need="required"
+                missing="Say what the widget should show"
+                empty={prompt.trim().length < 3}
+              >
+                <FieldLabel htmlFor="widget-prompt">What should it show?</FieldLabel>
+                <Textarea
+                  id="widget-prompt"
+                  value={prompt}
+                  onChange={(e) => setPrompt(e.target.value)}
+                  placeholder="e.g. a bar chart of tasks by status"
+                  rows={3}
+                />
+              </Field>
+              <Button
+                type="submit"
+                className="justify-self-start"
+                disabled={busy}
+                data-testid="describe-widget"
+              >
+                <SparklesIcon />
+                {busy ? "Building…" : "Build widget"}
+              </Button>
+            </Form>
             {aiMessage && (
               <p
                 className="rounded-md border p-3 text-sm text-muted-foreground"
@@ -255,9 +274,16 @@ export function WidgetEditor({
             value="manual"
             className="grid gap-4 pt-3 lg:grid-cols-[minmax(0,1fr)_16rem]"
           >
-            <div className="grid content-start gap-3">
+            <Form
+              id={formId}
+              className="grid content-start gap-3"
+              onSubmit={(event) => {
+                event.preventDefault();
+                void save();
+              }}
+            >
               <div className="grid gap-3 sm:grid-cols-2">
-                <Field className="grid gap-1.5">
+                <Field className="grid gap-1.5" need="required" missing="Add a title">
                   <FieldLabel htmlFor="widget-title">Title</FieldLabel>
                   <Input
                     id="widget-title"
@@ -426,7 +452,7 @@ export function WidgetEditor({
                   <WidgetBody widget={widget} data={{ ...preview, previous: preview.previous }} />
                 </div>
               )}
-            </div>
+            </Form>
             <SchemaSidebar />
           </TabsContent>
         </Tabs>
@@ -445,8 +471,11 @@ export function WidgetEditor({
             </Button>
           )}
           <Button
-            disabled={busy || !widget.title.trim()}
-            onClick={() => void save()}
+            disabled={busy}
+            // The form is only drawn on the Manual tab.
+            {...(tab === "manual"
+              ? { type: "submit" as const, form: formId }
+              : { type: "button" as const, onClick: () => void save() })}
             data-testid="save-widget"
           >
             Save widget

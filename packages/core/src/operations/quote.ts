@@ -164,7 +164,11 @@ export const quoteWithdraw = defineOperation({
       id: doc.id,
       action: "update",
       before: { state: doc.state },
-      after: { state: "withdrawn", ...(input.reason ? { reason: input.reason } : {}) },
+      after: {
+        state: "withdrawn",
+        personId: doc.person_id,
+        ...(input.reason ? { reason: input.reason } : {}),
+      },
     });
     return quoteAfter(ctx, doc.id);
   },
@@ -280,7 +284,7 @@ export const quoteExpireDue = defineOperation({
         id: quote.id,
         action: "update",
         before: { state: "sent" },
-        after: { state: "expired" },
+        after: { state: "expired", personId: quote.person_id },
       });
     }
     return { expired: due.map((q) => q.id) };
@@ -326,6 +330,8 @@ export const quoteAccept = defineOperation({
   hostInternal: true,
   mcp: { expose: false },
   publicLimit: { tier: "write", addressCounts: "invalid" },
+  // The office may be changing the job it is about at that moment (ADR 1850).
+  readAgain: true,
   // The token, the name typed and the signature never reach the audit log.
   redact: ["token", "typedName", "signature"],
   auditSummary: (output) => ({

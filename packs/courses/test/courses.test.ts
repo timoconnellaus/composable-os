@@ -12,12 +12,12 @@ import courses from "../index.ts";
 import {
   completion,
   findLesson,
-  OUTLINE_SCHEMA,
   type Outline,
   outlineProblems,
   sessionPrograms,
   watchedToEnd,
 } from "../outline.ts";
+import { OUTLINE_BESIDE_PROGRAMS } from "./outline-schema.ts";
 
 const STAFF = { kind: "staff", userId: "usr_admin", name: "Sam" } as const;
 const STUDENT = { kind: "customer", customerId: "cus_1", personId: "per_student" } as const;
@@ -75,14 +75,14 @@ afterEach(() => {
 });
 
 describe("the manifest and the outline", () => {
-  it("passes the contract and requires Programs and Content", () => {
+  it("passes the contract and requires no other pack", () => {
     const host = createTestHost(courses, {
       validate: {
         knownObjects: ["programs.program", "programs.assignment", "programs.session"],
       },
     });
     expect(host.issues).toEqual([]);
-    expect(host.manifest.requires).toEqual(["programs", "content"]);
+    expect(host.manifest.requires).toBeUndefined();
   });
 
   it("declares the course plan, and a course's access through a subscription to it", () => {
@@ -132,7 +132,7 @@ describe("the manifest and the outline", () => {
   });
 
   it("takes every kind of lesson, and refuses a broken one with its path", () => {
-    expect(validateDocument(OUTLINE_SCHEMA, outline, { maxBytes: 524_288 }).ok).toBe(true);
+    expect(validateDocument(OUTLINE_BESIDE_PROGRAMS, outline, { maxBytes: 524_288 }).ok).toBe(true);
     const broken = structuredClone(outline) as unknown as {
       sections: { lessons: Record<string, unknown>[] }[];
     };
@@ -143,7 +143,7 @@ describe("the manifest and the outline", () => {
       week: 60,
       session: 0,
     };
-    const result = validateDocument(OUTLINE_SCHEMA, broken);
+    const result = validateDocument(OUTLINE_BESIDE_PROGRAMS, broken);
     expect(result.ok).toBe(false);
     if (!result.ok) {
       expect(result.issues.map((i) => i.path.join("."))).toEqual(
@@ -156,11 +156,11 @@ describe("the manifest and the outline", () => {
       ...(outline.sections[0]?.lessons[0] as object),
       key: "Bad Key",
     };
-    expect(validateDocument(OUTLINE_SCHEMA, badKey).ok).toBe(false);
+    expect(validateDocument(OUTLINE_BESIDE_PROGRAMS, badKey).ok).toBe(false);
   });
 
   it("is read without a lesson's material by someone without access, except a free preview", () => {
-    const outside = redactDocument(OUTLINE_SCHEMA, outline) as Outline;
+    const outside = redactDocument(OUTLINE_BESIDE_PROGRAMS, outline) as Outline;
     expect(findLesson(outside, "welcome")).toMatchObject({ video: { media: "med_preview" } });
     const wrists = findLesson(outside, "wrists");
     expect(wrists).toMatchObject({ key: "wrists", title: "Wrists", duration: 8 });
@@ -168,7 +168,7 @@ describe("the manifest and the outline", () => {
     expect(findLesson(outside, "notes")).not.toHaveProperty("body");
     expect(findLesson(outside, "day-1")).not.toHaveProperty("program");
     expect(findLesson(outside, "sheet")).not.toHaveProperty("file");
-    expect(redactDocument(OUTLINE_SCHEMA, outline, { holder: true })).toEqual(outline);
+    expect(redactDocument(OUTLINE_BESIDE_PROGRAMS, outline, { holder: true })).toEqual(outline);
   });
 
   it("counts every lesson but a download, and a video watched to its last 10 seconds", () => {
@@ -192,7 +192,7 @@ describe("the manifest and the outline", () => {
       title: "Again",
       body: { blocks: [] },
     });
-    const refused = validateDocument(OUTLINE_SCHEMA, across);
+    const refused = validateDocument(OUTLINE_BESIDE_PROGRAMS, across);
     expect(refused.ok).toBe(false);
     if (!refused.ok) {
       expect(refused.issues).toEqual([
@@ -627,7 +627,7 @@ describe("the tools", () => {
     const made = host.records.get("courses.course")?.get(out.courseId) as
       | { outline: Outline }
       | undefined;
-    expect(validateDocument(OUTLINE_SCHEMA, made?.outline).ok).toBe(true);
+    expect(validateDocument(OUTLINE_BESIDE_PROGRAMS, made?.outline).ok).toBe(true);
   });
 
   it("startSession: the student's own session for a session lesson", async () => {
@@ -733,7 +733,7 @@ describe("the outline Programs writes for a program's sales page (stage 101)", (
       preview: "w1-s1",
     });
     expect(outline.sections[0]?.lessons[0]?.sample).toContain("Ring row");
-    expect(validateDocument(OUTLINE_SCHEMA, outline, { maxBytes: 524_288 }).ok).toBe(true);
+    expect(validateDocument(OUTLINE_BESIDE_PROGRAMS, outline, { maxBytes: 524_288 }).ok).toBe(true);
   });
 });
 

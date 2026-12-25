@@ -590,18 +590,12 @@ built screen in a `kim review`.
 running, once. A binding to an agreed pattern (U37) is approved by the owner in the component
 workbench, drawn from sample rows at its four widths, many in one sitting.
 
-**Amended 2026-12-08 (owner):** the design a screen is built from is its frame in FigCraft, drawn
-from the shared parts' components ([`design/README.md`](../design/README.md)). The frame takes the
-place of the mockup for a hand-written block and of the workbench approval for a binding; the
-component workbench is dropped. The PR links the agreed frame and its exported picture in place of
-a mockup. A pattern is still agreed running, once, and the owner still passes every built screen
-in a `kim review`, checked against its frame.
-
-**Amended 2026-12-23 (owner, ADR 1770):** FigCraft is out of the flow. The design a screen is built
-from is the mock-up the owner agreed, drawn from the shared parts; no frame is drawn for a new or
-changed screen, and its view is written by hand from the shared parts. The PR links the agreed
-mock-up and shows the built screen beside it. A view still generated from a frame is held to that
-frame until its screen changes.
+**Amended 2026-12-23 (owner, ADRs 1770 and 1830):** the design a screen is built from is the
+mock-up the owner agreed, drawn from the shared parts, for a hand-written block and for a binding
+alike; the component workbench is dropped. The view is written by hand from the shared parts, and
+the PR links the agreed mock-up and shows the built screen beside it. A pattern is still agreed
+running, once, and the owner still passes every built screen in a `kim review`. (From 2026-12-08
+to 2026-12-23 the design was a FigCraft frame; FigCraft is retired.)
 
 **Example:** "orders to send" drawn as a queue with each order's picture, buyer, what to pack and
 "Mark sent", agreed, then built. A list that appears because the shipment object exists breaks it.
@@ -695,9 +689,8 @@ declaration. It stays tailored only while each slot is a decision somebody made:
 the fields is the generic screen again.
 
 **Check:** the object's binding fills every required slot and passes `cos ext check`, which prints
-its table of the nine tests (U34). The owner approved it in the workbench (amended 2026-12-08: he
-agrees its FigCraft frame instead, U33; the workbench is dropped; amended 2026-12-23, ADR 1770:
-he agrees its mock-up, and no frame is drawn). A slot or option is added to a pattern
+its table of the nine tests (U34). The owner agreed its mock-up (U33, amended
+2026-12-23). A slot or option is added to a pattern
 only by a dated line in `screen-patterns.md` the owner agreed.
 
 **Example:** faults to fix as a queue binding: the item's name and photo, what is wrong, how bad,
@@ -851,7 +844,7 @@ A whole screen shrunk to fit a column cannot be read, so it shows only that the 
 app.
 
 **Check:** each product picture makes one point, and its text is readable at the size it is shown
-on a phone. A phone screen sits in a phone. What the picture shows exists in the design files.
+on a phone. A phone screen sits in a phone. What the picture shows is a real screen of the product.
 
 **Example:** the crew's map with the van on its route, inside a phone, passes. So does one stock
 row with the van that is below its minimum. The whole Stock screen at a third of its size breaks
@@ -867,7 +860,7 @@ it.
 and, on a tall screen, the main button (2026-12-08). The person could not see the result or press
 the next thing until it went away.
 
-**Check:** each frame that shows a toast is drawn on the shortest and the tallest phone. Nothing a
+**Check:** each screen that shows a toast is drawn on the shortest and the tallest phone. Nothing a
 person can press is under the toast, and the row it names is visible.
 
 **Example:** "Transfer sent" above the tab bar, with the transfer's row in view, passes. The same
@@ -893,13 +886,13 @@ it.
 
 ### U47. A pane that can be empty is drawn empty
 
-**Rule:** a layout with a pane that depends on a list or a selection has a frame for an empty list
-and a frame for nothing selected.
+**Rule:** a layout with a pane that depends on a list or a selection is designed for an empty list
+and for nothing selected.
 
 **Why:** the list beside the open item in the Tradies designs had no look for nothing open
 (2026-12-08), so the first thing a person would see on that screen was never designed.
 
-**Check:** each such layout in a design file has both frames, and the empty pane says what goes
+**Check:** the mock-ups of each such layout show both, and the empty pane says what goes
 there only where the person would not know (U10).
 
 **Example:** the visits to arrange list with no visit open, showing the list at full width, passes.
@@ -952,18 +945,16 @@ fault before it reads a number.
 
 **Check:** in each row of cards, measure every card's height and where each part starts. Any
 difference fails. A label fits on one line at the narrowest desktop width, or every label in the
-row keeps room for the same number of lines. `node design/check.mjs` fails a design file with a
-row of the same card at different heights.
+row keeps room for the same number of lines.
 
 The cells of a grid (a week of shifts, one row per person) follow the same rule whatever each
 cell holds: a shift, a day away and a day with nothing are one part in three states, all one
-height. The roster drew "At TAFE" as a one-line part beside two-line shifts, and the check missed
-it because it compared only cards of the same part (2026-12-09). It now compares the cards in the
+height. The roster drew "At TAFE" as a one-line part beside two-line shifts (2026-12-09). Compare the
 cells of a grid row by height whatever part each is.
 
 A chart's legend is not a grid: its keys (`LegendKey`) each hold the mark of their own series, a
-bar's swatch beside a dashed line, and the marks are not cards. The check leaves a row of legend
-keys out, and nothing else (2026-12-09).
+bar's swatch beside a dashed line, and the marks are not cards. A row of legend keys is left
+out, and nothing else (2026-12-09).
 
 **Example:** "Awaiting tenant" and "Order received" on one line each, their counts on one line
 across the row, passes. "Waiting on the tenant" on two lines beside "Order received" on one, with
@@ -978,9 +969,8 @@ every screen and at every width. A screen drawn after an action shows the count 
 
 **Why:** a badge that says 2 above three rows makes the reader count the rows and then doubt both.
 
-**Check:** count the rows under each heading with a count. `node design/check.mjs` fails a design
-file where a group's count is not its rows, unless the product's story names the screen as a list
-that runs past the picture.
+**Check:** count the rows under each heading with a count. A list that runs past the picture is the
+one exception.
 
 **Example:** "Waiting on the tenant 3" above three work orders passes. The same heading still
 saying 2 after a third tenant is texted breaks it.
@@ -1019,8 +1009,7 @@ name happened to end, so the level and the count of programs were off the screen
 
 **Check:** `apps/app/e2e/screen-pages.spec.ts`: at 390 px the bank's controls are inside the page,
 the page does not scroll sideways, and each row's lines start at one place; at 1280 px each row's
-second column starts at the same place. The generator writes the phone rule for a desk-only screen
-(`design/tools/gen/core.mjs`, `deskOnly`), and `--phone` joins a part's two sets.
+second column starts at the same place.
 
 **Example:** the bank at 390 px with the search and three filters stacked full width passes. The
 same filters in one row, the last two past the edge, break it.

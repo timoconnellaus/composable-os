@@ -74,6 +74,8 @@ export function subscriptionOf(
   const status = s.status as PaymentsSubscriptionStatus;
   const currency = s.currency;
   const interval = s.interval === null ? null : (s.interval as PaymentsInterval);
+  // Left out by a delivery from before stage 151: every one interval.
+  const intervalCount = s.intervalCount ?? 1;
   const times = {
     trialEnd: when(s.trialEnd ?? null),
     cancelAt: when(s.cancelAt ?? null),
@@ -93,6 +95,8 @@ export function subscriptionOf(
     typeof currency !== "string" ||
     !/^[A-Za-z]{3}$/.test(currency) ||
     (interval !== null && !INTERVALS.includes(interval)) ||
+    !minor(intervalCount) ||
+    intervalCount < 1 ||
     typeof s.cancelAtPeriodEnd !== "boolean" ||
     Object.values(times).some((t) => t === undefined) ||
     !observedAt ||
@@ -109,6 +113,7 @@ export function subscriptionOf(
     amount: s.amount,
     currency: currency.toUpperCase(),
     interval,
+    intervalCount,
     cancelAtPeriodEnd: s.cancelAtPeriodEnd,
     cancelAt: times.cancelAt as string | null,
     trialEnd: times.trialEnd as string | null,

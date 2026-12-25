@@ -1,10 +1,9 @@
 // Team settings (Tradies' Team slice): how the roster, timesheets and pay periods work, as
-// sentences whose choices are Rostering's settings, then the duties. The view is generated from the
-// design (settings-view.tsx, design/apps/trade.figcraft#318146); this file holds its data: core's
-// extensionSettings for Rostering (each choice saved as it is picked, checked by the host), the
-// duties and their running series, and the checklists' steps. Nothing here decides what a setting
-// does or whether a value is allowed: the host refuses what it will not take, and the refusal is
-// shown.
+// sentences whose choices are Rostering's settings, then the duties. The view (settings-view.tsx)
+// draws it; this file holds its data: core's extensionSettings for Rostering (each choice saved as
+// it is picked, checked by the host), the duties and their running series, and the checklists'
+// steps. Nothing here decides what a setting does or whether a value is allowed: the host refuses
+// what it will not take, and the refusal is shown.
 
 import type { ScreenLinks } from "@composable-os/client";
 import {

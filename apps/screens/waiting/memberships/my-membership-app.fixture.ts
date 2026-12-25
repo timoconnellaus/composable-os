@@ -1,6 +1,5 @@
-// The sample data of MyMembershipAppView's frames (design/apps/gym.figcraft#101944), written by design/tools/gen.mjs
-// --fixture: each frame's rows and data as the design draws them, edited by the step into the
-// operation's output shape. A frames check draws the screen with each (design/frames.json).
+// The sample data of MyMembershipAppView's mock-ups: each one's rows and data, in the operation's
+// output shape.
 import type { MyMembershipAppViewProps } from "./my-membership-app.tsx";
 
 // What the frames draw that no {field} names: the lines under the titles and the empty state's
@@ -137,7 +136,9 @@ export const fixture = {
         divider: true,
       },
     ],
+    fromLabel: "From",
     from: "2026-12-14",
+    backLabel: "Back",
     back: "2027-01-11",
     value4: "2026-08-03",
     value5: "2027-01-11",
@@ -206,7 +207,9 @@ export const fixture = {
         divider: true,
       },
     ],
+    fromLabel: "From",
     from: "2026-12-14",
+    backLabel: "Back",
     back: "2027-01-11",
     day3: "Monday",
     retryOn: "2026-12-10",
@@ -306,7 +309,9 @@ export const fixture = {
     day2: "2027-01-05",
     detail4: "1 to 8 weeks",
     detail5: "4 weeks' notice",
+    fromLabel: "From",
     from: "2026-12-14",
+    backLabel: "Back",
     back: "2027-01-11",
     paused: true,
   },
@@ -315,7 +320,9 @@ export const fixture = {
     price: 6500,
     currency: "AUD",
     membershipName: "The Athlete",
+    fromLabel: "From",
     from: "2026-12-14",
+    backLabel: "Back",
     back: "2027-01-11",
     value: "Mon 14 Dec, $65.00",
     value2: "Unlimited classes, open gym",

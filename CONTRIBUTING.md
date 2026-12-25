@@ -7,6 +7,8 @@ Thanks for helping. This page is for people; coding agents also follow [`AGENTS.
 - Read [`docs/architecture.md`](docs/architecture.md) and use the words in
   [`CONTEXT.md`](CONTEXT.md). Significant decisions are recorded in [`docs/adr/`](docs/adr/).
 - For anything bigger than a small fix, open an issue first so we can agree on the approach.
+- Every piece of work has an issue ([ADR 1950](docs/adr/1950-every-piece-of-work-has-an-issue.md)).
+  Label it `building` when you start.
 
 ## Licence and the CLA
 
@@ -45,6 +47,9 @@ no live screens until stages 71 to 74 bring them to Node: those say they are not
   still need the Workers pool (they test what stages 69 to 74 and 97 replace) are each app's
   `test/on-workers.ts`, each with its stage, and run on the Workers config until that stage moves
   them; the gatekeepers' suites too. Prefer integration tests against real bindings over mocks.
+- A change to a shared pack is tried in two kinds of business, a gym and a trades business (ADR
+  1910): `pnpm --filter @composable-os/runner test:products modules-`. A new general pack adds its
+  journey in `products/src/testing/modules/`.
 - Only the entries (`apps/app/node/main.mjs`, `node/dev.mjs`) read `process.env`; everything else
   reads the `Env` the host builds from it (`scripts/check-module-env.mjs`, in `pnpm lint`).
 - Biome formats and lints (`pnpm format`). TypeScript is strict.
@@ -147,7 +152,9 @@ pnpm --filter @composable-os/app exec playwright test deals --project=desktop
   the unit shards the change reaches, each limited to the packages it reaches
   (`scripts/ci-unit-shards.mjs --matrix --changed`: turbo's affected packages and their
   dependents, plus a package whose turbo.json `inputs` name a changed file; a change outside
-  every package runs every shard). No npm packages job and no Playwright.
+  every package runs every shard). **Screens**, the checks that read the drawn screens and the shared
+  parts, runs when the change can alter one (`scripts/ci-screens.mjs`). No npm packages job and no
+  Playwright suite.
 - **The full suite**, everything below, when `nightly.yml` calls it every night (15:00 UTC) or
   `release.yml` calls it for a tag whose commit has no green night. A failing night opens (or
   comments on) an issue labelled `nightly-failure` with the commits since the last green night;
@@ -174,6 +181,9 @@ fast-lane runners:
   layout, balanced by measured time; CI's matrix is generated from it. The last shard takes every
   package the others don't name, so a new package is tested without touching the layout, and
   `pnpm lint` fails if a package with a `test` script would run in no shard or in two.
+- **Screens**: every screen in `design/mockups.json` read for contrast, small targets on a phone and
+  cut-off text, and every shared part with axe-core
+  ([`design/README.md`](design/README.md), Checking the screens).
 - **npm packages**: what the release's build job does for npm, on every change: the release
   bundle, every package's tarball (`scripts/release/npm-packages.ts`, where a pack's type
   declarations are emitted, which `pnpm typecheck` does not do), a fresh client repo made and
@@ -181,7 +191,7 @@ fast-lane runners:
 - **E2E**: the app's Playwright suite in four shards, the control plane's, and the landing page's.
 
 Two jobs only gather results: **Lint, typecheck, unit tests** (lint and typecheck passed; the unit
-shards and the npm packages passed or did not run) and, in the full suite only, **E2E smoke
+shards, the screens and the npm packages passed or did not run) and, in the full suite only, **E2E smoke
 (Playwright)** (the e2e shards and the control plane).
 
 ### Where the jobs run
@@ -312,4 +322,7 @@ are generated from the code, with overviews and guides written beside it.
 - Branch from `main`, keep commits focused, and open a pull request against `main`.
 - CI (lint, typecheck and the unit tests your change reaches) and the CLA check must be green.
   The end-to-end suite runs nightly and before every release, not on the pull request (ADR 1170).
+- Name the issue in the description, on a line of its own: "Closes #12", or "Part of #12" when more
+  pull requests are to come. The check "Names its issue" reads it. If the work truly needs no issue,
+  say why and ask a maintainer for the label `no-issue`.
 - Describe what changed and why, and anything you deliberately left out.

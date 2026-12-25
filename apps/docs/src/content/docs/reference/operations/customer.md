@@ -8,7 +8,7 @@ editUrl: false
 
 ## customer.cancelEmailChange
 
-Cancel a change of a customer account's sign-in address that waits for the member's code: the code stops working and the address stays as it is. Admins only, humans only.
+Cancel a change of a customer account's sign-in address that waits for the customer's code: the code stops working and the address stays as it is. Admins only, humans only.
 
 |  |  |
 | --- | --- |
@@ -33,7 +33,7 @@ Cancel a change of a customer account's sign-in address that waits for the membe
 
 ## customer.changeEmail
 
-Start changing a customer account's sign-in address, for a member who asks (by phone, at the desk). A code is emailed to the new address; nothing changes until the member, signed in to their account within the last 15 minutes, enters it on the website or in the app within 15 minutes. You never see the code. Replaces a change already waiting. Admins only, humans only.
+Start changing a customer account's sign-in address, for a customer who asks (by phone, at the desk). A code is emailed to the new address; nothing changes until the customer, signed in to their account within the last 15 minutes, enters it on the website or in the app within 15 minutes. You never see the code. Replaces a change already waiting. Admins only, humans only.
 
 |  |  |
 | --- | --- |
@@ -48,7 +48,7 @@ Start changing a customer account's sign-in address, for a member who asks (by p
 | Field | Type | Required | Limits | Description |
 | --- | --- | --- | --- | --- |
 | `id` | string | yes | min length 1, max length 64 | Customer account id (cus_…) |
-| `email` | string | yes | min length 3, max length 320 | The member's new sign-in address |
+| `email` | string | yes | min length 3, max length 320 | The customer's new sign-in address |
 
 ### Output
 
@@ -166,7 +166,7 @@ Invite an email address to sign up for a customer account while sign-up is invit
 
 ## customer.list
 
-List the org's customer accounts (people outside the org who can sign in to a client app), newest first: address, linked Person, status, when they last signed in, how many sessions are open, a change of the sign-in address waiting for the member's code (the new address shown only in part) and an open erase request. Filter by personId (a Person's account) or status. Admins only. Read-only.
+List the org's customer accounts (people outside the org who can sign in to a client app), newest first: address, linked Person, status, when they last signed in, how many sessions are open, a change of the sign-in address waiting for the customer's code (the new address shown only in part) and an open erase request. Filter by personId (a Person's account) or status. Admins only. Read-only.
 
 |  |  |
 | --- | --- |

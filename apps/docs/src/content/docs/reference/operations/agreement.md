@@ -51,9 +51,11 @@ One acceptance in full, for a person on the staff: the version shown, the name t
 | `version.title` | string | yes |   |   |
 | `version.body` | any | yes |   |   |
 | `version.tickLabel` | string | yes |   |   |
+| `version.childTickLabel` | string or null | yes |   | The tick label for a parent or guardian agreeing for a child, {name} for the child |
 | `version.questions` | array of object or null | yes |   |   |
 | `version.questions.key` | string | yes |   |   |
 | `version.questions.text` | string | yes |   |   |
+| `version.questions.childText` | string |   |   | As a parent or guardian is asked it, {name} where the child's first name goes |
 | `version.questions.noteOnYes` | boolean | yes |   |   |
 | `version.how` | `"typed"`, `"drawn"` | yes |   |   |
 | `version.effectiveFrom` | string | yes |   |   |
@@ -504,7 +506,7 @@ Before starting a desk signing session for a Person: the titles of what they hav
 
 ## agreement.desk.start
 
-Start a desk signing session: the named Person signs what they have due on the enrolled tablet chosen, and for a parent, for the live children listed. Answers an 8-character code, single use, good for 2 minutes, to type on that tablet. Refused for a Person in the Trash, a minor for themselves (start it for their parent or guardian), a signer with no email address (the copy goes there every time), a child not linked to them now, and a revoked device. Records no acceptance: the member signs. A person on the staff with agreements:desk.
+Start a desk signing session: the named Person signs what they have due on the enrolled tablet chosen, and for a parent, for the live children listed. Answers an 8-character code, single use, good for 2 minutes, to type on that tablet. Refused for a Person in the Trash, a minor for themselves (start it for their parent or guardian), a signer with no email address (the copy goes there every time), a child not linked to them now, and a revoked device. Records no acceptance: the signer signs. A person on the staff with agreements:desk.
 
 |  |  |
 | --- | --- |
@@ -604,12 +606,14 @@ Write an agreement document's working copy: any of its title, body (rich text), 
 | `title` | string |   | min length 1, max length 200 |   |
 | `body` | any |   |   |   |
 | `tickLabel` | string or null |   |   |   |
+| `childTickLabel` | string or null |   |   | The tick label as a parent or guardian agreeing for a child reads it, with {name} where the child's first name goes: 'I have read the waiver and agree to it for {name}.'. Null: 'For Mia: ' before the tick label. |
 | `how` | `"typed"`, `"drawn"` |   |   |   |
 | `who` | `"participant"`, `"payer"` |   |   |   |
 | `forWhom` | `"everyone"`, `"dependants"` |   |   |   |
 | `questions` | array of object or null |   |   | A health form's questions only |
 | `questions.key` | string | yes | pattern `^[a-z][a-z0-9_]{0,39}$` | Stable key of the question within the form |
 | `questions.text` | string | yes | min length 1, max length 500 |   |
+| `questions.childText` | string |   | min length 1, max length 500 | The same question as a parent or guardian answering for a child is asked it, with {name} where the child's first name goes: 'Does {name} have an injury that is still healing?'. Left out: 'About Mia: ' before the question. |
 | `questions.noteOnYes` | boolean |   | default `false` |   |
 | `askAgainMonths` | integer or null |   |   |   |
 
@@ -620,9 +624,11 @@ Write an agreement document's working copy: any of its title, body (rich text), 
 | `title` | string | yes |   |   |
 | `body` | any or null | yes |   |   |
 | `tickLabel` | string or null | yes |   |   |
+| `childTickLabel` | string or null | yes |   | The tick label for a parent or guardian agreeing for a child, {name} for the child |
 | `questions` | array of object or null | yes |   |   |
 | `questions.key` | string | yes |   |   |
 | `questions.text` | string | yes |   |   |
+| `questions.childText` | string |   |   |   |
 | `questions.noteOnYes` | boolean | yes |   |   |
 | `how` | `"typed"`, `"drawn"` | yes |   |   |
 | `who` | `"participant"`, `"payer"` | yes |   |   |
@@ -733,9 +739,11 @@ One agreement document: its summary, the working copy (the draft the editor chan
 | `draft.title` | string | yes |   |   |
 | `draft.body` | any or null | yes |   |   |
 | `draft.tickLabel` | string or null | yes |   |   |
+| `draft.childTickLabel` | string or null | yes |   | The tick label for a parent or guardian agreeing for a child, {name} for the child |
 | `draft.questions` | array of object or null | yes |   |   |
 | `draft.questions.key` | string | yes |   |   |
 | `draft.questions.text` | string | yes |   |   |
+| `draft.questions.childText` | string |   |   |   |
 | `draft.questions.noteOnYes` | boolean | yes |   |   |
 | `draft.how` | `"typed"`, `"drawn"` | yes |   |   |
 | `draft.who` | `"participant"`, `"payer"` | yes |   |   |
@@ -753,6 +761,7 @@ One agreement document: its summary, the working copy (the draft the editor chan
 | `versions[].number` | number | yes |   |   |
 | `versions[].title` | string | yes |   |   |
 | `versions[].tickLabel` | string | yes |   |   |
+| `versions[].childTickLabel` | string or null | yes |   | The tick label for a parent or guardian agreeing for a child, {name} for the child |
 | `versions[].how` | `"typed"`, `"drawn"` | yes |   |   |
 | `versions[].who` | `"participant"`, `"payer"` | yes |   |   |
 | `versions[].forWhom` | `"everyone"`, `"dependants"` | yes |   |   |
@@ -795,9 +804,11 @@ The words a visitor buying without an account is asked to agree to: each version
 | `versions[].title` | string | yes |   |   |
 | `versions[].body` | any | yes |   |   |
 | `versions[].tickLabel` | string | yes |   |   |
+| `versions[].childTickLabel` | string or null | yes |   | The tick label for a parent or guardian agreeing for a child, {name} for the child |
 | `versions[].questions` | array of object or null | yes |   |   |
 | `versions[].questions.key` | string | yes |   |   |
 | `versions[].questions.text` | string | yes |   |   |
+| `versions[].questions.childText` | string |   |   | As a parent or guardian is asked it, {name} where the child's first name goes |
 | `versions[].questions.noteOnYes` | boolean | yes |   |   |
 | `versions[].how` | `"typed"`, `"drawn"` | yes |   |   |
 | `versions[].effectiveFrom` | string | yes |   |   |
@@ -921,7 +932,7 @@ Hold a kept acceptance (one kept after its person was erased) for a dispute or a
 
 ## agreement.list
 
-List the business's agreement documents (terms, waivers, health forms, a parent's consent): each with its kind, state (draft, live or retired), the version in effect now and any scheduled one, and the agreement points it is attached to. Titles and the business's own text only: nothing here names a member. Read-only.
+List the business's agreement documents (terms, waivers, health forms, a parent's consent): each with its kind, state (draft, live or retired), the version in effect now and any scheduled one, and the agreement points it is attached to. Titles and the business's own text only: nothing here names a customer. Read-only.
 
 |  |  |
 | --- | --- |
@@ -1034,6 +1045,7 @@ A Person's agreements, as the Person page shows them: each document attached any
 | `minor` | object | yes |   |   |
 | `minor.marked` | boolean | yes |   | Staff marked them a minor (agreement.setMinor) |
 | `minor.dependant` | boolean | yes |   | A child of a live family link |
+| `minor.child` | boolean | yes |   | Under the age a parent signs until, by their date of birth; with none held, a dependant |
 | `minor.markedBy` | string or null | yes |   |   |
 | `minor.markedAt` | string or null | yes |   |   |
 | `documents` | array of object | yes |   |   |
@@ -1163,9 +1175,11 @@ Publish an agreement document's working copy as its next version, which nobody c
 | `version.title` | string | yes |   |   |
 | `version.body` | any | yes |   |   |
 | `version.tickLabel` | string | yes |   |   |
+| `version.childTickLabel` | string or null | yes |   | The tick label for a parent or guardian agreeing for a child, {name} for the child |
 | `version.questions` | array of object or null | yes |   |   |
 | `version.questions.key` | string | yes |   |   |
 | `version.questions.text` | string | yes |   |   |
+| `version.questions.childText` | string |   |   |   |
 | `version.questions.noteOnYes` | boolean | yes |   |   |
 | `version.how` | `"typed"`, `"drawn"` | yes |   |   |
 | `version.who` | `"participant"`, `"payer"` | yes |   |   |
@@ -1200,14 +1214,16 @@ What publishing an agreement document's working copy would make: the exact snaps
 | --- | --- | --- | --- | --- |
 | `number` | number | yes |   |   |
 | `first` | boolean | yes |   |   |
-| `changed` | array of `"title"`, `"body"`, `"tickLabel"`, `"questions"`, `"how"`, `"who"`, `"forWhom"`, `"askAgainMonths"` | yes |   |   |
+| `changed` | array of `"title"`, `"body"`, `"tickLabel"`, `"childTickLabel"`, `"questions"`, `"how"`, `"who"`, `"forWhom"`, `"askAgainMonths"` | yes |   |   |
 | `snapshot` | object | yes |   |   |
 | `snapshot.title` | string | yes |   |   |
 | `snapshot.body` | any or null | yes |   |   |
 | `snapshot.tickLabel` | string or null | yes |   |   |
+| `snapshot.childTickLabel` | string or null | yes |   | The tick label for a parent or guardian agreeing for a child, {name} for the child |
 | `snapshot.questions` | array of object or null | yes |   |   |
 | `snapshot.questions.key` | string | yes |   |   |
 | `snapshot.questions.text` | string | yes |   |   |
+| `snapshot.questions.childText` | string |   |   |   |
 | `snapshot.questions.noteOnYes` | boolean | yes |   |   |
 | `snapshot.how` | `"typed"`, `"drawn"` | yes |   |   |
 | `snapshot.who` | `"participant"`, `"payer"` | yes |   |   |
@@ -1229,9 +1245,11 @@ What publishing an agreement document's working copy would make: the exact snaps
 | `latest.title` | string | yes |   |   |
 | `latest.body` | any | yes |   |   |
 | `latest.tickLabel` | string | yes |   |   |
+| `latest.childTickLabel` | string or null | yes |   | The tick label for a parent or guardian agreeing for a child, {name} for the child |
 | `latest.questions` | array of object or null | yes |   |   |
 | `latest.questions.key` | string | yes |   |   |
 | `latest.questions.text` | string | yes |   |   |
+| `latest.questions.childText` | string |   |   |   |
 | `latest.questions.noteOnYes` | boolean | yes |   |   |
 | `latest.how` | `"typed"`, `"drawn"` | yes |   |   |
 | `latest.who` | `"participant"`, `"payer"` | yes |   |   |
@@ -1604,9 +1622,11 @@ One published version of an agreement document, exactly as people are shown it: 
 | `title` | string | yes |   |   |
 | `body` | any | yes |   |   |
 | `tickLabel` | string | yes |   |   |
+| `childTickLabel` | string or null | yes |   | The tick label for a parent or guardian agreeing for a child, {name} for the child |
 | `questions` | array of object or null | yes |   |   |
 | `questions.key` | string | yes |   |   |
 | `questions.text` | string | yes |   |   |
+| `questions.childText` | string |   |   |   |
 | `questions.noteOnYes` | boolean | yes |   |   |
 | `how` | `"typed"`, `"drawn"` | yes |   |   |
 | `who` | `"participant"`, `"payer"` | yes |   |   |

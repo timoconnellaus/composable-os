@@ -174,7 +174,7 @@ export async function listSenderDomains(
  * when another client holds it or a domain of its tree (one under or over it); the registry's
  * triggers refuse the same, so two operators writing at once cannot both win. Refused too: a
  * shared suffix, a shared mail domain, and the fleet's own domain (`senderDomainRefusal`),
- * and a name under a product's domain that is not the client's own there (ADR 1810).
+ * and a name under a product's domain that is not the client's own there (ADR 1820).
  */
 export async function addSenderDomain(
   registry: RegistryStatements,

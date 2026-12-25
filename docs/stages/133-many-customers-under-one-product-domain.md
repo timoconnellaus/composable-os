@@ -4,7 +4,7 @@ Read first: [`AGENTS.md`](../../AGENTS.md); ADRs
 [0615](../adr/0615-every-entry-decides-the-client.md) (every entry decides the client),
 [0616](../adr/0616-secrets-and-addresses-per-client.md) (secrets and addresses per client),
 [0619](../adr/0619-hostnames-and-cos-front.md) (hostnames and the three rules that keep clients
-apart on one domain) and [1810](../adr/1810-a-products-domain-shared-by-its-customers.md) (this
+apart on one domain) and [1820](../adr/1820-a-products-domain-shared-by-its-customers.md) (this
 stage's decision); [`docs/deploying-to-aws.md`](../deploying-to-aws.md); code:
 `packages/db/postgres/registry.sql`, `packages/db/src/registry.ts`,
 `packages/create-composable-os/src/fleet/clients.ts`, `apps/app/test-two-clients/`.

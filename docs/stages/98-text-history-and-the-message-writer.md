@@ -184,6 +184,8 @@ Recorded as built on 2026-12-22, for the owner to accept or change.
   (Texts, Saved messages) from the shared block. Replacing the drafts in those views, the "Book
   the visit" slot above the box, and the box starting written from a visit's times wait on the
   design file. `MessageDraft` is not retired.
+- **Note, 2026-12-23:** those views are hand-owned code now and take a hand edit (ADR 1830), so the
+  drafts no longer wait on a design file.
 - **The new parts are not in the FigCraft library.** They were agreed as HTML mock-ups; each is
   listed in `design/parts-checks.json` (`codeOnly`) with that reason.
 - **No phone twins.** The native parts and block are out of scope here, so a technician's phone

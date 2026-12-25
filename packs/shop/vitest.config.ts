@@ -7,7 +7,7 @@ const dir = dirname(fileURLToPath(import.meta.url));
 
 // The block tests draw the web blocks where they sit, on the server (renderToStaticMarkup), as a
 // client's site renders them. Their sibling imports are as after `cos add` (`../ui-button/…`,
-// `../web-agree/…`): joined here to the platform's `blocks/`, as the blocks' tsconfig does with
+// `../web-agree/…`, `../web-pay/…`): joined here to the platform's `blocks/`, as the blocks' tsconfig does with
 // `rootDirs`.
 export default mergeConfig(
   defineExtensionTestConfig({
@@ -17,7 +17,7 @@ export default mergeConfig(
     resolve: {
       alias: [
         {
-          find: /^\.\.\/(ui-[a-z-]+|web-agree)\//,
+          find: /^\.\.\/(ui-[a-z-]+|web-agree|web-pay)\//,
           replacement: `${join(dir, "../../blocks")}/$1/`,
         },
       ],

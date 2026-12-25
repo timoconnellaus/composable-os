@@ -246,7 +246,13 @@ export async function generateClients(
   });
   const extensions = await Promise.all(orgExtensionDirs(root).map((dir) => loadExtension(dir)));
   const contract = releaseContract(perAudience, product.packs, extensions);
-  const files = renderClient(contract, { product: product.id });
+  const { glossary } = product;
+  const files = renderClient(contract, { product: product.id, glossary });
+  if (!glossary) {
+    io.out(
+      'product.ts gives no glossary, so screens say "customer", "staff member" and "business". Add one to use your own words (ADR 1400).',
+    );
+  }
   const written: string[] = [];
   for (const dir of appClients(product)) {
     mkdirSync(join(root, dir), { recursive: true });
@@ -279,7 +285,7 @@ export async function generateClients(
       }
       writeFileSync(
         join(root, dir, "owner.ts"),
-        renderOwnerClient(staff, parsed.owner, { product: product.id }),
+        renderOwnerClient(staff, parsed.owner, { product: product.id, glossary }),
       );
       written.push(join(dir, "owner.ts"));
     }
@@ -326,7 +332,11 @@ export async function generateClients(
         : role;
       writeFileSync(
         join(root, dir, `${name}.ts`),
-        renderRoleClient(staff, withGrants, { product: product.id, grants }),
+        renderRoleClient(staff, withGrants, {
+          product: product.id,
+          grants,
+          glossary,
+        }),
       );
       written.push(join(dir, `${name}.ts`));
     }
@@ -445,6 +455,15 @@ function appPackage(text: string, name: string, version: string): string {
 /** Template files kept as their bytes, never read as text: pictures and the Gradle wrapper. */
 const BINARY = /\.(jar|png|jpe?g|webp|gif|ico)$/i;
 
+/** An app's tabs for one kind of customer (`src/tabs.members.tsx`), which a block's `appTabs` names. */
+const OTHER_TABS = /(^|\/)src\/tabs\.[a-z]+\.tsx$/;
+
+/** A file of the template's mobile app, as the release has it. */
+export const mobileTemplateFile = (kit: ClientKit, path: string): string | null => {
+  const bytes = kit.get(`${KIT.template}apps/mobile/${path}`);
+  return bytes ? decode(bytes) : null;
+};
+
 /** The template's files as this repo has them: path → text (or bytes, for a binary file). */
 export function templateFiles(kit: ClientKit, values: Values): Map<string, string | Uint8Array> {
   const files = new Map<string, string | Uint8Array>();
@@ -457,6 +476,7 @@ export function templateFiles(kit: ClientKit, values: Values): Map<string, strin
     }
     let text = decode(bytes);
     if (/(^|\/)src\/client\/customer\.ts$/.test(rel)) continue; // generated for this product
+    if (OTHER_TABS.test(rel)) continue; // written with the block that names it (cos add)
     if (rel.endsWith(".template")) {
       rel = rel.slice(0, -".template".length);
       if (basename(rel) === "gitignore") rel = join(dirname(rel), ".gitignore");
@@ -520,6 +540,7 @@ const MOBILE_ENTRY = `  mobile: {
     //   icon: "apps/mobile/assets/icon.png", // 1024 by 1024, no transparency
     //   splash: { image: "apps/mobile/assets/splash.png", background: "#ffffff" },
     //   colours: { primary: "#18181b", background: "#ffffff", text: "#18181b" },
+    //   mode: "dark", // or "light": how a theme's app looks until the business chooses in Settings
     //   listing: "apps/mobile/store", // <locale>/name.txt, subtitle.txt, description.txt, …
     //   purchases: "none",
     // },
@@ -593,12 +614,20 @@ export async function create(argv: string[], flags: Flags, deps: Deps): Promise<
   if (tv) chmodSync(join(root, TV_DIR, "gradlew"), 0o755);
   const skills = writeSkills(root, kit);
   const product = await loadClientProduct(root);
-  // The mobile app's Account tab is My account's native shell (stage 48 criterion 12): copied
-  // with its sections as `cos add native-account` copies it, so it is the client's from the start.
+  // The mobile app runs on the shared phone shell (`native-app`, ADR 1790), and its Account tab is
+  // My account's native shell (stage 48 criterion 12): copied with its sections as `cos add` copies
+  // them, so they are the client's from the start.
   if (mobile && product.mobile && kit.has("blocks/native-account/block.json")) {
     const { copyBlocks, saveLock } = await import("./blocks.ts");
     const lock = {};
-    const { needs } = copyBlocks(root, product, kit, version, ["native-account"], lock);
+    const { needs } = copyBlocks(
+      root,
+      product,
+      kit,
+      version,
+      ["native-account", "native-app"],
+      lock,
+    );
     saveLock(root, lock);
     // The packages the copied files import (native-base's icons: lucide-react-native and
     // react-native-svg) go into the app's package.json, so the first pnpm install brings them;
@@ -1428,7 +1457,7 @@ export async function deploy(flags: Flags, deps: Deps): Promise<number> {
   const source = releaseSource(hostFlags, scoped, release);
   const { bundle } = await verified(source, product.platform.version, scoped);
   const manifest = bundle.manifest;
-  // A listed pack brings the packs it requires (Courses: Programs, Bookings and Content): the host
+  // A listed pack brings the packs it requires (Memberships and Programs: Bookings): the host
   // installs them too, as the pack cannot install without them.
   const { inRelease, brought, refusal } = releasePacks(
     release.label,
@@ -1729,8 +1758,7 @@ export function kitPacks(kit: ClientKit): Set<string> {
 
 /**
  * The packs a product's packs require and it does not list, from the release's roles.json (each
- * pack's `requires`, ADR 0478), followed to the end: Courses brings Programs, Bookings (which
- * Programs requires) and Content. A kit older than the list brings none.
+ * pack's `requires`, ADR 0478), followed to the end: Memberships brings Bookings. A kit older than the list brings none.
  */
 export function requiredPacks(kit: ClientKit, packs: readonly string[]): string[] {
   const file = kit.get(`${KIT.contract}roles.json`);

@@ -10,7 +10,8 @@ import { Toaster as Sonner, type ToasterProps, toast } from "sonner";
 
 // The app passes `theme` (light | dark | system) from its own theme provider.
 // A toast's action ("Undo") is 44 high where it is pressed by a finger (the library's ToastAction
-// size=touch): on a phone, and with a coarse pointer.
+// size=touch): on a phone, and with a coarse pointer. Its close button keeps its size, and a press
+// lands 13 px past it.
 const Toaster = ({ toastOptions, ...props }: ToasterProps) => {
   return (
     <Sonner
@@ -22,6 +23,10 @@ const Toaster = ({ toastOptions, ...props }: ToasterProps) => {
           actionButton: cn(
             "max-sm:h-11! pointer-coarse:h-11!",
             toastOptions?.classNames?.actionButton,
+          ),
+          closeButton: cn(
+            "max-sm:after:absolute max-sm:after:-inset-3.25 max-sm:after:-right-4.5 pointer-coarse:after:absolute pointer-coarse:after:-inset-3.25 pointer-coarse:after:-right-4.5",
+            toastOptions?.classNames?.closeButton,
           ),
         },
       }}

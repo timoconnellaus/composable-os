@@ -15,7 +15,7 @@ Drawn with dummy data.
 | Skin | native |
 | Pack | [jobs](/packs/jobs/screens/) |
 | Add it | `cos add jobs-native-my-day` |
-| Files | `my-day.tsx`, `visit.tsx`, `directions.ts`, `reach.ts`, `LICENSE` |
+| Files | `my-day.tsx`, `visit.tsx`, `parts.tsx`, `photos.tsx`, `directions.ts`, `reach.ts`, `LICENSE` |
 | Depends on | [native-base](/reference/blocks/native-base/) |
 | Packages | `@composable-os/client`, `@composable-os/pack-jobs`, `lucide-react-native` |
 
@@ -28,5 +28,9 @@ Through its hooks; the host decides what each caller may do.
 - [`x.jobs.markOnSite`](/packs/jobs/tools/#markonsite)
 - [`x.jobs.markDone`](/packs/jobs/tools/#markdone)
 - [`x.jobs.writeWorkDone`](/packs/jobs/tools/#writeworkdone)
+- [`x.jobs.myJob`](/packs/jobs/tools/#myjob)
+- [`x.jobs.addMaterial`](/packs/jobs/tools/#addmaterial)
+- [`x.jobs.removeMaterial`](/packs/jobs/tools/#removematerial)
+- [`x.jobs.addPhoto`](/packs/jobs/tools/#addphoto)
 
 Source: [packs/jobs/blocks/jobs-native-my-day](https://github.com/timoconnellaus/composable-os/tree/main/packs/jobs/blocks/jobs-native-my-day).

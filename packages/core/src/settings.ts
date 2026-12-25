@@ -47,6 +47,11 @@ export const ORG_COUNTRY_SETTING = "org_country";
 /** Stage 7b (ADR 0200): the in-app assistant's display name. Never "Claude"; default "Assistant". */
 export const ASSISTANT_NAME_SETTING = "assistant_name";
 export const DEFAULT_ASSISTANT_NAME = "Assistant";
+/** Stage 141 (ADR 2011): whether the members' app is light or dark, JSON string. */
+export const MEMBER_APP_SETTING = "member_app";
+
+/** Which of the brand's two looks the business's members' app wears. */
+export type MemberAppMode = "light" | "dark";
 
 export interface GeneralSettings {
   baseCurrency: string;
@@ -59,6 +64,8 @@ export interface GeneralSettings {
   country: string | null;
   /** The in-app assistant's display name (ADR 0200). */
   assistantName: string;
+  /** Light or dark, the members' app; null until someone chose: the app keeps its built look. */
+  memberApp: MemberAppMode | null;
 }
 
 function parseJson(db: Kysely<CoreDatabase>, value: unknown): unknown {
@@ -95,6 +102,7 @@ export async function loadGeneralSettings(db: Kysely<CoreDatabase>): Promise<Gen
       ORG_TIMEZONE_SETTING,
       ORG_COUNTRY_SETTING,
       ASSISTANT_NAME_SETTING,
+      MEMBER_APP_SETTING,
     ])
     .execute();
   const get = (key: string) => parseJson(db, rows.find((r) => r.key === key)?.value);
@@ -114,7 +122,21 @@ export async function loadGeneralSettings(db: Kysely<CoreDatabase>): Promise<Gen
       typeof assistantName === "string" && assistantName.trim()
         ? assistantName.trim()
         : DEFAULT_ASSISTANT_NAME,
+    memberApp: memberAppMode(get(MEMBER_APP_SETTING)),
   };
+}
+
+const memberAppMode = (value: unknown): MemberAppMode | null =>
+  value === "light" || value === "dark" ? value : null;
+
+/** The members' app's look alone (`settings.memberApp`); null when nobody chose one. */
+export async function loadMemberAppMode(db: Kysely<CoreDatabase>): Promise<MemberAppMode | null> {
+  const row = await db
+    .selectFrom("core_settings")
+    .select(["value"])
+    .where("key", "=", MEMBER_APP_SETTING)
+    .executeTakeFirst();
+  return row ? memberAppMode(parseJson(db, row.value)) : null;
 }
 
 /** Settings → AI (ADR 0150): role overrides. Settings only, never keys. */

@@ -88,6 +88,8 @@ export interface ProviderSubscription {
   amount: number;
   currency: string;
   interval: "week" | "month" | "year" | null;
+  /** Charged every this many intervals (stage 151). */
+  intervalCount: number;
   cancelAtPeriodEnd: boolean;
   /** A date it ends on set at the provider another way (its dashboard); resume does not undo it. */
   cancelAt: string | null;
@@ -136,6 +138,10 @@ export interface SubscriptionCheckoutRequest {
   amount: number;
   currency: string;
   interval: "week" | "month" | "year";
+  /** Charged every this many intervals (stage 151). */
+  intervalCount: number;
+  /** What is paid at the start when it is not one full period (a shared payment day). */
+  firstPart?: { amount: number; until: string; description: string };
   description: string;
   returnUrl: string;
   customerEmail?: string;
@@ -350,6 +356,7 @@ export async function callSubscriptionGatekeeper(
   method:
     | "createSubscriptionCheckout"
     | "getSubscriptionCheckout"
+    | "expireSubscriptionCheckout"
     | "cancelSubscription"
     | "resumeSubscription"
     | "changeSubscription"
@@ -382,6 +389,7 @@ export async function sendHostEmail(
     /** A send retried after a crash sends nothing twice (ADR 0574). */
     idempotencyKey?: string;
   },
+  purpose: "orders" | "gift-cards" = "orders",
 ): Promise<IntegrationCallResult> {
   const call = requireHostCalls(integrations);
   return call({
@@ -396,6 +404,6 @@ export async function sendHostEmail(
         ...(message.idempotencyKey ? { idempotencyKey: message.idempotencyKey } : {}),
       },
     ],
-    purpose: "orders",
+    purpose,
   });
 }

@@ -9,7 +9,7 @@
 //
 // What a step sends is not here: a step's follow-ups are the host's (`followUp.*`), saved by a
 // person and sent by the host; this pack only says which card reached which step.
-import { defineExtension } from "@composable-os/sdk";
+import { adopt, archetypes, defineExtension } from "@composable-os/sdk";
 import { pipelineAutomations } from "./automations.ts";
 import { SIGNALS_SCHEMA, TEMPLATE_SCHEMA } from "./starters.ts";
 import { pipelineTools } from "./tools.ts";
@@ -20,11 +20,27 @@ const STEP_TYPES = [
   { value: "lost", label: "Dropped" },
 ];
 
-const CARD_STATUS = [
-  { value: "open", label: "Open" },
-  { value: "won", label: "Done", color: "green" },
-  { value: "lost", label: "Dropped" },
-];
+/**
+ * A card moves through its pipeline's steps as a deal and a job do (the staged archetype, ADR
+ * 1920). It may be dropped with no reason given and is always on a pipeline someone chose. The
+ * pipeline and the step are this pack's own: they also say what moves a card and when it is quiet.
+ */
+const staged = archetypes.staged({
+  object: "pipelines.card",
+  noun: "card",
+  stageObject: "step",
+  fields: { stage: "step" },
+  words: {
+    stage: "Step",
+    owner: "Looked after by",
+    closedAt: "Ended",
+    status: [
+      { value: "open", label: "Open" },
+      { value: "won", label: "Done", color: "green" },
+      { value: "lost", label: "Dropped" },
+    ],
+  },
+});
 
 export const CONTACT_KINDS = [
   { value: "call", label: "Call" },
@@ -77,6 +93,19 @@ export default defineExtension({
           label: "New cards go to",
           description: "Who looks after a new card. Empty: whoever adds it, or no one.",
         },
+        oneCardFor: {
+          type: "select",
+          label: "One card for",
+          default: "person",
+          options: [
+            { value: "person", label: "Each person" },
+            { value: "record", label: "Each record" },
+          ],
+          description:
+            "Each person: one card however often something happens to them. Each record: a card " +
+            "for every quote (or whatever its first step waits for), so one person may have " +
+            "several. Such cards are added by themselves, never by hand.",
+        },
       },
       indexes: [["position"]],
     },
@@ -125,17 +154,17 @@ export default defineExtension({
       },
       indexes: [["pipeline", "position"]],
     },
-    card: {
+    card: adopt(staged, {
       label: "Card",
       plural: "Cards",
       icon: "square-user",
       titleField: "name",
       titleDefault: { from: ["person"] },
+      live: ["pipeline"],
       description:
         "One person on one pipeline: the step they are on, who looks after them and the last " +
-        "note. A person has one card on a pipeline; a card that ended and is moved back to a " +
-        "step is open again.",
-      owner: "owner",
+        "note. A person has one card on a pipeline, or one for each record where the pipeline " +
+        "says so; a card that ended and is moved back to a step is open again.",
       fields: {
         name: {
           type: "text",
@@ -144,30 +173,26 @@ export default defineExtension({
           description: "Left blank, the person's name.",
         },
         person: { type: "relation", label: "Person", to: "person", required: true },
-        pipeline: {
-          type: "relation",
-          label: "Pipeline",
-          to: "pipelines.pipeline",
-          required: true,
-        },
-        step: {
-          type: "relation",
-          label: "Step",
-          to: "pipelines.step",
-          track: "timeline",
-          description: "Defaults to the pipeline's first step.",
-        },
-        status: {
-          type: "select",
-          label: "Status",
-          readOnly: true,
-          options: CARD_STATUS,
-          description: "Open while on a step; Done or Dropped once it ends.",
-        },
-        owner: { type: "user", label: "Looked after by" },
         source: { type: "relation", label: "Source", to: "pipelines.source" },
         note: { type: "longText", label: "Last note" },
-        closedAt: { type: "datetime", label: "Ended", readOnly: true },
+        aboutObject: {
+          type: "text",
+          label: "About (kind)",
+          internal: true,
+          description: "The kind of record that last moved the card by itself.",
+        },
+        aboutId: {
+          type: "text",
+          label: "About",
+          internal: true,
+          description: "The record that last moved the card by itself.",
+        },
+        recordKey: {
+          type: "text",
+          label: "Card for",
+          internal: true,
+          description: "The one record this card is for, on a pipeline with a card for each.",
+        },
         stepSince: {
           type: "datetime",
           label: "On this step since",
@@ -199,7 +224,8 @@ export default defineExtension({
           internal: true,
           min: 1,
           step: 1,
-          description: "Goes up each time a card that ended is opened again.",
+          description:
+            "Goes up each time a card that ended is opened again, or its record is replaced.",
         },
         followedStep: {
           type: "text",
@@ -208,18 +234,36 @@ export default defineExtension({
           description: "The step and round whose follow-ups were last lined up.",
         },
       },
-      stages: {
-        field: "step",
-        stage: { type: "type", order: "position", group: "pipeline" },
-        group: "pipeline",
-        closedDate: "closedAt",
-        status: "status",
-      },
-      // One card per person per pipeline, the database's rule (ADR 0502).
-      unique: [{ fields: ["person", "pipeline"] }],
+      order: [
+        "name",
+        "person",
+        "pipeline",
+        "step",
+        "status",
+        "owner",
+        "source",
+        "note",
+        "aboutObject",
+        "aboutId",
+        "recordKey",
+        "closedAt",
+        "stepSince",
+        "movedBy",
+        "movedWhy",
+        "lastContactAt",
+        "lastContactKind",
+        "round",
+        "followedStep",
+      ],
+      // One card per person per pipeline, or per record where the pipeline has a card for each:
+      // the database's rules (ADR 0502).
+      unique: [
+        { fields: ["person", "pipeline"], whenEmpty: "recordKey" },
+        { fields: ["pipeline", "recordKey"] },
+      ],
       timelineLinks: ["person"],
-      indexes: [["step"], ["pipeline", "status"], ["person"], ["owner", "status"]],
-    },
+      indexes: [["person"], ["owner", "status"]],
+    }),
     source: {
       label: "Source",
       plural: "Sources",
@@ -333,7 +377,8 @@ export default defineExtension({
     },
   },
   screens: {
-    // A pipeline's board: every card on its step, opened to its person (stage 103 step 4).
+    // A pipeline's board: every card on its step, opened to its person (stage 103 step 4). It is
+    // a card's own page too: a link to a card opens its board with the card open (ADR 1260).
     board: {
       label: "Pipelines",
       block: "pipelines-board",
@@ -341,6 +386,8 @@ export default defineExtension({
       width: "wide",
       place: { key: "people", order: 10 },
       opens: ["board", "cardMove"],
+      writes: ["pipelines.card"],
+      page: { object: "pipelines.card" },
     },
     // Reached from a board (no place of their own): a pipeline's set-up, the sources and how
     // messages go out; and what is lined up, sent and not sent (stage 103 step 5).

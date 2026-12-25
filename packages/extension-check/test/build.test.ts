@@ -2,7 +2,7 @@
 
 import { transform } from "sucrase";
 import { describe, expect, it } from "vitest";
-import { buildExtension } from "../src/build.ts";
+import { buildExtension, SDK_SPECIFIER } from "../src/build.ts";
 
 describe("buildExtension", () => {
   it("resolves an own file named with .js to its .ts, as the type check does", () => {
@@ -15,6 +15,18 @@ describe("buildExtension", () => {
     );
     expect(built.ok).toBe(true);
     if (built.ok) expect(built.modules["index.js"]).toContain('from "./util.js"');
+  });
+
+  it("reads the SDK's words from their own path as the one SDK, and no other of its paths", () => {
+    const from = (path: string) =>
+      buildExtension(
+        { "index.ts": `import { packWords } from "${path}";\nexport default packWords;` },
+        transform,
+      );
+    const words = from("@composable-os/sdk/messages");
+    expect(words.ok).toBe(true);
+    if (words.ok) expect(words.modules["index.js"]).toContain(`from "${SDK_SPECIFIER}"`);
+    expect(from("@composable-os/sdk/testing").ok).toBe(false);
   });
 
   it("resolves a nested file and refuses one outside the extension", () => {

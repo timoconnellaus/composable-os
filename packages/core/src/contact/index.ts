@@ -6,7 +6,7 @@
 import type { CoreDatabase } from "@composable-os/db";
 import type { Kysely } from "kysely";
 import { ValidationError } from "../errors.ts";
-import { hasLiveGuardian } from "../visibility/guardians.ts";
+import { isChild } from "../visibility/guardians.ts";
 import { appendChoice, type ContactChannel } from "./register.ts";
 
 export {
@@ -100,13 +100,15 @@ export async function recordFromForm(
     how: "form" | "checkout" | "staff_on_request";
     at: string;
     byId?: string | null;
+    /** Which form, in words (`formReason`). */
+    reason?: string | null;
   },
 ) {
   const wording = answer.wording.trim();
   if (!wording || wording.length > 1000) {
     throw new ValidationError("A consent answer keeps the words the person was shown");
   }
-  if (answer.yes && (await hasLiveGuardian(db, answer.personId))) {
+  if (answer.yes && (await isChild(db, answer.personId))) {
     throw new ValidationError("News and offers never go to a child");
   }
   return appendChoice(db, {
@@ -117,15 +119,18 @@ export async function recordFromForm(
     how: answer.how,
     at: answer.at,
     byId: answer.byId ?? null,
+    reason: answer.reason ?? null,
     wording,
   });
 }
 
 export {
+  formReason,
   OFFERS_HOW_WORDS,
   type OffersAnswer,
   offersAnswers,
   offersChoice,
+  offersFrom,
   offersYesCounts,
   recordFromTerms,
 } from "./offers.ts";

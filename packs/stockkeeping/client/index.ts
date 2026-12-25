@@ -22,6 +22,15 @@ import {
   type UseQuery,
 } from "@composable-os/client";
 import type { z } from "@composable-os/sdk";
+import {
+  canGive,
+  isBelow,
+  NO_STOCK,
+  needs,
+  type PlaceStock,
+  spare,
+  willHave,
+} from "../minimums.ts";
 import type {
   count,
   countMine,
@@ -30,13 +39,42 @@ import type {
   myStockAt,
   myStocktake,
   places,
+  putBackMine,
   startStocktake,
   stockAt,
   stockList,
   stocktake,
   stocktakes,
   undoFinish,
+  useMine,
 } from "../tools.ts";
+import type {
+  askMine,
+  askTransfer,
+  cancelAskMine,
+  cancelMine,
+  cancelTransfer,
+  myTransfers,
+  partsToAsk,
+  receiveMine,
+  receiveTransfer,
+  sendMine,
+  sendTransfer,
+  setMinimum,
+  transfers,
+  undoReceiveMine,
+  undoSendMine,
+} from "../transfers.ts";
+
+export {
+  canGive,
+  isBelow,
+  needs,
+  type PlaceStock,
+  spare,
+  suggestMove,
+  willHave,
+} from "../minimums.ts";
 
 type Io<T extends { input: z.ZodType; output: z.ZodType }> = {
   input: z.input<T["input"]>;
@@ -59,6 +97,18 @@ export type StockOperations = {
   "x.stockkeeping.stockList": { kind: "query" } & Io<typeof stockList>;
   // The host's own, a person's with stock:adjust: a part's first number at a place, and a
   // correction of it afterwards.
+  "x.stockkeeping.transfers": { kind: "query" } & Io<typeof transfers>;
+  "x.stockkeeping.setMinimum": { kind: "mutation" } & Io<typeof setMinimum>;
+  "x.stockkeeping.askTransfer": { kind: "mutation" } & Io<typeof askTransfer>;
+  "x.stockkeeping.sendTransfer": { kind: "mutation" } & Io<typeof sendTransfer>;
+  "x.stockkeeping.receiveTransfer": { kind: "mutation" } & Io<typeof receiveTransfer>;
+  "x.stockkeeping.cancelTransfer": { kind: "mutation" } & Io<typeof cancelTransfer>;
+  /** The host's: the staff by name, for who holds a place. */
+  "user.list": {
+    kind: "query";
+    input: { fields?: string[]; limit?: number };
+    output: { items: { id: string; name?: string | null }[]; nextCursor: string | null };
+  };
   "stock.opening": {
     kind: "mutation";
     input: { object: string; id: string; place: string; quantity: number; expected?: number };
@@ -88,6 +138,17 @@ export type StockOperations = {
   "x.stockkeeping.myStockAt": { kind: "query" } & Io<typeof myStockAt>;
   "x.stockkeeping.myStocktake": { kind: "query" } & Io<typeof myStocktake>;
   "x.stockkeeping.countMine": { kind: "mutation" } & Io<typeof countMine>;
+  "x.stockkeeping.useMine": { kind: "mutation" } & Io<typeof useMine>;
+  "x.stockkeeping.putBackMine": { kind: "mutation" } & Io<typeof putBackMine>;
+  "x.stockkeeping.myTransfers": { kind: "query" } & Io<typeof myTransfers>;
+  "x.stockkeeping.sendMine": { kind: "mutation" } & Io<typeof sendMine>;
+  "x.stockkeeping.undoSendMine": { kind: "mutation" } & Io<typeof undoSendMine>;
+  "x.stockkeeping.receiveMine": { kind: "mutation" } & Io<typeof receiveMine>;
+  "x.stockkeeping.undoReceiveMine": { kind: "mutation" } & Io<typeof undoReceiveMine>;
+  "x.stockkeeping.cancelMine": { kind: "mutation" } & Io<typeof cancelMine>;
+  "x.stockkeeping.partsToAsk": { kind: "query" } & Io<typeof partsToAsk>;
+  "x.stockkeeping.askMine": { kind: "mutation" } & Io<typeof askMine>;
+  "x.stockkeeping.cancelAskMine": { kind: "mutation" } & Io<typeof cancelAskMine>;
 };
 
 type Name = keyof StockOperations & string;
@@ -95,6 +156,8 @@ type In<N extends Name> = StockOperations[N]["input"];
 type Out<N extends Name> = StockOperations[N]["output"];
 
 export type StockList = Out<"x.stockkeeping.stockList">;
+export type Transfer = Out<"x.stockkeeping.transfers">["open"][number];
+export type TransferLine = Transfer["lines"][number];
 export type StockListPart = StockList["parts"][number];
 export type StockPlace = Out<"x.stockkeeping.places">["places"][number];
 export type StocktakeRow = Out<"x.stockkeeping.stocktakes">["stocktakes"][number];
@@ -111,11 +174,185 @@ export type StockClient = PackClient<StockOperations>;
 const DAY = { weekday: "short", year: false } as const;
 const parts = (n: number) => `${n} ${n === 1 ? "part" : "parts"}`;
 
-/** A part's numbers by place: "Warehouse: 14 · Van 1: 3". Empty when no place holds any. */
+/**
+ * A part's numbers by place: "Warehouse: 14 · Van 2: none, minimum 2". A place that holds none
+ * is left out unless it is below its minimum. Empty when there is nothing to say.
+ */
 export function byPlaceWords(part: StockListPart, places: StockList["places"]): string {
-  const names = new Map(places.map((place) => [place.id, place.name ?? "Place"]));
-  return part.at.map((row) => `${names.get(row.placeId) ?? "Place"}: ${row.onHand}`).join(" · ");
+  return places
+    .flatMap((place) => {
+      const stock = partAt(part, place.id);
+      if (isBelow(stock)) return belowWords(place.name, stock);
+      return stock.onHand ? `${place.name ?? "Place"}: ${stock.onHand}` : [];
+    })
+    .join(" · ");
 }
+
+/** A number of stock as a person reads it: "None" for 0. */
+export const countWords = (n: number) => (n === 0 ? "None" : String(n));
+
+/** One part at one place: what it holds, its minimum and what is moving. */
+export function partAt(part: StockListPart, placeId: string): PlaceStock {
+  const moving = part.moving.find((row) => row.placeId === placeId);
+  return {
+    onHand: heldAt(part, placeId),
+    minimum: part.minimums.find((row) => row.placeId === placeId)?.minimum ?? 0,
+    in: moving?.in ?? 0,
+    out: moving?.out ?? 0,
+  };
+}
+
+/** The places where a part is below its minimum, in the order of places. */
+export function placesBelow(part: StockListPart, places: StockList["places"]) {
+  return places.filter((place) => isBelow(partAt(part, place.id)));
+}
+
+/** The parts below their minimum somewhere. */
+export function partsBelow(list: Pick<StockList, "parts" | "places">) {
+  return list.parts.filter((part) => placesBelow(part, list.places).length > 0);
+}
+
+/** What is moving at a place: "2 on the way in · 1 asked to go out". Empty when nothing is. */
+export function movingWords(stock: Pick<PlaceStock, "in" | "out"> = NO_STOCK): string {
+  return [
+    stock.in ? `${stock.in} on the way in` : "",
+    stock.out ? `${stock.out} asked to go out` : "",
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
+
+/** A part at a place below its minimum: "Van 2: none, minimum 2". */
+export function belowWords(place: string | null, stock: PlaceStock): string {
+  const has = `${place ?? "Place"}: ${countWords(stock.onHand).toLowerCase()}`;
+  // No minimum, and asked for more than it holds: "Warehouse: none, 4 asked for".
+  return stock.minimum > 0 ? `${has}, minimum ${stock.minimum}` : `${has}, ${stock.out} asked for`;
+}
+
+/**
+ * How many more of a part to order for a warehouse below its minimum: "3 to order". Empty for a
+ * place that is not a warehouse (stock is moved in to it), and when enough is on its way.
+ */
+export function toOrderWords(place: { kind?: string | null }, stock: PlaceStock): string {
+  const more = needs(stock);
+  return place.kind === "warehouse" && more > 0 ? `${more} to order` : "";
+}
+
+/** Each place a part is below its minimum at: one row of the list below minimum. */
+export function rowsBelow(list: { parts: StockListPart[]; places: StockList["places"] }) {
+  return list.parts.flatMap((part) =>
+    placesBelow(part, list.places).map((place) => ({ part, place, at: partAt(part, place.id) })),
+  );
+}
+
+/** Every place's number of a part, none included: "Warehouse: 14 · Van 2: none". */
+export function everyPlaceWords(part: StockListPart, places: StockList["places"]): string {
+  return places
+    .map((place) => `${place.name ?? "Place"}: ${countWords(heldAt(part, place.id)).toLowerCase()}`)
+    .join(" · ");
+}
+
+/** What a place can give of a part: "Can spare 6 · minimum 8", or why it can spare none. */
+export function spareWords(at: PlaceStock): string {
+  const can = spare(at);
+  if (can > 0) return at.minimum ? `Can spare ${can} · minimum ${at.minimum}` : `Can spare ${can}`;
+  return canGive(at) < at.minimum
+    ? `Below its minimum of ${at.minimum}`
+    : `At its minimum of ${at.minimum}`;
+}
+
+/** What a place will hold once `more` have come: "Van 2 will have 1, still 1 below its minimum." */
+export function willHaveWords(place: string, at: PlaceStock, more: number): string {
+  const after = willHave(at) + more;
+  return after >= at.minimum
+    ? `${place} will have ${after}.`
+    : `${place} will have ${after}, still ${at.minimum - after} below its minimum.`;
+}
+
+/** What a transfer moves: "2 PVC trap 50 mm" for one part, else "4 parts, 7 items". */
+export function transferItems(transfer: Pick<Transfer, "parts" | "items" | "lines">): string {
+  const only = transfer.lines.length === 1 ? transfer.lines[0] : undefined;
+  if (only) return `${only.quantity} ${only.name ?? "part"}`;
+  return `${parts(transfer.parts)}, ${transfer.items} ${transfer.items === 1 ? "item" : "items"}`;
+}
+
+/** A transfer's heading: "Warehouse to Van 1". */
+export function transferTitle(transfer: Pick<Transfer, "from" | "to">): string {
+  return `${transfer.from.name ?? "Place"} to ${transfer.to.name ?? "place"}`;
+}
+
+/** People by name: "Dale Nguyen and Liam Kelly". Null when none of them is known by name. */
+export function namesOf(
+  ids: readonly string[],
+  staff: readonly { id: string; name?: string | null }[] | undefined,
+): string | null {
+  const names = ids.flatMap((id) => staff?.find((person) => person.id === id)?.name ?? []);
+  if (!names.length) return null;
+  return names.length === 1
+    ? (names[0] as string)
+    : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+}
+
+/** Who a transfer waits on: "Pat Marsh to send", "Priya Shah to receive". Null when unknown. */
+export function waitingOn(
+  transfer: Pick<Transfer, "state" | "sendBy" | "receiveBy">,
+  staff: readonly { id: string; name?: string | null }[] | undefined,
+): string | null {
+  if (transfer.state === "asked") {
+    const who = namesOf(transfer.sendBy, staff);
+    return who ? `${who} to send` : null;
+  }
+  if (transfer.state === "sent") {
+    const who = namesOf(transfer.receiveBy, staff);
+    return who ? `${who} to receive` : null;
+  }
+  return null;
+}
+
+/** "Asked for by Jo Marsh, Wed 9 Dec, 9:02 am". */
+export function askedWords(
+  transfer: Pick<Transfer, "askedByName" | "askedAt">,
+  zone?: string | null,
+) {
+  const when = transfer.askedAt ? formatDayTime(transfer.askedAt, { ...DAY, zone }) : "";
+  return [transfer.askedByName ? `Asked for by ${transfer.askedByName}` : "Asked for", when]
+    .filter(Boolean)
+    .join(", ");
+}
+
+/** "Sent by Pat Marsh, Wed 9 Dec, 1:15 pm". */
+export function sentWords(transfer: Pick<Transfer, "sentByName" | "sentAt">, zone?: string | null) {
+  const when = transfer.sentAt ? formatDayTime(transfer.sentAt, { ...DAY, zone }) : "";
+  return [transfer.sentByName ? `Sent by ${transfer.sentByName}` : "Sent", when]
+    .filter(Boolean)
+    .join(", ");
+}
+
+/** How a transfer ended: "Received Fri 4 Dec, 2:40 pm", "Cancelled Fri 4 Dec, 2:40 pm". */
+export function endedWords(transfer: Pick<Transfer, "state" | "endedAt">, zone?: string | null) {
+  const when = transfer.endedAt ? formatDayTime(transfer.endedAt, { ...DAY, zone }) : "";
+  return `${transfer.state === "received" ? "Received" : "Cancelled"} ${when}`.trim();
+}
+
+/** What came short of a received transfer: "1 Flexi hose 300 mm short". Empty when nothing did. */
+export function shortWords(transfer: Pick<Transfer, "state" | "short" | "lines">): string {
+  if (transfer.state !== "received" || !transfer.short) return "";
+  const short = transfer.lines.filter((line) => (line.arrived ?? line.quantity) < line.quantity);
+  const only = short.length === 1 ? short[0] : undefined;
+  return only
+    ? `${only.quantity - (only.arrived ?? 0)} ${only.name ?? "part"} short`
+    : `${transfer.short} items short`;
+}
+
+/** The rule a tool refused by (`below_minimum`, `already_sent`), when it names one. */
+export function refusalRule(error: unknown): string | null {
+  const e = error as { details?: { rule?: unknown; details?: { rule?: unknown } } } | null;
+  const rule = e?.details?.rule ?? e?.details?.details?.rule;
+  return typeof rule === "string" ? rule : null;
+}
+
+/** A key for one transfer, made once where it is asked for and sent again on a retry. */
+export const newTransferId = () => newCountId().replace(/^count-/, "transfer-");
 
 /** A part's total: "19 in all places", or "None in stock". */
 export function totalWords(part: Pick<StockListPart, "total">): string {
@@ -531,6 +768,24 @@ export const STOCK_HOOKS_CALL = {
   useMyStockAt: ["x.stockkeeping.myStockAt"],
   useMyStocktake: ["x.stockkeeping.myStocktake"],
   useCountMine: ["x.stockkeeping.countMine"],
+  useUseMine: ["x.stockkeeping.useMine"],
+  usePutBackMine: ["x.stockkeeping.putBackMine"],
+  useTransfers: ["x.stockkeeping.transfers"],
+  useSetMinimum: ["x.stockkeeping.setMinimum"],
+  useAskTransfer: ["x.stockkeeping.askTransfer"],
+  useSendTransfer: ["x.stockkeeping.sendTransfer"],
+  useReceiveTransfer: ["x.stockkeeping.receiveTransfer"],
+  useCancelTransfer: ["x.stockkeeping.cancelTransfer"],
+  useStaff: ["user.list"],
+  useMyTransfers: ["x.stockkeeping.myTransfers"],
+  useSendMine: ["x.stockkeeping.sendMine"],
+  useUndoSendMine: ["x.stockkeeping.undoSendMine"],
+  useReceiveMine: ["x.stockkeeping.receiveMine"],
+  useUndoReceiveMine: ["x.stockkeeping.undoReceiveMine"],
+  useCancelMine: ["x.stockkeeping.cancelMine"],
+  usePartsToAsk: ["x.stockkeeping.partsToAsk"],
+  useAskMine: ["x.stockkeeping.askMine"],
+  useCancelAskMine: ["x.stockkeeping.cancelAskMine"],
 } as const;
 
 /**
@@ -620,6 +875,85 @@ function allStockHooks(react: { useQuery: UseQuery; useMutation: UseMutation }, 
     useCountMine() {
       return useMutation(api.mutation("x.stockkeeping.countMine"));
     },
+    /** Take a part off a place I hold as I use it. Send `requestId` from `newCountId()`. */
+    useUseMine() {
+      return useMutation(api.mutation("x.stockkeeping.useMine"));
+    },
+    /** Put back a part I took by mistake, while it can be. */
+    usePutBackMine() {
+      return useMutation(api.mutation("x.stockkeeping.putBackMine"));
+    },
+    /** The transfers not ended, and the last that ended. */
+    useTransfers() {
+      return useQuery(api.query("x.stockkeeping.transfers", {}));
+    },
+    /** Set the fewest of a part a place should hold; 0 clears it. */
+    useSetMinimum() {
+      return useMutation(api.mutation("x.stockkeeping.setMinimum"));
+    },
+    /** Ask for parts to go from one place to another. Send `requestId` from `newTransferId()`. */
+    useAskTransfer() {
+      return useMutation(api.mutation("x.stockkeeping.askTransfer"));
+    },
+    /** Mark a transfer sent: its parts come off the place they leave. */
+    useSendTransfer() {
+      return useMutation(api.mutation("x.stockkeeping.sendTransfer"));
+    },
+    /** Receive a sent transfer: what arrived is added where it went. */
+    useReceiveTransfer() {
+      return useMutation(api.mutation("x.stockkeeping.receiveTransfer"));
+    },
+    /** Take a transfer back; one already sent only with `putBack`. */
+    useCancelTransfer() {
+      return useMutation(api.mutation("x.stockkeeping.cancelTransfer"));
+    },
+    /** The staff by name. */
+    useStaff() {
+      return useQuery(api.query("user.list", { fields: ["id", "name"], limit: 200 }));
+    },
+    /** The transfers not ended that leave or come to a place I hold. */
+    useMyTransfers(enabled = true) {
+      return useQuery({ ...api.query("x.stockkeeping.myTransfers", {}), enabled });
+    },
+    /** Send a transfer that leaves a place I hold. */
+    useSendMine() {
+      return useMutation(api.mutation("x.stockkeeping.sendMine"));
+    },
+    /** Undo a send I made, while it can be: the parts go back and it is asked for again. */
+    useUndoSendMine() {
+      return useMutation(api.mutation("x.stockkeeping.undoSendMine"));
+    },
+    /** Receive a sent transfer that comes to a place I hold. */
+    useReceiveMine() {
+      return useMutation(api.mutation("x.stockkeeping.receiveMine"));
+    },
+    /** Undo a receipt I made, while it can be: the transfer is sent and not received again. */
+    useUndoReceiveMine() {
+      return useMutation(api.mutation("x.stockkeeping.undoReceiveMine"));
+    },
+    /** Cancel a transfer already sent from a place I hold: its parts go back there. */
+    useCancelMine() {
+      return useMutation(api.mutation("x.stockkeeping.cancelMine"));
+    },
+    /** The parts a place I hold can ask the warehouse for, with what each of the two holds. */
+    usePartsToAsk(placeId: string, search = "", enabled = true) {
+      const term = search.trim();
+      return useQuery({
+        ...api.query("x.stockkeeping.partsToAsk", {
+          placeId,
+          ...(term.length >= 2 ? { search: term } : {}),
+        }),
+        enabled,
+      });
+    },
+    /** Ask the warehouse for parts for a place I hold. */
+    useAskMine() {
+      return useMutation(api.mutation("x.stockkeeping.askMine"));
+    },
+    /** Cancel a transfer I asked for, before it is sent. */
+    useCancelAskMine() {
+      return useMutation(api.mutation("x.stockkeeping.cancelAskMine"));
+    },
   };
 }
 
@@ -629,11 +963,42 @@ export type StockHooks = ReturnType<typeof allStockHooks>;
 /** The hooks each part of the screens takes, named here once. */
 export type StockScreenHooks = Pick<
   StockHooks,
-  "useStockList" | "useOpeningStock" | "useCorrectStock"
+  "useStockList" | "useOpeningStock" | "useCorrectStock" | "useSetMinimum"
+> &
+  MoveStockHooks;
+export type StockChangeHooks = Pick<
+  StockHooks,
+  "useOpeningStock" | "useCorrectStock" | "useSetMinimum"
 >;
-export type StockChangeHooks = Pick<StockHooks, "useOpeningStock" | "useCorrectStock">;
+/** Moving stock in from the list below minimum: the ask, its undo, and who holds each place. */
+export type MoveStockHooks = Pick<StockHooks, "useAskTransfer" | "useCancelTransfer"> &
+  Partial<Pick<StockHooks, "useStaff">>;
+export type TransfersHooks = Pick<
+  StockHooks,
+  "useTransfers" | "useSendTransfer" | "useReceiveTransfer" | "useCancelTransfer"
+> &
+  Partial<Pick<StockHooks, "useStaff">>;
 export type StartStocktakeHooks = Pick<StockHooks, "usePlaces" | "useStartStocktake">;
+/** Using a part from the van: the places I hold, what one has, the use and its undo. */
+export type UsePartHooks = Pick<
+  StockHooks,
+  "useMyPlaces" | "useMyStockAt" | "useUseMine" | "usePutBackMine"
+>;
 export type MyStockHooks = Pick<
   StockHooks,
   "useMyPlaces" | "useMyStockAt" | "useMyStocktake" | "useCountMine"
+>;
+/** Moving stock on the phone: what leaves and comes to the places I hold, and each act on it. */
+export type MyTransfersHooks = Pick<
+  StockHooks,
+  | "useMyPlaces"
+  | "useMyTransfers"
+  | "useSendMine"
+  | "useUndoSendMine"
+  | "useReceiveMine"
+  | "useUndoReceiveMine"
+  | "useCancelMine"
+  | "usePartsToAsk"
+  | "useAskMine"
+  | "useCancelAskMine"
 >;

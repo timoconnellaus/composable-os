@@ -4,6 +4,7 @@
 // enrolled it, when it was last seen, the browser and network it last came from and any change
 // flagged, a lock-out from wrong codes, changes its use, and revokes it. The host decides every
 // one of these (an admin who is a person; every admin is told); the page only shows its answers.
+import { say } from "@composable-os/client";
 import { Badge } from "@composable-os/ui/components/badge";
 import { Button } from "@composable-os/ui/components/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@composable-os/ui/components/card";
@@ -37,6 +38,9 @@ export const Route = createFileRoute("/_app/settings/devices")({
   component: DevicesPage,
 });
 
+/** The host's own device role: the check-in tablet (stage 169, ADR 2293). */
+const CHECKIN_ROLE = "host.checkin";
+
 const USE_WORDS: Record<string, string> = {
   signing: "Desk signing",
   role: "Device role",
@@ -65,7 +69,9 @@ function DevicesPage() {
     <PageLayout
       title="Devices"
       back={{ to: "/settings", label: "Settings" }}
-      description="The business's own tablets, each enrolled by an admin for one use. A desk signing tablet holds no sign-in: a member signs on it in a session someone on the staff starts."
+      description={say(
+        "The business's own tablets, each enrolled by an admin for one use. A tablet holds no sign-in of anyone's.",
+      )}
       actions={
         list.data?.configured ? (
           <Button onClick={() => setEnrolling(true)}>Enrol a device</Button>
@@ -117,8 +123,8 @@ function DeviceCard({ device }: { device: Device }) {
   const [changing, setChanging] = useState(false);
   // A screen stays a screen (stage 83 step 4): its use is not changed here, only revoked.
   const isScreen = device.use === "screen";
-  const [use, setUseValue] = useState<"signing" | "role" | "till">(
-    device.use === "screen" ? "signing" : device.use,
+  const [use, setUseValue] = useState<"signing" | "check_in" | "role" | "till">(
+    device.role === CHECKIN_ROLE ? "check_in" : device.use === "screen" ? "signing" : device.use,
   );
   const [role, setRole] = useState(device.role ?? "");
   const revoked = device.state === "revoked";
@@ -128,9 +134,10 @@ function DeviceCard({ device }: { device: Device }) {
         <div className="grid gap-1">
           <CardTitle className="text-base">{device.name}</CardTitle>
           <p className="text-sm text-muted-foreground">
-            {USE_WORDS[device.use] ?? device.use}
-            {device.role ? ` (${device.role})` : ""} · enrolled by {device.enrolledBy.name} on{" "}
-            {formatDateTime(device.enrolledAt)}
+            {device.role === CHECKIN_ROLE
+              ? "Check-in"
+              : `${USE_WORDS[device.use] ?? device.use}${device.role ? ` (${device.role})` : ""}`}{" "}
+            · enrolled by {device.enrolledBy.name} on {formatDateTime(device.enrolledAt)}
           </p>
         </div>
         <Badge
@@ -192,8 +199,9 @@ function DeviceCard({ device }: { device: Device }) {
               setUse.mutate(
                 {
                   deviceId: device.id,
-                  use,
-                  ...(use === "role" ? { role } : {}),
+                  ...(use === "check_in"
+                    ? { use: "role" as const, role: CHECKIN_ROLE }
+                    : { use, ...(use === "role" ? { role } : {}) }),
                 },
                 {
                   onSuccess: () => {
@@ -213,6 +221,7 @@ function DeviceCard({ device }: { device: Device }) {
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="signing">Desk signing</SelectItem>
+                  <SelectItem value="check_in">Check-in</SelectItem>
                   <SelectItem value="role">A device role</SelectItem>
                   <SelectItem value="till">A till</SelectItem>
                 </SelectContent>
@@ -276,13 +285,16 @@ function DeviceCard({ device }: { device: Device }) {
 function EnrolDialog({ deskUrl, onClose }: { deskUrl: string | null; onClose: () => void }) {
   const enrol = useOpMutation("device.enrol", { invalidates: ["device."] });
   const [name, setName] = useState("");
+  const [use, setUse] = useState<"signing" | "check_in">("signing");
   const [made, setMade] = useState<{ code: string; enrolUrl: string; expiresAt: string } | null>(
     null,
   );
   const submit = (event: FormEvent) => {
     event.preventDefault();
     enrol.mutate(
-      { name: name.trim(), use: "signing" },
+      use === "check_in"
+        ? { name: name.trim(), use: "role", role: CHECKIN_ROLE }
+        : { name: name.trim(), use: "signing" },
       {
         onSuccess: (result) =>
           setMade({ code: result.code, enrolUrl: result.enrolUrl, expiresAt: result.expiresAt }),
@@ -296,8 +308,9 @@ function EnrolDialog({ deskUrl, onClose }: { deskUrl: string | null; onClose: ()
         <DialogHeader>
           <DialogTitle>Enrol a device</DialogTitle>
           <DialogDescription>
-            For desk signing: a member signs on it in a session someone on the staff starts. A
-            check-in tablet and a till come with their packs.
+            {say(
+              "For check-in, {term:customers} hold up their code or type their name and PIN. For signing, someone on the staff starts each one. A till comes with its pack.",
+            )}
           </DialogDescription>
         </DialogHeader>
         {made ? (
@@ -328,6 +341,18 @@ function EnrolDialog({ deskUrl, onClose }: { deskUrl: string | null; onClose: ()
                 maxLength={80}
                 onChange={(e) => setName(e.target.value)}
               />
+            </Field>
+            <Field className="grid gap-1">
+              <FieldLabel htmlFor="device-use">What is it for?</FieldLabel>
+              <Select value={use} onValueChange={(value) => setUse(value as typeof use)}>
+                <SelectTrigger id="device-use">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="signing">Desk signing</SelectItem>
+                  <SelectItem value="check_in">Check-in</SelectItem>
+                </SelectContent>
+              </Select>
             </Field>
             {!deskUrl && <FieldError>This deployment has no desk hostname.</FieldError>}
             <DialogFooter>

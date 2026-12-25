@@ -1,10 +1,9 @@
-// A person's past sessions, for the mobile app (stage 41; its look stage 96 step 10): newest
-// first by month, each with its day, its name and how many of its sets were logged; pressing one
-// shows it set by set, and pressing a logged set corrects or removes it. For a member (their own)
-// or a coach (`personId`, a client's). The views are generated from the design
-// (design/apps/gym.figcraft#106462, #106463, #106464); this file holds their data. It holds no
-// rules: whose sessions they are and what a correction may change are the host's
-// (`x.programs.logUpdate`: the numbers done and effort; `x.programs.logRemove`).
+// A person's past sessions, for the mobile app (stage 41; its look stage 96 step 10): newest first
+// by month, each with its day, its name and how many of its sets were logged; pressing one shows it
+// set by set, and pressing a logged set corrects or removes it. For a member (their own) or a coach
+// (`personId`, a client's). The views draw it; this file holds their data. It holds no rules: whose
+// sessions they are and what a correction may change are the host's (`x.programs.logUpdate`: the
+// numbers done and effort; `x.programs.logRemove`).
 import { formatDay, monthName, plural } from "@composable-os/client";
 import {
   correctionOf,
@@ -20,7 +19,9 @@ import {
   type SessionDetail,
   sessionSets,
 } from "@composable-os/pack-programs/client";
+import { t } from "@composable-os/pack-programs/messages";
 import { useState } from "react";
+import { BackHeader } from "../native-base/back-header.tsx";
 import { Screen } from "../native-base/screen.tsx";
 import { Text } from "../native-base/text.tsx";
 import { CorrectSetView, type CorrectSetViewProps } from "./correct-set-view.tsx";
@@ -140,7 +141,8 @@ export function HistoryScreen({
     );
   if (!page.data)
     return (
-      <Screen title="History">
+      <Screen>
+        <BackHeader back={t("gym.training.training")} onBack={onBack} title="History" />
         {page.isPending ? (
           <Text tone="muted" accessibilityRole="progressbar">
             Loading…
@@ -170,7 +172,8 @@ function PastSessionScreen({
   const [correcting, setCorrecting] = useState<LoggedSet | null>(null);
   if (!detail.data)
     return (
-      <Screen title="Session">
+      <Screen>
+        <BackHeader back="History" onBack={onBack} title="Session" />
         <Text tone={detail.isPending ? "muted" : "danger"}>
           {detail.isPending ? "Loading…" : "We could not load this session."}
         </Text>

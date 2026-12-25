@@ -3,9 +3,12 @@
 // from here or from its card.
 import { formatDayTime, type ScreenLinks } from "@composable-os/client";
 import {
+  capital,
   type FollowUp,
   type PipelinesHooks,
+  type PipelinesWords,
   pipelinesWords,
+  whyWords,
 } from "@composable-os/pack-pipelines/client";
 import { useState } from "react";
 import { Button } from "../ui-button/button.tsx";
@@ -29,9 +32,9 @@ type Tab = "coming" | "sent" | "not_sent";
 const when = (at: string | null) => formatDayTime(at, { weekday: "short", year: false });
 const brief = (words: string) => (words.length > 70 ? `${words.slice(0, 69).trimEnd()}…` : words);
 
-function last(item: FollowUp, tab: Tab): string {
+function last(item: FollowUp, tab: Tab, words: PipelinesWords): string {
   if (tab === "sent") return when(item.settledAt);
-  if (tab === "not_sent") return item.why ?? "";
+  if (tab === "not_sent") return whyWords(item, words);
   return item.held ? "Waiting to be sent" : when(item.waitUntil ?? item.dueAt);
 }
 
@@ -105,7 +108,7 @@ export function FollowUpsLog({
           <Table data-cos="list:pipelines.followUpsLog">
             <TableHeader>
               <TableRow>
-                <TableHead>Person</TableHead>
+                <TableHead>{capital(words.person)}</TableHead>
                 <TableHead>Follow-up</TableHead>
                 <TableHead>Step</TableHead>
                 <TableHead>{tab === "coming" ? "Due" : tab === "sent" ? "Sent" : "Why"}</TableHead>
@@ -120,7 +123,7 @@ export function FollowUpsLog({
                     {item.kind === "text" ? "Text" : "Task"}: {brief(item.words)}
                   </TableCell>
                   <TableCell>{item.label}</TableCell>
-                  <TableCell className="whitespace-normal">{last(item, tab)}</TableCell>
+                  <TableCell className="whitespace-normal">{last(item, tab, words)}</TableCell>
                   {tab === "coming" && (
                     <TableCell>
                       <div className="flex justify-end gap-2">

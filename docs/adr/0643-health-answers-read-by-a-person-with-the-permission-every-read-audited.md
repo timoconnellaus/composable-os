@@ -95,3 +95,15 @@ The emailed copy of a health form never holds the answers: the email gatekeeper'
 part has no field for them (only "in the app"). A downloaded PDF holds them for the person and a
 guardian (`me.agreements.pdf`) and for staff with `agreements:health` (`agreement.acceptance.pdf`,
 every download audited with no value in the row); staff without it get "withheld".
+
+## Amended 2026-12-24: a child's answers are the parent's who gave them ([ADR 1900](1900-a-child-asks-a-parent-to-agree.md))
+What a parent or guardian answered for a child is read by that guardian while they are linked, and by
+staff with `agreements:health`. Another guardian and the child see only that the questions were
+answered, in `me.agreements.get` and in the signed PDF. This replaces "a second live guardian reads
+them" above. A paper form's answers for a child are read by any guardian linked now, because the host
+cannot tell which one signed it; never by the child. That holds after the link ends and once
+they are grown up: a form someone else signed, or dated while a guardian was linked, stays closed to
+them, and staff can show it. That a paper form was for a minor is kept beside it
+(`core_agreement_minor_form`) when it is recorded, when the mark is cleared and when a linked
+guardian is erased, so it holds without the mark or the link. A person who answered for themselves reads their
+own, as before.

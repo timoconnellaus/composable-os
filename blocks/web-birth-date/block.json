@@ -1,0 +1,11 @@
+{
+  "name": "web-birth-date",
+  "pack": null,
+  "skin": "web",
+  "operations": ["me.birthDate.set"],
+  "files": ["birth-date-step.tsx", "LICENSE"],
+  "dependsOn": ["ui-birth-date", "ui-button", "ui-field"],
+  "packages": {
+    "@composable-os/client": "*"
+  }
+}

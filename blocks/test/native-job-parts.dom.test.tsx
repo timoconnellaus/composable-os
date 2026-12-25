@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
-// The native base layer's parts from the design library (stage 95), pressed as a person presses
-// them (happy-dom under Node; React Native drawn by react-native-shim.tsx): rows that tick, count
-// and choose, the segments, the keypad and the number its keys leave, a notice's one press, a
+// The native base layer's parts (stage 95), pressed as a person
+// presses them (happy-dom under Node; React Native drawn by react-native-shim.tsx): rows that tick,
+// count and choose, the segments, the keypad and the number its keys leave, a notice's one press, a
 // session's item and its sets, a run's stop, and the photo and camera of the coach's path.
 import { act, createElement, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -128,7 +128,7 @@ describe("Segments", () => {
   it("are tabs, the current one selected, and change on a press of another", () => {
     const changed: string[] = [];
     draw(<Segments segments={segments} current="all" onChange={(key) => changed.push(key)} />);
-    const tabs = all("[data-role=tab]");
+    const tabs = all("[data-role=tablist] > [data-role=tab]");
     expect(tabs.map((t) => t.textContent)).toEqual(["Low 3", "All parts 15", "Not counted 9"]);
     expect(tabs.map((t) => t.dataset.selected)).toEqual(["false", "true", "false"]);
     click(tabs[1] as HTMLElement);
@@ -225,7 +225,7 @@ describe("a session's parts", () => {
         value="8"
         unit="s"
         tickLabel="Set 1 done"
-        targetLabel="Set 1, 8 seconds"
+        targetLabel="Change set 1"
         onTick={() => did.push("tick")}
         onTarget={() => did.push("target")}
       />
@@ -233,15 +233,17 @@ describe("a session's parts", () => {
     draw(row("next"));
     expect(one("[data-role=checkbox]").dataset.checked).toBe("false");
     click(one("[data-role=checkbox]"));
-    click(one('[data-label="Set 1, 8 seconds"]'));
+    // The target is heard as what it shows, then what a press does.
+    click(one('[data-label="8 s, Change set 1"]'));
     expect(did).toEqual(["tick", "target"]);
     draw(row("done"));
     expect(one("[data-role=checkbox]").dataset.checked).toBe("true");
   });
 
-  it("StepTrack gives each step the same share of its width", () => {
+  it("StepTrack gives each step the same share of its width, and is heard as its label", () => {
     draw(
       <StepTrack
+        label="Step 2 of 3"
         steps={
           <>
             <Step state="done" />
@@ -251,12 +253,12 @@ describe("a session's parts", () => {
         }
       />,
     );
-    // The track's row of steps holds one cell a step (each cell a Step round its look).
+    // The track's row of steps holds one cell a step.
     const row = host.querySelector("rn-view > rn-view");
     expect(row?.children.length).toBe(3);
-    expect(
-      [...host.querySelectorAll("[data-selected]")].map((s) => s.getAttribute("data-selected")),
-    ).toEqual(["false", "true", "false"]);
+    expect(one("[data-role=image]").dataset.label).toBe("Step 2 of 3");
+    draw(<StepTrack steps={<Step state="current" />} />);
+    expect(host.querySelector("[data-role=image]")).toBeNull();
   });
 });
 
@@ -299,6 +301,9 @@ describe("a run's parts", () => {
     click(one('[data-label="Show the run"]'));
     expect(pulled).toBe(1);
     expect(host.textContent).toContain("3 stops");
+    // With nothing to pull it, the handle is only drawn: not a button with no name.
+    draw(<PullUpSheet content="3 stops" />);
+    expect(host.querySelector("[data-role=button]")).toBeNull();
   });
 });
 

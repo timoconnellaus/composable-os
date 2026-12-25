@@ -1,6 +1,5 @@
 // A member's code to check in at the door: the code to scan, its digits to type instead, and when
-// the next one comes. Written by hand from the gym file's drawing (design/apps/gym.figcraft,
-// "CheckInCode"): the pattern is a QR code, which the app draws (for example with
+// the next one comes. The pattern is a QR code, which the app draws (for example with
 // `react-native-qrcode-svg`), as the ticket's is (ticketing-native-ticket), so this block needs no
 // package for it.
 import type { ComponentType } from "react";

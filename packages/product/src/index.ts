@@ -3,6 +3,10 @@
 // release build, the deploy engine, the installer, the self-updater and the UI read them from the
 // definition (hosts/<id>/host.ts).
 
+import { PRODUCT_THEMES, type ProductTheme } from "./themes.ts";
+
+export { PRODUCT_THEMES, type ProductTheme };
+
 export interface HostDefinition {
   /** Names the product in release manifests, release files and `--host`. Lowercase. */
   id: string;
@@ -169,7 +173,7 @@ export interface ClientMenu {
   places: { key: string; label: string; icon: string; group?: string; holds: ClientMenuTab[] }[];
   menus: Record<string, string[]>;
   absorbs?: Record<string, string>;
-  settings?: Record<string, { packs?: string[]; lists?: string[] }>;
+  settings?: Record<string, { packs?: string[]; lists?: string[]; screens?: string[] }>;
   leaves?: string[];
   /** The host's own pages this kind of business does not have, by core page id (ADR 1440). */
   without?: string[];
@@ -181,16 +185,6 @@ export interface ClientMenu {
  * (`@composable-os/sdk`, which this package cannot import). `cos deploy` holds it to the terms.
  */
 export type ClientGlossary = Record<string, { one: string; other: string }>;
-
-/**
- * The themes a product's staff apps may wear (ADR 1041 as amended 2026-12-11): the same list as
- * `PRODUCT_THEMES` in `@composable-os/products` (which this package cannot import: a test holds
- * the two equal). Modes of the library's Brand that belong to a product, never a client's own.
- */
-export const CLIENT_PRODUCT_THEMES = ["Gym", "Tradies"] as const;
-
-/** One of the product themes. */
-export type ClientProductTheme = (typeof CLIENT_PRODUCT_THEMES)[number];
 
 export interface ClientProductDefinition {
   /** The company's product, lowercase: names its Workers (`<id>-web`) and the repo. */
@@ -218,12 +212,12 @@ export interface ClientProductDefinition {
   menu?: ClientMenu;
   /**
    * The theme its staff apps wear, web and phone (ADR 1041 as amended 2026-12-11): one of
-   * `CLIENT_PRODUCT_THEMES`. `cos product copy` writes the copied product's. On the web the host
+   * `PRODUCT_THEMES`. `cos product copy` writes the copied product's. On the web the host
    * wears a bespoke product's (it is pinned with the menu); on the phone `cos client generate`
    * names it in the app's `brand.ts`, over `mobile.app.colours`. Left out: the default look on
    * the web, and the app's own colours on the phone. Never the client's own brand.
    */
-  theme?: ClientProductTheme;
+  theme?: ProductTheme;
   /**
    * A bespoke product's own words for the platform's terms (stage 78 step 10, ADR 1400), by term
    * key, each for one and for other: `customer: { one: "member", other: "members" }`. Every pack
@@ -371,6 +365,11 @@ export interface MobileApp {
   splash: { image: string; background: string };
   /** The app's brand (`#rrggbb`): the text colour must be readable on the background. */
   colours: { primary: string; background: string; text: string };
+  /**
+   * Whether the app is light or dark until the business chooses (Settings, General), for a product
+   * with a `theme`, whose brand has both looks. Left out: light. `colours` alone have one look.
+   */
+  mode?: "light" | "dark";
   /** The store listing's folder: one folder per locale (`en-AU/`), see `cos app check`. */
   listing: string;
   /** What the app sells: nothing (decision 8, ADR 0490). The only value accepted. */
@@ -605,6 +604,12 @@ function mobileAppProblem(definition: ClientProductDefinition): string | null {
     if (!HEX_COLOUR.test(app.colours?.[key] ?? "")) {
       return `mobile.app.colours.${key} must be a colour as #rrggbb`;
     }
+  }
+  if (app.mode !== undefined && app.mode !== "light" && app.mode !== "dark") {
+    return 'mobile.app.mode must be "light" or "dark"';
+  }
+  if (app.mode !== undefined && !definition.theme) {
+    return "mobile.app.mode chooses between a theme's two looks, and product.ts names no theme";
   }
   const ratio = contrastRatio(app.colours.text, app.colours.background);
   if (ratio < MIN_TEXT_CONTRAST) {
@@ -894,11 +899,9 @@ export function defineClientProduct(definition: ClientProductDefinition): Client
   if (definition.web && !NAME.test(definition.web.worker)) fail("web.worker must be a Worker name");
   if (
     definition.theme !== undefined &&
-    !(CLIENT_PRODUCT_THEMES as readonly string[]).includes(definition.theme)
+    !(PRODUCT_THEMES as readonly string[]).includes(definition.theme)
   ) {
-    fail(
-      `theme is a product theme (${CLIENT_PRODUCT_THEMES.join(", ")}), never a client's own brand`,
-    );
+    fail(`theme is a product theme (${PRODUCT_THEMES.join(", ")}), never a client's own brand`);
   }
   if (definition.glossary !== undefined) {
     // Its shape only: cos deploy holds it to the platform's terms.

@@ -8,7 +8,7 @@
     "x.programs.startsMine",
     "x.programs.keyDateSet"
   ],
-  "files": ["today-screen.tsx", "LICENSE"],
+  "files": ["today-screen.tsx", "training-view.tsx", "LICENSE"],
   "dependsOn": ["native-base"],
   "packages": {
     "@composable-os/pack-programs": "*"

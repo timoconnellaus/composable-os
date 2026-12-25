@@ -1,9 +1,9 @@
 import { cn } from "@composable-os/ui/lib/utils";
 import type * as React from "react";
 
-// Ours, from the design library (stage 95; design/README.md, Charts): a grid of numbers shaded by
-// size. One colour, `chart-1`, at five strengths; the number is always there in words, so the
-// shade never carries the value alone.
+// Ours (stage 95; design/README.md, Charts): a grid of numbers shaded by size. One colour,
+// `chart-1`, at five strengths; the number is always there in words, so the shade never carries the
+// value alone.
 
 type HeatLevel = 0 | 1 | 2 | 3 | 4;
 
@@ -12,7 +12,7 @@ const shades: Record<HeatLevel, string | null> = {
   1: "opacity-14",
   2: "opacity-30",
   3: "opacity-50",
-  4: "opacity-75",
+  4: "opacity-75 dark:opacity-65",
 };
 
 /**

@@ -16,6 +16,7 @@ import type { ExtensionManifest, ScreenViewManifest } from "@composable-os/sdk";
 import type { Kysely } from "kysely";
 import { ValidationError } from "../errors.ts";
 import { resolveExtensionOperation } from "../extensions/tools.ts";
+import { inProductWords } from "../product.ts";
 
 export { screenTopic } from "../live/topics.ts";
 
@@ -68,7 +69,7 @@ function viewOf(extension: string, local: string, view: ScreenViewManifest): Scr
 /** A pack's manifest: SQLite's text, or Postgres's `jsonb` as the driver parsed it. */
 function parseManifest(value: unknown): Partial<ExtensionManifest> | null {
   try {
-    return jsonColumn<Partial<ExtensionManifest>>(value);
+    return inProductWords(jsonColumn<Partial<ExtensionManifest>>(value));
   } catch {
     return null;
   }

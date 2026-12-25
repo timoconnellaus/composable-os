@@ -1,13 +1,13 @@
 ---
 title: "Courses"
-description: "Video courses sold one at a time or in bundles, watched lesson by lesson, with progress. A lesson can be a training session from Programs."
+description: "Video courses sold one at a time or in bundles, watched lesson by lesson, with progress."
 sidebar:
   label: "Overview"
   order: 0
 editUrl: false
 ---
 
-Video courses sold one at a time or in bundles, watched lesson by lesson, with progress. A lesson can be a training session from Programs.
+Video courses sold one at a time or in bundles, watched lesson by lesson, with progress.
 
 This pack's overview (`packs/courses/docs/overview.md`) is not written yet. Its reference pages are generated from its manifest:
 

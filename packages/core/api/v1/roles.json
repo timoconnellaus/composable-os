@@ -4,7 +4,7 @@
     {
       "name": "bookings.staffmember",
       "pack": "bookings",
-      "label": "Coach",
+      "label": "{Term:staffmember}",
       "description": "Classes: sees the timetable and each class's list, books someone in, finds anyone by name with what they hold and their bookings, and ticks who came on today's classes (or marks who did not); no cancelling, moving or money.",
       "read": ["bookings.class"],
       "operations": [
@@ -24,6 +24,11 @@
         "today.get",
         "today.rows",
         "x.bookings.bookFor",
+        "x.bookings.coachBookNext",
+        "x.bookings.coachMark",
+        "x.bookings.coachOneToOne",
+        "x.bookings.coachOneToOnes",
+        "x.bookings.coachTimes",
         "x.bookings.day",
         "x.bookings.findPeople",
         "x.bookings.markAll",
@@ -40,7 +45,9 @@
         "x.stockkeeping.countMine",
         "x.stockkeeping.myPlaces",
         "x.stockkeeping.myStockAt",
-        "x.stockkeeping.myStocktake"
+        "x.stockkeeping.myStocktake",
+        "x.stockkeeping.myTransfers",
+        "x.stockkeeping.partsToAsk"
       ]
     },
     {
@@ -68,16 +75,20 @@
         "x.dailychecks.tick",
         "x.dailychecks.today",
         "x.jobs.addMaterial",
+        "x.jobs.addPhoto",
         "x.jobs.clockIn",
         "x.jobs.clockOut",
         "x.jobs.markDone",
         "x.jobs.markMissed",
         "x.jobs.markOnSite",
         "x.jobs.markOnTheWay",
+        "x.jobs.moveMyVisit",
         "x.jobs.moveTimes",
         "x.jobs.myJob",
         "x.jobs.myVisits",
         "x.jobs.proposeVariation",
+        "x.jobs.removeMaterial",
+        "x.jobs.removePhoto",
         "x.jobs.startApproval",
         "x.jobs.startSignOff",
         "x.jobs.writeWorkDone",
@@ -86,13 +97,57 @@
         "x.stockkeeping.countMine",
         "x.stockkeeping.myPlaces",
         "x.stockkeeping.myStockAt",
-        "x.stockkeeping.myStocktake"
+        "x.stockkeeping.myStocktake",
+        "x.stockkeeping.myTransfers",
+        "x.stockkeeping.partsToAsk"
+      ]
+    },
+    {
+      "name": "levels.staffmember",
+      "pack": "levels",
+      "label": "{Term:staffmember}",
+      "description": "Levels: sees where everyone is on each set of levels, ticks skills and moves people up; does not change what a level takes.",
+      "read": [],
+      "operations": [
+        "access.mine",
+        "ack.confirm",
+        "ack.mine",
+        "content.search",
+        "content.staffGet",
+        "content.staffList",
+        "places.mine",
+        "screens.mine",
+        "settings.timezone",
+        "today.get",
+        "today.rows",
+        "x.dailychecks.day",
+        "x.dailychecks.done",
+        "x.dailychecks.tick",
+        "x.dailychecks.today",
+        "x.knowledge.confirm",
+        "x.knowledge.toRead",
+        "x.levels.classLevels",
+        "x.levels.find",
+        "x.levels.holds",
+        "x.levels.move",
+        "x.levels.people",
+        "x.levels.person",
+        "x.levels.sets",
+        "x.levels.tickSkill",
+        "x.levels.undoMove",
+        "x.levels.untick",
+        "x.stockkeeping.countMine",
+        "x.stockkeeping.myPlaces",
+        "x.stockkeeping.myStockAt",
+        "x.stockkeeping.myStocktake",
+        "x.stockkeeping.myTransfers",
+        "x.stockkeeping.partsToAsk"
       ]
     },
     {
       "name": "programs.staffmember",
       "pack": "programs",
-      "label": "Coach",
+      "label": "{Term:staffmember}",
       "description": "Clients: sees the clients they coach (an active program naming them their coach), their sessions, sets, history and progress, and logs sets and marks sessions for them; sets and moves their levels on progressions; builds and changes client programs (shared templates) and assigns them to their clients, and adds to the exercise bank and the progressions; no other clients, and no class programs.",
       "read": [
         "programs.assignment",
@@ -152,13 +207,15 @@
         "x.stockkeeping.countMine",
         "x.stockkeeping.myPlaces",
         "x.stockkeeping.myStockAt",
-        "x.stockkeeping.myStocktake"
+        "x.stockkeeping.myStocktake",
+        "x.stockkeeping.myTransfers",
+        "x.stockkeeping.partsToAsk"
       ]
     },
     {
       "name": "rostering.staffmember",
       "pack": "rostering",
-      "label": "Coach",
+      "label": "{Term:staffmember}",
       "description": "Shifts: sees the roster and their own shifts, offers and takes shifts, says when they are away, records their time and asks for leave, sees their own leave balances, has their own calendar feed and sees their own hours for each pay period.",
       "read": [],
       "operations": [
@@ -211,7 +268,9 @@
         "x.stockkeeping.countMine",
         "x.stockkeeping.myPlaces",
         "x.stockkeeping.myStockAt",
-        "x.stockkeeping.myStocktake"
+        "x.stockkeeping.myStocktake",
+        "x.stockkeeping.myTransfers",
+        "x.stockkeeping.partsToAsk"
       ]
     },
     {
@@ -270,7 +329,9 @@
         "x.stockkeeping.countMine",
         "x.stockkeeping.myPlaces",
         "x.stockkeeping.myStockAt",
-        "x.stockkeeping.myStocktake"
+        "x.stockkeeping.myStocktake",
+        "x.stockkeeping.myTransfers",
+        "x.stockkeeping.partsToAsk"
       ]
     },
     {
@@ -303,7 +364,9 @@
         "x.stockkeeping.countMine",
         "x.stockkeeping.myPlaces",
         "x.stockkeeping.myStockAt",
-        "x.stockkeeping.myStocktake"
+        "x.stockkeeping.myStocktake",
+        "x.stockkeeping.myTransfers",
+        "x.stockkeeping.partsToAsk"
       ]
     },
     {
@@ -312,10 +375,17 @@
       "label": "Stockroom",
       "description": "Sees parts, places and stocktakes, and counts stock. Nothing else: no people, jobs, prices or settings.",
       "read": [
+        "stockkeeping.arrival",
+        "stockkeeping.arrivalline",
         "stockkeeping.countline",
+        "stockkeeping.minimum",
         "stockkeeping.part",
         "stockkeeping.place",
-        "stockkeeping.stocktake"
+        "stockkeeping.stocktake",
+        "stockkeeping.transfer",
+        "stockkeeping.transferline",
+        "stockkeeping.unreceive",
+        "stockkeeping.unreceiveline"
       ],
       "operations": [
         "access.mine",
@@ -337,18 +407,26 @@
         "x.dailychecks.today",
         "x.knowledge.confirm",
         "x.knowledge.toRead",
+        "x.stockkeeping.askTransfer",
+        "x.stockkeeping.cancelTransfer",
         "x.stockkeeping.count",
         "x.stockkeeping.countMine",
         "x.stockkeeping.finishStocktake",
         "x.stockkeeping.myPlaces",
         "x.stockkeeping.myStockAt",
         "x.stockkeeping.myStocktake",
+        "x.stockkeeping.myTransfers",
+        "x.stockkeeping.partsToAsk",
         "x.stockkeeping.places",
+        "x.stockkeeping.receiveTransfer",
+        "x.stockkeeping.sendTransfer",
+        "x.stockkeeping.setMinimum",
         "x.stockkeeping.startStocktake",
         "x.stockkeeping.stockAt",
         "x.stockkeeping.stockList",
         "x.stockkeeping.stocktake",
         "x.stockkeeping.stocktakes",
+        "x.stockkeeping.transfers",
         "x.stockkeeping.undoFinish"
       ]
     },
@@ -382,6 +460,8 @@
         "x.stockkeeping.myPlaces",
         "x.stockkeeping.myStockAt",
         "x.stockkeeping.myStocktake",
+        "x.stockkeeping.myTransfers",
+        "x.stockkeeping.partsToAsk",
         "x.ticketing.checkIn",
         "x.ticketing.undoCheckIn"
       ]
@@ -391,7 +471,7 @@
     {
       "permission": "bookings:appointments",
       "pack": "bookings",
-      "label": "Appointments: book one-to-one sessions for clients, move, cancel and mark them, give a session back, give a session to another coach, and see any coach's day. For a coach who manages the others' sessions.",
+      "label": "Appointments: book one-to-one sessions for clients, move, cancel and mark them, give a session back, give a session to another {term:staffmember}, and see any {term:staffmember}'s day. For a {term:staffmember} who manages the others' sessions.",
       "restricted": false,
       "operations": [
         "x.bookings.bookAppointment",
@@ -400,6 +480,9 @@
         "x.bookings.excuseAppointment",
         "x.bookings.markAppointment",
         "x.bookings.moveAppointment",
+        "x.bookings.oneToOnePaid",
+        "x.bookings.oneToOneSave",
+        "x.bookings.oneToOneSetup",
         "x.bookings.reassignAppointment",
         "x.bookings.staffMemberDay"
       ]
@@ -407,7 +490,7 @@
     {
       "permission": "bookings:desk",
       "pack": "bookings",
-      "label": "Front desk: find people; book, cancel and move classes and one-to-one sessions for anyone; give a use back; mark sessions; see any day's classes and lists and every coach's day with its clients. For a coach who also works the desk.",
+      "label": "Front desk: find people; book, cancel and move classes and one-to-one sessions for anyone; give a use back; mark sessions; see any day's classes and lists and every {term:staffmember}'s day with its clients. For a {term:staffmember} who also works the desk.",
       "restricted": false,
       "operations": [
         "x.bookings.bookAppointment",
@@ -421,6 +504,7 @@
         "x.bookings.markAppointment",
         "x.bookings.move",
         "x.bookings.moveAppointment",
+        "x.bookings.oneToOnePaid",
         "x.bookings.returnUse",
         "x.bookings.staffMemberDay"
       ]
@@ -454,7 +538,7 @@
     {
       "permission": "equipment:report",
       "pack": "equipment",
-      "label": "Equipment: see the register, report a fault and take an item out of service. For a coach, a cleaner or anyone with another role who works on the floor.",
+      "label": "Equipment: see the register, report a fault and take an item out of service. For a {term:staffmember}, a cleaner or anyone with another role who works on the floor.",
       "restricted": false,
       "operations": [
         "x.equipment.costs",
@@ -529,11 +613,25 @@
       "operations": ["x.knowledge.draftHelpPage", "x.knowledge.draftProcedure"]
     },
     {
+      "permission": "levels:setup",
+      "pack": "levels",
+      "label": "Levels: set up the levels and skills, and what each takes",
+      "restricted": false,
+      "operations": ["x.levels.putBack", "x.levels.remove", "x.levels.save", "x.levels.sets"]
+    },
+    {
       "permission": "memberships:passes",
       "pack": "memberships",
       "label": "memberships:passes",
       "restricted": false,
       "operations": ["x.memberships.givePass", "x.memberships.voidPass"]
+    },
+    {
+      "permission": "memberships:plans",
+      "pack": "memberships",
+      "label": "memberships:plans",
+      "restricted": false,
+      "operations": ["x.memberships.savePlan"]
     },
     {
       "permission": "reviews:ask",
@@ -611,7 +709,7 @@
     {
       "permission": "rostering:roster",
       "pack": "rostering",
-      "label": "Rostering: see the roster and their own shifts, offer and take shifts, say when they are away, record their time and ask for leave, have their own calendar feed and see their own hours. For a coach or anyone with another role who is rostered.",
+      "label": "Rostering: see the roster and their own shifts, offer and take shifts, say when they are away, record their time and ask for leave, have their own calendar feed and see their own hours. For a {term:staffmember} or anyone with another role who is rostered.",
       "restricted": false,
       "operations": [
         "x.rostering.away",
@@ -664,10 +762,26 @@
       "label": "Shop stock: see every variant's stock, what is held by orders being paid and what is low.",
       "restricted": false,
       "operations": ["x.shop.stockLevels"]
+    },
+    {
+      "permission": "stockkeeping:use",
+      "pack": "stockkeeping",
+      "label": "Stock: take parts off a van or place they hold as they use them and put one back, and send and receive the transfers that leave it or come to it, and ask the warehouse for parts. For a {term:staffmember} with a van, or anyone with another role who carries stock.",
+      "restricted": false,
+      "operations": [
+        "x.stockkeeping.askMine",
+        "x.stockkeeping.cancelAskMine",
+        "x.stockkeeping.cancelMine",
+        "x.stockkeeping.putBackMine",
+        "x.stockkeeping.receiveMine",
+        "x.stockkeeping.sendMine",
+        "x.stockkeeping.undoReceiveMine",
+        "x.stockkeeping.undoSendMine",
+        "x.stockkeeping.useMine"
+      ]
     }
   ],
   "requires": {
-    "courses": ["programs", "content"],
     "memberships": ["bookings"],
     "programs": ["bookings"]
   },
@@ -684,6 +798,7 @@
     "jobs": "general",
     "knowledge": "general",
     "leads": "general",
+    "levels": "general",
     "lifecycle": "general",
     "memberships": "general",
     "offers": "general",
@@ -709,6 +824,20 @@
       "today.rows",
       "user.me"
     ]
+  },
+  "parts": {
+    "courses": {
+      "sessionLesson": {
+        "label": "Training sessions as lessons",
+        "needs": ["programs"]
+      }
+    },
+    "levels": {
+      "classes": {
+        "label": "Classes",
+        "needs": ["bookings"]
+      }
+    }
   },
   "portal": {
     "bookings": {
@@ -737,6 +866,14 @@
             "block": "bookings-native-timetable",
             "export": "TimetableScreen"
           }
+        },
+        "oneToOnes": {
+          "label": "One to ones",
+          "order": 11,
+          "web": {
+            "block": "bookings-one-to-ones",
+            "export": "OneToOnes"
+          }
         }
       }
     },
@@ -753,6 +890,23 @@
           "native": {
             "block": "courses-native-my-courses",
             "export": "MyCoursesSectionScreen"
+          }
+        }
+      }
+    },
+    "levels": {
+      "hooks": "createLevelsHooks",
+      "sections": {
+        "mine": {
+          "label": "Levels",
+          "order": 25,
+          "web": {
+            "block": "levels-mine",
+            "export": "MyLevels"
+          },
+          "native": {
+            "block": "levels-native-mine",
+            "export": "MyLevelsScreen"
           }
         }
       }

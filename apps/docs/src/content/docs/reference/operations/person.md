@@ -6,9 +6,68 @@ sidebar:
 editUrl: false
 ---
 
+## person.ages
+
+Today's ages of up to 200 people, in whole years, for a list staff read; null for someone with no date of birth. Never a date. Only for a person on the staff in the app. Read-only.
+
+|  |  |
+| --- | --- |
+| Permission | `records:read` |
+| Risk | `read` |
+| Audiences | `staff` |
+| Actors | `human` |
+| Also | not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `personIds` | array of string | yes | at most 200 |   |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `ages` | array of object | yes |   |   |
+| `ages[].personId` | string | yes |   |   |
+| `ages[].age` | integer or null | yes |   |   |
+
+## person.agesFit
+
+Which of some records with ages (plans, passes, class types) fit a person today. fits is true, false, or null when it has ages and the person has no date of birth. words says the ages in force, null when anyone may. Staff ask about anyone they see; a customer about themselves or someone they act for. Read-only.
+
+|  |  |
+| --- | --- |
+| Permission | `records:read` |
+| Risk | `read` |
+| Audiences | `staff`, `customer` |
+| Also | host-internal (`hostInternal`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `object` | string | yes | min length 1, max length 81 | The object, e.g. x.memberships.plan |
+| `ids` | array of string | yes | at least 1, at most 200 |   |
+| `personId` | string |   | min length 1, max length 64 | Who; a customer may leave it out for themselves |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `person` | object | yes |   |   |
+| `person.id` | string | yes |   |   |
+| `person.name` | string | yes |   |   |
+| `person.self` | boolean | yes |   |   |
+| `person.age` | integer or null | yes |   | Today, in whole years; null unless a person asks |
+| `items` | array of object | yes |   |   |
+| `items[].id` | string | yes |   |   |
+| `items[].words` | string or null | yes |   |   |
+| `items[].fits` | boolean or null | yes |   |   |
+
 ## person.basics
 
-One person's basics, as a coach sees them under Members: their name, email and primary phone, what they hold (each pass or membership with its state and the uses left, never a price), and their bookings coming up and in the last month. Notes about them come only for the people the caller looks after (null otherwise), never a sensitive one. Never their other phones, address, payments, orders, agreements or history. Read-only.
+One person's basics, as the staff who look after customers see them: their name, email and primary phone, what they hold (each pass or membership with its state and the uses left, never a price), whether they are on hold and until when (never why), and their bookings coming up and in the last month. Notes about them come only for the people the caller looks after (null otherwise), never a sensitive one. Never their other phones, address, payments, orders, agreements or history. Read-only.
 
 |  |  |
 | --- | --- |
@@ -32,6 +91,10 @@ One person's basics, as a coach sees them under Members: their name, email and p
 | `name` | string or null | yes |   |   |
 | `email` | string or null | yes |   |   |
 | `phone` | string or null | yes |   |   |
+| `onHold` | object or null | yes |   | Staff put them on hold, or the host did (money owed); null when they are not |
+| `onHold.book` | boolean | yes |   | They may still book: only the door is closed to them |
+| `onHold.until` | string or null | yes |   | When it ends, when a date is known |
+| `onHold.timezone` | string | yes |   | The business's zone, which until is a day in |
 | `holds` | array of object | yes |   |   |
 | `holds[].object` | string | yes |   |   |
 | `holds[].kind` | string | yes |   |   |
@@ -53,6 +116,61 @@ One person's basics, as a coach sees them under Members: their name, email and p
 | `notes.subject` | string or null | yes |   |   |
 | `notes.body` | string or null | yes |   |   |
 | `notes.author` | string or null | yes |   |   |
+
+## person.birthDate.get
+
+A person's date of birth, their age today and who gave the date. Only for a person on the staff in the app: never the assistant, an MCP client, an automation or code. Read-only.
+
+|  |  |
+| --- | --- |
+| Permission | `records:read` |
+| Risk | `read` |
+| Audiences | `staff` |
+| Actors | `human` |
+| Also | not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `personId` | string | yes | min length 1, max length 64 | The Person (per_…) |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `personId` | string | yes |   |   |
+| `birthDate` | string or null | yes |   | YYYY-MM-DD; null when none is held |
+| `age` | integer or null | yes |   | Their age today, in whole years |
+| `givenBy` | `"person"`, `"guardian"`, `"staff"` or null | yes |   | Who gave the date |
+
+## person.birthDate.set
+
+Record or change a person's date of birth (null removes it). It decides their age for anything with ages, and whether a parent or guardian agrees for them. Their birthday's day and month follow it. The audit log says it changed, never the date. Only a person on the staff: never the assistant, an MCP client, an automation or code.
+
+|  |  |
+| --- | --- |
+| Permission | `records:write` |
+| Risk | `write` |
+| Audiences | `staff` |
+| Actors | `human` |
+| Also | not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `personId` | string | yes | min length 1, max length 64 | The Person (per_…) |
+| `birthDate` | string or null | yes |   |   |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `personId` | string | yes |   |   |
+| `birthDate` | string or null | yes |   | YYYY-MM-DD; null when none is held |
+| `age` | integer or null | yes |   | Their age today, in whole years |
+| `givenBy` | `"person"`, `"guardian"`, `"staff"` or null | yes |   | Who gave the date |
 
 ## person.changeJob
 
@@ -148,7 +266,7 @@ Record that a person changed jobs: their current primary affiliation ends (it st
 
 ## person.contact.record
 
-Records a member's contact choice they gave by phone or on paper: a kind of message, a channel and on or off (news_and_offers: yes or no, with the words they agreed to). Says why. A person only, never an AI. It cannot turn back on what the member stopped themselves.
+Records a contact choice a customer gave by phone or on paper: a kind of message, a channel and on or off (news_and_offers: yes or no, with the words they agreed to). Says why. A person only, never an AI. It cannot turn back on what the customer stopped themselves.
 
 |  |  |
 | --- | --- |
@@ -358,7 +476,7 @@ Move many people to Trash at once (soft delete), like person.delete for each: th
 
 ## person.erase
 
-Permanently delete a person now, for GDPR erasure requests (admins only). Works on live people and people in Trash, and also erases anyone merged into them. Emails, phones, affiliations and tags go; activities and tasks linked only to them are deleted; system activities about them (field changes, job changes, merges) are removed from every timeline. Audit-log content that mentions them (their id, emails or phone numbers) is replaced with "[erased]"; who did what and when is kept. In-app assistant conversations that referenced them are redacted the same way (tool calls and results that mention them lose their content; their ids, emails, phone numbers and names in text become "[erased]"). Former emails and phones count too. Synced email bodies, suggested contacts, signatures, extension data related to them, automation run history and notifications about them are deleted or redacted, and their addresses are added to the erased-address list so mail sync does not collect them again. Their customer account, its sessions and sign-in codes, invites for their addresses and their erase requests are deleted (an open request is closed as erased). Their birthday, health answers and minor mark are deleted; what they agreed to is kept, no longer theirs, as the business's evidence until the retention period ends (agreement.retention, counted from the erase), then deleted: agreementsKept says how many and until when. Every subscription they pay for or hold that still runs is asked at the payment provider to end when the period already paid for ends (one paused, unpaid or waiting for its first payment ends at once): nothing is refunded and nothing more is charged; admins are told of one that could not be asked, and of one another person is still on. In the booking system's copy, the outside people linked to them, those linked to nobody on an address only they hold, and coaches on it with no staff account go, with their memberships, passes, bookings and To match; their addresses (but one someone else holds) and the linked rows' refs are suppressed, so no later list brings them back. A row linked to anyone else, or waiting because another Person holds the address, stays. bookingSystem says what happened, and that a copy remains in the booking system itself. Cannot be undone; use person.delete for a reversible delete.
+Permanently delete a person now, for GDPR erasure requests (admins only). Works on live people and people in Trash, and also erases anyone merged into them. Emails, phones, affiliations and tags go; activities and tasks linked only to them are deleted; system activities about them (field changes, job changes, merges) are removed from every timeline. Audit-log content that mentions them (their id, emails or phone numbers) is replaced with "[erased]"; who did what and when is kept. In-app assistant conversations that referenced them are redacted the same way (tool calls and results that mention them lose their content; their ids, emails, phone numbers and names in text become "[erased]"). Former emails and phones count too. Synced email bodies, suggested contacts, signatures, extension data related to them, automation run history and notifications about them are deleted or redacted, and their addresses are added to the erased-address list so mail sync does not collect them again. Their customer account, its sessions and sign-in codes, invites for their addresses and their erase requests are deleted (an open request is closed as erased). Their birthday, date of birth, health answers and minor mark are deleted; what they agreed to is kept, no longer theirs, as the business's evidence until the retention period ends (agreement.retention, counted from the erase), then deleted: agreementsKept says how many and until when. Every subscription they pay for or hold that still runs is asked at the payment provider to end when the period already paid for ends (one paused, unpaid or waiting for its first payment ends at once): nothing is refunded and nothing more is charged; admins are told of one that could not be asked, and of one another person is still on. In the booking system's copy, the outside people linked to them, those linked to nobody on an address only they hold, and staff on it with no staff account go, with their memberships, passes, bookings and To match; their addresses (but one someone else holds) and the linked rows' refs are suppressed, so no later list brings them back. A row linked to anyone else, or waiting because another Person holds the address, stays. bookingSystem says what happened, and that a copy remains in the booking system itself. Cannot be undone; use person.delete for a reversible delete.
 
 |  |  |
 | --- | --- |
@@ -414,7 +532,7 @@ Permanently delete a person now, for GDPR erasure requests (admins only). Works 
 
 ## person.find
 
-Look people on file up by name or email: at most 20 live People whose name or an email contains the text, with their name and email only. For a coach finding a member under Members, or booking someone in. Read-only.
+Look people on file up by name or email: at most 20 live People whose name or an email contains the text, with their name and email only. For a staff member finding a customer, or booking someone in. Read-only.
 
 |  |  |
 | --- | --- |
@@ -496,6 +614,193 @@ Get one person by id, with all emails, phones, tags, social profiles, owner, des
 | `deletedAt` | string or null | yes |   |   |
 | `mergedIntoId` | string or null | yes |   |   |
 
+## person.hold.end
+
+End a hold on a person now: they can book and come in again, unless something else stops them. If they were told of it, they are told it is over. Bookings it cancelled stay cancelled. Only a person on the staff with people:hold can do this. Audited.
+
+|  |  |
+| --- | --- |
+| Permission | `people:hold` |
+| Risk | `write` |
+| Audiences | `staff` |
+| Actors | `human` |
+| Also | not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string | yes | min length 1, max length 64 | The hold's id (pst_…) |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string | yes |   |   |
+| `endedAt` | string | yes |   |   |
+
+## person.hold.list
+
+A person's holds, the live ones first, with what they read, the private note, who set each and until when, and (with ended) those that are over. For a person on the staff with people:hold only. Read-only.
+
+|  |  |
+| --- | --- |
+| Permission | `people:hold` |
+| Risk | `read` |
+| Audiences | `staff` |
+| Actors | `human` |
+| Also | not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `personId` | string | yes | min length 1, max length 64 | The person (per_…) |
+| `ended` | boolean |   | default `false` | Include holds that are over |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `items` | array of object | yes |   |   |
+| `items[].id` | string | yes |   |   |
+| `items[].personId` | string | yes |   |   |
+| `items[].kind` | `"staff"`, `"health"`, `"suspended"`, `"missed"`, `"owing"`, `"other"` | yes |   |   |
+| `items[].covers` | `"bookings"`, `"door"`, `"both"` | yes |   |   |
+| `items[].words` | string or null | yes |   |   |
+| `items[].note` | string or null | yes |   | Private: for staff with people:hold only |
+| `items[].startsAt` | string | yes |   |   |
+| `items[].until` | string or null | yes |   |   |
+| `items[].setBy` | object or null | yes |   |   |
+| `items[].setBy.id` | string | yes |   |   |
+| `items[].setBy.name` | string or null | yes |   |   |
+| `items[].setAt` | string | yes |   |   |
+| `items[].endedAt` | string or null | yes |   |   |
+| `items[].live` | boolean | yes |   |   |
+| `may` | object | yes |   |   |
+| `may.personId` | string | yes |   |   |
+| `may.book` | boolean | yes |   | They may book now |
+| `may.comeIn` | boolean | yes |   | They may come in now |
+| `may.bookFrom` | string or null | yes |   | When they may book again, when a date is known |
+| `may.comeInFrom` | string or null | yes |   |   |
+| `may.limited` | boolean | yes |   | They can book only some things, or only at some hours |
+| `may.message` | string or null | yes |   | What stops them from booking, in a sentence; null when nothing does |
+
+## person.hold.preview
+
+What putting this person on hold would do, before it does: the bookings they have in that time, who would be told, and the message, which may be changed. Changes nothing.
+
+|  |  |
+| --- | --- |
+| Permission | `people:hold` |
+| Risk | `read` |
+| Audiences | `staff` |
+| Actors | `human` |
+| Also | not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `personId` | string | yes | min length 1, max length 64 | The person (per_…) |
+| `covers` | `"bookings"`, `"door"`, `"both"` |   | default `"both"` | What it stops |
+| `until` | string |   | pattern `^\d{4}-\d{2}-\d{2}$` | Left out: until staff end it |
+| `words` | string |   | max length 300 | Why, as the person reads it wherever they try to book |
+| `cancel` | boolean |   | default `false` | The bookings listed are cancelled |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `name` | string | yes |   |   |
+| `until` | string or null | yes |   |   |
+| `bookings` | array of object | yes |   |   |
+| `bookings[].object` | string | yes |   |   |
+| `bookings[].id` | string | yes |   |   |
+| `bookings[].title` | string | yes |   |   |
+| `bookings[].startsAt` | string | yes |   |   |
+| `bookings[].zone` | string | yes |   |   |
+| `child` | boolean | yes |   | The person is a child: their parents or guardians are told |
+| `tells` | array of string | yes |   | Who gets the message; empty when no address is held |
+| `message` | string | yes |   |   |
+
+## person.hold.settings.get
+
+Whether money owed stops bookings, and after how many days. Read-only.
+
+|  |  |
+| --- | --- |
+| Permission | `records:read` |
+| Risk | `read` |
+| Audiences | `staff` |
+
+### Input
+
+No fields.
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `owingDays` | number or null | yes |   | Money owed for more than this many days stops bookings; null: it never does |
+
+## person.hold.settings.update
+
+Set how many days money may be owed before it stops bookings, or null for never. It stops whoever owes it, from the moment it is asked, and is over as soon as it is paid. Bookings already made stay. Admins only, and only a human can call it.
+
+|  |  |
+| --- | --- |
+| Permission | `settings:manage` |
+| Risk | `write` |
+| Audiences | `staff` |
+| Actors | `human` |
+| Also | not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `owingDays` | integer or null | yes |   |   |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `owingDays` | number or null | yes |   | Money owed for more than this many days stops bookings; null: it never does |
+
+## person.hold.start
+
+Put a person on hold from now: they cannot book, or come in, or both, until a day or until staff end it. They can still open their account, pay and read messages. With cancelBookings, the bookings the preview listed are cancelled as the business's, what they used given back. With message, they (a child's parents or guardians) are emailed it, and told when it is over. Only a person on the staff with people:hold can do this. Audited, without the words or note.
+
+|  |  |
+| --- | --- |
+| Permission | `people:hold` |
+| Risk | `write` |
+| Audiences | `staff` |
+| Actors | `human` |
+| Also | not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `personId` | string | yes | min length 1, max length 64 | The person (per_…) |
+| `covers` | `"bookings"`, `"door"`, `"both"` |   | default `"both"` | What it stops |
+| `until` | string |   | pattern `^\d{4}-\d{2}-\d{2}$` | Left out: until staff end it |
+| `words` | string |   | max length 300 | Why, as the person reads it wherever they try to book |
+| `kind` | `"staff"`, `"health"`, `"suspended"`, `"missed"`, `"owing"`, `"other"` |   | default `"staff"` |   |
+| `note` | string |   | max length 2000 | Private: staff with people:hold only |
+| `cancelBookings` | array of string |   | at most 200 | The ids of every booking the preview listed; left out: they keep them |
+| `message` | string |   | min length 1, max length 2000 | What to email them now; left out: nobody is told, now or when it is over |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string | yes |   |   |
+| `until` | string or null | yes |   |   |
+| `cancelled` | number | yes |   |   |
+
 ## person.import
 
 Import up to 25 people from an outside source, each with a key the source gives them (their id there). A key seen before updates the fields the source changed; a field someone changed here since the import wrote it is a conflict and the row is left alone. A new key is checked against who is on file: the same email is that person (on_file: the key is recorded, nothing of theirs changes), any other likeness is answered possible_duplicate with ids and nothing is written until the row's sameAs says new or names the one on file. Nobody is merged, invited or sent anything. dryRun says what would happen and writes nothing. A person's door: cos jobs import runs it.
@@ -538,9 +843,105 @@ Import up to 25 people from an outside source, each with a key the source gives 
 | `results[].matches[].id` | string | yes |   |   |
 | `results[].matches[].rules` | array of `"same_email"`, `"same_name_organisation"`, `"same_name_email_domain"`, `"same_phone"`, `"same_name_only"`, `"same_domain"`, `"same_name"` | yes |   |   |
 
+## person.limit.clear
+
+Clear the limit on what one person can book: they can book anything again. Only a person on the staff with people:hold can do this. Audited.
+
+|  |  |
+| --- | --- |
+| Permission | `people:hold` |
+| Risk | `write` |
+| Audiences | `staff` |
+| Actors | `human` |
+| Also | not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `personId` | string | yes | min length 1, max length 64 | The person (per_…) |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `personId` | string | yes |   |   |
+
+## person.limit.get
+
+What this one person can book, when it is limited: only some things, only some hours, until when, and what there is to choose from. For a person on the staff with people:hold. Read-only.
+
+|  |  |
+| --- | --- |
+| Permission | `people:hold` |
+| Risk | `read` |
+| Audiences | `staff` |
+| Actors | `human` |
+| Also | not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `personId` | string | yes | min length 1, max length 64 | The person (per_…) |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `limit` | object or null | yes |   |   |
+| `limit.only` | array of object | yes |   |   |
+| `limit.only[].object` | string | yes | min length 1, max length 81 | The kind of thing (bookings.classtype) |
+| `limit.only[].id` | string | yes | min length 1, max length 64 |   |
+| `limit.hours` | array of object | yes |   |   |
+| `limit.hours[].days` | array of integer | yes | at least 1, at most 7 | 1 Monday to 7 Sunday |
+| `limit.hours[].from` | string | yes | pattern `^(\d{2}:\d{2})$` | HH:MM |
+| `limit.hours[].to` | string | yes | pattern `^(\d{2}:\d{2})$` | HH:MM, 24:00 for the end of the day; what starts before it is allowed |
+| `limit.until` | string or null | yes |   |   |
+| `choices` | array of object | yes |   |   |
+| `choices[].object` | string | yes |   |   |
+| `choices[].label` | string | yes |   |   |
+| `choices[].items` | array of object | yes |   |   |
+| `choices[].items[].id` | string | yes |   |   |
+| `choices[].items[].title` | string | yes |   |   |
+| `message` | string | yes |   | What they read when they try to book anything else |
+
+## person.limit.set
+
+Limit what one person can book, without changing their membership or what they pay: only the things listed, or only at some hours, until a day or until staff clear it. Bookings they already have stay. Replaces the limit they had. Staff may still book them anyway, with a reason. Only a person on the staff with people:hold can do this. Audited.
+
+|  |  |
+| --- | --- |
+| Permission | `people:hold` |
+| Risk | `write` |
+| Audiences | `staff` |
+| Actors | `human` |
+| Also | not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `personId` | string | yes | min length 1, max length 64 | The person (per_…) |
+| `only` | array of object |   | at most 50, default `[]` | Only these; empty: anything |
+| `only[].object` | string | yes | min length 1, max length 81 | The kind of thing (bookings.classtype) |
+| `only[].id` | string | yes | min length 1, max length 64 |   |
+| `hours` | array of object |   | at most 14, default `[]` | Only then; empty: any time |
+| `hours[].days` | array of integer | yes | at least 1, at most 7 | 1 Monday to 7 Sunday |
+| `hours[].from` | string | yes | pattern `^(\d{2}:\d{2})$` | HH:MM |
+| `hours[].to` | string | yes | pattern `^(\d{2}:\d{2})$` | HH:MM, 24:00 for the end of the day; what starts before it is allowed |
+| `until` | string |   | pattern `^\d{4}-\d{2}-\d{2}$` | Left out: until staff clear it |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `personId` | string | yes |   |   |
+| `until` | string or null | yes |   |   |
+
 ## person.link.add
 
-Link a guardian (a parent) to a dependant (a child) they may act for: while the link is live the guardian, signed in on the gym's site or app, books, cancels and joins waitlists for the dependant, and reads the dependant's bookings and what their memberships and passes have left, and nothing else of theirs. The dependant may have no email and no account. A dependant may have several guardians, a guardian several dependants. Refused when the two are already linked either way. Only a person on the staff with people:link can do this: never the assistant, an MCP client or code. Audited.
+Link a guardian (a parent) to a dependant (a child) they may act for: while the link is live the guardian, signed in on the business's site or app, books, cancels and joins waitlists for the dependant, and reads the dependant's bookings and what their memberships and passes have left, and nothing else of theirs. The dependant may have no email and no account. A dependant may have several guardians, a guardian several dependants. Refused when the two are already linked either way. Only a person on the staff with people:link can do this: never the assistant, an MCP client or code. Audited.
 
 |  |  |
 | --- | --- |
@@ -732,6 +1133,35 @@ List live people, one page at a time. Filter with structured filter JSON over pe
 | `items[].updatedAt` | string |   |   |   |
 | `nextCursor` | string or null | yes |   |   |
 
+## person.may
+
+Whether these people may book, and come in, right now: a hold staff set, or a reason the host works out (money owed), stops them until it ends. Says that someone is on hold and until when. Why is said only to a person on the staff with people:hold, never to an AI, and nobody is given the private note here. Read-only.
+
+|  |  |
+| --- | --- |
+| Permission | `records:read` |
+| Risk | `read` |
+| Audiences | `staff` |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `personIds` | array of string | yes | at least 1, at most 200 |   |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `items` | array of object | yes |   |   |
+| `items[].personId` | string | yes |   |   |
+| `items[].book` | boolean | yes |   | They may book now |
+| `items[].comeIn` | boolean | yes |   | They may come in now |
+| `items[].bookFrom` | string or null | yes |   | When they may book again, when a date is known |
+| `items[].comeInFrom` | string or null | yes |   |   |
+| `items[].limited` | boolean | yes |   | They can book only some things, or only at some hours |
+| `items[].message` | string or null | yes |   | What stops them from booking, in a sentence; null when nothing does |
+
 ## person.merge
 
 Merge a duplicate person (mergedId) into another (survivorId). The survivor keeps its own values unless fields says to take the duplicate's (per field: 'survivor' or 'merged'); empty survivor fields are filled from the duplicate (the birthday too: the survivor's is kept unless it has none). Emails, phones, social profiles and tags are combined, and the duplicate's affiliations, activity links and task links move to the survivor (the survivor keeps its primary affiliation if it has one). The duplicate goes to Trash pointing at the survivor, and can be restored from there (without what moved). Links to the booking system's copy move to the survivor. A customer account moves to the survivor; when both people have one, the merge is refused until staff disable one (the disabled one is then deleted). Returns the survivor.
@@ -859,7 +1289,7 @@ Restore a person from Trash, including one that was merged away (they come back 
 
 ## person.setBirthday
 
-Record a person's birthday: day and month only, never a year (null removes it). A birthday journey starts on it, in the business's time zone. Only a person on the staff may change a birthday the member gave themselves. Returns the person.
+Record a person's birthday: day and month only, never a year (null removes it). A birthday journey starts on it, in the business's time zone. Only a person on the staff may change a birthday the customer gave themselves. Returns the person.
 
 |  |  |
 | --- | --- |

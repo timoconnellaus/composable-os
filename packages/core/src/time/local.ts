@@ -201,11 +201,21 @@ export function isoWeekday(date: string): number {
 /**
  * The instant `days` local days before `at` (after, when negative), at the same wall clock in
  * `timeZone`, seconds and milliseconds kept: "opens 7 days before" is 06:00 a week earlier across
- * a change of clocks.
+ * a change of clocks. With `atMinute` (minutes from local midnight) that day at that time instead:
+ * 480 is 8:00 am there, whatever the clocks did between.
  */
-export function localDaysBefore(at: number, days: number, timeZone: string): number {
+export function localDaysBefore(
+  at: number,
+  days: number,
+  timeZone: string,
+  atMinute?: number | null,
+): number {
   const p = localParts(at, timeZone);
   const date = addLocalDays(p, -days);
+  if (atMinute !== undefined && atMinute !== null) {
+    const time = { hour: Math.floor(atMinute / 60), minute: atMinute % 60, second: 0 };
+    return wallClockToInstant({ ...date, ...time }, timeZone);
+  }
   const ms = ((at % 1000) + 1000) % 1000;
   const wall = { ...date, hour: p.hour, minute: p.minute, second: p.second };
   return wallClockToInstant(wall, timeZone) + ms;

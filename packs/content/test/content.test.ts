@@ -49,6 +49,21 @@ describe("the pack", () => {
       ],
     });
   });
+
+  it("categories: staff, who have no public.list, get them from the records", async () => {
+    const host = createTestHost(extension, {
+      records: { "content.category": [{ id: "cat_a", name: "Events", slug: "events" }] },
+    });
+    expect(
+      await host.runTool(
+        "categories",
+        {},
+        { caller: { kind: "staff", userId: "usr_1", name: "Sam" } },
+      ),
+    ).toEqual({
+      categories: [{ id: "cat_a", name: "Events", slug: "events" }],
+    });
+  });
 });
 
 describe("the headless entry", () => {

@@ -1,0 +1,12 @@
+{
+  "name": "pipelines-offers",
+  "pack": "pipelines",
+  "skin": "web",
+  "operations": ["contact.offers", "person.contact.record"],
+  "files": ["offers.tsx", "LICENSE"],
+  "dependsOn": ["ui-button", "ui-dialog", "ui-field"],
+  "packages": {
+    "@composable-os/client": "*",
+    "@composable-os/pack-pipelines": "*"
+  }
+}

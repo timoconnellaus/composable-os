@@ -127,6 +127,8 @@ Found while putting the first client's app on the platform.
   lesson with Content's rich text, so `courses-player` depends on `content-rich-text` and
   `courses-native-player` on `content-native-rich-text`, and Courses requires Content (ADR 0478,
   amended the same day). `cos add` counts a pack as listed when a listed pack requires it.
+  (Amended 2026-12-25: Courses no longer requires Content. Its rich text blocks call no operation,
+  so `cos add` brings them whichever packs are listed, ADR 0708.)
 
 Tests: `scripts/check-blocks.test.mjs` (the `native-dark` fixture and the rule's cases; every
 shipped block passes), `packages/client/test/client.test.ts` (each failure's words, from the
@@ -194,7 +196,9 @@ twice ([screen standards](../screen-standards.md)). A survey that day found the 
   that they now depend on `ui-select`; `cos add ui-select` copies it and prints the packages to
   install (`lucide-react`, `radix-ui`). Its own `styles.css` is never changed, so it adds the two
   `--popover` values, their two `--color-popover*` lines and, for the opening, `tw-animate-css`
-  by hand: without the tokens the list is drawn with no background.
+  by hand: without the tokens the list is drawn with no background. The same goes for the three
+  `--warning-*` values and their `--color-warning-*` lines (2026-12-23): without them a `warning`
+  Badge or Alert has no fill.
 
 - **The base layer is every part a block needs** (the second step, same day): `ui-alert-dialog`,
   `ui-badge`, `ui-button`, `ui-card`, `ui-checkbox`, `ui-empty` (an empty state), `ui-field` (a

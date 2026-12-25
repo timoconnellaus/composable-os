@@ -135,3 +135,10 @@ host's approval queue, whoever sends it and under every preset; a person's own e
 suppression list and a child's address only, anyone else's declares its purpose and is asked in
 full, each copy with its own stop link. The rule, the exemptions and what a sender is told are ADR
 0678's.
+
+## Amended 2026-12-24: a form's no is written for everyone it names
+
+An answer about news and offers on a form is written with where it came from (`reason`: the form's
+name, and "not signed in" where the host could not confirm who typed it). A no counts for everyone on
+file with the address or the mobile typed; a yes only where the host knows who gave it. The rule is
+in [ADR 1370](1370-pipelines-follow-ups-and-campaigns.md) as amended the same day.

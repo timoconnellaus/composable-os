@@ -9,6 +9,7 @@ import { Display } from "../native-base/display.tsx";
 import { Text } from "../native-base/text.tsx";
 import { theme } from "../native-base/theme.ts";
 import { TimerDial } from "../native-base/timer-dial.tsx";
+import { useBack } from "../native-base/use-back.ts";
 
 export interface HoldViewProps {
   /** Seconds before the hold starts, while getting ready; null once it runs. */
@@ -27,6 +28,8 @@ export interface HoldViewProps {
 
 export function HoldView({ ready, held, seconds, clock, n, total, stopPress }: HoldViewProps) {
   const getting = ready !== null;
+  // Android's back does what the button does: a hold is never left running behind the screen.
+  useBack(stopPress);
   return (
     <View style={styles.root}>
       <View style={styles.middle}>

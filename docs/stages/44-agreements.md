@@ -77,7 +77,9 @@ place before members pay or train on the new system (decision 13).
 
 Follow-ups merged after the steps: a child's paper form copy goes to the guardian staff pick (PR
 #301, migration 0857, ADR 0648); an agreement step in the Ticketing and Courses checkouts (PR #356,
-issue #292); staff-given enrolments and hand-made tickets are asked (PR #357, issue #281).
+issue #292); staff-given enrolments and hand-made tickets are asked (PR #357, issue #281); a child
+asks a parent or guardian to agree, and words for a parent that name the child (migration 2080, ADR
+1900).
 
 **This is not legal advice, and the platform ships no legal wording.** A business writes its own
 documents, with its own advice. This stage records what a person agreed to, how and when, and stops
@@ -1704,7 +1706,7 @@ than sending more), the words a screen shows (`dueReasonWords`, `agreedByWords`,
 | `web-agree` | web | `Agree` (the words in a region that scrolls by itself and by keyboard, a health form's questions, the tick label and box, the typed name, the signature pad for `drawn`; problems tied to their fields; cleared after agreeing), `SignaturePad` (pointer events: mouse, touch, pen; coalesced points; `touch-action: none`; a clear control), `MemberAgreementStep` and `GuestAgreementStep` (the inline step) |
 | `web-agreements-due` | web | `BeforeYouGoOn`: each due document in turn, the member's own then each child's; "Not now" |
 | `web-my-agreements` | web | `MyAgreements`: per person, what is due (with "agree again" notices) and every acceptance (version, when, by whom in words, in effect or replaced), the PDF, a health form's answers to update; `personId` for one child's |
-| `native-agree` | native | The same `Agree` and `MemberAgreementStep`; the pad on React Native's touch responder (PanResponder), drawn with plain Views, no new native module |
+| `native-agree` | native | The same `Agree`; the step before a booking, `AgreementStep` (2026-12-24, below: each document on a screen of its own); the pad on React Native's touch responder (PanResponder), drawn with plain Views, no new native module |
 | `native-agreements-due` | native | `BeforeYouGoOnScreen` (holds its scroll still while a signature is drawn) |
 | `native-my-agreements` | native | `MyAgreementsScreen`; the PDF through the app's own `onDownload` |
 
@@ -1762,6 +1764,22 @@ Deviations and decisions, and why:
 - **Native never buys**, so the app has no visitor's step; the PDF download in the app is the app's
   own `onDownload` (opening a link cannot send the session's token).
 - **The template's pages are plain**, as its sign-in page is; the blocks are what `cos add` copies.
+
+2026-12-24, the step before a booking on a phone (mock-ups agreed by the owner,
+`.kim/mockups/gym/agree-before-booking/`), in place of the first sheet over the timetable:
+
+- Each document has the whole phone: "1 of 2" over its title, the way back to the one before (still
+  filled in) and then to the class, and one button along the foot, "Agree" and then "Agree and book
+  class". A press with something missing says each thing where it is and brings the first into view.
+- Nothing is recorded before the last button. Then each document is, in turn, and the booking is
+  tried again. One that was not taken is said on its own screen, and only it is sent again.
+- A class that filled meanwhile is not turned into a place on its waitlist (`waitlist: false`): its
+  page says "This class is now full" and "Your agreements are saved.", and offers the waitlist.
+- A member who cannot agree themselves sees who can, with nothing to fill in (`GuardianAgrees`).
+- A document is signed on a phone with a first and a last name, here, on Before you go on and on My
+  agreements, which draw the same form (`AgreeFields`). The host still takes one typed name.
+- The pad is white with dark ink in every theme and keeps the host's box's shape (1000 by 400), so
+  it is a little taller than drawn. Its long hint is now only heard (its accessibility hint).
 
 Tests: `packages/client/test/agreements.test.ts` (the refusals, the retry, matching what is due,
 the form's input, the recorder's limits and mapping, the hooks a client can back);
@@ -2308,3 +2326,8 @@ they were not on `main`), each with a test that fails without the fix
 
 Not changed: the staff origin's bundle holds the desk's two route components (one admin build);
 on the staff origin their calls are not found, and the server answers the paths as not found.
+
+## Amended 2026-12-25: decision 20 (stage 144, [ADR 2040](../adr/2040-a-date-of-birth-and-who-is-a-child.md))
+The host may now hold a date of birth. Where it does, the date decides who is a minor, against the
+age the business sets (18, or 16), and a linked child stops being one on the day with nothing to
+clear. Staff's mark still makes anyone a minor.

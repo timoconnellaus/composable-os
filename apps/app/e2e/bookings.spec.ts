@@ -18,6 +18,7 @@ import {
 import {
   choose,
   daytimeZone,
+  onItsDay,
   open,
   openPlace,
   openScreen,
@@ -181,6 +182,7 @@ test("a member books a class from the timetable and cancels it in time", async (
     const memberPage = await member.newPage();
     await memberPage.goto(block("bookings-timetable", "Timetable"));
     const timetable = memberPage.getByRole("region", { name: "Timetable" });
+    await onItsDay(timetable, klass.startsAt);
     await timetable.getByRole("button", { name: `Book ${klass.name}` }).click();
     await expect(timetable.getByRole("status")).toContainText(`Booked: ${klass.name}`);
     await expect.poll(left).toBe(2);
@@ -214,6 +216,93 @@ test("a member books a class from the timetable and cancels it in time", async (
     );
     await op(page.request, "customer.settings.update", { signup: "invite_only" }, false);
   }
+});
+
+// Stage 144: the ages of a class, where a member books and where the desk does.
+test("a class for 16 and over asks a member their date of birth once, and the desk may book a 15 year old anyway", async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  test.setTimeout(180_000);
+  await setUp(page);
+  const bornYearsAgo = (years: number) => {
+    const day = new Date(Date.now() - 60 * 24 * HOUR);
+    return { day: day.getUTCDate(), month: day.getUTCMonth(), year: day.getUTCFullYear() - years };
+  };
+  const MONTHS = [
+    ...["January", "February", "March", "April", "May", "June", "July", "August"],
+    ...["September", "October", "November", "December"],
+  ];
+  const email = `${unique("member")}@members.test`.toLowerCase();
+  const adult = await op<{ id: string }>(page.request, "person.create", {
+    givenName: unique("Priya"),
+    emails: [{ email }],
+  });
+  await givePass(page, adult.id);
+  const klass = await oneOff(page, 3 * HOUR, { agesFrom: 16, agesIn: "years" });
+
+  try {
+    const member = await signInMember(page, browser, baseURL ?? "", email);
+    const memberPage = await member.newPage();
+    await memberPage.goto(block("bookings-timetable", "Timetable"));
+    const timetable = memberPage.getByRole("region", { name: "Timetable" });
+    const row = timetable.getByRole("button", { name: `Book ${klass.name}` });
+    await row.click();
+    // Asked in place, once; then the booking goes on.
+    const born = bornYearsAgo(38);
+    await expect(memberPage.getByText(`${klass.name} is for 16 and over.`)).toBeVisible();
+    await choose(memberPage.getByLabel("Day", { exact: true }), String(born.day));
+    await choose(memberPage.getByLabel("Month", { exact: true }), MONTHS[born.month] ?? "");
+    await choose(memberPage.getByLabel("Year", { exact: true }), String(born.year));
+    await memberPage.getByRole("button", { name: "Continue" }).click();
+    await expect(timetable.getByRole("status")).toContainText(`Booked: ${klass.name}`);
+    await member.close();
+  } finally {
+    await op(
+      page.request,
+      "outbound.setAutoApprove",
+      { tag: "fake.signin", enabled: false },
+      false,
+    );
+    await op(page.request, "customer.settings.update", { signup: "invite_only" }, false);
+  }
+
+  // The desk: the host's sentence in orange, then "Book anyway".
+  const zoe = unique("Zoe");
+  const teen = await op<{ id: string }>(page.request, "person.create", { givenName: zoe });
+  const at15 = bornYearsAgo(15);
+  await op(page.request, "person.birthDate.set", {
+    personId: teen.id,
+    birthDate: `${at15.year}-${String(at15.month + 1).padStart(2, "0")}-${String(at15.day).padStart(2, "0")}`,
+  });
+  await open(page, "/s/bookings/desk");
+  const zone = await page.evaluate(() => Intl.DateTimeFormat().resolvedOptions().timeZone);
+  await page
+    .getByLabel("Day", { exact: true })
+    .fill(new Intl.DateTimeFormat("en-CA", { timeZone: zone }).format(new Date(klass.startsAt)));
+  const desk = page.getByRole("region", { name: "Front desk" });
+  const form = desk.getByRole("form", { name: "Book someone in" });
+  await choose(form.getByLabel("Class"), new RegExp(klass.name));
+  await form.getByLabel("Find someone on file").fill(zoe);
+  await form.getByRole("radio", { name: new RegExp(`${zoe}.*15 years old`) }).click();
+  await form.getByRole("button", { name: "Book them in" }).click();
+  await expect(desk.getByText(`${zoe} is 15. ${klass.name} is for 16 and over.`)).toBeVisible();
+  await desk.getByLabel(/Why you're letting them in/).fill("Coach has seen them lift");
+  await desk.getByRole("button", { name: "Book anyway" }).click();
+  await expect(form.getByRole("status")).toHaveText("Booked in.");
+  const kept = await op<{ items: { values: Record<string, unknown> }[] }>(
+    page.request,
+    "record.list",
+    { object: "bookings.booking", filter: { field: "person", op: "eq", value: teen.id } },
+  );
+  expect(kept.items.map((b) => b.values)).toEqual([
+    expect.objectContaining({
+      state: "booked",
+      anywayRules: ["ages"],
+      anywayReason: "Coach has seen them lift",
+    }),
+  ]);
 });
 
 // Stage 47: the desk in the admin, opened from its navigation (no `/blocks`); and the class's list
@@ -369,7 +458,7 @@ test("the desk cancels a place from a class's sheet, and books someone onto its 
   // The week is still in use beside the panel: a class's coach is changed on its card, and the
   // panel says so.
   await chip.click();
-  await card.getByRole("combobox", { name: "Coach" }).click();
+  await card.getByRole("combobox", { name: "Staff member" }).click();
   await page.getByRole("option", { name: coach }).click();
   await expect(sheet).toContainText(coach);
   await card.getByRole("button", { name: "Close" }).click();
@@ -394,7 +483,7 @@ test("the desk cancels a place from a class's sheet, and books someone onto its 
   await sheet.getByRole("button", { name: "Book someone in" }).click();
   const book = page.getByRole("dialog", { name: `Book someone into ${klass.name}` });
   await book.getByRole("combobox").click();
-  await page.getByRole("combobox", { name: "Search member" }).fill(added.name);
+  await page.getByRole("combobox", { name: "Search customer" }).fill(added.name);
   await page.getByRole("option", { name: new RegExp(added.name) }).click();
   await book.getByRole("button", { name: /to the waitlist/ }).click();
   await expect(book).toHaveCount(0);
@@ -445,8 +534,8 @@ test("a coach's day: their places, ticking today's names, booking someone in on 
   // one per pack (ADR 0990, UI rule U13), described by every pack's part.
   await open(page, "/settings/users");
   await page.getByLabel("Fixed role", { exact: true }).click();
-  await expect(page.getByRole("option", { name: "Coach", exact: true })).toHaveCount(1);
-  await page.getByRole("option", { name: "Coach", exact: true }).click();
+  await expect(page.getByRole("option", { name: "Staff member", exact: true })).toHaveCount(1);
+  await page.getByRole("option", { name: "Staff member", exact: true }).click();
   await expect(page.getByText(/^Classes: .* Clients: /)).toBeVisible();
   // Given Programs' spelling of it, the account holds the one coach role.
   const coach = await staffAccount(browser, page, baseURL ?? "", unique("Coach "), {
@@ -697,6 +786,7 @@ test("staff link a parent to their child, and the parent books the child a class
     const memberPage = await member.newPage();
     await memberPage.goto(block("bookings-timetable", "Timetable"));
     const timetable = memberPage.getByRole("region", { name: "Timetable" });
+    await onItsDay(timetable, klass.startsAt);
     await choose(timetable.getByLabel("Booking for"), childName);
     await timetable.getByRole("button", { name: `Book ${klass.name}` }).click();
     await expect(timetable.getByRole("status")).toContainText(

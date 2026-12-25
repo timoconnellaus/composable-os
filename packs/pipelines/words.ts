@@ -15,6 +15,14 @@ export const PIPELINES_WORDS = {
   lost: "Dropped",
   /** Set-up: examples of where a card ends, in the box for an ending's name. */
   endingHint: "Won, Not now",
+  /** The person on a card: a customer, a member, an enquiry. */
+  person: "person",
+  people: "people",
+  /** What a yes is a yes to, inside a sentence: "said no to marketing". */
+  offers: "offers by text",
+  /** The two answers to the question below, as the buttons a staff member presses. */
+  yes: "Yes please",
+  no: "No thanks",
   /** The one question a form or a staff member asks before offers go by text. */
   offersQuestion: "Want offers by text?",
   /** Messages: what accepting terms counts as, when the business switches it on. */

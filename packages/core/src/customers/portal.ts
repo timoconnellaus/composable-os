@@ -1,13 +1,14 @@
 // Which sections of My account a signed-in customer has (stage 48 step 5, ADR 0710). The base
-// sections always (Payment method only for someone who pays a subscription); a shipped pack's
+// sections always (Payment method only for someone who pays a subscription, credit only for someone
+// who has some or where there are gift cards); a shipped pack's
 // section when the pack is installed and active and the caller, or a child linked to them where
 // the object opens to guardians, holds a record of one of the objects its `portal` declaration
 // names in `has`, read through the seam (`ownReadSource`: their own records, never what is shared
 // with every signed-in customer). No pack code runs: the declaration is the pack's manifest, and
 // whether a section shows is a count of rows. The client renders the answer.
 //
-// Cost: two statements whatever is installed: the installed shipped packs' `portal` declarations,
-// and one statement of EXISTS checks (one row, a column each) over every named object and the
+// Cost: three statements whatever is installed: the installed shipped packs' `portal` declarations,
+// which of them have things for a customer's calendar, and one statement of EXISTS checks (one row, a column each) over every named object and the
 // subscriptions the caller pays. The checks are split over more statements only past
 // `CHECKS_PER_STATEMENT`, which the packs in the repository (seven objects) do not reach.
 
@@ -17,18 +18,28 @@ import { type RawBuilder, sql } from "kysely";
 import { OperationError } from "../errors.ts";
 import { getObject } from "../fields/index.ts";
 import type { HandlerContext } from "../operation.ts";
+import { inProductWords } from "../product.ts";
+import { giftCardsExist } from "../stored-value/gift-cards.ts";
+import { dependantsSql } from "../visibility/guardians.ts";
 import { ownReadSource } from "../visibility/index.ts";
+import { entryObjects } from "./calendar-entries.ts";
 
 /**
  * The base sections and where they sit (the client's `BASE_SECTIONS` holds the same keys, labels
- * and orders): a pack's come first, at 1 to 59.
+ * and orders): a pack's sit at 1 to 59, after the calendar.
  */
 export const BASE_PORTAL_SECTIONS = [
+  // Everything booked, first, and its link for a calendar app (stage 142): only where an installed
+  // pack has something to put on it (`calendarEntry`).
+  { key: "calendar", label: "Calendar", order: 0 },
   { key: "orders", label: "Orders", order: 60 },
+  // Someone with credit, or a business with gift cards whose code could be added (stage 155).
+  { key: "credit", label: "{Term:business} credit", order: 65 },
   { key: "agreements", label: "Agreements", order: 70 },
   { key: "family", label: "Family", order: 80 },
   { key: "payment", label: "Payment method", order: 85 },
   { key: "details", label: "Your details", order: 90 },
+  { key: "calendarLink", label: "Keep my phone calendar up to date", order: 91 },
   { key: "contact", label: "Contact preferences", order: 92 },
   { key: "devices", label: "Sign-in and devices", order: 95 },
   // Last, for every customer: deleting the account from their own side (stage 48 step 7).
@@ -56,13 +67,10 @@ const CHECKS_PER_STATEMENT = 25;
 /** Packs whose installed declaration could not be read, said once each per isolate. */
 const unreadable = new Set<string>();
 
-export async function portalOf(
-  ctx: HandlerContext,
-): Promise<{ sections: PortalSection[]; paysSubscription: boolean }> {
-  if (ctx.principal.kind !== "customer") {
-    throw new OperationError("internal", `${ctx.operation} is for a customer's call`);
-  }
-  const me = ctx.principal.personId;
+/** The sections the installed, active, shipped packs declare, in the business's words. */
+export async function declaredSections(
+  db: HandlerContext["db"],
+): Promise<{ pack: string; key: string; section: PortalSectionManifest }[]> {
   // Shipped packs only: a runtime extension's `portal` is refused at check and install, and
   // ignored here.
   const { rows } = await sql<{ id: string; portal: unknown }>`SELECT id,
@@ -70,12 +78,14 @@ export async function portalOf(
     FROM core_extensions
     WHERE status = 'active' AND source = 'shipped'
       AND manifest ->> 'portal' IS NOT NULL
-    ORDER BY id`.execute(ctx.db);
+    ORDER BY id`.execute(db);
 
   const candidates: { pack: string; key: string; section: PortalSectionManifest }[] = [];
   for (const row of rows) {
     try {
-      const declared = jsonColumn<Record<string, PortalSectionManifest>>(row.portal);
+      const declared = inProductWords(
+        jsonColumn<Record<string, PortalSectionManifest>>(row.portal),
+      );
       for (const [key, section] of Object.entries(declared)) {
         if (Array.isArray(section?.has) && section.has.length) {
           candidates.push({ pack: row.id, key, section });
@@ -89,6 +99,18 @@ export async function portalOf(
       }
     }
   }
+
+  return candidates;
+}
+
+export async function portalOf(
+  ctx: HandlerContext,
+): Promise<{ sections: PortalSection[]; paysSubscription: boolean }> {
+  if (ctx.principal.kind !== "customer") {
+    throw new OperationError("internal", `${ctx.operation} is for a customer's call`);
+  }
+  const me = ctx.principal.personId;
+  const candidates = await declaredSections(ctx.db);
 
   // One check per object named, each read through the seam; the subscriptions the caller pays
   // last (ADR 0487: a subscription is its payer's).
@@ -111,7 +133,14 @@ export async function portalOf(
     query: sql`EXISTS (SELECT 1 FROM core_subscription
       WHERE payer_person_id = ${me} AND state NOT IN ('ended', 'expired'))`,
   });
+  checks.push({
+    name: "credit",
+    query: sql`(EXISTS (SELECT 1 FROM core_stored_value
+        WHERE kind = 'credit' AND (person_id = ${me} OR person_id IN (${dependantsSql(me)})))
+      OR ${giftCardsExist})`,
+  });
   const held = new Set<string>();
+  let hasCredit = false;
   let paysSubscription = false;
   for (let at = 0; at < checks.length; at += CHECKS_PER_STATEMENT) {
     const part = checks.slice(at, at + CHECKS_PER_STATEMENT);
@@ -124,13 +153,19 @@ export async function portalOf(
     part.forEach((check, i) => {
       if (!row?.[`c${i}`]) return;
       if (check.name === "") paysSubscription = true;
+      else if (check.name === "credit") hasCredit = true;
       else held.add(check.name);
     });
   }
 
-  const sections: PortalSection[] = BASE_PORTAL_SECTIONS.filter(
-    (s) => s.key !== "payment" || paysSubscription,
-  ).map((s) => ({ ...s, pack: null, web: null, native: null }));
+  const books = (await entryObjects(ctx.db)).length > 0;
+  const sections: PortalSection[] = BASE_PORTAL_SECTIONS.filter((s) =>
+    s.key === "payment"
+      ? paysSubscription
+      : s.key === "calendar" || s.key === "calendarLink"
+        ? books
+        : s.key !== "credit" || hasCredit,
+  ).map((s) => ({ ...s, label: inProductWords(s.label), pack: null, web: null, native: null }));
   for (const { pack, key, section } of candidates) {
     if (!section.has.some((name) => held.has(name))) continue;
     sections.push({

@@ -3,6 +3,8 @@
 import { type CoreDatabase, catalogue, jsonColumn } from "@composable-os/db";
 import {
   type AcknowledgeNotices,
+  type AgesManifest,
+  type AgesOfManifest,
   type AgreeManifest,
   type AgreementsManifest,
   type AllowanceManifest,
@@ -20,11 +22,16 @@ import {
   type FieldManifest,
   type FieldTypeName,
   formulaTypeOf,
+  type GivesManifest,
   type IntakeManifest,
   isDocumentType,
   isRestrictedField,
+  type KeepsHoursManifest,
+  type LimitsManifest,
   type LocatedManifest,
   type OccupiesManifest,
+  type PersonRulesManifest,
+  type QuotedManifest,
   RECURRING_HORIZON_DAYS,
   type RecurringScheduleManifest,
   type SellableManifest,
@@ -50,6 +57,7 @@ import { setDeclaredUniqueKeys } from "../errors.ts";
 import { FIELD_TYPE_REGISTRY, formulaFilterType } from "../fields/field-types.ts";
 import { CORE_OBJECTS, setExtensionObjects } from "../fields/index.ts";
 import type {
+  BriefDefinition,
   ByHandDefinition,
   FieldDefinition,
   FieldType,
@@ -87,6 +95,9 @@ export interface ReadConditionJson {
   via?: string | undefined;
   field?: string | undefined;
   in?: string[] | undefined;
+  is?: boolean | undefined;
+  setting?: string | undefined;
+  visitorsOnly?: true | undefined;
 }
 
 export interface ObjectDefinitionJson {
@@ -114,13 +125,19 @@ export interface ObjectDefinitionJson {
   discount?: DiscountManifest;
   /** An agreement point (stage 44, ADR 0641), as declared. */
   agreements?: AgreementsManifest;
+  /** Who it is for by age, and what a record is checked against (stage 144, ADR 2041). */
+  ages?: AgesManifest;
+  agesOf?: AgesOfManifest;
   /** A health-note list (stage 44, ADR 0643), as declared. */
   healthNotes?: { list: string; person: string };
+  /** Records that book a Person (stage 146, ADR 2060), as declared. */
+  personRules?: PersonRulesManifest;
   states?: StatesManifest;
   /** The journey signals declared on it (stage 53, ADR 0802), resolved. */
   signals?: ObjectSignal[];
   claims?: ClaimsManifest;
   unique?: UniqueManifest;
+  limits?: LimitsManifest;
   recurring?: RecurringScheduleManifest;
   /** A shift (stage 45, ADR 0621), as declared. */
   staffed?: StaffedManifest;
@@ -128,14 +145,20 @@ export interface ObjectDefinitionJson {
   workedOn?: WorkedOnManifest;
   /** Lines an invoice takes, once (stage 39, ADR 0757), as declared. */
   billable?: BillableManifest;
+  /** What a customer accepting a quote changes on it (stage 104, ADR 1850), as declared. */
+  quoted?: QuotedManifest;
   /** A claim on a thing (stage 49, ADR 0765), as declared. */
   occupies?: OccupiesManifest;
+  /** When each record is open (stage 145, ADR 2051), as declared. */
+  keepsHours?: KeepsHoursManifest;
   /** Which location each record is at (stage 64, ADR 0911), as declared. */
   located?: LocatedManifest;
   /** Paths that must name the same location (ADR 0911), as declared. */
   agree?: AgreeManifest;
   /** Events in a customer's calendar feed (stage 62, ADR 0891), as declared. */
   calendarEntry?: CalendarEntryManifest;
+  /** Values given to its customer while live (ADR 2141), as declared. */
+  gives?: GivesManifest;
   /** The public-write door (stage 29, ADR 0720), as declared. */
   intake?: IntakeManifest;
   /** A checklist its person ticks off (stage 45 step 4b, ADR 0650), as declared. */
@@ -149,7 +172,13 @@ export interface ObjectDefinitionJson {
     requireAccess?: string[] | undefined;
     createOnly?: string[] | undefined;
     delete?: boolean | undefined;
-    guardians?: { write?: boolean | undefined; madeBy?: string | undefined } | undefined;
+    guardians?:
+      | {
+          write?: boolean | undefined;
+          madeBy?: string | undefined;
+          when?: ReadConditionJson | ReadConditionJson[] | undefined;
+        }
+      | undefined;
   };
   /** What the public may read (ADR 0438), as declared. */
   public?: {
@@ -191,6 +220,8 @@ export interface ObjectDefinitionJson {
   replacedBy?: string | undefined;
   titleDefault?: { from: string[]; suffix?: string | undefined };
   byHand?: ByHandDefinition;
+  /** What a line or two about one says (`record.brief`, ADR 1870), as declared. */
+  brief?: BriefDefinition;
   calendar?: { date: string; end?: string | undefined };
   /** The archetype it took (stage 89, ADR 1140), as declared. */
   archetype?:
@@ -672,17 +703,25 @@ function capacityView(object: string): { joins: string[]; columns: string[] } {
 
 /**
  * The stock values of an object's view (stage 37, ADR 0680): from its counter on core_capacity,
- * on hand is places - taken (what came in less what was sold) and available is on hand - held.
+ * on hand is places - taken (what came in less what was sold) and available is on hand - held. A
+ * record counted as another (ADR 1930) has that record's: its counter names it as its pool.
  */
 function stockView(object: string): { joins: string[]; columns: string[] } {
   const name = `'${object.replaceAll("'", "''")}'`;
   const max = "greatest";
+  const counted = (column: string) =>
+    `coalesce(CASE WHEN stk.pool_record_id IS NULL THEN stk.${column} ELSE stkp.${column} END, 0)`;
+  const onHand = `(${counted("places")} - ${counted("taken")})`;
+  const held = counted("held");
   return {
-    joins: [`LEFT JOIN core_capacity stk ON stk.object_type = ${name} AND stk.record_id = t.id`],
+    joins: [
+      `LEFT JOIN core_capacity stk ON stk.object_type = ${name} AND stk.record_id = t.id`,
+      "LEFT JOIN core_capacity stkp ON stkp.object_type = stk.pool_object_type AND stkp.record_id = stk.pool_record_id",
+    ],
     columns: [
-      `coalesce(stk.places, 0) - coalesce(stk.taken, 0) AS ${STOCK_COLUMNS.onHand}`,
-      `coalesce(stk.held, 0) AS ${STOCK_COLUMNS.held}`,
-      `${max}(coalesce(stk.places, 0) - coalesce(stk.taken, 0) - coalesce(stk.held, 0), 0) AS ${STOCK_COLUMNS.available}`,
+      `${onHand} AS ${STOCK_COLUMNS.onHand}`,
+      `${held} AS ${STOCK_COLUMNS.held}`,
+      `${max}(${onHand} - ${held}, 0) AS ${STOCK_COLUMNS.available}`,
     ],
   };
 }
@@ -958,6 +997,7 @@ function allowanceDefinition(object: ObjectState): ObjectDefinition["allowance"]
       live: h.live ? [...h.live] : null,
       ...(h.zone ? { zone: h.zone } : {}),
       emptyIsUnlimited: h.emptyIsUnlimited === true,
+      ...(h.windows ? { windows: { ...h.windows } } : {}),
     };
   }
   const sp = declared.spends;
@@ -973,6 +1013,8 @@ function allowanceDefinition(object: ObjectState): ObjectDefinition["allowance"]
     ...(sp.movedFrom ? { movedFrom: { ...sp.movedFrom } } : {}),
     paidBy: [...(sp.paidBy ?? [])],
     ...(sp.waived ? { waived: sp.waived } : {}),
+    ...(sp.units ? { units: { field: sp.units.field, from: [...sp.units.from] } } : {}),
+    ...(sp.owed ? { owed: { ...sp.owed } } : {}),
     ...(sp.released ? { released: sp.released } : {}),
   };
 }
@@ -990,6 +1032,7 @@ function capacityDefinition(object: ObjectState, own: FieldState[]): ObjectDefin
       : {}),
     show: declared.show ?? "availability",
     ...(declared.lowAt !== undefined ? { lowAt: declared.lowAt } : {}),
+    ...(declared.showSetting ? { showSetting: declared.showSetting } : {}),
     releaseOnRefund: declared.releaseOnRefund ?? true,
   };
 }
@@ -1069,6 +1112,14 @@ function claimsDefinition(
       object: on.definition.to,
       held: [...(declared.held ?? [])],
       confirmed: [...(declared.confirmed ?? [])],
+      ...(declared.unless
+        ? {
+            unless: {
+              field: named(declared.unless.field) as string,
+              allowed: declared.unless.allowed,
+            },
+          }
+        : {}),
       ...(waitlist
         ? {
             waitlist: {
@@ -1190,6 +1241,19 @@ function billableDefinition(
             },
           }
         : {}),
+    },
+  };
+}
+
+/** The quoted declaration (ADR 1850), its lines' object by its registry name. */
+function quotedDefinition(object: ObjectState): Pick<ObjectDefinition, "quoted"> {
+  const declared = object.definition.quoted;
+  if (!declared) return {};
+  const { lines, ...rest } = declared;
+  return {
+    quoted: {
+      ...rest,
+      ...(lines ? { lines: { ...lines, object: `${object.extensionId}.${lines.object}` } } : {}),
     },
   };
 }
@@ -1419,6 +1483,18 @@ function sellableDefinition(object: ObjectState, own: FieldState[]): ObjectDefin
             ...(declared.recurring.coolingOff
               ? { coolingOff: { setting: declared.recurring.coolingOff.setting } }
               : {}),
+            // The prices' fields are of the prices' own object and stay as declared.
+            ...(declared.recurring.prices
+              ? {
+                  prices: {
+                    ...declared.recurring.prices,
+                    object: declared.recurring.prices.object.includes(".")
+                      ? declared.recurring.prices.object
+                      : `${object.extensionId}.${declared.recurring.prices.object}`,
+                  },
+                }
+              : {}),
+            ...(declared.recurring.payDay ? { payDay: { ...declared.recurring.payDay } } : {}),
             ...(declared.recurring.grants
               ? {
                   grants: {
@@ -1488,6 +1564,7 @@ function registryField(field: FieldState, object: string): FieldDefinition {
     ...(def.addressFields ? { addressFields: { ...def.addressFields } } : {}),
     ...(def.zoneField ? { zoneField: def.zoneField } : {}),
     ...(def.snapshotOf ? { snapshotOf: def.snapshotOf } : {}),
+    ...(def.numbered ? { numbered: true } : {}),
     // A file field an agent may read on a test environment (ADR 0834, amended 2026-12-16).
     ...(field.type === "file" && def.agentReads ? { agentReads: def.agentReads } : {}),
     ...(field.type === "formula"
@@ -1680,17 +1757,23 @@ export function buildRegistry(state: SchemaState): Map<string, ObjectDefinition>
       ...(allowance ? { allowance } : {}),
       ...(discount ? { discount } : {}),
       ...(object.definition.agreements ? { agreements: object.definition.agreements } : {}),
+      ...(object.definition.ages ? { ages: object.definition.ages } : {}),
+      ...(object.definition.agesOf ? { agesOf: object.definition.agesOf } : {}),
       ...(object.definition.healthNotes ? { healthNotes: object.definition.healthNotes } : {}),
+      ...(object.definition.personRules ? { personRules: object.definition.personRules } : {}),
       ...(restricted.length ? { restricted } : {}),
       ...(object.definition.states ? { states: object.definition.states } : {}),
       ...(object.definition.signals?.length ? { signals: object.definition.signals } : {}),
       ...claimsDefinition(object, own),
       ...(object.definition.unique?.length ? { unique: object.definition.unique } : {}),
+      ...(object.definition.limits ? { limits: object.definition.limits } : {}),
       ...recurringDefinition(object),
       ...staffedDefinition(object, own),
       ...workedOnDefinition(object, own),
       ...billableDefinition(object, own),
+      ...quotedDefinition(object),
       ...occupiesDefinition(object, own),
+      ...(object.definition.keepsHours ? { keepsHours: object.definition.keepsHours } : {}),
       ...locatedDefinition(object, own),
       ...(object.definition.calendarEntry
         ? {
@@ -1700,6 +1783,7 @@ export function buildRegistry(state: SchemaState): Map<string, ObjectDefinition>
             },
           }
         : {}),
+      ...(object.definition.gives ? { gives: object.definition.gives } : {}),
       ...intakeDefinition(object, own),
       ...checklistsDefinition(object, own),
       ...(object.definition.owner ? { ownerField: object.definition.owner } : {}),
@@ -1763,6 +1847,7 @@ export function buildRegistry(state: SchemaState): Map<string, ObjectDefinition>
         : {}),
       ...(object.definition.titleDefault ? { titleDefault: object.definition.titleDefault } : {}),
       ...(object.definition.byHand ? { byHand: object.definition.byHand } : {}),
+      ...(object.definition.brief ? { brief: object.definition.brief } : {}),
       ...(object.definition.calendar ? { calendar: object.definition.calendar } : {}),
       ...(object.definition.archetype ? { archetype: object.definition.archetype } : {}),
       ...(object.definition.parties ? { parties: object.definition.parties } : {}),
@@ -1801,6 +1886,26 @@ const registry = clientState<{
     tables: Map<string, string>;
   } | null;
 }>(() => ({ cached: null }));
+
+/** When an object's declaration and the last of its fields had changed, as they were read. */
+export interface SchemaRead {
+  object: string;
+  fields: string | null;
+}
+
+// By the loaded definition: what one was read as, not what the registry holds by the time it is
+// asked, which another call may have loaded again. Both times, since the two tables are read apart.
+const schemaReads = new WeakMap<ObjectDefinition, SchemaRead>();
+
+/**
+ * When `object` had last changed as the registry loaded it: null for a core object, or a
+ * definition the registry did not make. A write that keeps something worked out from the object's
+ * fields checks it at commit (`schemaUnchangedGuard`), and a cached answer is kept under it
+ * (content/cache.ts).
+ */
+export function schemaRead(object: ObjectDefinition): SchemaRead | null {
+  return schemaReads.get(object) ?? null;
+}
 
 /** Storage of an active extension field, by object and registry field name. */
 export function fieldStorage(object: string, field: string): FieldStorage | undefined {
@@ -1852,6 +1957,12 @@ export async function refreshSchemaRegistry(db: Kysely<CoreDatabase>): Promise<v
   const tables = new Map(
     state.objects.filter((o) => o.status === "active").map((o) => [o.name, o.tableName]),
   );
+  for (const o of state.objects) {
+    const object = objects.get(o.name);
+    if (!object) continue;
+    const times = state.fields.filter((f) => f.object === o.name).map((f) => f.updatedAt);
+    schemaReads.set(object, { object: o.updatedAt, fields: times.sort().at(-1) ?? null });
+  }
   held.cached = { stamp, objects, storage, tables };
   setExtensionObjects(objects);
   // How a refusal names a declared uniqueness rule's columns when it refuses (ADR 0502).

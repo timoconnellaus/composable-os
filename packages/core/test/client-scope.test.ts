@@ -10,6 +10,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { cachedContent, setContentCacheStore } from "../src/content/cache.ts";
 import { cacheApiWidgetCache, memoryWidgetCache, widgetCacheKey } from "../src/dashboards/cache.ts";
 import { forgetSchemaNames, schemaNames } from "../src/dashboards/run.ts";
+import type { ObjectDefinition } from "../src/fields/types.ts";
 import {
   type ClientScope,
   clearEntitlementsCache,
@@ -176,7 +177,7 @@ describe.skipIf(clientScopesHeld())("module-level state on a host that serves ma
       const live = { database: databaseOf(db), client: "live:gym-one" };
       const copied = { database: databaseOf(db), client: "live:gym-two" };
       const read = (who: string) => () =>
-        cachedContent(db.query, object, { q: 1 }, async () => who);
+        cachedContent(db.query, { name: object } as ObjectDefinition, { q: 1 }, async () => who);
       expect(await runInClientScope(live, read("gym-one"))).toBe("gym-one");
       expect(await runInClientScope(copied, read("gym-two"))).toBe("gym-two");
       expect(await runInClientScope(live, read("again"))).toBe("gym-one");

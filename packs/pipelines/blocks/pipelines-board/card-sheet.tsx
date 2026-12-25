@@ -3,30 +3,26 @@
 // conversation (blocks/web-conversation): the one place a text is written.
 import { formatDayTime, type ScreenLinks, type TextsHooks } from "@composable-os/client";
 import {
+  briefWords,
   type CardDetail,
+  capital,
   daysWords,
   type FollowUp,
-  type OffersAnswer,
-  offersRecord,
+  nextWords,
   type PipelinesHooks,
   type PipelinesWords,
+  paidWords,
+  type RecordBrief,
   type StaffUser,
 } from "@composable-os/pack-pipelines/client";
 import { ArrowLeftIcon } from "lucide-react";
 import { useState } from "react";
+import { OffersByText } from "../pipelines-offers/offers.tsx";
 import { Badge } from "../ui-badge/badge.tsx";
 import { Button } from "../ui-button/button.tsx";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "../ui-dialog/dialog.tsx";
 import { Field, FieldError, FieldLabel } from "../ui-field/field.tsx";
 import { ItemSheet } from "../ui-item-sheet/item-sheet.tsx";
-import { DetailItem } from "../ui-record/record.tsx";
+import { DetailItem, DetailList } from "../ui-record/record.tsx";
 import {
   Select,
   SelectContent,
@@ -51,6 +47,7 @@ type Hooks = Pick<
   | "useSendFollowUp"
   | "useOffers"
   | "useRecordOffers"
+  | "useRecordBriefs"
 >;
 
 type Contact = "call" | "email" | "message";
@@ -76,16 +73,36 @@ function Reach({
   );
 }
 
-/** A person's answer to offers by text, in a line: "Yes · Asked by Sam · Tue 1 Dec". */
-function offersWords(offers: OffersAnswer | undefined): string {
-  if (!offers?.answer) return "Not asked";
-  return [
-    offers.answer === "yes" ? "Yes" : "No thanks",
-    offers.from,
-    offers.at ? formatDayTime(offers.at, { weekday: "short", year: false }) : null,
-  ]
-    .filter(Boolean)
-    .join(" · ");
+/** The record that put the card here, or the job it is for, with the way to open it. */
+function AboutRecord({ brief, links }: { brief: RecordBrief; links?: ScreenLinks | undefined }) {
+  const on = brief.about ?? brief;
+  const lines = [briefWords(brief), nextWords(on) || paidWords(brief)].filter(Boolean);
+  return (
+    <section
+      className="grid gap-1.5 rounded-md border p-3 text-sm"
+      data-cos="part:pipelines.card.record"
+    >
+      <div className="flex items-center gap-2">
+        <span className="min-w-0 flex-1 text-muted-foreground">
+          {[brief.about?.as ?? on.label, on.number].filter(Boolean).join(" ")}
+        </span>
+        {on.state && <Badge variant="outline">{on.state.label}</Badge>}
+      </div>
+      {on.title && <span className="font-medium break-words">{on.title}</span>}
+      {lines.map((line) => (
+        <span key={line} className="text-muted-foreground">
+          {line}
+        </span>
+      ))}
+      {links && (
+        <div>
+          <Button asChild size="sm" variant="outline">
+            <a href={links.record(on.object, on.id)}>Open {on.label.toLowerCase()}</a>
+          </Button>
+        </div>
+      )}
+    </section>
+  );
 }
 
 /** A follow-up still to come, with what a person may do about it. */
@@ -155,9 +172,8 @@ export function CardSheet({
   const skip = pipelines.useSkipFollowUp();
   const stop = pipelines.useStopFollowUps();
   const send = pipelines.useSendFollowUp();
-  const offers = pipelines.useOffers(detail.data?.card.person.id ?? null);
-  const record = pipelines.useRecordOffers();
-  const [asking, setAsking] = useState(false);
+  const about = detail.data?.card.about;
+  const briefs = pipelines.useRecordBriefs(about ? [about] : []);
   const [note, setNote] = useState("");
   const [texting, setTexting] = useState(false);
   const [refused, setRefused] = useState<string | null>(null);
@@ -167,8 +183,7 @@ export function CardSheet({
     log.isPending ||
     skip.isPending ||
     stop.isPending ||
-    send.isPending ||
-    record.isPending;
+    send.isPending;
 
   const data: CardDetail | undefined = detail.data;
   const name = data?.card.person.name ?? "";
@@ -196,16 +211,6 @@ export function CardSheet({
       setRefused(`${first} could not be moved. Try again soon.`);
     }
   }
-
-  const answered = (value: "yes" | "no") => {
-    const personId = data?.card.person.id;
-    setAsking(false);
-    if (!personId) return;
-    void run(async () => {
-      await record.mutateAsync(offersRecord(personId, value, words.offersQuestion));
-      await offers.refetch?.();
-    }, "The answer could not be saved. Try again soon.");
-  };
 
   const logged = (kind: Contact) =>
     run(() => log.mutateAsync({ cardId, kind }), "That could not be saved. Try again soon.");
@@ -249,7 +254,13 @@ export function CardSheet({
   const next = at >= 0 ? (steps[at + 1] ?? ends.find((s) => s.type === "won")) : undefined;
   const list = coming.data?.items ?? [];
   const person = data?.card.person;
-  const answer = offers.data?.items[0];
+  // A quote, an invoice, or a record that is about another: any other kind is said by the card's
+  // own history.
+  const brief = about
+    ? briefs.data?.items.find(
+        (b) => b.id === about.id && (b.total !== null || b.about !== null || b.number !== null),
+      )
+    : null;
 
   return (
     <ItemSheet
@@ -258,12 +269,14 @@ export function CardSheet({
       title={name || "Card"}
       description={
         data
-          ? [
-              data.card.source,
-              `added ${formatDayTime(data.card.createdAt, { weekday: "short", year: false })}`,
-            ]
-              .filter(Boolean)
-              .join(" · ")
+          ? capital(
+              [
+                data.card.source,
+                `added ${formatDayTime(data.card.createdAt, { weekday: "short", year: false })}`,
+              ]
+                .filter(Boolean)
+                .join(" · "),
+            )
           : undefined
       }
       className="sm:max-w-120"
@@ -299,7 +312,7 @@ export function CardSheet({
               <span>No contact by staff and no reply in that time.</span>
             </p>
           )}
-          <div className="grid gap-2">
+          <div className="grid grid-cols-1 gap-2">
             {person.mobile && (
               <Reach label="Mobile" value={person.mobile}>
                 <Button
@@ -339,31 +352,19 @@ export function CardSheet({
                 </Button>
               </Reach>
             )}
-            {!offers.isPending && (
-              <div
-                className="flex items-center gap-3 text-sm"
-                data-cos="part:pipelines.offersByText"
-              >
-                <span className="w-20 shrink-0 text-muted-foreground">Offers by text</span>
-                <span className="grid min-w-0 flex-1 gap-0.5">
-                  <span>{answer?.stopped ? "Replied STOP: no texts" : offersWords(answer)}</span>
-                  {answer?.answer === "yes" && answer.wording && !answer.stopped && (
-                    <span className="text-xs text-muted-foreground">Shown: “{answer.wording}”</span>
-                  )}
-                </span>
-                {!answer?.answer && !answer?.stopped && (
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    disabled={busy}
-                    onClick={() => setAsking(true)}
-                  >
-                    Record answer
-                  </Button>
-                )}
-              </div>
-            )}
+            <OffersByText
+              words={words}
+              pipelines={pipelines}
+              personId={person.id}
+              firstName={first}
+              disabled={busy}
+              onRecorded={async () => {
+                await Promise.all([detail.refetch?.(), coming.refetch?.()]);
+                onChanged();
+              }}
+            />
           </div>
+          {brief && <AboutRecord brief={brief} links={links} />}
           <div className="grid gap-3 sm:grid-cols-2">
             <Field>
               <FieldLabel>Step</FieldLabel>
@@ -417,9 +418,9 @@ export function CardSheet({
             </Field>
           </div>
           {data.card.note && (
-            <dl>
+            <DetailList>
               <DetailItem label="Last note" value={data.card.note} />
-            </dl>
+            </DetailList>
           )}
           <Field need="optional">
             <FieldLabel>Note</FieldLabel>
@@ -442,7 +443,7 @@ export function CardSheet({
             </div>
           )}
           {refused && <FieldError>{refused}</FieldError>}
-          {(list.length > 0 || data.card.replied) && (
+          {coming.data && (
             <section className="grid gap-2">
               <div className="flex items-center gap-2">
                 <h2 className="flex-1 text-sm font-medium">Coming up</h2>
@@ -466,6 +467,9 @@ export function CardSheet({
                 <p className="text-sm text-muted-foreground">
                   {first} replied, so the rest of this step's follow-ups stopped.
                 </p>
+              )}
+              {!list.length && !data.card.replied && (
+                <p className="text-sm text-muted-foreground">Nothing coming up</p>
               )}
               <ul className="grid gap-3">
                 {list.map((item) => (
@@ -510,22 +514,6 @@ export function CardSheet({
           </section>
         </>
       )}
-      <Dialog open={asking} onOpenChange={setAsking}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Offers by text</DialogTitle>
-            <DialogDescription>
-              Ask {first}: “{words.offersQuestion}”
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => answered("no")}>
-              No thanks
-            </Button>
-            <Button onClick={() => answered("yes")}>Yes please</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
     </ItemSheet>
   );
 }

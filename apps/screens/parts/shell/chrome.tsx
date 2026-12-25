@@ -1,8 +1,7 @@
-// The staff shell around a mockup's page (design/tools/mockups.mjs, chromeOf): the shell's own
+// The staff shell around a mockup's page (design/tools/mockups.mjs, shellOf): the shell's own
 // parts (SliceShell, TopBar, SliceLinks, SliceSidebar, PlaceTabs), filled with what the design's
 // frame says: the business, who is signed in, the slices, the menus, the tabs. The app fills the
-// same parts from the product's menu (apps/app/src/components/frame/slice-frame.tsx); the frames
-// check compares the page alone and draws none of this.
+// same parts from the product's menu (apps/app/src/components/frame/slice-frame.tsx).
 import { PlaceTabs } from "@composable-os/ui/components/app-shell";
 import { Avatar, AvatarFallback } from "@composable-os/ui/components/avatar";
 import { Button } from "@composable-os/ui/components/button";
@@ -27,7 +26,7 @@ import {
   SearchIcon,
   SparklesIcon,
 } from "lucide-react";
-import type { ReactNode } from "react";
+import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 
 interface Row {
   label: string;
@@ -69,20 +68,64 @@ function Rows({ rows }: { rows: Row[] }) {
   });
 }
 
+/** The bar (TopBar) around its links: the part has two boxes of its own between (SliceLinks). */
+const barOf = (row: HTMLElement | null) => row?.parentElement?.parentElement?.parentElement;
+
+/** The bar's links, and "More" for those the bar has no room for, as the app's do (WideLinks). */
+function BarLinks({ slices }: { slices: Chrome["slices"] }) {
+  const row = useRef<HTMLDivElement>(null);
+  const all = slices.length;
+  const [{ fit, width }, setRoom] = useState({ fit: all, width: 0 });
+  // Another width, or other links: every link again, then one fewer until the bar holds them.
+  useLayoutEffect(() => {
+    const bar = barOf(row.current);
+    if (!bar) return;
+    const seen = new ResizeObserver(() =>
+      setRoom((was) =>
+        was.width === bar.clientWidth ? was : { fit: all, width: bar.clientWidth },
+      ),
+    );
+    setRoom({ fit: all, width: bar.clientWidth });
+    seen.observe(bar);
+    return () => seen.disconnect();
+  }, [all]);
+  useLayoutEffect(() => {
+    const bar = barOf(row.current);
+    if (bar && width > 0 && fit > 0 && bar.scrollWidth > bar.clientWidth) {
+      setRoom({ fit: fit - 1, width });
+    }
+  }, [fit, width]);
+  const hidden = slices.slice(fit);
+  return (
+    <div ref={row} className="contents">
+      <SliceLinkRow slices={slices.slice(0, fit)} size="bar" />
+      {hidden.length > 0 && (
+        <SliceLink
+          label="More"
+          current={hidden.some((slice) => slice.current)}
+          waiting={hidden.some((slice) => slice.waiting)}
+        />
+      )}
+    </div>
+  );
+}
+
+function SliceLinkRow({ slices, size }: { slices: Chrome["slices"]; size: "bar" | "phone" }) {
+  return slices.map((slice) => (
+    <SliceLink
+      key={slice.label}
+      size={size}
+      label={slice.label}
+      current={slice.current}
+      waiting={slice.waiting}
+      hasBadge={slice.count !== undefined}
+      count={slice.count}
+    />
+  ));
+}
+
 export function ChromeShell({ chrome, children }: { chrome: Chrome; children: ReactNode }) {
   const phone = chrome.width < 768;
-  const links = (size: "bar" | "phone") =>
-    chrome.slices.map((slice) => (
-      <SliceLink
-        key={slice.label}
-        size={size}
-        label={slice.label}
-        current={slice.current}
-        waiting={slice.waiting}
-        hasBadge={slice.count !== undefined}
-        count={slice.count}
-      />
-    ));
   const tab = chrome.tabs?.find((t) => t.current)?.label ?? "";
   return (
     <SliceShell
@@ -100,15 +143,14 @@ export function ChromeShell({ chrome, children }: { chrome: Chrome; children: Re
               <PanelLeftIcon />
             </Button>
           }
-          links={links("bar")}
+          links={<BarLinks slices={chrome.slices} />}
           search={
             <Button
               variant="outline"
-              className="relative justify-start border-topbar-field-border bg-topbar-field font-normal text-muted-foreground"
+              className="relative justify-start border-topbar-field-border bg-topbar-field px-3 text-topbar-muted-foreground"
             >
               <SearchIcon />
               {chrome.search}
-              <Kbd className="absolute top-1/2 right-3 -translate-y-1/2 bg-topbar-muted">⌘K</Kbd>
             </Button>
           }
           build={
@@ -121,7 +163,7 @@ export function ChromeShell({ chrome, children }: { chrome: Chrome; children: Re
             <Button variant="ghost" size="sm">
               <SparklesIcon />
               Ask AI
-              <Kbd className="bg-topbar-muted">⌘J</Kbd>
+              <Kbd>⌘J</Kbd>
             </Button>
           }
           review={
@@ -153,7 +195,11 @@ export function ChromeShell({ chrome, children }: { chrome: Chrome; children: Re
           }
         />
       }
-      sliceLinks={phone ? <SliceLinks links={links("phone")} /> : undefined}
+      sliceLinks={
+        phone ? (
+          <SliceLinks links={<SliceLinkRow slices={chrome.slices} size="phone" />} />
+        ) : undefined
+      }
       sliceSidebar={
         chrome.sidebar ? (
           // The sidebar's buttons read the sidebar's state: a provider that draws no box itself.
@@ -171,6 +217,8 @@ export function ChromeShell({ chrome, children }: { chrome: Chrome; children: Re
       placeTabs={
         chrome.tabs?.length ? (
           <PlaceTabs
+            // As the app's: more tabs than the window is wide scroll sideways.
+            className="shrink-0 overflow-x-auto"
             tabs={
               <Tabs value={tab} className="contents">
                 <TabsList variant="line" className="contents">
@@ -186,7 +234,11 @@ export function ChromeShell({ chrome, children }: { chrome: Chrome; children: Re
         ) : undefined
       }
       page={
-        <div className="flex min-h-0 w-full flex-1 flex-col self-stretch overflow-hidden">
+        // data-shell-page: design/tools/screens-check.mjs tells the shell's faults from the page's by it.
+        <div
+          data-shell-page
+          className="flex min-h-0 w-full flex-1 flex-col self-stretch overflow-hidden"
+        >
           {children}
         </div>
       }

@@ -8,7 +8,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./node": "./src/node.ts",
-    "./packs": "./src/packs.ts"
+    "./packs": "./src/packs.ts",
+    "./themes": "./src/themes.ts"
   },
   "scripts": {
     "typecheck": "tsgo --noEmit",

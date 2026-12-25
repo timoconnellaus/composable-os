@@ -138,3 +138,36 @@ agent may read a review picture.
   `test_environment_only`) before anything is read; a note's file, a PDF, a field without
   `agentReads` or a record the caller may not read is not found. No pack role reaches it. No other
   AI read of a file's bytes exists.
+
+## Amended 2026-12-23 (stage 104): a pack role may upload, for its pack's tools to attach
+
+A tradie takes photos on a visit from the phone (Jobs, `jobs.photo`). A tradie holds a pack role
+(`jobs.crew`), which reached nothing of files, so the picture could not leave the phone.
+
+- **A role may declare `uploads: true`** (`RoleSpec`, the manifest). Its holder then reaches
+  `file.checkUpload` and `file.upload`, for a waiting file of their own and never one onto a note
+  (an upload that names a note is refused: a note is not the role's). The contract refuses
+  `uploads` on a role of an extension with no file field, since nothing could take the file. Both
+  operations pass a role's limits (`mine`, `looksAfter`): a waiting file is on no record yet.
+- **Only a tool attaches it.** The role writes no records itself, so the waiting file reaches a
+  record only through a tool of its own extension that its holder may call, under that tool's own
+  checks (Jobs' `addPhoto`: a visit the caller has a place on). Attaching is unchanged: the
+  caller's own waiting upload, by a person.
+- **Nothing else of files.** No `file.serve`, `file.delete` or `file.read` for the role. What its
+  holder uploaded they cannot read back through the host: a pack role's reach runs forward from
+  the record that names its holder, and a photo points at its visit, not the other way. Jobs
+  answers when a photo was taken and by whom (`myJob`), never the picture; the office, with
+  `records:read`, is served every picture as before. A tradie's phone shows the pictures it took
+  while the visit is open, from the phone's own copy.
+- **Taking one back.** A tool empties the file field, which deletes the picture in the same write;
+  the record stays, marked removed (a tool under a role's limit deletes no record).
+- **The phone sends the file** with the typed client's `createFileUpload` (`POST /api/files` with
+  the staff session's token), then calls the tool with the file's id and a key made once.
+
+Left for later: a tradie seeing a workmate's or an earlier day's pictures on the phone, which needs
+the role to be served a file of a record its tools vouch for.
+
+## Amended 2026-12-25: the word is `carers`
+
+The level this ADR calls `coaches` is stored, sent and answered as `carers`
+([ADR 1940](1940-the-platforms-stored-words-name-no-industry.md)). The rule is the same.

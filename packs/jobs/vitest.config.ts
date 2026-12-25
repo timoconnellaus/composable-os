@@ -22,6 +22,11 @@ export default mergeConfig(
           find: /^\.\.\/(ui-[a-z-]+|native-base|native-app|native-sign-in)\//,
           replacement: `${blocks}/$1/`,
         },
+        // The one part drawn by another pack: a customer's answer to marketing, Pipelines' own.
+        {
+          find: /^\.\.\/pipelines-offers\//,
+          replacement: `${join(dir, "../pipelines/blocks/pipelines-offers")}/`,
+        },
       ],
     },
   },

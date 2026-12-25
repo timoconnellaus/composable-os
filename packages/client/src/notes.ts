@@ -10,12 +10,13 @@
 // What a person writes in a note may be health information: nothing here logs, stores or sends it
 // anywhere but the one call that writes the note. It lives in the screen's memory until then, and
 // the mutation is forgotten after it (`forgetAfter`).
+import { say } from "@composable-os/sdk/messages";
 import { type ClientHolding, type PackClient, packHooks } from "./hooks.ts";
 
 // --- What the host answers ------------------------------------------------------------------------
 
-/** Who may read a note: every staff account, the client's coaches, or the people named one by one. */
-export type NoteLevel = "staff" | "coaches" | "sensitive";
+/** Who may read a note: every staff account, those who look after the client, or the people named one by one. */
+export type NoteLevel = "staff" | "carers" | "sensitive";
 
 export interface NoteKindSection {
   key: string;
@@ -73,8 +74,8 @@ export type NotesClient = PackClient<NotesOperations>;
 
 const LEVEL_WORDS: Record<NoteLevel, { label: string; hint: string }> = {
   staff: { label: "Staff", hint: "Everyone on the staff can read it." },
-  coaches: {
-    label: "Client's coaches",
+  carers: {
+    label: "Client's {term:staffmembers}",
     hint: "Read by you, the staff who look after this person, and managers.",
   },
   sensitive: {
@@ -85,7 +86,7 @@ const LEVEL_WORDS: Record<NoteLevel, { label: string; hint: string }> = {
 
 /**
  * The levels a note of this kind may have about these records: the host's list, and only `staff`
- * unless the note is about exactly one Person. A level kept to a client's coaches, or sensitive, is
+ * unless the note is about exactly one Person. A level kept to those who look after a client, or sensitive, is
  * about one person, and the host refuses it on anything else (`note_one_person`), so a screen on an
  * organisation or a class never offers it.
  */
@@ -108,7 +109,8 @@ export function blankDraftAbout(kind: NoteKind, about: readonly NoteAbout[]): No
 
 /** A level's name and a line saying who reads a note at it. */
 export function levelWords(level: NoteLevel): { label: string; hint: string } {
-  return LEVEL_WORDS[level];
+  const { label, hint } = LEVEL_WORDS[level];
+  return { label: say(label), hint: say(hint) };
 }
 
 // --- A draft -------------------------------------------------------------------------------------

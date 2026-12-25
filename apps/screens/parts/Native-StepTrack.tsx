@@ -4,6 +4,7 @@ import { Step, StepTrack } from "../../../blocks/native-base/step-track.tsx";
 export default function Preview() {
   return (
     <StepTrack
+      label="Step 2 of 3"
       steps={
         <>
           <Step state="done" />

@@ -8,7 +8,7 @@
 // only while that setting is on (`offersYesCounts`), so switching the setting off withdraws it.
 import type { CoreDatabase } from "@composable-os/db";
 import type { Kysely } from "kysely";
-import { hasLiveGuardian } from "../visibility/guardians.ts";
+import { isChild } from "../visibility/guardians.ts";
 import {
   appendChoice,
   type ChoiceHow,
@@ -26,6 +26,8 @@ export interface OffersAnswer {
   how: ChoiceHow | null;
   at: string | null;
   byId: string | null;
+  /** For a form's answer: which form (`formReason`). */
+  reason: string | null;
   /** The words the person was shown when they said yes. */
   wording: string | null;
 }
@@ -45,6 +47,38 @@ export const OFFERS_HOW_WORDS: Readonly<Record<ChoiceHow, string>> = {
   terms: "Accepted terms",
 };
 
+/** Which form an answer came from, kept as the choice's reason and said by `offersFrom`. */
+export function formReason(title: string | null, unconfirmed: boolean): string {
+  const name = title?.trim().slice(0, 200);
+  return `${name ? `“${name}” form` : OFFERS_HOW_WORDS.form}${unconfirmed ? ", not signed in" : ""}`;
+}
+
+/** Where each person's answer in force came from, in words. One statement, for staff's names. */
+export async function offersFrom(
+  db: Db,
+  answers: readonly Pick<OffersAnswer, "personId" | "how" | "byId" | "reason">[],
+): Promise<Map<string, string>> {
+  const asked = answers.filter((a) => a.how === "staff_on_request" && a.byId);
+  const staff = asked.length
+    ? await db
+        .selectFrom("core_user")
+        .select(["id", "name"])
+        .where("id", "in", [...new Set(asked.map((a) => a.byId as string))])
+        .execute()
+    : [];
+  const names = new Map(staff.map((u) => [u.id, u.name]));
+  const out = new Map<string, string>();
+  for (const a of answers) {
+    if (!a.how) continue;
+    const by = a.how === "staff_on_request" && a.byId ? names.get(a.byId) : null;
+    out.set(
+      a.personId,
+      by ? `Asked by ${by}` : a.how === "form" && a.reason ? a.reason : OFFERS_HOW_WORDS[a.how],
+    );
+  }
+  return out;
+}
+
 const KEY = choiceKey("text", "news_and_offers");
 
 /** Each person's answer in force, in the order asked. One statement per 90 people. */
@@ -58,6 +92,7 @@ export async function offersAnswers(db: Db, personIds: readonly string[]): Promi
       how: choice?.how ?? null,
       at: choice?.at ?? null,
       byId: choice?.byId ?? null,
+      reason: choice?.reason ?? null,
       wording: choice?.wording ?? null,
     };
   });
@@ -93,7 +128,7 @@ export async function recordFromTerms(
   const line = terms.line.trim();
   if (!terms.termsCount || !line || line.length > 1000) return null;
   if (await offersChoice(db, terms.personId)) return null;
-  if (await hasLiveGuardian(db, terms.personId)) return null;
+  if (await isChild(db, terms.personId)) return null;
   return appendChoice(db, {
     personId: terms.personId,
     channel: "text",

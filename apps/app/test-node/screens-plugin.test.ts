@@ -98,22 +98,39 @@ describe("the screens registry (ADR 0660)", () => {
     const screens = await resolveScreens(ROOT);
     expect(screens.map((s) => `${s.pack}/${s.key}`)).toEqual([
       "bookings/classList",
+      "bookings/classTypeRules",
       "bookings/desk",
+      // A coach's own one to ones, and what there is to book (stage 152).
+      "bookings/oneToOnes",
+      "bookings/oneToOneSetup",
+      "bookings/settings",
       "bookings/timetable",
       "bookings/today",
       "courses/builder",
       "dailychecks/history",
       "dailychecks/today",
       "invoicing/invoices",
+      "jobs/customer",
+      "jobs/header",
+      "jobs/invoices",
+      "jobs/photos",
+      "jobs/pipelines",
+      "jobs/quote",
       "jobs/savedMessages",
       "jobs/schedule",
       "jobs/texts",
+      "jobs/visits",
       "jobs/workOrders",
       "knowledge/procedures",
       "knowledge/reader",
       "knowledge/readStatus",
       "knowledge/toRead",
+      "levels/classLevels",
+      "levels/people",
+      "levels/person",
+      "levels/setup",
       "memberships/holdings",
+      "memberships/plans",
       "memberships/queue",
       "pipelines/board",
       "pipelines/campaigns",
@@ -143,6 +160,7 @@ describe("the screens registry (ADR 0660)", () => {
       "signage/slides",
       "stockkeeping/stock",
       "stockkeeping/stocktakes",
+      "stockkeeping/transfers",
     ]);
     for (const screen of screens) {
       expect(screen.file).toContain(join("packs", screen.pack, "blocks", screen.block));
@@ -168,7 +186,7 @@ describe("the screens registry (ADR 0660)", () => {
   it("names the screens that draw their own page header, so the page draws none (one title)", async () => {
     const screens = await resolveScreens(ROOT);
     const own = screens.filter((s) => s.ownHeader).map((s) => `${s.pack}/${s.key}`);
-    // A screen whose generated view (--page) holds the PageHeader, with its title and actions.
+    // A screen whose own view holds the PageHeader, with its title and actions.
     expect(own).toContain("programs/bank");
     expect(own).toContain("programs/builder");
     expect(own).toContain("bookings/timetable");

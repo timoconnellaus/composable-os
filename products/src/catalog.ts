@@ -5,10 +5,10 @@
 import type { ExtensionManifest, FieldManifest } from "@composable-os/sdk";
 import {
   CORE_PAGES,
-  CORE_RECORD_SECTIONS,
   CORE_ROLE_KEYS,
   CORE_SCREEN_KEYS,
   coreRecordSections,
+  placedRecordSections,
 } from "./core-pages.ts";
 import type { OperationFacts } from "./setup.ts";
 
@@ -71,6 +71,11 @@ export interface PackFacts {
    * `<pack>.<object>`): its record tabs, its panels that name a tab, and its record screens.
    */
   recordTabs: Record<string, string[]>;
+  /**
+   * The tabs core's own sections are in on the pages of its objects that lay theirs out
+   * (`recordPage`, ADR 1880), by object. An object not here has core's own.
+   */
+  coreTabs?: Record<string, string[]>;
   /**
    * Its declared parts by name (stage 78 step 5, ADR 1130): whether the product may switch each
    * on (`Product.features`, stage 91 Part E).
@@ -166,6 +171,14 @@ export function packFacts(manifest: ExtensionManifest): PackFacts {
   for (const screen of Object.values(manifest.screens ?? {})) {
     if (screen.record) names(screen.record.object, screen.record.tab);
   }
+  const coreTabs: Record<string, string[]> = {};
+  for (const [name, object] of Object.entries(manifest.objects)) {
+    if (!object.recordPage) continue;
+    const full = `${manifest.id}.${name}`;
+    coreTabs[full] = [
+      ...new Set(placedRecordSections(full, object.recordPage.tabs).map((s) => s.tab)),
+    ];
+  }
   const adds: PackFacts["adds"] = {};
   for (const [on, fields] of Object.entries(manifest.fields)) {
     adds[on] = Object.fromEntries(
@@ -194,6 +207,7 @@ export function packFacts(manifest: ExtensionManifest): PackFacts {
     hasSettings: Object.keys(manifest.settings).length > 0,
     requires: [...(manifest.requires ?? [])],
     recordTabs,
+    ...(Object.keys(coreTabs).length ? { coreTabs } : {}),
     parts: Object.fromEntries(
       Object.entries(manifest.parts ?? {}).map(([name, part]) => [
         name,
@@ -201,6 +215,20 @@ export function packFacts(manifest: ExtensionManifest): PackFacts {
       ]),
     ),
   };
+}
+
+/** The tabs core's own sections are in on `object`'s page: its pack's say (ADR 1880), or core's. */
+export function coreTabsOf(
+  packs: Readonly<Record<string, PackFacts>>,
+  object: string,
+): readonly string[] {
+  return (
+    packs[object.split(".")[0] ?? ""]?.coreTabs?.[object] ??
+    // A section that needs something a pack brings is in the pack's own tab, so it adds none.
+    coreRecordSections(object)
+      .filter((section) => !section.needs)
+      .map((section) => section.tab)
+  );
 }
 
 /**
@@ -223,11 +251,11 @@ export function catalogOf(
     recordTabKeys[object] = keys;
   };
   for (const object of ["person", "organisation"] as const) {
-    for (const section of CORE_RECORD_SECTIONS[object]) add(object, section.tab);
+    for (const tab of coreTabsOf({}, object)) add(object, tab);
   }
   for (const facts of Object.values(packs)) {
     for (const [object, keys] of Object.entries(facts.recordTabs)) {
-      for (const section of coreRecordSections(object)) add(object, section.tab);
+      for (const key of coreTabsOf(packs, object)) add(object, key);
       for (const key of keys) add(object, key);
     }
   }

@@ -21,6 +21,7 @@ import { ValidationError } from "../errors.ts";
 import { evaluateGate } from "../gate.ts";
 import { defineOperation } from "../operation.ts";
 import {
+  bookingPageOf,
   loadRoutineMailSettings,
   ROUTINE_MAIL_SETTING,
   replyToOf,
@@ -101,13 +102,17 @@ const settingsOutput = z.object({
     .string()
     .nullable()
     .describe("The business's own site: the only place a routine email links to"),
+  bookingPage: z
+    .string()
+    .nullable()
+    .describe("The page on that site where a customer books, as a path: {booking link} in a text"),
   replyTo: z
     .string()
     .nullable()
     .describe("The business's own reply address: routine email's Reply-To; none, no Reply-To"),
   textOnlyWithoutApp: z
     .boolean()
-    .describe("A member reached by a push on the business's app is not also texted"),
+    .describe("A customer reached by a push on the business's app is not also texted"),
   quietHours: quietHoursSchema.describe(
     "When texts and pushes wait, in quietZone; emails always go at once",
   ),
@@ -214,6 +219,7 @@ export const routineMailGet = defineOperation({
         };
       }),
       siteOrigin: settings.siteOrigin,
+      bookingPage: settings.bookingPage,
       replyTo: settings.replyTo,
       textOnlyWithoutApp: settings.textOnlyWithoutApp,
       quietHours: settings.quietHours,
@@ -367,11 +373,13 @@ export const routineMailSettingsUpdate = defineOperation({
     "approval; off, each is an ordinary send the policy decides), turn one kind on or off " +
     "(kinds: { 'bookings.reminder': false }: off sends " +
     "nothing and queues nothing), or set the business's own site, the only place routine email " +
-    "links to (siteOrigin, an https origin; null removes the links), the business's own reply " +
+    "links to (siteOrigin, an https origin; null removes the links), the page on it where a " +
+    "customer books (bookingPage, a path such as /book: what {booking link} says in a text; " +
+    "null: none), the business's own reply " +
     "address routine email carries as its Reply-To (replyTo; null: none), the organisation's daily " +
     "limit (orgDailyCap), the receipts' own daily limit (receiptDailyCap) or how long the log is kept (retentionMonths). Switch a kind's text or push " +
     "on (channels: { 'bookings.reminder': { push: true } }, only channels the kind declares), " +
-    "whether a member reached by push is also texted (textOnlyWithoutApp), or quiet hours, when " +
+    "whether a customer reached by push is also texted (textOnlyWithoutApp), or quiet hours, when " +
     "texts and pushes wait (quietHours: { start: '21:00', end: '07:00' }; the same start and end: " +
     "none) and the time zone they are read in (quietZone, e.g. 'Europe/London'), or the name every " +
     "text begins with (senderName, at most 30 characters). A text or push cannot be switched on " +
@@ -385,6 +393,7 @@ export const routineMailSettingsUpdate = defineOperation({
     packs: z.record(z.string().max(40), z.boolean()).optional(),
     kinds: z.record(z.string().max(80), z.boolean()).optional(),
     siteOrigin: z.string().max(200).nullable().optional(),
+    bookingPage: z.string().max(300).nullable().optional(),
     replyTo: z.string().max(254).nullable().optional(),
     orgDailyCap: z.number().int().min(1).max(100_000).optional(),
     receiptDailyCap: z.number().int().min(1).max(100_000).optional(),
@@ -407,6 +416,7 @@ export const routineMailSettingsUpdate = defineOperation({
     packs: z.record(z.string(), z.boolean()),
     kinds: z.record(z.string(), z.boolean()),
     siteOrigin: z.string().nullable(),
+    bookingPage: z.string().nullable(),
     replyTo: z.string().nullable(),
     orgDailyCap: z.number().int(),
     receiptDailyCap: z.number().int(),
@@ -476,10 +486,24 @@ export const routineMailSettingsUpdate = defineOperation({
       }
     }
     const previous = await loadRoutineMailSettings(ctx.db);
+    const site = siteOrigin === undefined ? previous.siteOrigin : siteOrigin;
+    const typedPage = input.bookingPage?.trim();
+    const bookingPage =
+      input.bookingPage === undefined
+        ? previous.bookingPage
+        : typedPage
+          ? bookingPageOf(typedPage, site)
+          : null;
+    if (typedPage && !bookingPage) {
+      throw new ValidationError("The booking page must be on your site, e.g. /book", {
+        field: "bookingPage",
+      });
+    }
     const next = {
       packs: { ...previous.packs, ...(input.packs ?? {}) },
       kinds: { ...previous.kinds, ...(input.kinds ?? {}) },
-      siteOrigin: siteOrigin === undefined ? previous.siteOrigin : siteOrigin,
+      siteOrigin: site,
+      bookingPage,
       replyTo: replyTo === undefined ? previous.replyTo : replyTo,
       orgDailyCap: input.orgDailyCap ?? previous.orgDailyCap,
       receiptDailyCap: input.receiptDailyCap ?? previous.receiptDailyCap,

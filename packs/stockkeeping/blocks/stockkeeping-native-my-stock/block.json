@@ -6,9 +6,18 @@
     "x.stockkeeping.myPlaces",
     "x.stockkeeping.myStockAt",
     "x.stockkeeping.myStocktake",
-    "x.stockkeeping.countMine"
+    "x.stockkeeping.countMine",
+    "x.stockkeeping.myTransfers",
+    "x.stockkeeping.sendMine",
+    "x.stockkeeping.undoSendMine",
+    "x.stockkeeping.receiveMine",
+    "x.stockkeeping.undoReceiveMine",
+    "x.stockkeeping.cancelMine",
+    "x.stockkeeping.partsToAsk",
+    "x.stockkeeping.askMine",
+    "x.stockkeeping.cancelAskMine"
   ],
-  "files": ["my-stock-screen.tsx", "LICENSE"],
+  "files": ["my-stock-screen.tsx", "moving.tsx", "LICENSE"],
   "dependsOn": ["stockkeeping-native-parts", "native-base"],
   "packages": {
     "@composable-os/client": "*",

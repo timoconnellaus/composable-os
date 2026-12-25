@@ -13,10 +13,20 @@
 // the sign-in address (`emailChangeProblem`) and deleting the account (`deleteConfirmInput`,
 // `deletePreviewWords`), and `sensitive`, which makes the host's `sign_in_again` its own outcome
 // so a block signs the customer in again in place and carries on (ADR 0715).
+import { say } from "@composable-os/sdk/messages";
 import type { QueryName } from "./client.ts";
-import { formatDay, formatDayTime, formatMinor, monthName } from "./display.ts";
+import {
+  eachWords,
+  everyWords,
+  formatDay,
+  formatDayTime,
+  formatMinor,
+  monthName,
+  type PaidEvery,
+} from "./display.ts";
 import type { ClientHolding, PackClient, UseMutation, UseQuery } from "./hooks.ts";
 import { packHooks } from "./hooks.ts";
+import { joinName, splitName } from "./names.ts";
 
 // --- What the host answers ------------------------------------------------------------------------
 
@@ -45,6 +55,14 @@ export interface AccountDetailsInput {
 export interface AccountBirthday {
   day: number;
   month: number;
+}
+
+/** A date of birth, the caller's or a dependant's (`me.birthDate.get`, stage 144). */
+export interface AccountBirthDate {
+  /** YYYY-MM-DD; null when none is held. */
+  birthDate: string | null;
+  /** Age today, in whole years. */
+  age: number | null;
 }
 
 /** One place the customer is signed in (`me.sessions.list`). */
@@ -134,6 +152,8 @@ export interface AccountSubscription {
   amount: number;
   currency: string;
   interval: "week" | "month" | "year";
+  /** Paid every this many of `interval`: 2 with week is every 2 weeks. */
+  intervalCount: number;
   trialEnd: string | null;
   currentPeriodEnd: string | null;
   cancelAtPeriodEnd: boolean;
@@ -238,7 +258,8 @@ export interface DeleteEnding {
   title: string;
   amount: number;
   currency: string;
-  interval: string;
+  interval: "week" | "month" | "year";
+  intervalCount: number;
   endsAt: string | null;
   /** Asked to end at the period's end now, already set to end, or ending with a cooling off. */
   ending: "period_end" | "already" | "cooling_off";
@@ -263,6 +284,8 @@ export interface DeletePreview {
     }[];
     dependantsWithoutGuardian: number;
   };
+  /** What they have to spend with the business, gone once their data is erased. */
+  credit?: { amount: number; currency: string } | null;
   /** By when the business erases their data, or says why some must be kept. */
   eraseDueAt: string;
   /** The preview's fingerprint, sent back to confirm exactly this. */
@@ -313,6 +336,16 @@ export type AccountOperations = {
     kind: "mutation";
     input: { birthday: AccountBirthday | null };
     output: { birthday: AccountBirthday | null };
+  };
+  "me.birthDate.get": {
+    kind: "query";
+    input: { personId?: string | undefined };
+    output: AccountBirthDate;
+  };
+  "me.birthDate.set": {
+    kind: "mutation";
+    input: { birthDate: string; personId?: string | undefined };
+    output: AccountBirthDate;
   };
   "me.sessions.list": {
     kind: "query";
@@ -514,15 +547,26 @@ export interface AccountSectionEntry<Component = unknown> {
  * account joins them in a later step.
  */
 export const BASE_SECTIONS = [
+  { key: "calendar", label: "Calendar", order: 0 },
   { key: "orders", label: "Orders", order: 60 },
+  // In the product's words from the host ("Gym credit"); shown only once the host lists it.
+  { key: "credit", label: "Credit", order: 65 },
   { key: "agreements", label: "Agreements", order: 70 },
   { key: "family", label: "Family", order: 80 },
   { key: "payment", label: "Payment method", order: 85 },
   { key: "details", label: "Your details", order: 90 },
+  { key: "calendarLink", label: "Keep my phone calendar up to date", order: 91 },
   { key: "contact", label: "Contact preferences", order: 92 },
   { key: "devices", label: "Sign-in and devices", order: 95 },
   { key: "delete", label: "Delete my account", order: 99 },
 ] as const satisfies readonly AccountSection[];
+
+/**
+ * The base sections not every customer has: nothing shows one before the host lists it
+ * (`me.portal`). Credit is for someone who has some, or where there are gift cards; the calendar's
+ * two are for a business whose packs have things to book.
+ */
+const WHEN_LISTED = ["payment", "credit", "calendar", "calendarLink"];
 
 export type BaseSectionKey = (typeof BASE_SECTIONS)[number]["key"];
 
@@ -545,7 +589,7 @@ export function accountSections(
  * The sections to show, as the host listed them (`me.portal`): every base section it lists, and a
  * pack's only when the app has its block (`packs`, from `account-sections.gen.ts`), so a pack
  * installed at the host before the app copied its block shows nothing rather than an empty
- * section. Until the host answers, the base sections without Payment method.
+ * section. Until the host answers, the base sections every customer has.
  *
  * A shell passes `base`, the base sections it draws: a base section a newer host lists that the
  * shell has no part for (one added to the platform after the shell was copied, as Contact
@@ -558,7 +602,7 @@ export function portalSections(
   base?: readonly string[],
 ): AccountSection[] {
   const drawn = (key: string) => !base || base.includes(key);
-  if (!portal) return accountSections([], ["payment"]).filter((s) => drawn(s.key));
+  if (!portal) return accountSections([], WHEN_LISTED).filter((s) => drawn(s.key));
   const copied = new Set(packs.map((s) => s.key));
   return portal.sections
     .filter((s) => (s.pack === null ? drawn(s.key) : copied.has(s.key)))
@@ -569,7 +613,8 @@ export function portalSections(
 export function hiddenSections(
   subscriptions: readonly AccountSubscription[] | undefined,
 ): string[] {
-  return showsPayment(subscriptions) ? [] : ["payment"];
+  // A shell that asks this way has no `me.portal` answer, so it is told of no credit or calendar either.
+  return WHEN_LISTED.filter((key) => key !== "payment" || !showsPayment(subscriptions));
 }
 
 // --- Words (display only) ----------------------------------------------------------------------------
@@ -721,6 +766,12 @@ export function canResume(sub: AccountSubscription): boolean {
   return isLive(sub) && sub.cancelAtPeriodEnd;
 }
 
+/** How often it is paid, as the shared words take it. */
+const paidEvery = (sub: { interval: PaidEvery["interval"]; intervalCount: number }): PaidEvery => ({
+  interval: sub.interval,
+  count: sub.intervalCount,
+});
+
 /**
  * What a subscription's state means to its payer, in words, from what the host reports. Display
  * only: whether it gives access is the host's (the seam), never worked out from this.
@@ -732,7 +783,7 @@ export function subscriptionStatus(sub: AccountSubscription, locale?: string): s
     case "trialing":
       return ends
         ? `Free, ending on ${day(ends)}: nothing will be charged`
-        : `Free until ${day(sub.trialEnd ?? sub.currentPeriodEnd)}, then charged each ${sub.interval}`;
+        : `Free until ${day(sub.trialEnd ?? sub.currentPeriodEnd)}, then charged ${eachWords(paidEvery(sub))}`;
     case "active":
       return ends
         ? `Active until ${day(ends)}, then it ends`
@@ -758,7 +809,7 @@ export function subscriptionStatus(sub: AccountSubscription, locale?: string): s
 
 /** One period's price in words (`$29.00 a month`), as the host gave it. */
 export function subscriptionPrice(sub: AccountSubscription, locale?: string): string {
-  return `${formatMinor(sub.amount, sub.currency, { locale })} a ${sub.interval}`;
+  return `${formatMinor(sub.amount, sub.currency, { locale })} ${everyWords(paidEvery(sub))}`;
 }
 
 /** What a native shell says where money is managed on the website (ADR 0714). */
@@ -777,52 +828,72 @@ export function accountErrorWords(error: unknown): string {
 
 // --- Your details ------------------------------------------------------------------------------------
 
-/** The details form, in memory until saved. */
+/** The details form, in memory until saved. The name shown everywhere is the two names joined. */
 export interface DetailsForm {
-  displayName: string;
   givenName: string;
   familyName: string;
   primaryPhone: string;
 }
 
-/** The longest values the host takes (it checks again). */
-export const DETAILS_MAX = { displayName: 200, givenName: 100, familyName: 100, primaryPhone: 50 };
+/** The longest values the host takes (it checks again): the two names joined are at most 200. */
+export const DETAILS_MAX = { givenName: 100, familyName: 99, primaryPhone: 50 };
 
-export function detailsForm(me: Pick<AccountMe, keyof DetailsForm>): DetailsForm {
+type DetailsOf = Pick<AccountMe, keyof DetailsForm | "displayName">;
+
+/** The form as it opens: the name shown everywhere, in the two boxes. */
+export function detailsForm(me: DetailsOf): DetailsForm {
+  const name = splitName(me.displayName, { firstName: me.givenName, lastName: me.familyName });
   return {
-    displayName: me.displayName,
-    givenName: me.givenName ?? "",
-    familyName: me.familyName ?? "",
+    givenName: name.firstName,
+    familyName: name.lastName,
     primaryPhone: me.primaryPhone ?? "",
   };
 }
 
-/** What is wrong before saving, field by field (the host checks again). */
+/** Whether a box holds something other than what it opened with. */
+function changedDetail(me: DetailsOf, form: DetailsForm, field: keyof DetailsForm): boolean {
+  return form[field].trim() !== detailsForm(me)[field].trim();
+}
+
+/**
+ * What is wrong before saving, field by field (the host checks again). Only what the person
+ * changed is checked, so a name kept without a first name never holds back a new phone number.
+ */
 export function detailsProblems(
+  me: DetailsOf,
   form: DetailsForm,
 ): { field: keyof DetailsForm; message: string }[] {
   const problems: { field: keyof DetailsForm; message: string }[] = [];
-  if (!form.displayName.trim()) problems.push({ field: "displayName", message: "Enter your name" });
+  const renamed = changedDetail(me, form, "givenName") || changedDetail(me, form, "familyName");
+  if (renamed && !form.givenName.trim()) {
+    problems.push({ field: "givenName", message: "Add your first name" });
+  }
   for (const field of Object.keys(DETAILS_MAX) as (keyof DetailsForm)[]) {
-    if (form[field].trim().length > DETAILS_MAX[field]) {
+    if (changedDetail(me, form, field) && form[field].trim().length > DETAILS_MAX[field]) {
       problems.push({ field, message: `At most ${DETAILS_MAX[field]} characters` });
     }
   }
   return problems;
 }
 
-/** The `me.update` input: only what changed, an emptied field as null. Null when nothing did. */
-export function detailsInput(
-  me: Pick<AccountMe, keyof DetailsForm>,
-  form: DetailsForm,
-): AccountDetailsInput | null {
+/**
+ * The `me.update` input: only what changed, an emptied field as null. Null when nothing did. A
+ * changed name goes as the name shown, the two joined, with each name that changed or that the
+ * host did not have.
+ */
+export function detailsInput(me: DetailsOf, form: DetailsForm): AccountDetailsInput | null {
   const input: AccountDetailsInput = {};
-  const name = form.displayName.trim();
-  if (name !== me.displayName) input.displayName = name;
-  for (const field of ["givenName", "familyName", "primaryPhone"] as const) {
-    const value = form[field].trim() || null;
-    if (value !== (me[field] ?? null)) input[field] = value;
+  const givenName = form.givenName.trim();
+  const familyName = form.familyName.trim();
+  const givenChanged = changedDetail(me, form, "givenName");
+  const familyChanged = changedDetail(me, form, "familyName");
+  if (givenChanged || familyChanged) {
+    if (givenChanged || !me.givenName) input.givenName = givenName || null;
+    if (familyChanged || !me.familyName) input.familyName = familyName || null;
+    input.displayName = joinName(givenName, familyName);
   }
+  const phone = form.primaryPhone.trim() || null;
+  if (phone !== (me.primaryPhone ?? null)) input.primaryPhone = phone;
   return Object.keys(input).length ? input : null;
 }
 
@@ -1138,7 +1209,7 @@ export function deletePreviewWords(
 ): { ends: string[]; cancelled: string[]; left: string[]; erase: string } {
   const money = (minor: number, currency: string) => formatMinor(minor, currency, { locale });
   const ends = preview.subscriptions.map((sub) => {
-    const what = `${sub.title} (${money(sub.amount, sub.currency)} a ${sub.interval})`;
+    const what = `${sub.title} (${money(sub.amount, sub.currency)} ${everyWords(paidEvery(sub))})`;
     const when = sub.endsAt ? ` on ${accountDay(sub.endsAt, locale)}` : "";
     switch (sub.ending) {
       case "period_end":
@@ -1149,6 +1220,16 @@ export function deletePreviewWords(
         return `${what} ends with the cooling off you asked for, and its refund.`;
     }
   });
+  if (preview.credit) {
+    ends.push(
+      say(
+        "The {amount} you have to spend with the {term:business} goes when your data is erased.",
+        {
+          amount: money(preview.credit.amount, preview.credit.currency),
+        },
+      ),
+    );
+  }
   const cancelled = preview.orders.map(
     (order) =>
       `Your unpaid order of ${accountDay(order.createdAt, locale)} (${order.lines.join(", ") || "an order"}, ${money(order.total, order.currency)}) is cancelled. You were not charged for it.`,

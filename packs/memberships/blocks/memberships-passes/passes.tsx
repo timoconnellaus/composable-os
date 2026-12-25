@@ -9,11 +9,18 @@
 // "Buy" is refused with it, the documents are shown inline (the web-agree block's step) and "Buy"
 // is tried again. A visitor's agreements travel in the buying call, held in memory until then; a
 // member's are recorded as they agree. A minor is told a parent or guardian buys it.
+//
+// A pass may be for some ages (stage 144): it says so, a member with no date of birth is asked for
+// it here, once, and one it is not for is told why, by the host.
 import {
+  type AgeRefusal,
   type AgreeInput,
   type AgreementsHooks,
+  ageRefusal,
   agreementRefusal,
+  asksBirthDate,
   forgetAfter,
+  type PayingOrder,
   purchaseErrorWords,
   type RefusedDocument,
   withAgreements,
@@ -28,6 +35,8 @@ import { Field, FieldError, FieldLabel, Form } from "../ui-field/field.tsx";
 import { useForgetOnLeave } from "../ui-hooks/use-forget-on-leave.ts";
 import { Input } from "../ui-input/input.tsx";
 import { GuestAgreementStep, MemberAgreementStep } from "../web-agree/agreement-step.tsx";
+import { BirthDateStep } from "../web-birth-date/birth-date-step.tsx";
+import { type PayHooks, PayOrder } from "../web-pay/pay.tsx";
 
 /** The agreements hooks the inline step uses: a member's (due, accept) and a visitor's (words). */
 export type PassesAgreements = Pick<AgreementsHooks, "useDue" | "useAccept" | "useGuestVersions">;
@@ -35,13 +44,21 @@ export type PassesAgreements = Pick<AgreementsHooks, "useDue" | "useAccept" | "u
 export function Passes({
   memberships,
   agreements,
+  credit,
   returnUrl,
   signedIn,
   signInUrl,
 }: {
-  memberships: Pick<MembershipsHooks, "usePassTypes" | "useBuyPass">;
+  /** `useGiveBirthDate` is a signed-in customer's: a visitor's client does not have it. */
+  memberships: Pick<MembershipsHooks, "usePassTypes" | "useBuyPass"> &
+    Partial<Pick<MembershipsHooks, "useGiveBirthDate">>;
   /** For what must be agreed to first, shown inline. Without it, the refusal is only named. */
   agreements?: PassesAgreements;
+  /**
+   * For credit and gift cards, used before the card (`createCreditHooks`). Left out, the payment
+   * page opens straight away.
+   */
+  credit?: PayHooks | undefined;
   /** Where the provider's page sends the buyer back to (one of the host's listed origins). */
   returnUrl: string;
   /** A signed-in customer buys as themselves; a guest gives their email. */
@@ -55,13 +72,30 @@ export function Passes({
   const [problem, setProblem] = useState<{ id: string; words: string } | null>(null);
   // What the host said must be agreed to first, for which pass.
   const [due, setDue] = useState<{ id: string; documents: RefusedDocument[] } | null>(null);
+  // Whose date of birth the host needs first, for which pass.
+  const [needs, setNeeds] = useState<{
+    id: string;
+    asked: AgeRefusal & { personId: string };
+  } | null>(null);
   // A visitor's agreements for one pass: this component's state only, kept if the purchase does
   // not start (nothing typed twice), forgotten once it starts and when they leave the page.
   const [agreed, setAgreed] = useState<{ id: string; given: AgreeInput[] } | null>(null);
   // A member's "a copy is on its way", for the pass they agreed for.
   const [said, setSaid] = useState<{ id: string; words: string } | null>(null);
   const [busy, setBusy] = useState(false);
+  // The order started, when credit or a gift card may pay some of it first.
+  const [paying, setPaying] = useState<PayingOrder | null>(null);
   useForgetOnLeave(() => setAgreed(null));
+  if (paying && credit) {
+    return (
+      <PayOrder
+        credit={credit}
+        order={paying}
+        returnUrl={returnUrl}
+        onBack={() => setPaying(null)}
+      />
+    );
+  }
   if (isPending) return <p aria-busy="true">Loading the passes…</p>;
   if (error || !data) return <FieldError>We could not load the passes.</FieldError>;
   if (!data.passTypes.length) return <EmptyState title="No passes are on sale yet." />;
@@ -98,6 +132,10 @@ export function Passes({
       const order = outcome.value;
       // Recorded with the order: nothing of it is kept here any more.
       setAgreed(null);
+      if (credit) {
+        setPaying({ id: order.id, token: order.token });
+        return;
+      }
       const page = await forgetAfter(checkout, {
         id: order.id,
         ...(order.token ? { token: order.token } : {}),
@@ -105,6 +143,15 @@ export function Passes({
       });
       window.location.assign(page.url);
     } catch (e) {
+      const age = ageRefusal(e);
+      if (asksBirthDate(age) && memberships.useGiveBirthDate) {
+        setNeeds({ id: passTypeId, asked: age });
+        return;
+      }
+      if (age) {
+        setProblem({ id: passTypeId, words: age.message });
+        return;
+      }
       const refusal = agreementRefusal(e);
       if (refusal) setAgreed(null);
       const details = (e as { details?: { rule?: unknown; reason?: unknown } }).details;
@@ -115,6 +162,22 @@ export function Passes({
     } finally {
       setBusy(false);
     }
+  }
+
+  if (needs && memberships.useGiveBirthDate) {
+    const { id, asked } = needs;
+    return (
+      <BirthDateStep
+        asked={asked}
+        hooks={{ useGiveBirthDate: memberships.useGiveBirthDate }}
+        continueLabel="Continue to payment"
+        onCancel={() => setNeeds(null)}
+        onGiven={() => {
+          setNeeds(null);
+          void onBuy(id);
+        }}
+      />
+    );
   }
 
   if (due && agreements) {
@@ -154,7 +217,14 @@ export function Passes({
           <CardHeader>
             <CardTitle>{type.title}</CardTitle>
             <CardDescription>
-              {`${formatPrice(type.price, data.currency)} · ${type.summary ?? allowsWords({ ...type, per: "total" })}${type.validDays ? ` · valid ${type.validDays} days` : ""}`}
+              {[
+                formatPrice(type.price, data.currency),
+                type.summary ?? allowsWords({ ...type, per: "total" }),
+                type.validDays ? `valid ${type.validDays} days` : null,
+                type.ages,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
             </CardDescription>
           </CardHeader>
           <CardContent>

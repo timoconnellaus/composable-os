@@ -7,13 +7,15 @@
 // finished, parts used and photos (stage 104).
 import { dateIn, formatClock, formatDay, viewerTimeZone } from "@composable-os/client";
 import { type JobsHooks, myDayOf } from "@composable-os/pack-jobs/client";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { Button } from "../native-base/button.tsx";
 import { List } from "../native-base/list.tsx";
 import { Text } from "../native-base/text.tsx";
 import { theme } from "../native-base/theme.ts";
 import type { MapsChoice } from "./directions.ts";
+import type { PartsOnAVisit } from "./parts.tsx";
+import type { PhotosOnAVisit } from "./photos.tsx";
 import { type CrewVisit, stateWords, VisitScreen } from "./visit.tsx";
 
 export { reach } from "./reach.ts";
@@ -28,9 +30,35 @@ const about = (visit: CrewVisit) =>
   [visit.job?.title ?? visit.title, visit.client?.name].filter(Boolean).join(" · ");
 
 /** The crew's day, from their visits. */
-export function MyDayScreen({ jobs, maps }: { jobs: Hooks; maps?: MapsChoice }) {
+export function MyDayScreen({
+  jobs,
+  maps,
+  parts,
+  photos,
+  photosKept: given,
+}: {
+  jobs: Hooks;
+  maps?: MapsChoice | undefined;
+  parts?: PartsOnAVisit | undefined;
+  photos?: PhotosOnAVisit | undefined;
+  /**
+   * Each visit's pictures on their way, by visit. The app's own, so they are still owed when
+   * this screen is left for another tab; without it they last while this screen is open.
+   */
+  photosKept?: Map<string, { current: unknown }> | undefined;
+}) {
   const visits = jobs.useMyVisits(1);
   const [openId, setOpenId] = useState<string | null>(null);
+  const own = useRef(new Map<string, { current: unknown }>());
+  const photosKept = given ?? own.current;
+  const keptFor = (visitId: string) => {
+    let holder = photosKept.get(visitId);
+    if (!holder) {
+      holder = { current: null };
+      photosKept.set(visitId, holder);
+    }
+    return holder;
+  };
   if (visits.isPending) return <Text tone="muted">Loading your day…</Text>;
   // A read that fails while the day is on screen leaves it there: only a day never read says so.
   if (!visits.data) {
@@ -55,6 +83,9 @@ export function MyDayScreen({ jobs, maps }: { jobs: Hooks; maps?: MapsChoice }) 
         total={day.visits.length}
         zone={zone}
         maps={maps}
+        parts={parts}
+        photos={photos}
+        photosKept={keptFor(open.id)}
         onBack={() => setOpenId(null)}
         onChanged={() => visits.refetch?.()}
       />

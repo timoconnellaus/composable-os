@@ -2,7 +2,8 @@
 // each has in it, and counting it when a stocktake of it is open. A holder neither starts nor
 // finishes a stocktake: those are the storeperson's. Which places are theirs, what they may read
 // and every refusal are the pack's tools' (x.stockkeeping.myPlaces, myStockAt, myStocktake,
-// countMine).
+// countMine). Given the transfer hooks too, the place's screen carries its moving stock: the load
+// list, what it is asked to send and what it has sent (moving.tsx).
 
 import {
   type MyStockHooks,
@@ -11,11 +12,12 @@ import {
   startedWords,
   stocktakeTitle,
 } from "@composable-os/pack-stockkeeping/client";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { View } from "react-native";
 import { BackHeader } from "../native-base/back-header.tsx";
 import { Button } from "../native-base/button.tsx";
 import { EmptyState } from "../native-base/empty-state.tsx";
+import { GroupHeading } from "../native-base/group-heading.tsx";
 import { ItemRow } from "../native-base/item-row.tsx";
 import { Banner } from "../native-base/notice.tsx";
 import { Screen } from "../native-base/screen.tsx";
@@ -27,8 +29,21 @@ import {
   useKeptCounts,
   useRemembered,
 } from "../stockkeeping-native-parts/kept.ts";
+import { type MovingHooks, MovingStock } from "./moving.tsx";
 
-type Hooks = MyStockHooks;
+type Hooks = MyStockHooks & Partial<MovingHooks>;
+const movingOf = (stock: Partial<MovingHooks>): MovingHooks | null =>
+  stock.useMyTransfers &&
+  stock.useSendMine &&
+  stock.useUndoSendMine &&
+  stock.useReceiveMine &&
+  stock.useUndoReceiveMine &&
+  stock.useCancelMine &&
+  stock.usePartsToAsk &&
+  stock.useAskMine &&
+  stock.useCancelAskMine
+    ? (stock as MovingHooks)
+    : null;
 
 export function MyStockScreen({
   stockkeeping: stock,
@@ -97,9 +112,9 @@ function Place({
   place,
   onBack,
 }: {
-  stock: Pick<Hooks, "useMyStockAt" | "useMyStocktake" | "useCountMine">;
+  stock: Pick<Hooks, "useMyStockAt" | "useMyStocktake" | "useCountMine" | keyof MovingHooks>;
   kept: KeptCounts | undefined;
-  place: { id: string; name: string | null };
+  place: { id: string; name: string | null; kind?: string | null };
   /** Back to the person's places; null when this is their only one. */
   onBack: (() => void) | null;
 }) {
@@ -144,13 +159,15 @@ function Place({
   }
 
   const parts = held.data?.parts ?? [];
-  return (
+  const moving = movingOf(stock);
+  const screen = (rows: ReactNode) => (
     <Screen title={onBack ? undefined : name}>
       {onBack ? <BackHeader back="My stock" onBack={onBack} title={name} /> : null}
       {take.error && !noSignal(take.error) ? (
         <Text accessibilityRole="alert">{refusalWords(take.error)}</Text>
       ) : null}
       {detail ? <Button label={`Count ${name}`} onPress={() => setCounting(true)} /> : null}
+      {rows}
       {noSignal(held.error) ? (
         <Banner message="No signal" />
       ) : held.error ? (
@@ -164,6 +181,7 @@ function Place({
       {held.data && parts.length === 0 ? (
         <EmptyState title="This place holds no parts yet" />
       ) : null}
+      {moving && parts.length ? <GroupHeading label={`Parts in ${name}`} /> : null}
       <View>
         {parts.map((part, i) => (
           <StockRow
@@ -180,5 +198,16 @@ function Place({
         ))}
       </View>
     </Screen>
+  );
+  if (!moving) return screen(null);
+  return (
+    <MovingStock
+      stock={moving}
+      place={place}
+      counting={Boolean(detail)}
+      onMoved={() => void held.refetch?.()}
+    >
+      {screen}
+    </MovingStock>
   );
 }

@@ -138,7 +138,7 @@ GROUP BY month ORDER BY month`,
       type: "bar",
       title: "Cancellations by month",
       description:
-        "Memberships cancelled per month, by the provider's reason: asked for (by the member or " +
+        "Memberships cancelled per month, by the provider's reason: asked for (by the {term:customer} or " +
         "staff) or payments failed.",
       sql: `SELECT to_char(timezone(:zone, s.canceled_at), 'YYYY-MM') AS month,
   CASE coalesce(s.end_reason, '') WHEN 'payment_failed' THEN 'Payments failed'

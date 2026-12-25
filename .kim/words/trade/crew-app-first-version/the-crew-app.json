@@ -43,6 +43,11 @@
       "at": "2026-12-23T08:12:29.357Z",
       "note": "(optional) is now light grey and regular weight beside its label. No word changed.",
       "unchanged": true
+    },
+    {
+      "hash": "4dede7f9c6fc2ca5f154bcd75cb59d3d6bcd25640e0d0cdc5e90bc3062d9b1cc",
+      "at": "2026-12-23T09:43:34.768Z",
+      "note": "Add a part redrawn to match the build: a Search Van 1 field, each part says how many are in Van 1 or None in Van 1, an empty search result says No part called \"…\". Removed the From Van 1 line and None left in Van 1."
     }
   ]
 }

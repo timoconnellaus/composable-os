@@ -133,23 +133,34 @@ function describeResume(change: StoredResume) {
   };
 }
 
+/** How often, in words: "week", "2 weeks". */
+export function every(price: { interval: string; intervalCount?: number }): string {
+  const count = price.intervalCount ?? 1;
+  return count === 1 ? price.interval : `${count} ${price.interval}s`;
+}
+
 function describeChange(change: StoredChange) {
   const { input } = change;
   const amount = formatMinor(input.amount, input.currency);
   const when =
     input.when === "now"
       ? `now: the rest of the current period is charged at once, prorated, and the change applies only once that is paid`
-      : "from the next period: nothing is prorated or refunded";
+      : input.startsAt
+        ? `first charged on ${input.startsAt}: nothing is prorated or refunded`
+        : "from the next period: nothing is prorated or refunded";
   const builder = buildDescription(
     `Changes subscription ${input.subscriptionId} through ${PROVIDER_TITLES[change.provider]} to ` +
-      `${amount} every ${input.interval}, ${when}. Money moves on the payer's card.`,
+      `${amount} every ${every(input)}, ${when}. Money moves on the payer's card.`,
   )
     .inline("Provider", PROVIDER_TITLES[change.provider])
     .inline("Subscription", input.subscriptionId)
     .inline("Provider's reference", input.subscriptionRef)
     .verbatim("New plan", input.description)
-    .inline("New price", `${amount} (${input.amount} minor units) every ${input.interval}`)
-    .inline("When", input.when === "now" ? "Now, prorated" : "From the next period")
+    .inline("New price", `${amount} (${input.amount} minor units) every ${every(input)}`)
+    .inline(
+      "When",
+      input.when === "now" ? "Now, prorated" : (input.startsAt ?? "From the next period"),
+    )
     .verbatim("Reason", input.reason);
   return {
     title: sanitizeTitle(`Change subscription ${input.subscriptionId} to ${amount}`),
@@ -218,7 +229,7 @@ function describeEmail(change: StoredEmail) {
   const { input } = change;
   const builder = buildDescription(
     `Gives customer ${input.customerRef} at ${PROVIDER_TITLES[change.provider]} a new email ` +
-      "address, the one the member proved by a code when they changed their sign-in address. " +
+      "address, the one the customer proved by a code when they changed their sign-in address. " +
       "The provider sends its receipts and its own emails there from now on. No money moves.",
   )
     .inline("Provider", PROVIDER_TITLES[change.provider])

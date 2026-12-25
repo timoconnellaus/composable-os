@@ -1,8 +1,8 @@
-// The Jobs pack's words: its screens as the Tradies designs draw them.
-// Each word key its screens show, with the words its design gives it (the layer named by the key in
-// design/apps/<product>.figcraft). Words with values name each one {name}, and t() fills them from
-// the values given. Written from the design by stage 96 step 13; stage 94 makes this the words file
-// its checks read.
+// The Jobs pack's words: its screens as the Tradies designs draw them. Each word key its screens
+// show, with its words. Words with values name each one {name}, and t() fills them from the values
+// given. Stage 94 makes this the words file its checks read.
+import { packWords } from "@composable-os/sdk/messages";
+
 export const WORDS: Record<string, string> = {
   "trade.agencies.empty.title": "No agencies yet",
   "trade.agencies.form.accountsEmail": "Accounts email",
@@ -11,7 +11,6 @@ export const WORDS: Record<string, string> = {
   "trade.agencies.form.limit": "Usual spending limit",
   "trade.agencies.form.name": "Agency name",
   "trade.agencies.form.pm": "Property manager",
-  "trade.agencies.form.pm.placeholder": "Name",
   "trade.agencies.form.pmEmail": "Property manager's email",
   "trade.agencies.form.pmEmail.placeholder": "name@",
   "trade.agencies.form.pmMobile": "Property manager's mobile",
@@ -73,7 +72,7 @@ export const WORDS: Record<string, string> = {
   "trade.arrangeAccess.group.texted": "Texted, no answer yet",
   "trade.arrangeAccess.group.toMove": "Visit to move, crew off sick",
   "trade.arrangeAccess.needsGasfitter": "Needs a gasfitter's licence.",
-  "trade.arrangeAccess.needsPlumber": "Needs a plumber's licence.",
+  "trade.arrangeAccess.needsPlumber": "Needs a licence.",
   "trade.arrangeAccess.pane.visitBooked": "{job} · {customer} · booked {day}, {window}, {crew}",
   "trade.arrangeAccess.passBack.send": "Email {name}",
   "trade.arrangeAccess.passBack.to": "Email to {name}, property manager at {agency}",
@@ -103,7 +102,7 @@ export const WORDS: Record<string, string> = {
   "trade.bookVisit.crew": "Crew",
   "trade.bookVisit.length": "Length",
   "trade.bookVisit.needsGasfitter": "Needs a gasfitter's licence.",
-  "trade.bookVisit.needsPlumber": "Needs a plumber's licence.",
+  "trade.bookVisit.needsPlumber": "Needs a licence.",
   "trade.bookVisit.textAgain": "Text Grace again",
   "trade.bookVisit.toast.title": "Visit booked: {when}, {crew}",
   "trade.bookVisit.told": "Who is told",
@@ -114,6 +113,16 @@ export const WORDS: Record<string, string> = {
   "trade.common.text": "Text",
   "trade.customerJobs.new": "New customer job",
   "trade.customerJobs.title": "Customer jobs",
+  "trade.form.accountsEmail.missing": "Add an accounts email",
+  "trade.form.address.missing": "Add an address",
+  "trade.form.agency.missing": "Choose an agency",
+  "trade.form.agencyName.missing": "Add the agency name",
+  "trade.form.email.missing": "Add an email",
+  "trade.form.limit.missing": "Add a spending limit",
+  "trade.form.mobile.missing": "Add a mobile number",
+  "trade.form.property.missing": "Choose a property",
+  "trade.form.terms.missing": "Choose payment terms",
+  "trade.form.whatIsWrong.missing": "Say what is wrong",
   "trade.invoice.alert.reportNotSent": "The job report for {workOrder} has not been sent",
   "trade.invoice.alert.reportNotSent.description":
     "{agency} gets the job report before the invoice. {person} finished the work on {day}, and the photos and notes are in.",
@@ -204,10 +213,9 @@ export const WORDS: Record<string, string> = {
   "trade.jobsSettings.section.visits": "Visits",
   "trade.jobsSettings.section.workOrders": "Work orders",
   "trade.jobsSettings.setting.aPlumberWithAnApprentice.after": "an hour.",
-  "trade.jobsSettings.setting.aPlumberWithAnApprentice.before":
-    "A plumber with an apprentice costs",
+  "trade.jobsSettings.setting.aPlumberWithAnApprentice.before": "Labour with an apprentice costs",
   "trade.jobsSettings.setting.aPlumbersLabourCosts.after": "an hour.",
-  "trade.jobsSettings.setting.aPlumbersLabourCosts.before": "A plumber's labour costs",
+  "trade.jobsSettings.setting.aPlumbersLabourCosts.before": "Labour costs",
   "trade.jobsSettings.setting.aTenantIsMarkedAs.after": "to reach them.",
   "trade.jobsSettings.setting.aTenantIsMarkedAs.before":
     "A tenant is marked as not answering after",
@@ -232,9 +240,9 @@ export const WORDS: Record<string, string> = {
   "trade.jobsSettings.setting.textTheTenantOrCustomer.before":
     "Text the tenant or customer the day before a visit.",
   "trade.jobsSettings.setting.textTheTenantOrCustomer.says":
-    "The text gives the day, the window and the plumber's name.",
+    "The text gives the day, the window and who is coming.",
   "trade.jobsSettings.setting.textThemAgainWhenThe.before":
-    "Text them again when the plumber is on the way.",
+    "Text them again when the crew is on the way.",
   "trade.jobsSettings.setting.theCallOutWithThe.before":
     "The call-out, with the first half hour, costs",
   "trade.jobsSettings.setting.thenRemindAgainEvery.after": "until it is paid.",
@@ -297,6 +305,9 @@ export const WORDS: Record<string, string> = {
   "trade.paidInvoices.paper.workDone": "Work done",
   "trade.paidInvoices.toSend.title": "Paid invoices",
   "trade.paidInvoices.unpaid.title": "Paid invoices",
+  "trade.person.firstName": "First name",
+  "trade.person.firstName.missing": "Add a first name",
+  "trade.person.lastName": "Last name",
   "trade.planDay.alert.title": "{count} visit fits no run",
   "trade.planDay.booked": "Visits booked for {day}",
   "trade.planDay.dialog.description":
@@ -331,9 +342,7 @@ export const WORDS: Record<string, string> = {
   "trade.properties.form.gettingIn": "Getting in",
   "trade.properties.form.gettingIn.placeholder": "Keys, lockbox, pets, parking",
   "trade.properties.form.landlord": "Landlord",
-  "trade.properties.form.landlord.placeholder": "Name",
   "trade.properties.form.tenant": "Tenant",
-  "trade.properties.form.tenant.placeholder": "Name",
   "trade.properties.form.tenantMobile": "Tenant's mobile",
   "trade.properties.form.tenantMobile.placeholder": "04",
   "trade.properties.form.title": "New property",
@@ -442,7 +451,6 @@ export const WORDS: Record<string, string> = {
   "trade.workOrders.form.propertyManager": "Property manager",
   "trade.workOrders.form.spendingLimit": "Spending limit",
   "trade.workOrders.form.tenant": "Tenant",
-  "trade.workOrders.form.tenant.placeholder": "Name",
   "trade.workOrders.form.tenantMobile": "Tenant's mobile",
   "trade.workOrders.form.tenantMobile.placeholder": "04",
   "trade.workOrders.form.title": "New work order",
@@ -466,14 +474,8 @@ export const WORDS: Record<string, string> = {
   "trade.workOrders.usualLimit": "{agency}'s usual limit",
 };
 
-/** The words for a key, with each {name} filled from the values given (nothing for a value not given). */
-export function t(
-  key: string,
-  values?: Record<string, string | number | null | undefined>,
-): string {
-  const words = WORDS[key] ?? key;
-  if (!values) return words;
-  return words.replace(/\{([A-Za-z_]\w*)\}/g, (said, name: string) =>
-    name in values ? String(values[name] ?? "") : said,
-  );
-}
+/**
+ * The words for a key, with each {name} filled from the values given and each {term:...} in the
+ * product's own words (ADR 1400).
+ */
+export const t = packWords(WORDS);

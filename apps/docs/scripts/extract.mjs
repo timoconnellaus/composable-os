@@ -24,6 +24,7 @@ import { coreRegistry } from ${abs("packages/core/src/index.ts")};
 import { hosts as products } from ${abs("hosts/index.ts")};
 import { HELP } from ${abs("packages/create-composable-os/src/main.ts")};
 import { GATEKEEPER_MODULES } from ${abs("packages/sdk/src/contract.ts")};
+import { applyGlossary } from ${abs("packages/sdk/src/messages.ts")};
 ${packs.map((id, i) => `import pack${i} from ${abs(`packs/${id}/index.ts`)};`).join("\n")}
 const packs = { ${packs.map((id, i) => `${JSON.stringify(id)}: pack${i}`).join(", ")} };
 
@@ -75,7 +76,8 @@ export function facts() {
   });
   return {
     operations,
-    packs: Object.fromEntries(Object.entries(packs).map(([id, m]) => [id, plain(m)])),
+    // In the platform's own words: a pack writes {term:customer}, and a reader is told "customer".
+    packs: applyGlossary(Object.fromEntries(Object.entries(packs).map(([id, m]) => [id, plain(m)]))),
     products: Object.values(products).map((p) => plain(p)),
     help: HELP,
     gatekeeperModules: [...GATEKEEPER_MODULES],

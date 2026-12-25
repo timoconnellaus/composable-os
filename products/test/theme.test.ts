@@ -1,16 +1,9 @@
 // A product's staff theme (ADR 1041 as amended 2026-12-11): the gym names the Gym brand, the check
-// refuses a theme that is not a product theme (a client's own brand never is one), the client kit
-// carries it, and the client product's list of themes is the same list.
-import { CLIENT_PRODUCT_THEMES } from "@composable-os/product";
+// refuses a theme that is not a product theme (a client's own brand never is one), and the client
+// kit carries it. The list itself is written from the tokens (design/tools/native-brands.test.mjs).
 import { beforeAll, describe, expect, it } from "vitest";
 import { PRODUCTS } from "../src/built.ts";
-import {
-  type Catalog,
-  checkProduct,
-  kitProducts,
-  PRODUCT_THEMES,
-  type Product,
-} from "../src/index.ts";
+import { type Catalog, checkProduct, kitProducts, type Product } from "../src/index.ts";
 
 import { carriedCatalog } from "./carried.ts";
 
@@ -45,9 +38,5 @@ describe("a product's staff theme", () => {
     const kit = kitProducts(PRODUCTS);
     expect(kit.gym?.theme).toBe("Gym");
     expect(kit.crm && "theme" in kit.crm).toBe(false);
-  });
-
-  it("is one of the themes a client's product.ts may name, and the brands the tokens hold", () => {
-    expect([...CLIENT_PRODUCT_THEMES]).toEqual([...PRODUCT_THEMES]);
   });
 });

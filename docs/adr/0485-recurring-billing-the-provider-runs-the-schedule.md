@@ -250,3 +250,12 @@ after the operation's batch commits (`afterCommit`), so a refused batch and a dr
 0510](0510-what-a-subscription-grants.md)), a record of the plan's pack made and moved by the
 subscription's verified events. A plan still has no order-line `grants`, `deposit` or
 `maxPerOrder`. It is not the `recurring` behaviour of ADR 0500 (a timetable's weekly rule).
+
+## Amended 2026-12-25 (stage 151, ADRs 2110 to 2113)
+"A plan is a sellable that declares `recurring`" with one price is now the simplest case: a plan may
+keep several prices as records ([ADR 2110](2110-a-plans-prices-are-records.md)). An interval carries a
+count (every 2 weeks, every 3 months), sent as `interval_count` and compared on every read: another
+count is a change made at the provider. A first charge may be held until a shared payment day with a
+part paid at once ([ADR 2112](2112-one-payment-day.md)), and a price may move to another at an agreed
+date, which the host asks for ([ADR 2111](2111-what-a-member-agreed-is-kept-on-their-subscription.md)).
+An amount of 0 is allowed. The provider still runs every schedule.

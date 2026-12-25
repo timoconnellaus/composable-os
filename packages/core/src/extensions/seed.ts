@@ -3,11 +3,14 @@
 //
 // Seed records get deterministic ids, `rec_` + a ULID-shaped hash of extension, object and key, so
 // a seed can point at another (`{ seed: "newBusiness" }`) and demo data (`pnpm db:seed`) can refer
-// to them without reading the database. packages/db/src/seed.ts carries a copy of `seedRecordId`
+// to them without reading the database. A seed's words are filled in the product's own terms
+// ({term:business}, ADR 1400) as it is written, since from then on the record is the company's.
+// packages/db/src/seed.ts carries a copy of `seedRecordId`
 // (it cannot import core); a test keeps the two equal.
 import type { ExtensionManifest, FieldManifest } from "@composable-os/sdk";
 import { CompiledQuery } from "kysely";
 import { FIELD_TYPE_REGISTRY } from "../fields/field-types.ts";
+import { inProductWords } from "../product.ts";
 import { columnName, objectTable } from "./naming.ts";
 
 const ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
@@ -56,7 +59,7 @@ export function seedStatements(
   if (!object?.seed) return { statements, issues };
   const table = objectTable(manifest.id, local);
   const principal = `extension:${manifest.id}`;
-  for (const [key, values] of Object.entries(object.seed)) {
+  for (const [key, values] of Object.entries(inProductWords(object.seed))) {
     const path = `objects.${local}.seed.${key}`;
     const id = seedRecordId(manifest.id, local, key);
     const columns: string[] = [];

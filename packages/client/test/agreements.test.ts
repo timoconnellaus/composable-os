@@ -11,6 +11,7 @@ import {
   agreementBlockedWords,
   agreementRefusal,
   agreeProblems,
+  askedTime,
   boxPoint,
   createAgreementsHooks,
   type DuePerson,
@@ -21,6 +22,7 @@ import {
   forgetAfter,
   inkLength,
   NetworkError,
+  namesInWords,
   purchaseErrorWords,
   SIGNATURE_LIMITS,
   StrokeRecorder,
@@ -202,12 +204,16 @@ describe("agreeing to one version", () => {
       "answer:q1",
       "answer:q2",
       "ticked",
-      "typedName",
+      "firstName",
       "signature",
     ]);
     const typed = version();
     expect(
-      agreeProblems(typed, { ticked: true, typedName: "  Fixture  ", answers: {} }, null),
+      agreeProblems(
+        typed,
+        { ticked: true, firstName: "  Fixture  ", lastName: "", answers: {} },
+        null,
+      ),
     ).toEqual([]);
   });
 
@@ -218,7 +224,8 @@ describe("agreeing to one version", () => {
     pad.end();
     const form = {
       ticked: true,
-      typedName: " Fixture Name ",
+      firstName: " Fixture ",
+      lastName: "Name ",
       answers: { q1: { yes: true, note: " a note " }, q2: { yes: false, note: "ignored" } },
     };
     expect(agreeInput(health, form, pad.signature())).toEqual({
@@ -404,5 +411,21 @@ describe("hooks", () => {
     const hooks = createAgreementsHooks(react as never, publicOnly);
     expect(Object.keys(hooks)).toEqual(["useGuestVersions"]);
     expect(Object.keys(AGREEMENTS_HOOKS_CALL)).toContain("useAccept");
+  });
+});
+
+describe("who was asked, and when", () => {
+  it("puts names in a sentence", () => {
+    expect(namesInWords([])).toBe("");
+    expect(namesInWords(["Ann Lee"])).toBe("Ann Lee");
+    expect(namesInWords(["Ann Lee", "Bo Lee"])).toBe("Ann Lee and Bo Lee");
+    expect(namesInWords(["Ann Lee", "Bo Lee", "Cy Lee"], "or")).toBe("Ann Lee, Bo Lee or Cy Lee");
+  });
+
+  it("gives the time alone today, and the day before that, in the class's own zone", () => {
+    const now = new Date("2026-12-03T02:00:00Z");
+    const zone = "Australia/Sydney";
+    expect(askedTime("2026-12-02T23:10:00Z", zone, now)).toMatch(/^at 10:10\sam$/);
+    expect(askedTime("2026-12-01T23:10:00Z", zone, now)).toMatch(/^on Wed,? 2 Dec at 10:10\sam$/);
   });
 });

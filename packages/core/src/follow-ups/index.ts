@@ -19,23 +19,35 @@
 import type { CoreDatabase, CrmDb } from "@composable-os/db";
 import { jsonColumn, jsonColumnOf } from "@composable-os/db";
 import { TEXT_MAX_SEGMENTS, textSegments, wrapText } from "@composable-os/sdk";
-import { type Kysely, sql } from "kysely";
+import { type ExpressionBuilder, type Kysely, sql } from "kysely";
 import { z } from "zod";
 import { offersChoice, offersYesCounts } from "../contact/offers.ts";
+import { ConflictError, NotFoundError } from "../errors.ts";
 import { newId } from "../ids.ts";
 import type { IntegrationRuntime } from "../integrations/runtime.ts";
 import { invokeByName } from "../invoke.ts";
 import { loadRoutineMailSettings } from "../routine-mail/index.ts";
+import {
+  declaredBlankKeys,
+  fillTextBlanks,
+  mayHoldBlanks,
+  recordOver,
+  type TextBlank,
+  textBlanks,
+} from "../texts/blanks.ts";
 import { TEXT_BODY_MAX } from "../texts/history.ts";
 import {
   deliverText,
   fillText,
+  noDetail,
   SENDING_GIVE_UP_MINUTES,
+  type TextDetail,
   textDetailValues,
   textStanding,
 } from "../texts/send.ts";
 import { SYSTEM_USER } from "../users.ts";
-import { hasLiveGuardian } from "../visibility/guardians.ts";
+import { isChild } from "../visibility/guardians.ts";
+import { orgReader } from "../visibility/index.ts";
 
 type Db = Kysely<CoreDatabase>;
 
@@ -206,6 +218,11 @@ export interface FollowUpStart {
   ownerId?: string | null | undefined;
   record?: { object: string; id: string } | null | undefined;
   /**
+   * The record the words are about (a service come due): the blanks its pack declares are filled
+   * from it when a follow-up is due (ADR 1471), and only when it is the person's own.
+   */
+  subject?: { object: string; id: string } | null | undefined;
+  /**
    * The person made this enquiry themselves (a form they sent, a new person staff added as an
    * enquiry). Only then may the step's first text go without a yes. A card staff added for
    * someone on file, one made by another pack's event and one that came back are not.
@@ -214,8 +231,136 @@ export interface FollowUpStart {
 }
 
 /**
+ * What waited for a yes waits no longer: its card moved on or ended, or the person replied. The
+ * log keeps why it was not sent.
+ */
+async function forgetOnYes(
+  db: Db,
+  of: {
+    group?: string | undefined;
+    record?: { object: string; id: string } | undefined;
+    personId?: string | undefined;
+    /** Only where the step says a reply stops them. */
+    onReply?: boolean | undefined;
+  },
+  now: string,
+): Promise<void> {
+  let query = db
+    .updateTable("core_follow_up")
+    .set({ on_yes: 0, updated_at: now })
+    .where("on_yes", "=", 1);
+  if (of.group) query = query.where("group_key", "=", of.group);
+  if (of.record) {
+    query = query
+      .where("record_object", "=", of.record.object)
+      .where("record_id", "=", of.record.id);
+  }
+  if (of.personId) query = query.where("person_id", "=", of.personId);
+  if (of.onReply) query = query.where("stop_on_reply", "=", 1);
+  await query.execute();
+}
+
+/**
+ * A person said yes to offers by text: of what did not go because nobody had asked them, each
+ * card's latest is due now and the rest wait no longer. Every check is asked again when it goes.
+ * The statements, in order, for the batch that writes the yes.
+ */
+export function followUpsOnYes(db: Db, personId: string, now: string) {
+  return [
+    db
+      .updateTable("core_follow_up")
+      .set({
+        status: "due",
+        reason: null,
+        detail: null,
+        settled_at: null,
+        settled_by: null,
+        wait_until: null,
+        on_yes: 0,
+        due_at: now,
+        updated_at: now,
+      })
+      .where("seq", "in", (eb) =>
+        eb
+          .selectFrom("core_follow_up")
+          .select((x) => x.fn.max("seq").as("seq"))
+          .where("person_id", "=", personId)
+          .where("on_yes", "=", 1)
+          .groupBy("group_key"),
+      ),
+    db
+      .updateTable("core_follow_up")
+      .set({ on_yes: 0, updated_at: now })
+      .where("person_id", "=", personId)
+      .where("on_yes", "=", 1),
+  ] as const;
+}
+
+/** What a card left behind when it reached `input`'s step: its other steps' and earlier rounds'. */
+function lineLeft(
+  eb: ExpressionBuilder<CoreDatabase, "core_follow_up">,
+  input: Pick<FollowUpStart, "group" | "plan" | "record">,
+) {
+  const otherStep = eb.and([eb("group_key", "=", input.group), eb("plan_key", "<>", input.plan)]);
+  if (!input.record) return otherStep;
+  return eb.or([
+    otherStep,
+    eb.and([
+      eb("record_object", "=", input.record.object),
+      eb("record_id", "=", input.record.id),
+      eb("group_key", "<>", input.group),
+    ]),
+  ]);
+}
+
+/**
+ * A person said no to offers by text. Every text of theirs still lined up that a no refuses stops
+ * now, not when it comes up: each needing a yes, and the one that answers an enquiry on a step
+ * whose texts are offers. One about their own quote or job still goes. Nothing waits for a yes any
+ * more. The statements, in order, for the batch that writes the no.
+ */
+export function followUpsOnNo(db: Db, personId: string, now: string) {
+  return [
+    db
+      .updateTable("core_follow_up")
+      .set({
+        status: "not_sent",
+        reason: "said_no",
+        detail: "they said no to offers by text",
+        settled_at: now,
+        wait_until: null,
+        updated_at: now,
+      })
+      .where("person_id", "=", personId)
+      .where("kind", "=", "text")
+      .where("status", "in", ["due", "held"])
+      .where((eb) =>
+        eb.or([
+          eb("answers", "=", 0),
+          // A plan with no row is an offers one, as `loadFollowUpPlan` reads it.
+          eb.not(
+            eb.exists(
+              eb
+                .selectFrom("core_follow_up_plan as p")
+                .select("p.key")
+                .whereRef("p.key", "=", "core_follow_up.plan_key")
+                .where("p.marketing", "=", 0),
+            ),
+          ),
+        ]),
+      ),
+    db
+      .updateTable("core_follow_up")
+      .set({ on_yes: 0, updated_at: now })
+      .where("person_id", "=", personId)
+      .where("on_yes", "=", 1),
+  ] as const;
+}
+
+/**
  * Lines up a plan's follow-ups for a card that reached its step, and stops what was still due
- * for the card from any other step. Run twice for the same card and step it lines up nothing
+ * for the card from any other step, and from any earlier round of the same card (a quote revised
+ * while its card was still on the step). Run twice for the same card and step it lines up nothing
  * more: a follow-up goes once per card and step.
  */
 export async function startFollowUps(
@@ -232,10 +377,15 @@ export async function startFollowUps(
       settled_at: now,
       updated_at: now,
     })
-    .where("group_key", "=", input.group)
-    .where("plan_key", "<>", input.plan)
+    .where((eb) => lineLeft(eb, input))
     .where("status", "in", ["due", "held"])
     .executeTakeFirst();
+  await db
+    .updateTable("core_follow_up")
+    .set({ on_yes: 0, updated_at: now })
+    .where((eb) => lineLeft(eb, input))
+    .where("on_yes", "=", 1)
+    .execute();
   const plan = await loadFollowUpPlan(db, input.plan);
   if (!plan.items.length) return { started: 0, stopped: Number(stopped.numUpdatedRows) };
   // The one text that answers the enquiry: an at-once text of the first step of a card the
@@ -270,6 +420,8 @@ export async function startFollowUps(
         about: input.about?.slice(0, 200) ?? null,
         record_object: input.record?.object ?? null,
         record_id: input.record?.id ?? null,
+        subject_object: input.subject?.object ?? null,
+        subject_id: input.subject?.id ?? null,
         // No yes is needed by the text that answers the enquiry, nor by any text of a step a
         // person marked as about the person's own matter.
         answers: item.id === answering || !plan.marketing ? 1 : 0,
@@ -320,6 +472,9 @@ export async function stopFollowUps(
       .where("record_id", "=", input.record.id);
   }
   const done = await query.executeTakeFirst();
+  if (input.group || input.record) {
+    await forgetOnYes(db, { group: input.group, record: input.record }, now);
+  }
   return { stopped: Number(done.numUpdatedRows) };
 }
 
@@ -336,6 +491,7 @@ export async function followUpsOnReply(
 ): Promise<{ stopped: number; tasks: number }> {
   const db = crm.query;
   if (keyword === "start" || keyword === "help") return { stopped: 0, tasks: 0 };
+  await forgetOnYes(db, { personId, onReply: keyword !== "stop" }, now);
   if (keyword === "stop") {
     const done = await db
       .updateTable("core_follow_up")
@@ -431,8 +587,13 @@ type Row = {
   about: string | null;
   record_object: string | null;
   record_id: string | null;
+  subject_object: string | null;
+  subject_id: string | null;
   answers: number;
 };
+
+const subjectOf = (row: Row) =>
+  row.subject_object && row.subject_id ? { object: row.subject_object, id: row.subject_id } : null;
 
 export type FollowUpDecision =
   | {
@@ -459,6 +620,35 @@ async function ownerName(db: Db, userId: string | null): Promise<string | null> 
 }
 
 /**
+ * A follow-up's words with the blanks of the record they are about filled (ADR 1471), read by the
+ * host as itself: nobody is at the keyboard, and only the fields a shipped pack declared, of a
+ * record of this person's, go in. `missing` is the first blank with nothing to put in it.
+ */
+async function fillSubjectBlanks(
+  db: Db,
+  personId: string,
+  words: string,
+  subject: { object: string; id: string } | null,
+): Promise<{ words: string; missing: { key: string; why: string } | null }> {
+  if (!mayHoldBlanks(words)) return { words, missing: null };
+  const declared = await declaredBlankKeys(db);
+  const unfilled = fillTextBlanks(words, [], declared);
+  // Only the host's own details, or braces that are no blank: nothing to read a record for.
+  if (!unfilled.missing.length) return { words, missing: null };
+  let blanks: TextBlank[] = [];
+  if (subject) {
+    try {
+      blanks = await textBlanks(orgReader(db), personId, subject);
+    } catch (error) {
+      // Deleted since, or another person's: there is nothing to take the words from.
+      if (!(error instanceof NotFoundError || error instanceof ConflictError)) throw error;
+    }
+  }
+  const filled = fillTextBlanks(words, blanks, declared);
+  return { words: filled.words, missing: filled.missing[0] ?? null };
+}
+
+/**
  * Whether one follow-up text may go to its person now, and as what words. The one decision for a
  * text nobody pressed Send on: a campaign's text asks it too (`purpose: "news_and_offers"`).
  */
@@ -474,6 +664,8 @@ export async function followUpDecision(
      * still never goes to a person who said no or to a child.
      */
     offer?: boolean;
+    /** The record the words are about, whose blanks go in them. */
+    subject?: { object: string; id: string } | null;
   },
   now: string,
   settings?: FollowUpSettings,
@@ -495,13 +687,24 @@ export async function followUpDecision(
       detail: "the name texts begin with is not set",
     };
   }
+  // The matter is over (a service marked not needed): whatever the words, there is nothing to say.
+  const over = text.subject ? await recordOver(orgReader(db), text.subject) : null;
+  if (over) return { send: false, reason: "missing_detail", detail: over };
   const values = await textDetailValues(db, text.personId, await ownerName(db, text.ownerId));
-  const filled = fillText(text.words, { ...values, "business name": business });
+  const blanks = await fillSubjectBlanks(db, text.personId, text.words, text.subject ?? null);
+  if (blanks.missing) {
+    return {
+      send: false,
+      reason: "missing_detail",
+      detail: `nothing to put in {${blanks.missing.key}}: ${blanks.missing.why}`,
+    };
+  }
+  const filled = fillText(blanks.words, { ...values, "business name": business });
   if (filled.missing.length) {
     return {
       send: false,
       reason: "missing_detail",
-      detail: `nothing to put in {${filled.missing[0]}} for this person`,
+      detail: noDetail(filled.missing[0] as TextDetail),
     };
   }
   const body = wrapText(business, filled.text);
@@ -540,7 +743,7 @@ export async function followUpDecision(
     return { send: false, reason: why, detail: refusal.detail };
   }
   if (text.answers && text.offer) {
-    if (await hasLiveGuardian(db, text.personId)) {
+    if (await isChild(db, text.personId)) {
       return { send: false, reason: "child", detail: "news and offers never go to a child" };
     }
     const choice = await offersChoice(db, text.personId);
@@ -678,6 +881,7 @@ async function settle(
     task_id?: string | null;
     wait_until?: string | null;
     settled_by?: string | null;
+    on_yes?: number;
   },
   now: string,
 ) {
@@ -787,6 +991,7 @@ async function asked(db: Db, row: Row) {
     answers,
     ownerId: row.owner_id,
     offer: answers && (await loadFollowUpPlan(db, row.plan_key)).marketing,
+    subject: subjectOf(row),
   };
 }
 
@@ -802,6 +1007,8 @@ const ROW = [
   "about",
   "record_object",
   "record_id",
+  "subject_object",
+  "subject_id",
   "answers",
 ] as const;
 
@@ -831,8 +1038,18 @@ export async function runFollowUpsDue(
   const settings = await loadFollowUpSettings(db);
   for (const row of due) {
     if (row.kind === "task") {
+      const about = subjectOf(row);
+      const over = about ? await recordOver(orgReader(db), about) : null;
+      if (over) {
+        const said = { status: "not_sent", reason: "missing_detail", detail: over } as const;
+        await settle(db, row.id, "due", said, now);
+        out.notSent += 1;
+        continue;
+      }
       const values = await textDetailValues(db, row.person_id, null);
-      const title = fillText(row.words, values).text || row.words;
+      // A task is for staff: a blank with nothing in it stays as written, and the task is made.
+      const { words } = await fillSubjectBlanks(db, row.person_id, row.words, about);
+      const title = fillText(words, values).text || row.words;
       const taskId = await makeTask(deps.db, {
         title,
         assigneeId: row.assignee_id ?? row.owner_id,
@@ -861,7 +1078,13 @@ export async function runFollowUpsDue(
         db,
         row.id,
         "due",
-        { status: "not_sent", reason: decided.reason, detail: decided.detail },
+        {
+          status: "not_sent",
+          reason: decided.reason,
+          detail: decided.detail,
+          // Nobody has asked them: it goes if they say yes while the card is still here.
+          on_yes: decided.reason === "no_consent" ? 1 : 0,
+        },
         now,
       );
       out.notSent += 1;
@@ -926,7 +1149,13 @@ export async function sendFollowUpNow(
       db,
       row.id,
       row.status,
-      { status: "not_sent", reason: decided.reason, detail: decided.detail, settled_by: userId },
+      {
+        status: "not_sent",
+        reason: decided.reason,
+        detail: decided.detail,
+        settled_by: userId,
+        on_yes: decided.reason === "no_consent" ? 1 : 0,
+      },
       now,
     );
     return { status: "not_sent", reason: decided.reason, detail: decided.detail };

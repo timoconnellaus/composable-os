@@ -9,20 +9,20 @@ test("keep a kind of note and write one from its template", async ({ page }) => 
   const token = unique("nk");
   const kindName = `Intake ${token}`;
 
-  // Settings → Notes: a new kind, kept to the client's coaches, with a required section.
+  // Settings → Notes: a new kind, kept to the staff who look after the client, with a required section.
   await open(page, "/settings/notes");
   await expect(page.getByTestId("note-kind-list")).toContainText("Session note");
   await page.getByTestId("note-kind-new").click();
   const editor = page.getByTestId("note-kind-editor");
   await editor.getByLabel("Name").fill(kindName);
   await editor.getByTestId("note-kind-default").click();
-  await page.getByRole("option", { name: "Client's coaches" }).click();
+  await page.getByRole("option", { name: "Client's staff members" }).click();
   await editor.getByTestId("note-kind-add-section").click();
   await editor.getByLabel("Section 1 label").fill("Goals");
   await editor.getByRole("checkbox", { name: "Must be filled in" }).click();
   await editor.getByRole("button", { name: "Save" }).click();
   const row = page.getByTestId("note-kind").filter({ hasText: kindName });
-  await expect(row).toContainText("Client's coaches");
+  await expect(row).toContainText("Client's staff members");
   await expect(row).toContainText("1 section");
 
   // On a person's page: the kind's template, at the kind's level.
@@ -30,7 +30,7 @@ test("keep a kind of note and write one from its template", async ({ page }) => 
   const composer = page.getByRole("form", { name: "Add activity" });
   await composer.getByLabel("Kind").click();
   await page.getByRole("option", { name: kindName }).click();
-  await expect(composer.getByLabel("Who can read it")).toHaveText("Client's coaches");
+  await expect(composer.getByLabel("Who can read it")).toHaveText("Client's staff members");
   const add = composer.getByRole("button", { name: "Add note" });
   // Pressed with the section empty, it says at the section what it needs (screen standard E2).
   await add.click();
@@ -44,7 +44,7 @@ test("keep a kind of note and write one from its template", async ({ page }) => 
   const entry = page.getByRole("listitem").filter({ hasText: `Run 5k ${token}` });
   await expect(entry).toBeVisible();
   await expect(entry.getByTestId("note-markers")).toContainText(kindName);
-  await expect(entry.getByTestId("note-level")).toHaveText("Client's coaches");
+  await expect(entry.getByTestId("note-level")).toHaveText("Client's staff members");
 
   // A sensitive note is listed locked; opening it shows its text.
   await composer.getByLabel("Kind").click();

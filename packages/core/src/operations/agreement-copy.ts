@@ -76,9 +76,9 @@ export const meAgreementsPdf = defineOperation({
   name: "me.agreements.pdf",
   description:
     "The signed PDF of one of your acceptances, as a signed-in customer, or a linked child's: the " +
-    "version as you were shown it and the record of who agreed, how and when, with a health " +
-    "form's answers. The name typed and the signature drawn are in it when you are the one who " +
-    "agreed. Built when asked, never stored. Read-only.",
+    "version as you were shown it and the record of who agreed, how and when. The name typed, the " +
+    "signature drawn and a health form's answers are in it when you are the one who gave them. " +
+    "Built when asked, never stored. Read-only.",
   input: z.object({ acceptanceId: id("The acceptance's id (aga_…)") }).strict(),
   output: pdfOut,
   permission: "records:read",

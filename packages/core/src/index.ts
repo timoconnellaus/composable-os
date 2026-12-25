@@ -48,6 +48,8 @@ export * from "./adjudicator/agreement.ts";
 export * from "./adjudicator/review.ts";
 export * from "./adjudicator/reviewers.ts";
 export * from "./adjudicator/run.ts";
+export * from "./ages/index.ts";
+export { askAbout, sendAgreementAskMail } from "./agreements/ask.ts";
 export {
   type AgreementDocument,
   type CopyRun,
@@ -63,6 +65,7 @@ export {
   agreementPoints,
   versionHash,
 } from "./agreements/documents.ts";
+export { hostMailWaiting } from "./agreements/host-mail.ts";
 export { runAgreementRetention } from "./agreements/retention.ts";
 export { runAgreementsDue } from "./agreements/schedule.ts";
 export * from "./ai/cache-review.ts";
@@ -176,6 +179,7 @@ export {
 } from "./devices/devices.ts";
 export * from "./diff.ts";
 export * from "./discounts/index.ts";
+export { purgeDoorEvents, remindDoorCodes } from "./door/code.ts";
 export { runDuplicateCron } from "./duplicates/cron.ts";
 export * from "./duplicates/normalise.ts";
 export * from "./duplicates/rules.ts";
@@ -278,6 +282,7 @@ export * from "./notifications/purge.ts";
 export * from "./notifications/routes.ts";
 export * from "./notifications/send.ts";
 export * from "./notifications/types.ts";
+export { HOLIDAY_REGIONS, holidaysOf } from "./opening/holidays.ts";
 export * from "./operation.ts";
 export * from "./operations/a2ui.ts";
 export { runAckDue } from "./operations/ack.ts";
@@ -385,6 +390,7 @@ export {
   identifyPerson,
 } from "./people-codes/identify.ts";
 export { type PersonCodeKeys, personCodeKeys } from "./people-codes/keys.ts";
+export { sendPersonStopMail } from "./person-stops/mail.ts";
 export {
   type AnyInvocationContext,
   type BatchOutcome,
@@ -421,6 +427,7 @@ export {
 export * from "./public-limits.ts";
 export { runTrashPurge, type TrashPurgeOptions } from "./purge.ts";
 export * from "./rate-limit.ts";
+export * from "./records/anyway.ts";
 export { BATCH_MAX, jsonList, purgeCutoff, restorableUntil } from "./records/common.ts";
 export {
   BLOB_MAX_ATTEMPTS,
@@ -531,9 +538,16 @@ export {
   readStaffFeed,
 } from "./staffing/feed.ts";
 export * from "./staffing/index.ts";
+export * from "./stock/counted-as.ts";
 export * from "./stock/index.ts";
 export * from "./stock/low.ts";
 export * from "./stock/moves.ts";
+export {
+  confirmCreditOrders,
+  ordersWorkDue,
+  sendGiftCards,
+} from "./stored-value/mail.ts";
+export { GIFT_CARD_LINE } from "./stored-value/pay.ts";
 export * from "./subscriptions/index.ts";
 export * from "./support.ts";
 export * from "./sync/ingest.ts";

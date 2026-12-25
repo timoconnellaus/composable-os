@@ -1,6 +1,5 @@
-// The sample data of ProgramsView's frames (design/apps/gym.figcraft#162329), written by design/tools/gen.mjs
-// --fixture: each frame's rows and data as the design draws them, edited by the step into the
-// operation's output shape. A frames check draws the screen with each (design/frames.json).
+// The sample data of ProgramsView's mock-ups: each one's rows and data, in the operation's output
+// shape.
 import type { ProgramsViewProps } from "../../../../packs/programs/blocks/programs-builder/programs-view.tsx";
 
 export const fixture = {

@@ -139,7 +139,7 @@ const memberSchema = z.object({
 });
 
 const groupSchema = z.object({
-  id: z.string().describe("Stable for these members: the kind and the first member id"),
+  id: z.string().describe("Stable for these records: the kind and the first record's id"),
   kind: z
     .enum(["likely", "nameOnly"])
     .describe("nameOnly groups share only a name; they are listed separately"),
@@ -156,7 +156,7 @@ const groupSchema = z.object({
   reasons: z.array(z.string()),
   survivorId: z.string().describe("Proposed survivor: more linked activities, then the older"),
   survivorReason: z.string(),
-  differingFields: z.array(z.string()).describe("Fields whose values differ between members"),
+  differingFields: z.array(z.string()).describe("Fields whose values differ between the records"),
   preselected: z.boolean().describe("Pre-selected for bulk merge (never for name only)"),
 });
 
@@ -294,7 +294,7 @@ export function proposeSurvivor(members: Pick<Member, "id" | "createdAt" | "acti
   );
   const first = sorted[0];
   const second = sorted[1];
-  if (!first) throw new ValidationError("A group needs members");
+  if (!first) throw new ValidationError("A group needs records");
   const reason =
     second && first.activityCount > second.activityCount
       ? `It has more activities (${first.activityCount})`
@@ -306,7 +306,7 @@ export const duplicateList = defineOperation({
   name: "duplicate.list",
   description:
     "List likely duplicate people or organisations found by the scan, for review, grouped (A, " +
-    "B and C sharing a name and organisation are one group). Each group has its members side " +
+    "B and C sharing a name and organisation are one group). Each group has its records side " +
     "by side, the rules matched with a plain reason per pair, the proposed survivor (more " +
     "linked activities, then the older record) and the fields that differ. Groups that share " +
     "only a name come last (kind nameOnly) and are never pre-selected. Filter by rule. " +

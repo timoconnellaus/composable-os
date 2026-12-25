@@ -1036,9 +1036,8 @@ cos client remove gym-a $P --env staging
   (`gym`, `crm`; stage 81, ADR 1002): `cos client add` requires `--product <id>` and refuses any
   other id, naming the ones it does carry. Its packs are its product's and its additions
   (`--add <pack>`, repeatable, or `--setting COS_ADDITIONS=offers`): packs the release carries
-  that the product does not list, each with every pack it requires (`courses` needs `programs`,
-  `bookings` and `content`) in the product or the additions; `cos` says what is missing and adds
-  nothing itself. The client's environment derives its packs from the two at every request, so a
+  that the product does not list, each with every pack it requires (`programs` needs `bookings`) in
+  the product or the additions; `cos` says what is missing and adds nothing itself. The client's environment derives its packs from the two at every request, so a
   pack a product gains reaches every client of it. A client added before stage 81 keeps the
   `COS_PACKS` and `COS_PRESET` rows it has until it is moved onto a product (below). A pack taken
   off a client later stays installed with its data. The packs are installed on the client's first

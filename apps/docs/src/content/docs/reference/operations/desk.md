@@ -104,9 +104,11 @@ No fields.
 | `items[].version.title` | string | yes |   |   |
 | `items[].version.body` | any | yes |   |   |
 | `items[].version.tickLabel` | string | yes |   |   |
+| `items[].version.childTickLabel` | string or null | yes |   | The tick label for a parent or guardian agreeing for a child, {name} for the child |
 | `items[].version.questions` | array of object or null | yes |   |   |
 | `items[].version.questions.key` | string | yes |   |   |
 | `items[].version.questions.text` | string | yes |   |   |
+| `items[].version.questions.childText` | string |   |   | As a parent or guardian is asked it, {name} where the child's first name goes |
 | `items[].version.questions.noteOnYes` | boolean | yes |   |   |
 | `items[].version.how` | `"typed"`, `"drawn"` | yes |   |   |
 | `items[].version.effectiveFrom` | string | yes |   |   |
@@ -157,7 +159,7 @@ No fields.
 
 ## desk.status
 
-On the desk origin: whether this browser is an enrolled device, and if so its name and use, so the tablet shows Enter code or Enrol. Reads nothing else. Read-only.
+On the desk origin: whether this browser is an enrolled device, and if so its name, use and role, so the tablet shows Enter code, Check in or Enrol. Reads nothing else. Read-only.
 
 |  |  |
 | --- | --- |
@@ -177,3 +179,4 @@ No fields.
 | `enrolled` | boolean | yes |   |   |
 | `name` | string or null | yes |   |   |
 | `use` | `"signing"`, `"role"`, `"till"`, `"screen"` or null | yes |   |   |
+| `role` | string or null | yes |   |   |

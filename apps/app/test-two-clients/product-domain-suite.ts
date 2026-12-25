@@ -1,4 +1,4 @@
-// Two customers of one product, side by side under the product's domain (stage 133, ADR 1810):
+// Two customers of one product, side by side under the product's domain (stage 133, ADR 1820):
 // `gym-a.<domain>` and `gym-b.<domain>`, with their desks beside them. To a browser the two are one
 // site, so this suite tries to cross over: whatever is issued to gym-a (cookies, tokens, tickets,
 // codes, links) is presented at gym-b's address by a request that gym-b's own passes, and refused;

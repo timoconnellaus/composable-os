@@ -12,6 +12,7 @@
 // says the reader may see it; `shiftExtra` takes the checklist itself (rostering-checklist).
 import {
   addDays,
+  canGoPast,
   checklistStateLabel,
   clockChange,
   dayLabel,
@@ -253,7 +254,7 @@ function ShiftCard({
       {(shift.warnings ?? []).map((w) => (
         <Badge
           key={`${w.code}:${w.account ?? ""}`}
-          variant="destructive"
+          variant={canGoPast(w.code) ? "warning" : "destructive"}
           className="mt-1 mr-1"
           title={w.message}
           data-warning={w.code}

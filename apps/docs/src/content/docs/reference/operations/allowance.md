@@ -49,7 +49,7 @@ How many uses a pass, membership or other allowance holder has spent and has lef
 
 ## allowance.list
 
-allowance.get for up to 50 holders of one object at once (a member's passes): each one's numbers in the period containing `at` (default now), and whether it can pay then. Staff any; a signed-in customer their own only: an id they cannot see is left out. Read-only.
+allowance.get for up to 50 holders of one object at once (a customer's passes): each one's numbers in the period containing `at` (default now), and whether it can pay then. Staff any; a signed-in customer their own only: an id they cannot see is left out. Read-only.
 
 |  |  |
 | --- | --- |
@@ -88,3 +88,35 @@ allowance.get for up to 50 holders of one object at once (a member's passes): ea
 | `items[].period.endsAt` | string | yes |   |   |
 | `items[].period.used` | number | yes |   |   |
 | `items[].period.left` | number or null | yes |   | Uses that can still be spent in it; 0 when the holder cannot pay then, null when unlimited |
+
+## allowance.options
+
+Tool-only (a pack's tool): what a person holds that could pay for something not made yet (a booking, an appointment), judged as making it now would be: the pass or membership the host would spend first, then the others that can pay, then those that cannot with the reason. Each says the uses left then; `uses` is how many this one takes. Staff any person; a signed-in customer themselves or a child linked to them, and only what they may read. Read-only: nothing is held or spent.
+
+|  |  |
+| --- | --- |
+| Permission | `records:read` |
+| Risk | `read` |
+| Audiences | `staff`, `customer` |
+| Also | called only from a tool's run (`toolOnly`); host-internal (`hostInternal`); not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `object` | string | yes | min length 1, max length 81 | An extension object that spends an allowance |
+| `values` | map of string or number or null | yes |   | The values it would be made with: what it is for, and when |
+| `personId` | string |   | min length 1, max length 64 | Left out: the caller |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `uses` | number | yes |   | How many uses it takes |
+| `items` | array of object | yes |   |   |
+| `items[].object` | string | yes |   |   |
+| `items[].id` | string | yes |   |   |
+| `items[].title` | string or null | yes |   |   |
+| `items[].reason` | string or null | yes |   | Why it cannot pay; null when it can |
+| `items[].left` | number or null | yes |   | Uses left then; null is unlimited |
+| `items[].until` | string or null | yes |   | When it ends, where the caller may read it |

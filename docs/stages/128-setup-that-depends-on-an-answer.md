@@ -205,8 +205,8 @@ on every client.
 ## Mock-ups
 
 Hand-drawn pages in the Tradies theme, each a responsive page to open at 1280 and 390 wide. They
-are mock-ups for the owner's review, not frames: the FigCraft frames follow his agreement
-(`design/README.md`). The business and its answers are the trades sample the other Tradies
+are mock-ups for the owner's review: the screens are built from them once he has agreed them
+(ADR 1770). The business and its answers are the trades sample the other Tradies
 designs use.
 
 | File | What it shows |
@@ -291,7 +291,7 @@ For the build that follows agreement.
    answer, new and running.
 3. The operations: `productSetup.questions` and `productSetup.answer`.
 4. The demo's `answers` and the harness's.
-5. The frames in FigCraft from the agreed mock-ups, then the wizard step.
+5. The wizard step, from the agreed mock-ups.
 6. The Settings part.
 7. The compose-product notes, `CONTEXT.md`, `docs/architecture.md`, the docs site.
 

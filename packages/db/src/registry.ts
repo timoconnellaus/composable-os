@@ -448,7 +448,7 @@ export interface SettingContext {
   products?: readonly string[];
   /** The fleet's registrable domain (`fleet.example`): no allowed origin is under it. */
   fleetDomain?: string | null;
-  /** The products' domains (stage 133, ADR 1810): no allowed origin is under one. */
+  /** The products' domains (stage 133, ADR 1820): no allowed origin is under one. */
   productDomains?: readonly string[];
 }
 
@@ -797,7 +797,7 @@ export function parseFirstAdmin(value: string | null | undefined): FirstAdmin | 
   }
 }
 
-// --- Products' domains (stage 133, ADR 1810) ------------------------------------------------
+// --- Products' domains (stage 133, ADR 1820) ------------------------------------------------
 
 /** A domain the clients of one product share, each on its own name below it. */
 export interface ProductDomain {

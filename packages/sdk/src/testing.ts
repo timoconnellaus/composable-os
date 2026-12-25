@@ -38,6 +38,7 @@ import {
 } from "./document-rules.ts";
 import type { ExtensionManifest, ManifestIssue, ValidateOptions } from "./manifest.ts";
 import { CORE_OBJECT_NAMES, toManifest, validateManifest } from "./manifest.ts";
+import { applyGlossary, glossaryInForce } from "./messages.ts";
 import { automationOf, mergeParts } from "./parts.ts";
 import { checkGrant } from "./permissions.ts";
 import { documentMaxBytesOf, documentSchemaOf } from "./rich-text.ts";
@@ -700,11 +701,13 @@ export function createTestHost(extension: Extension, options: TestHostOptions = 
     },
     "record.list": (input) => {
       const object = String(input.object);
+      const found = [...table(object).values()].filter((row) => matches(row, input.filter));
+      // A page at a time where the caller asks for one, as the real host answers.
+      const from = typeof input.cursor === "string" ? Number(input.cursor) : 0;
+      const to = typeof input.limit === "number" ? from + input.limit : found.length;
       return {
-        items: [...table(object).values()]
-          .filter((row) => matches(row, input.filter))
-          .map((row) => shape(object, row)),
-        nextCursor: null,
+        items: found.slice(from, to).map((row) => shape(object, row)),
+        nextCursor: to < found.length ? String(to) : null,
       };
     },
   };
@@ -887,7 +890,8 @@ export function createTestHost(extension: Extension, options: TestHostOptions = 
     raw.ops = {
       call: async (operation, input) => {
         const name = String(operation);
-        const body = (input ?? {}) as Record<string, unknown>;
+        // As the real host: words the extension writes are filled with the product's (ADR 1400).
+        const body = applyGlossary((input ?? {}) as Record<string, unknown>, glossaryInForce());
         const decision = checkGrant(manifest.id, manifest.permissions, {
           operation: name,
           risk: riskOf(name),
@@ -942,7 +946,11 @@ export function createTestHost(extension: Extension, options: TestHostOptions = 
   if (has("log")) {
     raw.log = {
       write: async (level, message, data) => {
-        logs.push({ level: String(level), message: String(message), data });
+        logs.push({
+          level: String(level),
+          message: applyGlossary(String(message), glossaryInForce()),
+          data,
+        });
       },
     };
   }

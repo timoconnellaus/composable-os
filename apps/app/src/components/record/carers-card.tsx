@@ -1,8 +1,9 @@
-// Who looks after a Person (stage 56, ADR 0831): the staff accounts, a client's coaches, that read
-// the Person's notes kept to their coaches. Chosen here, never worked out from bookings. Staff with
+// Who looks after a Person (stage 56, ADR 0831): the staff accounts that read the
+// Person's notes kept to who looks after them. Chosen here, never worked out from bookings. Staff with
 // people:link set it and end it, a person only, and nobody sets themselves: the host refuses
 // anyone else, and says so here. Ending it takes effect on the next read. With no one set the card
 // is not there (COS-16): "Looks after" on the Add line under Details opens it with its add form.
+import { say } from "@composable-os/client";
 import type { CoreOutput } from "@composable-os/core";
 import { Button } from "@composable-os/ui/components/button";
 import {
@@ -12,7 +13,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@composable-os/ui/components/card";
-import { Field, FieldError, FieldLabel } from "@composable-os/ui/components/field";
+import { Field, FieldError, FieldLabel, Form } from "@composable-os/ui/components/field";
 import {
   Select,
   SelectContent,
@@ -80,7 +81,9 @@ export function CarersCard({
           <FieldError>{errorMessage(carers.error)}</FieldError>
         ) : items.length === 0 ? (
           <p className="text-sm text-muted-foreground">
-            Who looks after {personName} reads the notes kept to their coaches.
+            {say("Who looks after {name} reads the notes kept to their {term:staffmembers}.", {
+              name: personName,
+            })}
           </p>
         ) : (
           <ul className="grid gap-1">
@@ -145,8 +148,14 @@ function AddCarer({
   }
 
   return (
-    <div className="grid gap-2 rounded-md border p-2 text-sm">
-      <Field className="grid gap-1">
+    <Form
+      className="grid gap-2 rounded-md border p-2 text-sm"
+      onSubmit={(event) => {
+        event.preventDefault();
+        void save();
+      }}
+    >
+      <Field className="grid gap-1" need="required" missing="Choose a staff account">
         <FieldLabel htmlFor="carer-user">
           <span className="text-muted-foreground">Staff account</span>
         </FieldLabel>
@@ -164,13 +173,13 @@ function AddCarer({
         </Select>
       </Field>
       <div className="flex justify-end gap-2">
-        <Button variant="ghost" size="sm" onClick={onDone}>
+        <Button type="button" variant="ghost" size="sm" onClick={onDone}>
           Cancel
         </Button>
-        <Button size="sm" disabled={!userId || set.isPending} onClick={save}>
+        <Button type="submit" size="sm" disabled={set.isPending}>
           Add
         </Button>
       </div>
-    </div>
+    </Form>
   );
 }

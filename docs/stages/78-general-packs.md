@@ -13,7 +13,7 @@ blocks and client apps; the Bookings, Memberships, Programs and Courses paragrap
 `packages/create-composable-os/src/client-repo.ts` (`requiredPacks`).
 
 Status: **steps 1 and 2 spec agreed (the owner's decisions of 2026-11-27); steps 3 to 17 settled
-and spec agreed (owner, 2026-12-03)** (ADR
+and spec agreed (owner, 2026-12-03); steps 18 and 19 agreed (owner, 2026-12-25)** (ADR
 [1130](../adr/1130-neutral-identifiers-declared-parts-and-the-stock-pack.md)).
 
 ## Goal
@@ -319,6 +319,10 @@ are as broad today. A test per pack shows a record tied only by another relation
    its step 6 is superseded.
 4. It lands before the gym holds Shop stock (stage 66 step 9).
 
+*2026-12-25 (ADR 1930):* point 2 is met by counting a variant as one of Stock's parts, tied one at a
+time, not by keeping variants at places. Shop's `stock` view and its `stockroom` role stay Shop's. Points
+1 (the suppliers' fields) and 3 are step 20.
+
 **Step 16 (Jobs takes parts off the van).** With Stock installed, a Jobs material line names a part
 and takes it off the place held by the crew member on the visit (a Jobs part that
 `needs: ["stock"]`, a `stockMoves` remove). Voiding the line puts it back. A line with no van
@@ -378,6 +382,11 @@ none (pack tables come from the reconciler). Stock per place is stage 37 step 14
 | 15 | Shop's stock moves to Stock; stage 37 step 6 built in Stock | pack |
 | 16 | Jobs takes a part off the crew member's van, with Stock | pack |
 | 17 | Rostering names no other pack's role | pack |
+| 18 | Every general pack tried on a gym and a trades business (ADR 1910) | tests |
+| 19 | One kind of board: a Pipelines card takes the staged archetype (ADR 1920) | refactor |
+| 20 | Stock's purchase orders, receipts, quick stock-in and write-offs | pack |
+| 21 | The platform's own stored words name no industry (ADR 1940) | refactor |
+| 22 | The platform's own written words name no industry (ADR 1400) | refactor |
 
 ## Decided by this spec, open to override
 
@@ -455,7 +464,11 @@ build step changes its own line here (CONTRIBUTING.md, Working in parallel).
   `ShippedExtension.features` for stage 91, `roles.json`'s `parts`, migration 1810, dated notes on
   ADRs 1130 and 0812
 
-- **Step 6** — not built — needs: step 5 — Courses without Programs and Content
+- **Step 6** — built — PR #1150 — Courses requires no other
+  pack: the training-session lesson is a part that needs Programs, and the tier exception is gone.
+  Deviation: the rich text blocks keep their names (`content-rich-text`, `content-native-rich-text`)
+  instead of becoming base blocks, since client repositories hold copies under those names; `cos add`
+  already brings them without Content (ADR 0708)
 
 - **Step 7** — not built — needs: step 5, an owner decision — Programs without Bookings
 
@@ -464,7 +477,7 @@ build step changes its own line here (CONTRIBUTING.md, Working in parallel).
 - **Step 9** — superseded — by stage 81 and ADR 1002: words are the product's (the owner,
   2026-12-01) — Per-client wording
 
-- **Step 10** — in progress — branch `cloud/product-words` — Neutral strings; the gym product's
+- **Step 10** — built — PR #1144 — Neutral strings; the gym product's
   glossary gives the words back. Built on this branch (ADR 1400): the platform's terms and the
   formatter (`packages/sdk/src/messages.ts`, `@composable-os/sdk/messages`), `Product.glossary` in
   place of `Product.words` with its check, the Gym's glossary (member, coach, gym), labels filled
@@ -472,9 +485,11 @@ build step changes its own line here (CONTRIBUTING.md, Working in parallel).
   `places.mine`'s `glossary` and the app's `useGlossary`, the assistant told the product's words, a
   manifest refused a reference to no term, and a client's own product carrying its own glossary
   (`cos product copy`, `cos deploy`); no migration. It builds stage 86 step 1's glossary and
-  formatter, which that step no longer needs to. Left: the general packs' labels and messages moved
-  to terms (point 1), pack by pack and checked against the Gym's screens; the packs' message
-  files on `messagesIn`; the lint on descriptions (point 3)
+  formatter, which that step no longer needs to. Built on `timoconnellaus/reuse-first-four`
+  (ADR 1400 as amended 2026-12-25): the general packs' labels, messages, notices and seeds, their
+  blocks and the staff app moved to terms (point 1), compared with the Gym's words line by line;
+  `setGlossary`, `say` and `packWords`; and the lint (point 3), whose list of old words left is the
+  platform's own descriptions
 
 - **Step 11** — not built — needs: step 3, step 4, step 14 — The site, docs and skills
 
@@ -482,10 +497,37 @@ build step changes its own line here (CONTRIBUTING.md, Working in parallel).
 
 - **Step 13** — not built — needs: step 2 — Routine mail's tie declared by the kind
 
-- **Step 14** — not built — needs: step 4, step 5, stage 37 step 14 — The Stock pack
+- **Step 14** — built — PR #1033 — The Stock pack: built as stage 105 (`packs/stockkeeping`): parts,
+  stock places, stocktakes, minimums and transfers. Receipts, purchase orders and suppliers are step 15's
 
-- **Step 15** — not built — needs: step 14 — Shop's stock moves to Stock; before the first client
+- **Step 15** — built — PR #1147 — One count for a thing sold and used: a variant can be counted as one
+  of Stock's parts (`stock.countAs`, ADR 1930, migration 2090), and a sale comes off a stock place.
+  Not built: a screen for it, which needs a drawing the owner agrees. The rest is step 20
 
 - **Step 16** — not built — needs: step 5, step 14 — Jobs takes a part off the crew member's van
 
 - **Step 17** — not built — needs: step 3, step 5 — Rostering names no other pack's role
+
+- **Step 18** — built — PR #1145 — Every general pack tried on a gym and a trades business (ADR
+  1910): a journey for each (`products/src/testing/modules/`), run on both hosts in the products'
+  suite with every answer read for its words (`modulesTest`), and a check that a new general pack
+  has one. It found two faults, fixed with it: the core permissions' labels said "members" and
+  "coaches" to every product, and Content's `categories` tool failed for staff. Not done: the real
+  Tradies product, whose repository pins an earlier release
+
+- **Step 19** — built — PR #1146 — One kind of board (ADR 1920): the staged archetype may leave out the
+  lost reason, the default pipeline and what a stage requires, a Pipelines card takes it, and a
+  shipped object with stages written by hand fails `products/test/staged-objects.test.ts`. No
+  migration; no screen changes
+
+- **Step 20** — not built — needs: step 15 — Purchase orders, receipts, quick stock-in and write-offs in
+  Stock, and the suppliers' fields with them (step 15's points 1 and 3)
+
+- **Step 21** — built — PR #1148 — The platform's stored words
+  name no industry (ADR 1940): a note's level `coaches` is `carers` and an ask to agree made to the
+  `gym` is made to the `business` (`me.agreements.askBusiness`). Migration 2100 rewrites them and is
+  marked breaking. No screen changes
+- **Step 22** — built — PR #1149 — The platform's own words:
+  core's operation descriptions say customer, staff member and business, what a person reads is
+  filled with the product's word, and the word check covers core and every connection with none left
+  to clear but the two themes' names. No migration; no screen changes

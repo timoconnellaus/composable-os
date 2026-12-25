@@ -1,3 +1,4 @@
+import { joinName } from "@composable-os/client";
 import { Button } from "@composable-os/ui/components/button";
 import {
   Card,
@@ -174,7 +175,11 @@ function SignInPage() {
     const password = String(form.get("password"));
     const { error } = methods.firstAccount
       ? await authClient.signUp.email(
-          { name: String(form.get("name")), email, password },
+          {
+            name: joinName(String(form.get("firstName")), String(form.get("lastName"))),
+            email,
+            password,
+          },
           setupToken ? { headers: { [FIRST_ADMIN_HEADER]: setupToken } } : undefined,
         )
       : await authClient.signIn.email({ email, password });
@@ -208,10 +213,16 @@ function SignInPage() {
           {methods.email && !withCode && !waitingForLink && (
             <Form className="grid gap-3" method="post" onSubmit={onSubmit}>
               {methods.firstAccount && (
-                <Field need="required" missing="Add your name" className="grid gap-1.5">
-                  <FieldLabel htmlFor="name">Name</FieldLabel>
-                  <Input id="name" name="name" autoComplete="name" />
-                </Field>
+                <div className="grid grid-cols-2 items-start gap-3 phone:grid-cols-1">
+                  <Field need="required" missing="Add your first name" className="grid gap-1.5">
+                    <FieldLabel htmlFor="first-name">First name</FieldLabel>
+                    <Input id="first-name" name="firstName" autoComplete="given-name" />
+                  </Field>
+                  <Field need="optional" className="grid gap-1.5">
+                    <FieldLabel htmlFor="last-name">Last name</FieldLabel>
+                    <Input id="last-name" name="lastName" autoComplete="family-name" />
+                  </Field>
+                </div>
               )}
               <Field need="required" missing="Add your email" className="grid gap-1.5">
                 <FieldLabel htmlFor="email">Email</FieldLabel>

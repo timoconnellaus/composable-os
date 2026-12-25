@@ -12,7 +12,8 @@ Screens a shipped pack declares are built into the admin and shown to whoever co
 
 | Screen | Label | Block | Suggested place | Opens | On a record |
 | --- | --- | --- | --- | --- | --- |
-| `stock` | Stock | [stockkeeping-stock](/reference/blocks/stockkeeping-stock/) (`Stock`) | `stock`, 5 | [stockList](/packs/stockkeeping/tools/#stocklist) |   |
+| `stock` | Stock | [stockkeeping-stock](/reference/blocks/stockkeeping-stock/) (`Stock`) | `stock`, 5 | [stockList](/packs/stockkeeping/tools/#stocklist), [askTransfer](/packs/stockkeeping/tools/#asktransfer) |   |
+| `transfers` | Transfers | [stockkeeping-transfers](/reference/blocks/stockkeeping-transfers/) (`Transfers`) | `stock`, 20 | [transfers](/packs/stockkeeping/tools/#transfers), [sendTransfer](/packs/stockkeeping/tools/#sendtransfer) |   |
 | `stocktakes` | Stocktakes | [stockkeeping-stocktakes](/reference/blocks/stockkeeping-stocktakes/) (`Stocktakes`) | `stock`, 30 | [stocktakes](/packs/stockkeeping/tools/#stocktakes), [startStocktake](/packs/stockkeeping/tools/#startstocktake) |   |
 
 ## Blocks
@@ -37,14 +38,26 @@ Native. Stocktakes on the phone (stage 105 step 4): the stocktakes not finished 
 
 <img class="cos-screen cos-screen-native" src="/screens/stockkeeping-native-stocktakes.png" alt="stockkeeping-native-stocktakes, drawn with dummy data" width="390" height="844" loading="lazy" decoding="async" />
 
+### stockkeeping-native-use-part
+
+Native. Using a part from the van, on the phone (the crew app's click-through, "Use a part and take photos"): the parts a place the person holds has, found by name, one pressed, how many set, and used. [The block](/reference/blocks/stockkeeping-native-use-part/).
+
+<img class="cos-screen cos-screen-native" src="/screens/stockkeeping-native-use-part.png" alt="stockkeeping-native-use-part, drawn with dummy data" width="390" height="844" loading="lazy" decoding="async" />
+
 ### stockkeeping-stock
 
 Web. Stock (stage 105 step 3): every part with how many each place holds and the total, a search, and one part opened beside the page to record its opening stock at a place or correct it. [The block](/reference/blocks/stockkeeping-stock/).
 
-<img class="cos-screen" src="/screens/stockkeeping-stock.png" alt="stockkeeping-stock, drawn with dummy data" width="960" height="605" loading="lazy" decoding="async" />
+<img class="cos-screen" src="/screens/stockkeeping-stock.png" alt="stockkeeping-stock, drawn with dummy data" width="960" height="671" loading="lazy" decoding="async" />
 
 ### stockkeeping-stocktakes
 
 Web. Stocktakes (stage 105 step 3): the stocktakes not finished and those finished, "New stocktake" choosing the place, and one stocktake opened beside the page to count it, see its differences and finish it. [The block](/reference/blocks/stockkeeping-stocktakes/).
 
 <img class="cos-screen" src="/screens/stockkeeping-stocktakes.png" alt="stockkeeping-stocktakes, drawn with dummy data" width="960" height="383" loading="lazy" decoding="async" />
+
+### stockkeeping-transfers
+
+Web. Transfers (stage 105, ADR 1890): the parts asked to go from one place to another. [The block](/reference/blocks/stockkeeping-transfers/).
+
+<img class="cos-screen" src="/screens/stockkeeping-transfers.png" alt="stockkeeping-transfers, drawn with dummy data" width="960" height="386" loading="lazy" decoding="async" />

@@ -1,6 +1,5 @@
-// The sample data of LoadListView's frames (design/apps/trade.figcraft#122380), written by design/tools/gen.mjs
-// --fixture: each frame's rows and data as the design draws them, edited by the step into the
-// operation's output shape. A frames check draws the screen with each (design/frames.json).
+// The sample data of LoadListView's mock-ups: each one's rows and data, in the operation's output
+// shape.
 import type { LoadListViewProps } from "./load-list.tsx";
 
 export const fixture = {
@@ -62,6 +61,7 @@ export const fixture = {
         id: "1",
         detail: "14 in the Warehouse",
         title: "Ceramic disc cartridge 35 mm",
+        stepperLabel: "Ceramic disc cartridge 35 mm",
         value: 2,
         divider: false,
       },
@@ -69,6 +69,7 @@ export const fixture = {
         id: "2",
         detail: "8 in the Warehouse",
         title: "Flexi hose 450 mm",
+        stepperLabel: "Flexi hose 450 mm",
         value: 3,
         divider: true,
       },
@@ -76,6 +77,7 @@ export const fixture = {
         id: "3",
         detail: "40 in the Warehouse",
         title: "Mini cistern cock 15 mm",
+        stepperLabel: "Mini cistern cock 15 mm",
         value: 1,
         divider: true,
       },
@@ -83,6 +85,7 @@ export const fixture = {
         id: "4",
         detail: "60 rolls in the Warehouse",
         title: "PTFE tape",
+        stepperLabel: "PTFE tape",
         value: 1,
         divider: true,
       },
@@ -102,6 +105,7 @@ export const fixture = {
         id: "1",
         detail: "14 in the Warehouse",
         title: "Ceramic disc cartridge 35 mm",
+        stepperLabel: "Ceramic disc cartridge 35 mm",
         value: 2,
         divider: false,
       },
@@ -109,6 +113,7 @@ export const fixture = {
         id: "2",
         detail: "8 in the Warehouse",
         title: "Flexi hose 450 mm",
+        stepperLabel: "Flexi hose 450 mm",
         value: 3,
         divider: true,
       },
@@ -116,6 +121,7 @@ export const fixture = {
         id: "3",
         detail: "40 in the Warehouse",
         title: "Mini cistern cock 15 mm",
+        stepperLabel: "Mini cistern cock 15 mm",
         value: 1,
         divider: true,
       },
@@ -123,6 +129,7 @@ export const fixture = {
         id: "4",
         detail: "60 rolls in the Warehouse",
         title: "PTFE tape",
+        stepperLabel: "PTFE tape",
         value: 1,
         divider: true,
       },

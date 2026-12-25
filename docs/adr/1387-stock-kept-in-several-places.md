@@ -70,3 +70,9 @@ place no longer holds that number, and a guard in the write's batch refuses it a
 moves before the commit. A screen that asks for a total and sends the difference names the number
 it subtracted from, so the arithmetic is held by the host and never rests on a stale read. Without
 `expected` both behave as before.
+
+## Note, 2026-12-25 (decision 4: selling from a named place)
+
+A thing sold still names no places of its own. It may be counted as a record that does, and a sale is
+then written there, off the place named for it first
+([ADR 1930](1930-a-thing-sold-is-counted-as-one-of-stocks-parts.md)).

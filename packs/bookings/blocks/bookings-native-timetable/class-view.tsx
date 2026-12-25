@@ -9,8 +9,10 @@ import { BackHeader } from "../native-base/back-header.tsx";
 import { Button } from "../native-base/button.tsx";
 import { Fact } from "../native-base/fact.tsx";
 import { List } from "../native-base/list.tsx";
-import { Banner } from "../native-base/notice.tsx";
+import { Banner, Notice } from "../native-base/notice.tsx";
+import { NoticeCard } from "../native-base/notice-card.tsx";
 import { Screen } from "../native-base/screen.tsx";
+import { theme } from "../native-base/theme.ts";
 
 export interface ClassViewFact {
   label: string;
@@ -36,6 +38,10 @@ export interface ClassViewProps {
   facts: ClassViewFact[];
   /** What the host refused, or what could not be done, over the facts. */
   problem?: string | null;
+  /** What stands between them and a place: a parent asked, or a class that filled meanwhile. */
+  notice?: { title: string; line?: string } | null;
+  /** What was just done, over the foot for a few seconds: "Asked Hannah Okafor again". */
+  toast?: string | null;
   /** The line over the buttons: what pays, what a late cancel costs. */
   line?: string;
   /** What a press would do; none for a class with nothing to offer (full, its waitlist closed). */
@@ -49,6 +55,8 @@ export function ClassView({
   when,
   facts,
   problem,
+  notice,
+  toast,
   line,
   actions,
 }: ClassViewProps) {
@@ -57,6 +65,7 @@ export function ClassView({
       <View style={styles.page}>
         <Screen>
           <BackHeader back={back} onBack={onBack} title={className} line={when} />
+          {notice ? <NoticeCard title={notice.title} line={notice.line} /> : null}
           {problem ? <Banner tone="attention" message={problem} /> : null}
           <List>
             {facts.map((fact, i) => (
@@ -65,6 +74,11 @@ export function ClassView({
           </List>
         </Screen>
       </View>
+      {toast ? (
+        <View style={styles.toast} accessibilityLiveRegion="polite">
+          <Notice message={toast} hasAction={false} />
+        </View>
+      ) : null}
       {actions.length > 0 || line ? (
         <ActionBar
           hasLine={Boolean(line)}
@@ -90,4 +104,5 @@ export function ClassView({
 const styles = StyleSheet.create({
   root: { flexDirection: "column", alignItems: "stretch", flex: 1, overflow: "hidden" },
   page: { flex: 1, minHeight: 0 },
+  toast: { paddingHorizontal: theme.space.md, paddingTop: theme.space.sm, paddingBottom: 12 },
 });

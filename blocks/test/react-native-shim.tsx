@@ -12,6 +12,7 @@ import {
   isValidElement,
   type ReactNode,
   type Ref,
+  useEffect,
   useImperativeHandle,
 } from "react";
 
@@ -24,6 +25,7 @@ type Props = {
   disabled?: boolean;
   visible?: boolean;
   accessibilityValue?: { text?: string };
+  "aria-valuetext"?: string;
   accessibilityState?: { checked?: boolean | "mixed"; selected?: boolean; expanded?: boolean };
   onAccessibilityAction?: (event: { nativeEvent: { actionName: string } }) => void;
   [key: string]: unknown;
@@ -65,13 +67,26 @@ function stateOf(props: Props): Record<string, string> {
   return said;
 }
 
+/** An element's colours as its style gives them (one style, or several with the last winning). */
+function coloursOf(style: unknown): Record<string, string> {
+  const one: Record<string, unknown> = Object.assign(
+    {},
+    ...[style].flat(4).filter((part) => part && typeof part === "object"),
+  );
+  return {
+    ...(typeof one.backgroundColor === "string" ? { "data-ground": one.backgroundColor } : {}),
+    ...(typeof one.color === "string" ? { "data-ink": one.color } : {}),
+  };
+}
+
 function Host({ name, props }: { name: string; props: Props }) {
   const { testID, accessibilityRole, accessibilityLabel, accessibilityValue, children, onPress } =
     props;
   const onAction = props.onAccessibilityAction;
+  const valueText = props["aria-valuetext"] ?? accessibilityValue?.text;
   if (accessibilityRole === "adjustable" && accessibilityLabel && onAction) {
     adjustables.set(accessibilityLabel, {
-      value: accessibilityValue?.text ?? "",
+      value: valueText ?? "",
       act: (actionName) => onAction({ nativeEvent: { actionName } }),
     });
   }
@@ -81,25 +96,71 @@ function Host({ name, props }: { name: string; props: Props }) {
       ...(testID ? { "data-testid": testID } : {}),
       ...(accessibilityRole ? { "data-role": accessibilityRole } : {}),
       ...(accessibilityLabel ? { "data-label": accessibilityLabel } : {}),
-      ...(accessibilityValue?.text ? { "data-value": accessibilityValue.text } : {}),
+      ...(valueText ? { "data-value": valueText } : {}),
+      // A screen kept behind another is not read, and is still in the page here.
+      ...(props["aria-hidden"] ? { "data-hidden": "true" } : {}),
       ...stateOf(props),
+      ...coloursOf(props.style),
       ...(onPress && !props.disabled ? { onClick: () => onPress() } : {}),
     },
     children,
   );
 }
 
-export const View = (props: Props) => <Host name="view" props={props} />;
+export const View = (props: Props) => {
+  // Only a pad is laid out, as what is drawn on it is measured against its size.
+  const onLayout = props.onLayout as ((event: object) => void) | undefined;
+  const isPad = Boolean(props["data-pad"]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: once, when it is first drawn.
+  useEffect(() => {
+    if (isPad) onLayout?.({ nativeEvent: { layout: { x: 0, y: 0, width: 100, height: 40 } } });
+  }, []);
+  return <Host name="view" props={props} />;
+};
 export const Text = (props: Props) => <Host name="text" props={props} />;
 export const ScrollView = (props: Props) => <Host name="scroll" props={props} />;
 export const SafeAreaView = (props: Props) => <Host name="safe-area" props={props} />;
-export const Modal = (props: Props) =>
-  props.visible === false ? null : <Host name="modal" props={props} />;
+export const KeyboardAvoidingView = (props: Props) => <Host name="view" props={props} />;
+/** The phone's keyboard: never up in a test. */
+const keyboardHeard = new Map<string, Set<() => void>>();
+/** The phone's keyboard: a test puts it up and away with `keyboard.show()` and `keyboard.hide()`. */
+export const keyboard = {
+  up: false,
+  show() {
+    this.up = true;
+    for (const heard of keyboardHeard.get("keyboardDidShow") ?? []) heard();
+  },
+  hide() {
+    this.up = false;
+    for (const heard of keyboardHeard.get("keyboardDidHide") ?? []) heard();
+  },
+};
+export const Keyboard = {
+  addListener: (event: string, heard: () => void) => {
+    const all = keyboardHeard.get(event) ?? new Set();
+    keyboardHeard.set(event, all.add(heard));
+    return { remove: () => void all.delete(heard) };
+  },
+  isVisible: () => keyboard.up,
+  dismiss: () => keyboard.hide(),
+};
+/** The phone's own bar: nothing is drawn for it. */
+export const StatusBar = (_props: Props) => null;
+/** Android's back while a Modal is open, as the phone gives it to the Modal: `modalBack.press()`. */
+export const modalBack = { press: () => {} };
+export const Modal = (props: Props) => {
+  if (props.visible === false) return null;
+  modalBack.press = () => (props.onRequestClose as (() => void) | undefined)?.();
+  return <Host name="modal" props={props} />;
+};
 export const ActivityIndicator = () => <Host name="spinner" props={{}} />;
 export const Image = (props: Props) => {
   const source = props.source as { uri?: string } | undefined;
   return createElement("rn-image", { "data-uri": source?.uri ?? "" });
 };
+/** A picture with things drawn over it. */
+export const ImageBackground = (props: Props) => <Host name="view" props={props} />;
+
 /** Each text field last drawn, by its label as a screen reader says it: typing into it. */
 export const inputs = new Map<string, (text: string) => void>();
 /** The labels of the text fields the caret was put in, in order. */
@@ -136,6 +197,16 @@ export const Linking = {
     opened.push(url);
   },
 };
+/** What the screen asked the phone to share, in order. */
+export const shared: string[] = [];
+export const Share = {
+  share: async (what: { message?: string; url?: string }) => {
+    shared.push(what.url ?? what.message ?? "");
+    return { action: "sharedAction" };
+  },
+};
+/** The phone's size: a common one. */
+export const useWindowDimensions = () => ({ width: 390, height: 844, scale: 1, fontScale: 1 });
 /** The phone a test says it is: a browser unless it sets another. */
 export const Platform = { OS: "web" as string };
 /** The app coming to the front or leaving it: a test calls `appState.change("active")`. */
@@ -162,4 +233,22 @@ export const BackHandler = {
   },
 };
 export const Alert = { alert: (..._args: unknown[]) => {} };
-export const PanResponder = { create: () => ({ panHandlers: {} }) };
+/** What a finger does on the last pad drawn: `pad.draw(points)`, from its top left, 100 by 40. */
+type Touch = (event: { nativeEvent: object }, gesture: { numberActiveTouches: number }) => void;
+let touched: Record<string, Touch> = {};
+export const pad = {
+  draw(points: [number, number][]) {
+    const at = ([locationX, locationY]: [number, number]) =>
+      [{ nativeEvent: { locationX, locationY } }, { numberActiveTouches: 1 }] as const;
+    const [first = [0, 0], ...rest] = points;
+    touched.onPanResponderGrant?.(...at(first as [number, number]));
+    for (const point of rest) touched.onPanResponderMove?.(...at(point));
+    touched.onPanResponderRelease?.(...at(points.at(-1) ?? [0, 0]));
+  },
+};
+export const PanResponder = {
+  create: (heard: Record<string, Touch>) => {
+    touched = heard;
+    return { panHandlers: { "data-pad": true } };
+  },
+};

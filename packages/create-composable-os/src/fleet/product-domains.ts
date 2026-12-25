@@ -1,4 +1,4 @@
-// `cos fleet product-domain` (stage 133, ADR 1810): the domains whose names a product's customers
+// `cos fleet product-domain` (stage 133, ADR 1820): the domains whose names a product's customers
 // share, `<client id>.<domain>` each. A setting of the fleet in its registry, so a change of domain
 // is this command and a move of each client, never a release.
 import {

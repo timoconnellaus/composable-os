@@ -446,7 +446,7 @@ export const course = defineTool({
       .describe("Its sales page's words, each empty until the business writes it"),
     reviews: z
       .array(reviewOut)
-      .describe("Members' reviews, newest first: empty unless the business shows them"),
+      .describe("Customers' reviews, newest first: empty unless the business shows them"),
     currency,
     holds: z.boolean().describe("The caller holds access: show open, not buy"),
     done: z.array(z.string()).describe("The lesson keys the caller has done"),
@@ -616,10 +616,11 @@ export const reviewWrite = defineTool({
       "me.get",
       {},
     );
-    const by = (text(me.givenName) ?? text(me.displayName)?.split(/\s+/)[0] ?? "A member").slice(
-      0,
-      80,
-    );
+    const by = (
+      text(me.givenName) ??
+      text(me.displayName)?.split(/\s+/)[0] ??
+      "A {term:customer}"
+    ).slice(0, 80);
     const made = await ctx.ops.call<RecordShape>("my.create", {
       object: REVIEW,
       values: {
@@ -920,7 +921,7 @@ export const buy = defineTool({
         .describe(
           "A guest only: their acceptances of what is due, passed on to the host as they are (each " +
             "{ versionId, typedName, signature?, answers? }); the host checks and records them. A " +
-            "signed-in member agrees first.",
+            "signed-in customer agrees first.",
         ),
     })
     .refine((v) => Boolean(v.courseId) !== Boolean(v.bundleId), {
@@ -1124,6 +1125,25 @@ const wordsOf = (s: string) =>
       .filter((w) => w.length > 2),
   );
 
+/**
+ * A published program to draft a session lesson from, or null. The part that lets this pack read
+ * Programs is off where Programs is not installed, and the host then refuses the read: a course
+ * is drafted without one.
+ */
+async function publishedProgram(ctx: ExtensionContext): Promise<RecordShape | null> {
+  try {
+    const page = await ctx.ops.call<ListShape>("record.list", {
+      object: PROGRAM,
+      filter: { field: "publishState", op: "eq", value: "published" },
+      limit: 1,
+    });
+    return page.items[0] ?? null;
+  } catch (error) {
+    if (error instanceof OpsCallError && error.code === "forbidden") return null;
+    throw error;
+  }
+}
+
 export const draft = defineTool({
   description:
     'Draft a course from a brief ("a beginner handstand course in three parts") as a working ' +
@@ -1156,11 +1176,7 @@ export const draft = defineTool({
       },
       limit: 200,
     });
-    const programs = await ctx.ops.call<ListShape>("record.list", {
-      object: PROGRAM,
-      filter: { field: "publishState", op: "eq", value: "published" },
-      limit: 50,
-    });
+    const program = await publishedProgram(ctx);
     // The brief's own number ("in 3 parts") stands unless the model reads another: a model that
     // cannot tell answers nothing, and that is not a reason to forget what the brief says.
     let sectionsWanted = 3;
@@ -1193,7 +1209,6 @@ export const draft = defineTool({
         ...(seconds ? { duration: Math.ceil(seconds / 60) } : {}),
       };
     });
-    const program = programs.items[0];
     if (program) {
       lessons.push({
         kind: "session",

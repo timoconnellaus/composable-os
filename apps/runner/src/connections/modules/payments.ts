@@ -91,7 +91,7 @@ import type {
   Store,
 } from "../gatekeeper.ts";
 import { stateStore } from "../store.ts";
-import { ACTIONS, type ActionName, type StoredAction } from "./payments-actions.ts";
+import { ACTIONS, type ActionName, every, type StoredAction } from "./payments-actions.ts";
 
 /** The names the client's Stripe keys are sealed under. */
 const STRIPE_SECRET_KEY = "stripe:secret-key";
@@ -473,10 +473,10 @@ function paymentsSession(context: SessionContext): Session {
       await ready();
       const amount = formatMinor(parsed.amount, parsed.currency);
       await observe(queue, {
-        title: sanitizeTitle(`Open a subscription checkout of ${amount} a ${parsed.interval}`),
+        title: sanitizeTitle(`Open a subscription checkout of ${amount} every ${every(parsed)}`),
         description:
           `Opened ${title}'s hosted page to start subscription ` +
-          `${parsed.subscriptionId} at ${amount} every ${parsed.interval}. Nothing is charged ` +
+          `${parsed.subscriptionId} at ${amount} every ${every(parsed)}. Nothing is charged ` +
           "until the payer submits that page, and then only on the provider's own schedule." +
           (parsed.trialDays || parsed.trialEnd
             ? " The first period is free; the card is taken."
@@ -484,6 +484,15 @@ function paymentsSession(context: SessionContext): Session {
         fields: [
           { label: "Subscription", kind: "inline", value: parsed.subscriptionId },
           { label: "Price", kind: "inline", value: `${amount} (${parsed.amount} minor units)` },
+          ...(parsed.firstPart
+            ? [
+                {
+                  label: "Paid at the start",
+                  kind: "inline" as const,
+                  value: `${formatMinor(parsed.firstPart.amount, parsed.currency)} until ${parsed.firstPart.until}`,
+                },
+              ]
+            : []),
           ...(parsed.trialEnd
             ? [{ label: "Free until", kind: "inline" as const, value: parsed.trialEnd }]
             : parsed.trialDays
@@ -518,6 +527,20 @@ function paymentsSession(context: SessionContext): Session {
         description: `Read whether subscription checkout \`${checked}\` on ${title} is open, completed or expired.`,
       });
       return { ref: checked, status: await use((p) => p.getSubscriptionCheckout(checked)) };
+    },
+
+    async expireSubscriptionCheckout(ref: unknown) {
+      const checked = assertProviderRef(ref);
+      // Only the host, for the page it opened itself: anyone else could close a member's page.
+      if (!(await isHostOrdersQueue(queue))) {
+        throw new Error("A subscription checkout is closed only by the host, which opened it.");
+      }
+      await ready();
+      await observe(queue, {
+        title: "Close a subscription checkout",
+        description: `Closed the open page of subscription checkout \`${checked}\` on ${title}: another price was chosen. No money moved.`,
+      });
+      return { ref: checked, status: await use((p) => p.expireSubscriptionCheckout(checked)) };
     },
 
     async getSubscription(ref: unknown) {
@@ -631,7 +654,7 @@ function paymentsSession(context: SessionContext): Session {
       // asks, for a member who proved the address (ADR 0712).
       if (!(await isHostOrdersQueue(queue))) {
         throw new Error(
-          "A customer's email is changed only by the host, after the member proved the address.",
+          "A customer's email is changed only by the host, after the customer proved the address.",
         );
       }
       return change("customer_email", parsed);

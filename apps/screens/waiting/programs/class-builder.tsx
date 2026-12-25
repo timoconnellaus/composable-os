@@ -1,8 +1,8 @@
-// The class program builder (stage 93 step 21, ADR 1300; gym.figcraft, Programs page, "Class
-// builder") as its frames draw it: the Programs pack's own ClassBuilder, mounted with the pack's
-// real hooks over a host whose every answer is the fixture's (class-builder.fixture.ts), read at
-// once so the first picture is the screen and not its loading. Where the frame has the builder
-// (a week, a menu open, a drag held) is `ClassBuilderShown`, which the app never gives.
+// The class program builder (stage 93 step 21, ADR 1300) as its frames draw it: the Programs pack's
+// own ClassBuilder, mounted with the pack's real hooks over a host whose every answer is the
+// fixture's (class-builder.fixture.ts), read at once so the first picture is the screen and not its
+// loading. Where the frame has the builder (a week, a menu open, a drag held) is
+// `ClassBuilderShown`, which the app never gives.
 import {
   createProgramsHooks,
   PROGRAMS_HOOKS_CALL,

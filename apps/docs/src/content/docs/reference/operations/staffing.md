@@ -406,7 +406,7 @@ Tool-only (a shipped pack's tool): put a shift of a weekly pattern back to its p
 
 ## staffing.free
 
-Tool-only (a shipped pack's tool): the free start times of one kind of booked work (a service's appointments, an object declaring staffed.open) between from and to (ISO instants; default the next 7 days, at most 31), soonest first, each with who is free then (the shift's person values, a coach profile) and the first free room. Free means within open hours, not away, no other shift (buffers included), a room free, no closure, not over the client's own; for a customer or a visitor also inside the booking window. providers limits it to some (at most 20); client is whose own bookings to leave out (a customer: themselves, the default, or a child of theirs). Never says why a time is not free. Read-only.
+Tool-only (a shipped pack's tool): the free start times of one kind of booked work (a service's appointments, an object declaring staffed.open) between from and to (ISO instants; default the next 7 days, at most 31), soonest first, each with who is free then (the shift's person values, a staff profile) and the first free room. Free means within open hours, not away, no other shift (buffers included), a room free, no closure, not over the client's own; for a customer or a visitor also inside the booking window. providers limits it to some (at most 20); client is whose own bookings to leave out (a customer: themselves, the default, or a child of theirs). Never says why a time is not free. Read-only.
 
 |  |  |
 | --- | --- |
@@ -421,10 +421,13 @@ Tool-only (a shipped pack's tool): the free start times of one kind of booked wo
 | --- | --- | --- | --- | --- |
 | `object` | string | yes | min length 1, max length 81 |   |
 | `kind` | string | yes | min length 1, max length 64 | The kind record (a service) |
+| `length` | string |   | min length 1, max length 64 | One of the kind's own lengths, by its record; left out, the kind's length |
+| `moving` | string |   | min length 1, max length 64 | One the caller may read that is being moved: the times are for as long as it was booked for, whatever the kind or its length says now; length is then not read |
 | `from` | string (date-time) |   | pattern `^(?:(?:\d\d[2468][048]\|\d\d[13579][26]\|\d\d0[48]\|[02468][048]00\|[13579][26]00)-02-29\|\d{4}-(?:(?:0[13578]\|1[02])-(?:0[1-9]\|[12]\d\|3[01])\|(?:0[469]\|11)-(?:0[1-9]\|[12]\d\|30)\|(?:02)-(?:0[1-9]\|1\d\|2[0-8])))T(?:(?:[01]\d\|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$` |   |
 | `to` | string (date-time) |   | pattern `^(?:(?:\d\d[2468][048]\|\d\d[13579][26]\|\d\d0[48]\|[02468][048]00\|[13579][26]00)-02-29\|\d{4}-(?:(?:0[13578]\|1[02])-(?:0[1-9]\|[12]\d\|3[01])\|(?:0[469]\|11)-(?:0[1-9]\|[12]\d\|30)\|(?:02)-(?:0[1-9]\|1\d\|2[0-8])))T(?:(?:[01]\d\|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$` |   |
 | `providers` | array of string |   | at least 1, at most 20 |   |
 | `client` | string |   | min length 1, max length 64 | A Person id |
+| `until` | string |   | min length 1, max length 60 | A request the object declares (cancel): each of the first 20 times then says until when it is in time for one made at it, so the caller is told before they book |
 
 ### Output
 
@@ -435,6 +438,8 @@ Tool-only (a shipped pack's tool): the free start times of one kind of booked wo
 | `times[].endsAt` | string | yes |   |   |
 | `times[].providers` | array of string | yes |   |   |
 | `times[].room` | string or null | yes |   |   |
+| `times[].until` | string or null |   |   |   |
+| `zone` | string | yes |   | The organisation's time zone, which days and times are shown in |
 
 ## staffing.hours.clear
 
@@ -1495,7 +1500,7 @@ No fields.
 | `patterns[].zone` | string | yes |   |   |
 | `patterns[].account` | string or null | yes |   |   |
 | `patterns[].name` | string or null | yes |   |   |
-| `patterns[].noAccount` | boolean | yes |   | Its person has no staff account (a visiting coach) |
+| `patterns[].noAccount` | boolean | yes |   | Its person has no staff account (someone from outside) |
 | `truncated` | boolean | yes |   |   |
 
 ## staffing.payBases
@@ -1937,7 +1942,7 @@ Tool-only (a shipped pack's tool): say whether a staff account may do a kind of 
 
 ## staffing.setPattern
 
-Tool-only (a shipped pack's tool): change a weekly pattern's regular person (a class series' coach, a duty series' person), or nobody (null), from a local date (today when left out). Someone who rosters; an AI's request waits for a person. The shifts from that date follow, except those that keep their own person; refused whole when it would put the person on two shifts at once on any date (double_booked, naming the dates). Returns the series.
+Tool-only (a shipped pack's tool): change a weekly pattern's regular person (a class series' staff member, a duty series' person), or nobody (null), from a local date (today when left out). Someone who rosters; an AI's request waits for a person. The shifts from that date follow, except those that keep their own person; refused whole when it would put the person on two shifts at once on any date (double_booked, naming the dates). Returns the series.
 
 |  |  |
 | --- | --- |
@@ -2744,7 +2749,7 @@ Tool-only (a shipped pack's tool): live shifts with nobody on them from now for 
 
 ## staffing.week
 
-Tool-only (a shipped pack's tool): the roster, every live shift of every kind (classes, duty shifts) from `from` to `to` (local dates in the organisation's zone, both included; at most 62 days), in order of start: its kind, title, times, place, who is on it (and whether it is you), whether it has nobody on it, and its open offer (`truncated` when more than 1,000 of one kind fall in the range). `mine` keeps your own shifts, `account` one person's. Someone who rosters also gets each shift's warnings. A shift whose title may name a client (an appointment) shows its kind as its title, except to its own person and those who roster. Never a class's bookings, places or list, nor any member. Read-only.
+Tool-only (a shipped pack's tool): the roster, every live shift of every kind (classes, duty shifts) from `from` to `to` (local dates in the organisation's zone, both included; at most 62 days), in order of start: its kind, title, times, place, who is on it (and whether it is you), whether it has nobody on it, and its open offer (`truncated` when more than 1,000 of one kind fall in the range). `mine` keeps your own shifts, `account` one person's. Someone who rosters also gets each shift's warnings. A shift whose title may name a client (an appointment) shows its kind as its title, except to its own person and those who roster. Never a class's bookings, places or list, nor any customer. Read-only.
 
 |  |  |
 | --- | --- |
@@ -2779,7 +2784,7 @@ Tool-only (a shipped pack's tool): the roster, every live shift of every kind (c
 | `shifts[].zone` | string or null | yes |   |   |
 | `shifts[].place` | string or null | yes |   |   |
 | `shifts[].uncovered` | boolean | yes |   | Nobody is on it |
-| `shifts[].noAccount` | boolean | yes |   | Its person has no staff account (a visiting coach): covered, on nobody's roster |
+| `shifts[].noAccount` | boolean | yes |   | Its person has no staff account (someone from outside): covered, on nobody's roster |
 | `shifts[].account` | string or null | yes |   |   |
 | `shifts[].name` | string or null | yes |   |   |
 | `shifts[].mine` | boolean | yes |   | Its person is the reader |

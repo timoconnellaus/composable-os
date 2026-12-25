@@ -180,3 +180,9 @@ The owner settled what this ADR left for later, recorded in ADR
 Decision 5's wording, as the product's (ADR 1002), is built as a glossary: the platform names the
 terms, a product gives its words for them, and a label refers to a term
 ([ADR 1400](1400-a-products-own-words.md)). The packs' own labels are not moved to terms yet.
+
+## Amended 2026-12-25 (stage 78 step 6): the one exception is gone
+
+Courses requires neither Programs nor Content (ADR [0478](0478-the-courses-pack.md), amended the same
+day), so decision 2 holds for every shipped pack. `TIER_EXCEPTIONS` and the mechanism that read it are
+removed: a general pack that requires a domain pack is refused, with no way to list one.

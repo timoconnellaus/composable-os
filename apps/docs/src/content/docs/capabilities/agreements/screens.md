@@ -12,11 +12,11 @@ Its blocks, for client apps (copied with `cos add`) and the admin, each drawn wi
 
 Web. Agree to one document (stage 44 step 5), for the web: the version the host gave, its words, a health form's questions, the tick label and its box, the typed name and, for a document agreed to by drawing, the signature pad. [The block](/reference/blocks/web-agree/).
 
-<img class="cos-screen" src="/screens/web-agree.png" alt="web-agree, drawn with dummy data" width="720" height="855" loading="lazy" decoding="async" />
+<img class="cos-screen" src="/screens/web-agree.png" alt="web-agree, drawn with dummy data" width="720" height="875" loading="lazy" decoding="async" />
 
 ### native-agree
 
-Native. Agree to one document (stage 44 step 5), for the mobile app: the version the host gave, its words, a health form's questions, the tick label and its box, the typed name and, for a document agreed to by drawing, the signature pad. [The block](/reference/blocks/native-agree/).
+Native. Agree to one document (stage 44 step 5), for the mobile app: the version the host gave, its words, a health form's questions, the tick label and its box, the typed name and, for a document agreed to by drawing, the signature pad (agree-fields.tsx). [The block](/reference/blocks/native-agree/).
 
 <img class="cos-screen cos-screen-native" src="/screens/native-agree.png" alt="native-agree, drawn with dummy data" width="390" height="844" loading="lazy" decoding="async" />
 
@@ -24,7 +24,7 @@ Native. Agree to one document (stage 44 step 5), for the mobile app: the version
 
 Web. "Before you go on" (stage 44 step 5), for the web: shown after sign-in when the host says something is due (me.agreements.due). [The block](/reference/blocks/web-agreements-due/).
 
-<img class="cos-screen" src="/screens/web-agreements-due.png" alt="web-agreements-due, drawn with dummy data" width="720" height="796" loading="lazy" decoding="async" />
+<img class="cos-screen" src="/screens/web-agreements-due.png" alt="web-agreements-due, drawn with dummy data" width="720" height="816" loading="lazy" decoding="async" />
 
 ### native-agreements-due
 

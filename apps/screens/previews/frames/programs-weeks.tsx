@@ -1,7 +1,6 @@
-// The sample data of WeeksView's frames (design/apps/gym.figcraft#266997), written by design/tools/gen.mjs
-// --fixture: each frame's rows and data as the design draws them, edited by the step into the
-// operation's output shape. A frames check draws the screen with each (design/frames.json). The
-// grid is drawn by hand (program-editor.tsx's WeeksGrid) from the sample program (programs-sample.ts).
+// The sample data of WeeksView's mock-ups: each one's rows and data, in the operation's output
+// shape. The grid is drawn by hand (program-editor.tsx's WeeksGrid) from the sample program
+// (programs-sample.ts).
 import { type At, weeksGrid } from "@composable-os/pack-programs/client";
 import type { ReactNode } from "react";
 import {

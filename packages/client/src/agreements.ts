@@ -12,8 +12,11 @@
 // What a person types, draws and answers is personal data, and health answers are health
 // information: nothing here logs, stores or sends them anywhere but the one call that agrees.
 // They live in a block's memory until that call, and the block forgets them after it.
-import { formatDayTime } from "./display.ts";
+
+import { formatClock, formatDay, formatDayTime } from "./display.ts";
+import { hostDetails } from "./errors.ts";
 import { type ClientHolding, type PackClient, packHooks } from "./hooks.ts";
+import { joinName } from "./names.ts";
 
 // --- What the host answers ------------------------------------------------------------------------
 
@@ -21,6 +24,8 @@ import { type ClientHolding, type PackClient, packHooks } from "./hooks.ts";
 export interface AgreementQuestion {
   key: string;
   text: string;
+  /** The question as a parent or guardian is asked it, with `{name}` for the child's. */
+  childText?: string;
   noteOnYes: boolean;
 }
 
@@ -34,6 +39,8 @@ export interface AgreementVersion {
   /** Rich text (ADR 0440), without pictures, embeds or buttons. */
   body: unknown;
   tickLabel: string;
+  /** The words beside the box for a parent or guardian (`wordedForChild`). */
+  childTickLabel?: string | null;
   questions: AgreementQuestion[] | null;
   /** Tick and type a name, or type a name and draw a signature: the business's choice. */
   how: "typed" | "drawn";
@@ -56,6 +63,8 @@ export interface DueDocument {
 export interface DuePerson {
   personId: string;
   name: string;
+  /** A child's first name, for the words their parent or guardian reads. */
+  firstName?: string | null;
   self: boolean;
   /** False for a person a parent or guardian agrees for: the host refuses their own agreement. */
   canAgree: boolean;
@@ -109,6 +118,10 @@ export interface AcceptanceDetail extends AcceptanceSummary {
   typedName: string | null;
   signature: Signature | null;
   answers: HealthAnswer[] | null;
+  /** It holds health answers that are not this reader's to see. */
+  answersWithheld?: boolean;
+  /** A child's first name, when the words were put to their parent or guardian (`wordedForChild`). */
+  childName?: string | null;
 }
 
 export interface Accepted {
@@ -118,7 +131,31 @@ export interface Accepted {
   acceptedAt: string;
   /** The address the copy goes to, or null when none is sent. */
   copyTo?: string | null;
+  /** The child had asked for this, nothing they asked for is due any more, and they are told. */
+  told?: boolean;
 }
+
+/** What a member's parent or guardian is asked to agree to for them, and who can be asked. */
+export interface AskedState {
+  /** They are under 18: a parent or guardian agrees for them. */
+  needsGuardian: boolean;
+  /** Those linked to them. `reachable`: the business can email them. `asked`: the open ask went. */
+  guardians: { name: string; reachable: boolean; asked: boolean }[];
+  ask: {
+    documentIds: string[];
+    about: AskAbout | null;
+    askedAt: string;
+    againAt: string | null;
+    askAgainFrom: string;
+  } | null;
+  /** When they asked the business to link someone, while nobody is linked. */
+  businessAskedAt: string | null;
+  /** What their last ask was about, once all it asked for has been agreed to. */
+  agreed?: { about: AskAbout; at: string } | null;
+}
+
+/** What a member was on when they had to ask: a class. */
+export type AskAbout = { object: string; id: string };
 
 /** The operations this entry calls, as the generated client types them. */
 export type AgreementsOperations = {
@@ -137,6 +174,17 @@ export type AgreementsOperations = {
     kind: "mutation";
     input: AgreeInput & { forPersonId?: string };
     output: Accepted;
+  };
+  "me.agreements.asked": { kind: "query"; input: Record<string, never>; output: AskedState };
+  "me.agreements.ask": {
+    kind: "mutation";
+    input: { documentIds?: string[]; about?: AskAbout };
+    output: AskedState;
+  };
+  "me.agreements.askBusiness": {
+    kind: "mutation";
+    input: Record<string, never>;
+    output: AskedState;
   };
   "agreement.guestVersions": {
     kind: "query";
@@ -176,16 +224,6 @@ const CHANGED_WORDS = "What must be agreed to changed just now. Please read it a
 
 function record(value: unknown): Record<string, unknown> | null {
   return value !== null && typeof value === "object" ? (value as Record<string, unknown>) : null;
-}
-
-/** The host's details of an error: its own, or a pack tool's that carries the host's inside. */
-function hostDetails(error: unknown): Record<string, unknown> | null {
-  const details = record(record(error)?.details);
-  if (!details) return null;
-  if (typeof details.rule === "string") return details;
-  // A pack tool's refusal (`extension_error`) carries the host's code and details inside.
-  const inner = record(details.details);
-  return inner && typeof inner.rule === "string" ? inner : null;
 }
 
 function refusedDocuments(value: unknown): RefusedDocument[] {
@@ -369,6 +407,21 @@ export function agreedByWords(acceptance: AcceptanceSummary, me: string | null):
   return acceptance.personId === me ? "Agreed by you" : "Agreed by them";
 }
 
+/** Names in a sentence: "Hannah Okafor", "Hannah Okafor and Sam Okafor", "A, B or C". */
+export function namesInWords(names: readonly string[], join: "and" | "or" = "and"): string {
+  return names.length < 2
+    ? (names[0] ?? "")
+    : `${names.slice(0, -1).join(", ")} ${join} ${names.at(-1)}`;
+}
+
+/** When something was asked: "at 10:10 am" today, "on Tue 3 Dec at 10:10 am" before that. */
+export function askedTime(iso: string, zone?: string | null, now = new Date()): string {
+  const clock = formatClock(iso, zone);
+  return formatDay(iso, { zone }) === formatDay(now, { zone })
+    ? `at ${clock}`
+    : `on ${formatDay(iso, { zone, weekday: "short", year: false })} at ${clock}`;
+}
+
 /** "A copy is on its way to …", or a plain confirmation when no copy is sent. */
 export function copyWords(accepted: Pick<Accepted, "copyTo">): string {
   return accepted.copyTo
@@ -463,7 +516,9 @@ export function runText(run: AgreementRun): string {
 /** What the person has given so far, before they agree. In memory only. */
 export interface AgreeForm {
   ticked: boolean;
-  typedName: string;
+  /** Their name in its two boxes: the host keeps them joined, as the name typed. */
+  firstName: string;
+  lastName: string;
   /** Each question's answer by key: yes, no, or not answered yet, and a note on a yes. */
   answers: Record<string, { yes: boolean | null; note: string }>;
 }
@@ -471,7 +526,7 @@ export interface AgreeForm {
 export function emptyAgreeForm(version: Pick<AgreementVersion, "questions">): AgreeForm {
   const answers: AgreeForm["answers"] = {};
   for (const q of version.questions ?? []) answers[q.key] = { yes: null, note: "" };
-  return { ticked: false, typedName: "", answers };
+  return { ticked: false, firstName: "", lastName: "", answers };
 }
 
 /** A field the person still has to fill in: the box, the name, an answer, a note, the signature. */
@@ -500,10 +555,10 @@ export function agreeProblems(
     }
   }
   if (!form.ticked) problems.push({ field: "ticked", message: "Tick the box to agree" });
-  const name = form.typedName.trim();
-  if (!name) problems.push({ field: "typedName", message: "Type your name" });
-  else if (name.length > TYPED_NAME_MAX) {
-    problems.push({ field: "typedName", message: "A name is at most 200 characters" });
+  if (!form.firstName.trim()) {
+    problems.push({ field: "firstName", message: "Add your first name" });
+  } else if (joinName(form.firstName, form.lastName).length > TYPED_NAME_MAX) {
+    problems.push({ field: "firstName", message: "A name is at most 200 characters" });
   }
   if (version.how === "drawn" && !signatureEnough(signature)) {
     problems.push({ field: "signature", message: "Draw your signature in the box" });
@@ -517,7 +572,10 @@ export function agreeInput(
   form: AgreeForm,
   signature: Signature | null,
 ): AgreeInput {
-  const input: AgreeInput = { versionId: version.id, typedName: form.typedName.trim() };
+  const input: AgreeInput = {
+    versionId: version.id,
+    typedName: joinName(form.firstName, form.lastName),
+  };
   if (version.how === "drawn" && signature) input.signature = signature;
   if (version.questions?.length) {
     input.answers = version.questions.map((q) => {
@@ -714,6 +772,9 @@ export const AGREEMENTS_HOOKS_CALL = {
   useMine: ["me.agreements.list"],
   useAcceptance: ["me.agreements.get"],
   useAccept: ["me.agreements.accept"],
+  useAsked: ["me.agreements.asked"],
+  useAsk: ["me.agreements.ask"],
+  useAskBusiness: ["me.agreements.askBusiness"],
   useGuestVersions: ["agreement.guestVersions"],
 } as const;
 
@@ -762,6 +823,18 @@ function allAgreementsHooks(
      */
     useAccept() {
       return useMutation({ ...api.mutation("me.agreements.accept"), gcTime: 0 });
+    },
+    /** For a member under 18: who can agree for them, and what they have asked already. */
+    useAsked() {
+      return useQuery(api.query("me.agreements.asked", {}));
+    },
+    /** Ask the parents and guardians linked to them to agree for them. */
+    useAsk() {
+      return useMutation(api.mutation("me.agreements.ask"));
+    },
+    /** Nobody is linked to them: ask the business to link a parent or guardian. */
+    useAskBusiness() {
+      return useMutation(api.mutation("me.agreements.askBusiness"));
     },
     /** A visitor's: the words of the versions a buying call's refusal named. */
     useGuestVersions(versionIds: readonly string[]) {

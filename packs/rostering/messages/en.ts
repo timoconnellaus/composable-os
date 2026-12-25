@@ -1,17 +1,16 @@
-// The Rostering pack's words: its screens as the Tradies designs draw them.
-// Each word key its screens show, with the words its design gives it (the layer named by the key in
-// design/apps/<product>.figcraft). Words with values name each one {name}, and t() fills them from
-// the values given. Written from the design by stage 96 step 13; stage 94 makes this the words file
-// its checks read.
+// The Rostering pack's words: its screens as the Tradies designs draw them. Each word key its
+// screens show, with its words. Words with values name each one {name}, and t() fills them from the
+// values given. Stage 94 makes this the words file its checks read.
+import { packWords } from "@composable-os/sdk/messages";
+
 export const WORDS: Record<string, string> = {
   "trade.common.cancel": "Cancel",
   "trade.roster.action.addShift": "Add a shift",
   "trade.roster.empty.action": "Copy the shifts from {week}",
   "trade.roster.empty.title": "No shifts set for this week",
   "trade.roster.empty.weekShifts": "The week of {week} has {shifts} shifts for {people} people.",
-  "trade.roster.error.atTafe": "{person} is at TAFE all day on {day}.",
   "trade.roster.form.add": "Add shift and tell Pat",
-  "trade.roster.form.chooseAnotherDay": "Choose another day",
+  "trade.roster.form.addAnyway": "Add anyway and tell {person}",
   "trade.roster.form.chooseWhoAndDay": "Choose who and a day",
   "trade.roster.form.day": "Day",
   "trade.roster.form.day.placeholder": "Choose a day",
@@ -139,14 +138,8 @@ export const WORDS: Record<string, string> = {
   "trade.timeOff.toast.whenTold": "{when}. {person} is told.",
 };
 
-/** The words for a key, with each {name} filled from the values given (nothing for a value not given). */
-export function t(
-  key: string,
-  values?: Record<string, string | number | null | undefined>,
-): string {
-  const words = WORDS[key] ?? key;
-  if (!values) return words;
-  return words.replace(/\{([A-Za-z_]\w*)\}/g, (said, name: string) =>
-    name in values ? String(values[name] ?? "") : said,
-  );
-}
+/**
+ * The words for a key, with each {name} filled from the values given and each {term:...} in the
+ * product's own words (ADR 1400).
+ */
+export const t = packWords(WORDS);

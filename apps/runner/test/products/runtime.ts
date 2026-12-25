@@ -6,6 +6,7 @@
 // registers it itself: there the suite's setup has started the runner already, and `env` is the
 // file's own (`@composable-os/db/testing/env`, the pool's `env` in workerd).
 import { exports as workerExports } from "cloudflare:workers";
+import { createHash } from "node:crypto";
 import {
   type ActingUser,
   beginProductSetup,
@@ -16,12 +17,16 @@ import {
   installShippedExtensions,
   invokeByName,
   newId,
+  personCodeKeys,
+  productDefinitionKey,
   refreshSchemaRegistry,
   runProductSetup,
   setDeployedProduct,
   setDeployedTestEnvironment,
 } from "@composable-os/core";
 import { env } from "@composable-os/db/testing/env";
+import type { Product } from "@composable-os/products";
+import { productById } from "@composable-os/products/built";
 import type {
   CustomerHandle,
   HarnessRuntime,
@@ -33,6 +38,9 @@ import { shippedExtensions } from "../../src/extensions/shipped-list.ts";
 import { integrationRuntime } from "../../src/integrations/runtime.ts";
 import { rawSql } from "../database.ts";
 import { db, host, unique } from "../helpers.ts";
+
+/** The keys of check-in codes, PINs and door codes, which the app derives from its own secret. */
+const PERSON_CODES = personCodeKeys("a-made-up-secret-for-the-products-tests");
 
 /** The extension host of a deployment whose product lists `packs`. */
 function deployment(packs: readonly string[]): ExtensionHost {
@@ -53,6 +61,23 @@ function deployment(packs: readonly string[]): ExtensionHost {
   };
 }
 
+/**
+ * What a deployment of `product` sets: the id of a product this release carries as it is, or a
+ * product written in a test pinned by its hash, as `cos deploy` pins a client repository's own.
+ */
+async function deployedAs(product: Product): Promise<object> {
+  if (productById(product.id)) return { COS_PRODUCT: product.id };
+  const bytes = new TextEncoder().encode(JSON.stringify(product));
+  const hash = createHash("sha256").update(bytes).digest("hex");
+  return {
+    COS_PRODUCT_DEFINITION: hash,
+    BLOBS: {
+      get: async (key: string) =>
+        key === productDefinitionKey(hash) ? { arrayBuffer: async () => bytes.buffer } : null,
+    },
+  };
+}
+
 export function harnessRuntime(): HarnessRuntime {
   let extensionHost: ExtensionHost = host;
   const integrations = integrationRuntime(env);
@@ -64,6 +89,7 @@ export function harnessRuntime(): HarnessRuntime {
     integrations,
     extensionHost,
     automationHost: automationHost(env),
+    personCodes: PERSON_CODES,
     ...(at ? { clock: () => at } : {}),
   });
   /** The account as the pipeline reads it now (its role changes with a pack role). */
@@ -83,7 +109,7 @@ export function harnessRuntime(): HarnessRuntime {
       const main = (workerExports as { default?: { ping(): Promise<unknown> } }).default;
       if (main) await main.ping();
       extensionHost = deployment(product.packs);
-      setDeployedProduct({ COS_PRODUCT: product.id });
+      await setDeployedProduct(await deployedAs(product));
       setDeployedTestEnvironment({ COS_TEST_ENVIRONMENT: "true" });
       await refreshSchemaRegistry(db.query);
       const installed = await installShippedExtensions({ db, host: extensionHost });
@@ -166,6 +192,7 @@ export function harnessRuntime(): HarnessRuntime {
         db,
         integrations,
         extensionHost,
+        personCodes: PERSON_CODES,
         ...(at ? { clock: () => at } : {}),
       });
     },

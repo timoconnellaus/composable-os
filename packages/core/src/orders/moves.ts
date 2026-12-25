@@ -36,6 +36,8 @@ import { newId } from "../ids.ts";
 import { notifyStatements } from "../notifications/send.ts";
 import { type HandlerContext, type RecordChange, recordHostChange } from "../operation.ts";
 import { createRecord, updateRecord } from "../operations/record.ts";
+import { enforceHold } from "../person-stops/enforce.ts";
+import { personMay } from "../person-stops/may.ts";
 import { type Principal, placedAs } from "../principals.ts";
 import { viewColumnOf } from "../records/columns.ts";
 import { type MoveHook, onEveryRecordMove, onRecordMove } from "../records/lifecycle.ts";
@@ -117,7 +119,7 @@ async function buyerSees(
  * (ADR 0428), and an author for the row. Not a spread: on a guest's call the context has members
  * that throw when read.
  */
-function hostView(ctx: HandlerContext): HandlerContext {
+export function hostView(ctx: HandlerContext): HandlerContext {
   if (ctx.principal.kind === "staff") return ctx;
   const caller = ctx.principal;
   return Object.create(ctx, {
@@ -287,6 +289,8 @@ export async function startHeld(ctx: HandlerContext, input: StartHeldInput): Pro
     ...(madeBy && payer && caller.kind === "customer" ? { [madeBy]: payer } : {}),
     ...(moves.order ? { [moves.order]: orderId } : {}),
   };
+  // On hold is said first, before anything about the record itself (ADR 2060).
+  await enforceHold(ctx, object, null, after, { written: {}, imported: false });
   // The record's own rules, judged as the caller's create would be (staff: only "closed"), with
   // the guard that what they are read through does not move before this batch commits.
   await assertCreateRules(host, object, after, caller.kind === "staff" ? "staff" : "customer");
@@ -694,6 +698,19 @@ async function settle(
       return;
     }
   }
+  // Paid as a visitor with the address of someone on hold: it stands, and staff are told (ADR 2060).
+  if (owner && !made && !values[ownerField] && object.personRules) {
+    const may = await personMay(ctx.db, owner, ctx.now);
+    if (!may.book) {
+      await tellAdmins(
+        ctx,
+        orderId,
+        "Someone on hold paid as a visitor",
+        `Order ${orderId} was paid as a visitor with the address of a person whose bookings are on ` +
+          "hold. The booking stands: cancel it if they should not come.",
+      );
+    }
+  }
   await whileMoving(ctx, recordId, () =>
     updateRecord(
       ctx,
@@ -735,6 +752,11 @@ async function liveTwin(
     }
     const stateColumn = stateField ? columnOf(stateField) : null;
     if (stateColumn && rule.states?.length) q = q.where(stateColumn, "in", [...rule.states]);
+    if (rule.whenEmpty !== undefined) {
+      const column = columnOf(rule.whenEmpty);
+      if (!column || (values[rule.whenEmpty] ?? null) !== null) continue;
+      q = q.where(column, "is", null);
+    }
     if (await q.executeTakeFirst()) return true;
   }
   return false;
@@ -852,29 +874,31 @@ const orderMoves: MoveHook = async (outer, move) => {
 
 /**
  * The lines of an order that move a record (`sellable.moves`, ADR 0560: a drop-in), each with
- * whether its record is in its paid state now. Such an order is paid in full or not at all: its
+ * whether its record is in its paid state now and whose it is. Such an order is paid in full or not at all: its
  * record moves once, at the first payment, and there is no move back from paid (ADR 0694).
  */
 export async function movedRecords(
   ctx: HandlerContext,
   orderId: string,
-): Promise<{ object: string; recordId: string; paid: boolean }[]> {
+): Promise<{ object: string; recordId: string; paid: boolean; personId: string | null }[]> {
   const lines = await ctx.db
     .selectFrom("core_order_line")
     .select(["object_type", "record_id"])
     .where("order_id", "=", orderId)
     .execute();
-  const out: { object: string; recordId: string; paid: boolean }[] = [];
+  const out: { object: string; recordId: string; paid: boolean; personId: string | null }[] = [];
   for (const line of lines) {
     const object = getObject(line.object_type);
     const moves = movesOf(object);
     const field = object?.states?.field;
     if (!object || !moves || !field) continue;
     const values = await storedValues(ctx, object, line.record_id);
+    const owner = object.customer ? values?.[object.customer.field] : null;
     out.push({
       object: line.object_type,
       recordId: line.record_id,
       paid: values?.[field] === moves.paid,
+      personId: typeof owner === "string" ? owner : null,
     });
   }
   return out;

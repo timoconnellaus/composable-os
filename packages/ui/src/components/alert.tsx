@@ -10,7 +10,7 @@ const alertVariants = cva(
         default: "bg-card text-card-foreground",
         destructive: "bg-card text-destructive [&>svg]:text-current",
         // Ours, not shadcn's: something to look at before going on, not an error.
-        warning: "bg-card text-warning-foreground [&>svg]:text-current",
+        warning: "border-warning-border bg-warning-bg text-warning-foreground [&>svg]:text-current",
       },
     },
     defaultVariants: {

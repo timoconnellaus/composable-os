@@ -270,6 +270,8 @@ ADR 1080 is the record. In short:
   components with the pack's sample rows, before it is built
   ([`design/README.md`](../../design/README.md)).
 - A hand-written block's interview agrees a FigCraft frame in place of a mockup.
+- **Amended 2026-12-23 (ADRs 1770 and 1830):** FigCraft is retired. Here and below, what the owner
+  agrees is a mock-up drawn from the shared parts.
 - A pattern is still agreed running, and he still passes every built screen in a `kim review`,
   checked against its frame.
 - Step 13 loses its workbench points; the other steps are unchanged.

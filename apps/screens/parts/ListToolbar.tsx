@@ -11,12 +11,12 @@ export default function ListToolbarPreview() {
       filters={
         <>
           <Select value="in">
-            <SelectTrigger size="sm" className="w-32">
+            <SelectTrigger size="sm" className="w-32" aria-label="Stock">
               <SelectValue>In stock</SelectValue>
             </SelectTrigger>
           </Select>
           <Select value="anywhere">
-            <SelectTrigger size="sm" className="w-44">
+            <SelectTrigger size="sm" className="w-44" aria-label="Kept in">
               <SelectValue>Anywhere</SelectValue>
             </SelectTrigger>
           </Select>

@@ -306,10 +306,25 @@ function refusalOf(failure: DatabaseFailure, error: unknown): OperationError {
         { rule: "location_closed", reason: "closed_meanwhile" },
       );
     }
+    // Stock written on a record counted as another, or that other taken away (migration 2090).
+    const counted = COUNTED_AS_CHECKS.get(failure.constraint ?? "");
+    if (counted) return new ValidationError(counted, { rule: "stock", reason: "counted_as" });
     return new ValidationError("A value is not allowed", { reason: messageOf(error) });
   }
   return new OperationError("internal", "Internal error", { reason: messageOf(error) });
 }
+
+/** core_capacity's checks on a thing sold counted as another record (ADR 1930), by name. */
+const COUNTED_AS_CHECKS: ReadonlyMap<string, string> = new Map([
+  [
+    "core_capacity_sold_from_uncounted",
+    "This is counted as another record: change the stock on that one",
+  ],
+  [
+    "core_capacity_sold_from_tied",
+    "Something sold is counted as this record: stop that before removing it",
+  ],
+]);
 
 /** A payment or refund guard's codes (migration 0952): `core_order_payment_…`, `core_order_refund_…`. */
 const PAYMENT_GUARD = /^core_order_(?:payment|refund)_[a-z]+$/;
@@ -426,6 +441,29 @@ const REFUSALS: Refusal[] = [
         "The payment page for this order is already open, so its price cannot change: cancel it and start a new one",
         { rule: "checkout_open" },
       ),
+  },
+  // Credit and gift cards (migration 2350, ADR 2150): spent somewhere else a moment before, or
+  // given a moment before by the same person.
+  {
+    rules: ["core_stored_value_short"],
+    refuse: () =>
+      new ConflictError("There is not that much left: some of it was just used. Look again.", {
+        rule: "credit_short",
+      }),
+  },
+  {
+    rules: ["core_stored_value_ledger", "core_stored_value_kept", "core_stored_value_fixed"],
+    refuse: () =>
+      new ConflictError("This credit changed a moment ago, so nothing was done. Look again.", {
+        rule: "credit_changed",
+      }),
+  },
+  {
+    rules: ["core_stored_value_given"],
+    refuse: () =>
+      new ConflictError("You gave other credit a moment ago, so this was not given. Try again.", {
+        rule: "credit_limit",
+      }),
   },
   {
     rules: ["core_order_checkout_stale"],
@@ -660,6 +698,36 @@ const REFUSALS: Refusal[] = [
     refuse: () =>
       new ConflictError("That time is not free. Nothing was changed: choose another free time.", {
         rule: "not_free_time",
+      }),
+  },
+  // One Person past a limit on how much they book (migration 2330, ADR 2131): another of their
+  // bookings committed after the read before this write.
+  {
+    rules: ["core_limit_overlap"],
+    refuse: () =>
+      new ConflictError("They have another at the same time, so nothing was changed.", {
+        rule: "limit_overlap",
+      }),
+  },
+  {
+    rules: ["core_limit_in_row"],
+    refuse: () =>
+      new ConflictError("Two in a row are not allowed, so nothing was changed.", {
+        rule: "limit_in_row",
+      }),
+  },
+  {
+    rules: ["core_limit_in_day"],
+    refuse: () =>
+      new ConflictError("They have the most allowed in a day, so nothing was changed.", {
+        rule: "limit_in_day",
+      }),
+  },
+  {
+    rules: ["core_limit_at_once"],
+    refuse: () =>
+      new ConflictError("They have the most allowed at once, so nothing was changed.", {
+        rule: "limit_at_once",
       }),
   },
   // A personal link used, or expired, while these answers were being kept (migration 1010, ADR
@@ -1092,10 +1160,10 @@ const REFUSALS: Refusal[] = [
   {
     rules: ["core_cool_off_used"],
     refuse: () =>
-      new ConflictError(
-        "Cooling off has been used for this member before: it is once per member.",
-        { rule: "cooling_off", reason: "used" },
-      ),
+      new ConflictError("Cooling off has been used before: it is once per person.", {
+        rule: "cooling_off",
+        reason: "used",
+      }),
   },
   {
     rules: ["core_cool_off_exists"],
@@ -1284,6 +1352,14 @@ const REFUSALS: Refusal[] = [
     rules: ["core_agreement_minor_self"],
     refuse: () =>
       new ForbiddenError("A parent or guardian agrees for you.", { rule: "agreement_minor" }),
+  },
+  // A parent agreeing for a dependant whose date of birth says they are grown (migration 2240).
+  {
+    rules: ["core_agreement_not_a_minor"],
+    refuse: () =>
+      new ForbiddenError("They are old enough to agree for themselves.", {
+        rule: "agreement_not_a_minor",
+      }),
   },
   // An agreement's copy (migration 0854, ADR 0645): where it goes is the host's records', and
   // never changes once written. The message names the rule, never the address.

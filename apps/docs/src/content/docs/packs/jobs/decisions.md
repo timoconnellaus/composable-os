@@ -26,9 +26,12 @@ The decisions this pack rests on, as recorded in the repository's ADRs.
 | [ADR 0756](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/0756-the-jobs-pack.md) | The Jobs pack |
 | [ADR 0757](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/0757-billable-lines-taken-once-released-on-void.md) | `billable`: lines an invoice takes once, released on void |
 | [ADR 0863](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/0863-a-state-only-tools-leave-keeps-its-record-out-of-the-trash.md) | A state only tools leave keeps its record out of the Trash |
+| [ADR 1370](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/1370-pipelines-follow-ups-and-campaigns.md) | Pipelines, follow-ups on a step, and campaigns |
 | [ADR 1380](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/1380-a-trades-settings-and-price-list-in-jobs.md) | A trade's settings and price list in Jobs |
 | [ADR 1381](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/1381-crews-and-whole-days-in-jobs.md) | Crews and whole days in Jobs |
 | [ADR 1382](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/1382-a-work-order-is-a-record-of-its-own.md) | A work order is a record of its own |
 | [ADR 1383](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/1383-how-a-job-is-priced-and-urgent.md) | How a job is priced, and urgent |
+| [ADR 1471](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/1471-message-blanks-in-a-staff-members-text.md) | Message blanks a pack declares, filled by the host in a staff member's text |
+| [ADR 1860](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/1860-a-booking-form-makes-a-job.md) | A booking form on the website makes a job |
 
 The specification is stage 39's, [39-jobs.md](https://github.com/timoconnellaus/composable-os/blob/main/docs/stages/39-jobs.md).

@@ -4,7 +4,7 @@ description: "What a screen draws at one width only where a class cannot hide it
 editUrl: false
 ---
 
-What a screen draws at one width only where a class cannot hide it: a part open in a portal (a sheet, a dialog) is drawn outside the screen, beyond the reach of md:hidden on the screen. The generator (design/tools/gen.mjs) wraps such a part in it when a screen's phone and desk frames draw it differently, so only the one for the window's width is open.
+What a screen draws at one width only where a class cannot hide it: a part open in a portal (a sheet, a dialog) is drawn outside the screen, beyond the reach of md:hidden on the screen. Wrap such a part in it when the screen draws it differently on a phone and at a desk, so only the one for the window's width is open.
 
 <img class="cos-screen" src="/screens/ui-at-width.png" alt="ui-at-width, drawn with dummy data" width="480" height="94" loading="lazy" decoding="async" />
 

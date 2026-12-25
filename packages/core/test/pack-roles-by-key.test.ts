@@ -1,5 +1,6 @@
 // ADR 0990: a pack role is named by its key. Bookings' `coach` and Programs' `coach` are one role:
-// an admin sees one Coach, a holder gets both packs' parts added up whichever pack's spelling it
+// an admin sees one role, called what the product calls its staff (these tests name no product, so
+// "Staff member"), a holder gets both packs' parts added up whichever pack's spelling it
 // holds, and each part's limits hold on that pack's tools alone. Each pack alone still gives only
 // its own part. And the release never presents one label for two different roles (UI rule U13).
 import { jsonColumn } from "@composable-os/db";
@@ -80,11 +81,11 @@ beforeAll(async () => {
 describe("the release's roles (U13: one word, one meaning)", () => {
   it("no two different roles share a label, and a key shared by packs has one label", () => {
     expect(packRoleLabelClashes(manifests)).toEqual([]);
-    // The coach is a key three packs share, and the stockroom is the shop's and the Stock pack's
+    // The coach is a key four packs share, and the stockroom is the shop's and the Stock pack's
     // (one person counts both); the door and the team are their pack's own.
     const declaring = (key: string) =>
       manifests.filter((m) => Object.hasOwn(m.roles ?? {}, key)).map((m) => m.id);
-    expect(declaring("staffmember")).toEqual(["bookings", "programs", "rostering"]);
+    expect(declaring("staffmember")).toEqual(["bookings", "levels", "programs", "rostering"]);
     expect(declaring("stockroom")).toEqual(["shop", "stockkeeping"]);
     for (const key of ["door", "team"]) expect(declaring(key)).toHaveLength(1);
   });
@@ -116,9 +117,9 @@ describe("the release's roles (U13: one word, one meaning)", () => {
 });
 
 describe("one role per key", () => {
-  it("an admin is offered one Coach, from every pack declaring it, described by each", async () => {
+  it("an admin is offered one staff member role, from every pack declaring it, described by each", async () => {
     const out = await invoke("user.packRoles", {}, context(owner));
-    const coaches = out.items.filter((r) => r.label === "Coach");
+    const coaches = out.items.filter((r) => r.label === "Staff member");
     expect(coaches).toHaveLength(1);
     const coach = coaches[0];
     expect(coach).toMatchObject({
@@ -176,7 +177,7 @@ describe("one role per key", () => {
     for (const name of ["bookings.staffmember", "programs.staffmember"]) {
       const { packRole } = await rightsOf(await holding(name));
       expect(packRole?.name).toBe(name);
-      expect(packRole?.label).toBe("Coach");
+      expect(packRole?.label).toBe("Staff member");
       expect(packRole?.parts?.map((p) => p.extension)).toEqual([
         "bookings",
         "programs",
@@ -224,7 +225,7 @@ describe("one role per key", () => {
       expect(packRole?.permissions).toEqual(["bookings:staffmember", "rostering:team"]);
       expect(packRole && packRoleReaches(packRole, tool("x.programs.logAdd"))).toBe(false);
       const offered = await invoke("user.packRoles", {}, context(owner));
-      expect(offered.items.find((r) => r.label === "Coach")).toMatchObject({
+      expect(offered.items.find((r) => r.label === "Staff member")).toMatchObject({
         name: "bookings.staffmember",
         packs: ["bookings", "rostering"],
       });
@@ -243,7 +244,9 @@ describe("one role per key", () => {
       ]);
       expect(packRole && packRoleReaches(packRole, tool("x.bookings.roster"))).toBe(false);
       const offered = await invoke("user.packRoles", {}, context(owner));
-      expect(offered.items.find((r) => r.label === "Coach")?.name).toBe("programs.staffmember");
+      expect(offered.items.find((r) => r.label === "Staff member")?.name).toBe(
+        "programs.staffmember",
+      );
     } finally {
       await install("bookings");
     }
@@ -378,7 +381,7 @@ describe("a part never widens another part (review of #571, M1)", () => {
     // Two different roles under one label, with a pack beside it (cos ext check's peers).
     const { issues: labels } = await checkManifest(db.query, "programs", programs, NOW, {
       source: "shipped",
-      peers: [{ id: "other", roles: { trainer: { label: "Coach" } } }],
+      peers: [{ id: "other", roles: { trainer: { label: "Staff member" } } }],
     });
     expect(labels).toContainEqual(
       expect.objectContaining({

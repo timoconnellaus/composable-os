@@ -35,7 +35,7 @@ export const CORE_ROLE_KEYS = ["admin", "member", "viewer"] as const;
 export const CORE_SCREEN_PACK = "core";
 
 /** Core's own staff screens (`CORE_SCREENS` in core), by key: a menu holds one as `core/<key>`. */
-export const CORE_SCREEN_KEYS = ["desk"] as const;
+export const CORE_SCREEN_KEYS = ["desk", "door"] as const;
 
 /**
  * One of core's own sections of a record page (stage 79 step 9, ADR 1000): what the host itself
@@ -49,6 +49,11 @@ export interface CoreRecordSection {
   label: string;
   /** Its place among the tab's sections (lower first); a pack's default is 100. */
   order: number;
+  /**
+   * Only on a host where some object books a person (`personRules`, ADR 2060). Its tab is the
+   * packs' own, so a product with no bookings has no tab to order for it.
+   */
+  needs?: "bookings";
 }
 
 /**
@@ -61,6 +66,15 @@ export const CORE_RECORD_SECTIONS = {
   person: [
     { id: "summary", tab: "overview", label: "Summary", order: 0 },
     { id: "attention", tab: "overview", label: "Needs attention", order: 80 },
+    {
+      id: "booking-rules",
+      tab: "bookings",
+      label: "What they can book",
+      order: 5,
+      needs: "bookings",
+    },
+    // Whether they could come in now, and when they came (ADR 2290).
+    { id: "getting-in", tab: "bookings", label: "Getting in", order: 6, needs: "bookings" },
     { id: "timeline", tab: "messages", label: "Notes and calls", order: 10 },
     { id: "conversations", tab: "messages", label: "Conversations", order: 20 },
     { id: "subscriptions", tab: "payments", label: "Recurring payments", order: 90 },
@@ -85,4 +99,27 @@ export const CORE_RECORD_SECTIONS = {
 export function coreRecordSections(object: string): readonly CoreRecordSection[] {
   if (object === "person" || object === "organisation") return CORE_RECORD_SECTIONS[object];
   return object.includes(".") ? CORE_RECORD_SECTIONS.record : [];
+}
+
+/** The part of an object's `recordPage` (ADR 1880) that says which tab holds core's sections. */
+export type RecordPageTabs = readonly {
+  key: string;
+  holds?: Readonly<Record<string, string | undefined>> | undefined;
+}[];
+
+/**
+ * Core's sections of `object`'s page, each in the tab its pack's `recordPage` puts it in and with
+ * the heading it gives it there (ADR 1880); one it does not name keeps its own.
+ */
+export function placedRecordSections(
+  object: string,
+  tabs: RecordPageTabs | undefined,
+): readonly CoreRecordSection[] {
+  const sections = coreRecordSections(object);
+  if (!tabs) return sections;
+  return sections.map((section) => {
+    const tab = tabs.find((t) => t.holds?.[section.id]);
+    const label = tab?.holds?.[section.id];
+    return tab && label ? { ...section, tab: tab.key, label } : section;
+  });
 }

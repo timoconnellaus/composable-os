@@ -41,5 +41,20 @@ The decisions this pack rests on, as recorded in the repository's ADRs.
 | [ADR 0765](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/0765-occupies-the-claim-on-a-thing.md) | `occupies`, the claim on a thing |
 | [ADR 0980](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/0980-general-and-domain-packs.md) | General and domain packs, and the class type in Bookings |
 | [ADR 1350](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/1350-streams-group-classes.md) | Streams group classes |
+| [ADR 2040](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2040-a-date-of-birth-and-who-is-a-child.md) | A date of birth, and who is a child |
+| [ADR 2041](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2041-ages-checked-wherever-someone-books-or-buys.md) | Ages, checked wherever someone books or buys |
+| [ADR 2060](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2060-one-place-that-says-whether-a-person-may-book.md) | One place that says whether a person may book |
+| [ADR 2061](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2061-a-hold-cancels-only-what-was-shown.md) | A hold cancels only the bookings it showed |
+| [ADR 2063](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2063-what-one-person-can-book.md) | What one person can book |
+| [ADR 2120](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2120-lengths-uses-and-paying-at-the-business.md) | A service has several lengths, a longer one uses more, and one may be paid for on the day |
+| [ADR 2121](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2121-a-customer-picks-the-time-and-moves-their-own.md) | A customer picks a free time, and moves their own booking until it would be late |
+| [ADR 2122](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2122-what-pays-is-told-before-booking.md) | What pays, and what cancelling costs, are told before the press |
+| [ADR 2123](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2123-one-to-ones-in-bookings.md) | One to ones are Bookings' appointments, set up on one screen |
+| [ADR 2140](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2140-what-the-public-reads-can-follow-a-setting.md) | What the public reads can follow a setting |
+| [ADR 2141](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2141-a-link-only-people-booked-are-given.md) | A link only people booked are given |
+| [ADR 2142](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2142-a-booking-that-holds-no-place.md) | A booking that holds no place |
+| [ADR 2143](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2143-a-cancelled-class-stays-on-the-timetable.md) | A cancelled class stays on the timetable |
+| [ADR 2144](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2144-a-stand-in-is-shown-and-telling-people-is-a-setting.md) | A stand-in is shown, and telling people is a setting |
+| [ADR 2145](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2145-the-timetable-is-filtered-by-the-host.md) | The timetable is filtered by the host |
 
 The specification is stage 31's, [31-bookings.md](https://github.com/timoconnellaus/composable-os/blob/main/docs/stages/31-bookings.md).

@@ -33,7 +33,7 @@ Archive a journey: it stops for good, every entry on it is stopped, and it no lo
 
 ## journey.create
 
-Start a new journey as a draft: its name, kind (service: about something the member has or did; promotional: needs the Person's recorded yes, never about a child; fixed once made), and optionally its owner and a first working copy. Nothing is sent and nobody enters until a person publishes it and sets it live. The reply-to must be an address a human admin allowed. The assistant may create one for someone who holds journeys:manage.
+Start a new journey as a draft: its name, kind (service: about something the person has or did; promotional: needs the Person's recorded yes, never about a child; fixed once made), and optionally its owner and a first working copy. Nothing is sent and nobody enters until a person publishes it and sets it live. The reply-to must be an address a human admin allowed. The assistant may create one for someone who holds journeys:manage.
 
 |  |  |
 | --- | --- |
@@ -479,7 +479,7 @@ Change journeys' settings: whether they send on their own, the weekly cap (1 to 
 
 ## journey.signals
 
-What installed packs say can happen to a person (their journey signals: “Class booked”, “Membership started”, “Quote accepted”): each one's id (&lt;pack&gt;.&lt;name&gt;), its words and the pack that declares it. What a journey starts on and what moves a card on a board are chosen from these. Read-only.
+What can happen to a person: what installed packs say (their journey signals: “Class booked”, “Membership started”) and what the platform's own quotes and invoices do (“Quote accepted”): each one's id, its words and the pack or records it comes from. What a journey starts on and what moves a card on a board are chosen from these. Read-only.
 
 |  |  |
 | --- | --- |
@@ -499,7 +499,12 @@ No fields.
 | `items[].id` | string | yes |   |   |
 | `items[].label` | string | yes |   |   |
 | `items[].description` | string or null | yes |   |   |
-| `items[].pack` | string | yes |   | The pack's name |
+| `items[].pack` | string | yes |   | The pack's name, or the platform's records it is about |
+| `items[].startsOver` | boolean | yes |   | Each record that makes it is a matter of its own: a card already on the step that waits for it starts that step again |
+| `items[].sameRecord` | boolean | yes |   | It is only about its own record: a card another record of the same object brought is not moved by it |
+| `items[].blanks` | array of object | yes |   | What a message about its record may hold besides the host's own details, written {like this} (ADR 1471), each with the heading it is offered under |
+| `items[].blanks[].key` | string | yes |   |   |
+| `items[].blanks[].group` | string | yes |   |   |
 
 ## journey.stop
 

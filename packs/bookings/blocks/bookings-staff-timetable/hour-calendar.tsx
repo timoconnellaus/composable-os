@@ -440,7 +440,7 @@ export function HourCalendar<T extends HourItem>({
               const look = cn(
                 "py-2 text-left text-sm font-medium whitespace-nowrap",
                 snug ? "px-1" : "px-2",
-                d.today && "text-primary",
+                d.today && "text-primary-ink",
               );
               return (
                 <span key={d.date} aria-current={d.today ? "date" : undefined} className={look}>
@@ -523,7 +523,7 @@ export function HourCalendar<T extends HourItem>({
                     <div
                       key={item.at}
                       className={cn(
-                        "group/class absolute pl-0.5 transition-[top,height] duration-150 select-none [-webkit-touch-callout:none]",
+                        "absolute pl-0.5 transition-[top,height] duration-150 select-none [-webkit-touch-callout:none]",
                         snug ? "pr-0.5" : "pr-1",
                         drag?.t.at === item.at && "opacity-40",
                       )}
@@ -549,7 +549,7 @@ export function HourCalendar<T extends HourItem>({
                           className="absolute inset-x-1 bottom-0 flex h-2 cursor-ns-resize items-end justify-center max-md:hidden"
                           onPointerDown={(e) => startDrag(e, item, d.date, true)}
                         >
-                          <span className="mb-0.5 h-0.5 w-5 rounded-full bg-foreground/50 opacity-0 group-hover/class:opacity-100" />
+                          <span className="mb-0.5 h-0.5 w-5 rounded-full bg-foreground/50" />
                         </span>
                       ) : null}
                     </div>

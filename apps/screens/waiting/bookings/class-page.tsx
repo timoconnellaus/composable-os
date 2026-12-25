@@ -58,7 +58,7 @@ function Sentences({ lines }: { lines: string[] }) {
 
 function Add({ label }: { label: string }) {
   return (
-    <Button variant="ghost" size="sm" className="self-start text-muted-foreground">
+    <Button variant="ghost" size="sm" className="self-start text-muted-foreground max-md:h-11">
       <PlusIcon />
       {label}
     </Button>
@@ -86,7 +86,12 @@ export function ClassPageView({
         title={name}
         description={description}
         actions={
-          <Button className="h-9 w-9" variant="outline" size="icon" aria-label="More">
+          <Button
+            className="h-9 w-9 max-md:size-11"
+            variant="outline"
+            size="icon"
+            aria-label="More"
+          >
             <EllipsisIcon />
           </Button>
         }

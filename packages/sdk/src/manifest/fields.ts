@@ -29,6 +29,8 @@ export const FIELD_FORMATS = [
   // with the fields `addressFields` names as its other parts. Nothing more is checked: each part
   // keeps its own type and format.
   "address",
+  // A web address people are sent to (ADR 2141): checked, only http or https.
+  "web",
 ] as const;
 
 /** The other parts of an address, by the field of the same object that holds each (ADR 1690). */
@@ -46,6 +48,7 @@ export const FORMAT_TYPES: Record<FieldFormat, readonly FieldTypeName[]> = {
   region: ["text"],
   postcode: ["text"],
   address: ["text"],
+  web: ["url"],
 };
 
 export const fieldManifestSchema = z.object({
@@ -106,6 +109,17 @@ export const fieldManifestSchema = z.object({
   // amended 2026-11-30): the generic pages show it only in place of that field's value once the
   // user or record is gone, never beside it as a second row ("Marked by (name)").
   snapshotOf: z.string().max(40).optional(),
+  // A text field the host numbers (ADR 1870): each new record gets the next number after `prefix`.
+  numbered: z
+    .object({
+      prefix: z
+        .string()
+        .regex(/^[A-Z][A-Z0-9-]{0,9}$/)
+        .optional(),
+      from: z.number().int().min(1).max(1_000_000).optional(),
+    })
+    .strict()
+    .optional(),
   // The host's own bookkeeping (a key, a hash, an id it chose): never shown on the admin's
   // generic record pages, lists or forms (ADR 0023, amended 2026-11-30). Operations, MCP and a
   // pack's blocks still read it.

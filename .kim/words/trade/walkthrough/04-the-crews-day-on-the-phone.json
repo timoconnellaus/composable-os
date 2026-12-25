@@ -1,0 +1,14 @@
+{
+  "checks": [
+    {
+      "hash": "528231cf35b99c02178d78a77c6b7e0653a91f98c7b5206b929452d3d97fc6ad",
+      "at": "2026-12-23T12:07:32.407Z",
+      "note": "Changed: Directions is gone, because the map icon by the address starts it. Asked once. Change it in Settings. is now You can change this in Account., which names the page it is really on. Read against the UI wording rules: plain, short, sentence case. Nothing else changed."
+    },
+    {
+      "hash": "528231cf35b99c02178d78a77c6b7e0653a91f98c7b5206b929452d3d97fc6ad",
+      "at": "2026-12-23T12:07:47.760Z",
+      "note": "Changed: Directions is gone, because the map icon by the address starts it. Asked once. Change it in Settings. is now You can change this in Account., which names the page it is really on. Read against the UI wording rules: plain, short, sentence case. Nothing else changed."
+    }
+  ]
+}

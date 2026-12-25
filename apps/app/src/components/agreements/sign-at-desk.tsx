@@ -11,7 +11,7 @@ import { Badge } from "@composable-os/ui/components/badge";
 import { Button } from "@composable-os/ui/components/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@composable-os/ui/components/card";
 import { Checkbox } from "@composable-os/ui/components/checkbox";
-import { FieldError, FieldLabel } from "@composable-os/ui/components/field";
+import { Field, FieldError, FieldLabel, Form } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
 import { RadioGroup, RadioGroupItem } from "@composable-os/ui/components/radio-group";
 import { Skeleton } from "@composable-os/ui/components/skeleton";
@@ -91,26 +91,30 @@ export function SignAtDeskScreen() {
         <CardTitle>Who is signing?</CardTitle>
       </CardHeader>
       <CardContent className="grid gap-3">
-        <form
-          className="grid gap-2"
+        <Form
           onSubmit={(event) => {
             event.preventDefault();
             setAsked(query.trim());
           }}
         >
-          <FieldLabel htmlFor="desk-find">Their full name, or their email address</FieldLabel>
-          <div className="flex gap-2">
-            <Input
-              id="desk-find"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              autoComplete="off"
-            />
-            <Button type="submit" disabled={query.trim().length < 3}>
-              Find
-            </Button>
-          </div>
-        </form>
+          <Field
+            className="grid gap-2"
+            need="required"
+            missing="Type their full name or email address"
+            empty={query.trim().length < 3}
+          >
+            <FieldLabel htmlFor="desk-find">Their full name, or their email address</FieldLabel>
+            <div className="flex gap-2">
+              <Input
+                id="desk-find"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                autoComplete="off"
+              />
+              <Button type="submit">Find</Button>
+            </div>
+          </Field>
+        </Form>
         {found.isError && <FieldError>{errorMessage(found.error)}</FieldError>}
         <ul className="grid gap-1" aria-label="People found">
           {found.data?.people.map((p) => (
@@ -150,6 +154,15 @@ function Prepare({
   const list = devices.data?.devices ?? [];
   const chosenDevice = deviceId || (list.length === 1 ? (list[0]?.id ?? "") : "");
   if (!p) return null;
+  const begin = () =>
+    start.mutate(
+      { personId, deviceId: chosenDevice, dependantIds: children },
+      {
+        onSuccess: (result) =>
+          onStarted(result.session.id, { code: result.code, deskUrl: result.deskUrl }),
+        onError: (error) => toast.error(errorMessage(error)),
+      },
+    );
   return (
     <Card data-testid="sign-at-desk">
       <CardHeader>
@@ -202,43 +215,44 @@ function Prepare({
           </FieldError>
         )}
         {p.copyTo && <p className="text-muted-foreground">The copy goes to {p.copyTo}.</p>}
-        <div className="grid gap-2">
-          <p className="font-medium">Tablet</p>
-          {list.length === 0 ? (
-            <p className="text-muted-foreground">
-              No tablet is enrolled for desk signing. An admin enrols one in Settings, Devices.
-            </p>
-          ) : (
-            <RadioGroup value={chosenDevice} onValueChange={setDeviceId}>
-              {list.map((d) => (
-                <div key={d.id} className="flex items-center gap-2">
-                  <RadioGroupItem id={`desk-device-${d.id}`} value={d.id} />
-                  <FieldLabel htmlFor={`desk-device-${d.id}`} className="font-normal">
-                    {d.name}
-                    {d.lastSeenAt ? ` (last seen ${formatDateTime(d.lastSeenAt)})` : ""}
-                  </FieldLabel>
-                </div>
-              ))}
-            </RadioGroup>
-          )}
-        </div>
-        <div>
-          <Button
-            disabled={!chosenDevice || p.refused !== null || start.isPending}
-            onClick={() =>
-              start.mutate(
-                { personId, deviceId: chosenDevice, dependantIds: children },
-                {
-                  onSuccess: (result) =>
-                    onStarted(result.session.id, { code: result.code, deskUrl: result.deskUrl }),
-                  onError: (error) => toast.error(errorMessage(error)),
-                },
-              )
-            }
+        <Form
+          className="grid gap-4"
+          onSubmit={(event) => {
+            event.preventDefault();
+            begin();
+          }}
+        >
+          <Field
+            className="grid gap-2"
+            need="required"
+            missing="Choose a tablet"
+            empty={!chosenDevice}
           >
-            Start
-          </Button>
-        </div>
+            <p className="font-medium">Tablet</p>
+            {list.length === 0 ? (
+              <p className="text-muted-foreground">
+                No tablet is enrolled for desk signing. An admin enrols one in Settings, Devices.
+              </p>
+            ) : (
+              <RadioGroup value={chosenDevice} onValueChange={setDeviceId} aria-label="Tablet">
+                {list.map((d) => (
+                  <div key={d.id} className="flex items-center gap-2">
+                    <RadioGroupItem id={`desk-device-${d.id}`} value={d.id} />
+                    <FieldLabel htmlFor={`desk-device-${d.id}`} className="font-normal">
+                      {d.name}
+                      {d.lastSeenAt ? ` (last seen ${formatDateTime(d.lastSeenAt)})` : ""}
+                    </FieldLabel>
+                  </div>
+                ))}
+              </RadioGroup>
+            )}
+          </Field>
+          <div>
+            <Button type="submit" disabled={!list.length || p.refused !== null || start.isPending}>
+              Start
+            </Button>
+          </div>
+        </Form>
       </CardContent>
     </Card>
   );

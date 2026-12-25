@@ -200,10 +200,10 @@ export function stockMoveStatements(input: {
     // levels (migration 1960's trigger), which is why the total is moved first.
     //
     // The counters' rows are locked by a statement of their own first. Every writer that moves a
-    // named place's level (an opening, a correction, another count of a place) updates the
-    // counter before its ledger row, so it takes that lock first; the writers that do not (a
-    // count with no place, a sale) move only the default place, which a count of a place never
-    // reads. So a correction at the place that commits while this batch waits is seen by both
+    // named place's level (an opening, a correction, another count of a place, a sale of a
+    // thing counted as this) updates or locks the counter before its ledger row, so it takes that
+    // lock first; the writers that do not (a count with no place) move only the default place,
+    // which a count of a place never reads. So a correction at the place that commits while this batch waits is seen by both
     // statements below; were the total's update the one that
     // waited, its sub-select would read the levels of before the wait and the ledger rows those
     // of after, and the total would leave the places' sum for good (the review of stage 105).

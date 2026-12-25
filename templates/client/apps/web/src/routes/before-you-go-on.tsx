@@ -55,6 +55,7 @@ function BeforeYouGoOn() {
           key={`${step.person.personId}:${step.item.version.id}`}
           version={step.item.version}
           forName={step.person.self ? null : step.person.name}
+          forFirstName={step.person.firstName}
           onAgree={async (input: AgreeInput) => {
             const accepted = await host.api.call("me.agreements.accept", {
               ...input,

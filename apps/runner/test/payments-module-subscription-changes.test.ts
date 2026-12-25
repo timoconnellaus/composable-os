@@ -292,7 +292,7 @@ describe("a pause at the fake provider", () => {
       h.call("changeSubscription", [change(id, "fsub_x", { when: "later" })]),
     ).rejects.toThrow();
     await expect(
-      h.call("changeSubscription", [change(id, "fsub_x", { amount: 0 })]),
+      h.call("changeSubscription", [change(id, "fsub_x", { amount: -1 })]),
     ).rejects.toThrow();
     expect(await count()).toBe(before);
   });
@@ -330,7 +330,18 @@ const SUB = {
   id: "sub_1",
   status: "active",
   schedule: null,
-  items: { data: [{ id: "si_1", price: { id: "price_old", product: "prod_1" } }] },
+  items: {
+    data: [
+      {
+        id: "si_1",
+        price: {
+          id: "price_old",
+          product: "prod_1",
+          recurring: { interval: "month", interval_count: 1 },
+        },
+      },
+    ],
+  },
 };
 
 describe("the Stripe provider's plan changes and pauses", () => {
@@ -362,6 +373,7 @@ describe("the Stripe provider's plan changes and pauses", () => {
       unit_amount: "6000",
       product: "prod_1",
       "recurring[interval]": "month",
+      "recurring[interval_count]": "1",
       tax_behavior: "inclusive",
     });
     expect(Object.fromEntries(requests[3]?.form ?? [])).toEqual({
@@ -389,6 +401,7 @@ describe("the Stripe provider's plan changes and pauses", () => {
       "items[0][price_data][product]": "prod_1",
       "items[0][price_data][unit_amount]": "2000",
       "items[0][price_data][recurring][interval]": "month",
+      "items[0][price_data][recurring][interval_count]": "1",
       proration_behavior: "none",
     });
   });

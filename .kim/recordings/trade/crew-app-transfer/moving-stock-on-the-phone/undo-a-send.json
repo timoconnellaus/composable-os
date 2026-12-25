@@ -1,0 +1,33 @@
+{
+  "name": "Undo a send",
+  "description": "Sent by mistake: Undo on the notice puts the parts back in Van 1 and the transfer is still to send.",
+  "steps": [
+    {
+      "wait": 1000
+    },
+    {
+      "click": "css:[data-name=\"send to Van 2\"]",
+      "pause": 1500
+    },
+    {
+      "click": "css:[data-name=\"send button\"]",
+      "pause": 2000
+    },
+    {
+      "click": "css:[data-name=\"undo\"]",
+      "pause": 3000
+    }
+  ],
+  "video": {
+    "seconds": 12.7,
+    "w": 554,
+    "h": 1080,
+    "recordedAt": "2026-12-24T09:20:06.188Z",
+    "flow": "6e9aa4d9dbc43bb1c3881ddb8dc2531408bbcaa67d0cbe57972e1e24ec8edd63",
+    "files": {
+      "mockups/shared/assets/3100e775e8616cd2.woff2": "3100e775e8616cd2611beecfa23a4263d7037586789b43f035236a2e6fbd4c62",
+      "mockups/shared/css/a58bb3260c40fd39.css": "a58bb3260c40fd3910659a950907bcec57233de59a0cf97d53a42c2d6f02d729",
+      "mockups/trade/crew-app-transfer/moving-stock-on-the-phone.html": "bbfed9a18d3d7b8fa1031873a8f304792572962c977ef7b8b2ec1d091d8d1607"
+    }
+  }
+}

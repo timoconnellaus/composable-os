@@ -244,7 +244,7 @@ Take back an exception just added: the day goes back to the hours of its own it 
 
 ### week
 
-The roster: every shift from `from` to `to` (local dates, both included, at most 62 days; a week from today when left out), classes and duty shifts alike, each with its kind, time, place and who is on it (or nobody), and its open offer. Someone who rosters also sees each shift's warnings. Shows nothing of a class's bookings or members.
+The roster: every shift from `from` to `to` (local dates, both included, at most 62 days; a week from today when left out), classes and duty shifts alike, each with its kind, time, place and who is on it (or nobody), and its open offer. Someone who rosters also sees each shift's warnings. Shows nothing of a class's bookings or customers.
 
 |  |  |
 | --- | --- |
@@ -276,7 +276,7 @@ The roster: every shift from `from` to `to` (local dates, both included, at most
 | `shifts[].zone` | string or null | yes |   |   |
 | `shifts[].place` | string or null | yes |   |   |
 | `shifts[].uncovered` | boolean | yes |   | Nobody is on it |
-| `shifts[].noAccount` | boolean | yes |   | Its person has no staff account (a visiting coach) |
+| `shifts[].noAccount` | boolean | yes |   | Its person has no staff account (a visiting staff member) |
 | `shifts[].account` | string or null | yes |   |   |
 | `shifts[].name` | string or null | yes |   | Who is on it |
 | `shifts[].mine` | boolean | yes |   | It is the caller's |
@@ -333,7 +333,7 @@ Your own shifts from `from` to `to` (local dates, both included, at most 62 days
 | `shifts[].zone` | string or null | yes |   |   |
 | `shifts[].place` | string or null | yes |   |   |
 | `shifts[].uncovered` | boolean | yes |   | Nobody is on it |
-| `shifts[].noAccount` | boolean | yes |   | Its person has no staff account (a visiting coach) |
+| `shifts[].noAccount` | boolean | yes |   | Its person has no staff account (a visiting staff member) |
 | `shifts[].account` | string or null | yes |   |   |
 | `shifts[].name` | string or null | yes |   | Who is on it |
 | `shifts[].mine` | boolean | yes |   | It is the caller's |
@@ -1085,7 +1085,7 @@ Who could be put on a shift: every member of staff with what putting them on it 
 | `people[].account` | string | yes |   |   |
 | `people[].name` | string | yes |   |   |
 | `people[].eligible` | boolean | yes |   | Qualified, free and available: could take it |
-| `people[].noProfile` | boolean | yes |   | The shift cannot name them (a class needs a coach profile) |
+| `people[].noProfile` | boolean | yes |   | The shift cannot name them (whoever takes a class needs a profile) |
 | `people[].warnings` | array of object | yes |   |   |
 | `people[].warnings[].code` | `"unavailable"`, `"not_qualified"`, `"uncovered"`, `"outside_hours"`, `"client_busy"` | yes |   |   |
 | `people[].warnings[].object` | string | yes |   |   |
@@ -1430,7 +1430,7 @@ No fields.
 
 ### setPattern
 
-Change a regular pattern's person (a class series' coach, a duty series' person), or nobody (account null), from a date (today when left out): its shifts from then follow, except those that keep their own person. Refused whole if it would put them on two shifts at once on any date, naming the dates. Whoever rosters; an assistant may ask, and a person applies it.
+Change a regular pattern's person (a class series' staff member, a duty series' person), or nobody (account null), from a date (today when left out): its shifts from then follow, except those that keep their own person. Refused whole if it would put them on two shifts at once on any date, naming the dates. Whoever rosters; an assistant may ask, and a person applies it.
 
 |  |  |
 | --- | --- |

@@ -13,6 +13,7 @@ import {
   useRecordRuns,
 } from "#/components/automations/record-automations";
 import { EmptyState } from "#/components/empty-state";
+import { FieldBadge } from "#/components/fields/field-badge";
 import { FieldsCard } from "#/components/fields/fields-card";
 import { useRecordHistory, useTimeline } from "#/components/record/adapters";
 import { CapacityCard } from "#/components/record/capacity-card";
@@ -27,7 +28,7 @@ import {
   useRecordTabs,
 } from "#/components/record/record-tabs";
 import { Timeline } from "#/components/record/timeline";
-import { useRecordPageScreen } from "#/components/screens/screens";
+import { useCoveredFields, useRecordPageScreen } from "#/components/screens/screens";
 import { formatDateTime } from "#/lib/format";
 import { OperationCallError } from "#/lib/operations";
 import { errorMessage, preloadOp, useOp, useOpMutation } from "#/lib/query";
@@ -99,7 +100,11 @@ function RecordPage({ info, id }: { info: ObjectInfo; id: string }) {
   const extensionLabel = useExtensionLabel();
   const data = record.data;
   const groups = fieldsByExtension(info);
-  const own = groups.find(([ext]) => ext === info.extension)?.[1] ?? [];
+  // A field a screen of its pack shows on this page is that screen's, not Details' too (ADR 2132).
+  const covered = useCoveredFields(info.name);
+  const own = (groups.find(([ext]) => ext === info.extension)?.[1] ?? []).filter(
+    (f) => !covered.has(f.name),
+  );
   const others = groups.filter(
     ([ext, fields]) => ext !== info.extension && fields.some((f) => !f.internal),
   );
@@ -196,6 +201,8 @@ function RecordPage({ info, id }: { info: ObjectInfo; id: string }) {
   const values = record.data.values;
   const createdAt = record.data.createdAt;
   const updatedAt = record.data.updatedAt;
+  const badgeField = info.fields.find((f) => f.name === page.badgeField);
+  const badgeValue = badgeField ? values[badgeField.name] : null;
 
   async function onDelete() {
     try {
@@ -209,7 +216,12 @@ function RecordPage({ info, id }: { info: ObjectInfo; id: string }) {
 
   return (
     <RecordLayout
-      back={{ to: "/x/$object", params: { object: info.name }, label: info.plural ?? info.label }}
+      back={
+        page.list
+          ? { href: page.list.route, label: page.list.label }
+          : { to: "/x/$object", params: { object: info.name }, label: info.plural ?? info.label }
+      }
+      badge={badgeField && badgeValue ? <FieldBadge field={badgeField} value={badgeValue} /> : null}
       squareAvatar
       record={{ object: info.name, id }}
       title={name}
@@ -220,6 +232,7 @@ function RecordPage({ info, id }: { info: ObjectInfo; id: string }) {
       }
       actions={
         <>
+          {page.header}
           <RecordActionButtons object={info.name} id={id} values={values} />
           <ManualAutomationButtons object={info.name} id={id} />
           <AskAiButton record={{ object: info.name, id, label: name }} />

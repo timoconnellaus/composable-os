@@ -19,6 +19,7 @@ import { extensionLabel } from "../extensions/label.ts";
 import { HIDDEN_RETENTION_DAYS, planDropHidden } from "../extensions/reconciler.ts";
 import { loadSchemaState } from "../extensions/schema.ts";
 import { defineOperation, type HandlerContext } from "../operation.ts";
+import { inProductWords } from "../product.ts";
 import { shippedIssue, shippedRefusal } from "./extension-authoring.ts";
 
 const extensionId = z.string().regex(EXTENSION_ID_RE).describe("Extension id, e.g. example");
@@ -112,7 +113,7 @@ interface ExtensionRow {
 }
 
 function summary(row: ExtensionRow): ExtensionSummary {
-  const manifest = jsonColumn(row.manifest) as ExtensionManifest;
+  const manifest = inProductWords(jsonColumn(row.manifest)) as ExtensionManifest;
   return {
     id: row.id,
     label: extensionLabel(manifest.label),
@@ -136,7 +137,7 @@ function summary(row: ExtensionRow): ExtensionSummary {
 /** An installed extension's declared parts and which are on (stage 78 step 5). */
 function partsOf(row: ExtensionRow): ExtensionSummary["parts"] {
   try {
-    const declared = jsonColumn(row.declared ?? row.manifest) as ExtensionManifest;
+    const declared = inProductWords(jsonColumn(row.declared ?? row.manifest)) as ExtensionManifest;
     const on = jsonColumn(row.parts_on ?? "[]") as string[];
     return Object.entries(declared.parts ?? {}).map(([name, part]) => ({
       name,
@@ -406,8 +407,8 @@ export const extensionInstall = defineOperation({
     "extension's bundled source) to the extension workspace, checks it, reconciles its schema " +
     "(x_* tables and rec_* views) and makes the commit the live version, all or nothing. " +
     "Fails with the check's issues if it does not pass. Installing the current version again " +
-    "changes nothing. A shipped pack that adds its part to a role accounts already hold (the " +
-    "coach: ADR 0990) is refused (conflict, details.rule role_join, details.joins) until it is " +
+    "changes nothing. A shipped pack that adds its part to a role accounts already hold (staff " +
+    "who take classes: ADR 0990) is refused (conflict, details.rule role_join, details.joins) until it is " +
     "called again with those roles' keys in `joins`: their holders get the pack's part at once.",
   input: z.union([
     z.object({
@@ -522,8 +523,9 @@ function statusOperation(name: "extension.disable" | "extension.enable") {
           .where("id", "=", input.id),
       );
       // The parts of other extensions that need it go off, or on again (stage 78 step 5): hidden
-      // with their data kept, then shown with it.
-      if ((row.status === "active") === disable) {
+      // with their data kept, then shown with it. Enabled, its own are resolved as things are now.
+      // A quarantined pack is neither yet: its parts elsewhere stayed on when it was stopped.
+      if (row.status !== (disable ? "disabled" : "active")) {
         const active = new Set(
           (
             await ctx.db
@@ -535,7 +537,7 @@ function statusOperation(name: "extension.disable" | "extension.enable") {
         );
         if (disable) active.delete(input.id);
         else active.add(input.id);
-        await reconcileWaiting(ctx, { pack: input.id, active });
+        await reconcileWaiting(ctx, { pack: input.id, active, itself: !disable });
       }
       return ctx.afterCommit(async () => summary(await loadRow(ctx, input.id)));
     },

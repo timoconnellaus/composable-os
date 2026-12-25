@@ -8,6 +8,7 @@ import { sql } from "kysely";
 import { NotFoundError } from "../errors.ts";
 import { getObject } from "../fields/index.ts";
 import type { ObjectDefinition, StockDefinition } from "../fields/types.ts";
+import { type CountedAs, readCountedAs } from "../stock/counted-as.ts";
 import { readStockLevels, readStockNumbers, type StockLevel } from "../stock/index.ts";
 import { unknownObject } from "./customer.ts";
 import { type AnyRow, orgReader, type Reader, visibleSource, visibleTable } from "./index.ts";
@@ -33,6 +34,8 @@ export interface StockView {
   places?: StockLevel[];
   /** Staff only: the last movements, newest first (the whole ledger is stock.movements). */
   recent?: RecentMovement[];
+  /** Staff only: the record this one is counted as (ADR 1930), whose numbers these are. */
+  countedAs?: CountedAs;
 }
 
 /** A movement as stock.get shows staff. */
@@ -131,11 +134,16 @@ export async function readStock(reader: Reader, name: string, id: string): Promi
   const numbers = await readStockNumbers(reader.db, name, id);
   if (reader.principal.kind !== "staff") return outsideStockView(withStock, id, numbers.available);
   const level = await levels(reader, withStock, id);
+  // Counted as another record, its places and movements are that one's, for whoever may read it.
+  const as = object.stock.places ? null : await readCountedAs(reader.db, name, id);
+  const part = as ? getObject(as.object) : undefined;
+  const countedAs = as && part && (await readableBy(reader, part, as.id)) ? as : null;
+  const on = countedAs ?? { object: name, id };
   const recent = await reader.db
     .selectFrom("core_stock_movement")
     .select(["id", "kind", "quantity", "place", "at", "note"])
-    .where("object_type", "=", name)
-    .where("record_id", "=", id)
+    .where("object_type", "=", on.object)
+    .where("record_id", "=", on.id)
     .orderBy("at", "desc")
     .orderBy("id", "desc")
     .limit(STOCK_RECENT)
@@ -150,7 +158,10 @@ export async function readStock(reader: Reader, name: string, id: string): Promi
     show: object.stock.show,
     lowAt: object.stock.lowAt ?? null,
     // Where it is kept in several places: how many each holds.
-    ...(object.stock.places ? { places: await readStockLevels(reader.db, name, id) } : {}),
+    ...(object.stock.places || countedAs
+      ? { places: await readStockLevels(reader.db, on.object, on.id) }
+      : {}),
     recent,
+    ...(countedAs ? { countedAs } : {}),
   };
 }

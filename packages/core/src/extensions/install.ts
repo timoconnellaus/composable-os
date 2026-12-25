@@ -7,6 +7,7 @@ import { type CoreDatabase, jsonColumn } from "@composable-os/db";
 import {
   type ExtensionManifest,
   GATEKEEPER_MODULES,
+  isDocumentType,
   type ManifestIssue,
   type PartsState,
   resolveParts,
@@ -17,8 +18,10 @@ import {
   waitingPacks,
 } from "@composable-os/sdk";
 import type { Kysely } from "kysely";
+import { sameJson } from "../ai/sorted-json.ts";
 import { allowanceHostIssues } from "../allowance/check.ts";
 import { automationSyncStatements } from "../automations/registry.ts";
+import { generationWrite } from "../content/cache.ts";
 import { calendarEntryHostIssues } from "../customers/calendar-entry-check.ts";
 import { dashboardSpecSchema } from "../dashboards/spec.ts";
 import { ConfigError, ConflictError, ValidationError } from "../errors.ts";
@@ -29,7 +32,9 @@ import type { HandlerContext } from "../operation.ts";
 import { schemaObjectNames } from "../operations/query.ts";
 import { type RolePack, rolePartProblems } from "../pack-roles.ts";
 import { CORE_PERMISSION_NAMESPACES } from "../principals.ts";
+import { inProductWords } from "../product.ts";
 import { followsHostIssues } from "../records/follows.ts";
+import { noPublishedMediaWrite, republishedMediaWrites } from "../records/publish.ts";
 import { routineMailAvailableNotice } from "../routine-mail/index.ts";
 import { todayItemSqlIssues } from "../today/declaration.ts";
 import { hasAccessSourceKind } from "../visibility/access.ts";
@@ -44,7 +49,7 @@ import {
   type ReconcilePlan,
   type SchemaChange,
 } from "./reconciler.ts";
-import { coreFormulaFields, loadSchemaState, type SchemaState } from "./schema.ts";
+import { buildRegistry, coreFormulaFields, loadSchemaState, type SchemaState } from "./schema.ts";
 
 /** One problem `extension.check` found, in a shape a model can act on. */
 export interface CheckIssue {
@@ -180,8 +185,8 @@ export async function checkManifest(
   // its own customer reads only what customer.read lists, which a field another extension adds
   // never is: each would make every customer read of the object fail, so it is refused here.
   if (manifest) all.push(...readWithIssues(manifest));
-  // The extensions it requires must be installed and on (stage 42, ADR 0478): Courses needs
-  // Programs. A missing one is named, never assumed, and named first: without it, what the
+  // The extensions it requires must be installed and on (stage 42, ADR 0478): Programs
+  // needs Bookings. A missing one is named, never assumed, and named first: without it, what the
   // extension names of it is unknown too.
   const raw = (rawManifest as { requires?: unknown } | null)?.requires;
   const required = Array.isArray(raw)
@@ -822,6 +827,24 @@ function outsideDeclarations(manifest: ExtensionManifest): CheckIssue[] {
         message: `A runtime extension cannot put ${name} in customers' calendar feeds. ${why}`,
       });
     }
+    // What a customer is given of a record they may not read (ADR 2141): a reviewed change too.
+    if (object.gives) {
+      issues.push({
+        stage: "contract",
+        code: "outside_audience",
+        path: `objects.${name}.gives`,
+        message: `A runtime extension cannot give customers what ${name} keeps for them. ${why}`,
+      });
+    }
+    // Who may be booked, and staff's way past a refusal (ADR 2060): a reviewed change.
+    if (object.personRules) {
+      issues.push({
+        stage: "contract",
+        code: "outside_audience",
+        path: `objects.${name}.personRules`,
+        message: `A runtime extension cannot say that ${name} books a person. ${why}`,
+      });
+    }
     // Who works when feeds pay, and claims staff accounts' time (ADR 0621): a reviewed change.
     if (object.staffed) {
       issues.push({
@@ -847,6 +870,15 @@ function outsideDeclarations(manifest: ExtensionManifest): CheckIssue[] {
         code: "outside_audience",
         path: `objects.${name}.billable`,
         message: `A runtime extension cannot declare ${name} lines an invoice takes. ${why}`,
+      });
+    }
+    // A customer's acceptance written on a record, and its lines approved to bill (ADR 1850).
+    if (object.quoted) {
+      issues.push({
+        stage: "contract",
+        code: "outside_audience",
+        path: `objects.${name}.quoted`,
+        message: `A runtime extension cannot declare what a customer accepting a quote changes on ${name}. ${why}`,
       });
     }
     // Who looks after whom opens a pack role's reach to a Person's records (ADRs 0831, 0889).
@@ -1003,7 +1035,7 @@ async function roleJoinsOf(
   }
   return keys.flatMap((key) => {
     const holders = byKey.get(key) ?? 0;
-    const label = manifest.roles?.[key]?.label ?? key;
+    const label = inProductWords(manifest.roles?.[key]?.label ?? key);
     return holders > 0 ? [{ key, label, holders }] : [];
   });
 }
@@ -1071,6 +1103,7 @@ export async function installExtension(
   // 7). A shipped pack is not: what is offered to a business changes with its settings (a sender
   // domain not yet verified), and its calls are refused at the call until then.
   const offeredGatekeepers = input.source === "runtime" ? offeredBy(ctx) : undefined;
+  const current = await loadSchemaState(ctx.db);
   const { issues, manifest, declared, on, plan } = await checkManifest(
     ctx.db,
     input.id,
@@ -1080,6 +1113,7 @@ export async function installExtension(
       source: input.source,
       features,
       active,
+      current,
       ...(offeredGatekeepers ? { offeredGatekeepers } : {}),
     },
   );
@@ -1230,6 +1264,7 @@ export async function installExtension(
       now: ctx.now,
     }),
   );
+  if (existing) ctx.write(...(await documentSchemaWrites(ctx, input.id, current, plan.next)));
   // A pack that was not installed and on: the parts of others that wait for it turn on now.
   if (existing?.status !== "active") {
     await reconcileWaiting(ctx, {
@@ -1269,13 +1304,21 @@ export async function reconcileWaiting(
     current?: SchemaState;
     /** Objects the change installs, not yet in the registry. */
     knownObjects?: readonly string[];
+    /**
+     * `pack` is being enabled: its own parts are resolved again too, since the packs they need may
+     * have come or gone while it was off and was passed over here.
+     */
+    itself?: boolean;
   },
 ): Promise<void> {
   const rows = await ctx.db
     .selectFrom("core_extensions")
     .select(["id", "source", "commit_oid", "declared", "features", "parts_on"])
-    .where("status", "=", "active")
-    .where("id", "<>", input.pack)
+    .where((eb) =>
+      input.itself
+        ? eb.or([eb("status", "=", "active"), eb("id", "=", input.pack)])
+        : eb.and([eb("status", "=", "active"), eb("id", "<>", input.pack)]),
+    )
     .where("declared", "is not", null)
     .orderBy("id")
     .execute();
@@ -1287,20 +1330,22 @@ export async function reconcileWaiting(
     } catch {
       continue;
     }
-    if (!waitingPacks(declared).includes(input.pack)) continue;
+    if (row.id !== input.pack && !waitingPacks(declared).includes(input.pack)) continue;
     const features = jsonList(row.features);
+    current ??= await loadSchemaState(ctx.db);
     const { issues, manifest, on, plan } = await checkManifest(ctx.db, row.id, declared, ctx.now, {
       source: row.source,
       features,
       active: input.active,
       ...(input.knownObjects ? { knownObjects: input.knownObjects } : {}),
-      ...(current ? { current } : { current: await loadSchemaState(ctx.db) }),
+      current,
     });
-    if (JSON.stringify(on) === JSON.stringify(jsonList(row.parts_on))) continue;
+    const before = jsonList(row.parts_on);
+    if (JSON.stringify(on) === JSON.stringify(before)) continue;
+    const turned = on.filter((p) => !before.includes(p));
     if (issues.length || !manifest || !plan) {
-      const turned = on.filter((p) => !jsonList(row.parts_on).includes(p));
       throw new ValidationError(
-        `${row.id}'s ${turned.length === 1 ? "part" : "parts"} ${turned.join(", ") || "(none)"} ${turned.length === 1 ? "turns" : "turn"} on with ${input.pack} and ${turned.length === 1 ? "does" : "do"} not pass the check${firstIssue(issues)}`,
+        `${row.id}'s ${turned.length === 1 ? "part" : "parts"} ${turned.join(", ") || "(none)"} ${turned.length === 1 ? "turns" : "turn"} on ${row.id === input.pack ? "with it" : `with ${input.pack}`} and ${turned.length === 1 ? "does" : "do"} not pass the check${firstIssue(issues)}`,
         { issues, extension: row.id },
       );
     }
@@ -1321,8 +1366,68 @@ export async function reconcileWaiting(
         now: ctx.now,
       }),
     );
+    ctx.write(...(await documentSchemaWrites(ctx, row.id, current, plan.next)));
     current = plan.next;
   }
+}
+
+/**
+ * What follows a change to the schema of `id`'s published documents, `current` being the schema
+ * before it and `next` after: a part that adds a kind to them (`documentVariants`) turning on or
+ * off, or a version of the extension that adds, changes or drops one. The answers cached for the
+ * public are of the documents as they were, so they are not read again; and what is published
+ * already is read again for the media it shows now.
+ */
+async function documentSchemaWrites(
+  ctx: HandlerContext,
+  id: string,
+  current: SchemaState,
+  next: SchemaState,
+) {
+  const changed = next.objects.filter(
+    (o) =>
+      o.extensionId === id &&
+      publishedDocuments(next, o.name) !== null &&
+      // Never installed before: nothing of it is published.
+      current.objects.some((was) => was.name === o.name) &&
+      !sameJson(publishedDocuments(current, o.name), publishedDocuments(next, o.name)),
+  );
+  // Published before and keeping no versions now: what they showed is not shown any more.
+  const ended = current.objects.filter(
+    (o) =>
+      o.extensionId === id &&
+      publishedDocuments(current, o.name) !== null &&
+      publishedDocuments(next, o.name) === null,
+  );
+  if (!changed.length && !ended.length) return [];
+  const registry = buildRegistry(next);
+  return [
+    ...ended.map((o) => noPublishedMediaWrite(o.name)),
+    ...[...changed, ...ended].map((o) => generationWrite(o.name, ctx.now)),
+    ...(await republishedMediaWrites(
+      ctx.db,
+      changed.flatMap((o) => registry.get(o.name) ?? []),
+    )),
+  ];
+}
+
+/** The document fields a version of `name` keeps, with their schemas; null: it has no versions. */
+function publishedDocuments(state: SchemaState, name: string): Record<string, unknown> | null {
+  const object = state.objects.find((o) => o.name === name && o.status === "active");
+  const content = object?.definition.publishable?.content;
+  if (!object || !content) return null;
+  return Object.fromEntries(
+    state.fields
+      .filter(
+        (f) =>
+          f.object === name &&
+          f.extensionId === object.extensionId &&
+          f.status === "active" &&
+          isDocumentType(f.type) &&
+          content.includes(f.localName),
+      )
+      .map((f) => [f.name, [f.type, f.definition.schema]]),
+  );
 }
 
 export { CORE_TARGETS };

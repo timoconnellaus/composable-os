@@ -10,6 +10,7 @@
 // host's answer (`book`'s and `cancel`'s), never works one out.
 import {
   addDays,
+  ageWords,
   type ClientHolding,
   dateIn,
   formatClock,
@@ -23,6 +24,24 @@ import {
   type UseQuery,
 } from "@composable-os/client";
 import type { z } from "@composable-os/sdk";
+import { t } from "../messages/en.ts";
+import type {
+  bookOneToOne,
+  cancelOneToOne,
+  moveOneToOne,
+  myOneToOnes,
+  oneToOneCheck,
+  oneToOnes,
+  oneToOneTimes,
+} from "../one-to-ones.ts";
+import type {
+  coachBookNext,
+  coachMark,
+  coachOneToOne,
+  coachOneToOnes,
+  coachTimes,
+} from "../one-to-ones-coach.ts";
+import type { oneToOnePaid, oneToOneSave, oneToOneSetup } from "../one-to-ones-setup.ts";
 import type {
   book,
   bookFor,
@@ -34,11 +53,13 @@ import type {
   classGet,
   classList,
   classMove,
+  classOnce,
   classTimes,
   closeGym,
   day,
   family,
   findPeople,
+  joinLink,
   leaveWaitlist,
   markAll,
   markAttended,
@@ -52,6 +73,9 @@ import type {
   timetable,
   undoAttended,
 } from "../tools.ts";
+import type { ExtensionSettings, SettingChanges } from "./settings.ts";
+
+export * from "./settings.ts";
 
 type Io<T extends { input: z.ZodType; output: z.ZodType }> = {
   input: z.input<T["input"]>;
@@ -76,6 +100,8 @@ export type BookingsOperations = {
   };
   "x.bookings.book": { kind: "mutation" } & Io<typeof book>;
   "x.bookings.cancel": { kind: "mutation" } & Io<typeof cancel>;
+  // Read again each time it is asked for: the link is given only while it is open (stage 154).
+  "x.bookings.joinLink": { kind: "query" } & Io<typeof joinLink>;
   "x.bookings.leaveWaitlist": { kind: "mutation" } & Io<typeof leaveWaitlist>;
   "x.bookings.day": { kind: "query" } & Io<typeof day>;
   "x.bookings.classList": { kind: "query" } & Io<typeof classList>;
@@ -111,7 +137,26 @@ export type BookingsOperations = {
   // Streams and the classes in them (stage 102, ADR 1350): a stream is made, changed and removed
   // as a record; a class is added by the pack's tool, with its weekly times.
   "x.bookings.streams": { kind: "query" } & Io<typeof streams>;
+  // Class settings (stage 153, ADR 2132): Bookings' settings, a class type's own rules, and the
+  // windows of the plans and passes where Memberships is installed.
+  "extensionSettings.list": {
+    kind: "query";
+    input: { extension?: string };
+    output: { items: ExtensionSettings[] };
+  };
+  "extensionSettings.update": {
+    kind: "mutation";
+    input: { extension: string; values: SettingChanges };
+    output: ExtensionSettings;
+  };
+  "record.get": {
+    kind: "query";
+    input: { object: string; id: string };
+    output: { id: string; values: Record<string, unknown> };
+  };
+  "settings.get": { kind: "query"; input: Record<string, never>; output: { baseCurrency: string } };
   "x.bookings.classAdd": { kind: "mutation" } & Io<typeof classAdd>;
+  "x.bookings.classOnce": { kind: "mutation" } & Io<typeof classOnce>;
   "x.bookings.classTimes": { kind: "mutation" } & Io<typeof classTimes>;
   "x.bookings.classMove": { kind: "mutation" } & Io<typeof classMove>;
   "x.bookings.closeGym": { kind: "mutation" } & Io<typeof closeGym>;
@@ -138,7 +183,40 @@ export type BookingsOperations = {
       algorithm: { kind: "totp"; hash: "SHA-1"; periodSeconds: number; digits: number };
     };
   };
+  // A date of birth, asked for where the host needs one (stage 144): the member's own or that of a
+  // child linked to them, given once; and staff's, with a list's ages for today.
+  "me.birthDate.set": {
+    kind: "mutation";
+    input: { birthDate: string; personId?: string | undefined };
+    output: { birthDate: string | null; age: number | null };
+  };
+  "person.birthDate.set": {
+    kind: "mutation";
+    input: { personId: string; birthDate: string | null };
+    output: { personId: string; birthDate: string | null; age: number | null };
+  };
+  "person.ages": {
+    kind: "query";
+    input: { personIds: string[] };
+    output: { ages: { personId: string; age: number | null }[] };
+  };
   "me.pin.set": { kind: "mutation"; input: { pin: string }; output: { set: true } };
+  // One to ones (stage 152): a member's own, a coach's own day, the gym's set-up.
+  "x.bookings.oneToOnes": { kind: "query" } & Io<typeof oneToOnes>;
+  "x.bookings.oneToOneTimes": { kind: "query" } & Io<typeof oneToOneTimes>;
+  "x.bookings.oneToOneCheck": { kind: "query" } & Io<typeof oneToOneCheck>;
+  "x.bookings.bookOneToOne": { kind: "mutation" } & Io<typeof bookOneToOne>;
+  "x.bookings.myOneToOnes": { kind: "query" } & Io<typeof myOneToOnes>;
+  "x.bookings.cancelOneToOne": { kind: "mutation" } & Io<typeof cancelOneToOne>;
+  "x.bookings.moveOneToOne": { kind: "mutation" } & Io<typeof moveOneToOne>;
+  "x.bookings.coachOneToOnes": { kind: "query" } & Io<typeof coachOneToOnes>;
+  "x.bookings.coachOneToOne": { kind: "query" } & Io<typeof coachOneToOne>;
+  "x.bookings.coachMark": { kind: "mutation" } & Io<typeof coachMark>;
+  "x.bookings.coachTimes": { kind: "query" } & Io<typeof coachTimes>;
+  "x.bookings.coachBookNext": { kind: "mutation" } & Io<typeof coachBookNext>;
+  "x.bookings.oneToOneSetup": { kind: "query" } & Io<typeof oneToOneSetup>;
+  "x.bookings.oneToOneSave": { kind: "mutation" } & Io<typeof oneToOneSave>;
+  "x.bookings.oneToOnePaid": { kind: "mutation" } & Io<typeof oneToOnePaid>;
 };
 
 type Name = keyof BookingsOperations & string;
@@ -159,6 +237,10 @@ export type ClassListView = Out<"x.bookings.classList">;
 export type RosterView = Out<"x.bookings.roster">;
 export type MarkResult = Out<"x.bookings.markAttended">;
 export type BookForResult = Out<"x.bookings.bookFor">;
+/** A rule a booking passes, in words, that staff may go past. */
+export type RulePassed = Extract<BookForResult, { result: "confirm" }>["rules"][number];
+/** Someone in two classes at once. */
+export type Clash = Extract<Out<"x.bookings.classMove">, { result: "changed" }>["clashes"][number];
 export type BuyResult = Out<"x.bookings.buy">;
 export type FoundPeople = Out<"x.bookings.findPeople">;
 export type MyCode = Out<"me.code">;
@@ -177,6 +259,13 @@ export function codeDigits(payload: string): string {
 export function secondsUntil(at: string, now: number): number {
   return Math.max(0, Math.ceil((Date.parse(at) - now) / 1000));
 }
+
+const onSale = (object: string) => ({
+  object,
+  filter: { field: "status", op: "eq", value: "on_sale" },
+  sort: { field: "title", direction: "asc" },
+  limit: 100,
+});
 
 /** The client of every operation this entry calls (ADR 0453). */
 export type BookingsClient = PackClient<BookingsOperations>;
@@ -198,6 +287,9 @@ export {
   streamHex,
   streamInk,
 } from "../streams.ts";
+export * from "./finder.ts";
+export * from "./one-to-ones.ts";
+export * from "./timetable.ts";
 
 /** A class's start and end in its own zone ("Tue 3 Mar, 6:00 am–7:00 am"), for display. */
 export function classTime(
@@ -301,29 +393,75 @@ export function waitlistCloses(
   return `${formatDay(at, { zone, weekday: "short", year: false, locale })}, ${formatClock(at, zone)}`;
 }
 
-/** The message to show for a refusal the host gave (with when booking opens, if it said). */
-export function refusalMessage(
-  result: { message: string; opensAt: string | null; reason: string },
-  zone: string | null,
+/** The message to show for a refusal the host gave: it says when booking opens itself. */
+export function refusalMessage(result: { message: string }): string {
+  return result.message;
+}
+
+/**
+ * "Booking opens Thu 8:00 am": on a class nobody can book yet, before anyone presses it; with its
+ * date when that is not within the week. Empty once it is open, and when the host did not say.
+ */
+export function opensLabel(
+  klass: Pick<TimetableClass, "opensAt" | "timeZone">,
+  now: Date = new Date(),
   locale?: string,
 ): string {
-  if (result.reason === "not_open" && result.opensAt) {
-    const day = formatDay(result.opensAt, { zone, weekday: "short", year: false, locale });
-    return `Booking opens ${day}, ${formatClock(result.opensAt, zone)}.`;
-  }
-  return result.message;
+  const at = klass.opensAt;
+  if (!at || Date.parse(at) <= now.getTime()) return "";
+  const zone = klass.timeZone;
+  const near = Date.parse(at) - now.getTime() < 6 * 86_400_000;
+  const day =
+    dateIn(at, zone) === dateIn(now.toISOString(), zone)
+      ? "today"
+      : near
+        ? formatDay(at, { zone, weekday: "short", month: false, year: false, locale }).split(" ")[0]
+        : `${formatDay(at, { zone, weekday: "short", year: false, locale })},`;
+  return `Booking opens ${day} ${formatClock(at, zone)}`;
+}
+
+/**
+ * How long until the next of these classes opens (ms), for a screen left open on the minute: null
+ * when none opens within a day.
+ */
+export function nextOpening(
+  classes: readonly Pick<TimetableClass, "opensAt">[] | undefined,
+  now: number = Date.now(),
+): number | null {
+  const waits = (classes ?? [])
+    .map((klass) => (klass.opensAt ? Date.parse(klass.opensAt) - now : 0))
+    .filter((ms) => ms > 0 && ms < 86_400_000);
+  return waits.length ? Math.min(...waits) : null;
+}
+
+/** A class's ages in words, as staff set them: "Ages 6 to 12"; empty when it is for everyone. */
+export function agesLine(ages: StreamsView["unstreamed"][number]["ages"]): string {
+  return ageWords(ages) ?? "";
+}
+
+/** How old someone on a staff list is: "15 years old", or that there is no date of birth. */
+export function agedLabel(age: number | null | undefined): string {
+  if (age === undefined) return "";
+  return age === null ? "No date of birth" : `${age} ${age === 1 ? "year" : "years"} old`;
 }
 
 /** An amount the host gave in the minor unit, as a buyer reads it: `$25.00`. Display only. */
 export { formatMinor as formatAmount } from "@composable-os/client";
 
-/** The member's live booking of a class, if any (to show Cancel instead of Book). */
+/**
+ * The member's own place in a class, if any: booked, or marked as come (which is cancelled no
+ * more). It stands in place of Book, and it is what the class's online link is given for.
+ */
 export function bookingFor(
   classId: string,
   bookings: readonly MyBooking[] | undefined,
 ): MyBooking | undefined {
-  return bookings?.find((b) => b.classId === classId && b.state === "booked");
+  return bookings?.find((b) => b.classId === classId && hasPlace(b));
 }
+
+/** Whether a booking is a place in its class: booked, or marked as come. */
+export const hasPlace = (b: Pick<MyBooking, "state">): boolean =>
+  b.state === "booked" || b.state === "attended";
 
 /** The member's place on a class's waitlist, if they wait for one. */
 export function waitingFor(
@@ -391,6 +529,25 @@ export function cancelByLabel(
   const day = nearDay(booking.cancelBy, zone, locale);
   if (day === "Today" || day === "Tomorrow") return `Until ${clock} ${day.toLowerCase()}`;
   return `Until ${day}, ${clock}`;
+}
+
+/**
+ * Until when a booking may be changed for free, on its own page, where the class's day is already
+ * said: "Until 2:00 pm that day", "No longer"; another day as `cancelByLabel` says it.
+ */
+export function freeToChangeLabel(
+  booking: Pick<MyBooking, "state" | "cancelBy" | "timeZone" | "startsAt">,
+  locale?: string,
+): string {
+  const zone = booking.timeZone;
+  const by = booking.cancelBy;
+  if (booking.state !== "booked") return "";
+  if (!by) return t("gym.app.booking.freeToChangeNoLonger");
+  if (!booking.startsAt) return cancelByLabel(booking, locale);
+  const day = dateIn(by, zone);
+  return day === dateIn(booking.startsAt, zone) && day !== todayIn(zone)
+    ? t("gym.app.booking.freeToChangeThatDay", { time: formatClock(by, zone) })
+    : cancelByLabel(booking, locale);
 }
 
 /** A place in a queue: 1st, 2nd, 3rd, 4th, 11th, 21st. */
@@ -466,6 +623,7 @@ export const BOOKINGS_HOOKS_CALL = {
   useBook: ["x.bookings.book"],
   useCancel: ["x.bookings.cancel"],
   useLeaveWaitlist: ["x.bookings.leaveWaitlist"],
+  useJoinLink: ["x.bookings.joinLink"],
   useDay: ["x.bookings.day"],
   useClassList: ["x.bookings.classList"],
   useBookFor: ["x.bookings.bookFor"],
@@ -485,14 +643,41 @@ export const BOOKINGS_HOOKS_CALL = {
   useChangeClass: ["record.update"],
   useStreams: ["x.bookings.streams"],
   useAddClass: ["x.bookings.classAdd"],
+  useAddOneOff: ["x.bookings.classOnce"],
+  useAddLabel: ["record.create"],
   useChangeTimes: ["x.bookings.classTimes"],
   useMoveClass: ["x.bookings.classMove"],
   useCloseGym: ["x.bookings.closeGym"],
   useOpenGym: ["x.bookings.openGym"],
   useAddStream: ["record.create"],
   useRemoveStream: ["record.delete"],
+  useSettings: ["extensionSettings.list"],
+  useSaveSettings: ["extensionSettings.update"],
+  usePlans: ["record.list"],
+  usePassTypes: ["record.list"],
+  useFirstClassType: ["record.list"],
+  useClassType: ["record.get"],
+  useSaveRecord: ["record.update"],
+  useCurrency: ["settings.get"],
+  useGiveBirthDate: ["me.birthDate.set"],
+  useAddBirthDate: ["person.birthDate.set"],
+  useAges: ["person.ages"],
   useMyCode: ["me.code"],
   useSetPin: ["me.pin.set"],
+  useOneToOnes: ["x.bookings.oneToOnes"],
+  useOneToOneTimes: ["x.bookings.oneToOneTimes"],
+  useOneToOneCheck: ["x.bookings.oneToOneCheck"],
+  useBookOneToOne: ["x.bookings.bookOneToOne"],
+  useMyOneToOnes: ["x.bookings.myOneToOnes"],
+  useCancelOneToOne: ["x.bookings.cancelOneToOne"],
+  useMoveOneToOne: ["x.bookings.moveOneToOne"],
+  useCoachOneToOnes: ["x.bookings.coachOneToOnes"],
+  useCoachOneToOne: ["x.bookings.coachOneToOne"],
+  useCoachMark: ["x.bookings.coachMark"],
+  useCoachTimes: ["x.bookings.coachTimes"],
+  useCoachBookNext: ["x.bookings.coachBookNext"],
+  useOneToOneSetup: ["x.bookings.oneToOneSetup"],
+  useOneToOneSave: ["x.bookings.oneToOneSave"],
 } as const;
 
 /**
@@ -558,6 +743,17 @@ function allBookingsHooks(
     /** Takes the member off a class's waitlist (a booking that is waiting). */
     useLeaveWaitlist() {
       return useMutation(api.mutation("x.bookings.leaveWaitlist"));
+    },
+    /**
+     * The online link of the member's own booking, asked for once the host's times say it is open
+     * (`open`). Not kept once the screen is gone: it is given only to whoever is booked.
+     */
+    useJoinLink(input: In<"x.bookings.joinLink">, open: boolean) {
+      return useQuery({
+        ...api.query("x.bookings.joinLink", input),
+        enabled: open,
+        gcTime: 0,
+      });
     },
     /** Staff: one local date's classes. */
     useDay(input: In<"x.bookings.day">) {
@@ -641,6 +837,44 @@ function allBookingsHooks(
     useChangeClass() {
       return useMutation(api.mutation("record.update"));
     },
+    /** Staff: Bookings' settings, as Class settings shows them. */
+    useSettings() {
+      return useQuery(api.query("extensionSettings.list", { extension: "bookings" }));
+    },
+    /** Staff who may: change settings, `{ extension: "bookings", values }`. */
+    useSaveSettings() {
+      return useMutation(api.mutation("extensionSettings.update"));
+    },
+    /** Staff: the plans on sale, with their own booking windows; an error without Memberships. */
+    usePlans() {
+      return useQuery(api.query("record.list", onSale("memberships.plan")));
+    },
+    /** Staff: the pass types on sale, with their own booking windows. */
+    usePassTypes() {
+      return useQuery(api.query("record.list", onSale("memberships.passtype")));
+    },
+    /** Staff: one class type, to show the rules on a class of the business's own. */
+    useFirstClassType() {
+      return useQuery(
+        api.query("record.list", {
+          object: "bookings.classtype",
+          sort: { field: "name", direction: "asc" },
+          limit: 1,
+        }),
+      );
+    },
+    /** Staff: one class type, for the rules it has of its own. */
+    useClassType(id: string) {
+      return useQuery(api.query("record.get", { object: "bookings.classtype", id }));
+    },
+    /** Staff who may: change a class type's, a plan's or a pass type's rules. */
+    useSaveRecord() {
+      return useMutation(api.mutation("record.update"));
+    },
+    /** The currency prices are in. */
+    useCurrency() {
+      return useQuery(api.query("settings.get", {}));
+    },
     /** Staff: every stream with the classes in it and their weekly times (stage 102). */
     useStreams() {
       return useQuery(api.query("x.bookings.streams", {}));
@@ -648,6 +882,14 @@ function allBookingsHooks(
     /** Staff: add a class in a stream, a weekly class for each of its times; all or none. */
     useAddClass() {
       return useMutation(api.mutation("x.bookings.classAdd"));
+    },
+    /** Staff: add one class outside the weekly timetable, on its own date. */
+    useAddOneOff() {
+      return useMutation(api.mutation("x.bookings.classOnce"));
+    },
+    /** Staff: add one of the business's own words, `{ object: "bookings.label", values }`. */
+    useAddLabel() {
+      return useMutation(api.mutation("record.create"));
     },
     /**
      * Staff: change when a class is on, from a date. It answers `confirm` with what would move and
@@ -679,6 +921,21 @@ function allBookingsHooks(
     useRemoveStream() {
       return useMutation(api.mutation("record.delete"));
     },
+    /** The member's date of birth, or a child's (`personId`), where the host asked for it. */
+    useGiveBirthDate() {
+      return useMutation({ ...api.mutation("me.birthDate.set"), gcTime: 0 });
+    },
+    /** Staff: someone's date of birth, added where they had none. */
+    useAddBirthDate() {
+      return useMutation({ ...api.mutation("person.birthDate.set"), gcTime: 0 });
+    },
+    /** Staff: how old each of these people is today; null for one with no date of birth. */
+    useAges(personIds: string[]) {
+      return useQuery({
+        ...api.query("person.ages", { personIds }),
+        enabled: personIds.length > 0,
+      });
+    },
     /**
      * The signed-in member's check-in code (and a code for each child linked to them), read again
      * when the screen asks (at `refreshAt`). Not kept in the cache once the screen is gone: it
@@ -695,6 +952,73 @@ function allBookingsHooks(
     /** Chooses the member's 4-digit PIN for the tablet at the door; the host refuses a common one. */
     useSetPin() {
       return useMutation({ ...api.mutation("me.pin.set"), gcTime: 0 });
+    },
+    /** The one to ones a customer can book themselves, with their lengths and prices. */
+    useOneToOnes() {
+      return useQuery(api.query("x.bookings.oneToOnes", {}));
+    },
+    /** One's free times for the next 28 days, by day; not read until it is given (null). */
+    useOneToOneTimes(input: In<"x.bookings.oneToOneTimes"> | null) {
+      return useQuery({
+        ...api.query("x.bookings.oneToOneTimes", input ?? { serviceId: "none" }),
+        enabled: input !== null,
+      });
+    },
+    /** What pays for one at a time, and until when it is free to cancel (null: not yet asked). */
+    useOneToOneCheck(input: In<"x.bookings.oneToOneCheck"> | null) {
+      return useQuery({
+        ...api.query("x.bookings.oneToOneCheck", input ?? { serviceId: "none", startsAt: "" }),
+        enabled: input !== null,
+        // Read afresh each time: a session spent since would be shown as still there.
+        gcTime: 0,
+      });
+    },
+    /** Books one; the host answers booked, or why not with the times left that day. */
+    useBookOneToOne() {
+      return useMutation(api.mutation("x.bookings.bookOneToOne"));
+    },
+    /** The member's own one to ones, or (with personId) a child's linked to them. */
+    useMyOneToOnes(input: In<"x.bookings.myOneToOnes"> = {}) {
+      return useQuery(api.query("x.bookings.myOneToOnes", input));
+    },
+    /** Cancels one of their own: first a preview of what it costs, then with `confirm`. */
+    useCancelOneToOne() {
+      return useMutation(api.mutation("x.bookings.cancelOneToOne"));
+    },
+    /** Moves one of their own to another free time. */
+    useMoveOneToOne() {
+      return useMutation(api.mutation("x.bookings.moveOneToOne"));
+    },
+    /** A coach: their own one to ones on one day (today). */
+    useCoachOneToOnes(input: In<"x.bookings.coachOneToOnes"> = {}) {
+      return useQuery(api.query("x.bookings.coachOneToOnes", input));
+    },
+    /** A coach: one of their own, with what pays for it. */
+    useCoachOneToOne(input: In<"x.bookings.coachOneToOne">) {
+      return useQuery(api.query("x.bookings.coachOneToOne", input));
+    },
+    /** A coach: marks one of their own done or not come. */
+    useCoachMark() {
+      return useMutation(api.mutation("x.bookings.coachMark"));
+    },
+    /** A coach: when they are free for the same client's next one (null: not yet asked). */
+    useCoachTimes(input: In<"x.bookings.coachTimes"> | null) {
+      return useQuery({
+        ...api.query("x.bookings.coachTimes", input ?? { appointmentId: "none" }),
+        enabled: input !== null,
+      });
+    },
+    /** A coach: books the same client's next one. */
+    useCoachBookNext() {
+      return useMutation(api.mutation("x.bookings.coachBookNext"));
+    },
+    /** Staff: everything the One to ones set-up screen shows. */
+    useOneToOneSetup() {
+      return useQuery(api.query("x.bookings.oneToOneSetup", {}));
+    },
+    /** A person on the staff: saves a one to one, or makes a new one. */
+    useOneToOneSave() {
+      return useMutation(api.mutation("x.bookings.oneToOneSave"));
     },
   };
 }

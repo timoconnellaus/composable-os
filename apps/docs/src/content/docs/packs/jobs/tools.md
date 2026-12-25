@@ -143,9 +143,45 @@ Brings in one visit another system had already booked for a later time, named by
 | `starts` | string | yes |   | The instant the day and time are |
 | `notWorking` | array of string | yes |   | The crew's people who do not work that day |
 
+### jobPhotos
+
+A job's photos for the office, newest first: each one's picture (a record file's id; the host serves it at /api/files/&lt;id&gt; to whoever may read the photo), when it was taken and by whom, and the times of the visit it was taken on. Not those taken off a visit. The newest 100. Read-only.
+
+|  |  |
+| --- | --- |
+| Risk | `read` |
+| Audiences | `staff` |
+| Permission | `jobs:manage` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `jobId` | string | yes | min length 1, max length 64 |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `jobId` | string | yes |   |   |
+| `title` | string or null | yes |   | The job's title |
+| `zone` | string | yes |   | The business's time zone, for a visit that names none |
+| `photos` | array of object | yes |   |   |
+| `photos[].id` | string | yes |   |   |
+| `photos[].picture` | string or null | yes |   | The record file's id; null when it is gone |
+| `photos[].takenAt` | string or null | yes |   |   |
+| `photos[].sent` | boolean | yes |   | takenAt is when it was sent: the picture did not say when it was taken |
+| `photos[].takenByName` | string or null | yes |   |   |
+| `photos[].visit` | object or null | yes |   |   |
+| `photos[].visit.id` | string | yes |   |   |
+| `photos[].visit.starts` | string or null | yes |   |   |
+| `photos[].visit.ends` | string or null | yes |   |   |
+| `photos[].visit.zone` | string or null | yes |   |   |
+| `more` | boolean | yes |   | More photos than the newest 100 shown |
+
 ### jobSummary
 
-One job for the office: its stage, customer, site, billing basis, the facts the host keeps (accepted, signed off, invoiced), its visits with their crew, its variations and how many lines it has of each kind and state. No prices: what is owed is unbilled's, for those who see prices. Read-only.
+One job for the office: its stage, customer, site, billing basis, the facts the host keeps (accepted, signed off, invoiced), its visits with their crew (where it has more than are listed, the one its crew is on, those still to come and as many before them as fit; always in date order), its variations and how many lines it has of each kind and state. No prices: what is owed is unbilled's, for those who see prices. Read-only.
 
 |  |  |
 | --- | --- |
@@ -212,7 +248,7 @@ One job for the office: its stage, customer, site, billing basis, the facts the 
 
 ### recordAcceptance
 
-Records that the customer accepted the work, on their word or a paper estimate, before quotes are built: sets the job's Accepted fact as the office's (never the customer's), approves exactly the estimate lines named (what the customer accepted), and moves the job to a stage when one is named. A person's own act; the assistant cannot do it.
+Records that the customer accepted the work another way than on their quote's page, such as a phone call or a signed paper estimate: sets the job's Accepted fact as the office's (never the customer's), approves exactly the estimate lines named (what the customer accepted), and moves the job to a stage when one is named. Also approves, on a job accepted already, a line its quote's acceptance left as a draft (one with a discount). A person's own act; the assistant cannot do it.
 
 |  |  |
 | --- | --- |
@@ -362,9 +398,35 @@ Who of each crew does not work each day asked about, by their usual hours, befor
 | `crews[].days[].notWorking` | array of string | yes |   | Staff accounts not working that day |
 | `crews[].days[].nobody` | boolean | yes |   | Nobody on the crew works that day |
 
+### moveMyVisit
+
+Staff move a visit they are on to another time, from the phone. Only a visit still booked (not started, done, missed or cancelled), and only to a time moveTimes would offer for that day: still to come, on the quarter hour, within the working day, everyone on the visit free, inside their usual hours, nobody away, and the travel gap clear (move_not_offered otherwise; move_not_checked when the host will not answer). There is no moving anyway: that is the office's (moveVisit). The whole crew moves with it, the visit keeps its length, and it keeps who moved it and from when, for the office. A person's own act.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff` |
+| Permission | `jobs:crew` |
+| Who may call it | a person only (`humanOnly`) |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `visitId` | string | yes | min length 1, max length 64 |   |
+| `starts` | string (date-time) | yes | pattern `^(?:(?:\d\d[2468][048]\|\d\d[13579][26]\|\d\d0[48]\|[02468][048]00\|[13579][26]00)-02-29\|\d{4}-(?:(?:0[13578]\|1[02])-(?:0[1-9]\|[12]\d\|3[01])\|(?:0[469]\|11)-(?:0[1-9]\|[12]\d\|30)\|(?:02)-(?:0[1-9]\|1\d\|2[0-8])))T(?:(?:[01]\d\|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z\|([+-](?:[01]\d\|2[0-3]):[0-5]\d)))$` |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `visitId` | string | yes |   |   |
+| `starts` | string or null | yes |   |   |
+| `ends` | string or null | yes |   |   |
+
 ### moveTimes
 
-The times a visit can move to on a day (the business's own date), for its whole crew: everyone free, inside their usual hours, nobody away, and the travel gap (a Jobs setting, 30 minutes to start) clear either side of a visit at another site. Answers the crew, what else they have on that day, the times that work, and, when none does, the next day within 14 that has one. When nobody on the visit has usual hours, times from 7 am to 7 pm are offered. A person who rosters is also told who is not working all day and why; nobody else learns that someone is away. For someone on the visit or someone who rosters. Reads only: moveVisit still checks on saving.
+The times a visit can move to on a day (the business's own date), for its whole crew: everyone free, inside their usual hours, nobody away, and the travel gap (a Jobs setting, 30 minutes to start) clear either side of a visit at another site. Answers the crew, what else they have on that day, the times that work, and, when none does, the next day within 14 that has one. When nobody on the visit has usual hours, times from 7 am to 7 pm are offered. A person who rosters is also told who is not working all day and why; nobody else learns that someone is away. With `check` (a start the caller chose itself) it also answers what that time goes against: who would be in two places at once (a move there is refused), whose other visit at another site is inside the travel gap, and who is not working then. A visit booked for a whole day keeps its hours: the one time offered is those hours on the day asked, `checked` always judges it, and only someone away counts as not working (the day's hours are the job's, not a person's). For someone on the visit or someone who rosters. Reads only: moveVisit still checks on saving.
 
 |  |  |
 | --- | --- |
@@ -379,6 +441,7 @@ The times a visit can move to on a day (the business's own date), for its whole 
 | `visitId` | string | yes | min length 1, max length 64 |   |
 | `date` | string | yes | pattern `^\d{4}-\d{2}-\d{2}$` |   |
 | `stepMinutes` | `15` or `30` or `60` |   | default `30` |   |
+| `check` | string (date-time) |   | pattern `^(?:(?:\d\d[2468][048]\|\d\d[13579][26]\|\d\d0[48]\|[02468][048]00\|[13579][26]00)-02-29\|\d{4}-(?:(?:0[13578]\|1[02])-(?:0[1-9]\|[12]\d\|3[01])\|(?:0[469]\|11)-(?:0[1-9]\|[12]\d\|30)\|(?:02)-(?:0[1-9]\|1\d\|2[0-8])))T(?:(?:[01]\d\|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z\|([+-](?:[01]\d\|2[0-3]):[0-5]\d)))$` | A start of the caller's own choosing, to be judged |
 
 #### Output
 
@@ -392,16 +455,47 @@ The times a visit can move to on a day (the business's own date), for its whole 
 | `crew` | array of object | yes |   |   |
 | `crew[].staffId` | string | yes |   |   |
 | `crew[].name` | string | yes |   |   |
+| `title` | string or null | yes |   | The job's title |
+| `wholeDay` | boolean | yes |   | The visit is booked for a whole day: it moves by its day and keeps its hours, so `times` holds at most that one and `checked` judges it |
+| `client` | object or null | yes |   | Who is rung about the move: the job's tenant, else its customer; name and phone only |
+| `client.as` | `"tenant"`, `"customer"` | yes |   |   |
+| `client.label` | string | yes |   |   |
+| `client.name` | string or null | yes |   |   |
+| `client.phone` | string or null | yes |   |   |
 | `others` | array of object | yes |   |   |
 | `others[].starts` | string | yes |   |   |
 | `others[].ends` | string | yes |   |   |
 | `others[].staff` | array of string | yes |   |   |
 | `others[].visitId` | string or null | yes |   |   |
 | `others[].address` | string or null | yes |   | The site, where the caller may read it |
+| `others[].suburb` | string or null | yes |   |   |
 | `others[].sameSite` | boolean | yes |   |   |
 | `times` | array of object | yes |   |   |
 | `times[].starts` | string | yes |   |   |
 | `times[].ends` | string | yes |   |   |
+| `checked` | object |   |   | What `check` goes against; absent when it was not asked or is not a time |
+| `checked.starts` | string | yes |   |   |
+| `checked.ends` | string | yes |   |   |
+| `checked.clash` | array of object | yes |   | Someone would be in two places: refused |
+| `checked.clash[].starts` | string | yes |   |   |
+| `checked.clash[].ends` | string | yes |   |   |
+| `checked.clash[].staff` | array of string | yes |   |   |
+| `checked.clash[].visitId` | string or null | yes |   |   |
+| `checked.clash[].address` | string or null | yes |   | The site, where the caller may read it |
+| `checked.clash[].suburb` | string or null | yes |   |   |
+| `checked.clash[].sameSite` | boolean | yes |   |   |
+| `checked.near` | array of object | yes |   | Another site's visit inside the travel gap |
+| `checked.near[].starts` | string | yes |   |   |
+| `checked.near[].ends` | string | yes |   |   |
+| `checked.near[].staff` | array of string | yes |   |   |
+| `checked.near[].visitId` | string or null | yes |   |   |
+| `checked.near[].address` | string or null | yes |   | The site, where the caller may read it |
+| `checked.near[].suburb` | string or null | yes |   |   |
+| `checked.near[].sameSite` | boolean | yes |   |   |
+| `checked.working` | boolean | yes |   | Everyone on the visit is working then |
+| `checked.notWorking` | array of object |   |   | Who is not working then: only to a person who rosters |
+| `checked.notWorking[].staffId` | string | yes |   |   |
+| `checked.notWorking[].reason` | `"outside_hours"`, `"away"` | yes |   |   |
 | `notWorking` | array of object |   |   | Who is not working at any time that day: only to a person who rosters |
 | `notWorking[].staffId` | string | yes |   |   |
 | `notWorking[].reason` | `"outside_hours"`, `"away"` | yes |   |   |
@@ -409,7 +503,7 @@ The times a visit can move to on a day (the business's own date), for its whole 
 
 ### moveVisit
 
-Moves a visit to another time. Its whole crew moves with it in the same write; if anyone would then be in two places at once, nothing moves and the refusal names them. Answers each crew member's warnings, with who would be outside their usual hours, and whose other visit at another site is inside the travel gap (outside_hours, travel_gap, not_working). With onlyIfClear, any of those, or someone away, refuses the move instead (move_not_clear), naming each: the caller shows them and asks again without it to move anyway. Where the caller is not told (someone who neither rosters nor is on the visit) onlyIfClear refuses as move_not_checked, and without it the move goes ahead unchecked. The end keeps the visit's length unless given. An assistant's move waits for a person.
+Moves a visit to another time. Its whole crew moves with it in the same write; if anyone would then be in two places at once, nothing moves and the refusal names them. Answers each crew member's warnings, with who would be outside their usual hours, and whose other visit at another site is inside the travel gap (outside_hours, travel_gap, not_working). With onlyIfClear, any of those, or someone away, refuses the move instead (move_not_clear), naming each: the caller shows them and asks again without it to move anyway. Where the caller is not told (someone who neither rosters nor is on the visit) onlyIfClear refuses as move_not_checked, and without it the move goes ahead unchecked. The end keeps the visit's length unless given. The arrival window the customer was told is cleared by a move unless one is given with it. A reason, when given, is kept on the visit with who moved it. An assistant's move waits for a person.
 
 |  |  |
 | --- | --- |
@@ -428,6 +522,7 @@ Moves a visit to another time. Its whole crew moves with it in the same write; i
 | `zone` | string |   | max length 64 |   |
 | `arrivalWindow` | string |   | max length 100 |   |
 | `onlyIfClear` | boolean |   |   | Move only when the time works for the whole crew; otherwise refuse and say why |
+| `reason` | string |   | max length 200 | Why it is moved, in a few words |
 
 #### Output
 
@@ -604,7 +699,7 @@ The caller's own visits from today for the next days (7 by default, at most 14),
 
 ### myJob
 
-A job as the crew sees it: its title and description, the site's address and hazards, its visits, the materials recorded on it and its variations. Quantities, never prices. Read-only.
+A job as the crew sees it: its title and description, the site's address and hazards, its visits, the materials recorded on it (not those taken back), its variations and when each photo on it was taken and by whom. Quantities, never prices. Read-only.
 
 |  |  |
 | --- | --- |
@@ -648,10 +743,21 @@ A job as the crew sees it: its title and description, the site's address and haz
 | `materials[].unit` | string or null | yes |   |   |
 | `materials[].state` | `"draft"`, `"approved"`, `"billed"`, `"void"` or null | yes |   |   |
 | `materials[].recordedByName` | string or null | yes |   |   |
+| `materials[].itemCode` | string or null | yes |   |   |
+| `materials[].mine` | boolean | yes |   | The caller recorded it |
 | `variations` | array of object | yes |   |   |
 | `variations[].id` | string | yes |   |   |
 | `variations[].title` | string or null | yes |   |   |
 | `variations[].state` | `"proposed"`, `"approved"`, `"declined"`, `"withdrawn"` or null | yes |   |   |
+| `photos` | array of object | yes |   | The newest 50 photos on the job: when and by whom, never the picture |
+| `photos[].id` | string | yes |   |   |
+| `photos[].visitId` | string or null | yes |   |   |
+| `photos[].takenAt` | string or null | yes |   |   |
+| `photos[].sent` | boolean | yes |   | takenAt is when it was sent: the picture did not say when it was taken |
+| `photos[].takenByName` | string or null | yes |   |   |
+| `photos[].mine` | boolean | yes |   | The caller took it |
+| `morePhotos` | boolean | yes |   | More photos than the newest 50 shown |
+| `moreMaterials` | boolean | yes |   | More materials than the newest 50 shown |
 | `truncated` | boolean | yes |   | More visits, materials or variations than shown (50 each) |
 
 ### markOnTheWay
@@ -771,7 +877,7 @@ Records a material used on a job: what, how many and in what unit (and a catalog
 | `jobId` | string | yes | min length 1, max length 64 |   |
 | `description` | string | yes | min length 1, max length 200 |   |
 | `quantity` | number | yes | ≥ 0, ≤ 1000000 |   |
-| `unit` | string |   | max length 20 |   |
+| `unit` | string |   | max length 60 |   |
 | `itemCode` | string |   | max length 100 |   |
 | `requestId` | string |   | min length 8, max length 64 | A key the caller makes once per action and sends again on a retry (a phone with poor signal): the same request finds what the first made instead of making it twice |
 
@@ -781,6 +887,79 @@ Records a material used on a job: what, how many and in what unit (and a catalog
 | --- | --- | --- | --- | --- |
 | `lineId` | string | yes |   |   |
 | `existing` | boolean | yes |   |   |
+
+### removeMaterial
+
+Takes back a material you recorded on a job by mistake, while it is still a draft the office has not approved: the line is voided. Refused for a line someone else recorded (the office voids those with voidLine) and for one approved or on an invoice. A person's own act.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff` |
+| Permission | `jobs:crew`, `jobs:manage` |
+| Who may call it | a person only (`humanOnly`) |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `lineId` | string | yes | min length 1, max length 64 |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `lineId` | string | yes |   |   |
+
+### addPhoto
+
+Adds a photo to a visit: a picture you have just uploaded (its file id), kept on the visit's job. By someone with a place on the visit, or the office. Pass requestId to make it safe to send again. A person's own act.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff` |
+| Permission | `jobs:crew`, `jobs:manage` |
+| Who may call it | a person only (`humanOnly`) |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `visitId` | string | yes | min length 1, max length 64 |   |
+| `fileId` | string | yes | min length 5, max length 64 | The upload's id, from the upload route |
+| `takenAt` | string (date-time) |   | pattern `^(?:(?:\d\d[2468][048]\|\d\d[13579][26]\|\d\d0[48]\|[02468][048]00\|[13579][26]00)-02-29\|\d{4}-(?:(?:0[13578]\|1[02])-(?:0[1-9]\|[12]\d\|3[01])\|(?:0[469]\|11)-(?:0[1-9]\|[12]\d\|30)\|(?:02)-(?:0[1-9]\|1\d\|2[0-8])))T(?:(?:[01]\d\|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z\|([+-](?:[01]\d\|2[0-3]):[0-5]\d)))$` | When the picture was taken, if the phone knows; within the last 30 days. Without it, or with a time outside that, the photo keeps the time it was sent and says so |
+| `requestId` | string |   | min length 8, max length 64 | A key the caller makes once per action and sends again on a retry (a phone with poor signal): the same request finds what the first made instead of making it twice |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `photoId` | string | yes |   |   |
+| `existing` | boolean | yes |   |   |
+
+### removePhoto
+
+Takes a photo you added off a visit: its picture is deleted and the photo no longer shows on the job. Refused for a photo someone else took (the office removes those). A person's own act.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff` |
+| Permission | `jobs:crew`, `jobs:manage` |
+| Who may call it | a person only (`humanOnly`) |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `photoId` | string | yes | min length 1, max length 64 |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `photoId` | string | yes |   |   |
 
 ### addLine
 
@@ -1045,7 +1224,7 @@ Adds a type of work from the price list to what a job quotes, as a draft estimat
 
 ### quoteFor
 
-What a quote for a job says, from its estimate lines, ready to hand to quote.create as it stands: whom it is for (the job's organisation with its customer as contact, else the customer), the site, the job it is about, its title, each line's words, quantity and price in minor units before tax, and the business's usual deposit. Also the job's draft or sent quote if it has one, and whether that quote still says what the job's lines say. This writes nothing and sends nothing: a person who may write quotes makes the draft with quote.create, changes it with the quote operations, and sends it. Refused for a job charged by the hour, one the customer has accepted, one with no estimate lines, a line with no price, or no customer. Read-only.
+What a quote for a job says, from its estimate lines, ready to hand to quote.create as it stands: whom it is for (the job's organisation with its customer as contact, else the customer), the site, the job it is about, its title, each line's words, quantity and price in minor units before tax, and the business's usual deposit. Also the job's draft or sent quote if it has one, whether that quote still says what the job's lines say, and whether it is to the job's customer. This writes nothing and sends nothing: a person who may write quotes makes the draft with quote.create, changes it with the quote operations, and sends it. Refused for a job charged by the hour, one the customer has accepted, one with no estimate lines, a line with no price, or no customer. Read-only.
 
 |  |  |
 | --- | --- |
@@ -1083,15 +1262,17 @@ What a quote for a job says, from its estimate lines, ready to hand to quote.cre
 | `create.lines[].unit` | string |   |   |   |
 | `create.lines[].unitPrice` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 |   |
 | `create.lines[].taxRate` | string |   |   |   |
+| `lineTotals` | array of integer | yes |   | What each of create.lines comes to before tax, in minor units, in their order |
 | `netTotal` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 | The lines' sum before tax, in minor units |
 | `current` | object or null | yes |   | The job's draft, else the quote its customer holds; null where it has neither |
 | `current.quoteId` | string | yes |   |   |
 | `current.state` | `"draft"`, `"sent"`, `"accepted"`, `"declined"`, `"expired"`, `"withdrawn"` | yes |   |   |
 | `inStep` | boolean or null | yes |   | Whether the current quote's lines are the job's lines; null with no quote |
+| `sameCustomer` | boolean or null | yes |   | Whether the current quote is to the job's customer; null with no quote |
 
 ### jobQuote
 
-A job's quote as it stands: the accepted one, else the draft being written, else the one the customer holds, else the newest. Its number, state, totals, valid-until and deposit, with a warning where the deposit is over the state's limit for home building work at this price, and whether the job has caught up with an accepted quote (followQuote does that). Give a deposit to see what it would come to on this quote and whether it is over the limit, with the value to hand to quote.update: nothing is changed here. Null where the job has no quote. Amounts are integers in minor units (cents). Read-only.
+A job's quote as it stands: the accepted one, else the draft being written, else the one the customer holds, else the newest. Its number, state, lines, totals, valid-until and deposit, with a warning where the deposit is over the state's limit for home building work at this price, and whether the job is accepted. Give a deposit to see what it would come to on this quote and whether it is over the limit, with the value to hand to quote.update: nothing is changed here. Null where the job has no quote. Amounts are integers in minor units (cents). Read-only.
 
 |  |  |
 | --- | --- |
@@ -1132,42 +1313,24 @@ A job's quote as it stands: the accepted one, else the draft being written, else
 | `quote.depositWarning.limitPercent` | number | yes |   |   |
 | `quote.depositWarning.limitAmount` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 |   |
 | `quote.depositWarning.message` | string | yes |   |   |
+| `quote.items` | array of object | yes |   | The quote's lines as the customer reads them; they add up to the total |
+| `quote.items[].description` | string | yes |   |   |
+| `quote.items[].quantity` | number | yes |   |   |
+| `quote.items[].unit` | string or null | yes |   |   |
+| `quote.items[].total` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 | What the line comes to with its tax, in minor units |
+| `quote.currency` | string | yes |   |   |
+| `quote.tax` | string or null | yes |   | What the tax in the total is called ("GST"); null where no line is taxed |
+| `quote.sentAt` | string or null | yes |   |   |
+| `quote.acceptedAt` | string or null | yes |   |   |
+| `quote.version` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 | What quote.send asks for: the quote as it was read |
 | `depositToSet` | object or null | yes |   | The deposit asked about, as quote.update takes it; null where none was given |
 | `depositToSet.kind` | `"none"`, `"percent"`, `"amount"` | yes |   |   |
 | `depositToSet.value` | integer or null | yes |   |   |
 | `jobAccepted` | boolean | yes |   | True once the job holds its Accepted fact |
-| `toFollow` | boolean | yes |   | True when the customer accepted the quote and the job does not say so yet |
-
-### followQuote
-
-Brings a job in step with its quote once the customer has accepted it: sets the job's Accepted fact as the quote's (when the customer accepted, and the quote's number), approves the draft estimate lines the quote carries, and moves the job to the stage named, or to the next stage of its pipeline that needs the job accepted. It records what the customer did on the quote's own page and takes nobody's word, so it does nothing while the quote is not accepted, and nothing on a decline: whether a declined job is lost is the office's to say. Lines the accepted quote does not carry stay drafts and are counted, for the office to put right. Safe to send again.
-
-|  |  |
-| --- | --- |
-| Risk | `write` |
-| Audiences | `staff` |
-| Permission | `jobs:manage` |
-
-#### Input
-
-| Field | Type | Required | Limits | Description |
-| --- | --- | --- | --- | --- |
-| `jobId` | string | yes | min length 1, max length 64 |   |
-| `stageId` | string |   | min length 1, max length 64 | A stage to move the job to, in place of the usual one |
-
-#### Output
-
-| Field | Type | Required | Limits | Description |
-| --- | --- | --- | --- | --- |
-| `jobId` | string | yes |   |   |
-| `quoteId` | string or null | yes |   |   |
-| `quoteState` | `"draft"`, `"sent"`, `"accepted"`, `"declined"`, `"expired"`, `"withdrawn"` or null | yes |   |   |
-| `followed` | boolean | yes |   | True when this call set the job's Accepted fact |
-| `acceptedAt` | string or null | yes |   |   |
-| `stage` | string or null | yes |   |   |
-| `notMoved` | string or null | yes |   | Why the job stayed in its stage, where it did |
-| `approvedLines` | array of string | yes |   |   |
-| `linesNotOnQuote` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 | Draft estimate lines the quote does not carry |
+| `quoteIds` | array of string | yes |   | Every quote about the job, newest first |
+| `quotes` | array of object | yes |   | The same quotes with the state of each: a job can hold more than one |
+| `quotes[].quoteId` | string | yes |   |   |
+| `quotes[].state` | `"draft"`, `"sent"`, `"accepted"`, `"declined"`, `"expired"`, `"withdrawn"` | yes |   |   |
 
 ### clockIn
 
@@ -1582,7 +1745,50 @@ What is owed and not yet billed, as a CSV file for the accounting system: one ro
 
 ## Automations
 
-None.
+### quoteAccepted
+
+**Move a job on when its quote is accepted.** When a customer accepts a job's quote, moves the job to the next stage of its pipeline that needs the job accepted. A job already past it, or no longer open, stays where it is.
+
+|  |  |
+| --- | --- |
+| Trigger | fieldChanged on jobs.job, field acceptedAt |
+| Steps | `move` Move the job to its Accepted stage |
+
+### servicesDue
+
+**Note the work that is due again.** Every morning, for each type of work with months set in Due again after, notes the customers whose last one was paid that long ago and who have none booked since. A customer with several has one noted a week, the longest due first, and one with a booking on the website that nobody has read yet waits. A board can move them and send their reminder.
+
+|  |  |
+| --- | --- |
+| Trigger | schedule, 0 8 * * * |
+| Steps | `booked` Mark the ones booked since; `due` Note the ones that have come due |
+
+### serviceBooked
+
+**Mark work that was due as booked.** When a visit is booked for a customer whose work was due again, marks that work booked, so their card moves on and no more reminders go.
+
+|  |  |
+| --- | --- |
+| Trigger | record on jobs.visit (created) |
+| Steps | `booked` Mark the customer's service booked |
+
+### serviceDeleted
+
+**Keep a deleted service as not needed.** When a service due is put in the Trash, brings it back as Not needed: the check each morning would otherwise note the same work again.
+
+|  |  |
+| --- | --- |
+| Trigger | record on jobs.service (deleted) |
+| Steps | `keep` Mark the service not needed |
+
+### bookingSite
+
+**Make the site for a website booking.** When a booking form on the website makes a job, makes the job's site from the address the customer typed, or uses the site they already have there. Where two of their sites fit, the office chooses.
+
+|  |  |
+| --- | --- |
+| Trigger | record on jobs.job (created) |
+| Steps | `site` Give the job its site |
 
 ## Core operations it may call
 

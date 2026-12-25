@@ -327,7 +327,7 @@ export const dashboardCreate = defineOperation({
     "the rec_* views (checked like query.sql) using named params from the filters (:date_from, " +
     ":date_to, :owner, …) and :now, :today, :me; a chart mapping; and optionally a " +
     "click-through { object, filter } whose filter values may be { $row } or { $param } " +
-    "placeholders. Personal by default; shared: true makes it visible to every member. " +
+    "placeholders. Personal by default; shared: true makes it visible to every staff account. " +
     "copyFrom copies another dashboard's filters and widgets (e.g. the Overview). Try widgets " +
     "with widget.preview first. Returns the dashboard.",
   input: z.object({

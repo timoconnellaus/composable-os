@@ -287,7 +287,7 @@ export async function productCommand(
   const named = operatorSettingProblem("COS_PRODUCT", product, releaseProductContext(ctx.packs));
   if (named) throw new FleetError(named);
   if (!(await readClient(ctx.registry, id))) throw new FleetError(`No client ${id}`);
-  // On another product's domain it moves first: a domain is one product's clients' (ADR 1810).
+  // On another product's domain it moves first: a domain is one product's clients' (ADR 1820).
   const domains = await readProductDomains(ctx.registry);
   const elsewhere = (await listHostnames(ctx.registry, id))
     .map((h) => otherProductProblem(h.hostname, product, domains))

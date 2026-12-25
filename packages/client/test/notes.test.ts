@@ -20,9 +20,9 @@ const session: NoteKind = {
   id: "nkd_session",
   key: "session",
   name: "Session note",
-  defaultLevel: "coaches",
+  defaultLevel: "carers",
   lowestLevel: "staff",
-  levels: ["staff", "coaches", "sensitive"],
+  levels: ["staff", "carers", "sensitive"],
   sections: [
     { key: "worked_on", label: "Worked on", hint: null, required: true },
     { key: "next_time", label: "Next time", hint: null, required: false },
@@ -35,7 +35,7 @@ const plain: NoteKind = {
   key: "note",
   name: "Note",
   defaultLevel: "staff",
-  levels: ["staff", "coaches", "sensitive"],
+  levels: ["staff", "carers", "sensitive"],
   sections: [],
 };
 const about = [{ object: "person", id: "per_1" }];
@@ -43,7 +43,7 @@ const about = [{ object: "person", id: "per_1" }];
 describe("a note draft", () => {
   it("starts at its kind's level and says what is still empty", () => {
     const draft = blankDraft(session);
-    expect(draft.level).toBe("coaches");
+    expect(draft.level).toBe("carers");
     expect(missingFromDraft(session, draft)).toEqual(["Worked on"]);
     draft.sections.next_time = "More";
     expect(missingFromDraft(session, draft)).toEqual(["Worked on"]);
@@ -57,7 +57,7 @@ describe("a note draft", () => {
     expect(noteInput(session, draft, about)).toEqual({
       type: "note",
       kindId: "nkd_session",
-      level: "coaches",
+      level: "carers",
       links: about,
       sections: [{ key: "worked_on", text: "Squats" }],
     });
@@ -87,12 +87,12 @@ describe("the levels a note may have about what it is on", () => {
   const kept: NoteKind = {
     ...session,
     id: "nkd_kept",
-    lowestLevel: "coaches",
-    levels: ["coaches", "sensitive"],
+    lowestLevel: "carers",
+    levels: ["carers", "sensitive"],
   };
 
-  it("offers a client's coaches and sensitive only about exactly one Person", () => {
-    expect(levelsAbout(session, about)).toEqual(["staff", "coaches", "sensitive"]);
+  it("offers carers and sensitive only about exactly one Person", () => {
+    expect(levelsAbout(session, about)).toEqual(["staff", "carers", "sensitive"]);
     expect(levelsAbout(session, organisation)).toEqual(["staff"]);
     expect(levelsAbout(session, [...about, { object: "person", id: "per_2" }])).toEqual(["staff"]);
     expect(levelsAbout(session, [...about, ...organisation])).toEqual(session.levels);
@@ -102,7 +102,7 @@ describe("the levels a note may have about what it is on", () => {
     expect(kindsAbout([session, kept], organisation).map((k) => k.id)).toEqual(["nkd_session"]);
     expect(kindsAbout([session, kept], about)).toHaveLength(2);
     expect(blankDraftAbout(session, organisation).level).toBe("staff");
-    expect(blankDraftAbout(session, about).level).toBe("coaches");
+    expect(blankDraftAbout(session, about).level).toBe("carers");
   });
 });
 

@@ -131,16 +131,26 @@ describe("a pack's screens (ADR 0660)", () => {
     expect(
       issues({ front: { ...ok, record: { object: "other.visit", as: "visitId", tab: "visits" } } }),
     ).toEqual([
-      'screens.front.record.object: "other.visit" must be an object of this pack (desk.<object>), person or organisation',
+      'screens.front.record.object: "other.visit" must be an object of this pack (desk.<object>) or of one it names in uses, person or organisation',
     ]);
     expect(
       issues({ front: { ...ok, record: { object: "task", as: "taskId", tab: "visits" } } }),
     ).toEqual([
-      'screens.front.record.object: "task" must be an object of this pack (desk.<object>), person or organisation',
+      'screens.front.record.object: "task" must be an object of this pack (desk.<object>) or of one it names in uses, person or organisation',
     ]);
     expect(
       issues({ front: { ...ok, record: { object: "desk.visit", as: "visit-id", tab: "visits" } } }),
     ).toEqual(['screens.front.record.as: "visit-id" must be a camelCase prop']);
+    // Of a pack it reads (ADR 2071): Levels, on a class of Bookings.
+    expect(
+      issues({
+        front: {
+          ...ok,
+          uses: ["other"],
+          record: { object: "other.visit", as: "visitId", tab: "visits" },
+        },
+      }),
+    ).toEqual([]);
   });
 
   it("may be gated by an object of this pack it writes, instead of or beside tools", () => {
@@ -266,6 +276,32 @@ describe("a pack's screens (ADR 0660)", () => {
     expect(validateManifest(raw).issues.map((i) => `${i.path}: ${i.message}`)).toEqual([
       'screens.front.place: Unrecognized key: "group"',
     ]);
+  });
+
+  it("a screen is the pack's settings page: one at most, in no menu, only for a pack with settings (ADR 2132)", () => {
+    const { place: _place, ...unplaced } = ok;
+    const page = { ...unplaced, onSettings: true };
+    const settings = { days: { type: "number", label: "Days" } } as const;
+    const found = (screens: Parameters<typeof pack>[0]) =>
+      validateManifest(toManifest({ ...pack(screens), settings })).issues.map(
+        (i) => `${i.path}: ${i.message}`,
+      );
+    expect(found({ front: page })).toEqual([]);
+    expect(toManifest(pack({ front: page })).screens?.front?.onSettings).toBe(true);
+    expect(toManifest(pack({ front: ok })).screens?.front).not.toHaveProperty("onSettings");
+    expect(issues({ front: page })).toEqual([
+      "screens.front.onSettings: The pack has no settings for this page to change",
+    ]);
+    expect(found({ front: { ...ok, onSettings: true } })).toEqual([
+      "screens.front.onSettings: The pack's settings page is in Settings: it is no place in the menu, no part of Today and no record's page",
+    ]);
+    expect(found({ front: page, back: page })).toEqual([
+      "screens.back.onSettings: The pack already has its settings page: screens.front",
+    ]);
+    // Where a screen sits gates nothing.
+    expect(screenGateFingerprint(toManifest(pack({ front: page })))).toBe(
+      screenGateFingerprint(toManifest(pack({ front: unplaced }))),
+    );
   });
 
   it("a screen suggests itself as a part of Today, and a record screen never does (ADR 1410)", () => {

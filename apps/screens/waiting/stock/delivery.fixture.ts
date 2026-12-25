@@ -1,6 +1,5 @@
-// The sample data of DeliveryView's frames (design/apps/trade.figcraft#124628), written by design/tools/gen.mjs
-// --fixture: each frame's rows and data as the design draws them, edited by the step into the
-// operation's output shape. A frames check draws the screen with each (design/frames.json).
+// The sample data of DeliveryView's mock-ups: each one's rows and data, in the operation's output
+// shape.
 import type { DeliveryViewProps } from "./delivery.tsx";
 
 export const fixture = {
@@ -96,9 +95,11 @@ export const fixture = {
     damaged: 1,
     value: "18",
     detail3: "Of the 18 that arrived",
-    value2: 1,
+    damagedValue: 1,
     arrived: 18,
     title11: "Flexi hose 450 mm",
+    ofLabel: "Flexi hose 450 mm",
+    damagedStepperLabel: "damaged Flexi hose 450 mm",
     count2: "1",
     detail: "Order SO-88213 · 4 parts",
     status: "Due Thu 10 Dec",
@@ -225,9 +226,11 @@ export const fixture = {
     damaged: 1,
     value: "18",
     detail3: "Of the 18 that arrived",
-    value2: 1,
+    damagedValue: 1,
     arrived: 18,
     title11: "Flexi hose 450 mm",
+    ofLabel: "Flexi hose 450 mm",
+    damagedStepperLabel: "damaged Flexi hose 450 mm",
     count2: "1",
     detail: "Order SO-88213 · 4 parts",
     status: "Due Thu 10 Dec",
@@ -388,9 +391,11 @@ export const fixture = {
     message: "Reece delivery received into the Warehouse",
     value: "18",
     detail3: "Of the 18 that arrived",
-    value2: 1,
+    damagedValue: 1,
     arrived: 18,
     title11: "Flexi hose 450 mm",
+    ofLabel: "Flexi hose 450 mm",
+    damagedStepperLabel: "damaged Flexi hose 450 mm",
     line: true,
   },
   /** Frame 124944. */
@@ -485,9 +490,11 @@ export const fixture = {
     damaged: 1,
     value: "18",
     detail3: "Of the 18 that arrived",
-    value2: 1,
+    damagedValue: 1,
     arrived: 18,
     title11: "Flexi hose 450 mm",
+    ofLabel: "Flexi hose 450 mm",
+    damagedStepperLabel: "damaged Flexi hose 450 mm",
     count2: "1",
     detail: "Order SO-88213 · 4 parts",
     status: "Due Thu 10 Dec",
@@ -615,9 +622,11 @@ export const fixture = {
     damaged: 1,
     value: "18",
     detail3: "Of the 18 that arrived",
-    value2: 1,
+    damagedValue: 1,
     arrived: 18,
     title11: "Flexi hose 450 mm",
+    ofLabel: "Flexi hose 450 mm",
+    damagedStepperLabel: "damaged Flexi hose 450 mm",
     count2: "1",
     detail: "Order SO-88213 · 4 parts",
     status: "Due Thu 10 Dec",

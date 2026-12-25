@@ -30,6 +30,7 @@ import {
   formatMinutes,
   type PackClient,
   packHooks,
+  say,
   type UseMutation,
   type UseQuery,
   weekOf,
@@ -315,7 +316,7 @@ export function shiftTime(
 /** Who is on a shift, as the roster shows it. */
 export function personOn(shift: RosterShift): string {
   if (shift.uncovered) return "Nobody on it";
-  if (shift.noAccount) return `${shift.name ?? "A visiting coach"} (no account)`;
+  if (shift.noAccount) return `${shift.name ?? say("A visiting {term:staffmember}")} (no account)`;
   return shift.mine ? `${shift.name ?? "You"} (you)` : (shift.name ?? "Someone");
 }
 
@@ -365,6 +366,18 @@ export function warningLabel(code: StaffWarning["code"]): string {
   if (code === "outside_hours") return "Outside open hours";
   if (code === "client_busy") return "Client already booked";
   return "Nobody on it";
+}
+
+/** Whether the office can go past a warning and keep the shift as it is: all but nobody on it. */
+export function canGoPast(code: StaffWarning["code"]): boolean {
+  return code !== "uncovered";
+}
+
+/** Where what a warning says is set, by its screen's name, or null when no one screen sets it. */
+export function warningSetIn(code: StaffWarning["code"]): string | null {
+  if (code === "unavailable") return "Set in “Time off”.";
+  if (code === "not_qualified") return "Set in “Who may do what”.";
+  return null;
 }
 
 /** A time off as a person reads it, in its own zone. */

@@ -1,18 +1,21 @@
-// The frames check's page (stage 96, ADR 1220): draws one code screen in one frame's state, for
-// design/tools/frames.mjs to photograph and compare with the frame's page.
+// The mock-ups' page: draws one screen in one of its states, for design/tools/mockups.mjs to write
+// out.
 //
-// The check calls `window.__renderFrame(spec)`, which mounts the screen's view (a block's generated
-// region, or a waiting screen in apps/screens/waiting/) with one of its fixture's states as its
+// The tool calls `window.__renderFrame(spec)`, which mounts the screen's view (a block's, or a
+// waiting screen in apps/screens/waiting/) with one of its fixture's states as its
 // props, in #frame at the page's size, and resolves once it has drawn (or with the error it threw).
 import { Toaster, toast } from "@composable-os/ui/components/sonner";
 import { Component, type ComponentType, createElement, Fragment, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { type Chrome, ChromeShell } from "../parts/shell/chrome";
+import { wearWords } from "../src/words.ts";
 import "./frames.css";
 
 type Loader = () => Promise<unknown>;
 
 const modules: Record<string, Loader> = {
+  // The base layer's own screens (the calendar).
+  ...import.meta.glob(["../../../blocks/native-*/*.tsx", "../../../blocks/web-*/*.tsx"]),
   ...import.meta.glob("../../../packs/*/blocks/**/*.tsx"),
   ...import.meta.glob("../../../apps/app/src/components/**/*.tsx"),
   ...import.meta.glob("../waiting/**/*.tsx"),
@@ -47,19 +50,19 @@ export interface FrameSpec {
   /** With `page`: the design's picture of the frame's shell (the app's chrome), laid under it. */
   shell?: string;
   native: boolean;
-  /** The page's --page-max, as its page in the app sets it (design/frames.json pageWidth). */
+  /** The page's --page-max, as its page in the app sets it (design/mockups.json). */
   pageMax?: string;
   theme: "light" | "dark";
   /** The Brand mode the frame is drawn in (design/tokens/tokens.css); "Composable OS" is the default. */
   brand: string;
   /**
    * The toast the frame shows over its page, raised here as the action raises it in the app
-   * (the mockups give it, design/tools/mockups.mjs; the frames check compares the page alone).
+   * (the mockups give it, design/tools/mockups.mjs).
    */
   toast?: { success: boolean; title: string; description?: string; action?: string };
   /**
-   * The staff shell drawn around the page (the mockups give it, with the frame's size as `width`
-   * and `height`); the frames check draws the page alone.
+   * The staff shell drawn around the page (design/mockups.json gives it, with the screen's size
+   * as `width` and `height`).
    */
   chrome?: Chrome;
 }
@@ -111,6 +114,7 @@ async function renderFrame(spec: FrameSpec): Promise<{ ok: boolean; error?: stri
   else delete html.dataset.theme;
   if (spec.brand && spec.brand !== "Composable OS") html.dataset.brand = spec.brand;
   else delete html.dataset.brand;
+  wearWords(spec.brand !== "Tradies");
   const errors: string[] = [];
   const onError = (e: string) => errors.push(e);
   window.addEventListener("error", (e) => onError(String(e.message)), { once: true });

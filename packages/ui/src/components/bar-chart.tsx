@@ -1,11 +1,10 @@
 import { cn } from "@composable-os/ui/lib/utils";
 import type * as React from "react";
 
-// Ours, from the design library's chart parts (stage 95; design/README.md, Charts): a chart is one
-// colour, `chart-1`; a series to compare with is a grey bar and a target a tick, never a second
-// colour; the dark ink is for the one bar the reader is asked to look at; a bar starts at zero.
-// Every number a bar shows is also there in words, so the bars themselves are hidden from a
-// screen reader. Written by hand from the generator's draft: the generator refuses drawing parts.
+// Ours (stage 95; design/README.md, Charts): a chart is one colour, `chart-1`; a series to compare
+// with is a grey bar and a target a tick, never a second colour; the dark ink is for the one bar
+// the reader is asked to look at; a bar starts at zero. Every number a bar shows is also there in
+// words, so the bars themselves are hidden from a screen reader.
 
 type BarTone = "main" | "quiet" | "strong";
 

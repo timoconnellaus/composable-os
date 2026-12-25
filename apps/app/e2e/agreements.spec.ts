@@ -33,7 +33,9 @@ test("staff write a document, publish it, then publish a changed version as agre
   await expect(page.getByTestId("publish-problems")).toContainText("The body has no text");
   await page.locator("#draft-body").click();
   await page.keyboard.type("Fixture text: not a real waiver.");
-  await page.getByLabel("The words beside the box").fill("I have read the fixture");
+  await page
+    .getByLabel("The words beside the box", { exact: true })
+    .fill("I have read the fixture");
   await saveCopy(page);
   await expect(page.getByTestId("publish-summary")).toContainText("This makes version 1");
   await publish(page, 1);
@@ -74,10 +76,14 @@ test("an AI change after the person opens the confirm is refused, and the page s
   const id = page.url().split("/").at(-1) ?? "";
   await page.locator("#draft-body").click();
   await page.keyboard.type("Fixture terms text.");
-  await page.getByLabel("The words beside the box").fill("I have read the fixture terms");
+  await page
+    .getByLabel("The words beside the box", { exact: true })
+    .fill("I have read the fixture terms");
   await saveCopy(page);
   // Publish waits for unsaved edits.
-  await page.getByLabel("The words beside the box").fill("I have read the fixture terms.");
+  await page
+    .getByLabel("The words beside the box", { exact: true })
+    .fill("I have read the fixture terms.");
   await expect(page.getByTestId("publish-blocked")).toContainText("Save or discard");
   await expect(page.getByRole("button", { name: "Publish version 1" })).toBeDisabled();
   await saveCopy(page);

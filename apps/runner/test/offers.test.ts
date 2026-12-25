@@ -29,7 +29,7 @@ import Runner from "../src/runner.ts";
 import { setPreset } from "./automation-fixture.ts";
 import { rawSql } from "./database.ts";
 import { executionContext } from "./execution-context.ts";
-import { createAdmin, db, host, refusal, run, unique } from "./helpers.ts";
+import { createAdmin, createMonthlyPlan, db, host, refusal, run, unique } from "./helpers.ts";
 import { waitDelivered } from "./jobs.ts";
 import { packFiles } from "./pack-files.ts";
 
@@ -286,7 +286,7 @@ describe("a promo code (criterion 1, through the pack)", () => {
 describe("a member's price (criterion 7, through the pack)", () => {
   it("applies to a signed-in member's drop-in, and not to a guest using their address", async () => {
     // A plan for spin classes: its member pays for a yoga class as a drop-in.
-    const plan = await create(PLAN, {
+    const plan = await createMonthlyPlan(staff(), {
       title: unique("Spin plan "),
       price: 40,
       uses: 3,

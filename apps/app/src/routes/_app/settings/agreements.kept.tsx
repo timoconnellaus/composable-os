@@ -6,7 +6,7 @@
 import { Badge } from "@composable-os/ui/components/badge";
 import { Button } from "@composable-os/ui/components/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@composable-os/ui/components/card";
-import { Field, FieldError, FieldLabel } from "@composable-os/ui/components/field";
+import { Field, FieldError, FieldLabel, Form } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
 import { Skeleton } from "@composable-os/ui/components/skeleton";
 import { createFileRoute } from "@tanstack/react-router";
@@ -78,8 +78,13 @@ function Retention() {
             {retention.data?.kept ?? 0} kept now, {retention.data?.held ?? 0} on hold.
           </p>
         )}
-        <form onSubmit={submit} className="flex flex-wrap items-end gap-2">
-          <Field className="grid gap-1">
+        <Form onSubmit={submit} noValidate className="grid justify-items-start gap-3">
+          <Field
+            className="grid gap-1"
+            need="required"
+            missing="Enter a number of years from 1 to 50"
+            empty={!valid}
+          >
             <FieldLabel htmlFor="keep-years">Years (1 to 50)</FieldLabel>
             <Input
               id="keep-years"
@@ -92,7 +97,12 @@ function Retention() {
             />
           </Field>
           {needsConfirm && (
-            <Field className="grid gap-1">
+            <Field
+              className="grid gap-1"
+              need="required"
+              missing={`Type ${purgeable} to confirm`}
+              empty={Number(confirm) !== purgeable}
+            >
               <FieldLabel htmlFor="keep-confirm">
                 {purgeable} kept agreement{purgeable === 1 ? "" : "s"} will be deleted for good at
                 the next daily run. Type {purgeable} to confirm.
@@ -106,14 +116,10 @@ function Retention() {
               />
             </Field>
           )}
-          <Button
-            type="submit"
-            variant="outline"
-            disabled={!valid || save.isPending || (needsConfirm && Number(confirm) !== purgeable)}
-          >
+          <Button type="submit" variant="outline" disabled={save.isPending}>
             Save
           </Button>
-        </form>
+        </Form>
         <p className="text-muted-foreground">
           Admins only. A shorter period deletes evidence for good at the next daily run. How long to
           keep it is a question for the business's lawyer.
@@ -161,22 +167,24 @@ function Find() {
         <CardTitle>Find a kept agreement</CardTitle>
       </CardHeader>
       <CardContent className="space-y-3 text-sm">
-        <form onSubmit={submit} className="flex flex-wrap items-end gap-2">
-          <Field className="grid gap-1">
+        <Form onSubmit={submit}>
+          <Field className="grid gap-1" need="required" missing="Type an email address or a name">
             <FieldLabel htmlFor="kept-find">
               The address the copy went to, or the name typed
             </FieldLabel>
-            <Input
-              id="kept-find"
-              className="max-w-72"
-              value={text}
-              onChange={(e) => setText(e.target.value)}
-            />
+            <div className="flex gap-2">
+              <Input
+                id="kept-find"
+                className="max-w-72"
+                value={text}
+                onChange={(e) => setText(e.target.value)}
+              />
+              <Button type="submit" variant="outline">
+                Find
+              </Button>
+            </div>
           </Field>
-          <Button type="submit" variant="outline" disabled={!text.trim()}>
-            Find
-          </Button>
-        </form>
+        </Form>
         {query === null ? null : found.isLoading ? (
           <Skeleton className="h-10 w-full" />
         ) : found.isError ? (

@@ -1,5 +1,5 @@
 // The memberships queue (stage 96 step 9): the host's subscriptions that need someone, grouped as
-// the generated view draws them, each row named by the person who holds it.
+// the view draws them, each row named by the person who holds it.
 import { describe, expect, it } from "vitest";
 import {
   groupOf,
@@ -18,6 +18,11 @@ const sub = (id: string, extra: Partial<MembershipSubscription> = {}): Membershi
   amount: 6500,
   currency: "AUD",
   interval: "week",
+  intervalCount: 1,
+  priceId: null,
+  committedUntil: null,
+  movesAt: null,
+  movesTo: null,
   trialEnd: null,
   currentPeriodEnd: "2026-12-20T00:00:00Z",
   cancelAtPeriodEnd: false,
@@ -60,7 +65,7 @@ describe("queueGroups", () => {
       ["Sam Carter", false],
       ["Priya Shah", true],
     ]);
-    expect(groups.failed[0]).toMatchObject({ fact1: "Unlimited", fact2: "$65.00 a week" });
+    expect(groups.failed[0]).toMatchObject({ fact1: "Unlimited", fact2: "$65 a week" });
     expect(groups.failed[0]?.line).toContain("7 Dec");
     // A holder whose name did not load is shown by the plan, never left blank.
     expect(groups.paused[0]?.title).toBe("Unlimited");
@@ -81,6 +86,6 @@ describe("lineOf", () => {
     expect(lineOf(sub("d", { state: "paused" }))).toBe("Paused.");
     // No key is left showing where words should be.
     expect(lineOf(sub("e", { state: "incomplete" }))).not.toContain("gym.");
-    expect(priceWords(sub("f"))).toBe("$65.00 a week");
+    expect(priceWords(sub("f"))).toBe("$65 a week");
   });
 });

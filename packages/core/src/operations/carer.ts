@@ -1,5 +1,5 @@
 // Looks after (stage 56 step 1, ADR 0831): the staff accounts that look after a Person, who read
-// the Person's notes kept to their coaches (level `coaches`, ADR 0830).
+// the Person's notes kept to the staff who look after them (level `carers`, ADR 0830).
 //
 //   carer.set   staff, a person only (people:link): an account starts looking after a Person
 //   carer.end   staff, a person only (people:link): it stops; it reads their notes no more
@@ -7,7 +7,7 @@
 //
 // Who reads whose notes is policy, so setting it is a person's act on the Person's page, as the
 // family link is (ADR 0540): `actors: ["human"]`, refused to the assistant, MCP clients,
-// automations and extension code. Nobody sets themselves, unless they already read every coaches
+// automations and extension code. Nobody sets themselves, unless they already read every `carers`
 // note.
 // What a live row allows is decided by the seam alone (visibility/notes.ts), on every read. Each
 // call's audit row (input and the row's id) is the record of who set it; nothing goes on the
@@ -85,8 +85,8 @@ async function requireLivePerson(ctx: HandlerContext, id: string): Promise<void>
 export const carerSet = defineOperation({
   name: "carer.set",
   description:
-    "Say that a staff account looks after a person (their coach): from then on it reads the " +
-    "person's notes kept to their coaches, and stops when the row is ended with carer.end. " +
+    "Say that a staff account looks after a person: from then on it reads the " +
+    "person's notes kept to the staff who do, and stops when the row is ended with carer.end. " +
     "Choose it on the person's page; it is never worked out from bookings. Refused when the " +
     "account already looks after them. Only a person on the staff with people:link can do " +
     "this: never the assistant, an MCP client or code. Audited.",
@@ -98,8 +98,8 @@ export const carerSet = defineOperation({
   mcp: { expose: false },
   async handler(input, ctx) {
     // A coach does not add themselves (stage 56): people:link is not restricted, and setting
-    // oneself would open a client's coaches notes one step away. Someone who already reads every
-    // coaches note (an admin, notes:clients) gains nothing by it.
+    // oneself would open a client's `carers` notes one step away. Someone who already reads every
+    // `carers` note (an admin, notes:clients) gains nothing by it.
     if (input.userId === ctx.user.id && !noteRights(ctx as NoteViewer)?.clients) {
       throw new ForbiddenError(
         "You cannot say you look after someone yourself: another person sets it",
@@ -167,7 +167,7 @@ export const carerEnd = defineOperation({
   name: "carer.end",
   description:
     "End a looks-after row (carer.list gives its id): from the next read the account no longer " +
-    "reads the person's notes kept to their coaches, except the ones it wrote. The row is kept, " +
+    "reads the person's notes kept to the staff who do, except the ones it wrote. The row is kept, " +
     "ended, with who ended it. Only a person on the staff with people:link can do this. Audited.",
   input: z.object({ id: z.string().min(1).max(64).describe("The row (pcr_…)") }),
   output: carerSchema,
@@ -197,8 +197,8 @@ export const carerEnd = defineOperation({
 export const carerList = defineOperation({
   name: "carer.list",
   description:
-    "Who looks after a person (their coaches): the staff accounts that read the person's notes " +
-    "kept to their coaches, with who set each and when, live ones first, and (with ended) the " +
+    "Who looks after a person: the staff accounts that read the person's notes " +
+    "kept to those who look after them, with who set each and when, live ones first, and (with ended) the " +
     "rows that have ended. Read-only.",
   input: z.object({
     personId,

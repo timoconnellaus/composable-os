@@ -40,7 +40,7 @@ export const Route = createFileRoute("/_app/settings/notes")({
 
 type Kind = CoreOutput<"note.kinds.list">["items"][number];
 
-const LEVELS: NoteLevel[] = ["staff", "coaches", "sensitive"];
+const LEVELS: NoteLevel[] = ["staff", "carers", "sensitive"];
 const MAX_SECTIONS = 12;
 
 interface SectionDraft {

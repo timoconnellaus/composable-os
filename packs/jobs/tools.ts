@@ -42,6 +42,7 @@ import {
   labourWords,
   lineKey,
   minor,
+  ON_SITE_OVER,
   overDepositLimit,
   PRICING,
   type Pricing,
@@ -57,9 +58,11 @@ export const VISIT_TYPE = "jobs.visittype";
 export const VISIT = "jobs.visit";
 export const PLACE = "jobs.assignment";
 export const LINE = "jobs.line";
+export const PHOTO = "jobs.photo";
 export const VARIATION = "jobs.variation";
 export const PRICE = "jobs.price";
 export const ORDER = "jobs.order";
+export const SERVICE = "jobs.service";
 export const CREW_TEAM = "jobs.crewteam";
 export const CREW_MEMBER = "jobs.crewmember";
 export const RATE = "jobs.rate";
@@ -70,7 +73,7 @@ export const CREW = "jobs:crew";
 export const PRICES = "jobs:prices";
 
 /** A record as record.get, record.create and record.update return it. */
-interface HostRecord {
+export interface HostRecord {
   id: string;
   title: string | null;
   values: Record<string, unknown>;
@@ -87,9 +90,14 @@ interface Page {
   nextCursor?: string | null;
 }
 
-const text = (value: unknown): string | null =>
+export const text = (value: unknown): string | null =>
   value === null || value === undefined || value === "" ? null : String(value);
-const num = (value: unknown): number | null =>
+/** A user field's value as an id (it may be read as `{ id }`). */
+const idOf = (value: unknown): string | null =>
+  value && typeof value === "object" && "id" in value
+    ? text((value as { id: unknown }).id)
+    : text(value);
+export const num = (value: unknown): number | null =>
   value === null || value === undefined || value === "" ? null : Number(value);
 const id = z.string().min(1).max(64);
 const words = (max: number) => z.string().trim().min(1).max(max);
@@ -161,6 +169,15 @@ const warningOut = z.object({
   account: z.string().nullable(),
   message: z.string(),
 });
+const clientOut = z
+  .object({
+    as: z.enum(["tenant", "customer"]),
+    label: z.string(),
+    name: z.string().nullable(),
+    phone: z.string().nullable(),
+  })
+  .nullable();
+
 const warningsOf = (r: HostRecord): z.infer<typeof warningOut>[] =>
   (r.warnings ?? []).map((w) => ({
     code: w.code,
@@ -670,11 +687,54 @@ const visitOut = z.object({
 /** The most visits, variations and lines a job's answer lists. */
 export const SUMMARY_LIMIT = 50;
 
+/**
+ * The visits listed for a job with more than fit: the one its crew is on, those still to come,
+ * soonest first, then the latest before them that were not cancelled, in the order they happen.
+ */
+async function visitsNearNow(ctx: ExtensionContext, jobId: string): Promise<HostRecord[]> {
+  const now = new Date().toISOString();
+  const list = (when: readonly object[], direction: "asc" | "desc") =>
+    ctx.ops.call<Page>("record.list", {
+      object: VISIT,
+      filter: { and: [{ field: "job", op: "eq", value: jobId }, ...when] },
+      sort: { field: "starts", direction },
+      limit: SUMMARY_LIMIT,
+    });
+  const [there, toCome, before] = await Promise.all([
+    // A crew still on site past the visit's end is there now, unless it was left unmarked.
+    list(
+      [
+        { field: "state", op: "eq", value: "on_site" },
+        { field: "ends", op: "gte", value: new Date(Date.now() - ON_SITE_OVER).toISOString() },
+      ],
+      "desc",
+    ),
+    list(
+      [
+        { field: "state", op: "in", value: ["booked", "on_the_way", "on_site"] },
+        { field: "ends", op: "gte", value: now },
+      ],
+      "asc",
+    ),
+    list(
+      [
+        { field: "state", op: "neq", value: "cancelled" },
+        { field: "starts", op: "lt", value: now },
+      ],
+      "desc",
+    ),
+  ]);
+  const found = new Map([...there.items, ...toCome.items, ...before.items].map((v) => [v.id, v]));
+  const at = (v: HostRecord) => Date.parse(text(v.values.starts) ?? "");
+  return [...found.values()].slice(0, SUMMARY_LIMIT).sort((a, b) => at(a) - at(b));
+}
+
 export const jobSummary = defineTool({
   description:
     "One job for the office: its stage, customer, site, billing basis, the facts the host keeps " +
-    "(accepted, signed off, invoiced), its visits with their crew, its variations and how many " +
-    "lines it has of each kind and state. No prices: what is owed is unbilled's, for those who " +
+    "(accepted, signed off, invoiced), its visits with their crew (where it has more than are " +
+    "listed, the one its crew is on, those still to come and as many before them as fit; always in date order), its variations " +
+    "and how many lines it has of each kind and state. No prices: what is owed is unbilled's, for those who " +
     "see prices. Read-only.",
   input: z.object({ jobId: id }),
   output: z.object({
@@ -739,7 +799,8 @@ export const jobSummary = defineTool({
         limit: 200,
       }),
     ]);
-    const shown = visits.items.slice(0, SUMMARY_LIMIT);
+    const moreVisits = visits.items.length > SUMMARY_LIMIT;
+    const shown = moreVisits ? await visitsNearNow(ctx, job.id) : visits.items;
     const crew = shown.length
       ? await ctx.ops.call<Page>("record.list", {
           object: PLACE,
@@ -782,7 +843,7 @@ export const jobSummary = defineTool({
             state: text(p.values.state),
           })),
       })),
-      moreVisits: visits.items.length > SUMMARY_LIMIT,
+      moreVisits,
       variations: variations.items.slice(0, SUMMARY_LIMIT).map((x) => ({
         id: x.id,
         title: text(x.values.title),
@@ -806,6 +867,95 @@ const visitOf = (visit: HostRecord): z.infer<typeof visitOut> => ({
   zone: text(visit.values.zone),
   arrivalWindow: text(visit.values.arrivalWindow),
   state: visitState(visit.values.state),
+});
+
+/** The most photos of a job the office is shown at once. */
+const JOB_PHOTOS_LIMIT = 100;
+
+export const jobPhotos = defineTool({
+  description:
+    "A job's photos for the office, newest first: each one's picture (a record file's id; the " +
+    "host serves it at /api/files/<id> to whoever may read the photo), when it was taken and " +
+    "by whom, and the times of the visit it was taken on. Not those taken off a visit. The " +
+    `newest ${JOB_PHOTOS_LIMIT}. Read-only.`,
+  input: z.object({ jobId: id }),
+  output: z.object({
+    jobId: z.string(),
+    title: z.string().nullable().describe("The job's title"),
+    zone: z.string().describe("The business's time zone, for a visit that names none"),
+    photos: z.array(
+      z.object({
+        id: z.string(),
+        picture: z.string().nullable().describe("The record file's id; null when it is gone"),
+        takenAt: z.string().nullable(),
+        sent: z
+          .boolean()
+          .describe("takenAt is when it was sent: the picture did not say when it was taken"),
+        takenByName: z.string().nullable(),
+        visit: z
+          .object({
+            id: z.string(),
+            starts: z.string().nullable(),
+            ends: z.string().nullable(),
+            zone: z.string().nullable(),
+          })
+          .nullable(),
+      }),
+    ),
+    more: z.boolean().describe(`More photos than the newest ${JOB_PHOTOS_LIMIT} shown`),
+  }),
+  risk: "read",
+  permission: MANAGE,
+  async handler(input, ctx) {
+    const job = await get(ctx, JOB, input.jobId);
+    const [photos, visits, zone] = await Promise.all([
+      ctx.ops.call<Page>("record.list", {
+        object: PHOTO,
+        filter: {
+          and: [
+            { field: "job", op: "eq", value: job.id },
+            { field: "state", op: "neq", value: "removed" },
+          ],
+        },
+        // The newest added; put in the order they were taken below.
+        sort: { field: "createdAt", direction: "desc" },
+        limit: JOB_PHOTOS_LIMIT + 1,
+      }),
+      ctx.ops.call<Page>("record.list", {
+        object: VISIT,
+        filter: { field: "job", op: "eq", value: job.id },
+        limit: 200,
+      }),
+      ctx.ops.call<{ timezone: string }>("settings.timezone", {}),
+    ]);
+    const visitOn = new Map(visits.items.map((v) => [v.id, v]));
+    const taken = (p: HostRecord) => Date.parse(text(p.values.takenAt) ?? "") || 0;
+    const shown = photos.items.slice(0, JOB_PHOTOS_LIMIT).sort((a, b) => taken(b) - taken(a));
+    return {
+      jobId: job.id,
+      title: text(job.values.title),
+      zone: zone.timezone,
+      photos: shown.map((p) => {
+        const visit = visitOn.get(idOf(p.values.visit) ?? "");
+        return {
+          id: p.id,
+          picture: text(p.values.picture),
+          takenAt: text(p.values.takenAt),
+          sent: text(p.values.timeIs) === "sent",
+          takenByName: text(p.values.takenByName),
+          visit: visit
+            ? {
+                id: visit.id,
+                starts: text(visit.values.starts),
+                ends: text(visit.values.ends),
+                zone: text(visit.values.zone),
+              }
+            : null,
+        };
+      }),
+      more: photos.items.length > JOB_PHOTOS_LIMIT,
+    };
+  },
 });
 
 /**
@@ -851,10 +1001,11 @@ function siteOut(site: HostRecord) {
 
 export const recordAcceptance = defineTool({
   description:
-    "Records that the customer accepted the work, on their word or a paper estimate, before " +
-    "quotes are built: sets the job's Accepted fact as the office's (never the customer's), " +
+    "Records that the customer accepted the work another way than on their quote's page, such as a " +
+    "phone call or a signed paper estimate: sets the job's Accepted fact as the office's (never the customer's), " +
     "approves exactly the estimate lines named (what the customer accepted), and moves the job " +
-    "to a stage when one is named. A person's own act; the assistant cannot do it.",
+    "to a stage when one is named. Also approves, on a job accepted already, a line its quote's " +
+    "acceptance left as a draft (one with a discount). A person's own act; the assistant cannot do it.",
   input: z.object({
     jobId: id,
     how: words(500).describe("How the customer accepted: a signed paper estimate, a phone call"),
@@ -1603,18 +1754,16 @@ interface Busy {
   visitId: string | null;
   siteId: string | null;
   address: string | null;
+  suburb: string | null;
 }
 
-/** The time kept clear either side of a visit at another site (Jobs settings), in milliseconds. */
+/**
+ * The time kept clear either side of a visit at another site (Jobs settings), in milliseconds.
+ * A crew account's tools read it too (ADR 1840): the business's gap holds for a tradie's move.
+ */
 async function travelGapOf(ctx: ExtensionContext): Promise<number> {
-  try {
-    const minutes = num((await settingsOf(ctx)).travelGapMinutes);
-    return (minutes ?? 30) * 60_000;
-  } catch (error) {
-    // A crew account does not read settings: the default stands for it.
-    if (error instanceof OpsCallError && error.code === "forbidden") return 30 * 60_000;
-    throw error;
-  }
+  const minutes = num((await settingsOf(ctx)).travelGapMinutes);
+  return (minutes ?? 30) * 60_000;
 }
 
 /**
@@ -1692,9 +1841,35 @@ async function busyOf(ctx: ExtensionContext, fit: Fit): Promise<Busy[]> {
       visitId: visit?.id ?? null,
       siteId,
       address: site ? siteOut(site).address : null,
+      suburb: site ? text(site.values.suburb) : null,
     });
   }
   return [...rows.values()].sort((a, b) => a.starts - b.starts || a.key.localeCompare(b.key));
+}
+
+/**
+ * The host's answer for a span and a travel gap either side of it, for whoever asks. Someone who
+ * rosters is answered for any days; a crew account only from yesterday to its days ahead, so a
+ * window the host will not answer is asked again kept inside those: nothing before the gap behind
+ * now stands against a time still to come, and nothing past its days ahead is read.
+ */
+async function fitAround(
+  ctx: ExtensionContext,
+  visitId: string,
+  from: number,
+  to: number,
+  gap: number,
+  candidates: { starts: number; ends: number }[],
+): Promise<Fit | null> {
+  const wide = await fitOf(ctx, visitId, from - gap, to + gap, candidates);
+  if (wide) return wide;
+  const now = Date.now();
+  const kept = {
+    from: Math.min(from, Math.max(from - gap, now - gap)),
+    to: Math.min(to + gap, Math.max(to, now + MY_MOVE_AHEAD_DAYS * 86_400_000)),
+  };
+  if (kept.from === from - gap && kept.to === to + gap) return null;
+  return fitOf(ctx, visitId, kept.from, kept.to, candidates);
 }
 
 /** What stands against a span: who would be in two places, and who is inside the travel gap. */
@@ -1721,8 +1896,34 @@ function against(
 
 /** The steps a day's times are offered at, and the hours offered when nobody has usual hours. */
 const MOVE_DAY = { first: "05:00", last: "21:00", plainFirst: "07:00", plainLast: "19:00" };
+/** How far ahead a tradie moves their own visit: what a crew account may ask of the host. */
+export const MY_MOVE_AHEAD_DAYS = 21;
 /** How many days on `moveTimes` looks for the next day with a time. */
 export const MOVE_LOOK_AHEAD_DAYS = 14;
+
+/** One other thing someone on the visit has on, as `moveTimes` answers it. */
+const moveOtherOut = z.object({
+  starts: z.string(),
+  ends: z.string(),
+  staff: z.array(z.string()),
+  visitId: z.string().nullable(),
+  address: z.string().nullable().describe("The site, where the caller may read it"),
+  suburb: z.string().nullable(),
+  sameSite: z.boolean(),
+});
+
+/** What a time of the caller's own goes against. */
+const moveCheckedOut = z.object({
+  starts: z.string(),
+  ends: z.string(),
+  clash: z.array(moveOtherOut).describe("Someone would be in two places: refused"),
+  near: z.array(moveOtherOut).describe("Another site's visit inside the travel gap"),
+  working: z.boolean().describe("Everyone on the visit is working then"),
+  notWorking: z
+    .array(z.object({ staffId: z.string(), reason: z.enum(["outside_hours", "away"]) }))
+    .optional()
+    .describe("Who is not working then: only to a person who rosters"),
+});
 
 export const moveTimes = defineTool({
   description:
@@ -1732,12 +1933,19 @@ export const moveTimes = defineTool({
     "else they have on that day, the times that work, and, when none does, the next day within " +
     `${MOVE_LOOK_AHEAD_DAYS} that has one. When nobody on the visit has usual hours, times from ` +
     "7 am to 7 pm are offered. A person who rosters is also told who is not working all day " +
-    "and why; nobody else learns that someone is away. For someone on the visit or someone who " +
-    "rosters. Reads only: moveVisit still checks on saving.",
+    "and why; nobody else learns that someone is away. With `check` (a start the caller chose " +
+    "itself) it also answers what that time goes against: who would be in two places at once " +
+    "(a move there is refused), whose other visit at another site is inside the travel gap, " +
+    "and who is not working then. A visit booked for a whole day keeps its hours: the one " +
+    "time offered is those hours on the day asked, `checked` always judges it, and only " +
+    "someone away counts as not working (the day's hours are the job's, not a person's). " +
+    "For someone on the visit or someone who rosters. Reads " +
+    "only: moveVisit still checks on saving.",
   input: z.object({
     visitId: id,
     date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "a date, YYYY-MM-DD"),
     stepMinutes: z.union([z.literal(15), z.literal(30), z.literal(60)]).default(30),
+    check: instant.optional().describe("A start of the caller's own choosing, to be judged"),
   }),
   output: z.object({
     visitId: z.string(),
@@ -1746,17 +1954,21 @@ export const moveTimes = defineTool({
     minutes: z.number().describe("The visit's length"),
     travelGapMinutes: z.number(),
     crew: z.array(z.object({ staffId: z.string(), name: z.string() })),
-    others: z.array(
-      z.object({
-        starts: z.string(),
-        ends: z.string(),
-        staff: z.array(z.string()),
-        visitId: z.string().nullable(),
-        address: z.string().nullable().describe("The site, where the caller may read it"),
-        sameSite: z.boolean(),
-      }),
+    title: z.string().nullable().describe("The job's title"),
+    wholeDay: z
+      .boolean()
+      .describe(
+        "The visit is booked for a whole day: it moves by its day and keeps its hours, so " +
+          "`times` holds at most that one and `checked` judges it",
+      ),
+    client: clientOut.describe(
+      "Who is rung about the move: the job's tenant, else its customer; name and phone only",
     ),
+    others: z.array(moveOtherOut),
     times: z.array(z.object({ starts: z.string(), ends: z.string() })),
+    checked: moveCheckedOut
+      .optional()
+      .describe("What `check` goes against; absent when it was not asked or is not a time"),
     notWorking: z
       .array(z.object({ staffId: z.string(), reason: z.enum(["outside_hours", "away"]) }))
       .optional()
@@ -1792,31 +2004,49 @@ export const moveTimes = defineTool({
       zone,
       minutes: Math.round(length / 60_000),
       travelGapMinutes: Math.round(gap / 60_000),
+      title: text(job.values.title),
+      wholeDay: visit.values.wholeDay === true,
+      client: null,
       crew: [],
       others: [],
       times: [],
       next: null,
     };
-    // A whole-day visit moves by its day, not to a time of day.
-    if (visit.values.wholeDay === true || length > 16 * 3_600_000) return empty;
+    // Longer than a working day and not booked as one: nothing here can place it.
+    if (length > 16 * 3_600_000) return empty;
+    // A whole-day visit moves by its day and keeps its hours.
+    const whole = visit.values.wholeDay === true;
+    const clock = new Intl.DateTimeFormat("en-GB", {
+      timeZone: zone,
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+    }).format(new Date(startMs));
+    /** Of a whole day only someone away counts: its hours are the job's, not a person's. */
+    const awayOnly = <N extends { reason: string }>(list: N[] | undefined) =>
+      list && whole ? list.filter((n) => n.reason === "away") : list;
+    const works = (c: { working: boolean; notWorking?: { reason: string }[] | undefined }) =>
+      whole && c.notWorking ? !c.notWorking.some((n) => n.reason === "away") : c.working;
 
     const day = async (date: string, first: boolean) => {
       const candidates: { starts: number; ends: number }[] = [];
       const last = at(date, MOVE_DAY.last);
+      if (whole) {
+        const t = at(date, clock);
+        if (t > now && t !== startMs) candidates.push({ starts: t, ends: t + length });
+      }
       for (
         let t = at(date, MOVE_DAY.first);
-        t + length <= last && candidates.length < 64;
+        !whole && t + length <= last && candidates.length < 64;
         t += step
       ) {
         if (t > now && t !== startMs) candidates.push({ starts: t, ends: t + length });
       }
-      const fit = await fitOf(
-        ctx,
-        visit.id,
-        at(date, "00:00"),
-        at(dateAfter(date, 1), "00:00"),
-        candidates,
-      );
+      // A travel gap either side of the day too, as the move itself looks (moveMyVisit,
+      // moveVisit's cautions): a late time is not offered beside an early visit the next day.
+      const dayStarts = at(date, "00:00");
+      const dayEnds = at(dateAfter(date, 1), "00:00");
+      const fit = await fitAround(ctx, visit.id, dayStarts, dayEnds, gap, candidates);
       // A later day the host will not answer for this caller ends the look ahead.
       if (!fit && !first) return null;
       if (!fit) {
@@ -1828,19 +2058,19 @@ export const moveTimes = defineTool({
       }
       const busy = await busyOf(ctx, fit);
       // Nobody with usual hours: the ordinary working day, not the small hours.
-      const plain = !fit.people.some((p) => p.usualHours);
+      const plain = !whole && !fit.people.some((p) => p.usualHours);
       const from = at(date, MOVE_DAY.plainFirst);
       const until = at(date, MOVE_DAY.plainLast);
       const times = fit.candidates
         .map((c) => ({
           starts: Date.parse(c.starts),
           ends: Date.parse(c.ends),
-          working: c.working,
+          working: works(c),
         }))
         .filter((c) => c.working && (!plain || (c.starts >= from && c.ends <= until)))
         .filter((c) => {
           const stands = against(c, busy, siteId, gap);
-          return !stands.clash.length && !stands.near.length;
+          return !stands.clash.length && (whole || !stands.near.length);
         });
       const told =
         fit.candidates.length > 0 && fit.candidates.every((c) => c.notWorking !== undefined);
@@ -1860,13 +2090,70 @@ export const moveTimes = defineTool({
               : [];
           })
         : undefined;
-      return { fit, busy, times, notWorking };
+      // What is told of the day is the day's: a neighbouring day's visit only rules times out.
+      const onTheDay = busy.filter((b) => b.starts < dayEnds && b.ends > dayStarts);
+      return { fit, busy: onTheDay, times, notWorking: awayOnly(notWorking) };
     };
 
     const asked = await day(input.date, true);
     if (!asked) return empty;
+    const other = (b: Busy) => ({
+      starts: iso(b.starts),
+      ends: iso(b.ends),
+      staff: b.staff,
+      visitId: b.visitId,
+      address: b.address,
+      suburb: b.suburb,
+      sameSite: siteId !== null && b.siteId === siteId,
+    });
+    // A time of the caller's own: judged as the move itself would judge it.
+    let checked: z.infer<typeof moveCheckedOut> | undefined;
+    // A whole day is judged at its own hours on the day asked, whatever `check` says.
+    const own = whole ? at(input.date, clock) : input.check ? Date.parse(input.check) : Number.NaN;
+    if (Number.isFinite(own) && (!whole || (own > now && own !== startMs))) {
+      const span = { starts: own, ends: own + length };
+      const fit = await fitAround(ctx, visit.id, span.starts, span.ends, gap, [span]);
+      if (fit) {
+        const stands = against(span, await busyOf(ctx, fit), siteId, gap);
+        const judged = fit.candidates[0];
+        checked = {
+          starts: iso(span.starts),
+          ends: iso(span.ends),
+          clash: stands.clash.map(other),
+          near: whole ? [] : stands.near.map(other),
+          working: judged ? works(judged) : true,
+          ...(judged?.notWorking
+            ? {
+                notWorking: (awayOnly(judged.notWorking) ?? []).map((n) => ({
+                  staffId: n.account,
+                  reason: n.reason,
+                })),
+              }
+            : {}),
+        };
+      }
+    }
+    // Who is rung: the host answers only the customer and tenant of a job the caller reaches.
+    const contacts = await ctx.ops
+      .call<{
+        contacts: { as: string; label: string; name: string | null; phone: string | null }[];
+      }>("record.contacts", { object: JOB, id: job.id })
+      .then((r) => r.contacts)
+      .catch((error) => {
+        // Not the caller's to read, or gone: nobody is named. Anything else is a fault.
+        if (
+          error instanceof OpsCallError &&
+          (error.code === "forbidden" || error.code === "not_found")
+        ) {
+          return [];
+        }
+        throw error;
+      });
+    const rung =
+      contacts.find((c) => c.as === "tenant") ?? contacts.find((c) => c.as === "customer");
     let next: string | null = null;
-    if (!asked.times.length) {
+    // The next day is for the day's own answer: a time being judged does not ask for it again.
+    if (!asked.times.length && !input.check) {
       for (let on = 1; on <= MOVE_LOOK_AHEAD_DAYS && next === null; on += 1) {
         const date = dateAfter(input.date, on);
         const later = await day(date, false);
@@ -1880,16 +2167,20 @@ export const moveTimes = defineTool({
       zone,
       minutes: Math.round(length / 60_000),
       travelGapMinutes: Math.round(gap / 60_000),
+      title: text(job.values.title),
+      wholeDay: whole,
+      client: rung
+        ? {
+            as: rung.as === "tenant" ? ("tenant" as const) : ("customer" as const),
+            label: rung.label,
+            name: rung.name,
+            phone: rung.phone,
+          }
+        : null,
       crew: asked.fit.people.map((p) => ({ staffId: p.account, name: p.name })),
-      others: asked.busy.map((b) => ({
-        starts: iso(b.starts),
-        ends: iso(b.ends),
-        staff: b.staff,
-        visitId: b.visitId,
-        address: b.address,
-        sameSite: siteId !== null && b.siteId === siteId,
-      })),
+      others: asked.busy.map(other),
       times: asked.times.map((t) => ({ starts: iso(t.starts), ends: iso(t.ends) })),
+      ...(checked ? { checked } : {}),
       ...(asked.notWorking ? { notWorking: asked.notWorking } : {}),
       next,
     };
@@ -1900,7 +2191,8 @@ export const moveTimes = defineTool({
  * What a move to a time would go against, short of anyone being in two places (the host refuses
  * that itself): someone outside their usual hours or away, or a visit at another site inside the
  * travel gap. Null when it could not be checked: the host does not answer this caller, or the
- * visit is more than it reads at once. Empty for a whole-day visit.
+ * visit is more than it reads at once. Of a whole-day visit only someone away counts: its hours
+ * are the job's, and it stays on its site all day.
  */
 async function moveCautions(
   ctx: ExtensionContext,
@@ -1908,7 +2200,7 @@ async function moveCautions(
   starts: number,
   ends: number,
 ): Promise<z.infer<typeof warningOut>[] | null> {
-  if (visit.values.wholeDay === true) return [];
+  const whole = visit.values.wholeDay === true;
   const gap = await travelGapOf(ctx);
   const fit = await fitOf(ctx, visit.id, starts - gap, ends + gap, [{ starts, ends }]);
   if (!fit) return null;
@@ -1919,6 +2211,7 @@ async function moveCautions(
   if (judged && !judged.working) {
     if (judged.notWorking) {
       for (const who of judged.notWorking) {
+        if (whole && who.reason !== "away") continue;
         out.push({
           code: who.reason,
           account: who.account,
@@ -1936,6 +2229,7 @@ async function moveCautions(
       });
     }
   }
+  if (whole) return out;
   const job = await get(ctx, JOB, String(visit.values.job));
   const stands = against({ starts, ends }, await busyOf(ctx, fit), text(job.values.site), gap);
   const minutes = Math.round(gap / 60_000);
@@ -1960,8 +2254,10 @@ export const moveVisit = defineTool({
     "With onlyIfClear, any of those, or someone away, refuses the move instead " +
     "(move_not_clear), naming each: the caller shows them and asks again without it to move " +
     "anyway. Where the caller is not told (someone who neither rosters nor is on the visit) " +
-    "onlyIfClear refuses as move_not_checked, and without it the move goes ahead unchecked. The end keeps the visit's length unless given. An assistant's move waits for a " +
-    "person.",
+    "onlyIfClear refuses as move_not_checked, and without it the move goes ahead unchecked. " +
+    "The end keeps the visit's length unless given. The arrival window the customer was told " +
+    "is cleared by a move unless one is given with it. A reason, when given, is kept on the " +
+    "visit with who moved it. An assistant's move waits for a person.",
   input: z.object({
     visitId: id,
     starts: instant,
@@ -1972,6 +2268,7 @@ export const moveVisit = defineTool({
       .boolean()
       .optional()
       .describe("Move only when the time works for the whole crew; otherwise refuse and say why"),
+    reason: z.string().trim().max(200).optional().describe("Why it is moved, in a few words"),
   }),
   output: z.object({
     visitId: z.string(),
@@ -2014,6 +2311,7 @@ export const moveVisit = defineTool({
         starts: input.starts,
         ends,
         ...(input.zone ? { zone: input.zone } : {}),
+        ...lastMove(ctx, visit, "office", input.starts, ends, input.reason),
         ...(input.arrivalWindow !== undefined ? { arrivalWindow: input.arrivalWindow } : {}),
       },
     });
@@ -2023,6 +2321,180 @@ export const moveVisit = defineTool({
       ends: text(moved.values.ends),
       // Someone away comes back from the host's own write (`unavailable`), to those it tells.
       warnings: [...warningsOf(moved), ...cautions.filter((c) => c.code !== "away")],
+    };
+  },
+});
+
+/**
+ * What a visit keeps of its last move, written with the move itself: who moved it, when, from
+ * where, and whether from the office or a tradie's phone (the owner, 2026-12-23: the office sees
+ * who moved what, from when to when).
+ */
+function lastMove(
+  ctx: ExtensionContext,
+  visit: HostRecord,
+  via: "office" | "phone",
+  starts: string,
+  ends: string,
+  reason?: string,
+) {
+  const same = (a: unknown, b: unknown) => Date.parse(String(a)) === Date.parse(String(b));
+  // Sent again, or only the arrival window changed: the visit did not move.
+  if (same(visit.values.starts, starts) && same(visit.values.ends, ends)) return {};
+  // Put back where it was moved from (the Schedule's Undo): it is as if it never moved.
+  // A tradie's move is always recorded as theirs, this one included (ADR 1840), and so is an
+  // office move given a reason: that is a new move, back to the old time.
+  if (
+    via === "office" &&
+    !reason &&
+    same(visit.values.movedFromStarts, starts) &&
+    same(visit.values.movedFromEnds, ends)
+  ) {
+    return {
+      movedAt: null,
+      movedBy: null,
+      movedByName: null,
+      movedVia: null,
+      movedReason: null,
+      movedFromStarts: null,
+      movedFromEnds: null,
+      // A window given since was for the time it is leaving; Undo gives the old one back.
+      arrivalWindow: null,
+    };
+  }
+  const by = staffOf(ctx);
+  return {
+    movedAt: new Date().toISOString(),
+    movedBy: by.userId,
+    movedByName: by.name,
+    movedVia: via,
+    movedReason: reason || null,
+    movedFromStarts: text(visit.values.starts),
+    movedFromEnds: text(visit.values.ends),
+    // The window the customer was told was for the old time; a new one is given with the move.
+    arrivalWindow: null,
+  };
+}
+
+export const moveMyVisit = defineTool({
+  description:
+    "Staff move a visit they are on to another time, from the phone. Only a visit still " +
+    "booked (not started, done, missed or cancelled), and only to a time moveTimes would offer " +
+    "for that day: still to come, on the quarter hour, within the working day, everyone on the " +
+    "visit free, inside their usual hours, nobody away, and the travel gap clear " +
+    "(move_not_offered otherwise; move_not_checked when the host will not answer). There is no " +
+    "moving anyway: that is the office's (moveVisit). The whole crew moves with it, the visit " +
+    "keeps its length, and it keeps who moved it and from when, for the office. A person's own " +
+    "act.",
+  input: z.object({ visitId: id, starts: instant }),
+  output: z.object({
+    visitId: z.string(),
+    starts: z.string().nullable(),
+    ends: z.string().nullable(),
+  }),
+  risk: "write",
+  permission: CREW,
+  humanOnly: true,
+  async handler(input, ctx) {
+    staffOf(ctx);
+    // Under the crew role, the host answers not found for a visit the caller is not on.
+    const visit = await get(ctx, VISIT, input.visitId);
+    if ((text(visit.values.state) ?? "booked") !== "booked") {
+      throw new OpsCallError("conflict", "Only a visit that has not started can be moved", {
+        rule: "visit_not_booked",
+      });
+    }
+    const was = Date.parse(String(visit.values.starts));
+    const length = Date.parse(String(visit.values.ends)) - was;
+    // A visit whose time has come is the office's to sort out, marked or not.
+    if (!(was > Date.now())) {
+      throw new OpsCallError("conflict", "Only a visit that has not started can be moved", {
+        rule: "visit_not_booked",
+      });
+    }
+    if (visit.values.wholeDay === true || !(length > 0) || length > 16 * 3_600_000) {
+      throw new OpsCallError("conflict", "The office moves a visit booked for whole days", {
+        rule: "whole_day",
+      });
+    }
+    const starts = Date.parse(input.starts);
+    const ends = starts + length;
+    const now = Date.now();
+    const notOffered = (why: string) =>
+      new OpsCallError("conflict", why, { rule: "move_not_offered" });
+    if (!(starts > now)) throw notOffered("Choose a time still to come");
+    if (ends > now + MY_MOVE_AHEAD_DAYS * 86_400_000) {
+      throw notOffered(`Choose a time in the next ${MY_MOVE_AHEAD_DAYS} days`);
+    }
+    if (starts === was) throw notOffered("The visit is at that time already");
+    const zone =
+      text(visit.values.zone) ??
+      (await ctx.ops.call<{ timezone: string }>("settings.timezone", {})).timezone;
+    const date = localDateOf(new Date(starts).toISOString(), zone);
+    const at = (time: string) => Date.parse(instantOn(date, time, zone));
+    // The times offered step from the start of the working day by a quarter hour at the finest.
+    const first = at(MOVE_DAY.first);
+    if (starts < first || ends > at(MOVE_DAY.last) || (starts - first) % 900_000 !== 0) {
+      throw notOffered("That is not a time a visit is offered");
+    }
+    const job = await get(ctx, JOB, String(visit.values.job));
+    const gap = await travelGapOf(ctx);
+    // Everything the crew has on from a gap before to a gap after, whichever day it falls on.
+    const fit = await fitAround(ctx, visit.id, starts, ends, gap, [{ starts, ends }]);
+    if (!fit || fit.truncated) {
+      throw new OpsCallError("conflict", "That time could not be checked for the visit's crew", {
+        rule: "move_not_checked",
+      });
+    }
+    const judged = fit.candidates[0];
+    const plain = !fit.people.some((p) => p.usualHours);
+    const stands = against({ starts, ends }, await busyOf(ctx, fit), text(job.values.site), gap);
+    if (
+      !judged?.working ||
+      (plain && (starts < at(MOVE_DAY.plainFirst) || ends > at(MOVE_DAY.plainLast))) ||
+      stands.clash.length ||
+      stands.near.length
+    ) {
+      throw notOffered("That time does not work for everyone on the visit");
+    }
+    let moved: HostRecord;
+    try {
+      moved = await ctx.ops.call<HostRecord>("record.update", {
+        object: VISIT,
+        id: visit.id,
+        // Still booked when the write lands: a visit someone has just set off for stays put.
+        while: "booked",
+        values: {
+          starts: new Date(starts).toISOString(),
+          ends: new Date(ends).toISOString(),
+          ...lastMove(
+            ctx,
+            visit,
+            "phone",
+            new Date(starts).toISOString(),
+            new Date(ends).toISOString(),
+          ),
+        },
+      });
+    } catch (error) {
+      if (!(error instanceof OpsCallError) || error.code !== "conflict") throw error;
+      const details = (error.details ?? {}) as { reason?: unknown; rule?: unknown };
+      if (details.reason === "not_in_position" || details.reason === "moved_meanwhile") {
+        throw new OpsCallError("conflict", "Only a visit that has not started can be moved", {
+          rule: "visit_not_booked",
+        });
+      }
+      // Someone was booked elsewhere since the check: said without who, or what they are on.
+      if (details.rule === "double_booked") {
+        throw notOffered("That time does not work for everyone on the visit");
+      }
+      // Anything else the host holds: refused plainly, its details kept from the phone.
+      throw new OpsCallError("conflict", "The office moves this visit", { rule: "move_refused" });
+    }
+    return {
+      visitId: moved.id,
+      starts: text(moved.values.starts),
+      ends: text(moved.values.ends),
     };
   },
 });
@@ -2343,16 +2815,6 @@ export const visitsToArrange = defineTool({
 
 // --- The crew's day ------------------------------------------------------------------------------
 
-/** Who the crew deals with at the site: the job's tenant when it has one, else its customer. */
-const clientOut = z
-  .object({
-    as: z.enum(["tenant", "customer"]),
-    label: z.string(),
-    name: z.string().nullable(),
-    phone: z.string().nullable(),
-  })
-  .nullable();
-
 const myVisitOut = visitOut.extend({
   placeId: z.string(),
   lead: z.boolean(),
@@ -2484,7 +2946,9 @@ export const myVisits = defineTool({
 export const myJob = defineTool({
   description:
     "A job as the crew sees it: its title and description, the site's address and hazards, " +
-    "its visits, the materials recorded on it and its variations. Quantities, never prices. " +
+    "its visits, the materials recorded on it (not those taken back), its variations and when " +
+    "each photo on it was taken and by whom. " +
+    "Quantities, never prices. " +
     "Read-only.",
   input: z.object({ jobId: id }),
   output: z.object({
@@ -2501,6 +2965,8 @@ export const myJob = defineTool({
         unit: z.string().nullable(),
         state: z.enum(LINE_STATES).nullable(),
         recordedByName: z.string().nullable(),
+        itemCode: z.string().nullable(),
+        mine: z.boolean().describe("The caller recorded it"),
       }),
     ),
     variations: z.array(
@@ -2510,16 +2976,32 @@ export const myJob = defineTool({
         state: z.enum(VARIATION_STATES).nullable(),
       }),
     ),
+    photos: z
+      .array(
+        z.object({
+          id: z.string(),
+          visitId: z.string().nullable(),
+          takenAt: z.string().nullable(),
+          sent: z
+            .boolean()
+            .describe("takenAt is when it was sent: the picture did not say when it was taken"),
+          takenByName: z.string().nullable(),
+          mine: z.boolean().describe("The caller took it"),
+        }),
+      )
+      .describe("The newest 50 photos on the job: when and by whom, never the picture"),
+    morePhotos: z.boolean().describe("More photos than the newest 50 shown"),
+    moreMaterials: z.boolean().describe("More materials than the newest 50 shown"),
     truncated: z.boolean().describe("More visits, materials or variations than shown (50 each)"),
   }),
   risk: "read",
   permission: [CREW, MANAGE],
   async handler(input, ctx) {
-    staffOf(ctx);
+    const caller = staffOf(ctx);
     // Under the crew role, the host answers not found for a job the caller is not on.
     const job = await get(ctx, JOB, input.jobId);
     const siteId = text(job.values.site);
-    const [site, visits, materials, variations] = await Promise.all([
+    const [site, visits, materials, variations, photos] = await Promise.all([
       siteId ? get(ctx, SITE, siteId) : Promise.resolve(null),
       ctx.ops.call<Page>("record.list", {
         object: VISIT,
@@ -2533,14 +3015,28 @@ export const myJob = defineTool({
           and: [
             { field: "job", op: "eq", value: job.id },
             { field: "kind", op: "eq", value: "material" },
+            // One taken back is not on the job: it neither shows nor counts to the 50.
+            { field: "state", op: "neq", value: "void" },
           ],
         },
-        sort: { field: "createdAt", direction: "asc" },
+        // The newest 50, so what was just recorded is there on a long job.
+        sort: { field: "createdAt", direction: "desc" },
         limit: SUMMARY_LIMIT + 1,
       }),
       ctx.ops.call<Page>("record.list", {
         object: VARIATION,
         filter: { field: "job", op: "eq", value: job.id },
+        sort: { field: "createdAt", direction: "desc" },
+        limit: SUMMARY_LIMIT + 1,
+      }),
+      ctx.ops.call<Page>("record.list", {
+        object: PHOTO,
+        filter: {
+          and: [
+            { field: "job", op: "eq", value: job.id },
+            { field: "state", op: "neq", value: "removed" },
+          ],
+        },
         sort: { field: "createdAt", direction: "desc" },
         limit: SUMMARY_LIMIT + 1,
       }),
@@ -2551,19 +3047,37 @@ export const myJob = defineTool({
       description: text(job.values.description),
       site: site ? siteOut(site) : null,
       visits: visits.items.slice(0, SUMMARY_LIMIT).map(visitOf),
-      materials: materials.items.slice(0, SUMMARY_LIMIT).map((l) => ({
-        id: l.id,
-        description: text(l.values.description),
-        quantity: num(l.values.quantity),
-        unit: text(l.values.unit),
-        state: (text(l.values.state) as (typeof LINE_STATES)[number] | null) ?? null,
-        recordedByName: text(l.values.recordedByName),
-      })),
+      materials: materials.items
+        .slice(0, SUMMARY_LIMIT)
+        .reverse()
+        .map((l) => ({
+          id: l.id,
+          description: text(l.values.description),
+          quantity: num(l.values.quantity),
+          unit: text(l.values.unit),
+          state: (text(l.values.state) as (typeof LINE_STATES)[number] | null) ?? null,
+          recordedByName: text(l.values.recordedByName),
+          itemCode: text(l.values.itemCode),
+          mine: idOf(l.values.recordedBy) === caller.userId,
+        })),
       variations: variations.items.slice(0, SUMMARY_LIMIT).map((x) => ({
         id: x.id,
         title: text(x.values.title),
         state: (text(x.values.state) as (typeof VARIATION_STATES)[number] | null) ?? null,
       })),
+      photos: photos.items
+        .slice(0, SUMMARY_LIMIT)
+        .reverse()
+        .map((p) => ({
+          id: p.id,
+          visitId: idOf(p.values.visit),
+          takenAt: text(p.values.takenAt),
+          sent: text(p.values.timeIs) === "sent",
+          takenByName: text(p.values.takenByName),
+          mine: idOf(p.values.takenBy) === caller.userId,
+        })),
+      morePhotos: photos.items.length > SUMMARY_LIMIT,
+      moreMaterials: materials.items.length > SUMMARY_LIMIT,
       truncated: [visits, materials, variations].some((p) => p.items.length > SUMMARY_LIMIT),
     };
   },
@@ -2630,7 +3144,7 @@ export const addMaterial = defineTool({
     jobId: id,
     description: words(200),
     quantity: z.number().min(0).max(1_000_000),
-    unit: z.string().trim().max(20).optional(),
+    unit: z.string().trim().max(60).optional(),
     itemCode: z.string().trim().max(100).optional(),
     requestId,
   }),
@@ -2649,6 +3163,162 @@ export const addMaterial = defineTool({
       recordedBy: caller.userId,
       recordedByName: caller.name,
     });
+  },
+});
+
+export const removeMaterial = defineTool({
+  description:
+    "Takes back a material you recorded on a job by mistake, while it is still a draft the " +
+    "office has not approved: the line is voided. Refused for a line someone else recorded " +
+    "(the office voids those with voidLine) and for one approved or on an invoice. A person's " +
+    "own act.",
+  input: z.object({ lineId: id }),
+  output: z.object({ lineId: z.string() }),
+  risk: "write",
+  permission: [CREW, MANAGE],
+  // Leaving draft is a person's act (the line's states): their own, in person.
+  humanOnly: true,
+  async handler(input, ctx) {
+    const caller = staffOf(ctx);
+    const line = await get(ctx, LINE, input.lineId);
+    if (text(line.values.kind) !== "material") {
+      throw new OpsCallError("invalid_input", "This line is not a material");
+    }
+    // As adding one is: under the crew role, the host answers not found for a job the caller
+    // is no longer on.
+    await get(ctx, JOB, idOf(line.values.job) ?? "");
+    if (idOf(line.values.recordedBy) !== caller.userId) {
+      throw new OpsCallError("forbidden", "Someone else recorded this material");
+    }
+    const state = text(line.values.state) ?? "draft";
+    if (state === "void") return { lineId: line.id };
+    if (state !== "draft") {
+      throw refuse(
+        "material_not_draft",
+        "The office has approved this material: ask them to change it",
+      );
+    }
+    await ctx.ops.call<HostRecord>("record.update", {
+      object: LINE,
+      id: line.id,
+      from: "draft",
+      values: { state: "void", voidReason: "voided" },
+    });
+    return { lineId: line.id };
+  },
+});
+
+/** The most photos kept on one visit. */
+const PHOTOS_A_VISIT = 100;
+const PHOTO_TAKEN_WITHIN_MS = 30 * 24 * 60 * 60 * 1000;
+const PHOTO_CLOCK_AHEAD_MS = 5 * 60 * 1000;
+
+export const addPhoto = defineTool({
+  description:
+    "Adds a photo to a visit: a picture you have just uploaded (its file id), kept on the " +
+    "visit's job. By someone with a place on the visit, or the office. Pass requestId to make " +
+    "it safe to send again. A person's own act.",
+  input: z.object({
+    visitId: id,
+    fileId: z.string().trim().min(5).max(64).describe("The upload's id, from the upload route"),
+    takenAt: z
+      .string()
+      .datetime({ offset: true })
+      .optional()
+      .describe(
+        "When the picture was taken, if the phone knows; within the last 30 days. Without it, " +
+          "or with a time outside that, the photo keeps the time it was sent and says so",
+      ),
+    requestId,
+  }),
+  output: z.object({ photoId: z.string(), existing: z.boolean() }),
+  risk: "write",
+  permission: [CREW, MANAGE],
+  // Only a person attaches what they uploaded (ADR 0834).
+  humanOnly: true,
+  async handler(input, ctx) {
+    const caller = staffOf(ctx);
+    // Under the crew role, the host answers not found for a visit the caller is not on.
+    const visit = await get(ctx, VISIT, input.visitId);
+    const key = input.requestId ? `photo:${visit.id}:${input.requestId}` : null;
+    const found = key ? await byKey(ctx, PHOTO, key) : null;
+    if (found) return { photoId: found.id, existing: true };
+    const held = await ctx.ops.call<{ items: HostRecord[] }>("record.list", {
+      object: PHOTO,
+      filter: {
+        and: [
+          { field: "visit", op: "eq", value: visit.id },
+          { field: "state", op: "eq", value: "kept" },
+        ],
+      },
+      limit: PHOTOS_A_VISIT,
+    });
+    if (held.items.length >= PHOTOS_A_VISIT) {
+      throw new OpsCallError("conflict", `A visit holds at most ${PHOTOS_A_VISIT} photos`, {
+        rule: "photos_full",
+      });
+    }
+    // The phone's time for a picture sent late, when it is a time this could have been taken.
+    const now = Date.now();
+    const said = input.takenAt ? Date.parse(input.takenAt) : Number.NaN;
+    // A phone's clock a few minutes ahead of the host's still took the picture just now.
+    const known = said <= now + PHOTO_CLOCK_AHEAD_MS && said > now - PHOTO_TAKEN_WITHIN_MS;
+    const takenAt = known ? Math.min(said, now) : now;
+    try {
+      const made = await ctx.ops.call<HostRecord>("record.create", {
+        object: PHOTO,
+        values: {
+          name: "Photo",
+          job: idOf(visit.values.job),
+          visit: visit.id,
+          picture: input.fileId,
+          takenBy: caller.userId,
+          takenByName: caller.name,
+          takenAt: new Date(takenAt).toISOString(),
+          timeIs: known ? "taken" : "sent",
+          state: "kept",
+          ...(key ? { requestKey: key } : {}),
+        },
+      });
+      return { photoId: made.id, existing: false };
+    } catch (error) {
+      // The same request landing twice at once: the other made it, with the key or the file.
+      if (key) {
+        const again = await byKey(ctx, PHOTO, key);
+        if (again) return { photoId: again.id, existing: true };
+      }
+      throw error;
+    }
+  },
+});
+
+export const removePhoto = defineTool({
+  description:
+    "Takes a photo you added off a visit: its picture is deleted and the photo no longer " +
+    "shows on the job. Refused for a photo someone else took (the office removes those). A " +
+    "person's own act.",
+  input: z.object({ photoId: id }),
+  output: z.object({ photoId: z.string() }),
+  risk: "write",
+  permission: [CREW, MANAGE],
+  humanOnly: true,
+  async handler(input, ctx) {
+    const caller = staffOf(ctx);
+    const photo = await get(ctx, PHOTO, input.photoId);
+    // As adding one is: under the crew role, not found for a visit the caller is not on.
+    await get(ctx, VISIT, idOf(photo.values.visit) ?? "");
+    if (idOf(photo.values.takenBy) !== caller.userId) {
+      throw new OpsCallError("forbidden", "Someone else took this photo");
+    }
+    // Sent again after it went: nothing changes.
+    if (text(photo.values.state) === "removed") return { photoId: photo.id };
+    // Emptying the file field deletes the picture in the same write (ADR 0834).
+    await ctx.ops.call<HostRecord>("record.update", {
+      object: PHOTO,
+      id: photo.id,
+      values: { picture: null, state: "removed" },
+    });
+    return { photoId: photo.id };
   },
 });
 
@@ -3663,7 +4333,8 @@ export const jobPrice = defineTool({
 // to (invoices:write is a person's, by an admin's grant), and that is the host's rule to keep.
 // So Jobs supplies. Its estimate lines are what is quoted; quoteFor answers them as the input of
 // quote.create, which the person who may write quotes then calls; the quote is found again by
-// what it is about; and followQuote brings the job in step once its customer has accepted.
+// what it is about; and the host marks the job accepted, and its quoted lines approved, when its
+// customer accepts (`quoted`, ADR 1850), which moves the job on (automations.ts).
 // Sending, revising and deciding a quote are core's operations. A deposit over the state's limit
 // for home building work is said, never refused (pricing.ts).
 
@@ -3677,6 +4348,8 @@ interface HostQuoteLine {
   quantity: number;
   unit: string | null;
   unitPrice: number;
+  taxRate: { label: string } | null;
+  total: number;
 }
 interface HostQuote {
   id: string;
@@ -3689,7 +4362,11 @@ interface HostQuote {
   validUntil: string | null;
   deposit: { kind: "none" | "amount" | "percent"; value: number | null };
   replacesQuoteId: string | null;
+  currency: string;
+  sentAt: string | null;
   acceptedAt?: string | null;
+  version: number;
+  billTo: { personId: string | null; organisationId?: string | null };
 }
 interface QuoteRow {
   id: string;
@@ -3718,7 +4395,13 @@ async function quotesOf(ctx: ExtensionContext, jobId: string) {
   const accepted = of("accepted");
   const draft = of("draft");
   const sent = of("sent");
-  return { accepted, draft, sent, current: accepted ?? draft ?? sent ?? page.items[0] ?? null };
+  return {
+    all: page.items,
+    accepted,
+    draft,
+    sent,
+    current: accepted ?? draft ?? sent ?? page.items[0] ?? null,
+  };
 }
 
 /** A job's live estimate lines, oldest first, as many as one list holds: what a quote says. */
@@ -3781,6 +4464,24 @@ const quoteOut = z.object({
   validUntil: z.string().nullable(),
   deposit: depositOut,
   depositWarning: depositWarningOut,
+  items: z
+    .array(
+      z.object({
+        description: z.string(),
+        quantity: z.number(),
+        unit: z.string().nullable(),
+        total: z.number().int().describe("What the line comes to with its tax, in minor units"),
+      }),
+    )
+    .describe("The quote's lines as the customer reads them; they add up to the total"),
+  currency: z.string(),
+  tax: z
+    .string()
+    .nullable()
+    .describe('What the tax in the total is called ("GST"); null where no line is taxed'),
+  sentAt: z.string().nullable(),
+  acceptedAt: z.string().nullable(),
+  version: z.number().int().describe("What quote.send asks for: the quote as it was read"),
 });
 
 /** A quote as these tools answer it, with its deposit worked out and checked against the limit. */
@@ -3791,6 +4492,7 @@ function quoteOf(jobId: string, quote: HostQuote, state: unknown): z.infer<typeo
       : { kind: quote.deposit.kind, value: quote.deposit.value };
   const over = overDepositLimit(state, deposit, quote.total);
   const said = over ? depositLimit(state)?.words : null;
+  const taxes = new Set(quote.lines.flatMap((l) => l.taxRate?.label ?? []));
   return {
     jobId,
     quoteId: quote.id,
@@ -3817,6 +4519,17 @@ function quoteOf(jobId: string, quote: HostQuote, state: unknown): z.infer<typeo
             "Check this deposit before the quote is sent.",
         }
       : null,
+    items: quote.lines.map((l) => ({
+      description: l.description,
+      quantity: l.quantity,
+      unit: l.unit,
+      total: l.total,
+    })),
+    currency: quote.currency,
+    tax: taxes.size > 1 ? "tax" : ([...taxes][0] ?? null),
+    sentAt: quote.sentAt,
+    acceptedAt: quote.acceptedAt ?? null,
+    version: quote.version,
   };
 }
 
@@ -3873,7 +4586,8 @@ export const quoteFor = defineTool({
     "stands: whom it is for (the job's organisation with its customer as contact, else the " +
     "customer), the site, the job it is about, its title, each line's words, quantity and " +
     "price in minor units before tax, and the business's usual deposit. Also the job's draft " +
-    "or sent quote if it has one, and whether that quote still says what the job's lines say. " +
+    "or sent quote if it has one, whether that quote still says what the job's lines say, and " +
+    "whether it is to the job's customer. " +
     "This writes nothing and sends nothing: a person who may write quotes makes the draft " +
     "with quote.create, changes it with the quote operations, and sends it. Refused for a job " +
     "charged by the hour, one the customer has accepted, one with no estimate lines, a line " +
@@ -3903,6 +4617,9 @@ export const quoteFor = defineTool({
         ),
       })
       .describe("The input of quote.create for this job"),
+    lineTotals: z
+      .array(z.number().int())
+      .describe("What each of create.lines comes to before tax, in minor units, in their order"),
     netTotal: z.number().int().describe("The lines' sum before tax, in minor units"),
     current: z
       .object({ quoteId: z.string(), state: z.enum(QUOTE_STATES) })
@@ -3912,6 +4629,10 @@ export const quoteFor = defineTool({
       .boolean()
       .nullable()
       .describe("Whether the current quote's lines are the job's lines; null with no quote"),
+    sameCustomer: z
+      .boolean()
+      .nullable()
+      .describe("Whether the current quote is to the job's customer; null with no quote"),
   }),
   risk: "read",
   permission: PRICES,
@@ -3984,6 +4705,11 @@ export const quoteFor = defineTool({
           );
         })
       : null;
+    const sameCustomer = current
+      ? current.billTo.personId === customer &&
+        (current.billTo.organisationId ?? null) === (organisation ?? null)
+      : null;
+    const lineTotals = wanted.map((l) => minor((l.quantity * l.unitPrice) / 100));
     return {
       jobId: job.id,
       create: {
@@ -3995,9 +4721,11 @@ export const quoteFor = defineTool({
         deposit: depositFromSettings(await settingsOf(ctx)),
         lines: wanted,
       },
-      netTotal: wanted.reduce((sum, l) => sum + minor((l.quantity * l.unitPrice) / 100), 0),
+      lineTotals,
+      netTotal: lineTotals.reduce((sum, t) => sum + t, 0),
       current: current ? { quoteId: current.id, state: current.state } : null,
       inStep,
+      sameCustomer,
     };
   },
 });
@@ -4005,10 +4733,9 @@ export const quoteFor = defineTool({
 export const jobQuote = defineTool({
   description:
     "A job's quote as it stands: the accepted one, else the draft being written, else the one " +
-    "the customer holds, else the newest. Its number, state, totals, valid-until and deposit, " +
+    "the customer holds, else the newest. Its number, state, lines, totals, valid-until and deposit, " +
     "with a warning where the deposit is over the state's limit for home building work at " +
-    "this price, and whether the job has caught up with an accepted quote (followQuote does " +
-    "that). Give a deposit to see what it would come to on this quote and whether it is over " +
+    "this price, and whether the job is accepted. Give a deposit to see what it would come to on this quote and whether it is over " +
     "the limit, with the value to hand to quote.update: nothing is changed here. Null where " +
     "the job has no quote. Amounts are integers in minor units (cents). Read-only.",
   input: z.object({ jobId: id, deposit: depositIn.optional() }),
@@ -4020,20 +4747,23 @@ export const jobQuote = defineTool({
       .nullable()
       .describe("The deposit asked about, as quote.update takes it; null where none was given"),
     jobAccepted: z.boolean().describe("True once the job holds its Accepted fact"),
-    toFollow: z
-      .boolean()
-      .describe("True when the customer accepted the quote and the job does not say so yet"),
+    quoteIds: z.array(z.string()).describe("Every quote about the job, newest first"),
+    quotes: z
+      .array(z.object({ quoteId: z.string(), state: z.enum(QUOTE_STATES) }))
+      .describe("The same quotes with the state of each: a job can hold more than one"),
   }),
   risk: "read",
   permission: PRICES,
   async handler(input, ctx) {
     staffOf(ctx);
     const job = await get(ctx, JOB, input.jobId);
-    const { current } = await quotesOf(ctx, job.id);
+    const { current, all } = await quotesOf(ctx, job.id);
+    const quoteIds = all.map((q) => q.id);
+    const quotes = all.map((q) => ({ quoteId: q.id, state: q.state as QuoteState }));
     const jobAccepted = text(job.values.acceptedAt) !== null;
     const asked = input.deposit ? depositAs(input.deposit.kind, input.deposit.value) : null;
     if (!current) {
-      return { jobId: job.id, quote: null, depositToSet: asked, jobAccepted, toFollow: false };
+      return { jobId: job.id, quote: null, depositToSet: asked, jobAccepted, quoteIds, quotes };
     }
     const quote = await ctx.ops.call<HostQuote>("quote.get", { id: current.id });
     const { jobId: _job, ...out } = quoteOf(
@@ -4046,150 +4776,8 @@ export const jobQuote = defineTool({
       quote: out,
       depositToSet: asked,
       jobAccepted,
-      toFollow: quote.state === "accepted" && !jobAccepted,
-    };
-  },
-});
-
-/** The first stage after the job's own, in its pipeline, that a job enters only once accepted. */
-async function acceptedStage(ctx: ExtensionContext, job: HostRecord): Promise<string | null> {
-  const pipeline = text(job.values.pipeline);
-  if (!pipeline || text(job.values.status) !== "open") return null;
-  const page = await ctx.ops.call<Page>("record.list", {
-    object: STAGE,
-    filter: { field: "pipeline", op: "eq", value: pipeline },
-    sort: { field: "position", direction: "asc" },
-    limit: 100,
-  });
-  const at = num(page.items.find((s) => s.id === text(job.values.stage))?.values.position) ?? 0;
-  const inOrder = [...page.items].sort(
-    (a, b) => (num(a.values.position) ?? 0) - (num(b.values.position) ?? 0),
-  );
-  const next = inOrder.find(
-    (s) =>
-      (num(s.values.position) ?? 0) > at &&
-      Array.isArray(s.values.requiredFields) &&
-      s.values.requiredFields.includes("acceptedAt"),
-  );
-  return next && text(next.values.type) === "open" ? next.id : null;
-}
-
-export const followQuote = defineTool({
-  description:
-    "Brings a job in step with its quote once the customer has accepted it: sets the job's " +
-    "Accepted fact as the quote's (when the customer accepted, and the quote's number), " +
-    "approves the draft estimate lines the quote carries, and moves the job to the stage " +
-    "named, or to the next stage of its pipeline that needs the job accepted. It records what " +
-    "the customer did on the quote's own page and takes nobody's word, so it does nothing " +
-    "while the quote is not accepted, and nothing on a decline: whether a declined job is lost " +
-    "is the office's to say. Lines the accepted quote does not carry stay drafts and are " +
-    "counted, for the office to put right. Safe to send again.",
-  input: z.object({
-    jobId: id,
-    stageId: id.optional().describe("A stage to move the job to, in place of the usual one"),
-  }),
-  output: z.object({
-    jobId: z.string(),
-    quoteId: z.string().nullable(),
-    quoteState: z.enum(QUOTE_STATES).nullable(),
-    followed: z.boolean().describe("True when this call set the job's Accepted fact"),
-    acceptedAt: z.string().nullable(),
-    stage: z.string().nullable(),
-    notMoved: z.string().nullable().describe("Why the job stayed in its stage, where it did"),
-    approvedLines: z.array(z.string()),
-    linesNotOnQuote: z.number().int().describe("Draft estimate lines the quote does not carry"),
-  }),
-  risk: "write",
-  permission: MANAGE,
-  async handler(input, ctx) {
-    staffOf(ctx);
-    const job = await get(ctx, JOB, input.jobId);
-    const found = await quotesOf(ctx, job.id);
-    const had = text(job.values.acceptedAt);
-    const nothing = {
-      jobId: job.id,
-      quoteId: found.current?.id ?? null,
-      quoteState: (found.current?.state as QuoteState | undefined) ?? null,
-      followed: false,
-      acceptedAt: had,
-      stage: text(job.values.stage),
-      notMoved: null,
-      approvedLines: [],
-      linesNotOnQuote: 0,
-    };
-    // An acceptance the office recorded first stands as it is: the fact is set once.
-    if (!found.accepted || (had && text(job.values.acceptedBy) !== "quote")) return nothing;
-    const quote = await ctx.ops.call<HostQuote>("quote.get", { id: found.accepted.id });
-    // A job line is on the quote where its words, quantity and price are a quote line's, each
-    // quote line counted once.
-    const left = new Map<string, number>();
-    for (const l of quote.lines) {
-      const key = lineKey(l.description, l.quantity, l.unitPrice);
-      left.set(key, (left.get(key) ?? 0) + 1);
-    }
-    const approved: string[] = [];
-    let notOnQuote = 0;
-    for (const line of await estimateLines(ctx, job.id, ["draft", "approved"])) {
-      const key = lineKey(
-        line.values.description,
-        line.values.quantity,
-        minor(num(line.values.unitPrice) ?? 0),
-      );
-      const n = left.get(key) ?? 0;
-      if (n <= 0) {
-        if (line.values.state === "draft") notOnQuote += 1;
-        continue;
-      }
-      left.set(key, n - 1);
-      if (line.values.state === "draft") {
-        try {
-          await ctx.ops.call("record.update", {
-            object: LINE,
-            id: line.id,
-            from: "draft",
-            values: { state: "approved" },
-          });
-        } catch (error) {
-          if (!isConflict(error)) throw error;
-        }
-      }
-      approved.push(line.id);
-    }
-    let now = had
-      ? job
-      : await ctx.ops.call<HostRecord>("record.update", {
-          object: JOB,
-          id: job.id,
-          values: {
-            acceptedAt: quote.acceptedAt ?? new Date().toISOString(),
-            acceptedBy: "quote",
-            acceptedHow: quote.number ? `Quote ${quote.number}` : "Quote",
-          },
-        });
-    // The move is a second write, so that a stage the job cannot enter yet never loses the fact.
-    const to = input.stageId ?? (await acceptedStage(ctx, now));
-    let notMoved: string | null = null;
-    if (to && to !== text(now.values.stage)) {
-      try {
-        now = await ctx.ops.call<HostRecord>("record.update", {
-          object: JOB,
-          id: job.id,
-          values: { stage: to },
-        });
-      } catch (error) {
-        notMoved = error instanceof Error ? error.message : "The job could not enter that stage.";
-      }
-    }
-    return {
-      jobId: job.id,
-      quoteId: quote.id,
-      quoteState: quote.state,
-      followed: !had,
-      acceptedAt: text(now.values.acceptedAt),
-      stage: text(now.values.stage),
-      notMoved,
-      approvedLines: approved,
-      linesNotOnQuote: notOnQuote,
+      quoteIds,
+      quotes,
     };
   },
 });

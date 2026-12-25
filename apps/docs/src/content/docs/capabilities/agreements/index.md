@@ -56,6 +56,10 @@ which a pack cannot hook.
   is audited.
 - **The minor mark**: who may agree for whom. A guardian agrees for a dependant over a live family
   link.
+- **An ask**: a child who cannot agree asks from the app. The host emails every parent or guardian
+  linked to them, and tells the child once it is done. It agrees to nothing and holds no place.
+- **Words for a parent**: a document's tick label and health questions may have a second wording,
+  with `{name}` for the child's first name. With none, "About Mia:" comes before the question.
 - **Signing at the desk**: a session a person on the staff starts for a member on the business's
   enrolled tablet, which has no sign-in of its own.
 - **Cooling off**: a new member may end a membership within the business's cooling-off period, for
@@ -100,25 +104,29 @@ which a pack cannot hook.
 3. **Agree.** A signed-in member reads what is due (`me.agreements.due`) and agrees
    (`me.agreements.accept`), for themselves or a child; a guest agrees on the way to paying for an
    order.
-4. **Be stopped.** A purchase, a subscription or a booking with something due is refused with the
+4. **Ask a parent.** A child reads whom they can ask and what they asked (`me.agreements.asked`),
+   and asks (`me.agreements.ask`): again after two hours, then once a day. With nobody linked they
+   ask the business to link one (`me.agreements.askBusiness`).
+5. **Be stopped.** A purchase, a subscription or a booking with something due is refused with the
    documents it needs; the client app shows them and tries again.
-5. **Paper.** Staff record a paper form (`agreement.recordPaper`) and mark a minor
+6. **Paper.** Staff record a paper form (`agreement.recordPaper`) and mark a minor
    (`agreement.setMinor`).
-6. **At the desk.** Staff start a session for a member on an enrolled tablet
+7. **At the desk.** Staff start a session for a member on an enrolled tablet
    (`agreement.desk.start`); the member claims it with a code and agrees there (`desk.claim`,
    `desk.documents`, `desk.accept`, `desk.finish`).
-7. **A record's acceptance.** A pack's tool a person calls starts the hand-over page for one record
+8. **A record's acceptance.** A pack's tool a person calls starts the hand-over page for one record
    (`agreement.record.handover`); the customer opens it (`handover.open`), reads it
    (`handover.show`) and accepts or declines (`handover.accept`, `handover.decline`). The office
    records a customer's word (`agreement.record.office`); `agreement.record.acceptances` lists a
    record's acceptances in people's words.
-8. **Copies.** Each acceptance sends its copy (`agreement.copy.send`); the member and staff
+9. **Copies.** Each acceptance sends its copy (`agreement.copy.send`); the member and staff
    download PDFs (`me.agreements.pdf`, `agreement.acceptance.pdf`, `agreement.version.pdf`).
-9. **Health notes.** A coach sees who has a health note on a class list; a person with the
-   permission reads the answers (`agreement.answers.get`), audited.
-10. **Cool off.** A new member ends a membership in the cooling-off period
+10. **Health notes.** A coach sees who has a health note on a class list; a person with the
+   permission reads the answers (`agreement.answers.get`), audited. A parent reads what they
+   answered for their child; the child and another guardian do not.
+11. **Cool off.** A new member ends a membership in the cooling-off period
    (`subscription.coolOff`); the refund waits for a person.
-11. **Keep and purge.** After erase, acceptances are kept for the retention period
+12. **Keep and purge.** After erase, acceptances are kept for the retention period
     (`agreement.retention`, `agreement.setRetention`), held when needed (`agreement.kept.hold`)
     and purged after it (`agreement.purgeKept`).
 
@@ -136,6 +144,7 @@ Stage 44's steps 1 to 8, as the code has them:
 - the blocks and hooks for client apps (web and native);
 - signing at the desk on an enrolled tablet;
 - cooling off;
+- a child asking a parent or guardian to agree, and words for a parent that name the child;
 - erase, merge, the Trash and retention;
 - record points (stage 39 step 4): the acceptance of a record with its fingerprint and snapshot,
   the hold, the office's record, the hand-over page on the desk address and the copy.

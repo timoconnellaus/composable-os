@@ -404,7 +404,7 @@ async function invokeOnce<O extends AnyOperation>(
     (!ctx.approval &&
       decision === "auto" &&
       op.reviewWhen !== undefined &&
-      (await op.reviewWhen(input, ctx.db.query)));
+      (await op.reviewWhen(input, ctx.db.query, { userId: ctx.user.id, now })));
   if (forced && decision === "auto" && !ctx.approval) decision = "review";
   // The builder (stage 87, ADR 1090): Publish is the review, so a change on the draft (its dry
   // run) and its replay on live by the person publishing are never queued. The deploy floor and a
@@ -792,7 +792,7 @@ async function invokeOnce<O extends AnyOperation>(
   try {
     await holdRoleLooksAfter(ctx.db.query, roleLooksAfter, op.name, input);
     // And the reach through the records that name the account (ADR 0755), the same way.
-    await holdRoleMine(ctx.db.query, roleMine, op.name, input, Date.parse(now));
+    await holdRoleMine(ctx.db.query, roleMine, op.name, input, Date.parse(now), ctx.extension);
     // And what it makes or changes itself (ADR 1001).
     await holdRoleWrites(ctx.db.query, roleWrites, op.name, input);
   } catch (error) {

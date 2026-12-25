@@ -1,41 +1,50 @@
-// The Memberships tools. They become operations x.memberships.<tool>, run in the sandbox, and reach
+// The Memberships tools but the plans' own (plan-tools.ts). They become operations x.memberships.<tool>, run in the sandbox, and reach
 // the host only through ctx.ops. None holds a rule: a plan's price, the trial, a pass's price, its
 // uses and expiry, the intro offer's one per person, and what a membership or a pass may be spent
 // on are the host's (`sellable`, `recurring.grants`, `allowance`). What is left is the host's
 // count (`allowance.get`). A tool asks, and reports what the host answered.
-import { defineTool, type ExtensionContext, OpsCallError, z } from "@composable-os/sdk";
+import {
+  ageRange,
+  ageWords,
+  anywaySchema,
+  defineTool,
+  type ExtensionContext,
+  OpsCallError,
+  throughAnyway,
+  z,
+} from "@composable-os/sdk";
 
-const PLAN = "memberships.plan";
+export const PLAN = "memberships.plan";
 const MEMBERSHIP = "memberships.membership";
 const PASSTYPE = "memberships.passtype";
 const PASS = "memberships.pass";
 
-interface RecordShape {
+export interface RecordShape {
   id: string;
   title?: string | null;
   values: Record<string, unknown>;
 }
-interface ListShape {
+export interface ListShape {
   items: RecordShape[];
   nextCursor?: string | null;
   currency?: string | null;
 }
 
-const id = z.string().min(1).max(64);
-const text = (value: unknown): string | null =>
+export const id = z.string().min(1).max(64);
+export const text = (value: unknown): string | null =>
   value === null || value === undefined || value === "" ? null : String(value);
-const num = (value: unknown): number | null =>
+export const num = (value: unknown): number | null =>
   typeof value === "number" ? value : value == null || value === "" ? null : Number(value);
-const list = (value: unknown): string[] =>
+export const list = (value: unknown): string[] =>
   Array.isArray(value) ? value.map(String) : value == null || value === "" ? [] : [String(value)];
 
-const currency = z
+export const currency = z
   .string()
   .nullable()
   .describe("The currency prices are in (ISO 4217), the deployment's one; null until it is set");
 
 /** What a plan, a pass type, a membership or a pass allows, as its record says. */
-const limitsOut = z.object({
+export const limitsOut = z.object({
   classTypes: z.array(z.string()).describe("Class type ids; empty: every class type"),
   weekdays: z.array(z.string()).describe("1 Monday to 7 Sunday; empty: every day"),
   fromMinute: z
@@ -44,7 +53,7 @@ const limitsOut = z.object({
     .describe("Classes starting at or after, minutes after midnight"),
   untilMinute: z.number().nullable().describe("Classes starting before, minutes after midnight"),
 });
-const limitsOf = (v: Record<string, unknown>) => ({
+export const limitsOf = (v: Record<string, unknown>) => ({
   classTypes: list(v.classTypes),
   weekdays: list(v.weekdays),
   fromMinute: num(v.fromMinute),
@@ -53,59 +62,81 @@ const limitsOf = (v: Record<string, unknown>) => ({
 
 // --- What is on sale -----------------------------------------------------------------------------
 
-/** What a plan and a pass type on sale both say of themselves. */
-const onSale = (p: RecordShape) => ({
+/** What a plan and a pass type on sale both say of themselves (a plan's prices are apart). */
+export const onSale = (p: RecordShape) => ({
   id: p.id,
   title: text(p.values.title),
   summary: text(p.values.summary),
   description: text(p.values.description),
-  price: num(p.values.price),
   uses: num(p.values.uses),
   ...limitsOf(p.values),
 });
 
-export const plans = defineTool({
-  description:
-    "The membership plans on sale: each plan's title, a line on what it gives, description, " +
-    "price per month (in the major unit of `currency`), classes per week or month (null: " +
-    "unlimited), the class types, days and times it allows, and the days of its free trial. " +
-    "Whether a person gets the trial is the host's, when they subscribe (subscription.start): " +
-    "one per person, signed in. Read-only.",
-  input: z.object({}),
-  output: z.object({
-    plans: z.array(
-      limitsOut.extend({
-        id: z.string(),
-        title: z.string().nullable(),
-        summary: z.string().nullable(),
-        description: z.string().nullable(),
-        price: z.number().nullable().describe("Per month, in the major unit of `currency`"),
-        uses: z.number().nullable().describe("Classes per period; null: unlimited"),
-        per: z.enum(["week", "month"]).nullable(),
-        trialDays: z.number().nullable(),
-      }),
+/** Who something is for by age, on every plan and pass type a list answers (ADR 2041). */
+export const agesOut = {
+  ages: z
+    .string()
+    .nullable()
+    .describe('Who it is for by age: "Ages 6 to 12", "18 and over"; null when for everyone'),
+  fits: z
+    .boolean()
+    .nullable()
+    .describe("Whether it is for the person asked about; null when that is not known"),
+};
+
+export const forWhom = z
+  .object({
+    personId: z.string(),
+    name: z.string(),
+    self: z.boolean(),
+    age: z.number().nullable().describe("Today, in whole years; null: no date of birth held"),
+  })
+  .nullable()
+  .describe("Who `fits` is about; null for a visitor");
+
+export const forPersonInput = z.object({
+  personId: id
+    .optional()
+    .describe(
+      "Whose ages to go by: a child linked to them; left out, the signed-in customer's own",
     ),
-    currency,
-  }),
-  risk: "read",
-  audiences: ["customer", "public"],
-  async handler(_input, ctx) {
-    const page = await ctx.ops.call<ListShape>("public.list", {
-      object: PLAN,
-      sort: { field: "price", direction: "asc" },
-      limit: 50,
-    });
-    return {
-      plans: page.items.map((p) => ({
-        ...onSale(p),
-        per:
-          p.values.per === "month" ? ("month" as const) : p.values.per ? ("week" as const) : null,
-        trialDays: num(p.values.trialDays),
-      })),
-      currency: page.currency ?? null,
-    };
-  },
 });
+
+/**
+ * Each thing's ages, and whether it is for the person asked about, as the host says. A visitor is
+ * told the ages only: there is nobody yet for them to fit.
+ */
+export async function agesFor(
+  ctx: ExtensionContext,
+  object: string,
+  items: RecordShape[],
+  who?: string,
+) {
+  const own = (p: RecordShape) =>
+    ageWords(ageRange(p.values.agesFrom, p.values.agesTo, p.values.agesIn));
+  if (!items.length || ctx.caller?.kind !== "customer") {
+    return {
+      person: null,
+      of: (p: RecordShape) => ({ ages: own(p), fits: own(p) === null ? true : null }),
+    };
+  }
+  const { person, items: found } = await ctx.ops.call<{
+    person: { id: string; name: string; self: boolean; age: number | null };
+    items: { id: string; words: string | null; fits: boolean | null }[];
+  }>("person.agesFit", {
+    object,
+    ids: items.map((p) => p.id),
+    ...(who ? { personId: who } : {}),
+  });
+  const by = new Map(found.map((item) => [item.id, item]));
+  return {
+    person: { personId: person.id, name: person.name, self: person.self, age: person.age },
+    of: (p: RecordShape) => ({
+      ages: by.get(p.id)?.words ?? own(p),
+      fits: by.get(p.id)?.fits ?? null,
+    }),
+  };
+}
 
 export const passTypes = defineTool({
   description:
@@ -113,8 +144,9 @@ export const passTypes = defineTool({
     "a line on what it gives, description, price (in the major unit of `currency`), its classes, " +
     "how many days it is valid for from the day it is bought (null: it does not expire), the " +
     "class types, days and times it allows, and whether it is an intro offer (one per person, " +
-    "bought signed in; the host refuses a second). Read-only.",
-  input: z.object({}),
+    "bought signed in; the host refuses a second). Each says who it is for by age, and whether " +
+    "it is for the signed-in customer, or the child of theirs named by personId. Read-only.",
+  input: forPersonInput,
   output: z.object({
     passTypes: z.array(
       limitsOut.extend({
@@ -126,24 +158,30 @@ export const passTypes = defineTool({
         uses: z.number().nullable(),
         validDays: z.number().nullable(),
         onePerPerson: z.boolean(),
+        ...agesOut,
       }),
     ),
+    for: forWhom,
     currency,
   }),
   risk: "read",
   audiences: ["customer", "public"],
-  async handler(_input, ctx) {
+  async handler(input, ctx) {
     const page = await ctx.ops.call<ListShape>("public.list", {
       object: PASSTYPE,
       sort: { field: "price", direction: "asc" },
       limit: 50,
     });
+    const ages = await agesFor(ctx, PASSTYPE, page.items, input.personId);
     return {
       passTypes: page.items.map((p) => ({
         ...onSale(p),
+        price: num(p.values.price),
         validDays: num(p.values.validDays),
         onePerPerson: p.values.onePerPerson === true,
+        ...ages.of(p),
       })),
+      for: ages.person,
       currency: page.currency ?? null,
     };
   },
@@ -168,7 +206,7 @@ export const buy = defineTool({
       .describe(
         "A guest only: their acceptances of what is due, passed on to the host as they are (each " +
           "{ versionId, typedName, signature?, answers? }); the host checks and records them. A " +
-          "signed-in member agrees first.",
+          "signed-in customer agrees first.",
       ),
   }),
   output: z.object({
@@ -298,10 +336,10 @@ async function holdingsOf(
 
 export const mine = defineTool({
   description:
-    "The signed-in member's own memberships and passes: each one's title, state, what it allows " +
+    "The signed-in customer's own memberships and passes: each one's title, state, what it allows " +
     "(classes per week or month, or in all; class types, days and times), when it started and " +
     "when it stops or expires, and the host's count for now: classes used and left this week, " +
-    "this month or in all (left null: unlimited). With personId, a child's the gym linked to " +
+    "this month or in all (left null: unlimited). With personId, a child's the business linked to " +
     "them instead (their parent or guardian reads what the child has left). Read-only.",
   input: z.object({
     personId: id.optional().describe("A child linked to them; left out, their own"),
@@ -344,7 +382,8 @@ export const givePass = defineTool({
     "given (never more), valid from now for the type's days, as the host works them out for a " +
     "pass bought. An intro offer given this way is the person's one: refused if they have had " +
     "it. Recorded as given by staff, with who gave it and why. A person on the staff only (never " +
-    "the assistant or an automation), with the memberships:passes permission. Returns the pass.",
+    "the assistant or an automation), with the memberships:passes permission. Refused for someone " +
+    "outside the pass type's ages, unless `anyway` lets them past. Returns the pass.",
   input: z.object({
     personId: id,
     passTypeId: id,
@@ -356,6 +395,7 @@ export const givePass = defineTool({
       .max(1000)
       .optional()
       .describe("Fewer classes than the pass type gives; default: the type's"),
+    anyway: anywaySchema.optional(),
   }),
   output: passOut,
   risk: "write",
@@ -377,21 +417,24 @@ export const givePass = defineTool({
     }
     // Its dates (valid from now for the type's days) and, for an intro offer, the person's one
     // per person are the host's (ADR 0513): this tool sends neither.
-    const created = await ctx.ops.call<RecordShape>("record.create", {
-      object: PASS,
-      values: {
-        title: text(v.title) ?? "Pass",
-        person: input.personId,
-        passtype: input.passTypeId,
-        uses: input.uses ?? most,
-        ...limitsOf(v),
-        // What it pays for: classes, one-to-one sessions and which services (stage 49).
-        covers: list(v.covers),
-        services: list(v.services),
-        source: "staff",
-        reason: signed(input.reason, ctx),
-      },
-    });
+    const created = await throughAnyway(input.anyway, (past) =>
+      ctx.ops.call<RecordShape>("record.create", {
+        object: PASS,
+        values: {
+          title: text(v.title) ?? "Pass",
+          person: input.personId,
+          passtype: input.passTypeId,
+          uses: input.uses ?? most,
+          ...limitsOf(v),
+          // What it pays for: classes, one-to-one sessions and which services (stage 49).
+          covers: list(v.covers),
+          services: list(v.services),
+          source: "staff",
+          reason: signed(input.reason, ctx),
+          ...past,
+        },
+      }),
+    );
     return { passId: created.id, status: "active", source: "staff" };
   },
 });
@@ -416,7 +459,7 @@ export const voidPass = defineTool({
       label: "Why",
       options: [
         { value: "Given in error", label: "Given in error" },
-        { value: "Asked for by the member", label: "Asked for by the member" },
+        { value: "Asked for by the {term:customer}", label: "Asked for by the {term:customer}" },
         { value: "Replaced by another pass", label: "Replaced by another pass" },
       ],
     },

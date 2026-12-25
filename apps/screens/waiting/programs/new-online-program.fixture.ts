@@ -1,5 +1,5 @@
-// The sample data of NewOnlineProgramView's frames (design/apps/gym.figcraft#334815, #341153 its
-// phone): "Planche from zero", started blank, six weeks in three phases, sold as a course.
+// The sample data of NewOnlineProgramView's frames: "Planche from zero", started blank, six weeks
+// in three phases, sold as a course.
 import type { NewOnlineProgramViewProps } from "./new-online-program.tsx";
 
 const main = {

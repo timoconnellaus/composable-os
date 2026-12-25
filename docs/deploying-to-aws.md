@@ -369,7 +369,7 @@ never taken over.
 ### Product domains
 
 A product can have a domain of its own that its customers share (stage 133,
-[ADR 1810](adr/1810-a-products-domain-shared-by-its-customers.md)). We hold its DNS. `cos fleet
+[ADR 1820](adr/1820-a-products-domain-shared-by-its-customers.md)). We hold its DNS. `cos fleet
 product-domain set gym gymproduct.example` records it in the registry: from then on `cos client add
 <id> --product gym` gives the client `<id>.gymproduct.example`, and with `--desk`
 `<id>-desk.gymproduct.example`. Those are the only two names it can have there; its preview hostname

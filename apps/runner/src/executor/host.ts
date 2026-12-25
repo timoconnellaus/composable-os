@@ -24,6 +24,7 @@ import {
   ForbiddenError,
   gatekeeperNotOffered,
   type IntakeRuntime,
+  inProductWords,
   intakeRuntime,
   invokeByName,
   jobsEventSink,
@@ -288,7 +289,8 @@ export class RunHost extends RpcTarget {
     if (!(HOST_METHODS[module] as readonly string[]).includes(method)) {
       throw new Error(`codemode:${module} has no ${method}`);
     }
-    const list = Array.isArray(args) ? args : [];
+    // Words the extension writes (a notice, a task, a status line) are the product's (ADR 1400).
+    const list = Array.isArray(args) ? inProductWords(args) : [];
     if (run.readOnly) this.#assertReadOnly(module, method);
     // A tool running for a customer sends nothing out and spends no model budget for them: it
     // reads and writes that customer's records, and keeps its own state.

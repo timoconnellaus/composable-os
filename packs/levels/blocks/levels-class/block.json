@@ -1,0 +1,19 @@
+{
+  "name": "levels-class",
+  "pack": "levels",
+  "skin": "web",
+  "operations": [
+    "x.levels.classLevels",
+    "x.levels.person",
+    "x.levels.tickSkill",
+    "x.levels.untick",
+    "x.levels.move",
+    "x.levels.undoMove"
+  ],
+  "files": ["class-levels.tsx", "LICENSE"],
+  "dependsOn": ["levels-parts", "ui-empty-state", "ui-field", "ui-page-layout", "ui-side-dock"],
+  "packages": {
+    "@composable-os/client": "*",
+    "@composable-os/pack-levels": "*"
+  }
+}

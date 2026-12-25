@@ -28,8 +28,9 @@ import {
   fillText,
   sendStaffText,
   staffTextRefusal,
-  TEXT_DETAILS,
   TEXT_REFUSALS,
+  textDetailList,
+  textDetailSchema,
   textDetailValues,
   textStanding,
 } from "../texts/send.ts";
@@ -215,7 +216,7 @@ const writerSchema = z.object({
     .boolean()
     .describe("The person texted in the last hour, so a text may go inside quiet hours"),
   details: z
-    .array(z.object({ key: z.enum(TEXT_DETAILS), value: z.string().nullable() }))
+    .array(textDetailSchema)
     .describe("The details a text may hold, written {first name}, with this person's values"),
 });
 
@@ -230,7 +231,7 @@ async function writerOf(ctx: HandlerContext, person: string) {
     refusal: standing.ok ? null : standing.refusal,
     quietUntil: standing.ok ? standing.quietUntil : null,
     mayAnswerNow: standing.ok ? standing.mayAnswerNow : false,
-    details: TEXT_DETAILS.map((key) => ({ key, value: values[key] ?? null })),
+    details: textDetailList(values),
   };
 }
 
@@ -241,7 +242,7 @@ export const textThread = defineOperation({
     "it: a staff member, a campaign, a follow-up or an automatic message) and the person's " +
     "replies, with where each stands (scheduled, sent, delivered, failed and why). Returns the " +
     "latest page; pass earlierCursor back as cursor for the texts before it. People only. " +
-    "An account with a pack role (a coach) reads only the people it looks after, and never " +
+    "An account with a pack role reads only the people it looks after, and never " +
     "writes one (writer is null). Read-only.",
   input: z
     .object({
@@ -346,7 +347,8 @@ export const textSend = defineOperation({
   name: "text.send",
   description:
     "Sends one text to one person from the business's number, as the staff member calling. " +
-    "words may hold the details {first name}, {business name} and {my first name}, filled by " +
+    "words may hold the details {first name}, {business name}, {my first name} and " +
+    "{booking link} (the page where a customer books, when the business has set one), filled by " +
     "the host, and with about the blanks its pack declares for that record. The host checks the number can be texted, that it has not replied STOP, that " +
     "the person has not turned texts off, that it is at most two texts long, quiet hours, and " +
     "the day's and the month's limits; a refusal says which (code) and sends nothing. In quiet " +

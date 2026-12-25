@@ -1,0 +1,343 @@
+// What the plan editor holds while a plan is typed (stage 151): the sentences' choices, a plan read
+// into them and written back for `savePlan`, and what is missing before it is saved. No markup and
+// no rule of its own: the tool and the host refuse what they will not take.
+import { ageWords, formatRate, weeksWorth } from "@composable-os/client";
+import { t } from "../messages/en.ts";
+import type { PlanInput, StaffPlan } from "./index.ts";
+import {
+  afterWords,
+  everyOf,
+  lengthWords,
+  type PriceLike,
+  type ShowAs,
+  showsWeekly,
+} from "./plan-prices.ts";
+
+type Length = { lengthUnit: PriceLike["lengthUnit"]; length: number | null };
+type Every = Pick<PriceLike, "unit" | "count">;
+
+export interface PriceForm extends Every, Length {
+  /** Its place on the screen, kept while it is typed: never saved. */
+  key: string;
+  id?: string;
+  amount: string;
+  /** The key of the price it moves to after its length; null: it keeps going at this one. */
+  next: string | null;
+  shown: boolean;
+}
+
+export interface PlanForm {
+  planId?: string;
+  status: StaffPlan["status"];
+  title: string;
+  summary: string;
+  description: string;
+  group: string;
+  classes: boolean;
+  sessions: boolean;
+  includesOnline: boolean;
+  /** Empty: unlimited. */
+  uses: string;
+  per: "week" | "month";
+  classTypes: string[];
+  services: string[];
+  /** Empty: none. */
+  trialDays: string;
+  payDay: StaffPlan["payDay"];
+  payWeekday: string | null;
+  payDate: number | null;
+  payFirst: StaffPlan["payFirst"];
+  showAs: ShowAs;
+  /** Empty: no youngest, no oldest. */
+  agesFrom: string;
+  agesTo: string;
+  agesIn: StaffPlan["agesIn"];
+  prices: PriceForm[];
+}
+
+/** How often, as the editor's list offers it. */
+export const EVERY_CHOICES: readonly Every[] = [
+  { unit: "week", count: 1 },
+  { unit: "week", count: 2 },
+  { unit: "week", count: 4 },
+  { unit: "month", count: 1 },
+  { unit: "month", count: 3 },
+  { unit: "year", count: 1 },
+  { unit: "once", count: 1 },
+];
+export const everyValue = (e: Every) => `${e.unit}:${e.count}`;
+export const everyLabel = (e: Every) =>
+  e.unit === "once"
+    ? t("gym.memberships.plans.everyOnce")
+    : `every ${e.count === 1 ? e.unit : `${e.count} ${e.unit}s`}`;
+
+/** How long, as the editor's list offers it; a price paid once has no "No contract". */
+export const LENGTH_CHOICES: readonly Length[] = [
+  { lengthUnit: "none", length: null },
+  ...[3, 6, 12, 18, 24].map((length) => ({ lengthUnit: "months" as const, length })),
+];
+export const lengthValue = (l: Length) =>
+  l.lengthUnit === "none" ? "none" : `${l.lengthUnit}:${l.length ?? ""}`;
+export { lengthWords as lengthLabel };
+
+/** The choices a list offers, the one held among them even when it is not a usual one. */
+export function withHeld<T>(usual: readonly T[], held: T, value: (of: T) => string): T[] {
+  return usual.some((u) => value(u) === value(held)) ? [...usual] : [...usual, held];
+}
+
+let made = 0;
+/** A price just added: paid as the plan's first is, and by the year's contract after the first. */
+export function newPrice(before: readonly PriceForm[]): PriceForm {
+  made += 1;
+  const first = before[0];
+  const every = first && first.unit !== "once" ? first : { unit: "week" as const, count: 2 };
+  return {
+    key: `new-${made}`,
+    amount: "",
+    unit: every.unit,
+    count: every.count,
+    ...(first ? { lengthUnit: "months", length: 12 } : { lengthUnit: "none", length: null }),
+    next: null,
+    shown: first ? before.some((p) => p.shown) : true,
+  };
+}
+
+export const blankPlan = (): PlanForm => ({
+  status: "draft",
+  title: "",
+  summary: "",
+  description: "",
+  group: "",
+  classes: true,
+  sessions: false,
+  includesOnline: false,
+  uses: "",
+  per: "week",
+  classTypes: [],
+  services: [],
+  trialDays: "",
+  payDay: null,
+  payWeekday: null,
+  payDate: null,
+  payFirst: null,
+  showAs: "weeks",
+  agesFrom: "",
+  agesTo: "",
+  agesIn: "years",
+  prices: [newPrice([])],
+});
+
+export const formOf = (plan: StaffPlan): PlanForm => ({
+  planId: plan.id,
+  status: plan.status,
+  title: plan.title,
+  summary: plan.summary ?? "",
+  description: plan.description ?? "",
+  group: plan.group ?? "",
+  classes: plan.covers.length === 0 || plan.covers.includes("classes"),
+  sessions: plan.covers.includes("sessions"),
+  includesOnline: plan.includesOnline,
+  uses: plan.uses === null ? "" : String(plan.uses),
+  per: plan.per,
+  classTypes: plan.classTypes,
+  services: plan.services,
+  trialDays: plan.trialDays ? String(plan.trialDays) : "",
+  payDay: plan.payDay,
+  payWeekday: plan.payWeekday,
+  payDate: plan.payDate,
+  payFirst: plan.payFirst,
+  showAs: plan.showAs,
+  agesFrom: plan.agesFrom === null ? "" : String(plan.agesFrom),
+  agesTo: plan.agesTo === null ? "" : String(plan.agesTo),
+  agesIn: plan.agesIn,
+  prices: plan.prices.map((p) => ({
+    key: p.id,
+    id: p.id,
+    amount: String(p.amount),
+    unit: p.unit,
+    count: p.count,
+    lengthUnit: p.lengthUnit,
+    length: p.length,
+    next: p.nextId,
+    shown: p.shown,
+  })),
+});
+
+/** Who it is for by age, as members read it: "Ages 6 to 12". Null when it is for everyone. */
+export const agesOfForm = (form: PlanForm): string | null => {
+  const from = wholeOf(form.agesFrom);
+  const to = wholeOf(form.agesTo);
+  return from === null && to === null ? null : ageWords({ from, to, in: form.agesIn });
+};
+
+/** The form with one end of its ages changed; the other end gives way when they would cross. */
+export function withAges(
+  form: PlanForm,
+  change: Partial<Pick<PlanForm, "agesFrom" | "agesTo" | "agesIn">>,
+): PlanForm {
+  const next = { ...form, ...change };
+  const [from, to] = [wholeOf(next.agesFrom), wholeOf(next.agesTo)];
+  if (from === null || to === null || from <= to) return next;
+  return change.agesTo === undefined ? { ...next, agesTo: "" } : { ...next, agesFrom: "" };
+}
+
+/** An amount as typed ("64", "$64.50", "1,200"); null when it is not one. */
+export function amountOf(typed: string): number | null {
+  const clean = typed.replace(/[\s$,]/g, "");
+  return /^\d+(\.\d{1,3})?$/.test(clean) ? Number(clean) : null;
+}
+
+const wholeOf = (typed: string): number | null => (/^\d+$/.test(typed) ? Number(typed) : null);
+
+/** A price as members would see it; null until it has an amount. */
+export function priceOf(price: PriceForm): PriceLike | null {
+  const amount = amountOf(price.amount);
+  return amount === null
+    ? null
+    : {
+        amount,
+        unit: price.unit,
+        count: price.count,
+        lengthUnit: price.lengthUnit,
+        length: price.length,
+      };
+}
+
+/** The prices `price` may move to: another paid again and again, which does not move itself. */
+export const movesToChoices = (form: PlanForm, price: PriceForm): PriceForm[] =>
+  price.unit === "once" || price.lengthUnit === "none"
+    ? []
+    : form.prices.filter((p) => p.key !== price.key && p.unit !== "once" && p.next === null);
+
+/** The form with one price changed; what no longer fits it is put right. */
+export function withPrice(form: PlanForm, key: string, change: Partial<PriceForm>): PlanForm {
+  const prices = form.prices.map((p) => {
+    if (p.key !== key) return p;
+    const next = { ...p, ...change };
+    if (next.unit === "once" && next.lengthUnit === "none") {
+      next.lengthUnit = "months";
+      next.length = 12;
+    }
+    if (next.unit === "once" || next.lengthUnit === "none") next.next = null;
+    return next;
+  });
+  const goesOn = new Set(prices.filter((p) => p.unit !== "once" && !p.next).map((p) => p.key));
+  return {
+    ...form,
+    prices: prices.map((p) => (p.next && !goesOn.has(p.next) ? { ...p, next: null } : p)),
+  };
+}
+
+export const withoutPrice = (form: PlanForm, key: string): PlanForm => ({
+  ...form,
+  prices: form.prices
+    .filter((p) => p.key !== key)
+    .map((p) => (p.next === key ? { ...p, next: null } : p)),
+});
+
+/** Whether members are told to ask for the price. */
+export const hidesPrices = (form: PlanForm) =>
+  form.prices.length > 0 && form.prices.every((p) => !p.shown);
+
+export interface PlanProblems {
+  title?: string;
+  uses?: string;
+  trialDays?: string;
+  /** By a price's key. */
+  prices: Record<string, string>;
+  /** No price at all. */
+  noPrice?: string;
+}
+
+/** What is missing. A draft needs only its name, and amounts that are amounts. */
+export function problemsOf(form: PlanForm, onSale: boolean): PlanProblems | null {
+  const problems: PlanProblems = { prices: {} };
+  if (!form.title.trim()) problems.title = t("gym.memberships.plans.nameMissing");
+  const uses = wholeOf(form.uses);
+  if (form.uses !== "" && (uses === null || uses < 1 || uses > 1000)) {
+    problems.uses = t("gym.memberships.plans.usesMissing");
+  }
+  const trial = wholeOf(form.trialDays);
+  if (form.trialDays !== "" && (trial === null || trial > 90)) {
+    problems.trialDays = t("gym.memberships.plans.trialMissing");
+  }
+  for (const p of form.prices) {
+    const amount = amountOf(p.amount);
+    if (amount === null && (onSale || p.amount.trim() !== "")) {
+      problems.prices[p.key] = t("gym.memberships.plans.priceMissing");
+    } else if (amount !== null && p.unit === "once" && amount === 0) {
+      problems.prices[p.key] = t("gym.memberships.plans.onceAmount");
+    } else if (p.lengthUnit !== "none" && !(p.length && p.length >= 1 && p.length <= 520)) {
+      problems.prices[p.key] = t("gym.memberships.plans.lengthMissing");
+    }
+  }
+  if (onSale && form.prices.length === 0) {
+    problems.noPrice = t("gym.memberships.plans.priceMissing");
+  }
+  return problems.title ||
+    problems.uses ||
+    problems.trialDays ||
+    problems.noPrice ||
+    Object.keys(problems.prices).length
+    ? problems
+    : null;
+}
+
+/** What `savePlan` is given. A price with no amount yet is left out of a draft. */
+export function inputOf(form: PlanForm, status: PlanForm["status"]): PlanInput {
+  const prices = form.prices.filter((p) => amountOf(p.amount) !== null);
+  const placeOf = new Map(prices.map((p, at) => [p.key, at]));
+  const orNull = (typed: string) => typed.trim() || null;
+  return {
+    ...(form.planId ? { planId: form.planId } : {}),
+    status,
+    title: form.title.trim(),
+    summary: orNull(form.summary),
+    description: orNull(form.description),
+    group: orNull(form.group),
+    covers: [
+      ...(form.classes || !form.sessions ? (["classes"] as const) : []),
+      ...(form.sessions ? (["sessions"] as const) : []),
+    ],
+    uses: wholeOf(form.uses),
+    per: form.per,
+    classTypes: form.classes || !form.sessions ? form.classTypes : [],
+    services: form.sessions ? form.services : [],
+    includesOnline: form.includesOnline,
+    trialDays: wholeOf(form.trialDays) || null,
+    payDay: form.payDay,
+    payWeekday: form.payWeekday as PlanInput["payWeekday"],
+    payDate: form.payDate,
+    payFirst: form.payFirst,
+    showAs: form.showAs,
+    agesFrom: wholeOf(form.agesFrom),
+    agesTo: wholeOf(form.agesTo),
+    agesIn: form.agesIn,
+    prices: prices.map((p) => ({
+      ...(p.id ? { id: p.id } : {}),
+      amount: amountOf(p.amount) ?? 0,
+      unit: p.unit,
+      count: p.count,
+      lengthUnit: p.lengthUnit,
+      length: p.lengthUnit === "none" ? null : p.length,
+      next: p.next ? (placeOf.get(p.next) ?? null) : null,
+      shown: p.shown,
+    })),
+  };
+}
+
+/** Under a price while it is typed: "Shown as $32 a week". Null when members see it as typed. */
+export function shownAsWords(price: PriceForm, as: ShowAs, currency: string | null): string | null {
+  const typed = priceOf(price);
+  const every = typed && everyOf(typed);
+  if (!typed || !every || !showsWeekly(typed, as)) return null;
+  const week = formatRate(weeksWorth(typed.amount, every, currency), currency);
+  return t("gym.memberships.plans.shownAs", { price: `${week} a week` });
+}
+
+/** What the preview says under a price's length. */
+export function afterFormWords(form: PlanForm, price: PriceForm, currency: string | null): string {
+  const typed = priceOf(price);
+  const next = form.prices.find((p) => p.key === price.next);
+  return typed ? afterWords(typed, next ? priceOf(next) : null, currency) : "";
+}

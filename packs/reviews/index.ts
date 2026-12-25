@@ -94,7 +94,7 @@ export default defineExtension({
       type: "number",
       label: "Ask after this many classes",
       description:
-        "A member is asked for a review when they attend this many classes. 0 turns it off. " +
+        "A {term:customer} is asked for a review when they attend this many classes. 0 turns it off. " +
         "Needs Bookings.",
       default: 10,
       min: 0,

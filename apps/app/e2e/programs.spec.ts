@@ -250,10 +250,10 @@ test("a coach builds a program, publishes it and assigns it", async ({ page }) =
   await expect(page.getByRole("button", { name: /^New / })).toHaveCount(0);
 });
 
-// Stage 93 step 21: a class program is built in the class builder (gym.figcraft, "Class builder"):
-// it opens at once with one week and session 1, a block and its first exercise are added in place,
-// the card opens on its sets, a session and a week are added, undo takes the last change back, the
-// session is reordered, and Publish makes version 1. What the host holds is read back.
+// Stage 93 step 21: a class program is built in the class builder: it opens at once with one week
+// and session 1, a block and its first exercise are added in place, the card opens on its sets, a
+// session and a week are added, undo takes the last change back, the session is reordered, and
+// Publish makes version 1. What the host holds is read back.
 test("a coach builds a class program and publishes it", async ({ page }) => {
   test.setTimeout(180_000);
   const bank = await setUp(page);
@@ -278,6 +278,18 @@ test("a coach builds a class program and publishes it", async ({ page }) => {
   await builder.getByLabel("Program name").press("Enter");
   await expect(builder.getByTestId("week-tile")).toHaveCount(1);
   await expect(builder.getByTestId("session-pill")).toHaveCount(1);
+  // A double click on the name opens it in place; Escape leaves it as it was.
+  await builder.getByRole("heading", { name: title }).getByText(title).dblclick();
+  await expect(builder.getByLabel("Program name")).toHaveValue(title);
+  await builder.getByLabel("Program name").fill("Not kept");
+  await builder.getByLabel("Program name").press("Escape");
+  await expect(builder.getByRole("heading", { name: title })).toBeVisible();
+  // ⋯ → Program name opens the same field, with the focus in it.
+  await builder.getByRole("button", { name: "More", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Program name" }).click();
+  await expect(builder.getByLabel("Program name")).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(builder.getByRole("heading", { name: title })).toBeVisible();
   // Its first exercise found by typing in the Add box (stage 100), then its block made rounds.
   await builder.getByRole("button", { name: "Add", exact: true }).click();
   const palette = byName(builder, "part:programs.addPalette");
@@ -319,6 +331,9 @@ test("a coach builds a class program and publishes it", async ({ page }) => {
   // A second session, then a second week; undo takes the week back.
   await builder.getByRole("button", { name: "Add a session" }).click();
   await expect(builder.getByTestId("session-pill")).toHaveCount(2);
+  // The Add box opens on the new session, to fill it; Escape closes it.
+  await expect(builder.getByRole("combobox")).toBeFocused();
+  await page.keyboard.press("Escape");
   await builder.getByRole("button", { name: "Add a week" }).click();
   await expect(builder.getByTestId("week-tile")).toHaveCount(2);
   await builder.getByRole("button", { name: "Undo", exact: true }).click();

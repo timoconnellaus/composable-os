@@ -94,7 +94,7 @@ test("staff swap the coach on one class, then move the series: the class moves a
   // The coach swapped for that one date, on the class's page.
   await open(page, `/x/bookings.class/${swapped.id}`);
   await editDetails(page, async (form) => {
-    await form.getByRole("combobox", { name: "Coach" }).click();
+    await form.getByRole("combobox", { name: "Staff member" }).click();
     await page.getByRole("option", { name: standIn, exact: true }).click();
   });
   const own = await op<{ detached: boolean; fields: { field: string }[] }>(
@@ -113,10 +113,10 @@ test("staff swap the coach on one class, then move the series: the class moves a
   await open(page, "/x/bookings.series");
   await page.getByRole("button", { name: "New weekly class" }).click();
   await expect(page.getByRole("dialog").getByLabel("Starts")).toHaveAttribute("type", "time");
-  // The form names what it draws from the object (ADR 1331): the dialog and the Coach field.
+  // The form names what it draws from the object (ADR 1331): the dialog and the Staff member field.
   const dialog = byName(page, "dialog:bookings.series.new");
   await expect(dialog).toBeVisible();
-  await expect(byName(dialog, "field:bookings.series.staffMember")).toContainText("Coach");
+  await expect(byName(dialog, "field:bookings.series.staffMember")).toContainText("Staff member");
   // A class at 6 am on two days and 6 pm on one of them: two rows, two weekly classes.
   await byName(dialog, "field:bookings.series.classType").getByRole("combobox").click();
   await page.getByRole("option", { name: twice.values.name }).click();

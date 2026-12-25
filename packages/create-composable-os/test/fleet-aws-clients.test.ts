@@ -468,7 +468,7 @@ describe("a client's own domain on CloudFront (stage 70 step 7)", () => {
   });
 });
 
-describe("a product's domain, shared by its customers (stage 133, ADR 1810)", () => {
+describe("a product's domain, shared by its customers (stage 133, ADR 1820)", () => {
   const GYMS = "gymproduct.example";
   const TRADES = "tradesproduct.example";
   type World = Awaited<ReturnType<typeof world>>;

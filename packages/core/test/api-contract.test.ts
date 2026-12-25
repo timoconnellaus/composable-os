@@ -110,7 +110,7 @@ const computedRoles: PackRolesFile = {
       }));
     })
     .sort((a, b) => a.permission.localeCompare(b.permission)),
-  // The packs each pack requires (Courses: Programs and Content), so a client repo's tools bring
+  // The packs each pack requires (Memberships: Bookings), so a client repo's tools bring
   // them: the host installs them first, and a block may use theirs.
   requires: Object.fromEntries(
     releasePackExtensions
@@ -278,6 +278,8 @@ describe("the committed roles file", () => {
       "x.stockkeeping.myPlaces",
       "x.stockkeeping.myStockAt",
       "x.stockkeeping.myStocktake",
+      "x.stockkeeping.myTransfers",
+      "x.stockkeeping.partsToAsk",
       "x.ticketing.checkIn",
       "x.ticketing.undoCheckIn",
     ]);

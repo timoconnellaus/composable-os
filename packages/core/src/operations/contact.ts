@@ -32,19 +32,20 @@ import {
   choicesInForce,
   contactDecision,
   isPurposeScope,
-  OFFERS_HOW_WORDS,
   offersAnswers,
+  offersFrom,
   readStopToken,
   STOP_HOWS,
   valueProblem,
 } from "../contact/index.ts";
 import { ForbiddenError, NotFoundError, OperationError, ValidationError } from "../errors.ts";
+import { followUpsOnNo, followUpsOnYes } from "../follow-ups/index.ts";
 import { defineOperation, type HandlerContext } from "../operation.ts";
 import type { CustomerPrincipal } from "../principals.ts";
 import { type RoutineKind, routineKinds } from "../routine-mail/index.ts";
 import {
   familyOf,
-  hasLiveGuardian,
+  isChild,
   isLiveDependant,
   livePersonAfterMerges,
 } from "../visibility/guardians.ts";
@@ -189,7 +190,7 @@ interface Written {
 async function writeChoices(ctx: HandlerContext, w: Written): Promise<number> {
   const kinds = new Map((await routineKinds(ctx.db)).map((k) => [k.id, k]));
   const inForce = (await choicesInForce(ctx.db, [w.personId])).get(w.personId);
-  const child = await hasLiveGuardian(ctx.db, w.personId);
+  const child = await isChild(ctx.db, w.personId);
   let written = 0;
   const seen = new Set<string>();
   for (const c of w.choices) {
@@ -225,7 +226,10 @@ async function writeChoices(ctx: HandlerContext, w: Written): Promise<number> {
       }
     }
     const current = inForce?.get(key);
-    if (current?.value === c.value) continue;
+    // A yes a person gives stands over one taken from accepted terms, which counts only while the
+    // business's setting says so.
+    const overTerms = c.value === "yes" && current?.how === "terms" && w.how !== "terms";
+    if (current?.value === c.value && !overTerms) continue;
     if (
       !w.mayLiftStop &&
       allows(c.value) &&
@@ -251,6 +255,11 @@ async function writeChoices(ctx: HandlerContext, w: Written): Promise<number> {
         wording: c.value === "yes" ? (w.wording?.trim() ?? null) : null,
       }),
     );
+    // A follow-up that did not go because nobody had asked them goes now.
+    if (c.scope === "news_and_offers" && c.channel === "text") {
+      if (c.value === "yes") ctx.write(...followUpsOnYes(ctx.db, w.personId, ctx.now));
+      else ctx.write(...followUpsOnNo(ctx.db, w.personId, ctx.now));
+    }
     written += 1;
   }
   return written;
@@ -359,7 +368,7 @@ export const meContactChoices = defineOperation({
         ctx.db,
         everyone.map((p) => p.personId),
       ),
-      hasLiveGuardian(ctx.db, self.personId),
+      isChild(ctx.db, self.personId),
     ]);
     const people = everyone.map((p) => {
       const isSelf = p.personId === self.personId;
@@ -418,9 +427,9 @@ export const meContactSetChoices = defineOperation({
 export const personContactRecord = defineOperation({
   name: "person.contact.record",
   description:
-    "Records a member's contact choice they gave by phone or on paper: a kind of message, a " +
+    "Records a contact choice a customer gave by phone or on paper: a kind of message, a " +
     "channel and on or off (news_and_offers: yes or no, with the words they agreed to). Says why. " +
-    "A person only, never an AI. It cannot turn back on what the member stopped themselves.",
+    "A person only, never an AI. It cannot turn back on what the customer stopped themselves.",
   input: z
     .object({
       personId: z.string().min(1).max(64),
@@ -496,7 +505,7 @@ export const contactForPerson = defineOperation({
       routineKinds(ctx.db),
       choicesInForce(ctx.db, [input.personId]),
       choiceHistory(ctx.db, input.personId, 100),
-      hasLiveGuardian(ctx.db, input.personId),
+      isChild(ctx.db, input.personId),
     ]);
     return {
       child,
@@ -557,21 +566,7 @@ export const contactOffers = defineOperation({
       .execute();
     const ids = seen.map((row) => String(row.id));
     const answers = await offersAnswers(ctx.db, ids);
-    const staffIds = [
-      ...new Set(
-        answers
-          .filter((a) => a.byId && (a.how === "staff_on_request" || a.how === "staff_from_paper"))
-          .map((a) => a.byId as string),
-      ),
-    ];
-    const staff = staffIds.length
-      ? await ctx.db
-          .selectFrom("core_user")
-          .select(["id", "name"])
-          .where("id", "in", staffIds)
-          .execute()
-      : [];
-    const names = new Map(staff.map((u) => [u.id, u.name]));
+    const from = await offersFrom(ctx.db, answers);
     const items = [];
     for (const a of answers) {
       let stopped = false;
@@ -584,16 +579,11 @@ export const contactOffers = defineOperation({
         });
         stopped = !decided.send && decided.reason === "suppressed";
       }
-      const by = a.byId ? names.get(a.byId) : null;
       items.push({
         personId: a.personId,
         answer: a.answer,
         how: a.how,
-        from: a.how
-          ? a.how === "staff_on_request" && by
-            ? `Asked by ${by}`
-            : OFFERS_HOW_WORDS[a.how]
-          : null,
+        from: from.get(a.personId) ?? null,
         at: a.at,
         wording: a.wording,
         stopped,

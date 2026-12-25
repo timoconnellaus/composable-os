@@ -3,6 +3,6 @@
   "product": "gym",
   "wrong": "Adding a session worked differently from adding a block.",
   "lesson": "Adding a session feels the same as adding a block.",
-  "status": "open",
-  "where": "The class builder mockups follow it. On main, the button for a new session adds an empty one without opening the palette."
+  "status": "done",
+  "where": "The class program builder on main: Add a session opens the Add box on the new session (packs/programs/blocks/programs-builder, checked in apps/app/e2e/programs.spec.ts)."
 }

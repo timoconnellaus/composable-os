@@ -7,6 +7,7 @@
 //
 // A product names what packs offer; it declares nothing. The check (check.ts) holds it to what
 // the release's packs really declare.
+import { PRODUCT_THEMES, type ProductTheme } from "@composable-os/product/themes";
 import type { Glossary } from "@composable-os/sdk/messages";
 import type { CorePageId } from "./core-pages.ts";
 import type { PlatformPageId } from "./platform-pages.ts";
@@ -52,6 +53,8 @@ export interface MenuPlaceSettings {
   packs?: string[];
   /** Lists set up here, `<pack>.<object>`: set-up objects, and lists that are set-up to this business. */
   lists?: string[];
+  /** Screens things are set up on, `<pack>/<screen>`: a page of these settings, in no place's menu. */
+  screens?: string[];
 }
 
 /** One tab of a record page: a question about the record (U26). */
@@ -143,16 +146,7 @@ export interface Menu {
   recordTabs?: Record<string, MenuRecordTab[]>;
 }
 
-/**
- * The themes a product's staff app may wear (design/README.md, A product's theme): modes of the
- * library's Brand that belong to a product, never a client's own (`Ghetto Movement`), which the
- * staff app never takes. Each is a `[data-brand]` block of design/tokens/tokens.css and a brand of
- * blocks/native-base/brands.ts, so the web and the phone wear the same one.
- */
-export const PRODUCT_THEMES = ["Gym", "Tradies"] as const;
-
-/** One of the product themes: `Gym`, `Tradies`. */
-export type ProductTheme = (typeof PRODUCT_THEMES)[number];
+export { PRODUCT_THEMES, type ProductTheme };
 
 /** Whether a value names a product theme. */
 export function isProductTheme(value: unknown): value is ProductTheme {
@@ -181,10 +175,10 @@ export interface GetStartedItem {
   /** Where that is done, as the menu says it: "Classes". */
   in: string;
   /**
-   * What it opens: the list of one kind of record of a listed pack (`<pack>.<object>`), or the
-   * import of people or organisations from a file.
+   * What it opens: the list of one kind of record of a listed pack (`<pack>.<object>`), one of its
+   * screens (`<pack>/<key>`), or the import of people or organisations from a file.
    */
-  opens: { list: string } | { import: "person" | "organisation" };
+  opens: { list: string } | { screen: string } | { import: "person" | "organisation" };
 }
 
 /**

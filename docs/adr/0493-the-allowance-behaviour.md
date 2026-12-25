@@ -193,3 +193,16 @@ Where this ADR says D1, read the client's Postgres schema, which the host reache
 Hyperdrive; the decision stands. Writes of one client still run one at a time: every write batch
 takes the client's advisory lock first, at `READ COMMITTED` (stage 67, "Writes, guards and the
 lock").
+
+## Amended 2026-12-25 (stage 152, [ADR 2120](2120-lengths-uses-and-paying-at-the-business.md))
+
+A spender may spend more than one use (`units`), read by the host when the record is made and kept on
+it. All are counted in one write, which the database still refuses past the limit, and a give-back returns
+as many. A spender may also be `owed`: to be paid on the day, spending nothing, where the business's own
+field allows it.
+
+## Amended 2026-12-25 (stage 153, ADR 2130)
+
+A holder may give numbers to a window of what it pays for (`allowance.holds.windows`): a plan that
+books 14 days ahead. A refusal for uses gone carries the number and the period, so it can be said
+in words. See [ADR 2130](2130-a-window-reads-a-clock-time-and-the-plan-someone-holds.md).

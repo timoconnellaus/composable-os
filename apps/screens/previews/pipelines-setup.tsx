@@ -13,6 +13,7 @@ const pipelines = createPipelinesHooks(
   fakeClient<PipelinesOperations>(PIPELINES_HOOKS_CALL, {
     "x.pipelines.pipelines": { items: pipelinesList },
     "x.pipelines.moves": { items: moves },
+    "journey.signals": { items: [] },
     "x.pipelines.templates": { items: [] },
     "user.list": { items: staff, nextCursor: null },
     "followUp.plan.get": newStepPlan,

@@ -80,6 +80,7 @@ export function BeforeYouGoOnScreen({
             key={`${key}:${item.version.id}`}
             version={item.version}
             forName={person.self ? null : person.name}
+            forFirstName={person.firstName}
             reason={item.reason}
             secondary={{ label: "Not now", onPress: onDone }}
             onDrawing={setDrawing}

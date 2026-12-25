@@ -186,6 +186,8 @@ export async function dataIssues(
       if (!rule || columns.some((c) => !c)) continue; // A new field: no record has a value yet.
       const stateColumn = rule.states ? columnOf(object.definition.states?.field) : undefined;
       if (rule.states && !stateColumn) continue;
+      // The field that must be empty may be new: every record's is then, and all are counted.
+      const emptyColumn = columnOf(rule.whenEmpty);
       let query = anyDb
         .selectFrom(visibleSource(reader, installed))
         .select(sql<string>`string_agg(id, ', ')`.as("ids"));
@@ -196,6 +198,7 @@ export async function dataIssues(
           query = query.where(sql`trim(${sql.ref(column as string)})`, "<>", "");
       }
       if (rule.states && stateColumn) query = query.where(stateColumn, "in", [...rule.states]);
+      if (emptyColumn) query = query.where(emptyColumn, "is", null);
       // A folded rule's text compares as the host will keep it (ADR 0864): trimmed, upper case.
       // SQLite's fold is the host's for what uniqueFoldData lets through (printable ASCII).
       const groups = rule.fold
@@ -231,6 +234,21 @@ export async function dataIssues(
           message: object.definition.stock
             ? `${object.name} already has records: stock can only be declared on a new object, whose records start with nothing on hand. Declare a new object for the things you count.`
             : `${object.name} has records with stock: stock cannot be taken off it, or orders being paid would sell with no record in the ledger.`,
+        });
+      }
+    }
+    // Places added to or taken from an object with a record something is counted as, or counted as
+    // something (ADR 1930): the tie would stand on a record that can no longer hold it.
+    if (Boolean(before.definition.stock?.places) !== Boolean(object.definition.stock?.places)) {
+      const tied =
+        await sql`SELECT 1 FROM core_capacity WHERE sold_from IS NOT NULL AND (object_type = ${object.name} OR pool_object_type = ${object.name}) LIMIT 1`.execute(
+          db,
+        );
+      if (tied.rows.length) {
+        issues.push({
+          code: "stock_change",
+          path: `objects.${object.localName}.stock.places`,
+          message: `${object.name} has stock counted with another record's (stock.countAs): end that first, then change where it is kept.`,
         });
       }
     }

@@ -20,7 +20,7 @@ import {
   type Page,
   test,
 } from "@playwright/test";
-import { choose, open, unique } from "./helpers.ts";
+import { choose, fillName, onItsDay, open, unique } from "./helpers.ts";
 import {
   addFakeResource,
   connectFake,
@@ -205,17 +205,18 @@ async function oneOff(page: Page, startsIn: number, typeValues: Record<string, u
     object: "bookings.classtype",
     values: { name, ...typeValues },
   });
+  const startsAt = new Date(Date.now() + startsIn).toISOString();
   const klass = await op<{ id: string }>(page.request, "record.create", {
     object: "bookings.class",
     values: {
       classType: classType.id,
-      startsAt: new Date(Date.now() + startsIn).toISOString(),
+      startsAt,
       endsAt: new Date(Date.now() + startsIn + HOUR).toISOString(),
       timezone: "UTC",
       places: 6,
     },
   });
-  return { id: klass.id, name };
+  return { id: klass.id, name, startsAt };
 }
 
 async function newPerson(page: Page, label: string, uses = 0) {
@@ -315,7 +316,7 @@ const onPhone = () => test.info().project.name === "phone";
 /** Ticks the box, types the name and (for a drawn document) draws on the pad, then agrees. */
 async function agree(form: Locator, name: string, button: string | RegExp = /^Agree/) {
   await form.getByRole("checkbox").check();
-  await form.getByLabel(/Your (full )?name/).fill(name);
+  await fillName(form, name);
   const pad = form.getByRole("img", { name: "Your signature" });
   if (await pad.count()) {
     const box = await pad.boundingBox();
@@ -375,7 +376,7 @@ test("a member agrees on Before you go on, then books a class", async ({
     // Agreeing with nothing given says what is missing, field by field, and records nothing.
     await form.getByRole("button", { name: "Agree" }).click();
     await expect(form.getByText("Tick the box to agree")).toBeVisible();
-    await expect(form.getByText("Type your name")).toBeVisible();
+    await expect(form.getByText("Add your first name")).toBeVisible();
     await agree(form, "Fixture Member");
     await expect(region.getByRole("heading", { name: "You are all set" })).toBeVisible();
     await expect(region.getByRole("status")).toContainText(
@@ -384,6 +385,7 @@ test("a member agrees on Before you go on, then books a class", async ({
 
     await screen.goto(block("bookings-timetable", "Timetable"));
     const timetable = screen.getByRole("region", { name: "Timetable" });
+    await onItsDay(timetable, klass.startsAt);
     await timetable.getByRole("button", { name: `Book ${klass.name}` }).click();
     await expect(timetable.getByRole("status")).toContainText(`Booked: ${klass.name}`);
     expect((await bookings(page, klass.id)).items.map((b) => b.values)).toEqual([
@@ -440,7 +442,7 @@ test("a visitor pays for a class, agreeing to a drawn waiver and a health form o
     expect(box && box.x >= 0 && box.x + box.width <= width).toBe(true);
     // Agreeing without drawing is refused here first: the host would refuse it too.
     await first.getByRole("checkbox").check();
-    await first.getByLabel("Your full name").fill("Fixture Visitor");
+    await fillName(first, "Fixture Visitor");
     await first.getByRole("button", { name: "Agree" }).click();
     await expect(first.getByText("Draw your signature in the box", { exact: true })).toBeVisible();
     await agree(first, "Fixture Visitor");
@@ -509,7 +511,9 @@ test("a parent agrees for their child on My agreements, and books the child a cl
     await row.getByRole("button", { name: "Read and agree" }).click();
     const form = row.getByRole("form", { name: consent.title });
     await expect(form).toContainText("for ");
-    await expect(form.getByLabel("Your name (as their parent or guardian)")).toBeVisible();
+    await expect(
+      form.getByRole("group", { name: `Your name, as ${childName}'s parent or guardian` }),
+    ).toBeVisible();
     await agree(form, "Fixture Parent", "Agree");
     await expect(mine.getByRole("status")).toContainText("A copy is on its way to");
     const agreed = childSection.getByRole("list", { name: "Agreed" });
@@ -524,6 +528,7 @@ test("a parent agrees for their child on My agreements, and books the child a cl
     await screen.goto(block("bookings-timetable", "Timetable"));
     const timetable = screen.getByRole("region", { name: "Timetable" });
     await choose(timetable.getByLabel("Booking for"), new RegExp(childName));
+    await onItsDay(timetable, klass.startsAt);
     await timetable.getByRole("button", { name: `Book ${klass.name}` }).click();
     await expect(timetable.getByRole("status")).toContainText("Booked for");
     expect((await bookings(page, klass.id)).items.map((b) => b.values)).toEqual([
@@ -555,11 +560,13 @@ test("a new version to agree to again is asked inline at the member's next booki
     const screen = await context.newPage();
     await screen.goto(block("bookings-timetable", "Timetable"));
     const timetable = screen.getByRole("region", { name: "Timetable" });
+    await onItsDay(timetable, first.startsAt);
     await timetable.getByRole("button", { name: `Book ${first.name}` }).click();
     await expect(timetable.getByRole("status")).toContainText(`Booked: ${first.name}`);
 
     // Staff publish version 2, which everyone must agree to again.
     await agreeAgain(page, waiver);
+    await onItsDay(timetable, next.startsAt);
     await timetable.getByRole("button", { name: `Book ${next.name}` }).click();
     const step = timetable.getByRole("region", { name: "Before you go on" });
     const form = step.getByRole("form", { name: waiver.title });

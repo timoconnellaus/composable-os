@@ -29,9 +29,9 @@ export type TodayItem = CoreOutput<"today.get">["items"][number];
 export const WAITING_SECTION_ID = "today-waiting";
 
 /**
- * One number of the day: packages/ui's TodayTile (from the design library), one tap target at
- * least 44px high (U10). It is a link when it opens a page, a button when it opens what is behind
- * its number or goes to the changes waiting further down.
+ * One number of the day: packages/ui's TodayTile, one tap target at least 44px high (U10). It is a
+ * link when it opens a page, a button when it opens what is behind its number or goes to the
+ * changes waiting further down.
  */
 function Tile({ item, onRows }: { item: TodayItem; onRows: (item: TodayItem) => void }) {
   const compare = todayCompareWords(item);

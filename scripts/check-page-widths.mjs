@@ -67,6 +67,7 @@ export const ALLOW = [
     "packs/forms/blocks/forms-form/form.tsx",
     "packs/knowledge/blocks/knowledge-help-centre/help-centre.tsx",
     "packs/knowledge/blocks/knowledge-help-page/help-page.tsx",
+    "packs/memberships/blocks/memberships-plans/plans.tsx",
   ].map((file) => ({
     file,
     kind: /** @type {const} */ ("centred width"),

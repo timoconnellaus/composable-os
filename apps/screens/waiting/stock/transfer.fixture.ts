@@ -1,6 +1,5 @@
-// The sample data of TransferView's frames (design/apps/trade.figcraft#120964), written by design/tools/gen.mjs
-// --fixture: each frame's rows and data as the design draws them, edited by the step into the
-// operation's output shape. A frames check draws the screen with each (design/frames.json).
+// The sample data of TransferView's mock-ups: each one's rows and data, in the operation's output
+// shape.
 import type { TransferViewProps } from "./transfer.tsx";
 
 export const fixture = {
@@ -35,6 +34,7 @@ export const fixture = {
     arrived: 2,
     short2: 1,
     title5: "Flexi hose 300 mm",
+    ofLabel: "Flexi hose 300 mm",
     count3: "1",
     detail: "2 PVC trap 50 mm",
     status: "Sent by Pat Marsh, today 12:40 pm",
@@ -118,6 +118,7 @@ export const fixture = {
     arrived: 2,
     short2: 1,
     title5: "Flexi hose 300 mm",
+    ofLabel: "Flexi hose 300 mm",
     count3: "1",
     detail: "2 PVC trap 50 mm",
     status: "Sent by Pat Marsh, today 12:40 pm",
@@ -202,6 +203,7 @@ export const fixture = {
     arrived: 2,
     short2: 1,
     title5: "Flexi hose 300 mm",
+    ofLabel: "Flexi hose 300 mm",
     checkRows2: [
       {
         id: "1",
@@ -337,6 +339,7 @@ export const fixture = {
     arrived: 2,
     short2: 1,
     title5: "Flexi hose 300 mm",
+    ofLabel: "Flexi hose 300 mm",
     setArrived: true,
   },
 } satisfies Record<string, Partial<TransferViewProps>>;

@@ -32,8 +32,8 @@
 // setup key reused for another kind or a released call changed, and a released part dropped
 // without `retiredFeatures` (stage 91).
 import { glossaryIssues } from "@composable-os/sdk/messages";
-import type { Catalog, PackFacts } from "./catalog.ts";
-import { CORE_PAGES, CORE_ROLE_KEYS, CORE_SCREEN_KEYS, coreRecordSections } from "./core-pages.ts";
+import { type Catalog, coreTabsOf, type PackFacts } from "./catalog.ts";
+import { CORE_PAGES, CORE_ROLE_KEYS, CORE_SCREEN_KEYS } from "./core-pages.ts";
 import { platformProblems } from "./platform-pages.ts";
 import {
   isProductTheme,
@@ -413,6 +413,12 @@ export function checkProduct(product: Product, catalog: Catalog): ProductIssue[]
       if (why) issue(at, why);
       holdOnce(`list ${list}`, `list ${list}`, at);
     }
+    for (const screen of held.screens ?? []) {
+      unlisted(screen.split("/")[0] ?? null, at);
+      const why = missing({ screen }, catalog);
+      if (why) issue(at, why);
+      holdOnce(`screen ${screen}`, `screen ${screen}`, at);
+    }
   }
 
   // Settings → Platform: known pages, each once (ADR 1430).
@@ -513,6 +519,10 @@ export function checkProduct(product: Product, catalog: Catalog): ProductIssue[]
         const why = missing({ list: item.opens.list }, catalog);
         if (why) issue(at, why);
         else unlisted(splitList(item.opens.list)?.[0] ?? null, at);
+      } else if ("screen" in item.opens) {
+        const why = missing({ screen: item.opens.screen }, catalog);
+        if (why) issue(at, why);
+        else unlisted(item.opens.screen.split("/")[0] ?? null, at);
       } else if (item.opens.import !== "person" && item.opens.import !== "organisation") {
         issue(at, "an import is of person or organisation");
       }
@@ -539,7 +549,7 @@ export function checkProduct(product: Product, catalog: Catalog): ProductIssue[]
       if (labels.has(tab.label)) issue(at, `two tabs are "${tab.label}" (U26)`);
       labels.add(tab.label);
     }
-    const named = new Set<string>(coreRecordSections(object).map((section) => section.tab));
+    const named = new Set<string>(coreTabsOf(catalog.packs, object));
     for (const pack of product.packs) {
       for (const key of catalog.packs[pack]?.recordTabs[object] ?? []) named.add(key);
     }

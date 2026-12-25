@@ -148,7 +148,7 @@ ${WRITER_CSS}
 <div id="wt-view"><div id="wt-stage"></div></div>
 ${templates.join("\n")}
 <script>
-const WT = ${JSON.stringify(data)};
+const WT = ${JSON.stringify(data)};${templates.some((t) => t.includes("data-wt-")) ? `\n${readFileSync(resolve(here, "forms.js"), "utf8")}` : ""}
 const stage = document.getElementById("wt-stage");
 const norm = (s) => (s || "").replace(/\\u2011/g, "-").replace(/\\u00a0/g, " ").replace(/\\s+/g, " ").trim();
 const seen = (el) => el.getClientRects().length > 0;

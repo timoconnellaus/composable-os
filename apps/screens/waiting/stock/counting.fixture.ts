@@ -1,6 +1,5 @@
-// The sample data of CountingView's frames (design/apps/trade.figcraft#126379), written by design/tools/gen.mjs
-// --fixture: each frame's rows and data as the design draws them, edited by the step into the
-// operation's output shape. A frames check draws the screen with each (design/frames.json).
+// The sample data of CountingView's mock-ups: each one's rows and data, in the operation's output
+// shape.
 import type { CountingViewProps } from "./counting.tsx";
 
 export const fixture = {
@@ -149,6 +148,7 @@ export const fixture = {
     value: "1",
     count17: 2,
     title18: "PVC trap 50 mm",
+    countedLabel: "PVC trap 50 mm",
     when2: "inlet valve today 2:24 pm",
     count15: "1",
     detail: "Recorded 6, counted 5",
@@ -317,6 +317,7 @@ export const fixture = {
     value: "1",
     count17: 2,
     title18: "PVC trap 50 mm",
+    countedLabel: "PVC trap 50 mm",
     when2: "inlet valve today 2:24 pm",
     count15: "1",
     detail: "Recorded 6, counted 5",
@@ -486,6 +487,7 @@ export const fixture = {
     value: "1",
     count17: 14,
     title18: "PVC trap 50 mm",
+    countedLabel: "PVC trap 50 mm",
     when2: "inlet valve today 2:24 pm",
     count15: "1",
     detail: "Recorded 6, counted 5",
@@ -655,6 +657,7 @@ export const fixture = {
     value: "1",
     count17: 2,
     title18: "PVC trap 50 mm",
+    countedLabel: "PVC trap 50 mm",
     backLabel: "Van 1 stocktake",
     days: "Fri 4 Dec and today",
     person2: "Sam Okafor",
@@ -845,6 +848,7 @@ export const fixture = {
     ],
     value: "1",
     title18: "PVC trap 50 mm",
+    countedLabel: "PVC trap 50 mm",
     enterCount: true,
     count: 3,
   },
@@ -993,6 +997,7 @@ export const fixture = {
     value: "1",
     count17: 2,
     title18: "PVC trap 50 mm",
+    countedLabel: "PVC trap 50 mm",
     when2: "inlet valve today 2:24 pm",
     count15: "1",
     detail: "Recorded 6, counted 5",

@@ -12,3 +12,9 @@ export function useWholeScreen(on = true): void {
   // Before the phone paints, so the bar is never seen for a moment under the opened screen.
   useLayoutEffect(() => (on && hide ? hide() : undefined), [on, hide]);
 }
+
+/**
+ * The height the phone keeps at its foot (the home bar, Android's navigation bar), which a sheet
+ * leaves clear under what it holds (sheet.tsx). The app shell gives it; 0 outside one.
+ */
+export const SheetFoot = createContext(0);

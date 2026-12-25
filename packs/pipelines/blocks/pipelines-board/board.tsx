@@ -7,6 +7,7 @@
 import type { ScreenLinks, TextsHooks } from "@composable-os/client";
 import {
   type BoardStep,
+  briefTotal,
   type BoardCard as Card,
   daysWords,
   initials,
@@ -14,7 +15,7 @@ import {
   pipelinesWords,
   sinceWords,
 } from "@composable-os/pack-pipelines/client";
-import { type ComponentProps, type DragEvent, useMemo, useState } from "react";
+import { type ComponentProps, type DragEvent, useEffect, useMemo, useState } from "react";
 import { BoardCard, BoardColumn } from "../ui-board/board.tsx";
 import { Button } from "../ui-button/button.tsx";
 import { EmptyState } from "../ui-empty-state/empty-state.tsx";
@@ -47,6 +48,7 @@ type Hooks = Pick<
   | "useFollowUps"
   | "useOffers"
   | "useRecordOffers"
+  | "useRecordBriefs"
   | "useSkipFollowUp"
   | "useStopFollowUps"
   | "useSendFollowUp"
@@ -66,6 +68,9 @@ function lineOf(card: Card): string {
   if (card.movedBy !== "hand" && card.movedWhy) return card.movedWhy;
   return "";
 }
+
+/** The most records one read answers for (`record.brief`). */
+const BRIEFS_MAX = 200;
 
 /** What needs someone: a quiet card, a text waiting to be sent, a reply. */
 function attentionOf(card: Card): string | null {
@@ -87,7 +92,10 @@ export function PipelinesBoard({
   links?: ScreenLinks;
   /** The product's own words for this pack's screens (`pipelines.<key>`). */
   words?: Readonly<Record<string, string>>;
-  /** The pipeline shown (`?record=`); the first without one. */
+  /**
+   * The pipeline shown (`?record=`), or a card: its board with the card open. The first pipeline
+   * without one.
+   */
   recordId?: string;
 }) {
   const words = pipelinesWords(given);
@@ -106,9 +114,33 @@ export function PipelinesBoard({
   } | null>(null);
   const [refused, setRefused] = useState<string | null>(null);
 
+  // A link to a card opens the card, once: closed, it stays closed when the board is read again.
+  const asked = board.data?.openCard ?? null;
+  useEffect(() => {
+    if (asked) setOpen(asked);
+  }, [asked]);
+
   const names = useMemo(
     () => new Map((staff.data?.items ?? []).map((u) => [u.id, u.name ?? ""])),
     [staff.data],
+  );
+
+  // A board with a card for each record says what the record is; one for people says their note.
+  const byRecord = board.data?.pipeline?.oneCardFor === "record";
+  const about = byRecord
+    ? (board.data?.cards ?? [])
+        .flatMap((c) => (c.about ? [c.about] : []))
+        // In one order wherever the cards are, so moving a card does not read them again.
+        .sort((a, b) => a.id.localeCompare(b.id))
+    : [];
+  // A board holds up to three reads of them.
+  const briefs = [
+    pipelines.useRecordBriefs(about.slice(0, BRIEFS_MAX)),
+    pipelines.useRecordBriefs(about.slice(BRIEFS_MAX, 2 * BRIEFS_MAX)),
+    pipelines.useRecordBriefs(about.slice(2 * BRIEFS_MAX, 3 * BRIEFS_MAX)),
+  ];
+  const briefOf = new Map(
+    briefs.flatMap((read) => read.data?.items ?? []).map((b) => [`${b.object}:${b.id}`, b]),
   );
 
   if (board.isPending) return <p aria-busy="true">Loading…</p>;
@@ -193,7 +225,11 @@ export function PipelinesBoard({
         cards={list.map((card) => {
           const attention = attentionOf(card);
           const owner = card.ownerId ? initials(names.get(card.ownerId)) : "";
-          const line = lineOf(card);
+          const brief = card.about
+            ? briefOf.get(`${card.about.object}:${card.about.id}`)
+            : undefined;
+          const line = brief?.about?.title ?? brief?.title ?? lineOf(card);
+          const lead = briefTotal(brief) || card.source;
           return (
             <Dragged
               key={card.id}
@@ -220,7 +256,7 @@ export function PipelinesBoard({
                   title={card.person.name}
                   hasLine={!!line}
                   line={line}
-                  fact1={[card.source, sinceWords(card.stepSince, now)].filter(Boolean).join(" · ")}
+                  fact1={[lead, sinceWords(card.stepSince, now)].filter(Boolean).join(" · ")}
                   hasFact2={!!owner}
                   fact2={owner}
                   hasAttention={!!attention}
@@ -278,7 +314,7 @@ export function PipelinesBoard({
                 <a href={setUp}>Pipeline settings</a>
               </Button>
             )}
-            <Button onClick={() => setAdding(true)}>{words.newCard}</Button>
+            {!byRecord && <Button onClick={() => setAdding(true)}>{words.newCard}</Button>}
           </div>
         }
       />

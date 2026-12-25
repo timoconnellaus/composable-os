@@ -1,12 +1,11 @@
-// The new program page (design/apps/gym.figcraft, "New program, for one person"). A class program
-// is not set up here: chosen, it is made at once and opens straight in the class builder, with one
-// Base week and session 1 (stage 93 step 21, decision 58, ADR 1300; "Class builder", a-new-program).
-// One person's program starts from the program library (their own programs, the ones saved to the
-// library, other people's) or nothing. A copy can be made harder by a rule. Then its name, the
-// person's sessions a week, and its weeks with their phases, which come filled in and are moved on
-// the strip. It holds no rules: the layout it starts with is made by the pack's client
-// (`startingLayout`, `newClassLayout`) and saved by the host's `record.create`, whose schema says
-// what a layout may hold and who may make which program.
+// The new program page. A class program is not set up here: chosen, it is made at
+// once and opens straight in the class builder, with one Base week and session 1 (stage 93 step 21,
+// decision 58, ADR 1300; "Class builder", a-new-program). One person's program starts from the
+// program library (their own programs, the ones saved to the library, other people's) or nothing. A
+// copy can be made harder by a rule. Then its name, the person's sessions a week, and its weeks
+// with their phases, which come filled in and are moved on the strip. It holds no rules: the layout
+// it starts with is made by the pack's client (`startingLayout`, `newClassLayout`) and saved by the
+// host's `record.create`, whose schema says what a layout may hold and who may make which program.
 import { plural } from "@composable-os/client";
 import {
   harderRules,
@@ -52,6 +51,7 @@ import {
   SelectValue,
 } from "../ui-select/select.tsx";
 import { ToggleGroup, ToggleGroupItem } from "../ui-toggle-group/toggle-group.tsx";
+import { cn } from "../ui-utils/utils.ts";
 
 /** The hooks the page calls. */
 export type NewProgramHooks = Pick<
@@ -325,16 +325,35 @@ export function NewProgram({
                   : null;
             const moved = to ? movePhase(phases, week - 1, to) : null;
             const target = to === "before" ? list[n - 1]?.name : list[n + 1]?.name;
+            const presses = moved !== null && span.weeks.length > 1;
             const press = () => moved && setPhases(moved);
+            // Both weeks of a two-week phase between two others are pressed.
+            const both = span.weeks.length === 2 && n > 0 && n < list.length - 1;
             return (
               <PhaseWeek
                 key={week}
                 // A phase's weeks sit in a box as wide as they are, so each week has its width.
-                className={phone ? "w-9 shrink-0" : "w-15"}
+                className={cn(
+                  phone ? (both ? "w-9.5 shrink-0" : "w-9 shrink-0") : "w-15",
+                  // Eight weeks do not fit a phone at 44 wide, so a pressed week reaches over the
+                  // week beside it, which is only read. When both of a phase's weeks press, each is
+                  // a little wider and reaches 1 inward and 5 past the phase: two such phases next
+                  // to each other are 10 apart, so no reach takes from another.
+                  phone && presses && "relative after:absolute after:inset-0",
+                  phone &&
+                    presses &&
+                    (both
+                      ? to === "after"
+                        ? "after:-left-px after:-right-1.25"
+                        : "after:-left-1.25 after:-right-px"
+                      : to === "after"
+                        ? "after:-left-2"
+                        : "after:-right-2"),
+                )}
                 phase={String(span.phase) as "1"}
                 size={phone ? "touch" : "default"}
                 week={String(week)}
-                {...(moved && span.weeks.length > 1
+                {...(presses
                   ? {
                       role: "button",
                       tabIndex: 0,

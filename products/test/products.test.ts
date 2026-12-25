@@ -257,7 +257,7 @@ describe("the check refuses", () => {
     const p = copy(gym);
     p.menu.places[1]?.holds.push({ screen: "bookings/frontDesk" });
     expect(messages(p)).toEqual([
-      'places.timetable.holds[3]: pack bookings has no screen "frontDesk"',
+      'places.timetable.holds[4]: pack bookings has no screen "frontDesk"',
     ]);
   });
 
@@ -271,11 +271,11 @@ describe("the check refuses", () => {
       { core: "home" },
     );
     expect(messages(p)).toEqual([
-      'places.timetable.holds[3]: pack bookings has no object "lesson"',
-      "places.timetable.holds[4]: saved view bookings.lateCancels lists bookings.booking, not bookings.class",
-      'places.timetable.holds[5]: no pack "salon" is carried (list salon.chair)',
-      "places.timetable.holds[5]: names pack salon, which the product does not list",
-      'places.timetable.holds[6]: core has no page "home"',
+      'places.timetable.holds[4]: pack bookings has no object "lesson"',
+      "places.timetable.holds[5]: saved view bookings.lateCancels lists bookings.booking, not bookings.class",
+      'places.timetable.holds[6]: no pack "salon" is carried (list salon.chair)',
+      "places.timetable.holds[6]: names pack salon, which the product does not list",
+      'places.timetable.holds[7]: core has no page "home"',
       // The gym leaves bookings.class to search (its timetable is the way in): a view of it held.
       "leaves: bookings.class is both held and left to search",
     ]);
@@ -480,33 +480,35 @@ describe("the product check (stage 81 step 2)", () => {
     p.menu.places[1]?.holds.push({ list: "deals.deal" });
     p.menu.settings = { ...p.menu.settings, classes: { packs: ["bookings", "deals"] } };
     expect(messages(p)).toEqual([
-      "places.timetable.holds[3]: names pack deals, which the product does not list",
+      "places.timetable.holds[4]: names pack deals, which the product does not list",
       "settings.classes: names pack deals, which the product does not list",
+      "packs.bookings: screen bookings/oneToOneSetup suggests a place and the product neither holds nor leaves it",
       // Taking classes' set-up lists away leaves them unplaced, as it should.
       ...[
         "bookings.classtype",
         "bookings.stream",
+        "bookings.label",
         "bookings.room",
         "bookings.staffmember",
         "bookings.closure",
-        "bookings.service",
       ].map(
         (list) =>
           `packs.bookings: set-up list ${list} has a place and the product neither holds nor leaves it`,
       ),
+      "packs.levels: set-up list levels.set has a place and the product neither holds nor leaves it",
     ]);
   });
 
   it("refuses a pack whose requirements the product does not list", () => {
     const p = copy(gym);
-    p.packs = p.packs.filter((pack) => pack !== "content");
+    p.packs = p.packs.filter((pack) => pack !== "bookings");
     const got = messages(p);
     expect(got).toContain(
-      "packs.courses: pack courses requires content, which the product does not list",
+      "packs.memberships: pack memberships requires bookings, which the product does not list",
     );
-    // And the menu still names Content's lists, so it says so too.
-    expect(got).toContain(
-      "places.website.holds[0]: names pack content, which the product does not list",
+    // And the menu still names Bookings' lists, so it says so too.
+    expect(got).toContainEqual(
+      expect.stringContaining("names pack bookings, which the product does not list"),
     );
   });
 });
@@ -556,10 +558,9 @@ describe("a release changing a product (stage 81 step 4)", () => {
       "retired.bookings: pack bookings is both listed and retired",
     ]);
     const q = copy(crm);
-    q.retired = ["courses"];
+    q.retired = ["programs"];
     expect(messages(q)).toEqual([
-      "retired.courses: retired pack courses requires programs, which the product neither lists nor retires",
-      "retired.courses: retired pack courses requires content, which the product neither lists nor retires",
+      "retired.programs: retired pack programs requires bookings, which the product neither lists nor retires",
     ]);
   });
 

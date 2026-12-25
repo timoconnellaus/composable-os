@@ -112,7 +112,7 @@ export async function sweepSubscriptions(
       "The payment provider's events are not arriving",
       `Subscription ${row.id} (${row.plan_title}) is still shown as running, but its period ` +
         `ended on ${row.current_period_end?.slice(0, 10)} and nothing has arrived from ` +
-        `${row.provider} since. Its member keeps access. Check the provider's webhook ` +
+        `${row.provider} since. It keeps giving access. Check the provider's webhook ` +
         "endpoint and its failed deliveries.",
     );
   }

@@ -1,12 +1,12 @@
 // Proves the cookie-read check works (stage 66 step 8, ADR 0619, rule (c)): every shape of read is
 // found by its enclosing function, an unlisted or stale entry fails, and the repository passes.
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { COOKIE_READS, checkHostCookies, cookieReads, SCANNED } from "./check-host-cookies.mjs";
+import { scratchDir } from "./scratch-dir.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -41,7 +41,7 @@ test("core, db and the packs are scanned, and a second read inside a listed func
   for (const dir of ["packages/core/src", "packages/db/src", "packs"]) {
     assert.ok(SCANNED.includes(dir), dir);
   }
-  const dir = mkdtempSync(join(tmpdir(), "s66s8-cookies-"));
+  const dir = scratchDir("s66s8-cookies-");
   mkdirSync(join(dir, "apps/app/src"), { recursive: true });
   writeFileSync(
     join(dir, "apps/app/src/a.ts"),

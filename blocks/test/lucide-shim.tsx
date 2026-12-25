@@ -20,4 +20,8 @@ export const MapPin = (_: IconProps) => createElement("rn-icon", { "data-icon": 
 export const CalendarDays = (_: IconProps) =>
   createElement("rn-icon", { "data-icon": "calendar-days" });
 export const Truck = (_: IconProps) => createElement("rn-icon", { "data-icon": "truck" });
+export const KeyRound = (_: IconProps) => createElement("rn-icon", { "data-icon": "key-round" });
 export const UserRound = (_: IconProps) => createElement("rn-icon", { "data-icon": "user-round" });
+export const Image = (_: IconProps) => createElement("rn-icon", { "data-icon": "image" });
+export const Bookmark = (_: IconProps) => createElement("rn-icon", { "data-icon": "bookmark" });
+export const Zap = (_: IconProps) => createElement("rn-icon", { "data-icon": "zap" });

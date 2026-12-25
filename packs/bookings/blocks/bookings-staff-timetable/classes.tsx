@@ -3,16 +3,20 @@
 // the stream is never asked for afterwards; a gym with no stream adds a class on its own. A stream,
 // a class and a new class each open in the panel beside the page, which narrows to make room (a
 // sheet on a phone). One row per time with its days as buttons: a class at 6 am and 6 pm is two
-// rows. Every field says whether it is required or optional.
-import type { BookingsHooks, StreamsView } from "@composable-os/pack-bookings/client";
+// rows. A class is for everyone until ages are added to it (stage 144; agreed mock-up:
+// .kim/mockups/gym/ages/gym.html, "Class types"). Every field says whether it is required or optional.
+import type { BookingsHooks, Clash, StreamsView } from "@composable-os/pack-bookings/client";
 import {
+  agesLine,
   clockLine,
   daysLine,
+  onlineWords,
   STREAM_COLOURS,
   STREAM_ICONS,
   streamHex,
   streamInk,
 } from "@composable-os/pack-bookings/client";
+import { t } from "@composable-os/pack-bookings/messages";
 import {
   ActivityIcon,
   BicepsFlexedIcon,
@@ -40,6 +44,8 @@ import {
   ZapIcon,
 } from "lucide-react";
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
+import { TwoAtOnce } from "../bookings-parts/staff-lines.tsx";
+import { AgesPick, type PickedAges } from "../ui-ages-pick/ages-pick.tsx";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -79,6 +85,9 @@ import {
   weeklyTimesProblem,
 } from "../ui-weekly-times/weekly-times.tsx";
 
+import { LabelsField, OnlineFields, WebsiteField } from "./class-details.tsx";
+import { OneOffForm } from "./one-off.tsx";
+
 export type SetupHooks = Pick<
   BookingsHooks,
   | "useStreams"
@@ -87,6 +96,9 @@ export type SetupHooks = Pick<
   | "useRemoveStream"
   | "useChangeClass"
   | "useChangeTimes"
+  | "useAddOneOff"
+  | "useAddLabel"
+  | "useCoaches"
 >;
 
 type Stream = StreamsView["streams"][number];
@@ -146,6 +158,18 @@ export const timesLine = (klass: StreamClass): string =>
   klass.times
     .map((time) => [daysLine(time.weekdays), clockLine(time.time)].filter(Boolean).join(" "))
     .join(", ");
+
+/** When a class is on, then what is different about it: "Mon 6:00 am · Here or online · Beginner". */
+const classWords = (klass: StreamClass, labels: StreamsView["labels"]): string =>
+  [
+    timesLine(klass) || "No times",
+    agesLine(klass.ages),
+    klass.online === "in_person" ? "" : onlineWords(klass.online),
+    ...klass.labels.map((id) => labels.find((label) => label.id === id)?.name ?? ""),
+    klass.offWebsite ? t("gym.setup.offWebsite") : "",
+  ]
+    .filter(Boolean)
+    .join(" · ");
 
 /** What the host said when it refused, as a person reads it. */
 const said = (error: unknown, otherwise: string): string =>
@@ -214,6 +238,13 @@ function PanelForm({
 }
 
 const NONE = "none";
+
+/** A class's ages as its record keeps them. */
+const agesValues = (ages: PickedAges) => ({
+  agesFrom: ages?.from ?? null,
+  agesTo: ages?.to ?? null,
+  agesIn: ages?.in ?? null,
+});
 
 function StreamPanel({
   bookings,
@@ -414,6 +445,7 @@ function NewClassPanel({
   bookings,
   stream,
   rooms,
+  classes,
   taken,
   today,
   slot,
@@ -426,6 +458,8 @@ function NewClassPanel({
   /** The stream it is added in; none for a gym with no streams. */
   stream: Stream | null;
   rooms: StreamsView["rooms"];
+  /** Every class there is: one more of any can be added on a date. */
+  classes: StreamClass[];
   /** The names classes that are on have. */
   taken: string[];
   today: string;
@@ -433,13 +467,18 @@ function NewClassPanel({
   onClose: () => void;
 }) {
   const add = bookings.useAddClass();
+  const once = bookings.useAddOneOff();
   const id = useId();
+  // Every week, or one date alone (stage 154).
+  const [weekly, setWeekly] = useState(true);
+  const [onceName, setOnceName] = useState("");
   const [name, setName] = useState("");
   const [rows, setRows] = useState<WeeklyTime[]>([
     { id: `${id}-row`, days: [], starts: "", length: "60" },
   ]);
   const [room, setRoom] = useState(NONE);
   const [capacity, setCapacity] = useState("");
+  const [ages, setAges] = useState<PickedAges>(null);
   const [first, setFirst] = useState(slot && slot.date > today ? slot.date : today);
   const [problem, setProblem] = useState<string | null>(null);
   // biome-ignore lint/correctness/useExhaustiveDependencies: once for each press, by its count.
@@ -461,6 +500,7 @@ function NewClassPanel({
         times,
         ...(room === NONE ? {} : { roomId: room }),
         places: size,
+        ...(ages ? { ages } : {}),
         firstDate: first,
       });
       onDone(`${name.trim()} added`);
@@ -473,7 +513,7 @@ function NewClassPanel({
       title={
         <span className="flex items-center gap-2">
           {stream ? <StreamMark colour={stream.colour} icon={stream.icon} /> : null}
-          {name.trim() || "New class"}
+          {(weekly ? name : onceName).trim() || "New class"}
         </span>
       }
       {...(stream?.name ? { line: stream.name } : {})}
@@ -481,85 +521,121 @@ function NewClassPanel({
       focus={`${id}-name`}
       onClose={onClose}
       footer={
-        <Button type="submit" form={`${id}-form`} disabled={add.isPending}>
+        <Button type="submit" form={`${id}-form`} disabled={add.isPending || once.isPending}>
           Add class
         </Button>
       }
     >
-      <PanelForm id={`${id}-form`} onSend={() => void save()}>
-        <Labelled
-          id={`${id}-name`}
-          label="Name"
-          need="required"
-          missing="Add a name"
-          error={clash ? "Another class has this name" : problem}
-        >
-          <Input
-            id={`${id}-name`}
-            value={name}
-            maxLength={80}
-            autoComplete="off"
-            onChange={(e) => setName(e.target.value)}
-          />
-        </Labelled>
-        <Field
-          className="grid gap-1.5"
-          need="required"
-          missing={weeklyTimesProblem(rows) ?? "Choose the days and times"}
-          empty={times === null}
-        >
-          <FieldLabel>Days and times</FieldLabel>
-          <WeeklyTimes value={rows} onChange={setRows} />
-        </Field>
-        <div className="grid grid-cols-2 gap-3">
-          <Labelled id={`${id}-room`} label="Location" need="optional">
-            <Select value={room} onValueChange={setRoom}>
-              <SelectTrigger id={`${id}-room`} className="w-full">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value={NONE}>None</SelectItem>
-                {rooms.map((r) => (
-                  <SelectItem key={r.id} value={r.id}>
-                    {r.name ?? "No name"}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </Labelled>
+      <ToggleGroup
+        type="single"
+        variant="outline"
+        size="sm"
+        aria-label={t("gym.setup.repeats")}
+        value={weekly ? "weekly" : "once"}
+        onValueChange={(next: string) => {
+          if (next) setWeekly(next === "weekly");
+        }}
+      >
+        <ToggleGroupItem value="weekly" className="max-md:min-h-11">
+          {t("gym.setup.everyWeek")}
+        </ToggleGroupItem>
+        <ToggleGroupItem value="once" className="max-md:min-h-11">
+          {t("gym.setup.oneDay")}
+        </ToggleGroupItem>
+      </ToggleGroup>
+      {weekly ? null : (
+        <OneOffForm
+          // A time pressed on the calendar while it is open is the class's new time.
+          key={slot?.n ?? 0}
+          id={`${id}-form`}
+          bookings={bookings}
+          add={once}
+          streamId={stream?.id ?? null}
+          classes={classes}
+          rooms={rooms}
+          today={today}
+          slot={slot}
+          onName={setOnceName}
+          onDone={onDone}
+        />
+      )}
+      {weekly ? (
+        <PanelForm id={`${id}-form`} onSend={() => void save()}>
           <Labelled
-            id={`${id}-capacity`}
-            label="Class capacity"
+            id={`${id}-name`}
+            label="Name"
             need="required"
-            missing="Enter the class capacity"
-            empty={!capacity.trim()}
-            error={capacity.trim() && size === null ? "Enter a whole number" : null}
+            missing="Add a name"
+            error={clash ? "Another class has this name" : problem}
           >
             <Input
-              id={`${id}-capacity`}
-              type="number"
-              inputMode="numeric"
-              min={0}
-              step={1}
-              value={capacity}
-              onChange={(e) => setCapacity(e.target.value)}
+              id={`${id}-name`}
+              value={name}
+              maxLength={80}
+              autoComplete="off"
+              onChange={(e) => setName(e.target.value)}
             />
           </Labelled>
-        </div>
-        <Labelled
-          id={`${id}-first`}
-          label="First date"
-          need="required"
-          missing="Choose the first date"
-        >
-          <Input
+          <Field
+            className="grid gap-1.5"
+            need="required"
+            missing={weeklyTimesProblem(rows) ?? "Choose the days and times"}
+            empty={times === null}
+          >
+            <FieldLabel>Days and times</FieldLabel>
+            <WeeklyTimes value={rows} onChange={setRows} />
+          </Field>
+          <div className="grid grid-cols-2 gap-3">
+            <Labelled id={`${id}-room`} label="Location" need="optional">
+              <Select value={room} onValueChange={setRoom}>
+                <SelectTrigger id={`${id}-room`} className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={NONE}>None</SelectItem>
+                  {rooms.map((r) => (
+                    <SelectItem key={r.id} value={r.id}>
+                      {r.name ?? "No name"}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </Labelled>
+            <Labelled
+              id={`${id}-capacity`}
+              label="Class capacity"
+              need="required"
+              missing="Enter the class capacity"
+              empty={!capacity.trim()}
+              error={capacity.trim() && size === null ? "Enter a whole number" : null}
+            >
+              <Input
+                id={`${id}-capacity`}
+                type="number"
+                inputMode="numeric"
+                min={0}
+                step={1}
+                value={capacity}
+                onChange={(e) => setCapacity(e.target.value)}
+              />
+            </Labelled>
+          </div>
+          <AgesPick value={ages} onChange={setAges} disabled={add.isPending} />
+          <Labelled
             id={`${id}-first`}
-            type="date"
-            value={first}
-            onChange={(e) => setFirst(e.target.value)}
-          />
-        </Labelled>
-      </PanelForm>
+            label="First date"
+            need="required"
+            missing="Choose the first date"
+          >
+            <Input
+              id={`${id}-first`}
+              type="date"
+              value={first}
+              onChange={(e) => setFirst(e.target.value)}
+            />
+          </Labelled>
+        </PanelForm>
+      ) : null}
     </DockPanel>
   );
 }
@@ -608,6 +684,7 @@ function ClassPanel({
   klass,
   streams,
   rooms,
+  labels,
   taken,
   today,
   onDone,
@@ -617,11 +694,13 @@ function ClassPanel({
   klass: StreamClass;
   streams: Stream[];
   rooms: StreamsView["rooms"];
+  /** Every label the gym has. */
+  labels: StreamsView["labels"];
   /** The names other classes have. */
   taken: string[];
   today: string;
   /** Saved: what to say, and how it is put back where that leaves everything as it was. */
-  onDone: (message: string, undo?: () => Promise<void>) => void;
+  onDone: (message: string, undo?: () => Promise<void>, twice?: readonly Clash[]) => void;
   onClose: () => void;
 }) {
   const change = bookings.useChangeClass();
@@ -641,6 +720,7 @@ function ClassPanel({
   // The class capacity as the form holds it: the number as words, or nothing.
   const capacityWas = String(first?.places ?? "");
   const [capacity, setCapacity] = useState(capacityWas);
+  const [ages, setAges] = useState<PickedAges>(klass.ages);
   const [from, setFrom] = useState(() => nextMonday(today));
   const [problem, setProblem] = useState<string | null>(null);
   const [ask, setAsk] = useState<TimesAsk | null>(null);
@@ -653,7 +733,30 @@ function ClassPanel({
   const retimed =
     JSON.stringify([rows, room, capacity]) !==
     JSON.stringify([was, first?.roomId ?? NONE, capacityWas]);
-  const renamed = name.trim() !== (klass.name ?? "") || stream !== (mine?.id ?? NONE);
+  // What members read of it, beside its name and stream (stage 154).
+  const [tags, setTags] = useState(klass.labels);
+  const [online, setOnline] = useState(klass.online);
+  const [link, setLink] = useState(klass.onlineLink ?? "");
+  const [onWebsite, setOnWebsite] = useState(!klass.offWebsite);
+  const asWas = {
+    name: klass.name,
+    stream: mine?.id ?? null,
+    labels: klass.labels,
+    online: klass.online,
+    onlineLink: klass.onlineLink,
+    offWebsite: klass.offWebsite,
+    ...agesValues(klass.ages),
+  };
+  const wanted = {
+    name: name.trim(),
+    stream: stream === NONE ? null : stream,
+    labels: tags,
+    online,
+    onlineLink: link.trim() || null,
+    offWebsite: !onWebsite,
+    ...agesValues(ages),
+  };
+  const renamed = JSON.stringify(wanted) !== JSON.stringify({ ...asWas, name: klass.name ?? "" });
   const busy = change.isPending || retime.isPending;
   // Not sent for a reason that is not a missing field: a taken name, a date that has passed, or
   // a capacity that is not a whole number. Each says so at its field.
@@ -664,12 +767,14 @@ function ClassPanel({
     if (!ends && wrong) return;
     setProblem(null);
     let exact = !ends;
+    // Who the new times put in two classes at once: every booking is kept, and staff are told.
+    let twice: readonly Clash[] = [];
     try {
       if (!ends && renamed) {
         await change.mutateAsync({
           object: "bookings.classtype",
           id: klass.id,
-          values: { name: name.trim(), stream: stream === NONE ? null : stream },
+          values: wanted,
         });
       }
       if (ends || retimed) {
@@ -692,6 +797,7 @@ function ClassPanel({
           return;
         }
         // A time ended or added, or a class cancelled, is not put back as it was: no Undo then.
+        twice = out.clashes;
         exact = !ends && !out.ended && !out.added.length && !out.cancelled.classes;
       }
       setAsk(null);
@@ -701,7 +807,7 @@ function ClassPanel({
           await change.mutateAsync({
             object: "bookings.classtype",
             id: klass.id,
-            values: { name: klass.name, stream: mine?.id ?? null },
+            values: asWas,
           });
         }
         if (!retimed) return;
@@ -722,7 +828,11 @@ function ClassPanel({
         const out = await retime.mutateAsync(input);
         if (out.result === "confirm") await retime.mutateAsync({ ...input, confirm: out.classes });
       };
-      onDone(ends ? `${name.trim()} ended` : `${name.trim()} saved`, exact ? back : undefined);
+      onDone(
+        ends ? `${name.trim()} ended` : `${name.trim()} saved`,
+        exact ? back : undefined,
+        twice,
+      );
     } catch (error) {
       setAsk(null);
       setProblem(said(error, "The class was not saved. Try again."));
@@ -787,6 +897,14 @@ function ClassPanel({
             </SelectContent>
           </Select>
         </Labelled>
+        <LabelsField bookings={bookings} labels={labels} value={tags} onChange={setTags} />
+        <OnlineFields
+          mode={online}
+          link={link}
+          onMode={(next) => setOnline(next ?? "in_person")}
+          onLink={setLink}
+        />
+        <WebsiteField shown={onWebsite} onChange={setOnWebsite} />
         <Field
           className="grid gap-1.5"
           need="required"
@@ -831,6 +949,7 @@ function ClassPanel({
             />
           </Labelled>
         </div>
+        <AgesPick value={ages} onChange={setAges} disabled={busy} />
         <Labelled
           id={`${id}-from`}
           label="Change from"
@@ -877,8 +996,15 @@ function ClassPanel({
   );
 }
 
-function ClassRow({ klass, onOpen }: { klass: StreamClass; onOpen: () => void }) {
-  const line = timesLine(klass);
+function ClassRow({
+  klass,
+  labels,
+  onOpen,
+}: {
+  klass: StreamClass;
+  labels: StreamsView["labels"];
+  onOpen: () => void;
+}) {
   return (
     <li>
       <Button
@@ -887,7 +1013,9 @@ function ClassRow({ klass, onOpen }: { klass: StreamClass; onOpen: () => void })
         onClick={onOpen}
       >
         <span className="font-medium">{klass.name ?? "No name"}</span>
-        <span className="text-sm font-normal text-muted-foreground">{line || "No times"}</span>
+        <span className="text-sm font-normal text-muted-foreground">
+          {classWords(klass, labels)}
+        </span>
       </Button>
     </li>
   );
@@ -911,6 +1039,7 @@ export function ClassesSetup({
   const read = bookings.useStreams();
   const [open, setOpen] = useState<Open>(null);
   const [message, setMessage] = useState<string | null>(null);
+  const [twice, setTwice] = useState<readonly Clash[]>([]);
   // A class's change that can be put back as it was, for a few seconds after it.
   const [undo, setUndo] = useState<{ words: string; run: () => Promise<void> } | null>(null);
   useEffect(() => {
@@ -920,10 +1049,11 @@ export function ClassesSetup({
   }, [undo]);
   if (read.isPending) return <p aria-busy="true">Loading the classes…</p>;
   if (read.error || !read.data) return <FieldError>We could not load the classes.</FieldError>;
-  const { streams, unstreamed, rooms } = read.data;
+  const { streams, unstreamed, rooms, labels } = read.data;
   const classes = [...streams.flatMap((s) => s.classes), ...unstreamed];
-  const done = (said: string, back?: () => Promise<void>) => {
+  const done = (said: string, back?: () => Promise<void>, both: readonly Clash[] = []) => {
     setMessage(said);
+    setTwice(both);
     setUndo(back ? { words: said, run: back } : null);
     setOpen(null);
     void read.refetch?.();
@@ -931,6 +1061,7 @@ export function ClassesSetup({
   };
   const begin = (next: Open) => {
     setMessage(null);
+    setTwice([]);
     setUndo(null);
     setOpen(next);
   };
@@ -938,6 +1069,7 @@ export function ClassesSetup({
     if (!undo) return;
     const { run } = undo;
     setUndo(null);
+    setTwice([]);
     try {
       await run();
       setMessage("Change undone");
@@ -1004,6 +1136,7 @@ export function ClassesSetup({
         </div>
       ) : (
         <div className="flex flex-col gap-6 px-4 py-4 sm:px-6">
+          <TwoAtOnce clashes={twice} onClose={() => setTwice([])} />
           {streams.map((stream) => (
             <section key={stream.id} aria-label={stream.name ?? "Stream"}>
               <div className="flex items-center gap-1 border-b pb-1">
@@ -1033,6 +1166,7 @@ export function ClassesSetup({
                     <ClassRow
                       key={klass.id}
                       klass={klass}
+                      labels={labels}
                       onOpen={() => begin({ panel: "class", id: klass.id })}
                     />
                   ))}
@@ -1047,6 +1181,7 @@ export function ClassesSetup({
                   <ClassRow
                     key={klass.id}
                     klass={klass}
+                    labels={labels}
                     onOpen={() => begin({ panel: "class", id: klass.id })}
                   />
                 ))}
@@ -1096,6 +1231,7 @@ export function ClassesSetup({
           bookings={bookings}
           stream={streams.find((s) => s.id === open.streamId) ?? null}
           rooms={rooms}
+          classes={classes}
           taken={namesBut(on)}
           today={today}
           onDone={done}
@@ -1109,6 +1245,7 @@ export function ClassesSetup({
           klass={opened}
           streams={streams}
           rooms={rooms}
+          labels={labels}
           taken={namesBut(classes, opened.id)}
           today={today}
           onDone={done}
@@ -1171,15 +1308,15 @@ export function AddAtSlot({
       </DropdownMenu>
     );
   }
-  const on = [...streams.flatMap((s) => s.classes), ...unstreamed].filter(
-    (c) => c.times.length > 0,
-  );
+  const classes = [...streams.flatMap((s) => s.classes), ...unstreamed];
+  const on = classes.filter((c) => c.times.length > 0);
   return (
     <NewClassPanel
       key={`slot-class-${only ?? "none"}`}
       bookings={bookings}
       stream={streams.find((s) => s.id === only) ?? null}
       rooms={rooms}
+      classes={classes}
       taken={on.flatMap((c) => (c.name ? [c.name] : []))}
       today={today}
       slot={slot}

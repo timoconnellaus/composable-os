@@ -68,3 +68,10 @@ what the app already shows the customer.
 `packages/sdk/test/calendar-entry.test.ts` (the contract inside one pack);
 `packages/core/test/customer-calendar-feed.test.ts` (refused to a runtime extension, a path into
 another pack, what the feed reads through the seam).
+
+## Amended 2026-12-25 (stage 142, ADR 2020)
+`calendarEntry` takes three more keys, all optional: `zone` (the entry's time zone), `who` (who runs
+it, held to the rule a `title` is) and `says` (one of seven fixed words for each state). They serve the
+customer's own list, `me.calendar`. The feed reads none of them and shows `live` alone, as before. The
+query both use is `packages/core/src/customers/calendar-entries.ts`. `bookings.appointment` declares an
+entry too (ADR 2021).

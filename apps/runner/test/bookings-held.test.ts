@@ -135,7 +135,7 @@ describe("a full approval queue (ADR 0573)", () => {
     const notice = await rawSql.first<{ title: string }>(
       "SELECT title FROM core_notifications WHERE title LIKE '%is holding what it sends%'",
     );
-    expect(notice?.title).toContain("Class cancelled by the gym");
+    expect(notice?.title).toContain("Class cancelled by the business");
     for (const email of emails)
       expect(await pendingIds("CAST(input AS text) LIKE ?", `%${email}%`)).toEqual([]);
 

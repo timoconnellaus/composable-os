@@ -3,6 +3,7 @@
 // the daily list of failing payments) and ending (set to end with their period). The state is the
 // host's mirror of the provider's; nothing here moves one. The view lives in `?view=`, so the
 // notifications' links land on it.
+import { say } from "@composable-os/client";
 import type { CoreInput } from "@composable-os/core";
 import { Button } from "@composable-os/ui/components/button";
 import { Skeleton } from "@composable-os/ui/components/skeleton";
@@ -23,7 +24,7 @@ import { PageLayout } from "#/components/layout/page-layout";
 import { OffersTable } from "#/components/subscriptions/offers-table";
 import { SubscriptionStateBadge } from "#/components/subscriptions/subscription-state-badge";
 import { formatDate } from "#/lib/format";
-import { formatMoney } from "#/lib/money";
+import { formatMoney, paidEvery } from "#/lib/money";
 import { preloadInfiniteOp, useInfiniteOp } from "#/lib/query";
 
 type SubscriptionsView = "all" | "trials" | "failing" | "ending" | "offers";
@@ -73,7 +74,9 @@ function SubscriptionsPage() {
   return (
     <PageLayout
       title="Subscriptions"
-      description="What members pay for every period. The payment provider charges and retries; the state here follows what it confirms."
+      description={say(
+        "What {term:customers} pay for every period. The payment provider charges and retries; the state here follows what it confirms.",
+      )}
       tabs={
         <Tabs
           value={view}
@@ -169,7 +172,7 @@ function SubscriptionsTable({ view }: { view: ListView }) {
                   <SubscriptionStateBadge state={s.state} />
                 </TableCell>
                 <TableCell className="text-right tabular-nums">
-                  {`${formatMoney(s.amount, s.currency)} / ${s.interval}`}
+                  {`${formatMoney(s.amount, s.currency)} ${paidEvery(s.interval, s.intervalCount)}`}
                 </TableCell>
                 <TableCell>{s.email ?? ""}</TableCell>
                 <TableCell>

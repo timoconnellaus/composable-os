@@ -1,8 +1,16 @@
 // The small card beside a class pressed on the desk's week (the owner, 2026-12-17): what is changed
 // most, who coaches that date, without leaving the week. "Open class" opens the rest of it, who is
 // booked and cancelling it, in the panel beside the week.
+import { say } from "@composable-os/client";
 import type { BookingsHooks } from "@composable-os/pack-bookings/client";
-import { classTime, takenLabel } from "@composable-os/pack-bookings/client";
+import {
+  cancelledWords,
+  classTime,
+  coachOf,
+  onlineWords,
+  takenLabel,
+} from "@composable-os/pack-bookings/client";
+import { t } from "@composable-os/pack-bookings/messages";
 import { XIcon } from "lucide-react";
 import { useId, useState } from "react";
 import { Button } from "../ui-button/button.tsx";
@@ -28,6 +36,7 @@ export function ClassCard({
   klass,
   at,
   onOpen,
+  onEdit,
   onChanged,
   onClose,
 }: {
@@ -36,6 +45,8 @@ export function ClassCard({
   /** The class's chip, which the card sits beside. */
   at: HTMLElement;
   onOpen: () => void;
+  /** Opens what is different about this one: its note, labels and link. */
+  onEdit?: (() => void) | undefined;
   onChanged: () => void;
   onClose: () => void;
 }) {
@@ -68,7 +79,7 @@ export function ClassCard({
       setProblem(
         error instanceof Error && error.message
           ? error.message
-          : "The coach was not changed. Try again.",
+          : say("The {term:staffmember} was not changed. Try again."),
       );
     }
   };
@@ -92,9 +103,19 @@ export function ClassCard({
             </span>
             <span className="text-sm text-muted-foreground">
               {klass.state === "cancelled"
-                ? "Cancelled"
+                ? cancelledWords({ cancelledReason: klass.membersReason })
                 : `${takenLabel(klass)}${klass.places == null ? "" : " booked"}`}
             </span>
+            {klass.standsInFor || klass.online.mode !== "in_person" ? (
+              <span className="text-sm text-muted-foreground">
+                {[
+                  klass.standsInFor ? coachOf(klass) : "",
+                  klass.online.mode === "in_person" ? "" : onlineWords(klass.online.mode),
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </span>
+            ) : null}
           </div>
           <Button
             variant="ghost"
@@ -108,7 +129,7 @@ export function ClassCard({
         </div>
         {klass.state === "scheduled" ? (
           <Field className="grid gap-1.5">
-            <FieldLabel htmlFor={id}>Coach</FieldLabel>
+            <FieldLabel htmlFor={id}>{t("gym.bookings.coach")}</FieldLabel>
             <Select
               value={coach}
               disabled={change.isPending || coaches.isPending}
@@ -126,15 +147,20 @@ export function ClassCard({
                     {p.name}
                   </SelectItem>
                 ))}
-                <SelectItem value={NOBODY}>No coach</SelectItem>
+                <SelectItem value={NOBODY}>{say("No {term:staffmember}")}</SelectItem>
               </SelectContent>
             </Select>
             {problem ? <FieldError>{problem}</FieldError> : null}
           </Field>
         ) : null}
-        <Button className="self-start" onClick={onOpen}>
-          Open class
-        </Button>
+        <div className="flex gap-2">
+          <Button onClick={onOpen}>Open class</Button>
+          {onEdit && klass.state === "scheduled" ? (
+            <Button variant="outline" onClick={onEdit}>
+              {t("gym.setup.edit")}
+            </Button>
+          ) : null}
+        </div>
       </PopoverContent>
     </Popover>
   );

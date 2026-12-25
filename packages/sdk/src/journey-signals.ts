@@ -50,6 +50,23 @@ export interface JourneySignalSpec {
    * coach ticks it). Left out, the day of the write's clock.
    */
   day?: string;
+  /**
+   * A text field of the object that says what happened, in this record's own words ("Hot water
+   * service due"): what a card's history shows in place of `label`. Empty on a record, the label.
+   */
+  says?: string;
+  /**
+   * Each record is a matter of its own (a gutter clean due after a hot water service): a person's
+   * card already on the step that waits for this starts that step again, and its follow-ups with
+   * it. Left out, a card already there stays as it is.
+   */
+  startsOver?: boolean;
+  /**
+   * It is only about its own record (the hot water service booked): a person's card that another
+   * record of the same object brought there (the gutter clean) is not moved by it. Left out, it
+   * moves the person's card whatever brought it.
+   */
+  sameRecord?: boolean;
 }
 
 const NAME = /^[a-z][a-zA-Z0-9]{0,39}$/;
@@ -67,6 +84,9 @@ export const journeySignalSchema = z
     counted: z.boolean().optional(),
     leaves: z.array(state).min(1).max(20).optional(),
     day: z.string().min(1).max(81).optional(),
+    says: z.string().min(1).max(40).optional(),
+    startsOver: z.boolean().optional(),
+    sameRecord: z.boolean().optional(),
   })
   .strict();
 export type JourneySignalManifest = z.infer<typeof journeySignalSchema>;
@@ -167,6 +187,9 @@ export function journeySignalIssues(manifest: CheckManifest): { path: string; me
       else if (field.type !== "relation" || field.to !== "person" || field.many) {
         contract(`${base}.person`, `"${person}" must be a relation to one person`);
       }
+    }
+    if (signal.says && object.fields[signal.says]?.type !== "text") {
+      contract(`${base}.says`, `"${signal.says}" must be a text field of ${signal.object}`);
     }
     if (signal.leaves && !signal.counted) {
       contract(`${base}.leaves`, "leaves takes one off a tally: it needs counted");

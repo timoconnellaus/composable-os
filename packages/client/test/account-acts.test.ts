@@ -37,6 +37,7 @@ const preview = (extra: Partial<DeletePreview> = {}): DeletePreview => ({
       amount: 4150,
       currency: "AUD",
       interval: "month",
+      intervalCount: 1,
       endsAt: "2026-12-03T00:00:00.000Z",
       ending: "period_end",
     },

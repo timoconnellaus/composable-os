@@ -17,6 +17,50 @@ const arrangeRows = [
 // What a deposit can be on one quote. The per cents are the ones Jobs settings offers.
 const DEPOSITS = [["No deposit"], ["5%", "$231.00"], ["10%", "usual · $462.00"], ["20%", "$924.00"], ["30%", "$1,386.00"], ["50%", "$2,310.00"], ["A fixed amount"]];
 
+// The forms a recording fills in, empty when they open (dom.mjs, toFillIn).
+const WORK_ORDER = {
+  selects: {
+    Agency: { hint: "Choose", options: ["Inner West Property Co", "Cooks River Realty", "Belle & Hart Real Estate"], fills: { "Spending limit": "$500" } },
+    "Property manager": { hint: "Choose", options: ["Hannah Lim", "Marcus Reid"] },
+    Property: { hint: "Search an address", options: ["9/14 Cavendish Street, Stanmore", "17 Albermarle Street, Newtown", "6/30 Stanmore Road, Stanmore"] },
+  },
+};
+const CUSTOMER_JOB = {
+  selects: {
+    Address: { hint: "Search an address", options: ["27 Terry Street, Tempe", "27 Terry Avenue, Seven Hills"] },
+    "Type of work": { hint: "Choose", options: ["Blocked drain", "Hot water", "Leak", "Gas", "Renovation"] },
+  },
+};
+const AGENCY = { selects: { "Payment terms": { hint: "14 days", options: ["7 days", "14 days", "30 days"] } } };
+const EXCEPTION = {
+  selects: {
+    Who: { hint: "Choose", options: ["Sam Okafor", "Dale Nguyen", "Liam Kelly", "Priya Shah", "Pat Marsh", "Jo Marsh"] },
+    Day: { hint: "Choose", options: ["Mon 7 Dec", "Tue 8 Dec", "Wed 9 Dec", "Thu 10 Dec", "Fri 11 Dec"] },
+    Starts: { hint: "Choose", options: ["7:00 am", "7:30 am", "8:00 am"] },
+    Finishes: { hint: "Choose", options: ["11:00 am", "11:30 am", "12:00 pm"] },
+  },
+};
+const PLACES = ["Warehouse", "Van 1", "Van 2", "Van 3"];
+const TRANSFER = {
+  selects: {
+    From: { hint: "Choose", options: PLACES },
+    To: { hint: "Choose", options: PLACES },
+    Part: { hint: "Choose", options: ["Copper tube 15 mm, 3 m", "Flexi hose 300 mm", "Pressure limiting valve 500 kPa"] },
+  },
+};
+// The crew app's New transfer as it is filled in, one part at a time.
+const SEND = { group: "Parts to send" };
+const COPPER = ["Copper tube 15 mm, 3 m", "Copper tube 20 mm, 3 m"];
+const ASK = { group: "Parts to ask for" };
+const WAREHOUSE_PARTS = [["Cistern inlet valve", 18], ["Flexi hose 300 mm", 30], ["Mini cistern cock 15 mm", 40]];
+const pickFrom = (label, choice, pause = 900) => [
+  { click: `css:[aria-label="${label}"][data-wt-select]`, pause: 900 },
+  { click: `css:[data-wt-option="${choice}"]`, pause },
+];
+const addItems = (names) => names.flatMap((n) => [{ click: "css:[data-wt-add]", pause: 1100 }, { click: `css:[data-wt-option="${n}"]`, pause: 1300 }]);
+const QUOTE_ITEMS = ["Heat pump hot water unit, 250 L", "Labour, plumber", "Tempering valve and fittings", "Take away the old unit"];
+const TOTALS = [["$4,200.00", "subtotal"], ["$420.00", "gst"], ["$4,620.00", "total"]];
+
 // A phone screen with no page of its own on main, drawn by phoneScreen from the phone app's parts.
 // Usual hours (flow 12). A day not worked can carry a reason; nobody has to give one.
 const REASONS = ["TAFE", "Training", "RDO", "Other"];
@@ -94,10 +138,10 @@ export const flows = [
       { id: "texted", name: "Tenant texted, with undo", src: "work-orders/tenant-texted-with-undo", links: [["Undo", "open"], ["New work order", "typed"]] },
       {
         id: "typed",
-        name: "New work order, typed in and marked urgent",
+        name: "New work order, empty",
         src: "work-orders/new-work-order-typed-in",
         uses: ["jobs-settings/jobs-settings"],
-        dom: [d.typedUrgent],
+        dom: [d.typedUrgent, [d.toFillIn, WORK_ORDER]],
         links: [["Add work order", "listurgent"], ["Cancel", "list"], ["Close", "list"]],
       },
       { id: "listurgent", name: "The urgent work order, first in its group", src: "work-orders/work-orders", dom: [d.listUrgent], links: [["Customer jobs", "customer"]] },
@@ -115,19 +159,31 @@ export const flows = [
         ],
       },
       {
+        id: "customerbefore",
+        name: "Customer jobs, before the call",
+        src: "customer-jobs/customer-jobs",
+        uses: ["work-orders/work-orders"],
+        dom: [d.customerJobs, d.beforeHuiMin],
+        links: [["New customer job", "newcustomer"], ["Work orders", "list", 1]],
+      },
+      {
         id: "newcustomer",
-        name: "New customer job, with the three ways to price it",
+        name: "New customer job, empty, with the three ways to price it",
         src: "customer-jobs/customer-jobs",
         uses: ["work-orders/work-orders", "work-orders/new-work-order-typed-in", "book-a-visit/book-a-visit", "jobs-settings/jobs-settings"],
-        dom: [d.customerJobs, d.newCustomerJob],
-        links: [["Add customer job", "customer"], ["Cancel", "customer"], ["Close", "customer"]],
+        dom: [d.customerJobs, d.beforeHuiMin, d.newCustomerJob, [d.toFillIn, CUSTOMER_JOB]],
+        links: [["Add customer job", "customer"], ["Cancel", "customerbefore"], ["Close", "customerbefore"]],
       },
       {
         id: "quote",
-        name: "A quote to send",
+        name: "A new quote, with no items yet",
         src: "agency-invoice/invoices-to-send",
         uses: ["customer-jobs/customer-jobs", "jobs-settings/jobs-settings"],
-        dom: [d.quoteToSend, [d.quoteDeposit, { value: "10%", amount: "$462.00", hint: "The usual deposit, from Jobs settings." }]],
+        dom: [
+          d.quoteToSend,
+          [d.quoteDeposit, { value: "10%", amount: "$462.00", hint: "The usual deposit, from Jobs settings." }],
+          [d.itemsToAdd, { deposit: 10, sums: [...TOTALS, ["$462.00", "deposit"], ["$4,158.00", "balance"], ["when the quote is accepted, $462.00.", "deposit", "when the quote is accepted, {}."]], leaveOut: ["Change the quote"] }],
+        ],
         links: [["10%", "deposit"], ["Send quote to Dimitri Kostas", "quotesent"], ["Customer jobs", "customer", 1]],
       },
       {
@@ -179,7 +235,7 @@ export const flows = [
         src: "customer-jobs/customer-jobs",
         uses: ["work-orders/work-orders", "work-orders/tenant-texted-with-undo"],
         dom: [d.customerJobs, d.quoteSent],
-        links: [["Undo", "quote"], ["Bathroom renovation, plumbing", "quoted"]],
+        links: [["Undo", "deposit30"], ["Bathroom renovation, plumbing", "quoted"]],
       },
       {
         id: "quoted",
@@ -207,7 +263,20 @@ export const flows = [
         name: "Type in a work order",
         description: "The property manager rang: the office types the work order in and marks it urgent, and it goes to the top of its group.",
         start: "list",
-        steps: [{ wait: 1000 }, { go: "New work order", pause: 5000 }, { press: "PageDown", pause: 3500 }, { go: "Add work order", pause: 4500 }],
+        steps: [
+          { wait: 1000 },
+          { go: "New work order", pause: 1500 },
+          ...pickFrom("Agency", "Inner West Property Co"),
+          ...pickFrom("Property manager", "Hannah Lim"),
+          { type: "WO\u201148230", into: `css:[data-wt-in="Agency's number"]` },
+          ...pickFrom("Property", "9/14 Cavendish Street, Stanmore"),
+          { type: "No hot water since last night. There is a newborn in the house.", into: 'css:[data-wt-in="What is wrong"]' },
+          { click: "css:[data-wt-switch]", pause: 800 }, { press: "PageDown", pause: 1000 },
+          { type: "Rosa", into: 'css:input[id$="-first-name"]' },
+          { type: "Delgado", into: 'css:input[id$="-last-name"]' },
+          { type: "0412 555 384", into: `css:[data-wt-in="Tenant's mobile"]`, pause: 2500 },
+          { go: "Add work order", pause: 4500 },
+        ],
       },
       {
         name: "Customer jobs",
@@ -217,15 +286,27 @@ export const flows = [
       },
       {
         name: "Add a customer job",
-        description: "A householder rang: the office types the job in, picks call-out and hourly, fixed price or quote first, and marks it urgent.",
-        start: "customer",
-        steps: [{ wait: 2500 }, { go: "New customer job", pause: 5000 }, { press: "PageDown", pause: 6000 }, { go: "Add customer job", pause: 3000 }],
+        description: "A householder rang: the office types the job in, marks it urgent and picks how it is priced: call-out and hourly, fixed price, or quote first.",
+        start: "customerbefore",
+        steps: [
+          { wait: 2000 },
+          { go: "New customer job", pause: 1500 },
+          { type: "Hui Min", into: 'css:input[id$="-first-name"]' },
+          { type: "Tan", into: 'css:input[id$="-last-name"]' },
+          { type: "0431 555 902", into: 'css:[data-wt-in="Mobile"]' },
+          ...pickFrom("Address", "27 Terry Street, Tempe"),
+          { type: "Sewer backing up at the grate in the back yard since this morning.", into: 'css:[data-wt-in="The work"]' },
+          { click: "css:[data-wt-switch]", pause: 1200 },
+          ...pickFrom("Type of work", "Blocked drain", 1500),
+          { click: "css:[data-wt-radio]", pause: 3000 },
+          { go: "Add customer job", pause: 4000 },
+        ],
       },
       {
         name: "Send a quote",
-        description: "A written quote for a heat pump: the deposit starts at the usual 10%, is changed to 30% for this quote with a warning about the NSW limit, and the quote goes by text and email.",
+        description: "A quote for a heat pump, from no items to four that add up to $4,620.00. The deposit starts at the usual 10%, is changed to 30% for this quote with a warning about the NSW limit, and the quote goes by text and email.",
         start: "customer",
-        steps: [{ wait: 2000 }, { go: "Replace the hot water unit with a heat pump", pause: 5000 }, { go: "10%", pause: 4000 }, { go: "30%", pause: 6000 }, { press: "PageDown", pause: 5000 }, { go: "Send quote to Dimitri Kostas", pause: 4500 }],
+        steps: [{ wait: 2000 }, { go: "Replace the hot water unit with a heat pump", pause: 2500 }, { press: "PageDown", pause: 1500 }, ...addItems(QUOTE_ITEMS), { wait: 2500 }, { go: "10%", pause: 4000 }, { go: "30%", pause: 6000 }, { press: "PageDown", pause: 5000 }, { go: "Send quote to Dimitri Kostas", pause: 4500 }],
       },
       {
         name: "A variation on a quoted job",
@@ -397,24 +478,26 @@ export const flows = [
     title: "4. The crew's day on the phone",
     frame: "phone",
     screens: [
-      { id: "start", name: "My day, before the drive", src: "crew-app-my-day/my-day-before-the-first-drive", dom: [d.startDriveTo], links: [["Start driving to 88 Marion Street", "whichmaps"]] },
-      {
-        id: "whichmaps",
-        name: "The first time: which maps app",
-        src: "crew-app-my-day/my-day-before-the-first-drive",
-        dom: [d.startDriveTo, d.whichMaps],
-        links: [["Google Maps", "maps"], ["Apple Maps", "maps"], ["Waze", "maps"]],
-      },
-      { id: "maps", name: "Directions, in the maps app (a stand-in)", src: "crew-app-my-day/my-day-before-the-first-drive", dom: [d.mapsStandIn], links: [["\u2039 Back to Marsh Plumbing", "driving"]] },
+      { id: "start", name: "My day, before the drive", src: "crew-app-my-day/my-day-before-the-first-drive", dom: [d.startDriveTo], links: [["Start driving to 88 Marion Street", "driving"]] },
       {
         id: "driving",
-        name: "Back in the app: on the way, the tenant texted",
+        name: "On the way: the tenant texted, a map icon beside the address",
         src: "crew-app-my-day/on-the-way-to-a-visit",
         uses: ["crew-app-my-day/arrived-at-a-visit"],
         textsWith: { sent: { from: "On the way", time: "7:52 am" } },
         after: [d.onTheWay],
-        links: [["Arrived", "arrived"], ["Directions", "maps"]],
+        links: [["Arrived", "arrived"], ["css:[data-name=directions]", "whichmaps"]],
       },
+      {
+        id: "whichmaps",
+        name: "Directions, the first time: which maps app",
+        src: "crew-app-my-day/on-the-way-to-a-visit",
+        uses: ["crew-app-my-day/arrived-at-a-visit"],
+        textsWith: { sent: { from: "On the way", time: "7:52 am" } },
+        after: [d.onTheWay, d.whichMaps],
+        links: [["Google Maps", "maps"], ["Apple Maps", "maps"], ["Waze", "maps"]],
+      },
+      { id: "maps", name: "Directions, in the maps app (a stand-in)", src: "crew-app-my-day/my-day-before-the-first-drive", dom: [d.mapsStandIn], links: [["\u2039 Back to Marsh Plumbing", "driving"]] },
       { id: "arrived", name: "Arrived at a visit", src: "crew-app-my-day/arrived-at-a-visit", links: [["Start visit", "onsite"]] },
       { id: "onsite", name: "On site, the visit started", src: "crew-app-my-day/on-site-the-visit-started", links: [["Finish visit", "done"]] },
       { id: "done", name: "The day done", src: "crew-app-my-day/the-day-done", links: [] },
@@ -435,11 +518,12 @@ export const flows = [
     recordings: [
       {
         name: "Sam's day on the phone",
-        description: "Sam presses Start driving: the tenant is texted, directions open in his maps app, and back in the app he presses Arrived, starts the visit and finishes it.",
+        description: "Sam presses Start driving and the tenant is texted. The map icon beside the address opens directions in the maps app. Back in the app, Sam presses Arrived, starts the visit and finishes it.",
         size: "phone",
         steps: [
           { wait: 3000 },
-          { go: "Start driving to 88 Marion Street", pause: 4000 },
+          { go: "Start driving to 88 Marion Street", pause: 4500 },
+          { go: "css:[data-name=directions]", pause: 3500 },
           { go: "Google Maps", pause: 4500 },
           { go: "\u2039 Back to Marsh Plumbing", pause: 5500 },
           { go: "Arrived", pause: 4000 },
@@ -528,22 +612,58 @@ export const flows = [
         id: "tosend",
         name: "Invoices to send",
         src: "agency-invoice/invoices-to-send-no-invoice-open",
+        edits: [["$214.50, within the $300 limit", "No items yet"]],
         links: [["Running toilet, inlet valve replaced", "invoice"], ["Garden tap leaking at the wall", "waitsreport"]],
       },
       {
         id: "invoice",
-        name: "An invoice to send",
+        name: "A new invoice, with no items yet",
         src: "agency-invoice/invoices-to-send",
+        dom: [
+          [
+            d.itemsToAdd,
+            {
+              limit: 300,
+              sums: [
+                ["$195.00", "subtotal"],
+                ["$19.50", "gst"],
+                ["$214.50", "total"],
+                ["$214.50, within the $300 limit", "total", "{}, within the $300 limit"],
+                ["$300. This invoice is $85.50 under it. The job report went to Hannah Lim on Fri 4 Dec.", "under", "$300. This invoice is {} under it. The job report went to Hannah Lim on Fri 4 Dec."],
+              ],
+              leaveOut: ["Change the invoice"],
+            },
+          ],
+        ],
         links: [["Send invoice to Inner West Property Co", "sent"], ["Garden tap leaking at the wall", "waitsreport"]],
       },
-      { id: "sent", name: "Invoice sent, with undo", src: "agency-invoice/invoice-sent-with-undo", links: [["Undo", "invoice"]] },
+      { id: "invoiceready", name: "An invoice to send", src: "agency-invoice/invoices-to-send", links: [["Send invoice to Inner West Property Co", "sent"], ["Garden tap leaking at the wall", "waitsreport"]] },
+      { id: "sent", name: "Invoice sent, with undo", src: "agency-invoice/invoice-sent-with-undo", links: [["Undo", "invoiceready"]] },
       { id: "waitsreport", name: "An invoice waiting on its job report", src: "agency-invoice/an-invoice-waiting-on-its-job-report", links: [["Write the job report for M-2266", "report"]] },
       { id: "nophoto", texts: false, name: "Job report: no photo of the finished work", src: "job-report/no-photo-of-the-finished-work", links: [["Send text to Dale Nguyen", "report"]] },
       { id: "email", name: "The email the property manager receives", src: "job-report/the-email-the-property-manager-receives", links: [] },
+      {
+        id: "overitems",
+        name: "An invoice being added up, against the amount the agency approved",
+        src: "agency-invoice/an-invoice-over-the-amount-the-agency-approved",
+        dom: [
+          d.approvedWithCents,
+          [
+            d.itemsToAdd,
+            {
+              limit: 1840,
+              sums: [["$1,732.73", "subtotal"], ["$173.27", "gst"], ["$1,906.00", "total"], ["$1,906", "total"], ["$66", "over"]],
+              when: [["Over by", "over", 1], ["css:.gap-0\\.5.h-1\\.5", "over"], ["This invoice is $66.00 over what Marcus Reid approved, so it can't be sent yet.", "over", 1], ["Work done, invoice over the approved amount", "over"], ["Email to Marcus Reid, property manager at Inner West Property Co", "over", 1]],
+            },
+          ],
+        ],
+        links: [],
+      },
       { id: "overapproved", name: "An invoice over the amount the agency approved", src: "agency-invoice/an-invoice-over-the-amount-the-agency-approved", links: [["Email Marcus Reid", "approvedinvoice"]] },
       { id: "approvedinvoice", name: "An invoice over the limit, approved by the agency", src: "agency-invoice/an-invoice-over-the-limit-approved-by-the-agency", links: [] },
       { id: "none", name: "No invoices to send", src: "agency-invoice/no-invoices-to-send", links: [] },
-      { id: "quoted", name: "The last invoice of a quoted job, the deposit taken off", src: "agency-invoice/invoices-to-send", dom: [d.quotedInvoice], links: [["Send invoice to Dimitri Kostas", "sent"]] },
+      { id: "quoted", name: "The invoice for a quoted job, with no items yet and the deposit taken off", src: "agency-invoice/invoices-to-send", dom: [d.quotedInvoice, [d.itemsToAdd, { paid: 462, sums: [...TOTALS, ["$4,158.00", "balance"], ["$4,158.00 after the deposit", "balance", "{} after the deposit"]], leaveOut: ["Change the invoice"] }]], links: [["Send invoice to Dimitri Kostas", "quotedsent"]] },
+      { id: "quotedsent", name: "The invoice for a quoted job sent, with undo", src: "agency-invoice/invoice-sent-with-undo", dom: [[d.quotedInvoice, { sent: true }]], links: [["Undo", "quoted"]] },
     ],
     recordings: [
       {
@@ -553,15 +673,15 @@ export const flows = [
       },
       {
         name: "Send the invoice",
-        description: "From Invoices to send: open the invoice made out to the landlord care of the agency, and email it to the agency's accounts.",
+        description: "From Invoices to send: add four items to the invoice, which stays under the $300 limit, and email it to the agency's accounts.",
         start: "tosend",
-        steps: [{ wait: 3000 }, { go: "Running toilet, inlet valve replaced", pause: 6000 }, { go: "Send invoice to Inner West Property Co", pause: 3500 }],
+        steps: [{ wait: 3000 }, { go: "Running toilet, inlet valve replaced", pause: 2500 }, { press: "PageDown", pause: 1500 }, ...addItems(["Call-out and first half hour", "Labour, plumber", "Cistern inlet valve", "Flexi hose 300 mm"]), { wait: 2500 }, { go: "Send invoice to Inner West Property Co", pause: 3500 }],
       },
       {
         name: "Invoice a quoted job",
-        description: "A customer's job that was quoted: the invoice carries the quote's lines, takes off the deposit already paid, and goes with a card link.",
+        description: "A customer's job that was quoted: the invoice is made up of the quote's four items, takes off the deposit already paid, and goes with a card link.",
         start: "quoted",
-        steps: [{ wait: 6000 }, { press: "PageDown", pause: 6000 }, { go: "Send invoice to Dimitri Kostas", pause: 3000 }],
+        steps: [{ wait: 3000 }, { press: "PageDown", pause: 1500 }, ...addItems(QUOTE_ITEMS), { wait: 3500 }, { go: "Send invoice to Dimitri Kostas", pause: 3000 }],
       },
       {
         name: "The invoice waits for its job report",
@@ -571,9 +691,9 @@ export const flows = [
       },
       {
         name: "The invoice is over what the agency approved",
-        description: "The finished job came to $66 more than approved, so the invoice is held and the property manager is asked.",
-        start: "overapproved",
-        steps: [{ wait: 5000 }, { press: "PageDown", pause: 4000 }],
+        description: "Five items add up to $66 more than the agency approved, so the invoice is held and the property manager is asked.",
+        start: "overitems",
+        steps: [{ wait: 2500 }, ...addItems(["Electric hot water unit 250 L", "Tempering valve 15 mm", "Labour, plumber", "Old unit taken away", "Pressure limiting valve 500 kPa"]), { wait: 5000 }],
       },
     ],
   },
@@ -595,7 +715,8 @@ export const flows = [
       { id: "statement", name: "Statement of overdue invoices", src: "agencies/statement-of-overdue-invoices", links: [["Email statement to Cooks River Realty", "statementsent"], ["Cancel", "agency"], ["Close", "agency"]] },
       { id: "statementsent", name: "Statement emailed, with undo", src: "agencies/statement-emailed-with-undo", links: [["Undo", "statement"]] },
       { id: "agencyok", name: "An agency with nothing overdue", src: "agencies/one-agency-with-nothing-overdue", links: [] },
-      { id: "newagency", name: "New agency", src: "agencies/new-agency", links: [["Add agency", "agencies"], ["Cancel", "agencies"], ["Close", "agencies"]] },
+      { id: "newagency", name: "New agency, empty", src: "agencies/new-agency", dom: [[d.toFillIn, AGENCY]], links: [["Add agency", "agencyadded"], ["Cancel", "agencies"], ["Close", "agencies"]] },
+      { id: "agencyadded", name: "The new agency in the list", src: "agencies/agencies", dom: [d.listAgency], links: [["New agency", "newagency"]] },
     ],
     recordings: [
       {
@@ -616,9 +737,20 @@ export const flows = [
       },
       {
         name: "Add an agency",
-        description: "The form for a new agency: its terms, accounts email and first property manager.",
+        description: "The empty form for a new agency is filled in, with its terms, spending limit and first property manager, and the agency joins the list.",
         start: "agencies",
-        steps: [{ wait: 1000 }, { go: "New agency", pause: 6000 }],
+        steps: [
+          { wait: 1000 },
+          { go: "New agency", pause: 1500 },
+          { type: "Harbourline Property Management", into: 'css:[data-wt-in="Agency name"]' },
+          ...pickFrom("Payment terms", "30 days"),
+          { type: "$300", into: 'css:[data-wt-in="Usual spending limit"]' },
+          { type: "accounts@harbourline.example", into: 'css:[data-wt-in="Accounts email"]' },
+          { type: "Renee", into: 'css:input[id$="-first-name"]' },
+          { type: "Walsh", into: 'css:input[id$="-last-name"]' },
+          { type: "renee@harbourline.example", into: `css:[data-wt-in="Property manager's email"]`, pause: 2000 },
+          { go: "Add agency", pause: 4500 },
+        ],
       },
     ],
   },
@@ -674,7 +806,7 @@ export const flows = [
       { id: "transfers", name: "Transfers", src: "transfers/transfers-no-load-list-open", links: [["Dale Nguyen and Liam Kelly", "loadlist"], ["New transfer", "newtransfer"], ["Stocktakes", "stocktakes"]] },
       { id: "loadlist", name: "A van's load list", src: "transfers/transfers", links: [["Send Van 2's load list to Pat Marsh", "loadsent"], ["New transfer", "newtransfer"]] },
       { id: "loadsent", name: "Load list sent, with undo", src: "transfers/load-list-sent-with-undo", links: [["Undo", "loadlist"], ["Stocktakes", "stocktakes"]] },
-      { id: "newtransfer", name: "New transfer", src: "transfers/new-transfer", links: [["Ask for transfer", "toomany"], ["Cancel", "transfers"], ["Close", "transfers"]] },
+      { id: "newtransfer", name: "New transfer", src: "transfers/new-transfer", dom: [[d.toFillIn, TRANSFER], d.transferToFillIn], links: [["Ask for transfer", "toomany"], ["Cancel", "transfers"], ["Close", "transfers"]] },
       { id: "toomany", name: "Refused: the van does not have that many", src: "transfers/refused-the-van-does-not-have-that-many", links: [["Cancel", "transfers"], ["Close", "transfers"]] },
       { id: "stocktakes", name: "Stocktakes", src: "stocktakes/stocktakes-nothing-open", links: [["Van 3 · 1 short", "difference"], ["New stocktake", "newstocktake"]] },
       { id: "difference", name: "A stocktake difference to check", src: "stocktakes/stocktakes", links: [["Write off 1 Copper tube 15 mm, 3 m", "writtenoff"], ["Add this part to a job", "addtojob"]] },
@@ -705,7 +837,15 @@ export const flows = [
         name: "Ask for more than a van has",
         description: "A new transfer from Van 3 to Van 2 is refused because Van 3 has only one.",
         start: "transfers",
-        steps: [{ wait: 800 }, { go: "New transfer", pause: 4500 }, { go: "Ask for transfer", pause: 4500 }],
+        steps: [
+          { wait: 800 },
+          { go: "New transfer", pause: 1500 },
+          ...pickFrom("From", "Van 3"),
+          ...pickFrom("To", "Van 2"),
+          ...pickFrom("Part", "Pressure limiting valve 500 kPa", 1500),
+          { type: "2", into: 'css:[data-wt-in="How many"]', pause: 1500 },
+          { go: "Ask for transfer", pause: 4500 },
+        ],
       },
       {
         name: "Check a stocktake difference",
@@ -722,16 +862,34 @@ export const flows = [
     screens: [
       { id: "van", name: "Van stock", src: "crew-app-van-stock/van-stock", links: [["PVC trap 50 mm", "part"]] },
       { id: "part", name: "A part, opened", src: "crew-app-van-stock/a-part-opened", links: [["Receive 2 from the Warehouse", "transfers"]] },
-      { id: "transfers", name: "Transfers", src: "crew-app-transfer/transfers", links: [["3 parts, 7 items", "toreceive"], ["New transfer", "new"]] },
+      { id: "transfers", name: "Transfers", src: "crew-app-transfer/transfers", links: [["3 parts, 7 items", "toreceive"], ["New transfer", "new0"]] },
       { id: "toreceive", name: "A transfer to receive", src: "crew-app-transfer/a-transfer-to-receive", links: [["Flexi hose 300 mm", "arrived"], ["Receive all 3 parts", "received"]] },
       { id: "arrived", name: "Set how many arrived", src: "crew-app-transfer/set-how-many-arrived", links: [["Save 2 arrived, 1 short", "short"]] },
       { id: "short", name: "One part came short", src: "crew-app-transfer/one-part-came-short", links: [["Receive transfer, 1 short", "received"]] },
-      { id: "received", name: "Transfer received, with undo", src: "crew-app-transfer/transfer-received-with-undo", links: [["New transfer", "new"]] },
+      { id: "received", name: "Transfer received, with undo", src: "crew-app-transfer/transfer-received-with-undo", links: [["New transfer", "new0"]] },
+      { id: "new0", name: "New transfer, empty", src: "crew-app-transfer/new-transfer", dom: [[d.transferSoFar, { ...SEND, choose: "To", parts: [], button: ["Send 2 parts to Van 3", "Send parts"] }]], links: [["Choose", "where"]] },
+      { id: "where", name: "Choose where it goes", src: "crew-app-transfer/choose-where-it-goes", dom: [[d.transferSoFar, { ...SEND, choose: "To", parts: [], button: ["Send 2 parts to Van 3", "Send parts"] }]], links: [["Van 3", "new1"]] },
+      { id: "new1", name: "New transfer to Van 3, no parts yet", src: "crew-app-transfer/new-transfer", dom: [[d.transferSoFar, { ...SEND, parts: [], button: ["Send 2 parts to Van 3", "Send parts to Van 3"] }]], links: [["Add a part", "add0"], ["Priya Shah", "where"]] },
+      // The list stays open while parts are added; going back shows them all on the transfer.
+      ...[0, 1, 2].map((n) => ({
+        id: `add${n}`,
+        name: ["Add parts", "One part added, the list still open", "Two parts added"][n],
+        src: "crew-app-use-a-part/add-a-part",
+        dom: [[d.partForTransfer, { from: "Van 1", added: COPPER.slice(0, n), say: "1 to send" }]],
+        links: n < 2 ? [[`css:[data-wt-pick="${COPPER[n]}"]`, `add${n + 1}`]] : [["New transfer", "new"]],
+      })),
       { id: "new", name: "New transfer to another van", src: "crew-app-transfer/new-transfer", links: [["Send 2 parts to Van 3", "sent"], ["Priya Shah", "where"]] },
-      { id: "where", name: "Choose where it goes", src: "crew-app-transfer/choose-where-it-goes", links: [["Van 2", "new"]] },
       { id: "sent", name: "Transfer sent, with undo", src: "crew-app-transfer/transfer-sent-with-undo", links: [["2 parts, 2 items", "sentopen"]] },
       { id: "sentopen", name: "A sent transfer, not received yet", src: "crew-app-transfer/a-sent-transfer-not-received-yet", links: [["Cancel transfer", "transfers"]] },
-      { id: "ask", name: "Ask the Warehouse for parts", src: "crew-app-transfer/ask-the-warehouse-for-parts", links: [["Ask the Warehouse for 3 parts", "transfers"]] },
+      { id: "ask0", name: "Ask the Warehouse, no parts yet", src: "crew-app-transfer/ask-the-warehouse-for-parts", dom: [[d.transferSoFar, { ...ASK, parts: [], button: ["for 3 parts", "for parts"] }]], links: [["Add a part", "askadd0"]] },
+      ...[0, 1, 2, 3].map((n) => ({
+        id: `askadd${n}`,
+        name: ["Add parts from the Warehouse", "One part added, the list still open", "Two parts added, the list still open", "Three parts added"][n],
+        src: "crew-app-use-a-part/add-a-part",
+        dom: [[d.partForTransfer, { from: "the Warehouse", parts: WAREHOUSE_PARTS, added: WAREHOUSE_PARTS.slice(0, n).map(([words]) => words), say: "1 to ask for" }]],
+        links: n < 3 ? [[`css:[data-wt-pick="${WAREHOUSE_PARTS[n][0]}"]`, `askadd${n + 1}`]] : [["New transfer", "ask"]],
+      })),
+      { id: "ask", name: "Ask the Warehouse for parts", src: "crew-app-transfer/ask-the-warehouse-for-parts", dom: [[d.transferSoFar, { ...ASK, parts: WAREHOUSE_PARTS.map(([words]) => [words, 1]), button: ["for 3 parts", "for 3 parts"] }]], links: [["Ask the Warehouse for 3 parts", "transfers"]] },
       { id: "toomany", name: "More than the van has", src: "crew-app-transfer/more-than-the-van-has", links: [] },
       { id: "search", name: "Search finds a part only in another place", src: "crew-app-van-stock/search-finds-a-part-only-in-another-place", links: [] },
       { id: "nosignal", name: "Van stock with no signal", src: "crew-app-van-stock/no-signal", links: [] },
@@ -756,14 +914,31 @@ export const flows = [
         description: "Sam sends two lengths of copper tube from Van 1 to Priya's van.",
         size: "phone",
         start: "transfers",
-        steps: [{ wait: 1500 }, { go: "New transfer", pause: 4500 }, { go: "Send 2 parts to Van 3", pause: 4000 }],
+        steps: [
+          { wait: 1500 },
+          { go: "New transfer", pause: 2500 },
+          { go: "Choose", pause: 2000 },
+          { go: "Van 3", pause: 1500 },
+          { go: "Add a part", pause: 2000 },
+          ...COPPER.map((words) => ({ go: `css:[data-wt-pick="${words}"]`, pause: 1500 })),
+          { go: "New transfer", pause: 3000 },
+          { go: "Send 2 parts to Van 3", pause: 4000 },
+        ],
       },
       {
         name: "Ask the warehouse for parts",
         description: "Sam asks the warehouse for three parts from his phone.",
         size: "phone",
-        start: "ask",
-        steps: [{ wait: 5500 }, { go: "Ask the Warehouse for 3 parts", pause: 3000 }],
+        start: "ask0",
+        steps: [
+          { wait: 2500 },
+          { go: "Add a part", pause: 1800 },
+          ...WAREHOUSE_PARTS.map(([words]) => ({ go: `css:[data-wt-pick="${words}"]`, pause: 1300 })),
+          { go: "New transfer", pause: 1500 },
+          ...[0, 1, 1, 2].map((n) => ({ click: `css:[data-wt-step="1"][data-wt-part="${WAREHOUSE_PARTS[n][0]}"]`, pause: 800 })),
+          { wait: 1500 },
+          { go: "Ask the Warehouse for 3 parts", pause: 3000 },
+        ],
       },
     ],
   },
@@ -874,7 +1049,7 @@ export const flows = [
       { id: "liampicked", name: "Thursday is TAFE", src: "roster/add-a-shift", dom: [d.thursdayWithNoReason, [d.changeUsual, liamHours("picked")]], links: [["Save and tell Liam", "liamset"], ["Cancel", "liambefore"], ["Close", "liambefore"]] },
       { id: "liamset", name: "The week, with Thursday at TAFE", src: "roster/roster-week", links: [["Liam Kelly", "liamusual"], ["Add an exception", "exception"]] },
       { id: "liamusual", name: "Liam's usual hours, with Thursday at TAFE", src: "roster/a-shift-open", dom: [[d.hoursSheet, liamSheet("TAFE")]], links: [["Change usual hours", "liampicked"], ["Close", "liamset"]] },
-      { id: "exception", name: "Add an exception", src: "roster/add-a-shift", dom: [d.exceptionSheet], links: [["Add exception and tell Pat", "added"], ["Cancel", "hours"], ["Close", "hours"]] },
+      { id: "exception", name: "Add an exception, empty", src: "roster/add-a-shift", dom: [d.exceptionSheet, [d.toFillIn, EXCEPTION], d.exceptionToFillIn], links: [['css:button[data-wt-after="Who"]', "added"], ["Cancel", "hours"], ["Close", "hours"]] },
       { id: "added", name: "Exception added, with undo", src: "roster/shift-added-with-undo", hours: { friday: true }, links: [["Undo", "exception"], ["Time", "time"], ["Time off", "timeoff"]] },
       {
         id: "day",
@@ -898,7 +1073,7 @@ export const flows = [
         ],
         links: [["Close", "hours"]],
       },
-      { id: "tafe", name: "A warning: Liam is usually at TAFE that day", src: "roster/refused-liam-is-at-tafe-that-day", dom: [d.tafeWarning, [d.warningBox, { at: "[data-slot=item-sheet] [data-slot=field-error]", name: "TAFE day warning", words: ["Liam is usually at TAFE on Thursdays", "This changes Thu 10 Dec only."] }]], links: [["Add anyway and tell Liam", "tafeadded"], ["Cancel", "hours"], ["Close", "hours"]] },
+      { id: "tafe", name: "A warning: Liam is usually at TAFE that day", src: "roster/refused-liam-is-at-tafe-that-day", links: [["Add anyway and tell Liam", "tafeadded"], ["Cancel", "hours"], ["Close", "hours"]] },
       { id: "tafeadded", name: "Liam's Thursday added, for this week only", src: "roster/shift-added-with-undo", dom: [d.tafeDayAdded], links: [["Undo", "tafe"]] },
       { id: "time", name: "Timesheets", src: "time/timesheets", links: [["Priya Shah", "timesheet"], ["Time off", "timeoff"], ["Hours", "hours"]] },
       { id: "timesheet", name: "A timesheet, open", src: "time/a-timesheet-open", links: [["Approve 44 h", "approved"], ["Close", "time"]] },
@@ -919,7 +1094,7 @@ export const flows = [
         name: "Add an exception",
         description: "Pat works one Friday morning: the exception is added for that day only, Pat is told, and the week marks it.",
         start: "hours",
-        steps: [{ wait: 3500 }, { go: "Add an exception", pause: 6000 }, { go: "Add exception and tell Pat", pause: 5000 }],
+        steps: [{ wait: 3500 }, { go: "Add an exception", pause: 1500 }, ...pickFrom("Who", "Pat Marsh"), ...pickFrom("Day", "Fri 11 Dec", 1800), ...pickFrom("Starts", "7:30 am"), ...pickFrom("Finishes", "11:30 am", 3000), { go: 'css:button[data-wt-after="Who"]', pause: 5000 }],
       },
       {
         name: "Approve a timesheet",

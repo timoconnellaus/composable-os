@@ -14,10 +14,11 @@ import { sha256Hex } from "../digest.ts";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "../errors.ts";
 import { newId } from "../ids.ts";
 import { notifyStatements } from "../notifications/send.ts";
+import { inProductWords } from "../product.ts";
 import { isLiveDependant, linkGuardStatement } from "../visibility/guardians.ts";
 import { type Answer, AnswersError, checkAnswers, type Signature } from "./capture.ts";
 import { canonicalJson, type Question, readRev, versionIntact } from "./documents.ts";
-import { agreementsGuard, isMinor, personFacts } from "./due.ts";
+import { agreementsGuard, isMinor, monthsBefore, personFacts } from "./due.ts";
 
 type Db = Kysely<CoreDatabase>;
 
@@ -115,7 +116,7 @@ export async function healthYesNotice(
     {
       to: readers.map((userId) => ({ userId })),
       type: "system.message",
-      title: "A member's health form needs a look",
+      title: inProductWords("A {term:customer}'s health form needs a look"),
       body: "Someone answered yes to a health question. Open Settings, Agreements, Health forms.",
       link: null,
       // Not shown by notification.list; one notice per acceptance.
@@ -154,6 +155,7 @@ export async function planAcceptance(
       "v.title",
       "v.body",
       "v.tick_label",
+      "v.child_tick_label",
       "v.questions",
       "v.how",
       "v.who",
@@ -202,7 +204,7 @@ export async function planAcceptance(
   } else if (request.personId === null) {
     throw new NotFoundError("person", "");
   }
-  const facts = request.personId === null ? null : await personFacts(db, request.personId);
+  const facts = request.personId === null ? null : await personFacts(db, request.personId, now);
   if (facts && (!facts.exists || facts.inTrash)) {
     throw new NotFoundError("person", request.personId ?? "");
   }
@@ -212,12 +214,18 @@ export async function planAcceptance(
   if (request.by === "guardian") {
     const guardian = request.agentPersonId ?? "";
     // A minor never agrees for anyone (review of PR #274, 7a).
-    if (isMinor(await personFacts(db, guardian))) {
+    if (isMinor(await personFacts(db, guardian, now))) {
       throw new ForbiddenError("A parent or guardian agrees for you.", { rule: "agreement_minor" });
     }
     if (!request.personId || !(await isLiveDependant(db, guardian, request.personId))) {
       // As if the Person were not there: a link is shown only to its own people (ADR 0540).
       throw new NotFoundError("person", request.personId ?? "");
+    }
+    // A dependant whose date of birth says they are grown agrees for themselves (ADR 2040).
+    if (facts && !isMinor(facts)) {
+      throw new ForbiddenError("They are old enough to agree for themselves.", {
+        rule: "agreement_not_a_minor",
+      });
     }
   }
 
@@ -271,6 +279,8 @@ export async function planAcceptance(
   }
 
   if (request.idempotent && request.personId !== null) {
+    // One too old to count is due again: the same answers are then a new acceptance, not a repeat.
+    const cutoff = version.ask_again_months ? monthsBefore(now, version.ask_again_months) : null;
     const same = await db
       .selectFrom("core_agreement_acceptance as a")
       .leftJoin("core_agreement_answer as n", "n.acceptance_id", "a.id")
@@ -279,6 +289,7 @@ export async function planAcceptance(
       .where("a.version_id", "=", version.id)
       .where("a.by", "=", request.by)
       .where("a.erased_at", "is", null)
+      .$if(cutoff !== null, (q) => q.where("a.accepted_at", ">", cutoff as string))
       .where((eb) =>
         request.by === "guardian"
           ? eb("a.agent_person_id", "=", request.agentPersonId ?? "")

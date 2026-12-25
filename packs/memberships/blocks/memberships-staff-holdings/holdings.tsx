@@ -4,6 +4,9 @@
 // holds the plan's shortest and longest pause and asks the provider; the membership shows paused
 // once the provider confirms). Both are a person's own act: the host refuses the assistant, an MCP client and an
 // automation (the tools are human only), and staff without the memberships:passes permission.
+// A pass may be for some ages (stage 144): the host's refusal is shown in orange, and staff add the
+// date of birth or give it anyway.
+import { type AgeRefusal, ageRefusal, birthDateErrorWords } from "@composable-os/client";
 import type { MembershipsHooks } from "@composable-os/pack-memberships/client";
 import {
   allowsWords,
@@ -12,11 +15,12 @@ import {
   leftWords,
   subscriptionStatus,
 } from "@composable-os/pack-memberships/client";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Button } from "../ui-button/button.tsx";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../ui-card/card.tsx";
 import { Field, FieldError, FieldLabel, Form } from "../ui-field/field.tsx";
 import { Input } from "../ui-input/input.tsx";
+import { type AnywayCall, LetPast, passAlso } from "../ui-let-past/let-past.tsx";
 import {
   Select,
   SelectContent,
@@ -56,6 +60,7 @@ export function PersonHoldings({
     MembershipsHooks,
     | "useHoldings"
     | "useGivePass"
+    | "useAddBirthDate"
     | "useVoidPass"
     | "useSubscriptionsOf"
     | "usePauseSubscription"
@@ -76,6 +81,19 @@ export function PersonHoldings({
   const [reason, setReason] = useState("");
   const [said, setSaid] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
+  // The pass the host would not give at their age, and what it said.
+  const [aged, setAged] = useState<{ passTypeId: string; refusal: AgeRefusal } | null>(null);
+  const [ageProblem, setAgeProblem] = useState<string | null>(null);
+  const addBirthDate = memberships.useAddBirthDate();
+  // Voiding a pass and pausing need the reason too, which is asked for once, in the form at the
+  // end. Pressed without one, they go to that box as the form's own button does, and wait there:
+  // Enter in the box then does what was pressed, with the reason typed.
+  const reasonForm = useRef<HTMLFormElement>(null);
+  const waiting = useRef<((why: string) => void) | null>(null);
+  const withReason = (run: (why: string) => void) => {
+    waiting.current = run;
+    reasonForm.current?.requestSubmit();
+  };
   if (held.isPending) return <p aria-busy="true">Loading…</p>;
   if (held.error || !held.data)
     return <FieldError>We could not load their memberships.</FieldError>;
@@ -89,6 +107,32 @@ export function PersonHoldings({
     } catch (e) {
       setProblem(e instanceof Error ? e.message : "That did not work");
     }
+  }
+
+  async function givePass(passTypeId: string, anyway?: AnywayCall) {
+    setProblem(null);
+    setAgeProblem(null);
+    setSaid(null);
+    try {
+      await give.mutateAsync({ personId, passTypeId, reason, ...(anyway ? { anyway } : {}) });
+      setAged(null);
+      setSaid("The pass is given.");
+    } catch (e) {
+      const refusal = ageRefusal(e);
+      setAged(refusal ? { passTypeId, refusal } : null);
+      if (!refusal) setProblem(e instanceof Error ? e.message : "That did not work");
+    }
+  }
+
+  async function addDate(passTypeId: string, birthDate: string) {
+    setAgeProblem(null);
+    try {
+      await addBirthDate.mutateAsync({ personId, birthDate });
+    } catch (e) {
+      setAgeProblem(birthDateErrorWords(e));
+      return;
+    }
+    await givePass(passTypeId);
   }
 
   return (
@@ -105,9 +149,15 @@ export function PersonHoldings({
             {h.kind === "pass" && h.status === "active" ? (
               <Button
                 variant="outline"
-                disabled={voided.isPending || reason.trim().length < 3}
+                disabled={voided.isPending}
                 onClick={() =>
-                  void act(() => voided.mutateAsync({ passId: h.id, reason }), "The pass is void.")
+                  withReason(
+                    (why) =>
+                      void act(
+                        () => voided.mutateAsync({ passId: h.id, reason: why }),
+                        "The pass is void.",
+                      ),
+                  )
                 }
               >
                 Void this pass
@@ -129,11 +179,14 @@ export function PersonHoldings({
               {s.state === "paused" || s.change?.kind === "pause" ? (
                 <Button
                   variant="outline"
-                  disabled={unpause.isPending || reason.trim().length < 3}
+                  disabled={unpause.isPending}
                   onClick={() =>
-                    void act(
-                      () => unpause.mutateAsync({ id: s.id, reason }),
-                      "Asked to end the pause. It shows here once the payment provider confirms.",
+                    withReason(
+                      (why) =>
+                        void act(
+                          () => unpause.mutateAsync({ id: s.id, reason: why }),
+                          "Asked to end the pause. It shows here once the payment provider confirms.",
+                        ),
                     )
                   }
                 >
@@ -144,14 +197,17 @@ export function PersonHoldings({
                   className="flex flex-wrap items-end gap-2"
                   onSubmit={(e) => {
                     e.preventDefault();
-                    void act(
-                      () =>
-                        pause.mutateAsync({
-                          id: s.id,
-                          until: new Date(`${until}T00:00:00`).toISOString(),
-                          reason,
-                        }),
-                      "Asked to pause it. It shows paused once the payment provider confirms.",
+                    withReason(
+                      (why) =>
+                        void act(
+                          () =>
+                            pause.mutateAsync({
+                              id: s.id,
+                              until: new Date(`${until}T00:00:00`).toISOString(),
+                              reason: why,
+                            }),
+                          "Asked to pause it. It shows paused once the payment provider confirms.",
+                        ),
                     );
                   }}
                 >
@@ -165,14 +221,13 @@ export function PersonHoldings({
                       id={`pause-until-${s.id}`}
                       type="date"
                       value={until}
-                      onChange={(e) => setUntil(e.target.value)}
+                      onChange={(e) => {
+                        waiting.current = null;
+                        setUntil(e.target.value);
+                      }}
                     />
                   </Field>
-                  <Button
-                    type="submit"
-                    variant="outline"
-                    disabled={pause.isPending || reason.trim().length < 3}
-                  >
+                  <Button type="submit" variant="outline" disabled={pause.isPending}>
                     Pause membership
                   </Button>
                 </Form>
@@ -181,18 +236,27 @@ export function PersonHoldings({
           </Card>
         ))}
       <Form
+        ref={reasonForm}
         className="grid max-w-sm gap-2"
         onSubmit={(e) => {
           e.preventDefault();
-          void act(
-            () => give.mutateAsync({ personId, passTypeId: type, reason }),
-            "The pass is given.",
-          );
+          const run = waiting.current;
+          waiting.current = null;
+          if (run) return run(reason);
+          if (!type) return setProblem("Choose a pass");
+          void givePass(type);
         }}
       >
-        <Field need="required" missing="Choose a pass" className="gap-2">
+        <Field className="gap-2">
           <FieldLabel htmlFor="give-pass-type">Pass to give</FieldLabel>
-          <Select value={type} onValueChange={setType}>
+          <Select
+            value={type}
+            onValueChange={(next) => {
+              waiting.current = null;
+              setAged(null);
+              setType(next);
+            }}
+          >
             <SelectTrigger id="give-pass-type">
               <SelectValue />
             </SelectTrigger>
@@ -212,12 +276,46 @@ export function PersonHoldings({
             minLength={3}
             value={reason}
             onChange={(e) => setReason(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key !== "Enter" || !waiting.current) return;
+              e.preventDefault();
+              reasonForm.current?.requestSubmit();
+            }}
           />
         </Field>
-        <Button type="submit" disabled={give.isPending}>
+        {/* Its press gives a pass, whatever was pressed before the reason. */}
+        <Button
+          type="submit"
+          disabled={give.isPending}
+          onClick={() => {
+            waiting.current = null;
+          }}
+        >
           Give pass
         </Button>
       </Form>
+      {aged ? (
+        <LetPast
+          key={aged.refusal.message}
+          className="max-w-sm"
+          message={aged.refusal.message}
+          action="Give it anyway"
+          birthDate={
+            aged.refusal.rule === "birth_date_needed"
+              ? {
+                  name: aged.refusal.name,
+                  action: "Add and give the pass",
+                  onAdd: (date) => void addDate(aged.passTypeId, date),
+                }
+              : null
+          }
+          problem={ageProblem}
+          busy={give.isPending || addBirthDate.isPending}
+          onLetPast={(why) =>
+            void givePass(aged.passTypeId, passAlso(undefined, aged.refusal.rule, why))
+          }
+        />
+      ) : null}
       {said ? <p role="status">{said}</p> : null}
       {problem ? <FieldError>{problem}</FieldError> : null}
     </section>

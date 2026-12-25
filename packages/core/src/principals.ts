@@ -109,6 +109,9 @@ export type Role = (typeof ROLES)[number];
  * - `people:link` link a guardian to a dependant and end the link (stage 31a, ADR 0540): who may
  *   act for whom. Admins only by default, grantable as `orders:refund` is, and a person only
  *   whatever is granted (the operations are `actors: ["human"]`).
+ * - `people:hold` put a person on hold, end it, and limit what one person can book (stage 146,
+ *   ADR 2060): it also opens why someone is on hold and the private note. Admins only by default,
+ *   grantable as `orders:refund` is, and a person only whatever is granted.
  * - `agreements:manage` write agreement documents, and publish, attach, detach and retire them
  *   (stage 44, ADR 0640). Admins only by default, grantable as `orders:refund` is. Publishing,
  *   attaching, detaching and retiring are a person's whatever is granted (`actors: ["human"]`);
@@ -151,7 +154,7 @@ export type Role = (typeof ROLES)[number];
  * - `texts:read` read a person's texts, in and out (stage 98, ADR 1320 decision 9). Admins and
  *   members; never a viewer, a pack role or an AI caller, and not grantable.
  * - `texts:send` send a text to one person (`text.send`), a person's own act. Admins and members.
- * - `notes:clients` read notes kept to a client's coaches (level `coaches`) of every client
+ * - `notes:clients` read notes kept to those who look after a client (level `carers`) of every client
  *   (stage 56, ADR 0832): how a business's managers read them. Admins by default; grantable,
  *   restricted (never to oneself, never to a pack role's account), and nothing for an AI actor.
  * - `notes:sensitive` read sensitive notes (level `sensitive`), every opening audited. Admins by
@@ -212,6 +215,7 @@ export const PERMISSIONS = [
   "records:publish",
   "subscriptions:manage",
   "people:link",
+  "people:hold",
   "agreements:manage",
   "agreements:paper",
   "agreements:health",
@@ -285,6 +289,7 @@ export const GRANTABLE_PERMISSIONS = [
   "orders:refund",
   "subscriptions:manage",
   "people:link",
+  "people:hold",
   "agreements:manage",
   "agreements:paper",
   "agreements:health",

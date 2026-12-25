@@ -679,7 +679,7 @@ async function send(
     to,
     subject,
     text,
-    ...(signIn || routine || agreement ? { independent: true } : {}),
+    ...(signIn || routine || agreement || queueClass === "gift-cards" ? { independent: true } : {}),
     ...(agreement ? { attachments: [AGREEMENT_FILENAME] } : {}),
     ...(invoice ? { attachments: [INVOICE_FILENAMES[invoice.kind]] } : {}),
     ...(queueClass !== "caller" ? { queue: queueClass } : {}),
@@ -720,7 +720,7 @@ async function send(
           : signIn
             ? { tag: "fake.signin", label: "Send sign-in codes" }
             : routine
-              ? { tag: "fake.routine", label: "Send members' routine email" }
+              ? { tag: "fake.routine", label: "Send routine email" }
               : internal
                 ? { tag: "fake.internal", label: "Send internal mail" }
                 : { tag: "fake.send", label: "Send mail" },

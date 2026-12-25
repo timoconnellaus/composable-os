@@ -47,16 +47,23 @@ beforeAll(async () => {
 const OPENED = [
   // Stage 44 step 2 (ADR 0642): the caller's own agreements and their live dependants'.
   "me.agreements.accept",
+  "me.agreements.ask",
+  "me.agreements.askBusiness",
+  "me.agreements.asked",
   "me.agreements.due",
   "me.agreements.get",
   "me.agreements.list",
   "me.agreements.pdf",
   // Stage 48 step 4 (ADR 0711): what needs the caller's attention.
   "me.attention",
+  // Stage 144 (ADR 2040): the caller's own date of birth, or a dependant's.
+  "me.birthDate.get",
+  "me.birthDate.set",
   // Stage 53 step 7 (ADR 0803): the caller's own birthday.
   "me.birthday.get",
   "me.birthday.set",
   // Stage 62 step 1 (ADR 0890): the caller's own calendar link.
+  "me.calendar",
   "me.calendarFeed.revoke",
   "me.calendarFeed.rotate",
   "me.calendarFeed.status",
@@ -75,6 +82,11 @@ const OPENED = [
   // Stage 31a step 6 (ADR 0540): the caller's own family links.
   "me.family",
   "me.get",
+  // Getting in (stage 169, ADRs 2291 and 2292): may the caller come in now, and the door code.
+  "me.getIn",
+  "me.getIn.code",
+  // Whether the caller may book and come in (stage 146, ADR 2060).
+  "me.may",
   // Stage 30 step 3 (ADR 0673): checking one of the caller's own numbers by code.
   "me.phone.check",
   "me.phone.startCheck",
@@ -87,6 +99,8 @@ const OPENED = [
   "me.signOut",
   "me.update",
   "my.get",
+  // Stage 154 (ADR 2141): a field given for a while, as an online class's link is.
+  "my.given",
   "my.list",
 ];
 
@@ -108,13 +122,19 @@ describe("what this step opens", () => {
       expect(entry.hostInternal === true, entry.name).toBe(
         [
           "me.agreements.accept",
+          "me.agreements.ask",
+          "me.agreements.askBusiness",
+          "me.agreements.asked",
           "me.agreements.due",
           "me.agreements.get",
           "me.agreements.list",
           "me.agreements.pdf",
           "me.attention",
+          "me.birthDate.get",
+          "me.birthDate.set",
           "me.birthday.get",
           "me.birthday.set",
+          "me.calendar",
           "me.calendarFeed.revoke",
           "me.calendarFeed.rotate",
           "me.calendarFeed.status",
@@ -127,6 +147,9 @@ describe("what this step opens", () => {
           "me.documents.list",
           "me.email.change",
           "me.email.confirm",
+          "me.getIn",
+          "me.getIn.code",
+          "me.may",
           "me.phone.check",
           "me.phone.startCheck",
           "me.pin.clear",

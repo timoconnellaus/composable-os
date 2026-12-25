@@ -1,0 +1,285 @@
+{
+  "checks": [
+    {
+      "hash": "4d612d7f248eb42622547624114c161fb43f464942eb96d477457cb0caf91e44",
+      "at": "2026-12-24T00:59:05.646Z"
+    },
+    {
+      "hash": "6998c58b1805b4064ede3e107dfa6cd1e293146284a6791dba79f9ad273b4894",
+      "at": "2026-12-24T01:01:42.229Z",
+      "unchanged": "Only the unit after a number on the send list was dropped; nothing an answer rests on changed."
+    },
+    {
+      "hash": "6998c58b1805b4064ede3e107dfa6cd1e293146284a6791dba79f9ad273b4894",
+      "at": "2026-12-24T01:01:52.908Z"
+    },
+    {
+      "hash": "c7fcbb61af9ab1081abf6e16c90bec4fc489c039790c6ed940873f202b7794fa",
+      "at": "2026-12-24T08:20:51.918Z"
+    },
+    {
+      "hash": "bbfed9a18d3d7b8fa1031873a8f304792572962c977ef7b8b2ec1d091d8d1607",
+      "at": "2026-12-24T09:17:15.378Z"
+    }
+  ],
+  "answers": {
+    "rule-1": {
+      "is": "met",
+      "how": "Compared with the whole list. The owner's correction on this drawing (a minimum means order more, never don't transfer) went on the list the day it was given, and the drawing is redrawn to it: no warning, no Send anyway. His Undo on receiving is drawn too. Nothing departs.",
+      "of": "25d659737f96",
+      "at": "2026-12-24T09:17:15.378Z"
+    },
+    "rule-2": {
+      "is": "met",
+      "how": "Starts on Van stock before anything is asked for, sent or received. Asking goes from the van's list of parts to the load list's Not sent yet and the warehouse's To send; sending goes to Sent, not received yet; receiving ends with the van's numbers going up. The no cases: the place has fewer than were asked for (it sends what it has, the rest stays to send) or none (nothing to press), a request taken back before it is sent, and a sent transfer cancelled. Not sent yet names who sends and who asked.",
+      "of": "0bced9316f0f",
+      "at": "2026-12-24T09:17:15.378Z"
+    },
+    "rule-3": {
+      "is": "met",
+      "how": "Any trade's parts and places: a van, a warehouse, whoever holds each. Load list, a request from the van, send and receive with a short count are how ServiceM8, Simpro and Fergus stock transfers read. Minimums are each business's own, set on the office Stock screen, and only feed the list of what to order.",
+      "of": "1d5f209c7fe5",
+      "at": "2026-12-24T09:17:15.378Z"
+    },
+    "rule-4": {
+      "is": "met",
+      "how": "Ask for parts is on Van stock under the van's parts, Receive on the load list, Send on the parts asked for, Cancel request on a request not sent yet and Cancel transfer on a sent transfer, and the number that arrived is changed on its own row. Asking, sending and cancelling a request work the same way: one press, then Undo. Nothing explains itself in words.",
+      "of": "3c9c981589bd",
+      "at": "2026-12-24T09:17:15.378Z"
+    },
+    "2026-12-17-one-row-per-class-time": {
+      "is": "not for this",
+      "how": "A transfer happens once; nothing here repeats on several weekdays.",
+      "of": "78414dd992ee",
+      "at": "2026-12-24T09:17:15.378Z"
+    },
+    "2026-12-18-side-panel-leaves-the-calendar": {
+      "is": "not for this",
+      "how": "There is no side panel; the small sheets (how many to ask for, how many arrived, cancel a sent transfer) sit over the list they are about.",
+      "of": "167c82cd77df",
+      "at": "2026-12-24T09:17:15.378Z"
+    },
+    "2026-12-18-add-a-class-in-its-stream": {
+      "is": "met",
+      "how": "A request for parts is made from inside the van it is for: Ask for parts is on that van's stock screen and the request lands on that van's load list.",
+      "of": "27f8bd779c14",
+      "at": "2026-12-24T09:17:15.378Z"
+    },
+    "2026-12-18-warn-before-a-duplicate": {
+      "is": "not for this",
+      "how": "Nothing is saved to a library. A part already asked for says so on its row in the list (4 asked for), so a second request is made knowingly.",
+      "of": "4ad879a348df",
+      "at": "2026-12-24T09:17:15.378Z"
+    },
+    "2026-12-18-sessions-follow-the-class-days": {
+      "is": "not for this",
+      "how": "There are no numbered sessions; times are today's clock times.",
+      "of": "1f096dcb0642",
+      "at": "2026-12-24T09:17:15.378Z"
+    },
+    "2026-12-18-new-block-is-not-a-library-block": {
+      "is": "not for this",
+      "how": "No blank block or template can be made from stock.",
+      "of": "22fb8c94a8ef",
+      "at": "2026-12-24T09:17:15.378Z"
+    },
+    "2026-12-18-add-a-session-like-a-block": {
+      "is": "not for this",
+      "how": "The gym builder's sessions and blocks aren't part of a van's stock.",
+      "of": "e12d3650dcbe",
+      "at": "2026-12-24T09:17:15.378Z"
+    },
+    "2026-12-18-no-hover": {
+      "is": "met",
+      "how": "Every action is a visible button or row; the page has no hover styles.",
+      "of": "356a9bb534a3",
+      "at": "2026-12-24T09:17:15.378Z"
+    },
+    "2026-12-18-add-several-without-reopening": {
+      "is": "met",
+      "how": "Ask for parts keeps its list open after each part is asked for, as Add a part does in the approved crew app: the second part is one more press.",
+      "of": "1de1e920f5df",
+      "at": "2026-12-24T09:17:15.378Z"
+    },
+    "2026-12-18-command-palette-not-a-sheet": {
+      "is": "met",
+      "how": "Parts are picked from a searched list on a screen of its own, the phone's form of the Add box and the same one Add a part uses. The sheet only sets how many.",
+      "of": "d27eb49c67eb",
+      "at": "2026-12-24T09:17:15.378Z"
+    },
+    "2026-12-18-add-with-undo": {
+      "is": "met",
+      "how": "Asking, sending, receiving and taking back a request each act at once and offer Undo. Only cancelling a transfer that has been sent asks first, because by then the Undo has gone and it moves stock back (U11).",
+      "of": "45394431fe11",
+      "at": "2026-12-24T09:17:15.378Z"
+    },
+    "2026-12-18-queue-the-next-program": {
+      "is": "not for this",
+      "how": "A transfer has no run that another follows.",
+      "of": "7195492e2c4c",
+      "at": "2026-12-24T09:17:15.378Z"
+    },
+    "2026-12-20-same-session-every-day": {
+      "is": "not for this",
+      "how": "A class timetable is where one session is used every day; a transfer is one move of one part.",
+      "of": "85cbd67812e8",
+      "at": "2026-12-24T09:17:15.378Z"
+    },
+    "2026-12-20-blocks-from-another-programs-session": {
+      "is": "not for this",
+      "how": "There are no programs to borrow from.",
+      "of": "fd404cdec67f",
+      "at": "2026-12-24T09:17:15.378Z"
+    },
+    "2026-12-20-this-programs-days-first": {
+      "is": "met",
+      "how": "The list to ask from is every part, in name order, each with what this van has of it first, then what the warehouse has and what is already asked for.",
+      "of": "25c0f9986d63",
+      "at": "2026-12-24T09:17:15.378Z"
+    },
+    "2026-12-22-boards-are-each-gyms-own": {
+      "is": "not for this",
+      "how": "No board, step or trigger is drawn.",
+      "of": "bf9b3131dfe9",
+      "at": "2026-12-24T09:17:15.378Z"
+    },
+    "2026-12-22-all-trades-all-pricing": {
+      "is": "met",
+      "how": "Parts, vans and a warehouse suit any trade; only the made-up parts are electrical. No price is on it.",
+      "of": "31cbed043cb6",
+      "at": "2026-12-24T09:17:15.378Z"
+    },
+    "2026-12-22-board-steps-carry-automations": {
+      "is": "not for this",
+      "how": "Automations sit on a board's steps, and no board is on these screens.",
+      "of": "6fd7a9b03872",
+      "at": "2026-12-24T09:17:15.378Z"
+    },
+    "2026-12-22-one-shared-chat": {
+      "is": "not for this",
+      "how": "Nobody is texted from here.",
+      "of": "c64c23f39357",
+      "at": "2026-12-24T09:17:15.378Z"
+    },
+    "2026-12-22-first-and-last-name": {
+      "is": "not for this",
+      "how": "Names are shown, never typed.",
+      "of": "e5f670e6523a",
+      "at": "2026-12-24T09:17:15.378Z"
+    },
+    "2026-12-22-sessions-can-be-named": {
+      "is": "not for this",
+      "how": "A transfer goes by its two places and its part; nobody names it.",
+      "of": "e2eea605911f",
+      "at": "2026-12-24T09:17:15.378Z"
+    },
+    "2026-12-22-rename-by-double-click": {
+      "is": "not for this",
+      "how": "No name on these screens can be changed.",
+      "of": "af3b99fc72ce",
+      "at": "2026-12-24T09:17:15.378Z"
+    },
+    "2026-12-22-start-relative-to-a-date": {
+      "is": "not for this",
+      "how": "Relative start dates belong to programs.",
+      "of": "843fe5dd1e0c",
+      "at": "2026-12-24T09:17:15.378Z"
+    },
+    "2026-12-22-a-page-that-sells-is-rich": {
+      "is": "not for this",
+      "how": "Staff see these screens at work; nothing is sold on them.",
+      "of": "4e377e056765",
+      "at": "2026-12-24T09:17:15.378Z"
+    },
+    "2026-12-22-quiet-card-stands-out": {
+      "is": "not for this",
+      "how": "Cards that go quiet are leads on a board. A transfer not received stays listed under Sent, not received yet.",
+      "of": "a084a0aa6782",
+      "at": "2026-12-24T09:17:15.378Z"
+    },
+    "2026-12-22-deposit-on-each-quote": {
+      "is": "not for this",
+      "how": "No quote, price or deposit is on these screens.",
+      "of": "116bf13beb22",
+      "at": "2026-12-24T09:17:15.378Z"
+    },
+    "2026-12-22-recordings-start-empty": {
+      "is": "met",
+      "how": "Asking starts with an empty search and nothing asked for, and two parts are added one after the other. The other recordings start before anything is received or sent, and the number that arrived is set in the recording.",
+      "of": "9b271fc64e68",
+      "at": "2026-12-24T09:17:15.378Z"
+    },
+    "2026-12-22-hours-limit-is-a-warning": {
+      "is": "not for this",
+      "how": "No hours are judged, and by the owner's correction a part's minimum is no limit on a send at all.",
+      "of": "504832bddea9",
+      "at": "2026-12-24T09:17:15.378Z"
+    },
+    "2026-12-22-mark-only-optional-fields": {
+      "is": "met",
+      "how": "The one field is the search, which needs no mark. Buttons always work.",
+      "of": "079419f85eb5",
+      "at": "2026-12-24T09:17:15.378Z"
+    },
+    "2026-12-22-hours-warning-orange-with-a-reason": {
+      "is": "not for this",
+      "how": "No warning that can be overridden is left on these screens: the one there was (below a minimum, with Send anyway) is taken out by the owner's correction.",
+      "of": "5928566ae79d",
+      "at": "2026-12-24T09:17:15.378Z"
+    },
+    "2026-12-22-crm-boards-in-the-first-version": {
+      "is": "not for this",
+      "how": "This is the stock side of the product; its CRM is drawn in trade/crm.",
+      "of": "567947db87c5",
+      "at": "2026-12-24T09:17:15.378Z"
+    },
+    "2026-12-22-consent-the-usual-way": {
+      "is": "not for this",
+      "how": "Nobody is asked to agree to anything.",
+      "of": "bf4d59689b3b",
+      "at": "2026-12-24T09:17:15.378Z"
+    },
+    "2026-12-22-consent-yes-or-no": {
+      "is": "not for this",
+      "how": "Marketing isn't mentioned, and no tick box is on these screens.",
+      "of": "4fad2f6a7125",
+      "at": "2026-12-24T09:17:15.378Z"
+    },
+    "2026-12-23-move-a-visit-to-times-that-work": {
+      "is": "not for this",
+      "how": "No booking is moved, and nothing here is offered or held back by a rule.",
+      "of": "f32f08a50271",
+      "at": "2026-12-24T09:17:15.378Z"
+    },
+    "2026-12-23-directions-from-the-map-icon": {
+      "is": "not for this",
+      "how": "No visit or address is opened from these screens.",
+      "of": "af8b1fa055fb",
+      "at": "2026-12-24T09:17:15.378Z"
+    },
+    "2026-12-24-a-list-that-shows-a-shortage": {
+      "is": "met",
+      "how": "This is the phone side of those transfers: what the office asks for from the shortage list is what a van sends and receives here, and a van that runs short can ask for itself. A send that leaves the warehouse below a minimum puts the part on that same list for the office.",
+      "of": "dfc1e51c77ba",
+      "at": "2026-12-24T09:17:15.378Z"
+    },
+    "2026-12-24-an-opened-photo-has-a-download": {
+      "is": "not for this",
+      "how": "No photo is on these screens.",
+      "of": "e8868d513688",
+      "at": "2026-12-24T09:17:15.378Z"
+    },
+    "2026-12-24-a-parent-is-asked-about-the-child": {
+      "is": "not for this",
+      "how": "Nobody answers questions for another person on these screens.",
+      "of": "e39bdcd371bf",
+      "at": "2026-12-24T09:17:15.378Z"
+    },
+    "2026-12-24-a-minimum-means-order-more-never": {
+      "is": "met",
+      "how": "Pat sends Van 2's load with the warehouse going below its minimum of batten holders: nothing warns and nothing is ticked. The warehouse has 1 conduit of the 3 asked for, so 1 goes and the notice names the 2 conduit still to send. A part the warehouse has none of can still be asked for from the van.",
+      "of": "85603b395591",
+      "at": "2026-12-24T09:17:15.378Z"
+    }
+  }
+}

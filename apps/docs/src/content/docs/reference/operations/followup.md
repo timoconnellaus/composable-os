@@ -83,6 +83,7 @@ Follow-ups across every card, or one card's (group): coming up (soonest first; h
 | `items[].held` | boolean | yes |   | Due, and waiting for a person to send it |
 | `items[].reason` | `"moved"`, `"ended"`, `"replied"`, `"skipped"`, `"stopped"`, `"no_consent"`, `"said_no"`, `"stopped_texts"`, `"no_number"`, `"texts_off"`, `"not_set_up"`, `"too_long"`, `"missing_detail"`, `"failed"`, `"child"` or null | yes |   |   |
 | `items[].why` | string or null | yes |   | Why it was not sent, in words |
+| `items[].from` | string or null | yes |   | For one stopped by their no to offers: where that no came from, in words |
 | `items[].settledAt` | string or null | yes |   |   |
 | `more` | boolean | yes |   |   |
 
@@ -119,7 +120,7 @@ The follow-ups of one step: each a text or a task, how long after a card arrives
 
 ## followUp.plan.save
 
-Saves the follow-ups of one step as a whole: at most eight, each a text or a task, due at once or 1 or 2 hours, 1, 2, 3 or 5 days or a week after a card arrives. A text's words may hold {first name}, {business name} and {my first name}; the host adds the business's name first and the stop line last, and it must fit two texts. Cards already on the step keep what was lined up for them. `marketing` (true unless a person says otherwise): every text after the one that answers the enquiry is an offer and needs the person's yes to offers by text; false says the step's texts are about the person's own enquiry, quote or job, which need no yes (a STOP still stops them). Admins only, and only a person: these words go out with nobody pressing Send, and which texts are marketing is a legal matter.
+Saves the follow-ups of one step as a whole: at most eight, each a text or a task, due at once or 1 or 2 hours, 1, 2, 3 or 5 days or a week after a card arrives. A text's words may hold {first name}, {business name}, {my first name} and {booking link}, and the blanks a pack declares for the record that moves cards here (`journey.signals` lists them); the host adds the business's name first and the stop line last, and it must fit two texts. Cards already on the step keep what was lined up for them. `marketing` (true unless a person says otherwise): every text after the one that answers the enquiry is an offer and needs the person's yes to offers by text; false says the step's texts are about the person's own enquiry, quote or job, which need no yes (a STOP still stops them). Admins only, and only a person: these words go out with nobody pressing Send, and which texts are marketing is a legal matter.
 
 |  |  |
 | --- | --- |
@@ -312,6 +313,9 @@ A pack's code says a card reached a step: the step's follow-ups are lined up for
 | `record` | object or null |   |   |   |
 | `record.object` | string | yes | max length 81 |   |
 | `record.id` | string | yes | max length 100 |   |
+| `subject` | object or null |   |   | The person's record the words are about (a service come due): the blanks its pack declares are filled from it when a follow-up is due |
+| `subject.object` | string | yes | max length 81 |   |
+| `subject.id` | string | yes | max length 100 |   |
 | `enquiry` | boolean |   | default `false` | True only when the person made this enquiry themselves (a form they sent, a new person staff added as an enquiry): the step's first text may then go without a yes to offers by text. Never for a person already on file added by hand, a card another pack's event made, or a card that came back |
 
 ### Output

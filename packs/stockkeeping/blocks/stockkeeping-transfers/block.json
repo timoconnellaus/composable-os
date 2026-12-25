@@ -1,0 +1,25 @@
+{
+  "name": "stockkeeping-transfers",
+  "pack": "stockkeeping",
+  "skin": "web",
+  "operations": [
+    "x.stockkeeping.transfers",
+    "x.stockkeeping.sendTransfer",
+    "x.stockkeeping.receiveTransfer",
+    "x.stockkeeping.cancelTransfer",
+    "user.list"
+  ],
+  "files": ["transfers.tsx", "LICENSE"],
+  "dependsOn": [
+    "ui-alert-dialog",
+    "ui-button",
+    "ui-empty-state",
+    "ui-field",
+    "ui-item-sheet",
+    "ui-queue"
+  ],
+  "packages": {
+    "@composable-os/client": "*",
+    "@composable-os/pack-stockkeeping": "*"
+  }
+}

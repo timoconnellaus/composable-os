@@ -1,0 +1,11 @@
+{
+  "name": "web-account-credit",
+  "pack": null,
+  "skin": "web",
+  "operations": ["credit.mine", "giftCard.add"],
+  "files": ["credit.tsx", "LICENSE"],
+  "dependsOn": ["ui-button", "ui-field", "ui-input", "ui-toggle-group"],
+  "packages": {
+    "@composable-os/client": "*"
+  }
+}

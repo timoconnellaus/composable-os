@@ -1,6 +1,7 @@
 // Courses (stage 42): video courses a studio sells, one at a time or in fixed bundles, which a
-// buyer watches lesson by lesson on the web and in the app. Requires Programs (a lesson can be a
-// training session). A product that does not list it has none of this.
+// buyer watches lesson by lesson on the web and in the app. It requires no other pack; beside
+// Programs a lesson can also be a training session (the `sessionLesson` part). A product that does
+// not list it has none of this.
 //
 // Everything that is a rule is the host's, declared here as behaviours (ADR 0404):
 //   - a course and a bundle are `publishable` with a public half (ADRs 0446, 0442): staff and the
@@ -21,7 +22,7 @@
 import { type AgreementsSpec, defineExtension } from "@composable-os/sdk";
 import { coursesAutomations } from "./automations.ts";
 import { coursesDashboards } from "./dashboards.ts";
-import { OUTLINE_MAX_BYTES, OUTLINE_SCHEMA } from "./outline.ts";
+import { OUTLINE_MAX_BYTES, OUTLINE_SCHEMA, SESSION_LESSON } from "./outline.ts";
 import {
   buy,
   catalogue,
@@ -55,25 +56,16 @@ export default defineExtension({
   id: "courses",
   version: "0.1.0",
   contractVersion: 1,
-  // General, with the one known breach of the tier rule: it requires Programs, a domain pack, for
-  // the session lesson. The dated exception is the SDK's (`TIER_EXCEPTIONS`, 2026-12-03); stage 78
-  // step 6 makes the session lesson a part that needs Programs and removes it.
   tier: "general",
   label: "Courses",
   description:
-    "Video courses sold one at a time or in bundles, watched lesson by lesson, with progress. " +
-    "A lesson can be a training session from Programs.",
-  // A session lesson is a Programs program, and a text lesson (and a video's notes) is drawn by
-  // Content's rich text blocks (`content-rich-text`, `content-native-rich-text`) in the player:
-  // the host installs Courses only beside both, and `cos add` brings Content's block with it.
-  requires: ["programs", "content"],
+    "Video courses sold one at a time or in bundles, watched lesson by lesson, with progress.",
   permissions: {
-    // person.get: a student's name in the stats. programs.*: a session lesson's program, its
-    // assignment and dated sessions, made by x.programs.assign for the student (step 6).
-    read: ["person", "programs.program", "programs.assignment", "programs.session"],
-    write: ["programs.assignment", "programs.session"],
+    // person.get: a student's name in the stats.
+    read: ["person"],
+    write: [],
     // record.* and my.* are not listed: listed, they would reach every object. Courses' own
-    // objects need no grant, and Programs' are the read and write lists above.
+    // objects need no grant.
     operations: [
       "public.list",
       "public.get",
@@ -89,8 +81,6 @@ export default defineExtension({
       // a person published it.
       "me.get",
       "content.list",
-      // A session lesson's program, assigned to its student on their first open (step 6).
-      "x.programs.assign",
     ],
     modules: ["ops", "ai"],
   },
@@ -155,12 +145,12 @@ export default defineExtension({
           max: 600,
           step: 1,
         },
-        coachName: { type: "text", label: "Coach" },
-        coachAbout: { type: "text", label: "About the coach" },
+        coachName: { type: "text", label: "{Term:staffmember}" },
+        coachAbout: { type: "text", label: "About the {term:staffmember}" },
         showReviews: {
           type: "boolean",
-          label: "Show members' reviews",
-          description: "On: the reviews members have written show on its page.",
+          label: "Show {term:customers}' reviews",
+          description: "On: the reviews {term:customers} have written show on its page.",
         },
         price: { type: "currency", label: "Price", required: true },
         onSaleFrom: { type: "datetime", label: "On sale from" },
@@ -458,7 +448,7 @@ export default defineExtension({
       icon: "star",
       titleField: "by",
       description:
-        "What a member who has a course says of it: stars and a few words, under their first " +
+        "What a {term:customer} who has a course says of it: stars and a few words, under their first " +
         "name. Shown on the course's page once someone at the business publishes it.",
       // In no menu: a program's reviews are shown and hidden on its Sales page (Programs).
       fields: {
@@ -468,7 +458,7 @@ export default defineExtension({
           description: "The first name it is shown under.",
         },
         course: { type: "relation", label: "Course", to: "courses.course" },
-        holder: { type: "relation", label: "Member", to: "person" },
+        holder: { type: "relation", label: "{Term:customer}", to: "person" },
         stars: { type: "number", label: "Stars", min: 1, max: 5, step: 1 },
         words: { type: "longText", label: "Review" },
       },
@@ -601,7 +591,6 @@ export default defineExtension({
       order: 36,
     },
   },
-  automations: coursesAutomations,
   grantable: ["courses:enrol"],
   tools: {
     catalogue,
@@ -615,9 +604,30 @@ export default defineExtension({
     endEnrolment,
     stats,
     draft,
-    startSession,
     reviews,
     reviewWrite,
+  },
+  parts: {
+    // A lesson that is a training session (stage 78 step 6): the lesson's kind in the outline, the
+    // student's own session for it, and the assignment made on their first open. On whenever
+    // Programs is, so a business without Programs has Courses and none of this.
+    sessionLesson: {
+      label: "Training sessions as lessons",
+      description:
+        "A lesson can be a session of a Programs program, assigned to the student when they " +
+        "first open the course.",
+      needs: ["programs"],
+      permissions: {
+        // A session lesson's program, its assignment and dated sessions, made by
+        // x.programs.assign for the student.
+        read: ["programs.program", "programs.assignment", "programs.session"],
+        write: ["programs.assignment", "programs.session"],
+        operations: ["x.programs.assign"],
+      },
+      tools: { startSession },
+      automations: coursesAutomations,
+      documentVariants: { "course.outline": { "sections.lessons": { session: SESSION_LESSON } } },
+    },
   },
   // A staff screen in the product's admin (stage 47, ADR 0660): the course builder, a tab on the
   // course (it builds one course). It saves the course through the host's record writes, so it is

@@ -193,7 +193,7 @@ const raw = (text: string, parameters: readonly unknown[] = []) =>
 /** SQLSTATE for a schema that is there already. */
 const DUPLICATE_SCHEMA = "42P06";
 
-/** The line of registry.sql after which every statement runs again at each upgrade (ADR 1810). */
+/** The line of registry.sql after which every statement runs again at each upgrade (ADR 1820). */
 export const REGISTRY_UPGRADE_MARK = "-- registry:upgrade";
 
 /** The statements of registry.sql after its `REGISTRY_UPGRADE_MARK` line; none without one. */
@@ -378,7 +378,7 @@ export interface WebHostnameRow {
 
 /**
  * The client a verified `web` hostname is of (cos-front's one exact lookup), or null. Never one
- * under a product's domain: no client's own pages are served there (ADR 1810), whatever the row says.
+ * under a product's domain: no client's own pages are served there (ADR 1820), whatever the row says.
  */
 export async function readPostgresWebHostname(
   registry: CrmDb,
