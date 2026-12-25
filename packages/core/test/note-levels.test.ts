@@ -1,4 +1,4 @@
-// Stage 56 step 1 (ADRs 0830, 0831, 0832): note levels. A `coaches` note is read by its author,
+// Stage 56 step 1 (ADRs 0830, 0831, 0832): note levels. A `carers` note is read by its author,
 // the staff who look after its Person, admins and holders of notes:clients, each read audited; a
 // `sensitive` note by its author, admins and holders of notes:sensitive, listed locked and opened
 // one at a time, each opening audited. Both are out of every bulk path (timelines of those who may
@@ -51,7 +51,7 @@ async function timelineIds(user: ActingUser, actor: Actor = "human", recordId = 
 
 async function log(
   user: ActingUser,
-  level: "staff" | "coaches" | "sensitive",
+  level: "staff" | "carers" | "sensitive",
   body: string,
   links: { object: string; id: string }[] = [{ object: "person", id: person }],
 ) {
@@ -95,13 +95,13 @@ beforeAll(async () => {
   await invoke("carer.set", { personId: person, userId: carer.id }, as(admin));
 });
 
-describe("a note kept to a client's coaches", () => {
+describe("a note kept to those who look after a client", () => {
   let note: string;
   let word: string;
 
   beforeAll(async () => {
     word = unique("coachword");
-    note = (await log(author, "coaches", `Session: ${word} squats went well`)).id;
+    note = (await log(author, "carers", `Session: ${word} squats went well`)).id;
   });
 
   it("is read by its author, the coach who looks after the person, admins and notes:clients", async () => {
@@ -109,7 +109,7 @@ describe("a note kept to a client's coaches", () => {
       const items = await timelineIds(reader);
       const found = items.find((a) => a.id === note);
       expect(found, reader.name).toMatchObject({
-        level: "coaches",
+        level: "carers",
         body: expect.stringContaining(word),
       });
       const one = await invoke("activity.get", { id: note }, as(reader));
@@ -198,11 +198,11 @@ describe("a note kept to a client's coaches", () => {
     await invoke("carer.end", { id: row.id }, as(admin));
     expect((await timelineIds(coach)).map((a) => a.id)).not.toContain(note);
     // Their own note stays theirs after they stop looking after the person.
-    const own = (await log(coach, "coaches", "Their own")).id;
+    const own = (await log(coach, "carers", "Their own")).id;
     expect((await timelineIds(coach)).map((a) => a.id)).toContain(own);
 
     const leaver = await createUser("member");
-    const theirs = (await log(leaver, "coaches", "Before leaving")).id;
+    const theirs = (await log(leaver, "carers", "Before leaving")).id;
     expect((await timelineIds(leaver)).map((a) => a.id)).toContain(theirs);
     await rawSql.run(
       "UPDATE core_user SET deactivated_at = ? WHERE id = ?",
@@ -280,12 +280,12 @@ describe("a sensitive note", () => {
 });
 
 describe("AI actors", () => {
-  let coaches: string;
+  let carers: string;
   let sensitive: string;
   let staff: string;
 
   beforeAll(async () => {
-    coaches = (await log(admin, "coaches", `AI-hidden ${unique("a")}`)).id;
+    carers = (await log(admin, "carers", `AI-hidden ${unique("a")}`)).id;
     sensitive = (await log(admin, "sensitive", `AI-hidden ${unique("b")}`)).id;
     staff = (await log(admin, "staff", "A long staff note ".repeat(60))).id;
   });
@@ -294,9 +294,9 @@ describe("AI actors", () => {
     for (const actor of ["assistant", "mcp", "automation"] as const) {
       for (const user of [admin, manager, keeper, carer]) {
         const ids = (await timelineIds(user, actor)).map((a) => a.id);
-        expect(ids).not.toContain(coaches);
+        expect(ids).not.toContain(carers);
         expect(ids).not.toContain(sensitive);
-        for (const id of [coaches, sensitive]) {
+        for (const id of [carers, sensitive]) {
           expect((await refusal(invoke("activity.get", { id }, as(user, actor)))).code).toBe(
             "not_found",
           );
@@ -307,17 +307,17 @@ describe("AI actors", () => {
       }
       const audit = await invoke("audit.list", { limit: 200 }, as(admin, actor));
       const touched = audit.items.flatMap((row) => row.changes.map((c) => c.recordId));
-      expect(touched).not.toContain(coaches);
+      expect(touched).not.toContain(carers);
       expect(touched).not.toContain(sensitive);
       expect(audit.items.map((row) => row.operation)).not.toContain("note.open");
     }
   });
 
   it("never have them in summaries or embeddings", async () => {
-    expect(await activitySummaryInput(db.query, coaches)).toBeNull();
+    expect(await activitySummaryInput(db.query, carers)).toBeNull();
     expect(await activitySummaryInput(db.query, sensitive)).toBeNull();
     expect(await activitySummaryInput(db.query, staff)).not.toBeNull();
-    const texts = await embeddingTexts(db.query, "activity", [coaches, sensitive, staff]);
+    const texts = await embeddingTexts(db.query, "activity", [carers, sensitive, staff]);
     expect([...texts.keys()]).toEqual([staff]);
   });
 
@@ -326,13 +326,13 @@ describe("AI actors", () => {
       const write = await refusal(
         invoke(
           "activity.log",
-          { type: "note", body: "x", level: "coaches", links: [{ object: "person", id: person }] },
+          { type: "note", body: "x", level: "carers", links: [{ object: "person", id: person }] },
           as(admin, actor),
         ),
       );
       expect(write.code).toBe("forbidden");
       const raise = await refusal(
-        invoke("activity.update", { id: staff, level: "coaches" }, as(admin, actor)),
+        invoke("activity.update", { id: staff, level: "carers" }, as(admin, actor)),
       );
       expect(raise.details?.rule).toBe("note_level_person");
       const carerSet = await refusal(
@@ -363,8 +363,8 @@ describe("who changes a note and its level", () => {
   it("anyone who may change it raises a level; lowering needs notes:manage, a person", async () => {
     const word = unique("raised");
     const note = (await log(author, "staff", `Was staff ${word}`)).id;
-    const raised = await invoke("activity.update", { id: note, level: "coaches" }, as(author));
-    expect(raised.level).toBe("coaches");
+    const raised = await invoke("activity.update", { id: note, level: "carers" }, as(author));
+    expect(raised.level).toBe("carers");
     expect((await timelineIds(member)).map((a) => a.id)).not.toContain(note);
     const search = await invoke("search.global", { query: word }, as(admin));
     expect(search.hits).toEqual([]);
@@ -390,14 +390,14 @@ describe("who changes a note and its level", () => {
     );
     const note = (await log(managerOnly, "sensitive", "Theirs")).id;
     const refused = await refusal(
-      invoke("activity.update", { id: note, level: "coaches" }, as(managerOnly)),
+      invoke("activity.update", { id: note, level: "carers" }, as(managerOnly)),
     );
     expect(refused.details?.rule).toBe("note_level_lower");
   });
 
   it("a kept note is about exactly one Person, and only a note has a level", async () => {
     const two = await refusal(
-      log(author, "coaches", "Two people", [
+      log(author, "carers", "Two people", [
         { object: "person", id: person },
         { object: "person", id: otherPerson },
       ]),
@@ -407,9 +407,9 @@ describe("who changes a note and its level", () => {
       log(author, "sensitive", "Nobody", [{ object: "organisation", id: "org_none" }]),
     );
     expect(none.details?.rule).toBe("note_one_person");
-    // A supplier's Messages tab: a client's coaches is about a person, never an organisation.
+    // A supplier's Messages tab: those who look after a client is about a person, never an organisation.
     const onOrganisation = await refusal(
-      log(author, "coaches", "Supplier", [{ object: "organisation", id: "org_none" }]),
+      log(author, "carers", "Supplier", [{ object: "organisation", id: "org_none" }]),
     );
     expect(onOrganisation.details?.rule).toBe("note_one_person");
     const call = await invoke(
@@ -418,7 +418,7 @@ describe("who changes a note and its level", () => {
       as(author),
     );
     const level = await refusal(
-      invoke("activity.update", { id: call.id, level: "coaches" }, as(author)),
+      invoke("activity.update", { id: call.id, level: "carers" }, as(author)),
     );
     expect(level).toMatchObject({ code: "invalid_input", details: { field: "level" } });
   });
@@ -470,7 +470,7 @@ describe("the timeline read with the note scope, in a bounded number of statemen
     const counts: number[][] = [];
     for (const total of [3, 60]) {
       while ((await timelineIds(admin, "human", busy)).length < total) {
-        const level = (["staff", "coaches", "sensitive"] as const)[counts.length % 3] ?? "staff";
+        const level = (["staff", "carers", "sensitive"] as const)[counts.length % 3] ?? "staff";
         await invoke(
           "activity.log",
           { type: "note", body: unique("n"), level, links: [{ object: "person", id: busy }] },
@@ -481,7 +481,7 @@ describe("the timeline read with the note scope, in a bounded number of statemen
           {
             type: "note",
             body: unique("n"),
-            level: "coaches",
+            level: "carers",
             links: [{ object: "person", id: busy }],
           },
           as(admin),
@@ -507,13 +507,13 @@ describe("copies of a kept note's text", () => {
   it("the Trash names a kept note by its type, never its text, even to those who may read it", async () => {
     const word = unique("trashword");
     const sensitive = (await log(member, "sensitive", `${word} torn ACL`)).id;
-    const coaches = (await log(member, "coaches", `${word} knee`)).id;
+    const carers = (await log(member, "carers", `${word} knee`)).id;
     await invoke("activity.delete", { id: sensitive }, as(member));
-    await invoke("activity.delete", { id: coaches }, as(member));
+    await invoke("activity.delete", { id: carers }, as(member));
     for (const reader of [keeper, admin, member]) {
       const items = (await invoke("trash.list", { object: "activity", limit: 100 }, as(reader)))
         .items;
-      for (const item of items.filter((i) => i.id === sensitive || i.id === coaches)) {
+      for (const item of items.filter((i) => i.id === sensitive || i.id === carers)) {
         expect(item.name).toBe("note");
       }
       expect(JSON.stringify(items)).not.toContain(word);
@@ -560,7 +560,7 @@ describe("copies of a kept note's text", () => {
         )
       )?.n;
     await rawSql.run("DELETE FROM core_embedding_queue WHERE record_id = ?", note);
-    await invoke("activity.update", { id: note, level: "coaches" }, as(author));
+    await invoke("activity.update", { id: note, level: "carers" }, as(author));
     expect(await queued()).toBe(1);
     expect((await embeddingTexts(db.query, "activity", [note])).size).toBe(0);
     await rawSql.run("DELETE FROM core_embedding_queue WHERE record_id = ?", note);
@@ -574,7 +574,7 @@ describe("copies of a kept note's text", () => {
     const note = (await log(author, "staff", `${word} first`)).id;
     await invoke("activity.update", { id: note, body: `${word} second` }, as(author));
     expect(await auditHolding(word)).toBeGreaterThan(0);
-    await invoke("activity.update", { id: note, level: "coaches" }, as(author));
+    await invoke("activity.update", { id: note, level: "carers" }, as(author));
     expect(await auditHolding(word)).toBe(0);
     const marks = await rawSql.all<{ operation: string }>(
       "SELECT operation FROM core_audit_redactions WHERE record_id = ?",
@@ -589,7 +589,7 @@ describe("who looks after whom", () => {
   it("nobody sets themselves with people:link alone", async () => {
     const linker = await createUser("member");
     await invoke("user.setPermissions", { id: linker.id, permissions: ["people:link"] }, as(admin));
-    const note = (await log(author, "coaches", "Not theirs")).id;
+    const note = (await log(author, "carers", "Not theirs")).id;
     const self = await refusal(
       invoke("carer.set", { personId: person, userId: linker.id }, as(linker)),
     );
@@ -606,7 +606,7 @@ describe("who looks after whom", () => {
     const p = (await invoke("person.create", { displayName: unique("Trashed") }, as(admin))).id;
     const coach = await createUser("member");
     await invoke("carer.set", { personId: p, userId: coach.id }, as(admin));
-    const note = (await log(author, "coaches", "About someone", [{ object: "person", id: p }])).id;
+    const note = (await log(author, "carers", "About someone", [{ object: "person", id: p }])).id;
     expect((await invoke("activity.get", { id: note }, as(coach))).id).toBe(note);
     await invoke("person.delete", { id: p }, as(admin));
     expect((await refusal(invoke("activity.get", { id: note }, as(coach)))).code).toBe("not_found");
@@ -615,8 +615,8 @@ describe("who looks after whom", () => {
 
 describe("a note's level changed meanwhile", () => {
   it("fails a change planned from the old level whole", async () => {
-    const note = (await log(author, "coaches", "Racing")).id;
-    // The author's edit reads the note at `coaches`; an admin raises it before the edit commits.
+    const note = (await log(author, "carers", "Racing")).id;
+    // The author's edit reads the note at `carers`; an admin raises it before the edit commits.
     const racing = racingDatabase(db, {
       beforeBatch: () =>
         rawSql.run("UPDATE core_activity SET level = 'sensitive' WHERE id = ?", note),

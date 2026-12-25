@@ -11,7 +11,7 @@ export const noteKinds: Out<"note.kinds.list"> = {
       name: "General",
       defaultLevel: "staff",
       lowestLevel: "staff",
-      levels: ["staff", "coaches", "sensitive"],
+      levels: ["staff", "carers", "sensitive"],
       sections: [],
       active: true,
     },
@@ -19,9 +19,9 @@ export const noteKinds: Out<"note.kinds.list"> = {
       id: "nk_session",
       key: "session",
       name: "Session note",
-      defaultLevel: "coaches",
+      defaultLevel: "carers",
       lowestLevel: "staff",
-      levels: ["staff", "coaches", "sensitive"],
+      levels: ["staff", "carers", "sensitive"],
       sections: [
         {
           key: "worked_on",
@@ -44,8 +44,8 @@ export const noteKinds: Out<"note.kinds.list"> = {
       key: "injury",
       name: "Injury",
       defaultLevel: "sensitive",
-      lowestLevel: "coaches",
-      levels: ["coaches", "sensitive"],
+      lowestLevel: "carers",
+      levels: ["carers", "sensitive"],
       sections: [
         { key: "what", label: "What happened", hint: null, required: true },
         { key: "advice", label: "Advice given", hint: null, required: false },

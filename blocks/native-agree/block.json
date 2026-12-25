@@ -7,7 +7,7 @@
     "me.agreements.accept",
     "me.agreements.asked",
     "me.agreements.ask",
-    "me.agreements.askGym"
+    "me.agreements.askBusiness"
   ],
   "files": [
     "agree-screen.tsx",

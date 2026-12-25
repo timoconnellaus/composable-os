@@ -384,6 +384,8 @@ none (pack tables come from the reconciler). Stock per place is stage 37 step 14
 | 17 | Rostering names no other pack's role | pack |
 | 18 | Every general pack tried on a gym and a trades business (ADR 1910) | tests |
 | 19 | One kind of board: a Pipelines card takes the staged archetype (ADR 1920) | refactor |
+| 20 | Stock's purchase orders, receipts, quick stock-in and write-offs | pack |
+| 21 | The platform's own stored words name no industry (ADR 1940) | refactor |
 
 ## Decided by this spec, open to override
 
@@ -515,3 +517,8 @@ build step changes its own line here (CONTRIBUTING.md, Working in parallel).
 
 - **Step 20** — not built — needs: step 15 — Purchase orders, receipts, quick stock-in and write-offs in
   Stock, and the suppliers' fields with them (step 15's points 1 and 3)
+
+- **Step 21** — in progress — branch `timoconnellaus/reuse-neutral-core` — The platform's stored words
+  name no industry (ADR 1940): a note's level `coaches` is `carers` and an ask to agree made to the
+  `gym` is made to the `business` (`me.agreements.askBusiness`). Migration 2100 rewrites them and is
+  marked breaking. No screen changes

@@ -79,3 +79,8 @@ label change; an AI's draft waiting for a person with `notes:manage`, and an AI 
 and the retiring; and the review of PR #434's sequences: an erase scrubbing sections, Note refused
 a required section (operation and trigger), the body limit over sections, an AI refused a kind
 move, and a move leaving the old sections and meeting the new template. `packages/client/test/notes.test.ts`: the composer's draft logic.
+
+## Amended 2026-12-25: the word is `carers`
+
+The level this ADR calls `coaches` is stored, sent and answered as `carers`
+([ADR 1940](1940-the-platforms-stored-words-name-no-industry.md)). The rule is the same.

@@ -49,7 +49,7 @@ const me = (buyer: Buyer) => outside(buyer.principal);
 async function log(
   user: ActingUser,
   body: string,
-  level: "staff" | "coaches" | "sensitive",
+  level: "staff" | "carers" | "sensitive",
   people: string[],
 ): Promise<string> {
   const note = await invoke(
@@ -101,7 +101,7 @@ describe("nothing is shared until a person shares it", () => {
     const who = client.principal.personId;
     const notes = [
       await log(author, "A staff note", "staff", [who]),
-      await log(author, "A coaches note", "coaches", [who]),
+      await log(author, "A carers note", "carers", [who]),
       await log(author, "A sensitive note", "sensitive", [who]),
     ];
     expect(await listed(client)).toEqual([]);
@@ -133,7 +133,7 @@ describe("nothing is shared until a person shares it", () => {
 describe("a shared note", () => {
   it("is read by the client it is about, and by nobody else's account", async () => {
     const text = unique("Shared-text");
-    const id = await log(author, text, "coaches", [client.principal.personId]);
+    const id = await log(author, text, "carers", [client.principal.personId]);
     const shared = await invoke("note.share", { id }, as(author));
     expect(shared).toMatchObject({ id, personId: client.principal.personId });
     expect(shared.sharedAt).toBeTruthy();
@@ -218,7 +218,7 @@ describe("a shared note", () => {
 
 describe("who may share", () => {
   it("is anyone who may read the note; a note they cannot read is not found", async () => {
-    const kept = await log(author, "Kept to coaches", "coaches", [client.principal.personId]);
+    const kept = await log(author, "Kept to carers", "carers", [client.principal.personId]);
     expect(await codeOf(invoke("note.share", { id: kept }, as(member)))).toBe("not_found");
     expect(await codeOf(invoke("note.unshare", { id: kept }, as(member)))).toBe("not_found");
     expect(await listed(client)).not.toContain(kept);

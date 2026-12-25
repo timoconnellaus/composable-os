@@ -98,7 +98,7 @@ async function upload(
 /** A note of the photo kind about `person`, with these files uploaded by its author first. */
 async function noteWith(
   user: ActingUser,
-  level: "staff" | "coaches" | "sensitive",
+  level: "staff" | "carers" | "sensitive",
   files: Uint8Array[] = [jpeg()],
   about = person,
 ) {
@@ -476,8 +476,8 @@ describe("who is served a file (criterion 10)", () => {
     }
   });
 
-  it("a coaches note's file: its author, the carer and admins, each serve audited by id", async () => {
-    const { note, files } = await noteWith(author, "coaches", [jpeg()]);
+  it("a carers note's file: its author, the carer and admins, each serve audited by id", async () => {
+    const { note, files } = await noteWith(author, "carers", [jpeg()]);
     const id = files[0] as string;
     for (const user of [author, carer, admin]) {
       await serve(user, id);
@@ -492,7 +492,7 @@ describe("who is served a file (criterion 10)", () => {
     const other = await createUser("member");
     const p = (await invoke("person.create", { displayName: unique("P") }, as(admin))).id;
     const looks = await invoke("carer.set", { personId: p, userId: other.id }, as(admin));
-    const theirs = await noteWith(author, "coaches", [jpeg()], p);
+    const theirs = await noteWith(author, "carers", [jpeg()], p);
     const fid = theirs.files[0] as string;
     expect(await serve(other, fid)).toMatchObject({ id: fid });
     await invoke("carer.end", { id: looks.id }, as(admin));
@@ -721,7 +721,7 @@ describe("deleting, the Trash, erase and merge", () => {
   });
 
   it("the Trash purge deletes a purged note's files and their R2 objects", async () => {
-    const { note, files } = await noteWith(author, "coaches", [jpeg(), pdf()]);
+    const { note, files } = await noteWith(author, "carers", [jpeg(), pdf()]);
     const kept = await noteWith(author, "staff");
     await invoke("activity.delete", { id: note }, as(author));
     const later = new Date(Date.now() + 31 * 86_400_000);
@@ -830,7 +830,7 @@ describe("bounded reads and purges (criterion 20)", () => {
 
   it("file.serve runs a fixed handful of statements", async () => {
     const meter = meterStatements();
-    const { files } = await noteWith(author, "coaches");
+    const { files } = await noteWith(author, "carers");
     meter.reset();
     await invoke("file.serve", { id: files[0] as string }, context(carer, { db: meter.db }));
     expect(meter.bound.length).toBeLessThanOrEqual(12);

@@ -1883,7 +1883,7 @@
             ],
             "description": "Your open ask, until someone has agreed to all of it"
           },
-          "gymAskedAt": {
+          "businessAskedAt": {
             "description": "When you last asked the business to link a parent or guardian, while nobody is",
             "type": ["string", "null"]
           },
@@ -1925,7 +1925,7 @@
             "description": "What you were on when you last asked, once all of it has been agreed to"
           }
         },
-        "required": ["needsGuardian", "guardians", "ask", "gymAskedAt", "agreed"],
+        "required": ["needsGuardian", "guardians", "ask", "businessAskedAt", "agreed"],
         "additionalProperties": false
       },
       "invalidates": [
@@ -1949,7 +1949,7 @@
       ]
     },
     {
-      "name": "me.agreements.askGym",
+      "name": "me.agreements.askBusiness",
       "description": "As a signed-in customer a parent or guardian agrees for, with nobody linked to you: tell the staff who can link one. Again at most once a day; a repeat sooner tells nobody.",
       "risk": "write",
       "audiences": ["customer"],
@@ -2045,7 +2045,7 @@
             ],
             "description": "Your open ask, until someone has agreed to all of it"
           },
-          "gymAskedAt": {
+          "businessAskedAt": {
             "description": "When you last asked the business to link a parent or guardian, while nobody is",
             "type": ["string", "null"]
           },
@@ -2087,7 +2087,7 @@
             "description": "What you were on when you last asked, once all of it has been agreed to"
           }
         },
-        "required": ["needsGuardian", "guardians", "ask", "gymAskedAt", "agreed"],
+        "required": ["needsGuardian", "guardians", "ask", "businessAskedAt", "agreed"],
         "additionalProperties": false
       },
       "invalidates": [
@@ -2207,7 +2207,7 @@
             ],
             "description": "Your open ask, until someone has agreed to all of it"
           },
-          "gymAskedAt": {
+          "businessAskedAt": {
             "description": "When you last asked the business to link a parent or guardian, while nobody is",
             "type": ["string", "null"]
           },
@@ -2249,7 +2249,7 @@
             "description": "What you were on when you last asked, once all of it has been agreed to"
           }
         },
-        "required": ["needsGuardian", "guardians", "ask", "gymAskedAt", "agreed"],
+        "required": ["needsGuardian", "guardians", "ask", "businessAskedAt", "agreed"],
         "additionalProperties": false
       },
       "invalidates": []

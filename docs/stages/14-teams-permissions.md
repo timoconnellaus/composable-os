@@ -109,7 +109,7 @@ it. It does not add a second permission system.
   1 (`visibleSource`, `visibleTable`) is built and serves every list, get, count, groups, export,
   trash list, search and similar-records hydration (`loadDisplays`). Doors 2 (user SQL) and 3
   (search with hidden hits) are not built.
-- **Row rules already in the seam.** Note levels (`visibility/notes.ts`, ADR 0830): `coaches` and
+- **Row rules already in the seam.** Note levels (`visibility/notes.ts`, ADR 0830): `carers` and
   `sensitive` notes are out of every bulk path and read only through `visibleTable(ctx,
   "activity")`, by their author, admins, the staff who look after the Person, and holders of
   `notes:clients` or `notes:sensitive`; no AI actor reads them. Private activities (`private_to`,
@@ -172,7 +172,7 @@ change is the records that pass **every** limit that applies to the account, at 
 
 - **Limits only narrow, and they intersect.** A record hidden by any one of them is hidden.
 - **A permission never widens a limit.** It opens operations, or a row rule it names
-  (`notes:clients` reads `coaches` notes), and then only on records the other limits leave
+  (`notes:clients` reads `carers` notes), and then only on records the other limits leave
   visible. The one exception is the one already built: a grant that opens a tool lifts the pack
   role's own reach (limit 3) on that call (ADR 0600). It never lifts 1, 2 or 4.
 - **Admins** are outside limits 1 and 2. They are inside 4 where it says so (an admin's AI

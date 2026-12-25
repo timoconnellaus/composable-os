@@ -1,5 +1,8 @@
 # Stage 56: Client notes
 
+Since 2026-12-25 the level this spec calls `coaches` is named `carers`
+([ADR 1940](../adr/1940-the-platforms-stored-words-name-no-industry.md)); the rule is the same.
+
 Read first: [`AGENTS.md`](../../AGENTS.md), [`docs/architecture.md`](../architecture.md) (Data,
 Customers and audiences, the visibility seam, Media), [`CONTEXT.md`](../../CONTEXT.md) (Activity,
 Erase, Media, Visibility seam, Pack role, Grant, Restricted permission, Guardian, Kept acceptance),

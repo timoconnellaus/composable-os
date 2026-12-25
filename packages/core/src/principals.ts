@@ -151,7 +151,7 @@ export type Role = (typeof ROLES)[number];
  * - `texts:read` read a person's texts, in and out (stage 98, ADR 1320 decision 9). Admins and
  *   members; never a viewer, a pack role or an AI caller, and not grantable.
  * - `texts:send` send a text to one person (`text.send`), a person's own act. Admins and members.
- * - `notes:clients` read notes kept to a client's coaches (level `coaches`) of every client
+ * - `notes:clients` read notes kept to those who look after a client (level `carers`) of every client
  *   (stage 56, ADR 0832): how a business's managers read them. Admins by default; grantable,
  *   restricted (never to oneself, never to a pack role's account), and nothing for an AI actor.
  * - `notes:sensitive` read sensitive notes (level `sensitive`), every opening audited. Admins by

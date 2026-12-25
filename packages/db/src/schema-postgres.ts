@@ -387,7 +387,7 @@ export interface CoreAgreementAnswerTable {
 export interface CoreAgreementAskTable {
   id: string;
   person_id: string;
-  kind: "guardian" | "gym";
+  kind: "guardian" | "business";
   documents: ColumnType<JsonValue, JsonInput | undefined, JsonInput>;
   about_object: ColumnType<string | null, string | null | undefined, string | null>;
   about_id: ColumnType<string | null, string | null | undefined, string | null>;

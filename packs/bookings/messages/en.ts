@@ -7,7 +7,7 @@ export const WORDS: Record<string, string> = {
   "gym.app.agree.andBook": "Agree and book class",
   "gym.app.agree.andJoinWaitlist": "Agree and join the waitlist",
   "gym.app.agree.askAgain": "Ask again",
-  "gym.app.agree.askGym": "Ask the {term:business} to link them",
+  "gym.app.agree.askBusiness": "Ask the {term:business} to link them",
   "gym.app.agree.asked": "Asked {when}. No place is held until you book.",
   "gym.app.agree.askedAgain": "Asked again {when}. No place is held until you book.",
   "gym.app.agree.askedAgainNamed": "Asked {names} again",
@@ -18,8 +18,8 @@ export const WORDS: Record<string, string> = {
   "gym.app.agree.childDone": "{name} can book now",
   "gym.app.agree.guardianLine":
     "They can do it in their own account, or sign a paper form at the {term:business}. Then you can book.",
-  "gym.app.agree.gymAsked": "We asked the {term:business}",
-  "gym.app.agree.gymAskedLine":
+  "gym.app.agree.businessAsked": "We asked the {term:business}",
+  "gym.app.agree.businessAskedLine":
     "Once they link your parent or guardian, you can ask them here. They can also sign a paper form at the {term:business}.",
   "gym.app.agree.nobodyLinked":
     "Nobody is linked to your account yet. The {term:business} can link them, or they can sign a paper form at the {term:business}.",

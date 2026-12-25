@@ -4,7 +4,7 @@
 // two others are out of every bulk path (migration 1230: not in core_base_activities, rec_activity,
 // rec_activity_link or search) and are read only here, through `visibleTable(ctx, "activity")`:
 //
-//   `coaches`    its author while their account is active; the staff who look after the one
+//   `carers`    its author while their account is active; the staff who look after the one
 //                Person it is about (core_person_carer, ADR 0831); admins; `notes:clients`
 //   `sensitive`  its author while their account is active; admins; `notes:sensitive`
 //
@@ -19,7 +19,7 @@ import type { Viewer } from "./index.ts";
 
 export const NOTE_LEVELS = [
   "staff",
-  "coaches",
+  "carers",
   "sensitive",
 ] as const satisfies readonly NoteLevel[];
 export type { NoteLevel };
@@ -38,7 +38,7 @@ export interface NoteViewer extends Viewer {
  */
 export interface NoteRights {
   readonly userId: string;
-  /** Every `coaches` note: admins and `notes:clients`. */
+  /** Every `carers` note: admins and `notes:clients`. */
   readonly clients: boolean;
   /** Every `sensitive` note: admins and `notes:sensitive`. */
   readonly sensitive: boolean;
@@ -68,7 +68,7 @@ export function noteRights(viewer: NoteViewer): NoteRights | null {
 export function readsEveryNote(rights: NoteRights | null, level: NoteLevel): boolean {
   if (level === "staff") return true;
   if (!rights) return false;
-  return level === "coaches" ? rights.clients : rights.sensitive;
+  return level === "carers" ? rights.clients : rights.sensitive;
 }
 
 /**
@@ -86,13 +86,13 @@ export function noteScopeWhere(viewer: NoteViewer, alias: string): RawBuilder<un
   const authored = sql`(${sql.ref(`${alias}.author_user_id`)} = ${me} AND EXISTS (SELECT 1 FROM core_user nu WHERE nu.id = ${me} AND nu.deactivated_at IS NULL))`;
   // A live Person they look after now: the note is about exactly one Person (activity.log).
   const caredFor = sql`EXISTS (SELECT 1 FROM core_activity_links nl JOIN core_person_carer nc ON nc.person_id = nl.record_id AND nc.user_id = ${me} AND nc.ended_at IS NULL JOIN core_person np ON np.id = nc.person_id AND np.deleted_at IS NULL WHERE nl.activity_id = ${sql.ref(`${alias}.id`)} AND nl.object_type = 'person')`;
-  const coaches = rights.clients ? sql`1 = 1` : sql`(${authored} OR ${caredFor})`;
+  const carers = rights.clients ? sql`1 = 1` : sql`(${authored} OR ${caredFor})`;
   const sensitive = rights.sensitive ? sql`1 = 1` : authored;
-  return sql`(${level} = 'staff' OR (${level} = 'coaches' AND ${coaches}) OR (${level} = 'sensitive' AND ${sensitive}))`;
+  return sql`(${level} = 'staff' OR (${level} = 'carers' AND ${carers}) OR (${level} = 'sensitive' AND ${sensitive}))`;
 }
 
 /**
- * The ids of the notes kept from the whole staff (level `coaches` or `sensitive`, live or in the
+ * The ids of the notes kept from the whole staff (level `carers` or `sensitive`, live or in the
  * Trash) that `viewer` may not read, as a subquery: for paths that say nothing of them to anyone
  * but a person who may read them (counts of linked activities, an AI actor's audit list, a
  * record's history). Everything kept, for an AI actor; nothing, for a person who reads every

@@ -30,9 +30,9 @@ The kinds of note the business keeps (Note, Session note, Sensitive, From the cl
 | `items[].id` | string | yes |   |   |
 | `items[].key` | string or null | yes |   |   |
 | `items[].name` | string | yes |   |   |
-| `items[].defaultLevel` | `"staff"`, `"coaches"`, `"sensitive"` | yes |   |   |
-| `items[].lowestLevel` | `"staff"`, `"coaches"`, `"sensitive"` | yes |   |   |
-| `items[].levels` | array of `"staff"`, `"coaches"`, `"sensitive"` | yes |   |   |
+| `items[].defaultLevel` | `"staff"`, `"carers"`, `"sensitive"` | yes |   |   |
+| `items[].lowestLevel` | `"staff"`, `"carers"`, `"sensitive"` | yes |   |   |
+| `items[].levels` | array of `"staff"`, `"carers"`, `"sensitive"` | yes |   |   |
 | `items[].sections` | array of object | yes |   |   |
 | `items[].sections[].key` | string | yes |   |   |
 | `items[].sections[].label` | string | yes |   |   |
@@ -71,9 +71,9 @@ Retire a kind of note (retired: true): the composer no longer offers it and its 
 | `id` | string | yes |   |   |
 | `key` | string or null | yes |   |   |
 | `name` | string | yes |   |   |
-| `defaultLevel` | `"staff"`, `"coaches"`, `"sensitive"` | yes |   |   |
-| `lowestLevel` | `"staff"`, `"coaches"`, `"sensitive"` | yes |   |   |
-| `levels` | array of `"staff"`, `"coaches"`, `"sensitive"` | yes |   |   |
+| `defaultLevel` | `"staff"`, `"carers"`, `"sensitive"` | yes |   |   |
+| `lowestLevel` | `"staff"`, `"carers"`, `"sensitive"` | yes |   |   |
+| `levels` | array of `"staff"`, `"carers"`, `"sensitive"` | yes |   |   |
 | `sections` | array of object | yes |   |   |
 | `sections[].key` | string | yes |   |   |
 | `sections[].label` | string | yes |   |   |
@@ -104,8 +104,8 @@ Write a kind of note: a new one (no id), or a change to one's name, the level a 
 | --- | --- | --- | --- | --- |
 | `id` | string (starts_with) |   | max length 64, pattern `^nkd_.*` | The kind to change; empty: a new one |
 | `name` | string | yes | min length 1, max length 80 |   |
-| `defaultLevel` | `"staff"`, `"coaches"`, `"sensitive"` |   |   | Where a note of it starts. Default: staff |
-| `lowestLevel` | `"staff"`, `"coaches"`, `"sensitive"` |   |   | The lowest level a note of it may have |
+| `defaultLevel` | `"staff"`, `"carers"`, `"sensitive"` |   |   | Where a note of it starts. Default: staff |
+| `lowestLevel` | `"staff"`, `"carers"`, `"sensitive"` |   |   | The lowest level a note of it may have |
 | `sections` | array of object |   | at most 12, default `[]` |   |
 | `sections[].key` | string |   | pattern `^[a-z][a-z0-9_]{0,39}$` | Keep a section's key when changing its label; a new section gets one |
 | `sections[].label` | string | yes | min length 1, max length 80 |   |
@@ -120,9 +120,9 @@ Write a kind of note: a new one (no id), or a change to one's name, the level a 
 | `id` | string | yes |   |   |
 | `key` | string or null | yes |   |   |
 | `name` | string | yes |   |   |
-| `defaultLevel` | `"staff"`, `"coaches"`, `"sensitive"` | yes |   |   |
-| `lowestLevel` | `"staff"`, `"coaches"`, `"sensitive"` | yes |   |   |
-| `levels` | array of `"staff"`, `"coaches"`, `"sensitive"` | yes |   |   |
+| `defaultLevel` | `"staff"`, `"carers"`, `"sensitive"` | yes |   |   |
+| `lowestLevel` | `"staff"`, `"carers"`, `"sensitive"` | yes |   |   |
+| `levels` | array of `"staff"`, `"carers"`, `"sensitive"` | yes |   |   |
 | `sections` | array of object | yes |   |   |
 | `sections[].key` | string | yes |   |   |
 | `sections[].label` | string | yes |   |   |
@@ -179,7 +179,7 @@ Open a note to read its text: a sensitive note is listed on timelines without it
 | `hasFullBody` | boolean |   |   |   |
 | `threadKey` | string or null |   |   |   |
 | `conversationId` | string or null |   |   |   |
-| `level` | `"coaches"`, `"sensitive"` |   |   |   |
+| `level` | `"carers"`, `"sensitive"` |   |   |   |
 | `locked` | boolean |   |   |   |
 | `kind` | object |   |   |   |
 | `kind.id` | string | yes |   |   |

@@ -166,3 +166,8 @@ A tradie takes photos on a visit from the phone (Jobs, `jobs.photo`). A tradie h
 
 Left for later: a tradie seeing a workmate's or an earlier day's pictures on the phone, which needs
 the role to be served a file of a record its tools vouch for.
+
+## Amended 2026-12-25: the word is `carers`
+
+The level this ADR calls `coaches` is stored, sent and answered as `carers`
+([ADR 1940](1940-the-platforms-stored-words-name-no-industry.md)). The rule is the same.

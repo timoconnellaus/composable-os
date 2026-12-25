@@ -106,7 +106,7 @@ which a pack cannot hook.
    order.
 4. **Ask a parent.** A child reads whom they can ask and what they asked (`me.agreements.asked`),
    and asks (`me.agreements.ask`): again after two hours, then once a day. With nobody linked they
-   ask the business to link one (`me.agreements.askGym`).
+   ask the business to link one (`me.agreements.askBusiness`).
 5. **Be stopped.** A purchase, a subscription or a booking with something due is refused with the
    documents it needs; the client app shows them and tries again.
 6. **Paper.** Staff record a paper form (`agreement.recordPaper`) and mark a minor

@@ -147,7 +147,7 @@ export interface AskedState {
     askAgainFrom: string;
   } | null;
   /** When they asked the business to link someone, while nobody is linked. */
-  gymAskedAt: string | null;
+  businessAskedAt: string | null;
   /** What their last ask was about, once all it asked for has been agreed to. */
   agreed?: { about: AskAbout; at: string } | null;
 }
@@ -179,7 +179,7 @@ export type AgreementsOperations = {
     input: { documentIds?: string[]; about?: AskAbout };
     output: AskedState;
   };
-  "me.agreements.askGym": { kind: "mutation"; input: Record<string, never>; output: AskedState };
+  "me.agreements.askBusiness": { kind: "mutation"; input: Record<string, never>; output: AskedState };
   "agreement.guestVersions": {
     kind: "query";
     input: { versionIds: string[] };
@@ -778,7 +778,7 @@ export const AGREEMENTS_HOOKS_CALL = {
   useAccept: ["me.agreements.accept"],
   useAsked: ["me.agreements.asked"],
   useAsk: ["me.agreements.ask"],
-  useAskGym: ["me.agreements.askGym"],
+  useAskBusiness: ["me.agreements.askBusiness"],
   useGuestVersions: ["agreement.guestVersions"],
 } as const;
 
@@ -837,8 +837,8 @@ function allAgreementsHooks(
       return useMutation(api.mutation("me.agreements.ask"));
     },
     /** Nobody is linked to them: ask the business to link a parent or guardian. */
-    useAskGym() {
-      return useMutation(api.mutation("me.agreements.askGym"));
+    useAskBusiness() {
+      return useMutation(api.mutation("me.agreements.askBusiness"));
     },
     /** A visitor's: the words of the versions a buying call's refusal named. */
     useGuestVersions(versionIds: readonly string[]) {

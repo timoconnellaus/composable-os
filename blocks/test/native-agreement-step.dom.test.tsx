@@ -112,9 +112,9 @@ async function draw({ canAgree = true, child = false } = {}) {
                       return answerAsk();
                     },
                   }),
-                  useAskGym: () => ({
+                  useAskBusiness: () => ({
                     mutateAsync: async () => {
-                      asks.push("gym");
+                      asks.push("business");
                       return answerAsk();
                     },
                   }),
@@ -332,7 +332,7 @@ const state = (over: Partial<AskedState> = {}): AskedState => ({
   needsGuardian: true,
   guardians: [HANNAH],
   ask: null,
-  gymAskedAt: null,
+  businessAskedAt: null,
   agreed: null,
   ...over,
 });
@@ -396,11 +396,11 @@ it("asked already: who it waits for, and Ask again only once the host allows it"
 
 it("nobody linked: the business is asked, once a day", async () => {
   askable = state({ guardians: [] });
-  answerAsk = () => state({ guardians: [], gymAskedAt: new Date().toISOString() });
+  answerAsk = () => state({ guardians: [], businessAskedAt: new Date().toISOString() });
   await draw({ canAgree: false });
   expect(said()).toContain("Nobody is linked to your account yet.");
   await press("Ask us to link them");
-  expect(asks).toEqual(["gym"]);
+  expect(asks).toEqual(["business"]);
   expect(said()).toContain("Once your parent or guardian is linked");
   expect(buttons()).not.toContain("Ask us to link them");
 });

@@ -252,3 +252,8 @@ installed, active, shipped pack declares holds nothing. An admin is offered one 
   field, payment, order, agreement or history. `person.find` stays name and email.
 - **A coach changes any client program** (decided by the owner; ADR 1001 as amended): the write
   reach's `change: { any: true }`.
+
+## Amended 2026-12-25: the word is `carers`
+
+The level this ADR calls `coaches` is stored, sent and answered as `carers`
+([ADR 1940](1940-the-platforms-stored-words-name-no-industry.md)). The rule is the same.

@@ -95,8 +95,8 @@ export interface TimelineItem {
   /** The full email body can be read with activity.getBody. */
   hasFullBody: boolean;
   threadKey: string | null;
-  /** Who may read a note (stage 56): every staff account, the client's coaches, or sensitive. */
-  level: "staff" | "coaches" | "sensitive";
+  /** Who may read a note (stage 56): every staff account, those who look after the client, or sensitive. */
+  level: "staff" | "carers" | "sensitive";
   /** A sensitive note listed without its text: opened one at a time (note.open). */
   locked: boolean;
   /** A note's kind (Note, Session note, the business's own). */

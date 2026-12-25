@@ -81,7 +81,46 @@ As a signed-in customer a parent or guardian agrees for: ask every parent or gua
 | `ask.askedAt` | string | yes |   |   |
 | `ask.againAt` | string or null | yes |   |   |
 | `ask.askAgainFrom` | string | yes |   | From when me.agreements.ask sends it again |
-| `gymAskedAt` | string or null | yes |   | When you last asked the business to link a parent or guardian, while nobody is |
+| `businessAskedAt` | string or null | yes |   | When you last asked the business to link a parent or guardian, while nobody is |
+| `agreed` | object or null | yes |   | What you were on when you last asked, once all of it has been agreed to |
+| `agreed.about` | object | yes |   |   |
+| `agreed.about.object` | string | yes | min length 1, max length 80 | The object, such as a class |
+| `agreed.about.id` | string | yes | min length 1, max length 64 | The record's id |
+| `agreed.at` | string | yes |   |   |
+
+## me.agreements.askBusiness
+
+As a signed-in customer a parent or guardian agrees for, with nobody linked to you: tell the staff who can link one. Again at most once a day; a repeat sooner tells nobody.
+
+|  |  |
+| --- | --- |
+| Permission | `records:write` |
+| Risk | `write` |
+| Audiences | `customer` |
+| Also | host-internal (`hostInternal`); not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+No fields.
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `needsGuardian` | boolean | yes |   | A parent or guardian agrees for you |
+| `guardians` | array of object | yes |   | The parents and guardians linked to you now |
+| `guardians[].name` | string | yes |   |   |
+| `guardians[].reachable` | boolean | yes |   | The business can email them |
+| `guardians[].asked` | boolean | yes |   | The open ask was sent, or is on its way, to them |
+| `ask` | object or null | yes |   | Your open ask, until someone has agreed to all of it |
+| `ask.documentIds` | array of string | yes |   |   |
+| `ask.about` | object or null | yes |   |   |
+| `ask.about.object` | string | yes | min length 1, max length 80 | The object, such as a class |
+| `ask.about.id` | string | yes | min length 1, max length 64 | The record's id |
+| `ask.askedAt` | string | yes |   |   |
+| `ask.againAt` | string or null | yes |   |   |
+| `ask.askAgainFrom` | string | yes |   | From when me.agreements.ask sends it again |
+| `businessAskedAt` | string or null | yes |   | When you last asked the business to link a parent or guardian, while nobody is |
 | `agreed` | object or null | yes |   | What you were on when you last asked, once all of it has been agreed to |
 | `agreed.about` | object | yes |   |   |
 | `agreed.about.object` | string | yes | min length 1, max length 80 | The object, such as a class |
@@ -120,46 +159,7 @@ No fields.
 | `ask.askedAt` | string | yes |   |   |
 | `ask.againAt` | string or null | yes |   |   |
 | `ask.askAgainFrom` | string | yes |   | From when me.agreements.ask sends it again |
-| `gymAskedAt` | string or null | yes |   | When you last asked the business to link a parent or guardian, while nobody is |
-| `agreed` | object or null | yes |   | What you were on when you last asked, once all of it has been agreed to |
-| `agreed.about` | object | yes |   |   |
-| `agreed.about.object` | string | yes | min length 1, max length 80 | The object, such as a class |
-| `agreed.about.id` | string | yes | min length 1, max length 64 | The record's id |
-| `agreed.at` | string | yes |   |   |
-
-## me.agreements.askGym
-
-As a signed-in customer a parent or guardian agrees for, with nobody linked to you: tell the staff who can link one. Again at most once a day; a repeat sooner tells nobody.
-
-|  |  |
-| --- | --- |
-| Permission | `records:write` |
-| Risk | `write` |
-| Audiences | `customer` |
-| Also | host-internal (`hostInternal`); not offered to MCP clients (`mcp.expose: false`) |
-
-### Input
-
-No fields.
-
-### Output
-
-| Field | Type | Required | Limits | Description |
-| --- | --- | --- | --- | --- |
-| `needsGuardian` | boolean | yes |   | A parent or guardian agrees for you |
-| `guardians` | array of object | yes |   | The parents and guardians linked to you now |
-| `guardians[].name` | string | yes |   |   |
-| `guardians[].reachable` | boolean | yes |   | The business can email them |
-| `guardians[].asked` | boolean | yes |   | The open ask was sent, or is on its way, to them |
-| `ask` | object or null | yes |   | Your open ask, until someone has agreed to all of it |
-| `ask.documentIds` | array of string | yes |   |   |
-| `ask.about` | object or null | yes |   |   |
-| `ask.about.object` | string | yes | min length 1, max length 80 | The object, such as a class |
-| `ask.about.id` | string | yes | min length 1, max length 64 | The record's id |
-| `ask.askedAt` | string | yes |   |   |
-| `ask.againAt` | string or null | yes |   |   |
-| `ask.askAgainFrom` | string | yes |   | From when me.agreements.ask sends it again |
-| `gymAskedAt` | string or null | yes |   | When you last asked the business to link a parent or guardian, while nobody is |
+| `businessAskedAt` | string or null | yes |   | When you last asked the business to link a parent or guardian, while nobody is |
 | `agreed` | object or null | yes |   | What you were on when you last asked, once all of it has been agreed to |
 | `agreed.about` | object | yes |   |   |
 | `agreed.about.object` | string | yes | min length 1, max length 80 | The object, such as a class |

@@ -1,7 +1,7 @@
 // A member under 18, with something to agree to (stage 44; agreed mock-ups:
 // .kim/mockups/gym/ask-a-parent/): who can agree for them, and one button that asks. The host
 // emails every parent or guardian linked to them (me.agreements.ask) and tells the member once
-// it is done. Nobody linked: the button asks the business to link one (me.agreements.askGym).
+// it is done. Nobody linked: the button asks the business to link one (me.agreements.askBusiness).
 //
 // Asking agrees to nothing and holds nothing. Names come from the host, never an address. The
 // words here are general; an app gives its own ("Then you can book") with `words`.
@@ -23,7 +23,7 @@ import { NoticeCard } from "../native-base/notice-card.tsx";
 import { Screen } from "../native-base/screen.tsx";
 import { theme } from "../native-base/theme.ts";
 
-export type AskHooks = Pick<AgreementsHooks, "useAsked" | "useAsk" | "useAskGym">;
+export type AskHooks = Pick<AgreementsHooks, "useAsked" | "useAsk" | "useAskBusiness">;
 
 export interface AskWords {
   title: string;
@@ -38,9 +38,9 @@ export interface AskWords {
   askAgain: string;
   notSent: (names: string) => string;
   nobody: string;
-  askGym: string;
-  gymAsked: string;
-  gymAskedLine: string;
+  askBusiness: string;
+  businessAsked: string;
+  businessAskedLine: string;
   goBack: string;
   failed: string;
 }
@@ -56,16 +56,16 @@ export const ASK_WORDS: AskWords = {
   askAgain: "Ask again",
   notSent: (names) => `We could not email ${names}. They can sign a paper form.`,
   nobody: "Nobody is linked to your account yet. We can link them, or they can sign a paper form.",
-  askGym: "Ask us to link them",
-  gymAsked: "We have your request",
-  gymAskedLine:
+  askBusiness: "Ask us to link them",
+  businessAsked: "We have your request",
+  businessAskedLine:
     "Once your parent or guardian is linked, you can ask them here. They can also sign a paper form.",
   goBack: "Back",
   failed: "We could not ask just now. Check the connection and try again.",
 };
 
 /** How long before the business can be asked again to link someone: the host's day. */
-const GYM_AGAIN_MS = 24 * 60 * 60 * 1000;
+const BUSINESS_AGAIN_MS = 24 * 60 * 60 * 1000;
 
 export function AskGuardian({
   agreements,
@@ -99,13 +99,13 @@ export function AskGuardian({
   const words = { ...ASK_WORDS, ...own };
   const query = agreements.useAsked();
   const ask = agreements.useAsk();
-  const askGym = agreements.useAskGym();
+  const askBusiness = agreements.useAskBusiness();
   // The answer to a press here, shown until they leave.
-  const [sent, setSent] = useState<{ what: "guardian" | "gym"; state: AskedState } | null>(null);
+  const [sent, setSent] = useState<{ what: "guardian" | "business"; state: AskedState } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  async function press(what: "guardian" | "gym") {
+  async function press(what: "guardian" | "business") {
     if (busy) return;
     setBusy(true);
     setError(null);
@@ -113,7 +113,7 @@ export function AskGuardian({
       const state =
         what === "guardian"
           ? await ask.mutateAsync({ documentIds, ...(about ? { about } : {}) })
-          : await askGym.mutateAsync({});
+          : await askBusiness.mutateAsync({});
       setSent({ what, state });
     } catch (e) {
       setError(purchaseErrorWords(e) ?? words.failed);
@@ -163,16 +163,16 @@ export function AskGuardian({
   }
   if (!state.guardians.length) {
     const open =
-      state.gymAskedAt !== null && Date.now() - Date.parse(state.gymAskedAt) < GYM_AGAIN_MS;
+      state.businessAskedAt !== null && Date.now() - Date.parse(state.businessAskedAt) < BUSINESS_AGAIN_MS;
     return open
-      ? page({ title: words.gymAsked, line: words.gymAskedLine }, goBack)
+      ? page({ title: words.businessAsked, line: words.businessAskedLine }, goBack)
       : page(
           { title: words.title, line: words.nobody },
           <Button
             size="large"
-            label={words.askGym}
+            label={words.askBusiness}
             busy={busy}
-            onPress={() => void press("gym")}
+            onPress={() => void press("business")}
           />,
         );
   }

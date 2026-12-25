@@ -237,7 +237,7 @@ async function notesOf(ctx: HandlerContext, id: string): Promise<z.infer<typeof 
     .orderBy("n.id", "desc")
     .limit(NOTES_SHOWN)
     .execute();
-  const kept = rows.filter((r) => r.level === "coaches").map((r) => r.id);
+  const kept = rows.filter((r) => r.level === "carers").map((r) => r.id);
   if (kept.length) ctx.auditRead?.({ notes: kept });
   return rows.map((r) => ({
     id: r.id,

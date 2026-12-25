@@ -96,9 +96,9 @@ const askWords = (): Partial<AskWords> => ({
   askAgain: t("gym.app.agree.askAgain"),
   notSent: (names) => t("gym.app.agree.notSent", { names }),
   nobody: t("gym.app.agree.nobodyLinked"),
-  askGym: t("gym.app.agree.askGym"),
-  gymAsked: t("gym.app.agree.gymAsked"),
-  gymAskedLine: t("gym.app.agree.gymAskedLine"),
+  askBusiness: t("gym.app.agree.askBusiness"),
+  businessAsked: t("gym.app.agree.businessAsked"),
+  businessAskedLine: t("gym.app.agree.businessAskedLine"),
   goBack: t("gym.app.agree.backToClass"),
 });
 

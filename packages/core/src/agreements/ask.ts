@@ -214,10 +214,10 @@ export async function settleAgreementAsks(
     let done = false;
     if (facts.exists && !facts.inTrash) {
       // Of age now, they agree for themselves: nobody is asked, and there is nothing to tell.
-      done = !minor || (ask.kind === "gym" && (await guardiansToAsk(db, ask.person_id)).length > 0);
+      done = !minor || (ask.kind === "business" && (await guardiansToAsk(db, ask.person_id)).length > 0);
       if (!done) {
         const due = await dueForChild(db, ask.person_id, now);
-        done = ask.kind === "gym" ? !due.length : !due.some((d) => wanted.has(d.documentId));
+        done = ask.kind === "business" ? !due.length : !due.some((d) => wanted.has(d.documentId));
       }
     }
     if (!done) {

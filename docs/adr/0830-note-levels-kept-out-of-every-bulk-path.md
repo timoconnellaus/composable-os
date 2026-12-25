@@ -95,3 +95,8 @@ of statements whatever the notes on it. From the review of PR #373: the Trash sh
 note's text; raising a note drops its cached summary, queues its vector and redacts its staff-level
 audit history; a change planned from an old level fails whole. `visibility-staff-unchanged.test.ts` still passes: staff
 reads return the same rows for the same `rows_read`.
+
+## Amended 2026-12-25: the word is `carers`
+
+The level this ADR calls `coaches` is stored, sent and answered as `carers`
+([ADR 1940](1940-the-platforms-stored-words-name-no-industry.md)). The rule is the same.
