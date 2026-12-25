@@ -241,9 +241,9 @@ export async function startHeld(ctx: HandlerContext, input: StartHeldInput): Pro
     throw new UnknownOperationError("order.startHeld");
   }
   if (caller.kind === "public" && !moves.guest) throw notForSale();
-  // What only this pack's own tool may send (stage 171): a price it worked out, and the fields its
-  // declaration lists. The tool is the host's reviewed code; whoever called it cannot reach these.
-  const tool = ctx.extension?.id === object.extension ? moves.tool : undefined;
+  // What only this pack's own tool, run for a customer, may send (stage 171): a price it worked out,
+  // and the fields its declaration lists. The tool is the host's reviewed code; whoever called it cannot reach these.
+  const tool = ctx.callingTool?.extension === object.extension ? moves.tool : undefined;
   if (input.price !== undefined && !tool?.price) {
     throw new ValidationError("The price is the host's to say", { field: "price" });
   }

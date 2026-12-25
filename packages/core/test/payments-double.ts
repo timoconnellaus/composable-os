@@ -51,6 +51,12 @@ export interface Gateway {
   beforeAnswer: (() => Promise<void>) | null;
   /** Stage 44: run once while a subscription checkout is being opened (a write racing the start). */
   beforeSubscribe: (() => Promise<void>) | null;
+  /** Stage 171: the card the payer has here, and the customers it was asked for. */
+  card: { brand: string; last4: string } | null;
+  cardAsks: Record<string, unknown>[];
+  /** Stage 171: how the next saved card charge goes, and the payments charged so far. */
+  nextCharge: "paid" | "declined" | "pending";
+  charged: string[];
 }
 
 export interface PaymentsDouble {
@@ -121,6 +127,10 @@ export function paymentsDouble(events: () => Events, crm: () => CrmDb = () => db
     providerReads: new Map(),
     beforeAnswer: null,
     beforeSubscribe: null,
+    card: null,
+    cardAsks: [],
+    nextCharge: "paid",
+    charged: [],
   };
   let connectionId = "";
   const no = () => Promise.reject(new Error("not used in this test"));
@@ -143,11 +153,40 @@ export function paymentsDouble(events: () => Events, crm: () => CrmDb = () => db
         const request = input.args[0] as { orderId: string; amount: number; currency: string };
         const ref = `fcs_${unique("c")}`;
         gw.checkouts.push({ ref, ...request });
+        gw.pages.set(ref, "open");
         return {
           value: { provider: "fake", ref, url: `https://pay.example/${ref}`, expiresAt: null },
           pending: [],
           applied: [],
         };
+      }
+      // Stage 171 (ADRs 2311, 2312): what became of a payment, closing one, and a saved card.
+      if (input.method === "readCheckout" || input.method === "expireCheckout") {
+        const ref = String(input.args[0]);
+        const status = gw.pages.get(ref) ?? "expired";
+        if (status === "error") throw new Error("the provider did not answer");
+        if (status === "open" && input.method === "expireCheckout") gw.pages.set(ref, "expired");
+        return { value: { ref, status: gw.pages.get(ref) ?? "expired" }, pending: [], applied: [] };
+      }
+      if (input.method === "savedCard") {
+        gw.cardAsks.push(input.args[0] as Record<string, unknown>);
+        return { value: gw.card, pending: [], applied: [] };
+      }
+      if (input.method === "prepareSavedCard") {
+        const request = input.args[0] as { orderId: string; amount: number; currency: string };
+        const ref = `fpi_${unique("c")}`;
+        gw.checkouts.push({ ref, ...request });
+        gw.pages.set(ref, "open");
+        return { value: { provider: "fake", ref }, pending: [], applied: [] };
+      }
+      if (input.method === "chargeSavedCard") {
+        const ref = String(input.args[0]);
+        const status = gw.nextCharge;
+        if (status !== "declined") {
+          gw.pages.set(ref, "complete");
+          if (!gw.charged.includes(ref)) gw.charged.push(ref);
+        }
+        return { value: { ref, status }, pending: [], applied: [] };
       }
       // Stage 32a (ADR 0485): the host's own subscription calls.
       if (input.method === "createSubscriptionCheckout") {
@@ -388,6 +427,7 @@ export function paymentsDouble(events: () => Events, crm: () => CrmDb = () => db
     providerPays(orderId, amount, currency = CURRENCY) {
       const opened = gw.checkouts.filter((c) => c.orderId === orderId).at(-1);
       if (!opened) throw new Error("no checkout");
+      gw.pages.set(opened.ref, "complete");
       return deliver({
         kind: "payment",
         provider: "fake",

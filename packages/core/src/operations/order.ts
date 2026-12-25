@@ -1301,8 +1301,6 @@ export const orderInApp = defineOperation({
   permission: "records:read",
   risk: "read",
   ...IN_APP,
-  // Asks the payment provider which card it is.
-  publicLimit: { tier: "write", perCaller: {}, group: "order.inApp" },
   async handler(input, ctx) {
     const [offer, price] = await Promise.all([
       inAppOffer(ctx),
@@ -1324,8 +1322,6 @@ export const orderStartInApp = defineOperation({
   permission: "records:write",
   risk: "write",
   ...IN_APP,
-  // With order.start: one count for both (ADR 0940).
-  publicLimit: { tier: "write", perCaller: {}, group: "order.start", guesses: "code" },
   redact: ["address"],
   auditRedact: ["code"],
   auditSummary: (output) => ({ id: output.id }),
@@ -1365,8 +1361,6 @@ export const orderPayInApp = defineOperation({
   permission: "records:write",
   risk: "write",
   ...IN_APP,
-  // With order.checkout: each opens the provider's page.
-  publicLimit: { tier: "write", perCaller: { by: "id" }, group: "order.checkout" },
   auditSummary: (output, input) => ({ id: input.id, next: output.next, amount: output.amount }),
   async handler(input, ctx) {
     const row = await ownOrder(ctx, input.id);
@@ -1389,7 +1383,6 @@ export const orderChargeSavedCard = defineOperation({
   permission: "records:write",
   risk: "write",
   ...IN_APP,
-  publicLimit: { tier: "write", perCaller: { by: "id" }, group: "order.checkout" },
   auditSummary: (output, input) => ({ id: input.id, status: output.status }),
   async handler(input, ctx) {
     const row = await ownOrder(ctx, input.id);
@@ -1408,7 +1401,6 @@ export const orderInAppState = defineOperation({
   permission: "records:read",
   risk: "read",
   ...IN_APP,
-  publicLimit: { tier: "read" },
   async handler(input, ctx) {
     const row = await ownOrder(ctx, input.id);
     return { state: await inAppState(ctx, row), expiresAt: row.expires_at };
@@ -1426,7 +1418,8 @@ export const orderLetGo = defineOperation({
   permission: "records:write",
   risk: "write",
   ...IN_APP,
-  publicLimit: { tier: "write", perCaller: { by: "id" }, group: "order.checkout" },
+  // A booking tool gives up the one before when its customer picks another time.
+  actors: ["human", "extension"],
   async handler(input, ctx) {
     await letGo(ctx, await ownOrder(ctx, input.id));
     return { id: input.id };

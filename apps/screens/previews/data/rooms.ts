@@ -130,6 +130,8 @@ const mine = (m: Partial<Mine> & Pick<Mine, "id" | "startsAt" | "endsAt">): Mine
   owes: 20,
   freeUntil: later(m.startsAt, -240),
   open: true,
+  paid: null,
+  orderId: null,
   ...m,
 });
 
@@ -158,6 +160,7 @@ const item = (i: Partial<Item> & Pick<Item, "id" | "title" | "startsAt" | "endsA
   included: true,
   owes: null,
   paid: false,
+  paying: false,
   lengthId: "rm_sauna_60",
   note: null,
   ...i,

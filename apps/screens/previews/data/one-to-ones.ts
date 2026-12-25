@@ -175,6 +175,8 @@ const mine = (one: Partial<Mine> & Pick<Mine, "id" | "startsAt" | "endsAt">): Mi
   freeUntil: null,
   video: false,
   videoLink: null,
+  paid: null,
+  orderId: null,
   ...one,
 });
 
@@ -208,6 +210,7 @@ export const cancelling = (
     result: input.confirm ? "cancelled" : "preview",
     late,
     uses: 1,
+    paid: null,
     owes: null,
     freeUntil: late ? at("07:00") : at("16:00", dayAfter(4)),
     message: `${input.confirm ? "Cancelled. " : ""}${late ? "It uses the session." : "You get the session back."}`,

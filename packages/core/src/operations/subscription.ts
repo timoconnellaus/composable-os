@@ -355,7 +355,6 @@ export const subscriptionStartInApp = defineOperation({
   risk: "write",
   audiences: ["customer"],
   actors: ["human"],
-  publicLimit: { tier: "write", perCaller: {}, group: "subscription.start" },
   hostInternal: true,
   mcp: { expose: false },
   auditSummary: (output, input) => ({
@@ -383,7 +382,6 @@ export const subscriptionInAppState = defineOperation({
   risk: "read",
   audiences: ["customer"],
   actors: ["human"],
-  publicLimit: { tier: "read" },
   hostInternal: true,
   mcp: { expose: false },
   async handler(input, ctx) {
