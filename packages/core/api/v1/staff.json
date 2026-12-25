@@ -149363,6 +149363,639 @@
       "pack": "bookings"
     },
     {
+      "name": "x.community.checkItem",
+      "description": "One post or comment that waits for a look, with what is around it (the post it answers and the comments beside it), who reported it and why, and how many of its author's posts and comments were removed before. Read-only. (Extension tool from Community 0.1.0.)",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "post",
+              "comment"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "kind",
+          "id"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "item": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "post",
+                  "comment"
+                ]
+              },
+              "id": {
+                "type": "string"
+              },
+              "words": {
+                "type": "string"
+              },
+              "author": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "name"
+                ],
+                "additionalProperties": false
+              },
+              "group": {
+                "description": "The group's name; null for everyone",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "at": {
+                "description": "When it was posted",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "reports": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "reason": {
+                      "type": "string",
+                      "enum": [
+                        "unkind",
+                        "no_consent",
+                        "spam",
+                        "unsafe",
+                        "other",
+                        "in_photo"
+                      ]
+                    },
+                    "by": {
+                      "type": "string",
+                      "description": "Who reported it"
+                    },
+                    "at": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "reason",
+                    "by",
+                    "at"
+                  ],
+                  "additionalProperties": false
+                },
+                "description": "Open reports, the newest first"
+              },
+              "askedAgainAt": {
+                "description": "Removed, and its author asked for another look",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "since": {
+                "description": "When it last needed a look",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "kind",
+              "id",
+              "words",
+              "author",
+              "group",
+              "at",
+              "reports",
+              "askedAgainAt",
+              "since"
+            ],
+            "additionalProperties": false
+          },
+          "around": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "words": {
+                  "type": "string"
+                },
+                "at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "this": {
+                  "type": "boolean",
+                  "description": "The one that was reported"
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "words",
+                "at",
+                "this"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "removedBefore": {
+            "type": "number"
+          },
+          "pausedUntil": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "item",
+          "around",
+          "removedBefore",
+          "pausedUntil"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [],
+      "pack": "community"
+    },
+    {
+      "name": "x.community.endPause",
+      "description": "Lets a paused person post and comment again now, before their pause ends. (Extension tool from Community 0.1.0.)",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "personId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "personId"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "ended": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ended"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.community.checkItem",
+        "x.community.starterWords",
+        "x.community.toCheck"
+      ],
+      "pack": "community"
+    },
+    {
+      "name": "x.community.gymPost",
+      "description": "Posts to the community as the {term:business}: news for everyone, or for one group. It shows under the {term:business}'s name at once, whether or not people's posts are switched on, to everyone who takes part. Up to 2,000 letters. An AI's call waits for a person. (Extension tool from Community 0.1.0.)",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "words": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          },
+          "group": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "One group. Left out: everyone."
+          }
+        },
+        "required": [
+          "words"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.community.checkItem",
+        "x.community.starterWords",
+        "x.community.toCheck"
+      ],
+      "pack": "community"
+    },
+    {
+      "name": "x.community.putBack",
+      "description": "Shows a reported or removed post or comment to everyone again, with its likes and comments, and answers its reports. Whoever reported it still doesn't see it. (Extension tool from Community 0.1.0.)",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "post",
+              "comment"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "kind",
+          "id"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "shown",
+              "removed"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "state"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.community.checkItem",
+        "x.community.starterWords",
+        "x.community.toCheck"
+      ],
+      "pack": "community"
+    },
+    {
+      "name": "x.community.removeAndPause",
+      "description": "Removes a post or comment, and stops its author posting and commenting for 7 days. They can still read, report and block, and are told until when. The business's own posts have nobody to pause. (Extension tool from Community 0.1.0.)",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "post",
+              "comment"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "kind",
+          "id"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "pausedUntil": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "pausedUntil"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.community.checkItem",
+        "x.community.starterWords",
+        "x.community.toCheck"
+      ],
+      "pack": "community"
+    },
+    {
+      "name": "x.community.removeIt",
+      "description": "Removes a post or comment for everyone and answers its reports. Its author is told in one line and may ask for another look. It can be put back. (Extension tool from Community 0.1.0.)",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "post",
+              "comment"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "kind",
+          "id"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "shown",
+              "removed"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "state"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.community.checkItem",
+        "x.community.starterWords",
+        "x.community.toCheck"
+      ],
+      "pack": "community"
+    },
+    {
+      "name": "x.community.starterWords",
+      "description": "The starter list of words refused in posts and comments, so whoever looks after the community can allow one. The words added and allowed here are in the settings. Read-only. (Extension tool from Community 0.1.0.)",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "words": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "words"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [],
+      "pack": "community"
+    },
+    {
+      "name": "x.community.toCheck",
+      "description": "Posts and comments waiting for someone on the staff to look: each one reported, with why, who by and when, and each one removed whose author asked for another look. Newest first. Hidden from whoever reported it until it is answered. Read-only. (Extension tool from Community 0.1.0.)",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "post",
+                    "comment"
+                  ]
+                },
+                "id": {
+                  "type": "string"
+                },
+                "words": {
+                  "type": "string"
+                },
+                "author": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name"
+                  ],
+                  "additionalProperties": false
+                },
+                "group": {
+                  "description": "The group's name; null for everyone",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "at": {
+                  "description": "When it was posted",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "reports": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "reason": {
+                        "type": "string",
+                        "enum": [
+                          "unkind",
+                          "no_consent",
+                          "spam",
+                          "unsafe",
+                          "other",
+                          "in_photo"
+                        ]
+                      },
+                      "by": {
+                        "type": "string",
+                        "description": "Who reported it"
+                      },
+                      "at": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "reason",
+                      "by",
+                      "at"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "description": "Open reports, the newest first"
+                },
+                "askedAgainAt": {
+                  "description": "Removed, and its author asked for another look",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "since": {
+                  "description": "When it last needed a look",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "kind",
+                "id",
+                "words",
+                "author",
+                "group",
+                "at",
+                "reports",
+                "askedAgainAt",
+                "since"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "more": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "items",
+          "more"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [],
+      "pack": "community"
+    },
+    {
       "name": "x.content.categories",
       "description": "Every category of posts, by name: its id, name and address (slug), for a site's menu or a post's label. Read-only. (Extension tool from Content 0.2.0.)",
       "risk": "read",

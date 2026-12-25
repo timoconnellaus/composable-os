@@ -32,6 +32,8 @@ export async function prepareValues(
     by?: Mover;
     seamSet?: ReadonlySet<string>;
     toolSet?: ReadonlySet<string>;
+    /** Read-only fields holding their declared default: nobody named them (`declaredDefaults`). */
+    defaulted?: ReadonlySet<string>;
   } = {},
 ): Promise<PreparedValue[]> {
   const prepared: PreparedValue[] = [];
@@ -124,7 +126,8 @@ export async function prepareValues(
       field.fieldType !== "formula" &&
       field.extension !== undefined &&
       !term;
-    if (field.readOnly && !ownCode && !hostCode && !toolCode) {
+    const byDefault = mode === "create" && options.defaulted?.has(name) === true && !term;
+    if (field.readOnly && !ownCode && !hostCode && !toolCode && !byDefault) {
       throw new ValidationError(
         field.fieldType === "formula"
           ? `${object.name}.${name} is computed and cannot be set`

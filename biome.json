@@ -97,6 +97,8 @@
         "packs/rostering/blocks/rostering-home/**",
         "packs/rostering/blocks/rostering-time/**",
         "packs/rostering/blocks/rostering-settings/**",
+        "packs/community/blocks/community-check/**",
+        "packs/community/blocks/community-settings/**",
         "packs/dailychecks/blocks/dailychecks-today/**",
         "packs/dailychecks/blocks/dailychecks-history/**",
         "packs/invoicing/blocks/invoicing-invoices/**",

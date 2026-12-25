@@ -1,0 +1,97 @@
+---
+title: "Community"
+description: "People and the business post, like and comment, to everyone or to one group. Anything reported is hidden until someone on the team looks. It is switched off until the business turns it on."
+sidebar:
+  label: "Overview"
+  order: 0
+editUrl: false
+---
+
+People and the business post, like and comment, to everyone or to one group. Anything reported is hidden until someone on the team looks. It is switched off until the business turns it on.
+
+
+## What it is for
+
+Community gives a business's customers a place to talk to each other in its own app: a gym's
+members after a class, a club's Saturday runners. The business posts its news there too. People see
+each other by first name and last initial, never a record, an email address or a number.
+
+It requires no other pack. With Bookings installed, a group can fill with whoever books a class
+type.
+
+## Concepts
+
+- **Post** (`community.post`): up to 2,000 letters, to everyone or to one group, by a person or by
+  the business.
+- **Comment** (`community.comment`) and **like** (`community.like`): under a post. A person has one
+  like on a post, however often they press.
+- **Group** (`community.group`): a name, who runs it, and who is in it: everyone, whoever joins, or
+  the people staff add and the people who book a class type.
+- **Report** (`community.report`): one person's report of one post or comment, with why. It is open
+  until someone on the team answers it.
+- **Block** (`community.block`): neither person sees the other's posts and comments.
+- **To check**: what has an open report, and what was removed whose author asked for another look.
+
+## How the pieces fit
+
+- **The host decides who sees what** (ADR 2090). Each read of a post, comment or like passes its
+  rule for people in the same circle, so a post to a group cannot be read from outside it by its
+  address, a search or an AI.
+- **Who takes part.** Someone with a plan or pass that is running, unless the setting is turned
+  off. Anyone the business marked as a child reads and posts nothing.
+- **A report hides.** It hides the post from the person who reported it at once and for good, and
+  from everyone after the number of reports in Settings (two unless changed). The person reported
+  isn't told who did it.
+- **Refused words.** A post holding a word on the starter list, or one the business added, is
+  refused before it is posted. A business can allow a word from the starter list.
+- **A person answers.** Removing, putting back and pausing are done by a person, never by an AI.
+  Each is in the audit log.
+- **The business's own posts** show whether or not customers' posts are on, and no number of
+  reports hides them. A report of one still waits under To check.
+
+## Main flows
+
+- **Post.** The first time, someone reads the house rules. After that a post shows at once, with
+  Undo for ten seconds. They can delete their own at any time.
+- **Report and answer.** The admins are told something was reported, without the words. Under To
+  check, someone reads it with what is around it, then removes it, puts it back, or removes it and
+  pauses its author for seven days.
+- **Ask again.** Someone whose post was removed is told so in one line and can ask once for
+  another look.
+- **Leave.** Access ends the day a plan or pass ends. Posts stay until their author deletes them;
+  erasing a person removes theirs.
+
+## Before you turn it on
+
+Have a lawyer look at two things first: the age people can join in from, and who answers for what
+people post. The setting says so, and it is off in every product.
+
+## What is built
+
+Built (stage 149): the objects above, the tools, the notices to admins, the app's feed with groups,
+reporting and blocking, and the staff screens To check and Community settings.
+
+Not built, and why:
+
+- **An age rule.** Until ages and families are built, the host's own mark of a child is used, and
+  someone whose age isn't known counts as an adult.
+- **Photos** in posts, and **group chats**: each is a piece of its own.
+- **Telling everyone who may check.** Notices go to the admins; an automation cannot yet address
+  everyone who holds a permission.
+
+
+## Reference
+
+Generated from the code:
+
+- [Data model](/packs/community/data-model/)
+- [Operations and tools](/packs/community/tools/)
+- [Permissions and roles](/packs/community/permissions/)
+- [Screens](/packs/community/screens/)
+- [Messages](/packs/community/messages/)
+- [Settings](/packs/community/settings/)
+- [Decisions](/packs/community/decisions/)
+
+The specification is stage 149's, [149-community.md](https://github.com/timoconnellaus/composable-os/blob/main/docs/stages/149-community.md).
+
+This page is [community/docs/overview.md](https://github.com/timoconnellaus/composable-os/blob/main/packs/community/docs/overview.md), written by hand beside the code.

@@ -74,6 +74,20 @@
       }
     },
     {
+      "name": "circle.replies",
+      "audiences": ["staff", "customer"],
+      "risk": "read",
+      "hostInternal": true,
+      "toolOnly": true
+    },
+    {
+      "name": "circle.standing",
+      "audiences": ["customer"],
+      "risk": "read",
+      "hostInternal": true,
+      "toolOnly": true
+    },
+    {
       "name": "contact.stop",
       "audiences": ["customer", "public"],
       "risk": "write",
@@ -1215,6 +1229,96 @@
         "tier": "read"
       },
       "pack": "bookings"
+    },
+    {
+      "name": "x.community.askAgain",
+      "audiences": ["customer"],
+      "risk": "write",
+      "pack": "community"
+    },
+    {
+      "name": "x.community.block",
+      "audiences": ["customer"],
+      "risk": "write",
+      "pack": "community"
+    },
+    {
+      "name": "x.community.blocked",
+      "audiences": ["customer"],
+      "risk": "read",
+      "pack": "community"
+    },
+    {
+      "name": "x.community.comment",
+      "audiences": ["customer"],
+      "risk": "write",
+      "pack": "community"
+    },
+    {
+      "name": "x.community.comments",
+      "audiences": ["customer"],
+      "risk": "read",
+      "pack": "community"
+    },
+    {
+      "name": "x.community.feed",
+      "audiences": ["customer"],
+      "risk": "read",
+      "pack": "community"
+    },
+    {
+      "name": "x.community.groups",
+      "audiences": ["customer"],
+      "risk": "read",
+      "pack": "community"
+    },
+    {
+      "name": "x.community.join",
+      "audiences": ["customer"],
+      "risk": "write",
+      "pack": "community"
+    },
+    {
+      "name": "x.community.leave",
+      "audiences": ["customer"],
+      "risk": "write",
+      "pack": "community"
+    },
+    {
+      "name": "x.community.like",
+      "audiences": ["customer"],
+      "risk": "write",
+      "pack": "community"
+    },
+    {
+      "name": "x.community.report",
+      "audiences": ["customer"],
+      "risk": "write",
+      "pack": "community"
+    },
+    {
+      "name": "x.community.rulesRead",
+      "audiences": ["customer"],
+      "risk": "write",
+      "pack": "community"
+    },
+    {
+      "name": "x.community.takeBack",
+      "audiences": ["customer"],
+      "risk": "write",
+      "pack": "community"
+    },
+    {
+      "name": "x.community.unblock",
+      "audiences": ["customer"],
+      "risk": "write",
+      "pack": "community"
+    },
+    {
+      "name": "x.community.write",
+      "audiences": ["customer"],
+      "risk": "write",
+      "pack": "community"
     },
     {
       "name": "x.content.categories",

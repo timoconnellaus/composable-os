@@ -20,9 +20,22 @@ import { type AliasedRawBuilder, type Kysely, type RawBuilder, sql } from "kysel
 import { ident } from "../extensions/naming.ts";
 import { objectTableOf } from "../extensions/schema.ts";
 import { BASE_TABLES, type CoreObjectName, getObject, isCoreObject } from "../fields/index.ts";
-import type { ObjectDefinition } from "../fields/types.ts";
+import type { FieldDefinition, ObjectDefinition } from "../fields/types.ts";
 import { type Principal, staffPrincipal } from "../principals.ts";
-import { type CustomerScope, customerObject, customerScope, unknownObject } from "./customer.ts";
+import {
+  type CircleStanding,
+  circleColumns,
+  circleFields,
+  circleWhere,
+  standingOf,
+} from "./circle.ts";
+import {
+  type CustomerScope,
+  customerObject,
+  customerScope,
+  shownObject,
+  unknownObject,
+} from "./customer.ts";
 import { ownersWhere } from "./guardians.ts";
 import { type NoteViewer, noteScopeWhere } from "./notes.ts";
 import {
@@ -35,6 +48,7 @@ import {
 } from "./public.ts";
 import { customerViaScope, type ViaScope, viaObject } from "./via.ts";
 
+export { type CircleStanding, readyCircle } from "./circle.ts";
 export { type CustomerScope, customerProblems } from "./customer.ts";
 export {
   dependantFirstNames,
@@ -81,6 +95,9 @@ export interface Reader extends Viewer {
  * - `public`: the rows the object's `public` declaration covers, its listed fields only.
  * - `via`: for a customer, the rows one of their own records points to, the fields the object's
  *   `customerVia` lists, and what the public may read of it too (ADR 0439).
+ * - `circle`: for a customer, the groups of a circle they are in or can join, the fields the
+ *   object's `circle` lists (ADR 2090). A circle's other objects are `customer` scopes with
+ *   others' records beside the caller's own.
  * - `none`: nothing. The object does not exist for this caller.
  */
 export type Scope =
@@ -88,7 +105,15 @@ export type Scope =
   | CustomerScope
   | PublicScope
   | ViaScope
+  | CircleScope
   | { readonly kind: "none" };
+
+/** A circle's group, for a customer: which rows is `circleWhere`'s to say. */
+export interface CircleScope {
+  readonly kind: "circle";
+  readonly fields: readonly FieldDefinition[];
+  readonly columns: readonly string[];
+}
 
 const NONE: Scope = Object.freeze({ kind: "none" });
 
@@ -114,6 +139,7 @@ export function scopeOf(
       // at least what the public may.
       return (
         customerScope(object, principal.personId) ??
+        (throughOwnRecords ? circleScope(object) : null) ??
         (throughOwnRecords ? customerViaScope(object, principal.personId) : null) ??
         signedInScope(object) ??
         publicScope(object, true) ??
@@ -130,6 +156,11 @@ export function scopeOf(
       // A principal this code does not know sees nothing.
       return NONE;
   }
+}
+
+function circleScope(object: ObjectDefinition): CircleScope | null {
+  if (object.circle?.role !== "group") return null;
+  return { kind: "circle", fields: circleFields(object), columns: [...circleColumns(object)] };
 }
 
 /**
@@ -151,6 +182,8 @@ export function visibleObject(ctx: Viewer, object: string | ObjectDefinition): O
       return publicObject(definition, scope);
     case "via":
       return viaObject(definition, scope);
+    case "circle":
+      return shownObject(definition, scope.fields);
     case "none":
       throw unknownObject(definition.name);
   }
@@ -212,7 +245,12 @@ export function visibleSource(
   alias?: string,
 ): VisibleSource<AnyRow, string> {
   const definition = resolve(object);
-  return sourceOf(scopeOf(ctx.principal, definition), definition, alias ?? definition.source);
+  return sourceOf(
+    scopeOf(ctx.principal, definition),
+    definition,
+    alias ?? definition.source,
+    standingOf(ctx, definition),
+  );
 }
 
 /**
@@ -251,6 +289,8 @@ function sourceOf(
   scope: Scope,
   definition: ObjectDefinition,
   name: string,
+  /** Whether the caller takes part in the object's circle, once asked (ADR 2090). */
+  standing: CircleStanding | null = null,
 ): VisibleSource<AnyRow, string> {
   switch (scope.kind) {
     case "all":
@@ -266,6 +306,22 @@ function sourceOf(
         scope.dependants,
         onlyWhen(scope.dependantsWhen),
       );
+      const others = scope.circle ? circleWhere(definition, standing) : null;
+      if (others) {
+        // With records people make for each other (ADR 2090): others' too, showing only what the
+        // circle lists. The column that says whose a record is stays empty on every one of theirs.
+        const read = circleColumns(definition);
+        const columns = sql.join(
+          scope.columns.map((column) =>
+            read.has(column)
+              ? sql.ref(column)
+              : sql`CASE WHEN ${own} THEN ${sql.ref(column)} END AS ${sql.ref(column)}`,
+          ),
+        );
+        return sql<AnyRow>`(SELECT ${columns} FROM ${sql.table(definition.source)} WHERE ${own} OR ${others})`.as(
+          name,
+        );
+      }
       if (!scope.shared) {
         const columns = sql.join(scope.columns.map((column) => sql.ref(column)));
         return sql<AnyRow>`(SELECT ${columns} FROM ${sql.table(definition.source)} WHERE ${own})`.as(
@@ -311,6 +367,12 @@ function sourceOf(
       );
       const where = shared ? sql`(${reached}) OR (${shared})` : reached;
       return sql<AnyRow>`(SELECT ${columns} FROM ${sql.table(definition.source)} WHERE ${where})`.as(
+        name,
+      );
+    }
+    case "circle": {
+      const columns = sql.join(scope.columns.map((column) => sql.ref(column)));
+      return sql<AnyRow>`(SELECT ${columns} FROM ${sql.table(definition.source)} WHERE ${circleWhere(definition, standing)})`.as(
         name,
       );
     }

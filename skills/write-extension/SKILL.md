@@ -676,6 +676,14 @@ extension declares it; it never implements it. Each behaviour the platform has i
   not buying: a customer buys only what they may read as their own or as the public. Only a pack
   or the org's own extension may declare it. See Ticketing: `objects.event.customerVia`,
   `objects.tickettype.customerVia`, and the `myTickets` tool.
+- **`circle`** on each object of a set customers make for each other to read (ADR 2090): `circle:
+  { role: "post" }` on what they write, `"reply"` on what goes under it, and `"report"`, `"block"`,
+  `"pause"`, `"group"` and `"member"` on the records that decide who reads it. The host then holds
+  who takes part, groups, reports, blocks and removals on every read and write, and copies the
+  maker's first name and last initial into the post's `name` field; `read` may not list the maker or
+  any person. Never filter a feed in your tool. Ask `circle.standing` whether this customer takes
+  part and `circle.replies` for counts. Only a pack or the org's own extension may declare it, one
+  circle each. See Community: `packs/community/index.ts`.
 - **`readWith`** on a field you add to another extension's object (`fields`): customers read it
   with that object's own `signedIn` or `customerVia`, on exactly the records it opens (ADR 0402,
   amended 2026-12-22), `readWith: ["signedIn"]`. Never on your own objects' fields (list those in
