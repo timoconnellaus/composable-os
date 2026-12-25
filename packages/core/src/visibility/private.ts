@@ -9,7 +9,8 @@
 //   - its customer: their own rows, never what is shared with every member;
 //   - a staff account that looks after them now: a live record of the same extension that declares
 //     a `team` names the account (ADR 0831). Read at every call, so it ends with the coaching. An
-//     admin has no other way in;
+//     admin has no other way in, and only a person reads them: no assistant, MCP client or
+//     automation, whoever it works for;
 //   - the host while it writes for that customer (`orgReaderFor`), and for nobody else's rows.
 // `orgReader` reads none of them. Only their customer changes one (`assertPrivateWriter`), what the
 // pipeline does with the change is in pipeline/private-changes.ts.
@@ -76,10 +77,12 @@ function readerWhere(
   if (principal.privateOf !== undefined) return sql`${owner} = ${principal.privateOf}`;
   // Its customer's alone (a workout they saved to do again): not their coach's either.
   if (object.customer?.private === "alone") return null;
-  // A tool of the record's own pack reads for the account that called it; another pack's, nothing.
-  const { toolFor } = principal;
-  const userId = toolFor?.extension === object.extension ? toolFor?.account : undefined;
-  const people = looksAfterPeople({ userId: userId ?? principal.userId, teams: teamsOf(object) });
+  // Only a person, as with the notes kept from the whole staff (ADR 0832): not an assistant or an
+  // MCP client working for the coach. A tool of the record's own pack reads for the person who
+  // called it; another pack's, nothing.
+  const { person } = principal;
+  if (!person || (person.extension && person.extension !== object.extension)) return null;
+  const people = looksAfterPeople({ userId: person.account, teams: teamsOf(object) });
   return people ? sql`${owner} IN (${people})` : null;
 }
 

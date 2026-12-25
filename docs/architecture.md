@@ -2762,9 +2762,11 @@ write sets must point at a record they can see. `my.update` takes `from`.
 records out of its `rec_x_*` view and in a second one, `own_x_*`, which `query.sql` refuses and only
 the seam reads. So lists, search, dashboards, exports, automations and jobs never have them. Their
 customer reads them, and a staff account that looks after that customer now, by the `team` of a live
-record of the same pack, asked at every read (`looks-after.ts`); an admin has no other way in.
+record of the same pack, asked at every read (`looks-after.ts`); an admin has no other way in, and only a person reads them,
+never an assistant or MCP client working for that account (`StaffPrincipal.person`).
 Only their customer writes them, through the pack's tools. The audit log keeps their changes with no
-values and shows them to no staff. Erasing the person deletes them.
+values and shows them to no staff. Erasing the person deletes them. Merging two people moves them;
+where a uniqueness rule allows one, the survivor's stays (`records/relations.ts`).
 
 **Through their own records** ([ADR 0439](adr/0439-what-a-customer-reads-through-their-own-records.md),
 `packages/core/src/visibility/via.ts`). `customerVia: { from, field, read }` on an object: a

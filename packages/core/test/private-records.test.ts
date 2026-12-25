@@ -126,6 +126,17 @@ const definition = manifest(EXT, {
       },
       customer: { field: "person", read: ["name"], write: ["name"], private: "alone" },
     },
+    aim: {
+      label: "Aim",
+      plural: "Aims",
+      titleField: "name",
+      fields: {
+        name: { type: "text", label: "Name", required: true },
+        person: { type: "relation", label: "Person", to: "person", required: true },
+      },
+      unique: [{ fields: ["person"] }],
+      customer: { field: "person", read: ["name"], write: ["name"], private: "alone" },
+    },
     slot: {
       label: "Slot",
       plural: "Slots",
@@ -249,6 +260,17 @@ describe("who reads a private record", () => {
     );
     expect(Number(kept[0]?.n)).toBe(0);
   });
+
+  it("only a person: no assistant, MCP client or automation working for that coach", async () => {
+    for (const actor of ["assistant", "mcp", "automation"] as const) {
+      const as = context(coach, { actor });
+      const seen = (await invoke("record.list", { object: SLOT }, as)).items.map((i) => i.id);
+      expect(seen, actor).toEqual([plain]);
+      expect(await refused(invoke("record.get", { object: SLOT, id: own }, as)), actor).toBe(
+        "not_found",
+      );
+    }
+  });
 });
 
 describe("who writes one", () => {
@@ -304,6 +326,28 @@ describe("who writes one", () => {
       outside(b),
     );
     expect(theirs).toMatchObject({ ok: false, error: { code: "not_found" } });
+  });
+});
+
+describe("merging two people", () => {
+  it("keeps the survivor's where only one may be, and moves the rest", async () => {
+    const [keep, dup, bare] = [await customer("Kit"), await customer("Dee"), await customer("Bo")];
+    const kept = await made(`${EXT}.aim`, { name: "Three a week" }, keep);
+    await made(`${EXT}.aim`, { name: "Two a week" }, dup);
+    const day = await made(SLOT, { label: "Dee's day", source: "own" }, dup);
+    const merge = (survivorId: string, mergedId: string) =>
+      invoke("person.merge", { survivorId, mergedId }, context(admin));
+    await merge(keep.personId, dup.personId);
+    expect(await mine(`${EXT}.aim`, keep)).toEqual([kept]);
+    expect(await mine(SLOT, keep)).toEqual([day]);
+    const rows = await rawSql.all<{ id: string }>(
+      `SELECT id FROM x_${EXT}_aim WHERE person = ? AND deleted_at IS NOT NULL`,
+      keep.personId,
+    );
+    expect(rows).toHaveLength(1);
+    // A survivor with none takes the duplicate's.
+    await merge(bare.personId, keep.personId);
+    expect(await mine(`${EXT}.aim`, bare)).toEqual([kept]);
   });
 });
 

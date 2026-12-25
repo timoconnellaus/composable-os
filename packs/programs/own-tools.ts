@@ -515,8 +515,9 @@ async function resolveItems(
     if (!settings.exercises) {
       throw new OpsCallError(
         "forbidden",
-        `Your gym doesn't let members add exercises. Take out ${own.name} and pick one from the list.`,
-        { rule: "own_exercises_off", name: own.name },
+        // Without its name: the audit row keeps a refusal's words, and staff read that (ADR 2030).
+        "Your gym doesn't let members add exercises. Take out the one you added and pick one from the list.",
+        { rule: "own_exercises_off" },
       );
     }
     const record = await create(ctx, EXERCISE, own.key, {

@@ -4643,7 +4643,8 @@ _Avoid_: members (a gym's word), shared (alone, it says nothing about who)
 
 A record only its customer and the staff who look after them now read (ADR 2030): a workout a
 member recorded themselves, or, declared `"alone"`, its customer only. To all other staff, an admin
-included, it is in no list, search, dashboard or export. Its customer alone changes it.
+included, it is in no list, search, dashboard or export; nor is it to an assistant or MCP client
+working for the staff who do read it. Its customer alone changes it.
 _Avoid_: hidden, secret, restricted (a **restricted** field's words are read with a permission)
 
 ### Document field

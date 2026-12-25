@@ -430,11 +430,12 @@ export interface StaffPrincipal {
    */
   readonly privateOf?: string;
   /**
-   * On a call a pack's tool makes: the staff account the tool was called for, from the pipeline's
-   * verified caller (`ExtensionCaller.tool.calledBy`), and the pack. The run acts as the pack, and
-   * reads the pack's own private records as that account reads them (ADR 2030).
+   * The staff account a person is using themselves, from the pipeline's verified caller: the
+   * call's own, or the one they called a pack's tool with (`ExtensionCaller.tool.calledBy`), with
+   * the pack. Only a person reads others' private records (ADR 2030): absent for the assistant, an
+   * MCP client, an automation, the tools those call and the host's own work.
    */
-  readonly toolFor?: { readonly account: string; readonly extension: string };
+  readonly person?: { readonly account: string; readonly extension?: string };
 }
 
 export interface CustomerPrincipal {
@@ -504,14 +505,25 @@ export function placedAs(principal: Principal): "staff" | "customer" | "public" 
 
 export function staffPrincipal(
   user: Pick<ActingUser, "id" | "role">,
-  extension?: { id: string; tool?: { calledBy?: { account: string } } },
+  call?: {
+    readonly actor: Actor;
+    readonly extension?:
+      | { id: string; tool?: { calledBy?: { account: string; actor: string } } }
+      | undefined;
+  },
 ): StaffPrincipal {
-  const account = extension?.tool?.calledBy?.account;
+  const calledBy = call?.extension?.tool?.calledBy;
+  const person =
+    call?.actor === "human"
+      ? { account: user.id }
+      : call?.actor === "extension" && call.extension && calledBy?.actor === "human"
+        ? { account: calledBy.account, extension: call.extension.id }
+        : undefined;
   return Object.freeze({
     kind: "staff",
     userId: user.id,
     role: user.role,
-    ...(extension && account ? { toolFor: { account, extension: extension.id } } : {}),
+    ...(person ? { person: Object.freeze(person) } : {}),
   });
 }
 

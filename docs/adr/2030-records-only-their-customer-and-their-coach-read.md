@@ -28,9 +28,11 @@ records, and the next one written would forget.
    the visibility seam reads (`packages/core/src/visibility/private.ts`).
 3. **Who reads it.** Its customer. And a staff account that looks after that customer now, by the
    `team` of a live record of the same pack (ADR 0831): asked at every read, so it ends with the
-   coaching. An admin has no other way in. A pack's tool that staff call reads the pack's own private
-   records as the account that called it does, so a coach's client screen works; another pack's tool,
-   an automation and the host's own jobs read none.
+   coaching. An admin has no other way in. Only a person reads them, as with the notes kept from the
+   whole staff (ADR 0832): an assistant or an MCP client working for that coach reads none, through
+   `record.list` or a tool. A pack's tool that a person on the staff calls reads the pack's own private
+   records as that person does, so a coach's client screen works; another pack's tool, an automation
+   and the host's own jobs read none.
 4. **Only its customer writes it,** through their pack's tools. A coach reads and does not change it.
    Staff cannot make one, cannot turn a record into one, and cannot point a record at one.
    Since nobody else writes it, a tool's `customerFields` may set a read-only field on a private
@@ -39,8 +41,12 @@ records, and the next one written would forget.
    no values, and no staff reads them. It has no search text, no embedding, no event, no live topic and
    no field marks. Its customer's delete puts it in the Trash, where no staff account sees or restores
    it, and it is purged with the rest. `customer.delete: "private"` lets them remove those records and
-   no others of the object: a member's own workout, never a session of their coach's program.
+   no others of the object: a member's own workout, never a session of their coach's program. A tool's
+   refusal says none of the record's words, since the audit row keeps the refusal.
 6. **Erasing a person deletes their private records** rather than taking their name off them.
+   **Merging two** moves the duplicate's to the survivor. Where a uniqueness rule allows one (a weekly
+   goal each), the survivor's stays and the duplicate's goes in the Trash: staff can see neither, so
+   nobody could settle it first.
 7. **An object that keeps records private takes no behaviour whose host code reads it for everyone**
    (public, publishable, stock, claims, checklists and the rest: `packages/sdk/src/private-records.ts`),
    nor a guardian's reach. Only shipped packs and an organisation's own declare it.

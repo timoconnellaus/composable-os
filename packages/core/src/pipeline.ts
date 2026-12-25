@@ -547,10 +547,10 @@ async function invokeOnce<O extends AnyOperation>(
     operation: op.name,
     actor: ctx.actor,
     user: ctx.user,
-    principal: staffPrincipal(ctx.user, ctx.extension),
+    principal: staffPrincipal(ctx.user, ctx),
     records: recordAccess({
       db: ctx.db.query,
-      principal: staffPrincipal(ctx.user, ctx.extension),
+      principal: staffPrincipal(ctx.user, ctx),
     }),
     origin: ctx.origin,
     now,

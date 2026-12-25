@@ -399,6 +399,18 @@ describe("who reads it", () => {
       );
       expect(detail.logged).toHaveLength(3);
       expect(detail.exercises.map((e) => e.name)).toContain(`${WORD} carry`);
+      // To the coach themselves, not to an assistant or MCP client working for them.
+      for (const actor of ["assistant", "mcp"] as const) {
+        const working = staff(who, { actor });
+        const read = await run<Page>("record.list", { object: SESSION, limit: 200 }, working);
+        const names = read.items.map((s) => s.values.name);
+        expect(names).toContain("Press 1");
+        expect(names).not.toContain("Tuesday workout");
+        const asked = refusal(
+          run("x.programs.sessionGet", { sessionId: own?.id, personId: ana.personId }, working),
+        );
+        expect((await asked).code).toMatch(/not_found|extension_error/);
+      }
       // Read, never changed; and what she keeps to do again is hers alone.
       expect(
         (
@@ -487,8 +499,50 @@ describe("the gym's settings", () => {
         ],
       }),
     );
-    expect(own.message).toContain("Take out Sled drag");
+    expect(own.message).toContain("Take out the one you added");
+    // The name they typed is in no audit row: not the refusal's words, its details or the input.
+    const kept = await rawSql.all<{ id: string; row: string }>(
+      "SELECT id, CAST(to_jsonb(a) AS text) AS row FROM core_audit a WHERE CAST(error AS text) LIKE '%own_exercises_off%'",
+    );
+    expect(kept.length).toBeGreaterThan(0);
+    const named = await rawSql.all(
+      "SELECT id FROM core_audit a WHERE CAST(to_jsonb(a) AS text) LIKE '%Sled drag%'",
+    );
+    expect(named).toEqual([]);
     await settings({ ownExercises: null, weeklyGoal: null });
+  });
+});
+
+describe("merging two members", () => {
+  it("who each set a goal: the one kept has theirs still, and both people's workouts", async () => {
+    const [cal, dot] = [
+      await createCustomer(admin, "cal", "Cal"),
+      await createCustomer(admin, "dot", "Dot"),
+    ];
+    const date = (await training(cal)).today;
+    const exercises = [{ exerciseId: bank.row, sets: [{ reps: 5, load: 20, done: true }] }];
+    for (const [who, perWeek] of [
+      [cal, 2],
+      [dot, 4],
+    ] as const) {
+      await run("x.programs.goalSet", { perWeek }, as(who));
+      await save(who, {
+        key: `wk_merge_000${perWeek}`,
+        state: "done",
+        name: "Rows",
+        date,
+        exercises,
+      });
+    }
+    // One of the two accounts is turned off first, as the merge asks.
+    await run("customer.disable", { id: dot.customerId }, staff(admin));
+    await run("person.merge", { survivorId: cal.personId, mergedId: dot.personId }, staff(admin));
+    const after = await training(cal);
+    expect(after.goal.perWeek).toBe(2);
+    expect(after.done).toHaveLength(2);
+    await run("x.programs.goalSet", { perWeek: 5 }, as(cal));
+    expect((await training(cal)).goal.perWeek).toBe(5);
+    await run("person.erase", { id: cal.personId, confirm: true }, staff(admin));
   });
 });
 

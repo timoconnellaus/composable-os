@@ -126,8 +126,10 @@ async function reachable(
   const where = looksAfterWhere(limit, objectName, "r");
   if (!object || !where) return false;
   // Through the seam as the account itself: a private record of one of their People is there
-  // (ADR 2030), anyone else's is not.
-  const holder = { principal: staffPrincipal({ id: limit.userId, role: "viewer" }) };
+  // (ADR 2030), anyone else's is not. This only says what the role reaches: the operation's own
+  // read then judges its caller, so an assistant working for the account still finds none.
+  const account = { id: limit.userId, role: "viewer" } as const;
+  const holder = { principal: staffPrincipal(account, { actor: "human" }) };
   const { rows } = await sql<{ found: number }>`
     SELECT 1 AS found FROM ${visibleSource(holder, object, "r")} WHERE r.id = ${id} AND ${where}
   `.execute(db);
