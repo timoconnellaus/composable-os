@@ -1597,7 +1597,7 @@
     },
     {
       "name": "location.shown",
-      "description": "The locations a customer or a visitor may choose between: those open and shown to the public, the main one first, each with its name, address and time zone, and which is the signed-in customer's home. With one there is nothing to choose, and nothing says so. Read-only.",
+      "description": "The locations to choose between: those open and shown to the public (staff: every open one), the main one first, each with its name, address and time zone, and which is the signed-in customer's home. With one there is nothing to choose, and nothing says so. Read-only.",
       "risk": "read",
       "audiences": ["public"],
       "kind": "query",
@@ -7657,6 +7657,20 @@
                 "fits": {
                   "description": "Whether it is for the person asked about; null when that is not known",
                   "type": ["boolean", "null"]
+                },
+                "locationNames": {
+                  "anyOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "The names of the `locations` it works at (empty unless `chosen`); null while the business has one location, when where it works is not worth saying"
                 }
               },
               "required": [
@@ -7675,7 +7689,8 @@
                 "validDays",
                 "onePerPerson",
                 "ages",
-                "fits"
+                "fits",
+                "locationNames"
               ],
               "additionalProperties": false
             }
@@ -7911,6 +7926,20 @@
                 "fits": {
                   "description": "Whether it is for the person asked about; null when that is not known",
                   "type": ["boolean", "null"]
+                },
+                "locationNames": {
+                  "anyOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "The names of the `locations` it works at (empty unless `chosen`); null while the business has one location, when where it works is not worth saying"
                 }
               },
               "required": [
@@ -7932,7 +7961,8 @@
                 "showAs",
                 "prices",
                 "ages",
-                "fits"
+                "fits",
+                "locationNames"
               ],
               "additionalProperties": false
             }

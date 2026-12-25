@@ -13,7 +13,8 @@ const MADE_BY_HAND: Record<string, string | { none: string }> = {
   "bookings.appointment":
     "Book an appointment | person, service, startsAt, staffMember, room, paidOtherwise, note",
   "bookings.booking": { none: "booked on the desk or by the member, within the class's rules" },
-  "bookings.class": "Add a one-off class | classType, startsAt, endsAt, location, room, staffMember, places",
+  "bookings.class":
+    "Add a one-off class | classType, startsAt, endsAt, location, room, staffMember, places",
   "bookings.classtype": "New class type | name, colour",
   "bookings.closure": "New closure | name, fromDate, untilDate, locations",
   "bookings.staffmember": "New {term:staffmember} | name, user",

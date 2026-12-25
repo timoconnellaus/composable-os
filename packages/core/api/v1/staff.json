@@ -38334,6 +38334,31 @@
                   "properties": {
                     "type": {
                       "type": "string",
+                      "const": "location",
+                      "description": "One location or all; shown once there is more than one"
+                    },
+                    "id": {
+                      "type": "string",
+                      "pattern": "^[a-z][a-z0-9_]{0,30}$",
+                      "description": "The filter's id, which names its SQL parameter(s): a dateRange `date` binds :date_from and :date_to; any other filter `owner` binds :owner"
+                    },
+                    "label": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 100
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "id",
+                    "label"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
                       "const": "text"
                     },
                     "id": {
@@ -38905,6 +38930,32 @@
                     "label",
                     "object",
                     "field"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "const": "location",
+                      "description": "One location or all; shown once there is more than one"
+                    },
+                    "id": {
+                      "type": "string",
+                      "pattern": "^[a-z][a-z0-9_]{0,30}$",
+                      "description": "The filter's id, which names its SQL parameter(s): a dateRange `date` binds :date_from and :date_to; any other filter `owner` binds :owner"
+                    },
+                    "label": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 100
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "id",
+                    "label"
                   ],
                   "additionalProperties": false
                 },
@@ -39600,6 +39651,32 @@
                   "properties": {
                     "type": {
                       "type": "string",
+                      "const": "location",
+                      "description": "One location or all; shown once there is more than one"
+                    },
+                    "id": {
+                      "type": "string",
+                      "pattern": "^[a-z][a-z0-9_]{0,30}$",
+                      "description": "The filter's id, which names its SQL parameter(s): a dateRange `date` binds :date_from and :date_to; any other filter `owner` binds :owner"
+                    },
+                    "label": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 100
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "id",
+                    "label"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
                       "const": "text"
                     },
                     "id": {
@@ -40220,6 +40297,32 @@
                     "label",
                     "object",
                     "field"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "const": "location",
+                      "description": "One location or all; shown once there is more than one"
+                    },
+                    "id": {
+                      "type": "string",
+                      "pattern": "^[a-z][a-z0-9_]{0,30}$",
+                      "description": "The filter's id, which names its SQL parameter(s): a dateRange `date` binds :date_from and :date_to; any other filter `owner` binds :owner"
+                    },
+                    "label": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 100
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "id",
+                    "label"
                   ],
                   "additionalProperties": false
                 },
@@ -40983,6 +41086,31 @@
                   "properties": {
                     "type": {
                       "type": "string",
+                      "const": "location",
+                      "description": "One location or all; shown once there is more than one"
+                    },
+                    "id": {
+                      "type": "string",
+                      "pattern": "^[a-z][a-z0-9_]{0,30}$",
+                      "description": "The filter's id, which names its SQL parameter(s): a dateRange `date` binds :date_from and :date_to; any other filter `owner` binds :owner"
+                    },
+                    "label": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 100
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "id",
+                    "label"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
                       "const": "text"
                     },
                     "id": {
@@ -41554,6 +41682,32 @@
                     "label",
                     "object",
                     "field"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "const": "location",
+                      "description": "One location or all; shown once there is more than one"
+                    },
+                    "id": {
+                      "type": "string",
+                      "pattern": "^[a-z][a-z0-9_]{0,30}$",
+                      "description": "The filter's id, which names its SQL parameter(s): a dateRange `date` binds :date_from and :date_to; any other filter `owner` binds :owner"
+                    },
+                    "label": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 100
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "id",
+                    "label"
                   ],
                   "additionalProperties": false
                 },
@@ -66924,7 +67078,7 @@
     },
     {
       "name": "location.shown",
-      "description": "The locations a customer or a visitor may choose between: those open and shown to the public, the main one first, each with its name, address and time zone, and which is the signed-in customer's home. With one there is nothing to choose, and nothing says so. Read-only.",
+      "description": "The locations to choose between: those open and shown to the public (staff: every open one), the main one first, each with its name, address and time zone, and which is the signed-in customer's home. With one there is nothing to choose, and nothing says so. Read-only.",
       "risk": "read",
       "audiences": [
         "staff"
@@ -77870,7 +78024,7 @@
     },
     {
       "name": "order.list",
-      "description": "A page of orders, newest first unless sorted otherwise, without their lines (order.get has them). Filter and sort on an order's fields: state, total, paid, balance, pay, personId, email, createdAt, balanceDueAt. Amounts are in the currency's minor unit. Pass nextCursor back as cursor for the next page. Read-only.",
+      "description": "A page of orders, newest first unless sorted otherwise, without their lines (order.get has them). Filter and sort on an order's fields: state, total, paid, balance, pay, personId, email, createdAt, balanceDueAt, location. Amounts are in the currency's minor unit. Pass nextCursor back as cursor for the next page. Read-only.",
       "risk": "read",
       "audiences": [
         "staff"
@@ -96365,7 +96519,7 @@
     },
     {
       "name": "query.sql",
-      "description": "Run one read-only SQL query (Postgres) over the rec_* views: rec_person, rec_organisation, rec_affiliation, rec_activity, rec_activity_link, rec_task, rec_task_link, rec_record_tag, rec_user, rec_publish_version (the published versions of publishable records, without their content), rec_capacity and rec_capacity_claim (places, held, taken and claims of records with a capacity), rec_allowance, rec_allowance_period and rec_allowance_use (passes' and memberships' uses: terms, counts per period, every use spent or given back), rec_stock_movement (the stock ledger: every movement of a record with stock, its kind, signed quantity, place and source; on hand is rec_capacity's places - taken), rec_order, rec_order_line, rec_order_adjustment, rec_order_payment and rec_order_refund (orders, their lines, money off, and payments and refunds by method), rec_discount_use (each order a discount was used on: held, used or released, and what it took off), rec_stored_value and rec_stored_value_entry (credit and gift cards: what each person or card has left, and every amount in and out with its rule), rec_stage_history (stage entered/left times, days_in_stage), rec_state_history (the same for objects with a state machine: state, is_final, days_in_state) and extension objects as rec_x_<ext>_<object> (e.g. rec_x_deals_deal; see schema.objects). Only a single SELECT or WITH is allowed; core_* tables, the catalogue (pg_*, information_schema), writes, recursive CTEs and named parameters are refused, and only functions on an allow-list run (a refusal names what to write instead). Pass values as params bound to ? (or ?1, ?2) placeholders, never by pasting them into the SQL. Instants are timestamptz and dates date (group months with to_char(created_at, 'YYYY-MM')); booleans are true and false. Multi-valued columns (emails, domains, tags) are jsonb arrays: use jsonb_array_elements_text. Returns at most maxRows rows (default 200, max 1000) with truncated set when there were more, and fails after timeoutMs (default 5000). Use list operations for simple filtering; use this for joins, grouping and counts. Read-only.",
+      "description": "Run one read-only SQL query (Postgres) over the rec_* views: rec_person, rec_organisation, rec_affiliation, rec_activity, rec_activity_link, rec_task, rec_task_link, rec_record_tag, rec_user, rec_publish_version (the published versions of publishable records, without their content), rec_capacity and rec_capacity_claim (places, held, taken and claims of records with a capacity), rec_allowance, rec_allowance_period and rec_allowance_use (passes' and memberships' uses: terms, counts per period, every use spent or given back), rec_stock_movement (the stock ledger: every movement of a record with stock, its kind, signed quantity, place and source; on hand is rec_capacity's places - taken), rec_order, rec_order_line, rec_order_adjustment, rec_order_payment and rec_order_refund (orders, their lines, money off, and payments and refunds by method), rec_discount_use (each order a discount was used on: held, used or released, and what it took off), rec_stored_value and rec_stored_value_entry (credit and gift cards: what each person or card has left, and every amount in and out with its rule), rec_location and rec_person_location (each location, and each person's home one), rec_stage_history (stage entered/left times, days_in_stage), rec_state_history (the same for objects with a state machine: state, is_final, days_in_state) and extension objects as rec_x_<ext>_<object> (e.g. rec_x_deals_deal; see schema.objects). Only a single SELECT or WITH is allowed; core_* tables, the catalogue (pg_*, information_schema), writes, recursive CTEs and named parameters are refused, and only functions on an allow-list run (a refusal names what to write instead). Pass values as params bound to ? (or ?1, ?2) placeholders, never by pasting them into the SQL. Instants are timestamptz and dates date (group months with to_char(created_at, 'YYYY-MM')); booleans are true and false. Multi-valued columns (emails, domains, tags) are jsonb arrays: use jsonb_array_elements_text. Returns at most maxRows rows (default 200, max 1000) with truncated set when there were more, and fails after timeoutMs (default 5000). Use list operations for simple filtering; use this for joins, grouping and counts. Read-only.",
       "risk": "read",
       "audiences": [
         "staff"
@@ -133842,6 +133996,31 @@
                   "properties": {
                     "type": {
                       "type": "string",
+                      "const": "location",
+                      "description": "One location or all; shown once there is more than one"
+                    },
+                    "id": {
+                      "type": "string",
+                      "pattern": "^[a-z][a-z0-9_]{0,30}$",
+                      "description": "The filter's id, which names its SQL parameter(s): a dateRange `date` binds :date_from and :date_to; any other filter `owner` binds :owner"
+                    },
+                    "label": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 100
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "id",
+                    "label"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
                       "const": "text"
                     },
                     "id": {
@@ -133877,7 +134056,7 @@
           },
           "filters": {
             "default": {},
-            "description": "Dashboard filter values by filter id: a date preset or { from, to } (YYYY-MM-DD, inclusive) for dateRange filters, a user id / 'me' / null for user filters, a value or null otherwise",
+            "description": "Dashboard filter values by filter id: a date preset or { from, to } (YYYY-MM-DD, inclusive) for dateRange filters, a user id / 'me' / null for user filters, a location id or null (all) for location filters, a value or null otherwise",
             "type": "object",
             "propertyNames": {
               "type": "string",
@@ -135124,6 +135303,31 @@
                   "properties": {
                     "type": {
                       "type": "string",
+                      "const": "location",
+                      "description": "One location or all; shown once there is more than one"
+                    },
+                    "id": {
+                      "type": "string",
+                      "pattern": "^[a-z][a-z0-9_]{0,30}$",
+                      "description": "The filter's id, which names its SQL parameter(s): a dateRange `date` binds :date_from and :date_to; any other filter `owner` binds :owner"
+                    },
+                    "label": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 100
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "id",
+                    "label"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
                       "const": "text"
                     },
                     "id": {
@@ -135159,7 +135363,7 @@
           },
           "filters": {
             "default": {},
-            "description": "Dashboard filter values by filter id: a date preset or { from, to } (YYYY-MM-DD, inclusive) for dateRange filters, a user id / 'me' / null for user filters, a value or null otherwise",
+            "description": "Dashboard filter values by filter id: a date preset or { from, to } (YYYY-MM-DD, inclusive) for dateRange filters, a user id / 'me' / null for user filters, a location id or null (all) for location filters, a value or null otherwise",
             "type": "object",
             "propertyNames": {
               "type": "string",
@@ -135442,7 +135646,7 @@
           },
           "filters": {
             "default": {},
-            "description": "Dashboard filter values by filter id: a date preset or { from, to } (YYYY-MM-DD, inclusive) for dateRange filters, a user id / 'me' / null for user filters, a value or null otherwise",
+            "description": "Dashboard filter values by filter id: a date preset or { from, to } (YYYY-MM-DD, inclusive) for dateRange filters, a user id / 'me' / null for user filters, a location id or null (all) for location filters, a value or null otherwise",
             "type": "object",
             "propertyNames": {
               "type": "string",
@@ -156358,6 +156562,20 @@
                   },
                   "description": "With `chosen`: location ids"
                 },
+                "locationNames": {
+                  "anyOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "The names of the `locations` it works at (empty unless `chosen`); null while the business has one location, when where it works is not worth saying"
+                },
                 "id": {
                   "type": "string"
                 },
@@ -156458,6 +156676,7 @@
                 "untilMinute",
                 "worksAt",
                 "locations",
+                "locationNames",
                 "id",
                 "kind",
                 "title",

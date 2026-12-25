@@ -157,7 +157,7 @@ export type Operations = {
     output: { id: string; name: string; shortName: (string) | (null); address: (string) | (null); timezone: string; phone: (string) | (null); mapUrl: (string) | (null); photo: (string) | (null); gettingThere: (string) | (null); has: ({ id: ("step_free") | ("lift") | ("accessible_toilet") | ("hearing_loop") | ("showers") | ("lockers") | ("parking"); label: string })[] };
   };
   /**
-   * The locations a customer or a visitor may choose between: those open and shown to the public, the main one first, each with its name, address and time zone, and which is the signed-in customer's home. With one there is nothing to choose, and nothing says so. Read-only.
+   * The locations to choose between: those open and shown to the public (staff: every open one), the main one first, each with its name, address and time zone, and which is the signed-in customer's home. With one there is nothing to choose, and nothing says so. Read-only.
    */
   "location.shown": {
     kind: "query";

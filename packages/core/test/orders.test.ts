@@ -6,6 +6,7 @@
 import { jsonColumn } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
+import { MAIN_LOCATION_ID } from "../src/fields/location.ts";
 import {
   type ActingUser,
   chargeFor,
@@ -885,5 +886,36 @@ describe("erase (ADR 0426)", () => {
       (await refusal(run("order.view", { id: order.id, token: order.token }, outside(PUBLIC))))
         .code,
     ).toBe("not_found");
+  });
+});
+
+describe("orders at one location (stage 168, ADR 2284)", () => {
+  it("an order belongs where its buyer calls home, and the list is read for one location", async () => {
+    const harbour = await run<{ id: string }>(
+      "location.create",
+      { name: unique("Harbour Road") },
+      context(admin),
+    );
+    const before = await start(outside(bob.principal), [{ id: general }]);
+    await run(
+      "person.location.set",
+      { personId: bob.principal.personId, location: harbour.id },
+      context(admin),
+    );
+    const after = await start(outside(bob.principal), [{ id: general }]);
+
+    const at = async (location: string) =>
+      (
+        await run<{ items: OrderOut[] }>(
+          "order.list",
+          { filter: { field: "location", op: "eq", value: location }, limit: 200 },
+          staff(),
+        )
+      ).items.map((o) => o.id);
+    expect(await at(harbour.id)).toEqual([after.id]);
+    // One made before anybody chose is the main location's, and moving home does not move it.
+    const main = await at(MAIN_LOCATION_ID);
+    expect(main).toContain(before.id);
+    expect(main).not.toContain(after.id);
   });
 });
