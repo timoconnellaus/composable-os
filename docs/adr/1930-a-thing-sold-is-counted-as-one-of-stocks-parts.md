@@ -26,8 +26,9 @@ record, and a tap both sold and fitted would still be two records with a number 
    (ADR 0430). `core_capacity.sold_from` marks it, and names the place its sales come off first. An
    order holds on both counters, so two buyers, or a buyer and a van, can never take the same last one.
 3. **A sale is written on the part, at places.** It comes off the variant's own place first (the
-   shop's shelf), then off whichever place holds most. A buyer is told the total of every place.
-   A sale that needs two places writes a movement for each.
+   shop's shelf), then off whichever place holds most once every line of the order has had its own.
+   A buyer is told the total of every place, and a quote adds up the lines counted as one part. A
+   sale that needs two places writes a movement for each.
 4. **Nothing is counted on a tied variant.** Opening stock and corrections on it are refused with where
    to make them, and the database refuses any other movement written on it.
 5. **Tying moves what is there.** What the variant has on hand moves to the part at the place named, as
@@ -40,6 +41,11 @@ record, and a tap both sold and fitted would still be two records with a number 
 8. **Reads follow.** `stock.get`, a quote, a list's stock columns and the low-stock check answer with
    the part's numbers. A tied variant is low when the part's total reaches the variant's own level,
    whatever took it there. Its ledger keeps the movements from before; later ones are on the part's.
+9. **Neither side strands the other.** A part something is counted as stays out of the Trash, and its
+   object cannot stop keeping stock in places. When Stock is dropped for good, a tied variant has its
+   own count again, holding only what unpaid orders already had, written on its ledger. When Shop is
+   dropped for good, what its unpaid orders held goes back to the part. While Shop is only hidden, a
+   tie can still be ended.
 
 ## What stays apart, and why
 

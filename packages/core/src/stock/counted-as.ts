@@ -12,9 +12,11 @@
 // Neither pack knows of the other: any stock object without places may be counted as any with.
 import type { CoreDatabase } from "@composable-os/db";
 import { CompiledQuery, type Kysely, sql } from "kysely";
-import { ValidationError } from "../errors.ts";
+import { NotFoundError, ValidationError } from "../errors.ts";
+import { objectTableOf } from "../extensions/schema.ts";
 import { getObject, listObjects } from "../fields/index.ts";
 import type { ObjectDefinition } from "../fields/types.ts";
+import { newId } from "../ids.ts";
 import type { HandlerContext } from "../operation.ts";
 
 /** The record a thing sold is counted as, and the place its sales come off first. */
@@ -161,12 +163,33 @@ export async function assertNothingCountedAs(
 /**
  * Before an object kept at places is dropped for good: everything counted as one of its records
  * has its own count again, with nothing on hand but what unpaid orders already hold, so a sale
- * made then still goes through and nothing more is sold until it is counted.
+ * made then still goes through. What it keeps is written on its own ledger (`moved_in`), so on hand
+ * stays the ledger's sum if the order is cancelled instead.
  */
 export function untieAllStatement(object: string, now: string): CompiledQuery {
+  const id = newId("stockMovement");
   return CompiledQuery.raw(
-    "UPDATE core_capacity SET places = held + taken, pool_object_type = NULL, pool_record_id = NULL, sold_from = NULL, updated_at = ? WHERE pool_object_type = ? AND sold_from IS NOT NULL",
-    [now, object],
+    `WITH tied AS (
+      SELECT object_type, record_id, pool_record_id FROM core_capacity WHERE pool_object_type = ? AND sold_from IS NOT NULL FOR UPDATE
+    ), untied AS (
+      UPDATE core_capacity c SET places = c.held + c.taken, pool_object_type = NULL, pool_record_id = NULL, sold_from = NULL, updated_at = CAST(? AS timestamptz)
+      FROM tied t WHERE c.object_type = t.object_type AND c.record_id = t.record_id
+      RETURNING c.object_type, c.record_id, c.held, t.pool_record_id
+    )
+    INSERT INTO core_stock_movement (id, object_type, record_id, place, quantity, kind, source_type, source_id, by_user, at, note, unit_cost)
+    SELECT 'stm_' || substr(CAST(? AS text), 5, 10) || upper(substr(md5(? || u.object_type || ' ' || u.record_id), 1, 16)),
+      u.object_type, u.record_id, 'default', u.held, 'moved_in', ?, u.pool_record_id, NULL, CAST(? AS timestamptz), NULL, NULL
+    FROM untied u WHERE u.held > 0`,
+    [object, now, id, id, object, now],
+  );
+}
+
+/** Fails the batch when a record something is being counted as is in the Trash by then. */
+export function liveGuard(db: Kysely<CoreDatabase>, object: string, id: string): CompiledQuery {
+  const table = objectTableOf(object);
+  if (!table) throw new NotFoundError(object, id);
+  return sql`INSERT INTO core_write_guard (kind, object_type, record_id, expected) SELECT 'unmoved', CAST(${object} AS text), CAST(${id} AS text), -1 WHERE NOT EXISTS (SELECT 1 FROM ${sql.table(table)} WHERE id = ${id} AND deleted_at IS NULL)`.compile(
+    db,
   );
 }
 

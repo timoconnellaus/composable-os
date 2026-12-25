@@ -18,6 +18,7 @@ import {
   assertCountedHere,
   type CountedAs,
   countedGuard,
+  liveGuard,
   readCountedAs,
   soldFromStatement,
   tieStatement,
@@ -552,6 +553,8 @@ export const stockAdjust = defineOperation({
 /** The record to count for itself again: in the Trash too, so what it was counted as may go. */
 async function countedRecord(ctx: HandlerContext, name: string, id: string) {
   const object = getObject(name);
+  // Its pack is hidden: the tie still keeps the part out of the Trash, so it can still be ended.
+  if (!object && (await readCountedAs(ctx.db, name, id))) return;
   if (!object?.stock) throw unknownObject(name);
   const row = await orgReader(ctx.db)
     .db.selectFrom(visibleTable(orgReader(ctx.db), object, "t"))
@@ -559,7 +562,6 @@ async function countedRecord(ctx: HandlerContext, name: string, id: string) {
     .where("t.id", "=", id)
     .executeTakeFirst();
   if (!row) throw new NotFoundError(name, id);
-  return object;
 }
 
 /** Whether a record's own counter has any held by unpaid orders, and what is on hand there. */
@@ -622,7 +624,8 @@ export const stockCountAs = defineOperation({
   alwaysReview: ["assistant", "mcp"],
   async handler(input, ctx) {
     const { object: name, id } = input;
-    const object = input.as ? await stockRecord(ctx, name, id) : await countedRecord(ctx, name, id);
+    const object = input.as ? await stockRecord(ctx, name, id) : null;
+    if (!object) await countedRecord(ctx, name, id);
     const before = await readCountedAs(ctx.db, name, id);
     const own = await ownCounter(ctx, name, id);
     const done = (countedAs: CountedAs | null, moved = 0) => ({
@@ -662,7 +665,7 @@ export const stockCountAs = defineOperation({
       return done(null);
     }
 
-    if (object.stock?.places) {
+    if (object?.stock?.places) {
       throw new ValidationError(
         `${object.label} is kept in several places itself: it cannot be counted as another record`,
         { rule: "stock", field: "object" },
@@ -725,7 +728,11 @@ export const stockCountAs = defineOperation({
         stockCounterInsert(as.object, as.id, ctx.now),
       );
     }
-    ctx.write(tieStatement(name, id, as, ctx.now), countedGuard(ctx.db, name, id, as));
+    ctx.write(
+      tieStatement(name, id, as, ctx.now),
+      countedGuard(ctx.db, name, id, as),
+      liveGuard(ctx.db, as.object, as.id),
+    );
     watchLow(ctx, name, [id]);
     watchLow(ctx, as.object, [as.id]);
     record(as);

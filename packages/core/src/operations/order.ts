@@ -674,11 +674,19 @@ export const orderQuote = defineOperation({
     );
     const problems: z.infer<typeof quoteProblemSchema>[] = [...outcome.problems];
     const staff = isStaff(ctx);
+    // Two things counted as one part (ADR 1930) draw on one number: what the lines so far ask of it.
+    const asked = new Map<string, { quantity: number; titles: string[] }>();
     const lines = things.map((line) => {
       const object = getObject(line.object);
       let availability: z.infer<typeof availabilitySchema> | null = null;
       if (object?.stock) {
-        const { onHand, held, available } = numbersOf(line.object, line.recordId);
+        const { onHand, held, available, counter } = numbersOf(line.object, line.recordId);
+        const before = asked.get(counter) ?? { quantity: 0, titles: [] };
+        const all = {
+          quantity: before.quantity + line.quantity,
+          titles: [...before.titles, line.title],
+        };
+        asked.set(counter, all);
         const withStock = object as ObjectDefinition & { stock: StockDefinition };
         const view = staff
           ? { status: stockStatus(withStock.stock, available), available, onHand, held }
@@ -694,13 +702,16 @@ export const orderQuote = defineOperation({
             message: `${line.title} is sold out`,
             line: line.position,
           });
-        } else if (line.quantity > available && view.available !== undefined) {
+        } else if (all.quantity > available && view.available !== undefined) {
           // Only a caller who is shown the count is told a quantity is too many: for anyone
           // else each answer would narrow the count down (ADR 0683). order.start still
           // refuses at the database.
           problems.push({
             rule: "not_enough",
-            message: `Only ${available} of ${line.title} left`,
+            message:
+              all.titles.length > 1
+                ? `Only ${available} left between ${all.titles.join(" and ")}`
+                : `Only ${available} of ${line.title} left`,
             line: line.position,
           });
         }

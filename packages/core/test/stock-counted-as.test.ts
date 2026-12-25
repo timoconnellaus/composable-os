@@ -329,16 +329,55 @@ describe("counting a thing sold as a part", () => {
   });
 });
 
+describe("two things counted as one part", () => {
+  it("each line of an order comes off its own place first, then what is left of the others", async () => {
+    const p = await part({ [shelf]: 5, [van]: 3 });
+    const [a, b] = [await variant(), await variant()];
+    await countAs(a, p, shelf);
+    await countAs(b, p, van);
+    await pay(await start({ id: a, quantity: 2 }, { id: b, quantity: 2 }));
+    expect(await levels(p)).toEqual({ [shelf]: 3, [van]: 1 });
+    // 3 and 1 left: the van's line needs one of the shelf's, once the shelf's own line has had its.
+    await pay(await start({ id: a, quantity: 2 }, { id: b, quantity: 2 }));
+    expect(await levels(p)).toEqual({});
+    expect(await stockOf(PART, p)).toMatchObject({ onHand: 0, held: 0 });
+    expect(await ledgerSum(PART, p)).toBe(0);
+  });
+
+  it("a quote adds up what the lines ask of the one number", async () => {
+    const p = await part({ [shelf]: 3 });
+    const [a, b] = [await variant(), await variant()];
+    await countAs(a, p, shelf);
+    await countAs(b, p, shelf);
+    const quote = (quantity: number) =>
+      run<{ ready: boolean; problems: { rule: string; message: string; line?: number }[] }>(
+        "order.quote",
+        {
+          lines: [a, b].map((id) => ({ object: VARIANT, id, quantity })),
+          delivery: here,
+        },
+        outside(PUBLIC),
+      );
+    expect(await quote(1)).toMatchObject({ ready: true, problems: [] });
+    const short = await quote(2);
+    expect(short.ready).toBe(false);
+    expect(short.problems).toHaveLength(1);
+    expect(short.problems[0]).toMatchObject({ rule: "not_enough" });
+    expect(short.problems[0]?.message).toMatch(/^Only 3 left between Tap.* and Tap/);
+  });
+});
+
 describe("what is refused", () => {
   it("opening stock and corrections on it, by the operation and by the database", async () => {
     const v = await variant();
     const p = await part({ [shelf]: 1 });
     await countAs(v, p, shelf);
     for (const call of [
-      run("stock.opening", { object: VARIANT, id: v, quantity: 2 }, context(admin)),
-      run("stock.adjust", { object: VARIANT, id: v, quantity: 2, reason: "x" }, context(admin)),
+      () => run("stock.opening", { object: VARIANT, id: v, quantity: 2 }, context(admin)),
+      () =>
+        run("stock.adjust", { object: VARIANT, id: v, quantity: 2, reason: "x" }, context(admin)),
     ]) {
-      expect(await refusal(call)).toMatchObject({
+      expect(await refusal(call())).toMatchObject({
         message: "This variant is counted as a part: change the stock there",
         details: { rule: "stock", reason: "counted_as" },
       });
@@ -409,6 +448,37 @@ describe("what is refused", () => {
       ),
     );
     expect(waits).toMatchObject({ code: "pending_approval" });
+  });
+
+  it("a tie to a part that goes to the Trash at the same moment", async () => {
+    for (let i = 0; i < 6; i++) {
+      const [v, p] = [await variant(), await part()];
+      const [tie, bin] = await Promise.allSettled([
+        countAs(v, p, shelf),
+        run("record.delete", { object: PART, id: p }, context(admin)),
+      ]);
+      expect([tie.status, bin.status].sort()).toEqual(["fulfilled", "rejected"]);
+      expect(Boolean((await stockOf(VARIANT, v)).countedAs)).toBe(tie.status === "fulfilled");
+    }
+  });
+
+  it("a pack that stops keeping a tied part in places", async () => {
+    const id = extId("flat");
+    await reconcile(storeManifest(id));
+    const place = await create(`${id}.place`, { name: "Store" });
+    const p = await create(`${id}.part`, { name: "Flat" });
+    const v = await variant();
+    await run(
+      "stock.countAs",
+      { object: VARIANT, id: v, as: { object: `${id}.part`, id: p }, place },
+      context(admin),
+    );
+    const next = storeManifest(id);
+    const flat = { ...next, version: "1.1.0", objects: { ...next.objects } };
+    flat.objects.part = { ...flat.objects.part, stock: { reorderAt: "minimum" } } as never;
+    await expect(reconcile(flat)).rejects.toThrow(/stock counted with another record's/);
+    await countAs(v, null);
+    await reconcile(flat);
   });
 
   it("stock that moves while it is being tied: nothing is changed", async () => {
@@ -506,8 +576,51 @@ describe("changing and ending it", () => {
     await applyPlan((statements) => db.batch(statements), drop);
     await refreshSchemaRegistry(db.query);
     expect(await stockOf(VARIANT, v)).toMatchObject({ onHand: 2, held: 2, available: 0 });
+    // What it keeps for the order is on its own ledger, so the two agree whatever the order does.
+    expect(await ledgerSum(VARIANT, v)).toBe(2);
     await pay(order);
     expect(await stockOf(VARIANT, v)).toMatchObject({ onHand: 0, held: 0 });
+    expect(await ledgerSum(VARIANT, v)).toBe(0);
+  });
+
+  it("when what is sold is hidden it can still be counted for itself, and dropped it lets go of the part", async () => {
+    const id = extId("sold");
+    const sold = `${id}.variant`;
+    const next = { ...shopManifest, id };
+    await reconcile(next);
+    const p = await part({ [shelf]: 5 });
+    const make = async () => {
+      const v = await create(sold, { name: "Tap", price: 60 });
+      await run(
+        "stock.countAs",
+        { object: sold, id: v, as: { object: PART, id: p }, place: shelf },
+        context(admin),
+      );
+      return v;
+    };
+    const [v, idle] = [await make(), await make()];
+    await run(
+      "order.start",
+      {
+        lines: [{ object: sold, id: v, quantity: 2 }],
+        email: `${unique("guest")}@buyers.example`,
+        delivery: here,
+      },
+      outside(PUBLIC),
+    );
+    await reconcile(manifest(id, { version: "1.1.0" }));
+    expect(
+      await run("stock.countAs", { object: sold, id: idle, as: null }, context(admin)),
+    ).toMatchObject({ countedAs: null });
+    expect(await stockOf(PART, p)).toMatchObject({ onHand: 5, held: 2, available: 3 });
+    const drop = await planDropHidden(db.query, id, {
+      now: new Date().toISOString(),
+      minAgeDays: 0,
+    });
+    await applyPlan((statements) => db.batch(statements), drop);
+    await refreshSchemaRegistry(db.query);
+    expect(await stockOf(PART, p)).toMatchObject({ onHand: 5, held: 0, available: 5 });
+    await run("record.delete", { object: PART, id: p }, context(admin));
   });
 });
 
