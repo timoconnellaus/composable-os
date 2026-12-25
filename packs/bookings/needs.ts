@@ -92,12 +92,20 @@ export async function withoutNeeds(
   classType: string,
   personIds: readonly string[],
 ): Promise<{ words: string | null; without: Set<string> }> {
-  if (!personIds.length) return { words: null, without: new Set() };
-  const { items } = await ctx.ops.call<Checked>("needs.check", {
-    object: "bookings.classtype",
-    ids: [classType],
-    personIds: personIds.slice(0, 200),
-  });
+  const none = { words: null, without: new Set<string>() };
+  if (!personIds.length) return none;
+  let items: Checked["items"];
+  try {
+    ({ items } = await ctx.ops.call<Checked>("needs.check", {
+      object: "bookings.classtype",
+      ids: [classType],
+      personIds: personIds.slice(0, 200),
+    }));
+  } catch (error) {
+    // A list is still a list for staff who may not read what people have: it has no mark.
+    if (error instanceof OpsCallError && error.code === "forbidden") return none;
+    throw error;
+  }
   const people = items[0]?.people ?? [];
   return {
     words: items[0]?.words ?? null,

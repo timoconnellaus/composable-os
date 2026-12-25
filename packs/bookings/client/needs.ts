@@ -1,6 +1,10 @@
 // What stands between somebody and a class before they press Book (stage 157): a level or a skill
 // they do not have, or a class whose places are asked for. The web's and the phone's timetable say
 // it the same way; the answers are the host's (x.bookings.timetable, and book's refusal).
+
+export type { Needs } from "@composable-os/sdk/needs-words";
+export { needsIn, needsStored } from "@composable-os/sdk/needs-words";
+
 import { t } from "../messages/en.ts";
 import type { TimetableClass } from "./index.ts";
 
@@ -17,12 +21,35 @@ export interface NeedsPlace {
 export const neededNames = (words: string): string =>
   words.replace(/^(Needs|Under \d+ needs) /, "");
 
+/** Beside a name on a class's list: "Needs Reformer Intro", for somebody without it (any more). */
+export const missingLabel = (
+  needs: string | null | undefined,
+  booking: { missing?: boolean },
+): string | null =>
+  needs && booking.missing ? t("gym.needs.without", { needs: neededNames(needs) }) : null;
+
 /** What a class needs, for its page: "Reformer Intro ✓" for somebody who has it. */
 export function needsValue(klass: Pick<TimetableClass, "needs">): string | null {
   const { needs } = klass;
   if (!needs) return null;
   const said = needs.words.replace(/^Needs /, "");
   return needs.met ? t("gym.needs.have", { needs: said }) : said;
+}
+
+/**
+ * What a one to one needs, on its own page: with a tick for somebody who has it, and the host's
+ * sentence for somebody who does not. It was read for whoever is signed in, so for a child of
+ * theirs it only says what is needed: the host answers for the child when a time is checked.
+ */
+export function oneToOneNeeds(
+  { needs }: { needs: TimetableClass["needs"] },
+  forChild: boolean,
+): string | null {
+  if (!needs) return null;
+  if (forChild || needs.met === null) return needs.words;
+  return needs.met
+    ? t("gym.needs.have", { needs: needs.words })
+    : (needs.message ?? `${needs.words}.`);
 }
 
 /** Where they get what they are missing, each with its button. */

@@ -8,6 +8,8 @@
     "x.bookings.mine",
     "me.family",
     "x.bookings.book",
+    "x.bookings.askPlace",
+    "x.bookings.takeBackAsk",
     "x.bookings.cancel",
     "x.bookings.leaveWaitlist",
     "x.bookings.joinLink",

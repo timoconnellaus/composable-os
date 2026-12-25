@@ -12,6 +12,7 @@ import { Alert, AlertDescription } from "../ui-alert/alert.tsx";
 import { Button } from "../ui-button/button.tsx";
 import { Field, FieldError, FieldLabel, FieldLegend, FieldSet, Form } from "../ui-field/field.tsx";
 import { Input } from "../ui-input/input.tsx";
+import { NeedsPick } from "../ui-needs-pick/needs-pick.tsx";
 import { PageBack, PageBackMark, PageHeader } from "../ui-page-layout/page-layout.tsx";
 import { Picker } from "../ui-picker/picker.tsx";
 import { SelectItem } from "../ui-select/select.tsx";
@@ -29,7 +30,7 @@ import {
 import { Preview } from "./preview.tsx";
 
 /** What sits behind a "+" until it is wanted, or already holds something. */
-type Extra = "uses" | "costs" | "room" | "gap" | "times" | "members" | "video" | "words";
+type Extra = "uses" | "costs" | "room" | "gap" | "times" | "members" | "video" | "needs" | "words";
 
 const holds: Record<Extra, (d: Draft) => boolean> = {
   uses: (d) => d.lengths.some((l) => l.uses !== "1"),
@@ -39,6 +40,7 @@ const holds: Record<Extra, (d: Draft) => boolean> = {
   times: (d) => d.opensDays !== null || d.closesMinutes !== null,
   members: (d) => d.membersOnly,
   video: (d) => d.video,
+  needs: (d) => d.needs !== null,
   words: (d) => Boolean(d.description),
 };
 const EXTRAS = Object.keys(holds) as Extra[];
@@ -117,7 +119,7 @@ export function EditOneToOne({
   start,
   onBack,
 }: {
-  bookings: Pick<BookingsHooks, "useOneToOneSave">;
+  bookings: Pick<BookingsHooks, "useOneToOneSave" | "useNeedsChoices">;
   links: ScreenLinks | undefined;
   setup: OneToOneSetup;
   currency: string | null;
@@ -125,6 +127,9 @@ export function EditOneToOne({
   onBack: () => void;
 }) {
   const save = bookings.useOneToOneSave();
+  const choices = bookings.useNeedsChoices();
+  /** What one could need: none where nothing here says what people have. */
+  const lists = choices.data?.lists ?? [];
   const [draft, setDraft] = useState(start);
   /** As it was last saved; before that, as it was opened. */
   const [saved, setSaved] = useState(start);
@@ -180,7 +185,8 @@ export function EditOneToOne({
     (extra) =>
       !shown(extra) &&
       !(extra === "room" && !setup.rooms.length) &&
-      !(extra === "costs" && !draft.staff.length),
+      !(extra === "costs" && !draft.staff.length) &&
+      !(extra === "needs" && !lists.length),
   );
   const picked = draft.staff.map((s) => setup.staffMembers.find((m) => m.id === s.id));
   const noAccount = picked.filter((m) => m && !m.account).map((m) => m?.name);
@@ -473,6 +479,16 @@ export function EditOneToOne({
                 </Field>
               ) : null}
               {problems.video ? <FieldError>{problems.video}</FieldError> : null}
+            </Part>
+          ) : null}
+          {shown("needs") ? (
+            <Part label={t("gym.setUp.needs")}>
+              <NeedsPick
+                lists={lists}
+                value={draft.needs}
+                onChange={(needs) => change({ needs })}
+              />
+              <p className="text-muted-foreground text-sm">{t("gym.setUp.needsSays")}</p>
             </Part>
           ) : null}
           {shown("words") ? (

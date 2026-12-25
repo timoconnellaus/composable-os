@@ -1,6 +1,6 @@
 // One to ones at the desk and in Class settings (stage 152): taking the money for one booked to be
 // paid for when they came, and the screen that sets one up.
-import { defineTool, OpsCallError, z } from "@composable-os/sdk";
+import { defineTool, needsIn, needsSchema, needsStored, OpsCallError, z } from "@composable-os/sdk";
 import {
   APPOINTMENT,
   allWith,
@@ -73,6 +73,12 @@ const setupLength = z.object({
   uses: z.number(),
 });
 
+const needsOut = z.object({
+  match: z.enum(["all", "any"]),
+  under: z.number().nullable(),
+  items: z.array(z.object({ of: z.string(), id: z.string(), upTo: z.string().optional() })),
+});
+
 const setupService = z.object({
   id: z.string(),
   title: z.string(),
@@ -90,6 +96,7 @@ const setupService = z.object({
   payThere: z.boolean(),
   video: z.boolean(),
   videoLink: z.string().nullable(),
+  needs: needsOut.nullable().describe("A level or a skill somebody has first; null: nothing"),
 });
 
 const DEFAULTS = { opensDays: 28, closesMinutes: 720, lateMinutes: 1_440 };
@@ -190,6 +197,7 @@ export const oneToOneSetup = defineTool({
           payThere: flag(v.payThere),
           video: flag(v.video),
           videoLink: text(v.videoLink),
+          needs: needsIn(v.needs),
         };
       }),
       staffMembers: live.map((s) => {
@@ -257,6 +265,10 @@ export const oneToOneSave = defineTool({
     video: z.boolean().default(false),
     videoLink: z.string().url().max(500).startsWith("https://").nullable().default(null),
     online: z.boolean().describe("Customers can book it themselves"),
+    needs: needsSchema
+      .nullable()
+      .optional()
+      .describe("A level or a skill somebody has first; null: nothing. Left out, it stays"),
   }),
   output: z.object({
     result: z.literal("saved"),
@@ -287,6 +299,7 @@ export const oneToOneSave = defineTool({
       payThere: input.payThere,
       video: input.video,
       videoLink: input.videoLink,
+      ...(input.needs === undefined ? {} : { needs: needsStored(input.needs) }),
     };
     // Closed to customers until everything below is saved, so nobody books one half set up.
     const serviceId = input.serviceId

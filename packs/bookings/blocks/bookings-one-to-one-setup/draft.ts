@@ -1,6 +1,11 @@
 // What the One to ones set-up screen holds while it is being changed: every number as typed, so a
 // half-written one is never lost, and turned into what the host saves when it is.
-import type { OneToOneSave, OneToOneSetupService } from "@composable-os/pack-bookings/client";
+import type {
+  Needs,
+  OneToOneSave,
+  OneToOneSetupService,
+} from "@composable-os/pack-bookings/client";
+import { needsIn } from "@composable-os/pack-bookings/client";
 import { t } from "@composable-os/pack-bookings/messages";
 
 export interface DraftLength {
@@ -30,6 +35,7 @@ export interface Draft {
   video: boolean;
   videoLink: string;
   online: boolean;
+  needs: Needs | null;
 }
 
 const typed = (value: number | null) => (value === null ? "" : String(value));
@@ -59,6 +65,7 @@ export const blankDraft = (): Draft => ({
   video: false,
   videoLink: "",
   online: true,
+  needs: null,
 });
 
 export const draftOf = (service: OneToOneSetupService): Draft => ({
@@ -83,6 +90,7 @@ export const draftOf = (service: OneToOneSetupService): Draft => ({
   video: service.video,
   videoLink: service.videoLink ?? "",
   online: service.online,
+  needs: needsIn(service.needs),
 });
 
 /** A typed amount: null when empty, undefined when it is not one. */
@@ -159,6 +167,7 @@ export const saveOf = (draft: Draft): OneToOneSave => ({
   video: draft.video,
   videoLink: draft.video ? draft.videoLink.trim() || null : null,
   online: draft.online,
+  needs: draft.needs,
 });
 
 /** "12 hours", "2 days", "45 minutes": how long before, in the largest whole unit. */

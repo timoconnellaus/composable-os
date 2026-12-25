@@ -80,6 +80,15 @@ export const CLASS_TYPE_RULES = [
   "reminderMinutes",
   "dropInPrice",
 ] as const;
+/** Who books it, its ages, and what it needs first: "Who can book" on a class type's page. */
+export const CLASS_TYPE_WHO = [
+  "staffOnly",
+  "askFirst",
+  "agesFrom",
+  "agesTo",
+  "agesIn",
+  "needs",
+] as const;
 export type ClassTypeRule = (typeof CLASS_TYPE_RULES)[number];
 
 /** A plan or a pass type, and when it books, if it differs from everyone's. */

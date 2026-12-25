@@ -104,6 +104,7 @@ describe("the manifest", () => {
       "oneToOneChange",
       "oneToOneConfirmation",
       "oneToOneReminder",
+      "placeAnswer",
       "reminder",
       "waitingList",
     ]);

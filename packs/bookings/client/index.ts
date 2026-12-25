@@ -232,6 +232,9 @@ export type BookingsOperations = {
   "x.bookings.oneToOnePaid": { kind: "mutation" } & Io<typeof oneToOnePaid>;
 };
 
+/** Somebody who has asked for a place, as staff read it on Today. */
+export type PlaceAsk = Out<"x.bookings.placeAsks">["asks"][number];
+
 /** The levels and skills something can need first, as the host lists them. */
 export type NeedsChoices = {
   of: string;

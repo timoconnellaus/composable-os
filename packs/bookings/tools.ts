@@ -3414,6 +3414,20 @@ async function onHoldOf(ctx: Ctx, names: Map<string, string | null>) {
   }
 }
 
+const needsFirst = z
+  .string()
+  .nullable()
+  .describe('What its class type needs first: "Needs Reformer Intro"; null for nothing');
+const missing = z
+  .boolean()
+  .describe("They do not have what the class needs now: it ran out, or staff booked them");
+
+/** What a class needs, and who on its list is without it (stage 157). */
+const missingOf = (ctx: Ctx, klass: z.infer<typeof staffClass>, names: Map<string, unknown>) =>
+  klass.classType && klass.needsFirst
+    ? withoutNeeds(ctx, klass.classType.id, [...names.keys()])
+    : Promise.resolve({ words: null, without: new Set<string>() });
+
 export const classList = defineTool({
   description:
     "A class's list for staff: the class (as on the day view) and every booking of " +
@@ -3425,18 +3439,13 @@ export const classList = defineTool({
   input: z.object({ classId: z.string().min(1).max(64) }),
   output: z.object({
     class: staffClass,
-    needs: z
-      .string()
-      .nullable()
-      .describe('What its class type needs first: "Needs Reformer Intro"; null for nothing'),
+    needs: needsFirst,
     bookings: z.array(
       z.object({
         id: z.string(),
         person: named,
         state: z.string().nullable(),
-        missing: z
-          .boolean()
-          .describe("They do not have what the class needs now: it ran out, or staff booked them"),
+        missing,
         paidAtDesk: z.boolean(),
         holderId: z.string().nullable(),
         bookedBy: z.string().nullable(),
@@ -3470,9 +3479,7 @@ export const classList = defineTool({
     const [notes, held, { words: needs, without }, inTimeUntil] = await Promise.all([
       healthNotesOf(ctx, klass.id, names),
       onHoldOf(ctx, names),
-      klass.classType && klass.needsFirst
-        ? withoutNeeds(ctx, klass.classType.id, [...names.keys()])
-        : { words: null, without: new Set<string>() },
+      missingOf(ctx, klass, names),
       // Until when a cancel is in time: the host's answer for each booked one, as mine gives it.
       Promise.all(booked.map((id) => cancelInTimeUntil(ctx, id))),
     ]);
@@ -3799,6 +3806,7 @@ export const roster = defineTool({
   input: z.object({ classId: z.string().min(1).max(64) }),
   output: z.object({
     class: staffClass,
+    needs: needsFirst,
     bookings: z.array(
       z.object({
         id: z.string(),
@@ -3810,6 +3818,7 @@ export const roster = defineTool({
         healthNote,
         online: z.boolean().describe("They join online, and take no place in the room"),
         onHold,
+        missing,
       }),
     ),
   }),
@@ -3820,12 +3829,14 @@ export const roster = defineTool({
   async handler(input, ctx) {
     const { klass, bookings, names } = await listOf(ctx, input.classId);
     ctx.live.watch(BOOKING, "class", klass.id);
-    const [notes, held] = await Promise.all([
+    const [notes, held, { words: needs, without }] = await Promise.all([
       healthNotesOf(ctx, klass.id, names),
       onHoldOf(ctx, names),
+      missingOf(ctx, klass, names),
     ]);
     return {
       class: klass,
+      needs,
       bookings: bookings.map((booking) => {
         const personId = text(booking.values.person);
         return {
@@ -3838,6 +3849,7 @@ export const roster = defineTool({
           healthNote: notes && personId ? notes.has(personId) : null,
           online: flag(booking.values.online),
           onHold: held && personId ? held.has(personId) : null,
+          missing: personId !== null && without.has(personId),
         };
       }),
     };

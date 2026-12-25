@@ -169,10 +169,14 @@ describe("bookings pack (test host)", () => {
       "reminderMinutes",
       "dropInPrice",
       "staffOnly",
+      // Whose places are asked for (stage 157, ADR 2172).
+      "askFirst",
       // Who it is for (stage 144, ADR 2041).
       "agesFrom",
       "agesTo",
       "agesIn",
+      // What somebody needs first (stage 157, ADR 2170).
+      "needs",
       // Pay only (stage 45 step 6, ADR 0627): set-up and pack-down minutes for the coach.
       "rosterBeforeMinutes",
       "rosterAfterMinutes",
@@ -1408,6 +1412,7 @@ describe("bookings pack (test host)", () => {
         healthNote: true,
         online: false,
         onHold: false,
+        missing: false,
       },
     ]);
     // A list the host gives no mark for (the assistant reading it): no mark, the list as before.
