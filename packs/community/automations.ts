@@ -2,11 +2,12 @@
 //
 // - tellOfReport: tells the admins that something was reported or that its author asked for
 //   another look. It says neither the words nor who.
+// - postDeleted, commentDeleted: closes the reports of what was deleted.
 // - addBooked, fillGroup (in the part that needs Bookings): a group for a class type is the
 //   people who book it. Someone who left it is never put back.
 import { defineAutomation, type ExtensionContext } from "@composable-os/sdk";
 import { COMMENT, GROUP, type HostRecord, MEMBER, type Page, POST, REPORT } from "./names.ts";
-import { codeOf, text } from "./tools.ts";
+import { atOf, codeOf, text } from "./tools.ts";
 
 const BOOKING = "bookings.booking";
 /** Bookings that put a person in a class type's group. */
@@ -39,9 +40,15 @@ export const tellOfReport = defineAutomation({
       const { items } = await ctx.ops.call<Page>("record.list", {
         object: REPORT,
         filter: { and: [is(field, about), is("state", "open")] },
-        limit: 2,
+        sort: { field: "createdAt", direction: "asc" },
+        limit: 100,
       });
-      if (items.length !== 1) return { told: false };
+      // The oldest open one tells, not "the only one": two made at the same moment both find two
+      // here, and then nobody would say so.
+      const [first] = items.sort(
+        (a, b) => (atOf(a) ?? "").localeCompare(atOf(b) ?? "") || (a.id < b.id ? -1 : 1),
+      );
+      if (!first || first.id !== event.record?.id) return { told: false };
       await ctx.notify("admins", {
         title: "Something in Community was reported",
         body: "It's hidden for whoever reported it. See why under To check, in Community.",
@@ -78,6 +85,51 @@ const askedAgain = (object: string, what: string) =>
 
 export const postAskedAgain = askedAgain(POST, "post");
 export const commentAskedAgain = askedAgain(COMMENT, "comment");
+
+/** The most reports closed when what they are about is deleted. */
+const CLOSED = 500;
+
+const closeReports = (object: string, field: "post" | "comment") =>
+  defineAutomation({
+    label: `Close the reports of a deleted ${field}`,
+    description: `When a ${field} is deleted, closes its open reports: there is nothing left to check.`,
+    trigger: { type: "record", object, on: ["deleted"] },
+    steps: [
+      {
+        name: "close",
+        label: "Close its reports",
+        reads: [REPORT],
+        writes: [{ object: REPORT, action: "update", count: CLOSED }],
+      },
+    ],
+    async run(event, step, ctx) {
+      const about = event.record?.id;
+      if (!about) return { closed: 0 };
+      return step.do("close", async () => {
+        let closed = 0;
+        while (closed < CLOSED) {
+          const { items } = await ctx.ops.call<Page>("record.list", {
+            object: REPORT,
+            filter: { and: [is(field, about), is("state", "open")] },
+            limit: 100,
+          });
+          for (const report of items) {
+            await ctx.ops.call("record.update", {
+              object: REPORT,
+              id: report.id,
+              values: { state: "removed" },
+            });
+          }
+          closed += items.length;
+          if (items.length < 100) break;
+        }
+        return { closed };
+      });
+    },
+  });
+
+export const postDeleted = closeReports(POST, "post");
+export const commentDeleted = closeReports(COMMENT, "comment");
 
 /** Puts a person in a group once: whoever is in it, or left it, is left as they are. */
 async function add(ctx: ExtensionContext, group: string, person: string): Promise<boolean> {

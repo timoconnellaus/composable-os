@@ -24,6 +24,8 @@ import {
 } from "./names.ts";
 
 export const text = (value: unknown) => (typeof value === "string" && value ? value : null);
+export const atOf = (record: HostRecord) =>
+  text(record.values.createdAt) ?? record.createdAt ?? null;
 export const codeOf = (error: unknown) => (error instanceof OpsCallError ? error.code : null);
 
 export const id = z.string().min(1).max(64);

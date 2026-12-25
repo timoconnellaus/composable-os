@@ -48,10 +48,33 @@ function wordsOf(text: string): string[] {
   return out;
 }
 
-/** A word as a pattern: each letter once or more, and its plural. */
-function patternOf(word: string): RegExp {
-  const letters = [...word].map((letter) => `${letter.replace(/[^\p{L}\p{N}]/u, "\\$&")}+`);
-  return new RegExp(`^${letters.join("")}(e*s+)?$`, "u");
+type Run = { letter: string; count: number };
+
+/** A word as its letters and how many times each repeats: "baaad" is b, a three times, d. */
+function runsOf(word: string): Run[] {
+  const runs: Run[] = [];
+  for (const letter of word) {
+    const last = runs.at(-1);
+    if (last?.letter === letter) last.count++;
+    else runs.push({ letter, count: 1 });
+  }
+  return runs;
+}
+
+/**
+ * Whether a word said is a blocked one: each letter as often as in it or more, and its plural.
+ * Read once from end to end, and never as a pattern: a pattern over a repeated letter ("kkk") can
+ * take minutes on a long word that nearly matches, and anyone may send one.
+ */
+function isWord(said: readonly Run[], blocked: readonly Run[]): boolean {
+  if (!blocked.every((run, i) => said[i]?.letter === run.letter && said[i].count >= run.count)) {
+    return false;
+  }
+  const ending = said
+    .slice(blocked.length, blocked.length + 3)
+    .map((run) => run.letter)
+    .join("");
+  return ending === "" || ending === "s" || ending === "es";
 }
 
 /** A list as a person types it in Settings: words or phrases between commas or on lines. */
@@ -70,14 +93,14 @@ export function blockedWord(
   blocked: readonly string[],
   allowed: readonly string[] = [],
 ): string | null {
-  const words = wordsOf(text);
+  const words = wordsOf(text).map(runsOf);
   const free = new Set(allowed.map((entry) => wordsOf(entry).join(" ")));
   for (const entry of blocked) {
     const parts = wordsOf(entry);
     if (!parts.length || free.has(parts.join(" "))) continue;
-    const patterns = parts.map(patternOf);
-    for (let i = 0; i + patterns.length <= words.length; i++) {
-      if (patterns.every((pattern, j) => pattern.test(words[i + j] as string))) return entry;
+    const sought = parts.map(runsOf);
+    for (let i = 0; i + sought.length <= words.length; i++) {
+      if (sought.every((word, j) => isWord(words[i + j] as Run[], word))) return entry;
     }
   }
   return null;

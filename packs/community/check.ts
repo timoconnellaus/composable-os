@@ -22,7 +22,7 @@ import {
   REPORT,
   type Reason,
 } from "./names.ts";
-import { codeOf, id, kind, objectOf, text } from "./tools.ts";
+import { atOf, codeOf, id, kind, objectOf, text } from "./tools.ts";
 
 type Kind = z.infer<typeof kind>;
 const DAY_MS = 86_400_000;
@@ -30,7 +30,6 @@ const DAY_MS = 86_400_000;
 const is = (field: string, value: unknown) => ({ field, op: "eq", value });
 const all = (ctx: ExtensionContext, object: string, input: Record<string, unknown> = {}) =>
   ctx.ops.call<Page>("record.list", { object, ...input });
-const atOf = (record: HostRecord) => text(record.values.createdAt) ?? record.createdAt ?? null;
 
 export const gymPost = defineTool({
   description:

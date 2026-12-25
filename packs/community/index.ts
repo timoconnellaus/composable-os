@@ -22,8 +22,10 @@ import { defineExtension } from "@composable-os/sdk";
 import {
   addBooked,
   commentAskedAgain,
+  commentDeleted,
   fillGroup,
   postAskedAgain,
+  postDeleted,
   tellOfReport,
 } from "./automations.ts";
 import {
@@ -530,7 +532,7 @@ export default defineExtension({
     endPause,
     starterWords,
   },
-  automations: { tellOfReport, postAskedAgain, commentAskedAgain },
+  automations: { tellOfReport, postAskedAgain, commentAskedAgain, postDeleted, commentDeleted },
   screens: {
     check: {
       label: "To check",

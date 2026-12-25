@@ -49,8 +49,9 @@ which posts a person reads cannot be left to a pack's tool or a screen.
 6. **Hidden is worked out, not stored.** A post is hidden while enough of its reports are open.
    Closing the reports shows it again with its likes and comments. Nothing has to notice the second
    report and change the post, so two reports sent at the same moment cannot miss each other.
-7. **Erasing a person** deletes what they made in a circle. The maker is optional only because the
-   business posts there too.
+7. **Erasing a person** deletes what they made in a circle. It deletes the blocks of them and the
+   reports of what they wrote too: both are about nobody after that. The maker is optional only
+   because the business posts there too.
 
 Two reads for a pack's tools: `circle.standing` (does this caller take part, and which settings
 apply) and `circle.replies` (how many likes and comments, and whether one is the caller's).

@@ -230,6 +230,39 @@ it("says when an author asks for another look, and not what they wrote", async (
   expect(JSON.stringify(host.notifications)).not.toContain("Easy 5 km");
 });
 
+it("tells of two reports made at the same moment once, by the older", async () => {
+  // Both are there before either is looked at, as when two people press at once.
+  const at = "2026-03-02T09:00:00.000Z";
+  const open = { comment: "cmt_1", reason: "unkind", state: "open" };
+  const host = hostWith({
+    [REPORT]: [
+      { id: "rep_2", person: "per_tom", createdAt: at, ...open },
+      { id: "rep_1", person: "per_mei", createdAt: at, ...open },
+    ],
+  });
+  for (const id of ["rep_2", "rep_1"]) {
+    await host.runAutomation("tellOfReport", {
+      record: { object: REPORT, id, data: { comment: "cmt_1" } },
+    } as never);
+  }
+  expect(host.notifications).toHaveLength(1);
+});
+
+it("closes the reports of what was deleted, and no others", async () => {
+  const report = { person: "per_mei", reason: "spam", state: "open" };
+  const host = hostWith({
+    [REPORT]: [
+      { id: "rep_1", comment: "cmt_1", ...report },
+      { id: "rep_2", post: "pst_1", ...report },
+      { id: "rep_3", post: "pst_2", ...report },
+    ],
+  });
+  const deleted = (object: string, id: string) => ({ record: { object, id, data: {} } }) as never;
+  await host.runAutomation("commentDeleted", deleted(COMMENT, "cmt_1"));
+  await host.runAutomation("postDeleted", deleted(POST, "pst_1"));
+  expect(states(host, REPORT)).toEqual(["removed", "removed", "open"]);
+});
+
 it("shows the starter list to whoever checks reports", async () => {
   const { words } = await hostWith().runTool<{ words: string[] }>("starterWords", {});
   expect(words.length).toBeGreaterThan(20);

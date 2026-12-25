@@ -624,6 +624,24 @@ No fields.
 | Trigger | fieldChanged on community.comment, field askedAgainAt |
 | Steps | `tell` Tell the admins |
 
+### postDeleted
+
+**Close the reports of a deleted post.** When a post is deleted, closes its open reports: there is nothing left to check.
+
+|  |  |
+| --- | --- |
+| Trigger | record on community.post (deleted) |
+| Steps | `close` Close its reports |
+
+### commentDeleted
+
+**Close the reports of a deleted comment.** When a comment is deleted, closes its open reports: there is nothing left to check.
+
+|  |  |
+| --- | --- |
+| Trigger | record on community.comment (deleted) |
+| Steps | `close` Close its reports |
+
 ## Groups for a class type
 
 A group whose people are whoever books a class type, added as they book. On only while [bookings](/packs/bookings/) is installed and on.

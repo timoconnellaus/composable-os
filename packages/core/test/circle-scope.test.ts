@@ -567,6 +567,10 @@ describe("erasing a person", () => {
     const kept = await made(tom, CLUB_POST, { words: "Stays" });
     const post = await made(who, CLUB_POST, { words: "My words" });
     const comment = await made(who, CLUB_COMMENT, { words: "My reply", post: kept });
+    // A block of them and a report of what they wrote are about nobody once they are gone.
+    const block = await made(kai, CLUB_BLOCK, { post });
+    const report = await made(mei, CLUB_REPORT, { post, why: "Rude" });
+    const other = await made(mei, CLUB_REPORT, { post: kept, why: "Mistake" });
     await invoke("person.delete", { id: who.personId }, context(admin));
     await invoke("person.erase", { id: who.personId }, context(admin));
     const left = await rawSql.all(
@@ -575,6 +579,13 @@ describe("erasing a person", () => {
       comment,
     );
     expect(left).toEqual([]);
+    const about = await rawSql.all(
+      `SELECT id FROM x_${CLUB}_block WHERE id = ? UNION ALL SELECT id FROM x_${CLUB}_report WHERE id IN (?, ?)`,
+      block,
+      report,
+      other,
+    );
+    expect(about).toEqual([{ id: other }]);
     expect(await reads(kai, CLUB_POST, kept)).toBe(true);
   });
 });

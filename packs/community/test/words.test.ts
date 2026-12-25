@@ -34,6 +34,31 @@ describe("blocked words", () => {
     expect(listOf(" one, two\nthree,, one ")).toEqual(["one", "two", "three"]);
   });
 
+  it("reads a repeated letter as at least that many", () => {
+    expect(blockedWord("kkkk", ["kkk"])).toBe("kkk");
+    expect(blockedWord("kkks", ["kkk"])).toBe("kkk");
+    expect(blockedWord("kk", ["kkk"])).toBeNull();
+    expect(blockedWord("basses", ["bass"])).toBe("bass");
+    expect(blockedWord("bas", ["bass"])).toBeNull();
+    expect(blockedWord("grapes", ["grape"])).toBe("grape");
+  });
+
+  it("is quick on the longest post there can be, however nearly it matches", () => {
+    const near = [
+      `${"k".repeat(1999)}x`,
+      `${"s".repeat(1999)}x`,
+      `${"es".repeat(999)}x`,
+      "k ".repeat(1000),
+    ];
+    const started = performance.now();
+    for (const said of near) {
+      expect(blockedWord(said, ["kkkk", "kkkkkkkk", "ssss", "eses"], ["kkkk"]), said).toBe(
+        said.startsWith("k ") ? "kkkkkkkk" : null,
+      );
+    }
+    expect(performance.now() - started).toBeLessThan(500);
+  }, 5_000);
+
   it("lets ordinary gym talk through the starter list", () => {
     for (const said of [
       "Great class, my glutes are killing me",
