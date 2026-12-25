@@ -98,7 +98,9 @@ describe("the screens registry (ADR 0660)", () => {
     const screens = await resolveScreens(ROOT);
     expect(screens.map((s) => `${s.pack}/${s.key}`)).toEqual([
       "bookings/classList",
+      "bookings/classTypeRules",
       "bookings/desk",
+      "bookings/settings",
       "bookings/timetable",
       "bookings/today",
       "courses/builder",
