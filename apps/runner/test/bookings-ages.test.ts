@@ -16,7 +16,7 @@ import { env } from "@composable-os/db/testing/env";
 import { beforeAll, describe, expect, it } from "vitest";
 import { integrationRuntime } from "../src/integrations/runtime.ts";
 import { setPreset } from "./automation-fixture.ts";
-import { createAdmin, db, newCustomer, run, unique } from "./helpers.ts";
+import { createAdmin, createMonthlyPlan, db, newCustomer, run, unique } from "./helpers.ts";
 import { gymHost } from "./pack-files.ts";
 
 const integrations = integrationRuntime(env);
@@ -352,7 +352,7 @@ describe("the desk", () => {
 describe("plans and passes", () => {
   it("go by the age of the person who will hold them, and the parent sees which fit", async () => {
     const [kids, adults] = [
-      await create("memberships.plan", {
+      await createMonthlyPlan(staff(), {
         title: "Kids Unlimited",
         price: 60,
         per: "week",
@@ -360,7 +360,7 @@ describe("plans and passes", () => {
         agesTo: 12,
         status: "on_sale",
       }),
-      await create("memberships.plan", {
+      await createMonthlyPlan(staff(), {
         title: "Full Gym",
         price: 90,
         per: "week",

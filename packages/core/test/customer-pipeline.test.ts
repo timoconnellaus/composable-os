@@ -94,6 +94,8 @@ describe("default closed (criterion 1)", () => {
       "allowance.get",
       // Stage 32b review (ADR 0513): up to 50 of their own holders at once, as allowance.get.
       "allowance.list",
+      // Stage 153 (ADR 2130): when they may take a place, and the limits they would pass.
+      "capacity.entry",
       "capacity.get",
       // Stage 30 step 5 (ADR 0675): the one-tap stop a stoppable email links to; turns off only.
       "contact.stop",
@@ -218,6 +220,8 @@ describe("default closed (criterion 1)", () => {
       // ADR 1750: a payer reads their own paid periods and a failing payment.
       "subscription.payments",
       "subscription.portal",
+      // Stage 151 (ADR 2111): what a plan costs at a price the caller may buy, before they do.
+      "subscription.quote",
       "subscription.resume",
       "subscription.start",
       // Stage 31a step 5 (ADR 0520): a waiter's own place in the queue.
@@ -230,6 +234,8 @@ describe("default closed (criterion 1)", () => {
       "address.suggest",
       // Stage 44 step 5 (ADR 0644 amended): the words of what a visitor is asked to agree to.
       "agreement.guestVersions",
+      // Stage 153 (ADR 2130): when a place may be taken by someone holding nothing.
+      "capacity.entry",
       "capacity.get",
       // Stage 30 step 5 (ADR 0675): the one-tap stop, by the token the host signed.
       "contact.stop",
@@ -272,6 +278,7 @@ describe("default closed (criterion 1)", () => {
       "quote.view",
       "stock.get",
       // Stage 32a (ADR 0485): a guest subscribes on the provider's page.
+      "subscription.quote",
       "subscription.start",
     ]);
     for (const principal of [a.principal, PUBLIC]) {
@@ -712,6 +719,8 @@ describe("the closed handler context (ADR 0413)", () => {
       // ADR 1750: a payer reads their own paid periods and a failing payment.
       "subscription.payments",
       "subscription.portal",
+      // Stage 151 (ADR 2111): what a plan costs at a price the caller may buy, before they do.
+      "subscription.quote",
       "subscription.resume",
       "subscription.start",
       // Stage 31a step 5 (ADR 0520): counts the class's waiters after the seam shows the booking.

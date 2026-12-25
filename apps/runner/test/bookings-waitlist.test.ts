@@ -35,7 +35,7 @@ import Runner from "../src/runner.ts";
 import { setPreset } from "./automation-fixture.ts";
 import { rawSql } from "./database.ts";
 import { executionContext } from "./execution-context.ts";
-import { createAdmin, db, newCustomer, run, unique } from "./helpers.ts";
+import { createAdmin, createMonthlyPlan, db, newCustomer, run, unique } from "./helpers.ts";
 import { waitDelivered } from "./jobs.ts";
 import { gymHost as shippedHost } from "./pack-files.ts";
 
@@ -229,7 +229,7 @@ beforeAll(async () => {
 
 describe("spending (step 4)", () => {
   it("3 a week, off-peak, one class type: counted in the class's week, the fourth refused, the last use once", async () => {
-    const plan = await create("memberships.plan", {
+    const plan = await createMonthlyPlan(staff(), {
       title: unique("Three a week "),
       price: 45,
       uses: 3,
@@ -257,13 +257,14 @@ describe("spending (step 4)", () => {
     const raced = await Promise.all([book(who, tue9), book(who, wed9)]);
     expect(raced.filter((r) => r.result === "booked")).toHaveLength(1);
     expect(raced.filter((r) => r.result === "refused")).toEqual([
-      expect.objectContaining({ reason: "no_use" }),
+      expect.objectContaining({ reason: "used_up" }),
     ]);
     // A fourth in that week is refused with the reason; the week after has its own three.
     expect(await book(who, thu9)).toMatchObject({
       result: "refused",
-      reason: "no_use",
+      reason: "used_up",
       detail: "no_uses_left",
+      message: "Your plan covers 3 a week. You've used them.",
     });
     const during = (iso: string) =>
       run<{ period: { used: number; left: number } }>(
@@ -305,7 +306,7 @@ describe("spending (step 4)", () => {
   });
 
   it("an unlimited membership is spent first and writes a use; a named pass is spent; a pass ending first cannot pay", async () => {
-    const plan = await create("memberships.plan", {
+    const plan = await createMonthlyPlan(staff(), {
       title: unique("Unlimited "),
       price: 80,
       per: "week",

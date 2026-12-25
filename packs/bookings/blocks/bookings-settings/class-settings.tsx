@@ -1,0 +1,650 @@
+// Class settings (stage 153, ADR 2132; the mock-up .kim/mockups/gym/classes, `set`): how classes
+// are booked, as sentences in the order they happen: Booking, Cancelling, Waitlist, On the day. A
+// choice is saved as it is picked, and the panel beside them shows what a member sees with the
+// rules as they are. What few businesses use is behind a "+". The host checks every value and
+// works out every window and limit; nothing here decides either.
+//
+// A section is one entry of SECTIONS: another part of Bookings adds its own there.
+import type { ScreenLinks } from "@composable-os/client";
+import {
+  type BookingSettings,
+  type BookingsHooks,
+  choicesOf,
+  minutesWords,
+  numberOf,
+  type PlanWindow,
+  planWindows,
+  previewOf,
+  type SettingChanges,
+  todayIn,
+  viewerTimeZone,
+} from "@composable-os/pack-bookings/client";
+import { t } from "@composable-os/pack-bookings/messages";
+import { PlusIcon } from "lucide-react";
+import { type ComponentType, type ReactNode, useId, useState } from "react";
+import { Button } from "../ui-button/button.tsx";
+import { Card } from "../ui-card/card.tsx";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "../ui-dropdown-menu/dropdown-menu.tsx";
+import { Field, FieldDescription, FieldError, FieldLabel, Form } from "../ui-field/field.tsx";
+import { Input } from "../ui-input/input.tsx";
+import { SettingLine } from "../ui-setting-sentence/setting-sentence.tsx";
+import { RulePick } from "./rule-choice.tsx";
+import {
+  BeforePick,
+  beforeWord,
+  CancelLine,
+  OpensAtPick,
+  OpensPick,
+  PriceLine,
+  ReminderLine,
+  WaitlistLine,
+} from "./rule-lines.tsx";
+
+type Hooks = Pick<
+  BookingsHooks,
+  | "useSettings"
+  | "useSaveSettings"
+  | "usePlans"
+  | "usePassTypes"
+  | "useFirstClassType"
+  | "useSaveRecord"
+  | "useCurrency"
+>;
+
+/** What a section is given: the settings as they are, the plans on sale, and how to save. */
+export interface SectionProps {
+  values: BookingSettings;
+  save: (values: SettingChanges) => void;
+  plans: PlanWindow[];
+  savePlan: (
+    plan: PlanWindow,
+    values: Partial<Pick<PlanWindow, "opensDays" | "closesMinutes">>,
+  ) => void;
+  currency: string | null;
+}
+
+/** A card of rules: what they are about, then its sentences. */
+function Section({ label, children }: { label: string; children: ReactNode }) {
+  const id = useId();
+  return (
+    <Card className="gap-1 px-4.5 py-4 shadow-none" role="group" aria-labelledby={id}>
+      <h2 id={id} className="text-base font-semibold">
+        {label}
+      </h2>
+      {children}
+    </Card>
+  );
+}
+
+/** "+ Limit how many": what a section holds that few businesses use. Gone when nothing is left. */
+function AddRule({
+  label,
+  rules,
+}: {
+  label: string;
+  rules: { key: string; label: string; onAdd: () => void }[];
+}) {
+  if (!rules.length) return null;
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button variant="ghost" className="-ml-3 text-primary max-md:h-11">
+          <PlusIcon />
+          {label}
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start">
+        {rules.map((rule) => (
+          <DropdownMenuItem key={rule.key} className="max-md:min-h-11" onSelect={rule.onAdd}>
+            {rule.label}
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+/** When people on one plan, or paying per class, may book: only what differs from everyone. */
+function WindowRow({
+  who,
+  opensDays,
+  closesMinutes,
+  onOpens,
+  onCloses,
+}: {
+  who: string;
+  opensDays: number | null;
+  closesMinutes: number | null;
+  onOpens: (value: number | null) => void;
+  onCloses: (value: number | null) => void;
+}) {
+  const none = t("gym.classSettings.asUsual");
+  return (
+    <SettingLine>
+      <span>{t("gym.classSettings.plan.opens", { who })}</span>
+      <OpensPick
+        label={t("gym.classSettings.plan.opensLabel", { who })}
+        most={56}
+        rule={{ value: opensDays, none, onPick: onOpens }}
+      />
+      {beforeWord(opensDays)}
+      <span>{t("gym.classSettings.closes")}</span>
+      <BeforePick
+        label={t("gym.classSettings.plan.closesLabel", { who })}
+        title={t("gym.classSettings.closes.title")}
+        start={t("gym.classSettings.whenStarts")}
+        rule={{ value: closesMinutes, none, onPick: onCloses }}
+      />
+      {beforeWord(closesMinutes)}
+    </SettingLine>
+  );
+}
+
+const PER_CLASS = "per_class";
+
+function Booking({ values, save, plans, savePlan }: SectionProps) {
+  // Added on this visit and not changed yet: shown, with nothing of its own to save.
+  const [added, setAdded] = useState<readonly string[]>([]);
+  const opensDays = numberOf(values.opensDays);
+  const opensMinute = numberOf(values.opensMinute);
+  const closes = numberOf(values.closesMinutes) ?? 0;
+  const perClass = {
+    opensDays: numberOf(values.payPerClassOpensDays),
+    closesMinutes: numberOf(values.payPerClassClosesMinutes),
+  };
+  const differs = (row: { opensDays: number | null; closesMinutes: number | null }) =>
+    row.opensDays !== null || row.closesMinutes !== null;
+  const shown = plans.filter((plan) => differs(plan) || added.includes(plan.id));
+  const perClassShown = differs(perClass) || added.includes(PER_CLASS);
+  const add = (id: string) => () => setAdded((all) => [...all, id]);
+  return (
+    <Section label={t("gym.classSettings.section.booking")}>
+      <SettingLine>
+        <span>{t("gym.classSettings.opens")}</span>
+        <OpensPick
+          label={t("gym.classSettings.opens.label")}
+          most={56}
+          rule={{ value: opensDays, onPick: (value) => save({ opensDays: value }) }}
+        />
+        <span>{t("gym.classSettings.opens.beforeAt")}</span>
+        <OpensAtPick
+          same={t("gym.classSettings.opens.sameTime")}
+          rule={{ value: opensMinute, onPick: (value) => save({ opensMinute: value }) }}
+        />
+      </SettingLine>
+      <SettingLine>
+        <span>{t("gym.classSettings.closes")}</span>
+        <BeforePick
+          label={t("gym.classSettings.closes.label")}
+          title={t("gym.classSettings.closes.title")}
+          start={t("gym.classSettings.whenStarts")}
+          rule={{ value: closes, onPick: (value) => save({ closesMinutes: value }) }}
+        />
+        {beforeWord(closes)}
+      </SettingLine>
+      {shown.map((plan) => (
+        <WindowRow
+          key={plan.id}
+          who={t("gym.classSettings.plan.on", { plan: plan.title })}
+          opensDays={plan.opensDays}
+          closesMinutes={plan.closesMinutes}
+          onOpens={(value) => savePlan(plan, { opensDays: value })}
+          onCloses={(value) => savePlan(plan, { closesMinutes: value })}
+        />
+      ))}
+      {perClassShown && (
+        <WindowRow
+          who={t("gym.classSettings.plan.perClass")}
+          opensDays={perClass.opensDays}
+          closesMinutes={perClass.closesMinutes}
+          onOpens={(value) => save({ payPerClassOpensDays: value })}
+          onCloses={(value) => save({ payPerClassClosesMinutes: value })}
+        />
+      )}
+      <Limits values={values} save={save} />
+      <div className="flex flex-wrap gap-x-5">
+        <AddRule
+          label={t("gym.classSettings.plan.add")}
+          rules={[
+            ...plans
+              .filter((plan) => !shown.includes(plan))
+              .map((plan) => ({ key: plan.id, label: plan.title, onAdd: add(plan.id) })),
+            ...(perClassShown
+              ? []
+              : [
+                  {
+                    key: PER_CLASS,
+                    label: t("gym.classSettings.plan.perClass"),
+                    onAdd: add(PER_CLASS),
+                  },
+                ]),
+          ]}
+        />
+        <AddLimit values={values} save={save} />
+      </div>
+    </Section>
+  );
+}
+
+/** Each limit: its setting, what it starts at when it is added, and its name in the "+" list. */
+const LIMITS = [
+  { name: "mostAtOnce", start: 8, label: "gym.classSettings.limit.atOnce" },
+  { name: "mostInDay", start: 2, label: "gym.classSettings.limit.inDay" },
+  { name: "overlapAllowed", start: false, label: "gym.classSettings.limit.overlap" },
+  { name: "inRowMinutes", start: 15, label: "gym.classSettings.limit.inRow" },
+] as const;
+
+const isSet = (values: BookingSettings, name: (typeof LIMITS)[number]["name"]) =>
+  name === "overlapAllowed" ? values[name] === false : numberOf(values[name]) !== null;
+
+function AddLimit({ values, save }: Pick<SectionProps, "values" | "save">) {
+  return (
+    <AddRule
+      label={t("gym.classSettings.limit.add")}
+      rules={LIMITS.filter((limit) => !isSet(values, limit.name)).map((limit) => ({
+        key: limit.name,
+        label: t(limit.label),
+        onAdd: () => save({ [limit.name]: limit.start }),
+      }))}
+    />
+  );
+}
+
+const classes = (n: number) =>
+  n === 1 ? t("gym.classSettings.oneClass") : t("gym.classSettings.classes", { count: String(n) });
+
+function Limits({ values, save }: Pick<SectionProps, "values" | "save">) {
+  const atOnce = numberOf(values.mostAtOnce);
+  const inDay = numberOf(values.mostInDay);
+  const inRow = numberOf(values.inRowMinutes);
+  const none = t("gym.classSettings.limit.none");
+  return (
+    <>
+      {atOnce !== null && (
+        <SettingLine>
+          <span>{t("gym.classSettings.limit.atMost")}</span>
+          <RulePick
+            label={t("gym.classSettings.limit.atOnce")}
+            value={atOnce}
+            choices={choicesOf([1, 2, 3, 4, 5, 6, 8, 10], atOnce, classes)}
+            none={none}
+            noneLast
+            other={{
+              title: t("gym.classSettings.limit.atOnce"),
+              unit: "classes",
+              min: 1,
+              max: 100,
+            }}
+            onPick={(value) => save({ mostAtOnce: value })}
+          />
+          <span>{t("gym.classSettings.limit.bookedAtOnce")}</span>
+        </SettingLine>
+      )}
+      {inDay !== null && (
+        <SettingLine>
+          <span>{t("gym.classSettings.limit.atMost")}</span>
+          <RulePick
+            label={t("gym.classSettings.limit.inDay")}
+            value={inDay}
+            choices={choicesOf([1, 2, 3, 4], inDay, classes)}
+            none={none}
+            noneLast
+            other={{ title: t("gym.classSettings.limit.inDay"), unit: "classes", min: 1, max: 20 }}
+            onPick={(value) => save({ mostInDay: value })}
+          />
+          <span>{t("gym.classSettings.limit.aDay")}</span>
+        </SettingLine>
+      )}
+      {values.overlapAllowed === false && (
+        <SettingLine>
+          <span>{t("gym.classSettings.limit.overlapIs")}</span>
+          <RulePick
+            label={t("gym.classSettings.limit.overlap")}
+            value={0}
+            choices={[{ value: "0", label: t("gym.classSettings.limit.notAllowed") }]}
+            none={t("gym.classSettings.limit.allowed")}
+            noneLast
+            onPick={(value) => save({ overlapAllowed: value === null })}
+          />
+        </SettingLine>
+      )}
+      {inRow !== null && (
+        <SettingLine>
+          <span>{t("gym.classSettings.limit.gap")}</span>
+          <RulePick
+            label={t("gym.classSettings.limit.inRow")}
+            value={inRow}
+            choices={choicesOf([5, 10, 15, 30, 60], inRow, minutesWords)}
+            none={none}
+            noneLast
+            other={{
+              title: t("gym.classSettings.limit.gapTitle"),
+              unit: "minutes",
+              min: 1,
+              max: 720,
+            }}
+            onPick={(value) => save({ inRowMinutes: value })}
+          />
+        </SettingLine>
+      )}
+      {(atOnce !== null || inDay !== null) && (
+        <p className="text-[13px] leading-4.5 text-muted-foreground">
+          {t("gym.classSettings.limit.waitlists")}
+        </p>
+      )}
+    </>
+  );
+}
+
+function Cancelling({ values, save }: SectionProps) {
+  return (
+    <Section label={t("gym.classSettings.section.cancelling")}>
+      <CancelLine
+        rule={{
+          value: numberOf(values.lateMinutes) ?? 0,
+          onPick: (value) => save({ lateMinutes: value }),
+        }}
+      />
+      <p className="py-1.5 text-sm">{t("gym.classSettings.cancel.uses")}</p>
+    </Section>
+  );
+}
+
+function Waitlist({ values, save }: SectionProps) {
+  return (
+    <Section label={t("gym.classSettings.section.waitlist")}>
+      <WaitlistLine
+        says={t("gym.classSettings.waitlist.after")}
+        rule={{
+          value: numberOf(values.promotionMinutes) ?? 0,
+          onPick: (value) => save({ promotionMinutes: value }),
+        }}
+      />
+    </Section>
+  );
+}
+
+function OnTheDay({ values, save }: SectionProps) {
+  return (
+    <Section label={t("gym.classSettings.section.onTheDay")}>
+      <ReminderLine
+        rule={{
+          value: numberOf(values.reminderMinutes) ?? 0,
+          onPick: (value) => save({ reminderMinutes: value }),
+        }}
+      />
+    </Section>
+  );
+}
+
+function OneClass({ values, save, currency }: SectionProps) {
+  const held = numberOf(values.dropInHoldPercent) ?? 0;
+  return (
+    <Section label={t("gym.classSettings.section.oneClass")}>
+      <PriceLine
+        currency={currency}
+        rule={{
+          value: numberOf(values.dropInPrice),
+          onPick: (value) => save({ dropInPrice: value }),
+        }}
+      />
+      {numberOf(values.dropInPrice) !== null && (
+        <SettingLine>
+          <span>{t("gym.classSettings.held.upTo")}</span>
+          <RulePick
+            label={t("gym.classSettings.held.label")}
+            value={held}
+            choices={choicesOf([25, 50, 75, 100], held, (n) => `${n}%`)}
+            other={{ title: t("gym.classSettings.held.label"), unit: "percent", min: 0, max: 100 }}
+            onPick={(value) => save({ dropInHoldPercent: value })}
+          />
+          <span>{t("gym.classSettings.held.after")}</span>
+        </SettingLine>
+      )}
+    </Section>
+  );
+}
+
+function OneToOnes({ values, save }: SectionProps) {
+  const closes = numberOf(values.appointmentClosesMinutes) ?? 0;
+  const late = numberOf(values.appointmentLateMinutes) ?? 0;
+  return (
+    <Section label={t("gym.classSettings.section.oneToOnes")}>
+      <SettingLine>
+        <span>{t("gym.classSettings.opens")}</span>
+        <OpensPick
+          label={t("gym.classSettings.oneToOnes.opens")}
+          most={365}
+          rule={{
+            value: numberOf(values.appointmentOpensDays),
+            onPick: (value) => save({ appointmentOpensDays: value }),
+          }}
+        />
+        <span>{t("gym.classSettings.before")}</span>
+        <span>{t("gym.classSettings.closes")}</span>
+        <BeforePick
+          label={t("gym.classSettings.oneToOnes.closes")}
+          title={t("gym.classSettings.closes.title")}
+          start={t("gym.classSettings.whenItStarts")}
+          rule={{ value: closes, onPick: (value) => save({ appointmentClosesMinutes: value }) }}
+        />
+        {beforeWord(closes)}
+      </SettingLine>
+      <SettingLine says={t("gym.classSettings.oneToOnes.lateSays")}>
+        <span>{t("gym.classSettings.cancel.free")}</span>
+        <BeforePick
+          label={t("gym.classSettings.oneToOnes.late")}
+          title={t("gym.classSettings.cancel.title")}
+          start={t("gym.classSettings.itStarts")}
+          rule={{ value: late, onPick: (value) => save({ appointmentLateMinutes: value }) }}
+        />
+        {beforeWord(late)}
+      </SettingLine>
+      <ReminderLine
+        label={t("gym.classSettings.oneToOnes.reminder")}
+        title={t("gym.classSettings.oneToOnes.reminderTitle")}
+        rule={{
+          value: numberOf(values.appointmentReminderMinutes) ?? 0,
+          onPick: (value) => save({ appointmentReminderMinutes: value }),
+        }}
+      />
+    </Section>
+  );
+}
+
+/** A setting typed as words, saved with its button. */
+function TypedSetting({
+  label,
+  says,
+  value,
+  onSave,
+}: {
+  label: string;
+  says: string;
+  value: string;
+  onSave: (value: string | null) => void;
+}) {
+  const id = useId();
+  const [text, setText] = useState(value);
+  return (
+    <Form
+      onSubmit={(event) => {
+        event.preventDefault();
+        onSave(text.trim() || null);
+      }}
+    >
+      <Field need="optional" className="py-1.5">
+        <FieldLabel htmlFor={id}>{label}</FieldLabel>
+        <div className="flex gap-2">
+          <Input
+            id={id}
+            className="max-md:h-11"
+            value={text}
+            onChange={(event) => setText(event.target.value)}
+          />
+          {text.trim() !== value && (
+            <Button type="submit" variant="outline" className="max-md:h-11">
+              {t("gym.classSettings.save")}
+            </Button>
+          )}
+        </div>
+        <FieldDescription>{says}</FieldDescription>
+      </Field>
+    </Form>
+  );
+}
+
+const textOf = (value: unknown) => (typeof value === "string" ? value : "");
+
+function Emails({ values, save }: SectionProps) {
+  const asked = numberOf(values.feedbackMinutes) ?? 0;
+  return (
+    <Section label={t("gym.classSettings.section.emails")}>
+      <TypedSetting
+        key={`link:${textOf(values.bookingsUrl)}`}
+        label={t("gym.classSettings.emails.link")}
+        says={t("gym.classSettings.emails.linkSays")}
+        value={textOf(values.bookingsUrl)}
+        onSave={(value) => save({ bookingsUrl: value })}
+      />
+      <TypedSetting
+        key={`form:${textOf(values.feedbackForm)}`}
+        label={t("gym.classSettings.emails.form")}
+        says={t("gym.classSettings.emails.formSays")}
+        value={textOf(values.feedbackForm)}
+        onSave={(value) => save({ feedbackForm: value })}
+      />
+      {textOf(values.feedbackForm) && (
+        <SettingLine>
+          <span>{t("gym.classSettings.emails.ask")}</span>
+          <RulePick
+            label={t("gym.classSettings.emails.askLabel")}
+            value={asked}
+            choices={choicesOf([0, 60, 180, 1440], asked, (n) =>
+              n === 0 ? t("gym.classSettings.emails.atOnce") : minutesWords(n),
+            )}
+            other={{
+              title: t("gym.classSettings.emails.askLabel"),
+              unit: "minutes",
+              min: 0,
+              max: 2880,
+            }}
+            onPick={(value) => save({ feedbackMinutes: value })}
+          />
+          <span>
+            {asked === 0
+              ? t("gym.classSettings.emails.whenTicked")
+              : t("gym.classSettings.emails.afterTicked")}
+          </span>
+        </SettingLine>
+      )}
+    </Section>
+  );
+}
+
+/** The page's sections, in the order things happen; every setting of Bookings is in one. */
+export const SECTIONS: readonly { key: string; Section: ComponentType<SectionProps> }[] = [
+  { key: "booking", Section: Booking },
+  { key: "cancelling", Section: Cancelling },
+  { key: "waitlist", Section: Waitlist },
+  { key: "onTheDay", Section: OnTheDay },
+  { key: "oneClass", Section: OneClass },
+  { key: "oneToOnes", Section: OneToOnes },
+  { key: "emails", Section: Emails },
+];
+
+function PreviewLine({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex justify-between gap-4 border-t py-2.5 text-sm">
+      <dt className="text-muted-foreground">{label}</dt>
+      <dd className="text-right font-medium">{value}</dd>
+    </div>
+  );
+}
+
+/** What a member sees of a class with the rules as they are, on their phone. */
+function Preview({ values, title }: { values: BookingSettings; title: string }) {
+  const seen = previewOf(values, todayIn(viewerTimeZone()));
+  const atOnce = numberOf(values.mostAtOnce);
+  const inDay = numberOf(values.mostInDay);
+  return (
+    <aside
+      aria-label={t("gym.classSettings.preview")}
+      className="dark w-full shrink-0 lg:max-w-80 rounded-[1.625rem] border bg-background px-4 py-4.5 text-foreground"
+    >
+      <p className="mb-3 text-[13px] text-muted-foreground">{t("gym.classSettings.preview")}</p>
+      <p className="text-xl font-bold">{title}</p>
+      <p className="mb-3 text-sm text-muted-foreground">{seen.when}</p>
+      <p className="mb-3 rounded-lg bg-muted px-3 py-2.5 text-sm font-medium">
+        {t("gym.classSettings.preview.opens", { when: seen.opens })}
+      </p>
+      <dl>
+        <PreviewLine
+          label={t("gym.classSettings.preview.closes")}
+          value={seen.closes ?? t("gym.classSettings.preview.whenStarts")}
+        />
+        <PreviewLine label={t("gym.classSettings.preview.cancel")} value={seen.cancel} />
+        {atOnce !== null && (
+          <PreviewLine label={t("gym.classSettings.preview.atOnce")} value={classes(atOnce)} />
+        )}
+        {inDay !== null && (
+          <PreviewLine label={t("gym.classSettings.preview.inDay")} value={classes(inDay)} />
+        )}
+      </dl>
+    </aside>
+  );
+}
+
+export function ClassSettings({ bookings }: { bookings: Hooks; links?: ScreenLinks }) {
+  const settings = bookings.useSettings();
+  const save = bookings.useSaveSettings();
+  // Without Memberships there are no plans to differ: the reads are refused, and none are offered.
+  const plans = bookings.usePlans();
+  const passes = bookings.usePassTypes();
+  const savePlan = bookings.useSaveRecord();
+  const type = bookings.useFirstClassType();
+  const currency = bookings.useCurrency();
+  // What was picked here and not read again yet: the page never shows the old number after a pick.
+  const [picked, setPicked] = useState<Record<string, Record<string, unknown>>>({});
+  if (settings.isPending) return <p aria-busy="true">{t("gym.classSettings.loading")}</p>;
+  const current = save.data ?? settings.data?.items.find((item) => item.extension === "bookings");
+  if (!current) return <FieldError>{t("gym.classSettings.notRead")}</FieldError>;
+  const windows = [
+    ...planWindows("memberships.plan", plans.data?.items ?? []),
+    ...planWindows("memberships.passtype", passes.data?.items ?? []),
+  ].map((plan): PlanWindow => ({ ...plan, ...picked[plan.id] }));
+  const failed = save.error ?? savePlan.error;
+  return (
+    <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
+      <div className="grid w-full max-w-172 gap-3">
+        {failed ? <FieldError>{t("gym.classSettings.notSaved")}</FieldError> : null}
+        {SECTIONS.map(({ key, Section: Rules }) => (
+          <Rules
+            key={key}
+            values={current.values}
+            save={(values) => save.mutate({ extension: "bookings", values })}
+            plans={windows}
+            savePlan={async (plan, values) => {
+              try {
+                await savePlan.mutateAsync({ object: plan.object, id: plan.id, values });
+                setPicked((all) => ({ ...all, [plan.id]: { ...all[plan.id], ...values } }));
+              } catch {
+                // Said above the rules (`savePlan.error`); the sentence keeps what is saved.
+              }
+            }}
+            currency={currency.data?.baseCurrency ?? null}
+          />
+        ))}
+      </div>
+      <Preview
+        values={current.values}
+        title={textOf(type.data?.items[0]?.values.name) || t("gym.classSettings.preview.className")}
+      />
+    </div>
+  );
+}

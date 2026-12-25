@@ -33,7 +33,7 @@ unchanged) or **domain** (serves one kind of business); see
 | `feedback` | general | Review comments on the running app, for building it: on local development and staging only, never used by a live gym (stage 105) |
 | `forms` | general | Enquiry, sign-up and feedback forms and their answers |
 | `knowledge` | general | Staff procedures read and confirmed, and help pages for members |
-| `memberships` | general | Membership plans paid monthly and class passes bought once |
+| `memberships` | general | Membership plans, each with one or more prices (weekly to yearly, or once upfront), and class passes bought once |
 | `pipelines` | general | Boards of enquiries and members to win back: a card per person, the sources people arrive from, and follow-ups on each step |
 | `programs` | domain | The exercise bank, programs and logged training |
 | `rostering` | general | Who works when: duties, shifts, offers, time off |
@@ -95,10 +95,17 @@ the sidebar with its settings link, then the places across the business. The own
   or a no-show, then book the same client's next), Bookings, Appointments (everyone's, with what is
   still to pay at the desk), Weekly
   classes ("New weekly class" takes a row for each time, each with its own days), Equipment (the
-  register and faults); Class settings, where **One to ones** (`bookings/oneToOneSetup`, stage 152)
-  sets each one up on one screen with a member's phone beside it: lengths and prices, who gives it,
-  cancelling, what pays. A service is no longer a list there; its photo is on its own page, linked
-  from the screen. A gym already running keeps its services for the desk until it opens one.
+  register and faults); Class settings (Settings → Your business → Classes): the gym's usual rules as
+  sentences in the order Booking, Cancelling, Waitlist, On the day, with what a member sees beside
+  them. Booking opens a number of days before, at the class's time or a time of day; a plan, a pass
+  type or people paying per class may have their own days; limits (at once, in a day, at the same
+  time, in a row) are off until set. A new gym starts with two classes at the same time not allowed
+  (`products/gym/setup.ts`); one running before stage 153 keeps them allowed. A class type's page
+  shows only the rules that differ. Staff are told what a booking passes and may book anyway.
+  **One to ones** (`bookings/oneToOneSetup`, stage 152) is a page of the same settings and sets each one up beside a
+  member's phone: lengths and prices, who gives it, cancelling, what pays. A service is no longer a
+  list there; its photo is on its own page, linked from the screen. A gym already running keeps its
+  services for the desk until it opens one.
 - **Programs**: Programs (the Programs pack's builder, `programs/builder`: the list, and a
   program opens in it to be edited where it stands; there is no generic list of programs), the
   Plan (`programs/plan`, stage 100: the classes' programs along the weeks, with "Next program" where
@@ -204,9 +211,10 @@ domain, read from a connected mailbox). It is in no place and the command palett
 it. The CRM stays: people, organisations (the shop's suppliers), the inbox, notes, tasks,
 duplicates and recent activity.
 
-Settings by slice: Classes (streams, class types, rooms, coaches, closures, services), Members (plans, pass
+Settings by slice: Classes (streams, class types, rooms, coaches, closures, services), Members (pass
 types), Online (courses), Events (ticket types), Shop (delivery), Team (duties, sections), Website
-(categories, help topics). Rostering's own Team settings screen (the trades' page) is left out:
+(categories, help topics). Plans are not among the Members settings: they are made on the **Plans and
+passes** screen of Members (`memberships/plans`, stage 151). Rostering's own Team settings screen (the trades' page) is left out:
 a gym sets Rostering on Settings, under Team. Rostering's Hours screen (usual hours, ADR 1389) is left
 out too: a gym fills shifts on the Roster.
 
@@ -255,6 +263,12 @@ The reasons are written elsewhere; read them, do not copy them here.
   `course` kind, shown as Online), done from the day a person joins in numbered sessions, sold as
   a course; a membership plan ticked "Includes online courses" gives every online course; the
   program library and linked copies.
+- [ADRs 2110 to 2113](../../docs/adr/2110-a-plans-prices-are-records.md) (stage 151): a plan has
+  several prices, each paid every week, 2 weeks, 4 weeks, month, 3 months or year, or once upfront,
+  with a contract or none; what a member agreed stays on their membership; one payment day for all;
+  a hidden price reads "Contact us". The plan editor (mock-ups in `.kim/mockups/gym/plan-prices/`)
+  is the only way to make a plan, and it owns the page: ages are in it, and joining fees, notice, pausing
+  and locations are parts to add. Saving a plan needs `memberships:plans`. Not run against a real Stripe account yet.
 - [ADR 1290](../../docs/adr/1290-class-programs-follow-the-timetable.md): a class program's
   sessions are numbered 1, 2, 3 (no weekday); each class in the timetable runs one of them, set on
   its series, and a class type runs a queue of programs from a start week. Amended 2026-12-22
@@ -349,7 +363,8 @@ set-up screen is not built.
   country; a gym already running keeps its country and currency whatever zone is picked, until
   the admin changes that field. It saves them as the organisation's
   general settings (`settings.update`): one source of truth, nothing kept by setup. The admin then
-  lands on Today with **Get started**: Add a class (Weekly classes), Add a membership plan,
+  lands on Today with **Get started**: Add a class (Weekly classes), Add a membership plan
+  (the plan editor),
   Import members. All optional, since some gyms run no classes; Dismiss takes the list off for
   good. There is no "first class" step. The screen is
   `apps/app/src/components/setup/own-setup.tsx`; the list is

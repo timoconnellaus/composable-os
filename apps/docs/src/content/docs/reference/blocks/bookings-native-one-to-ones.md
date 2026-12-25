@@ -16,13 +16,14 @@ Drawn with dummy data.
 | Pack | [bookings](/packs/bookings/screens/) |
 | Add it | `cos add bookings-native-one-to-ones` |
 | Files | `one-to-ones-part.tsx`, `book-one-to-one.tsx`, `my-one-to-one.tsx`, `choices.tsx`, `calendar-opener.tsx`, `page.tsx`, `LICENSE` |
-| Depends on | [native-agree](/reference/blocks/native-agree/), [native-base](/reference/blocks/native-base/), [native-calendar](/reference/blocks/native-calendar/) |
+| Depends on | [native-agree](/reference/blocks/native-agree/), [native-base](/reference/blocks/native-base/), [native-birth-date](/reference/blocks/native-birth-date/), [native-calendar](/reference/blocks/native-calendar/) |
 | Packages | `@composable-os/client`, `@composable-os/pack-bookings` |
 
 ## Operations it calls
 
 Through its hooks; the host decides what each caller may do.
 
+- [`me.birthDate.set`](/reference/operations/me/#mebirthdateset)
 - [`me.family`](/reference/operations/me/#mefamily)
 - [`x.bookings.oneToOnes`](/packs/bookings/tools/#onetoones)
 - [`x.bookings.oneToOneTimes`](/packs/bookings/tools/#onetoonetimes)

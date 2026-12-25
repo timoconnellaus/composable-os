@@ -2479,7 +2479,8 @@ or buys. Shown as "Ages 6 to 12", "16 and over".
 _Avoid_: age restriction, age gate
 
 **Book anyway** (stage 144, ADR 2041)
-A person on the staff letting one person past a rule that refused them, with a reason or none, kept
+A person on the staff letting one person past a rule they were shown (an age, a hold, a booking
+window or limit), with a reason or none, kept
 on the booking with the rules passed. Never an assistant's.
 _Avoid_: override, force
 
@@ -2605,7 +2606,8 @@ A kind of class (Strength, Yoga, Kids): Bookings' own `bookings.classtype` (Prog
 78, ADR 0980), with its **booking rules** (when booking opens and closes, when a cancel is late,
 when the waitlist stops, the reminder, and whether only staff book it). Each rule left empty is the
 organisation's setting (Settings → Your business → Classes in the gym preset): 7 days, at the start, 60 minutes, 120
-minutes, 180 minutes, off (stage 31, ADRs 0504 and 0505). Programs assigns class programs to it
+minutes, 180 minutes, off (stage 31, ADRs 0504 and 0505). Its page shows only the rules that differ
+from **Class settings**, the page of the usual ones (ADR 2132). Programs assigns class programs to it
 (a queue of programs, each from a start week, ADR 1290).
 
 **Class** (Bookings)
@@ -2626,6 +2628,19 @@ book anyone, into any class, and mark a walk-in **paid at the desk** (it spends 
 (stage 31, ADRs 0503 to 0506). A class the gym cancels cancels its live bookings with it, their
 uses given back (**cancelled by the gym**, ADR 0507).
 _Avoid_: reservation, appointment (31b's one-to-one), ticket
+
+**Booking window** (Bookings)
+From when booking opens until it closes, for one person on one class: the usual days, their plan's
+or pass's own days, or the days set for people paying per class. The longest of what they hold wins
+(stage 153, ADR 2130). Staff are not bound by it.
+_Avoid_: booking period, release time
+
+**Booking limit** (Bookings)
+The most one person may hold: classes at once, classes in a day, two at the same time, two in a row.
+Off until a gym sets it, except that a new gym starts with two at the same time not allowed.
+Waitlist places count. Staff read the rule and may **book anyway**, with a reason; the booking keeps
+both (stage 153, ADR 2131).
+_Avoid_: quota, cap; allowance (what a membership pays for)
 
 **Waitlist** (Bookings)
 The bookings of a full class that are `waiting`: they hold no place and spend nothing. A member
@@ -3411,6 +3426,25 @@ an optional trial): subscribed to, never put on an order (stage 32a, ADR 0485). 
 _Avoid_: plan alone (a hosted plan), product; "recurring" for it alone (the `recurring` behaviour
 is a timetable's rule, ADRs 0500 and 0860)
 
+**Plan price**
+One way to pay for a subscription plan (stage 151, ADR 2110): a record with an amount (0 allowed),
+how often it is paid (every so many weeks, months or years, or **once, upfront**), how long it
+lasts (no contract, or a number of weeks, months or payments), and sometimes the price it moves to
+afterwards. A plan has one or several. What someone agreed at the start is kept on their
+subscription, so a changed price changes nothing for them (ADR 2111). A hidden price is staff's to
+sell; members read "Contact us".
+_Avoid_: tier, rate, option (a product's size or colour)
+
+**Contract** (of a plan price)
+The length someone agrees to when they join, kept as the subscription's last committed moment.
+_Avoid_: term, lock-in, agreement (a document someone signs, stage 44)
+
+**Payment day**
+The day a plan is charged: the day each person joined, or one day shared by everybody (a weekday,
+or a date from 1 to 28), the days until the first one charged by the day or as a full payment
+(ADR 2112).
+_Avoid_: billing anchor, billing cycle (the provider's words)
+
 **Free trial** (of a subscription plan)
 The free first days of a subscription, the card taken at the start and charged when it ends
 unless cancelled. One per Person (the holder) per plan object, and only for a holder who proved
@@ -3457,7 +3491,8 @@ Moving a subscription to another plan of the same object (stage 32b, ADR 0530): 
 **upgrade**, which takes effect at once, the rest of the period charged prorated and the new plan
 applied only once that is paid; the same or cheaper is a **downgrade**, from the next period, with
 nothing refunded. The host asks the provider and follows its verified reads; what the subscription
-grants follows the plan when the change takes effect. One open change at a time.
+grants follows the plan when the change takes effect. One open change at a time. A change to a price
+paid at another time waits until what is paid runs out (stage 151).
 _Avoid_: switch, swap, migration
 
 **Pause**

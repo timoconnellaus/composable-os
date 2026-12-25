@@ -578,6 +578,13 @@
       "operations": ["x.memberships.givePass", "x.memberships.voidPass"]
     },
     {
+      "permission": "memberships:plans",
+      "pack": "memberships",
+      "label": "memberships:plans",
+      "restricted": false,
+      "operations": ["x.memberships.savePlan"]
+    },
+    {
       "permission": "reviews:ask",
       "pack": "reviews",
       "label": "Reviews: ask people for a review, cancel an ask and record a withdrawal",

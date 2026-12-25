@@ -26695,6 +26695,300 @@
       ]
     },
     {
+      "name": "capacity.clashes",
+      "description": "Who holds a place on some records (classes) and has another at the same time: for telling staff who a change of time puts in two places at once. Give startsAt and endsAt to ask about one record's new time before it is changed; without them, as each is now. Changes nothing, at most 100 people.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "ids": {
+            "minItems": 1,
+            "maxItems": 200,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
+          },
+          "startsAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+          },
+          "endsAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+          }
+        },
+        "required": [
+          "object",
+          "ids"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "clashes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "on": {
+                  "type": "string",
+                  "description": "The record they hold a place on"
+                },
+                "person": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name"
+                  ],
+                  "additionalProperties": false
+                },
+                "other": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "title": {
+                      "description": "What it is of (the class)",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "startsAt": {
+                      "type": "string"
+                    },
+                    "endsAt": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "title",
+                    "startsAt",
+                    "endsAt"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "on",
+                "person",
+                "other"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "clashes"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
+      "name": "capacity.entry",
+      "description": "When a person may take a place on each of some records (classes), and which booking limits taking one would pass: opensAt and closesAt (ISO 8601) by the class's own rules, the organisation's, and the plan or pass the person holds; limits as the most at once, the most in a day, two at the same time, two in a row. Staff may name any person, and are not bound by either; a signed-in customer asks about themselves or a child they act for; the public get the times for someone holding nothing. Read-only.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "description": "The object whose places are taken (a class)"
+          },
+          "ids": {
+            "minItems": 1,
+            "maxItems": 200,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
+          },
+          "person": {
+            "description": "Left out: the customer asking",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "leaving": {
+            "description": "A record of theirs given up for the new one (a booking being moved): not counted",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "object",
+          "ids"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "entries": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "opensAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "closesAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "opens": {
+                  "type": "object",
+                  "properties": {
+                    "holds": {
+                      "type": "boolean",
+                      "description": "Whether a plan or pass they hold covers it"
+                    },
+                    "days": {
+                      "description": "Days ahead it opens for them",
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "holderDays": {
+                      "description": "Days ahead it opens for someone whose plan or pass has no number of its own",
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "holds",
+                    "days",
+                    "holderDays"
+                  ],
+                  "additionalProperties": false
+                },
+                "limits": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "rule": {
+                        "type": "string",
+                        "enum": [
+                          "overlap",
+                          "in_row",
+                          "in_day",
+                          "at_once"
+                        ],
+                        "description": "overlap: another at the same time; in_row: straight after or before another; in_day: the most in a day; at_once: the most at once"
+                      },
+                      "most": {
+                        "type": "number",
+                        "description": "The limit's number; minutes for in_row"
+                      },
+                      "count": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991,
+                        "description": "How many of theirs count towards it now"
+                      },
+                      "other": {
+                        "description": "The one it is at the same time as, or next to",
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "title": {
+                            "description": "What it is of (the class)",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "startsAt": {
+                            "type": "string"
+                          },
+                          "endsAt": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "title",
+                          "startsAt",
+                          "endsAt"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "required": [
+                      "rule",
+                      "most",
+                      "count"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "id",
+                "opensAt",
+                "closesAt",
+                "opens",
+                "limits"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "entries"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
       "name": "capacity.get",
       "description": "How many places a record of an object with a capacity has left (a ticket type, a class). Staff get places, held (while someone pays), taken (paid), available, and the pool's numbers when the record draws on a parent's places. Customers and the public get only what the object shows: the number left, a low-stock warning, or available / sold out. A record something can wait for (a class) also says how many wait, never who, and when its waitlist stops moving people in, and until when a place taken now may be cancelled in time. With show exact, outsiders are also told how many places it has. Read-only; claims nothing.",
       "risk": "read",
@@ -43413,6 +43707,12 @@
                   "type": "integer",
                   "minimum": 1,
                   "maximum": 1000
+                },
+                "priceId": {
+                  "description": "A plan's price that is paid once, upfront: the plan's record is the line, one of it. What a subscription to the plan gives is given from the payment until the price's length is over. Any other plan is subscribed to (subscription.start)",
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
                 }
               },
               "required": [
@@ -77484,6 +77784,12 @@
                   "type": "integer",
                   "minimum": 1,
                   "maximum": 1000
+                },
+                "priceId": {
+                  "description": "A plan's price that is paid once, upfront: the plan's record is the line, one of it. What a subscription to the plan gives is given from the payment until the price's length is over. Any other plan is subscribed to (subscription.start)",
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
                 }
               },
               "required": [
@@ -80918,6 +81224,12 @@
                   "type": "integer",
                   "minimum": 1,
                   "maximum": 1000
+                },
+                "priceId": {
+                  "description": "A plan's price that is paid once, upfront: the plan's record is the line, one of it. What a subscription to the plan gives is given from the payment until the price's length is over. Any other plan is subscribed to (subscription.start)",
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
                 }
               },
               "required": [
@@ -81049,7 +81361,7 @@
             "properties": {
               "rules": {
                 "minItems": 1,
-                "maxItems": 4,
+                "maxItems": 10,
                 "type": "array",
                 "items": {
                   "type": "string",
@@ -81057,7 +81369,13 @@
                     "ages",
                     "birth_date_needed",
                     "person_on_hold",
-                    "person_limited"
+                    "person_limited",
+                    "not_open",
+                    "closed",
+                    "overlap",
+                    "in_row",
+                    "most_in_day",
+                    "most_at_once"
                   ]
                 },
                 "description": "The rules you were shown: each refusal's code. Any other rule still refuses"
@@ -81072,7 +81390,7 @@
               "rules"
             ],
             "additionalProperties": false,
-            "description": "Go ahead although a rule says no (their age, no date of birth, on hold, or outside what they can book: the last two need a reason). Only a person on the staff, after being shown the refusal; kept with the reason."
+            "description": "Go ahead although a rule says no (their age, no date of birth, on hold, outside what they can book, before booking opens or after it closes, or past a limit on how much one person books: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason."
           },
           "code": {
             "type": "string",
@@ -81844,6 +82162,43 @@
           "taxCountry",
           "discount",
           "lines"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "order.delivery.get",
+        "order.get",
+        "order.list",
+        "order.overdue",
+        "order.paidLate",
+        "order.payments",
+        "order.quote",
+        "order.settings.get",
+        "order.toPay",
+        "order.view"
+      ]
+    },
+    {
+      "name": "order.upfrontSweep",
+      "description": "Platform use only: end what plans paid once, upfront, gave when their time is over (the minute cron). Nothing is charged or refunded. Returns how many ended.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "ended": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "ended"
         ],
         "additionalProperties": false
       },
@@ -111418,6 +111773,9 @@
                     }
                   ]
                 },
+                "onSettings": {
+                  "type": "boolean"
+                },
                 "route": {
                   "type": "string"
                 },
@@ -111438,12 +111796,19 @@
                             "tab",
                             "header"
                           ]
+                        },
+                        "covers": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
                         }
                       },
                       "required": [
                         "object",
                         "as",
-                        "at"
+                        "at",
+                        "covers"
                       ],
                       "additionalProperties": false
                     },
@@ -111485,6 +111850,7 @@
                 "place",
                 "nav",
                 "onToday",
+                "onSettings",
                 "route",
                 "record",
                 "writes",
@@ -114646,12 +115012,13 @@
         "subscription.list",
         "subscription.offer.export",
         "subscription.offer.list",
-        "subscription.payments"
+        "subscription.payments",
+        "subscription.quote"
       ]
     },
     {
       "name": "subscription.change",
-      "description": "Move a subscription to another plan of the same kind (a membership from 3 a week to unlimited). A dearer plan is an upgrade: it takes effect now, and the payment provider charges the rest of the current period at once, prorated; the new plan applies only once that charge is paid, so nothing is given that was not paid for. A cheaper (or same-priced) plan is a downgrade: nothing is refunded or prorated, the customer keeps the current plan until its period ends, and the new price is charged from the next period. What the subscription grants (a membership's classes) follows the plan when it takes effect. Only an active subscription not set to end, with no other change waiting. A signed-in customer changes their own, to a plan on sale; staff any, with subscriptions:manage. Asked of the payment provider: the subscription shows the change once the provider confirms it. A person decides, not an AI assistant.",
+      "description": "Move a subscription to another plan of the same kind (a membership from 3 a week to unlimited). A dearer plan is an upgrade: it takes effect now, and the payment provider charges the rest of the current period at once, prorated; the new plan applies only once that charge is paid, so nothing is given that was not paid for. A cheaper (or same-priced) plan, or one paid at another time (monthly instead of every 2 weeks), is a downgrade: nothing is refunded or prorated, the customer keeps the current plan until its period ends, and the new price is charged from the next period. What the subscription grants (a membership's classes) follows the plan when it takes effect. Only an active subscription not set to end, with no other change waiting. A signed-in customer changes their own, to a plan on sale; staff any, with subscriptions:manage. Asked of the payment provider: the subscription shows the change once the provider confirms it. A person decides, not an AI assistant.",
       "risk": "write",
       "audiences": [
         "staff"
@@ -114672,6 +115039,12 @@
             "maxLength": 64,
             "description": "The plan to move to (a record of the same object)"
           },
+          "priceId": {
+            "description": "Which of that plan's prices; needed when it has several",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
           "reason": {
             "default": "Changed by the payer",
             "description": "Why",
@@ -114684,7 +115057,7 @@
             "properties": {
               "rules": {
                 "minItems": 1,
-                "maxItems": 4,
+                "maxItems": 10,
                 "type": "array",
                 "items": {
                   "type": "string",
@@ -114692,7 +115065,13 @@
                     "ages",
                     "birth_date_needed",
                     "person_on_hold",
-                    "person_limited"
+                    "person_limited",
+                    "not_open",
+                    "closed",
+                    "overlap",
+                    "in_row",
+                    "most_in_day",
+                    "most_at_once"
                   ]
                 },
                 "description": "The rules you were shown: each refusal's code. Any other rule still refuses"
@@ -114707,7 +115086,7 @@
               "rules"
             ],
             "additionalProperties": false,
-            "description": "Go ahead although a rule says no (their age, no date of birth, on hold, or outside what they can book: the last two need a reason). Only a person on the staff, after being shown the refusal; kept with the reason."
+            "description": "Go ahead although a rule says no (their age, no date of birth, on hold, outside what they can book, before booking opens or after it closes, or past a limit on how much one person books: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason."
           }
         },
         "required": [
@@ -114742,6 +115121,17 @@
             "type": "number",
             "description": "The new plan's price per period, minor units, tax included"
           },
+          "interval": {
+            "type": "string",
+            "enum": [
+              "week",
+              "month",
+              "year"
+            ]
+          },
+          "intervalCount": {
+            "type": "number"
+          },
           "currency": {
             "type": "string"
           },
@@ -114766,6 +115156,8 @@
           "kind",
           "effectiveAt",
           "amount",
+          "interval",
+          "intervalCount",
           "currency",
           "asked",
           "requested"
@@ -114778,7 +115170,8 @@
         "subscription.list",
         "subscription.offer.export",
         "subscription.offer.list",
-        "subscription.payments"
+        "subscription.payments",
+        "subscription.quote"
       ]
     },
     {
@@ -114842,7 +115235,8 @@
         "subscription.list",
         "subscription.offer.export",
         "subscription.offer.list",
-        "subscription.payments"
+        "subscription.payments",
+        "subscription.quote"
       ]
     },
     {
@@ -114921,7 +115315,8 @@
         "subscription.list",
         "subscription.offer.export",
         "subscription.offer.list",
-        "subscription.payments"
+        "subscription.payments",
+        "subscription.quote"
       ]
     },
     {
@@ -114968,7 +115363,8 @@
         "subscription.list",
         "subscription.offer.export",
         "subscription.offer.list",
-        "subscription.payments"
+        "subscription.payments",
+        "subscription.quote"
       ]
     },
     {
@@ -115021,7 +115417,8 @@
         "subscription.list",
         "subscription.offer.export",
         "subscription.offer.list",
-        "subscription.payments"
+        "subscription.payments",
+        "subscription.quote"
       ]
     },
     {
@@ -115356,6 +115753,64 @@
               "year"
             ]
           },
+          "intervalCount": {
+            "type": "number",
+            "description": "Paid every this many of `interval` (2 with week: 2 weeks)"
+          },
+          "priceId": {
+            "description": "The plan's price it was agreed at, when it has several",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "committedUntil": {
+            "description": "The contract's last moment; null with no contract",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "movesAt": {
+            "description": "When its price moves to `movesTo`, as agreed at joining; null: it does not",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "movesTo": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "amount": {
+                    "type": "number"
+                  },
+                  "interval": {
+                    "type": "string",
+                    "enum": [
+                      "week",
+                      "month",
+                      "year"
+                    ]
+                  },
+                  "intervalCount": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "amount",
+                  "interval",
+                  "intervalCount"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The price it moves to at `movesAt`"
+          },
           "taxed": {
             "type": "boolean"
           },
@@ -115455,8 +115910,10 @@
                     "enum": [
                       "upgrade",
                       "downgrade",
-                      "pause"
-                    ]
+                      "pause",
+                      "move"
+                    ],
+                    "description": "move: the price agreed at joining to follow a short one, asked for by the host"
                   },
                   "state": {
                     "type": "string",
@@ -115482,6 +115939,27 @@
                     ]
                   },
                   "toAmount": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "toInterval": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "week",
+                          "month",
+                          "year"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "toIntervalCount": {
                     "type": [
                       "number",
                       "null"
@@ -115559,6 +116037,8 @@
                   "toPlanId",
                   "toPlanTitle",
                   "toAmount",
+                  "toInterval",
+                  "toIntervalCount",
                   "pauseFrom",
                   "pauseUntil",
                   "effectiveAt",
@@ -115584,6 +116064,11 @@
           "amount",
           "currency",
           "interval",
+          "intervalCount",
+          "priceId",
+          "committedUntil",
+          "movesAt",
+          "movesTo",
           "taxed",
           "trialEnd",
           "currentPeriodStart",
@@ -115769,6 +116254,64 @@
                     "year"
                   ]
                 },
+                "intervalCount": {
+                  "type": "number",
+                  "description": "Paid every this many of `interval` (2 with week: 2 weeks)"
+                },
+                "priceId": {
+                  "description": "The plan's price it was agreed at, when it has several",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "committedUntil": {
+                  "description": "The contract's last moment; null with no contract",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "movesAt": {
+                  "description": "When its price moves to `movesTo`, as agreed at joining; null: it does not",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "movesTo": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "amount": {
+                          "type": "number"
+                        },
+                        "interval": {
+                          "type": "string",
+                          "enum": [
+                            "week",
+                            "month",
+                            "year"
+                          ]
+                        },
+                        "intervalCount": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "amount",
+                        "interval",
+                        "intervalCount"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "The price it moves to at `movesAt`"
+                },
                 "taxed": {
                   "type": "boolean"
                 },
@@ -115868,8 +116411,10 @@
                           "enum": [
                             "upgrade",
                             "downgrade",
-                            "pause"
-                          ]
+                            "pause",
+                            "move"
+                          ],
+                          "description": "move: the price agreed at joining to follow a short one, asked for by the host"
                         },
                         "state": {
                           "type": "string",
@@ -115895,6 +116440,27 @@
                           ]
                         },
                         "toAmount": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "toInterval": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "week",
+                                "month",
+                                "year"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "toIntervalCount": {
                           "type": [
                             "number",
                             "null"
@@ -115972,6 +116538,8 @@
                         "toPlanId",
                         "toPlanTitle",
                         "toAmount",
+                        "toInterval",
+                        "toIntervalCount",
                         "pauseFrom",
                         "pauseUntil",
                         "effectiveAt",
@@ -115997,6 +116565,11 @@
                 "amount",
                 "currency",
                 "interval",
+                "intervalCount",
+                "priceId",
+                "committedUntil",
+                "movesAt",
+                "movesTo",
                 "taxed",
                 "trialEnd",
                 "currentPeriodStart",
@@ -116026,6 +116599,40 @@
         "additionalProperties": false
       },
       "invalidates": []
+    },
+    {
+      "name": "subscription.moveSweep",
+      "description": "The host's minute step for prices that move by themselves: asks the payment provider for the last days of a short price and then for the price agreed to follow it, as each day comes. Bounded; nothing when nothing is due. The host's own cron only.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "asked": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "asked"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "subscription.coolingOff",
+        "subscription.get",
+        "subscription.list",
+        "subscription.offer.export",
+        "subscription.offer.list",
+        "subscription.payments",
+        "subscription.quote"
+      ]
     },
     {
       "name": "subscription.offer.export",
@@ -116244,7 +116851,8 @@
         "subscription.list",
         "subscription.offer.export",
         "subscription.offer.list",
-        "subscription.payments"
+        "subscription.payments",
+        "subscription.quote"
       ]
     },
     {
@@ -116549,12 +117157,13 @@
         "subscription.list",
         "subscription.offer.export",
         "subscription.offer.list",
-        "subscription.payments"
+        "subscription.payments",
+        "subscription.quote"
       ]
     },
     {
       "name": "subscription.pause",
-      "description": "Pause a subscription for a set time (a membership frozen for an injury or travel): from now or a later moment until a moment, within the plan's shortest and longest pause. While it is paused the payment provider charges nothing, and what the subscription gives stops (no classes, no access); on the end date the provider resumes it and charges a new period, less the unused time of the period it was paused in. Only an active subscription not set to end, on a plan that allows pauses, with no other change waiting. Staff only, with subscriptions:manage; a customer asks staff. Asked of the payment provider: the subscription shows it paused once the provider confirms. A person decides, not an AI assistant.",
+      "description": "Pause a subscription for a set time (a membership frozen for an injury or travel): from now or a later moment until a moment, within the plan's shortest and longest pause. While it is paused the payment provider charges nothing, and what the subscription gives stops (no classes, no access); on the end date the provider resumes it and charges a new period, less the unused time of the period it was paused in. Only an active subscription not set to end, past its first shared payment day when it has one, on a plan that allows pauses, with no other change waiting. Staff only, with subscriptions:manage; a customer asks staff. Asked of the payment provider: the subscription shows it paused once the provider confirms. A person decides, not an AI assistant.",
       "risk": "write",
       "audiences": [
         "staff"
@@ -116640,7 +117249,8 @@
         "subscription.list",
         "subscription.offer.export",
         "subscription.offer.list",
-        "subscription.payments"
+        "subscription.payments",
+        "subscription.quote"
       ]
     },
     {
@@ -116767,6 +117377,222 @@
       "invalidates": []
     },
     {
+      "name": "subscription.quote",
+      "description": "What a plan costs at one of its prices, before anyone pays: what is taken today, every payment after it in order (the days before a shared payment day, the price, the last days of a short price, the price it moves to), the contract's last day, and, for a plan paid once upfront (`once`), when it ends. The same answer subscription.start keeps to. A signed-in customer's own trial is counted; a guest has none. Read-only.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "plan": {
+            "type": "object",
+            "properties": {
+              "object": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80,
+                "description": "The plan's object"
+              },
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64,
+                "description": "The plan"
+              }
+            },
+            "required": [
+              "object",
+              "id"
+            ]
+          },
+          "priceId": {
+            "description": "Which of the plan's prices; needed when it has several",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "once": {
+            "default": false,
+            "description": "The price is one paid once, upfront",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "plan"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "planId": {
+            "type": "string"
+          },
+          "planTitle": {
+            "type": "string"
+          },
+          "priceId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "currency": {
+            "type": "string"
+          },
+          "amount": {
+            "type": "number",
+            "description": "One payment, in minor units, tax included"
+          },
+          "every": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "interval": {
+                    "type": "string",
+                    "enum": [
+                      "week",
+                      "month",
+                      "year"
+                    ]
+                  },
+                  "count": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "interval",
+                  "count"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How often it is paid; null: once"
+          },
+          "today": {
+            "type": "number",
+            "description": "Taken today, in minor units"
+          },
+          "trialDays": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "freeUntil": {
+            "description": "Free until then: nothing is taken today",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "payments": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "amount": {
+                  "type": "number"
+                },
+                "from": {
+                  "type": "string",
+                  "description": "When the first of them is taken"
+                },
+                "every": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "interval": {
+                          "type": "string",
+                          "enum": [
+                            "week",
+                            "month",
+                            "year"
+                          ]
+                        },
+                        "count": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "interval",
+                        "count"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "How often; null: one payment by itself"
+                },
+                "times": {
+                  "description": "How many; null: until the customer leaves",
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "amount",
+                "from",
+                "every",
+                "times"
+              ],
+              "additionalProperties": false
+            },
+            "description": "Every payment, in the order they are taken"
+          },
+          "committedUntil": {
+            "description": "The contract's last moment; null with no contract",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "movesAt": {
+            "description": "When the price moves to the next one",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "endsAt": {
+            "description": "When a plan paid once ends by itself",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "planId",
+          "planTitle",
+          "priceId",
+          "currency",
+          "amount",
+          "every",
+          "today",
+          "trialDays",
+          "freeUntil",
+          "payments",
+          "committedUntil",
+          "movesAt",
+          "endsAt"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
       "name": "subscription.resume",
       "description": "Keep a subscription going that was set to end when its period does, before that happens: the provider charges the next period as usual. A signed-in customer resumes their own; staff any, with the subscriptions:manage permission. An end date set at the provider another way is refused: staff change it there. Asked of the payment provider: the subscription shows it once the provider confirms. A person decides, not an AI assistant.",
       "risk": "write",
@@ -116812,12 +117638,13 @@
         "subscription.list",
         "subscription.offer.export",
         "subscription.offer.list",
-        "subscription.payments"
+        "subscription.payments",
+        "subscription.quote"
       ]
     },
     {
       "name": "subscription.start",
-      "description": "Start a subscription to a plan (a record of an object sold every week, month or year), as a signed-in customer, a guest (with an email address) or staff for someone. Opens the payment provider's own page, which takes the card; the provider charges each period on its own schedule, after the plan's free trial when it has one. A trial is one per person per plan, and only for a signed-in customer (or staff with subscriptions:manage starting it for a person): a guest is charged from the start, and `noTrial` says why no trial was given. Starting again while the page you opened with a trial is still open gives that page. A signed-in customer with a continuation offer (moving their subscription from another platform) takes it with `offerId`: free until their paid-up date, then charged, with no trial on top; with under 48 hours left it is charged at once. Nobody starts one without the agreements the business needs for the plan (its terms, a waiver): refused with rule agreements_due and the documents while any is due, a continuation offer included (a guest passes their acceptances in `agreements`; a signed-in customer agrees first; staff send a link or record paper). The host prices it from the plan: no price is sent. Coming back to `returnUrl` changes nothing: the subscription exists once the provider confirms it. Returns the page's address and what will be charged, in minor units.",
+      "description": "Start a subscription to a plan (a record of an object sold every week, month or year), as a signed-in customer, a guest (with an email address) or staff for someone. Opens the payment provider's own page, which takes the card; the provider charges each period on its own schedule, after the plan's free trial when it has one. A trial is one per person per plan, and only for a signed-in customer (or staff with subscriptions:manage starting it for a person): a guest is charged from the start, and `noTrial` says why no trial was given. Starting again while the page you opened with a trial is still open gives that page. A signed-in customer with a continuation offer (moving their subscription from another platform) takes it with `offerId`: free until their paid-up date, then charged, with no trial on top; with under 48 hours left it is charged at once. Nobody starts one without the agreements the business needs for the plan (its terms, a waiver): refused with rule agreements_due and the documents while any is due, a continuation offer included (a guest passes their acceptances in `agreements`; a signed-in customer agrees first; staff send a link or record paper). The host prices it from the plan: no price is sent, only which of the plan's prices (`priceId`) when it has several, kept as it is now whatever happens to the plan later. Coming back to `returnUrl` changes nothing: the subscription exists once the provider confirms it. Returns the page's address and what will be charged, in minor units.",
       "risk": "write",
       "audiences": [
         "staff"
@@ -116846,6 +117673,12 @@
               "object",
               "id"
             ]
+          },
+          "priceId": {
+            "description": "The plan's price to join on; needed when the plan has several",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
           },
           "returnUrl": {
             "type": "string",
@@ -116978,7 +117811,7 @@
             "properties": {
               "rules": {
                 "minItems": 1,
-                "maxItems": 4,
+                "maxItems": 10,
                 "type": "array",
                 "items": {
                   "type": "string",
@@ -116986,7 +117819,13 @@
                     "ages",
                     "birth_date_needed",
                     "person_on_hold",
-                    "person_limited"
+                    "person_limited",
+                    "not_open",
+                    "closed",
+                    "overlap",
+                    "in_row",
+                    "most_in_day",
+                    "most_at_once"
                   ]
                 },
                 "description": "The rules you were shown: each refusal's code. Any other rule still refuses"
@@ -117001,7 +117840,7 @@
               "rules"
             ],
             "additionalProperties": false,
-            "description": "Go ahead although a rule says no (their age, no date of birth, on hold, or outside what they can book: the last two need a reason). Only a person on the staff, after being shown the refusal; kept with the reason."
+            "description": "Go ahead although a rule says no (their age, no date of birth, on hold, outside what they can book, before booking opens or after it closes, or past a limit on how much one person books: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason."
           }
         },
         "required": [
@@ -117031,6 +117870,21 @@
               "week",
               "month",
               "year"
+            ]
+          },
+          "intervalCount": {
+            "type": "number",
+            "description": "Paid every this many of `interval`"
+          },
+          "today": {
+            "type": "number",
+            "description": "Paid on the provider's page now, in minor units"
+          },
+          "committedUntil": {
+            "description": "The contract's last moment, or null",
+            "type": [
+              "string",
+              "null"
             ]
           },
           "trialDays": {
@@ -117079,6 +117933,9 @@
           "amount",
           "currency",
           "interval",
+          "intervalCount",
+          "today",
+          "committedUntil",
           "trialDays",
           "freeUntil",
           "noTrial",
@@ -117092,7 +117949,8 @@
         "subscription.list",
         "subscription.offer.export",
         "subscription.offer.list",
-        "subscription.payments"
+        "subscription.payments",
+        "subscription.quote"
       ]
     },
     {
@@ -117157,7 +118015,8 @@
         "subscription.list",
         "subscription.offer.export",
         "subscription.offer.list",
-        "subscription.payments"
+        "subscription.payments",
+        "subscription.quote"
       ]
     },
     {
@@ -133493,7 +134352,7 @@
             "properties": {
               "rules": {
                 "minItems": 1,
-                "maxItems": 4,
+                "maxItems": 10,
                 "type": "array",
                 "items": {
                   "type": "string",
@@ -133501,7 +134360,13 @@
                     "ages",
                     "birth_date_needed",
                     "person_on_hold",
-                    "person_limited"
+                    "person_limited",
+                    "not_open",
+                    "closed",
+                    "overlap",
+                    "in_row",
+                    "most_in_day",
+                    "most_at_once"
                   ]
                 },
                 "description": "The rules you were shown: each refusal's code. Any other rule still refuses"
@@ -133516,7 +134381,7 @@
               "rules"
             ],
             "additionalProperties": false,
-            "description": "Go ahead although a rule says no (their age, no date of birth, on hold, or outside what they can book: the last two need a reason). Only a person on the staff, after being shown the refusal; kept with the reason."
+            "description": "Go ahead although a rule says no (their age, no date of birth, on hold, outside what they can book, before booking opens or after it closes, or past a limit on how much one person books: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason."
           }
         },
         "required": [
@@ -133749,7 +134614,7 @@
     },
     {
       "name": "x.bookings.bookFor",
-      "description": "Staff book a person into a class: someone on file (`personId`; look them up with findPeople first), or a walk-in not on file yet (`newPerson`). A walk-in and their booking are made in one batch, so a refused booking leaves nobody behind; the platform's duplicate check runs first, and a match is answered (person_exists or possible_duplicates, with who) rather than made twice: book them, or pass confirmNew when you checked it is someone else. Staff are not bound by the booking windows or by 'booked by staff only'; a class that was cancelled or is over, the places, one booking per person per class and the use it spends still hold. With `paidAtDesk` it spends no use (they paid at the desk). With `waitlist`, a person on file is put on a full class's waitlist instead of being refused (it spends nothing until the host moves them in). Someone outside the class's ages, or with no date of birth where it has ages, is refused; `anyway` books them all the same, for a person on the staff only, kept on the booking. Audited. (Extension tool from Bookings 0.1.0.)",
+      "description": "Staff book a person into a class: someone on file (`personId`; look them up with findPeople first), or a walk-in not on file yet (`newPerson`). A walk-in and their booking are made in one batch, so a refused booking leaves nobody behind; the platform's duplicate check runs first, and a match is answered (person_exists or possible_duplicates, with who) rather than made twice: book them, or pass confirmNew when you checked it is someone else. Staff are not bound by the booking windows, the limits on how much one person books or 'booked by staff only': when someone on file would pass a window or a limit the answer is confirm with each rule in words and nothing is booked; a person on the staff books them by asking again with those codes in anyway.rules (and a reason, if given). A class that was cancelled or is over, the places, one booking per person per class and the use it spends still hold. With `paidAtDesk` it spends no use (they paid at the desk). With `waitlist`, a person on file is put on a full class's waitlist instead of being refused (it spends nothing until the host moves them in). Someone outside the class's ages, or with no date of birth where it has ages, is refused; `anyway` books them all the same, for a person on the staff only, kept on the booking. Audited. (Extension tool from Bookings 0.1.0.)",
       "risk": "write",
       "audiences": [
         "staff"
@@ -133827,7 +134692,7 @@
             "properties": {
               "rules": {
                 "minItems": 1,
-                "maxItems": 4,
+                "maxItems": 10,
                 "type": "array",
                 "items": {
                   "type": "string",
@@ -133835,7 +134700,13 @@
                     "ages",
                     "birth_date_needed",
                     "person_on_hold",
-                    "person_limited"
+                    "person_limited",
+                    "not_open",
+                    "closed",
+                    "overlap",
+                    "in_row",
+                    "most_in_day",
+                    "most_at_once"
                   ]
                 },
                 "description": "The rules you were shown: each refusal's code. Any other rule still refuses"
@@ -133850,7 +134721,7 @@
               "rules"
             ],
             "additionalProperties": false,
-            "description": "Go ahead although a rule says no (their age, no date of birth, on hold, or outside what they can book: the last two need a reason). Only a person on the staff, after being shown the refusal; kept with the reason."
+            "description": "Go ahead although a rule says no (their age, no date of birth, on hold, outside what they can book, before booking opens or after it closes, or past a limit on how much one person books: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason."
           }
         },
         "required": [
@@ -133964,12 +134835,17 @@
                   "no_drop_in",
                   "ask_desk",
                   "try_later",
+                  "used_up",
+                  "overlap",
+                  "in_row",
+                  "most_in_day",
+                  "most_at_once",
                   "ages",
                   "birth_date_needed",
                   "on_hold",
                   "limited"
                 ],
-                "description": "ages: the class is for other ages (see ages, and message says how old they are). birth_date_needed: the class has ages and no date of birth is held (see ages): the customer gives it once, staff add it to the person, then try again. on_hold: the person's bookings are on hold (until when, in message). limited: it is outside what this one person can book. Staff may book them anyway when anyway names a code. no_drop_in: the class cannot be paid for online (no drop-in price). ask_desk: the address given cannot be used. try_later: too many places are held for payment just now. waitlist_closed: the class is full and it is too close to the start to wait for a place (nobody is moved in from the waitlist then). not_open: booking has not opened yet (see opensAt). closed: booking has closed. not_running: the class was cancelled or is over. person_exists: someone on file has that email (see people). possible_duplicates: people on file may be this person (see people; book one of them, or ask again with confirmNew). staff_only: this class is booked by the business. no_use: nothing the customer holds can pay for it (see detail). already_booked: they already have a place. full: no places left. too_late: the class has started, so it cannot be cancelled. not_found: no such class or booking of theirs. changed: it changed meanwhile; try again."
+                "description": "used_up: their plan's or pass's classes for that week, month or in all are used (see offer). overlap: they are in another class at the same time. in_row: straight before or after another, and two in a row is not allowed. most_in_day, most_at_once: they have as many classes booked as one person may, on that day or in all. ages: the class is for other ages (see ages, and message says how old they are). birth_date_needed: the class has ages and no date of birth is held (see ages): the customer gives it once, staff add it to the person, then try again. on_hold: the person's bookings are on hold (until when, in message). limited: it is outside what this one person can book. Staff may book them anyway when anyway names a code. no_drop_in: the class cannot be paid for online (no drop-in price). ask_desk: the address given cannot be used. try_later: too many places are held for payment just now. waitlist_closed: the class is full and it is too close to the start to wait for a place (nobody is moved in from the waitlist then). not_open: booking has not opened yet (see opensAt). closed: booking has closed. not_running: the class was cancelled or is over. person_exists: someone on file has that email (see people). possible_duplicates: people on file may be this person (see people; book one of them, or ask again with confirmNew). staff_only: this class is booked by the business. no_use: nothing the customer holds can pay for it (see detail). already_booked: they already have a place. full: no places left. too_late: the class has started, so it cannot be cancelled. not_found: no such class or booking of theirs. changed: it changed meanwhile; try again."
               },
               "message": {
                 "type": "string"
@@ -134042,6 +134918,23 @@
                 },
                 "description": "For person_exists and possible_duplicates: who is already on file"
               },
+              "offer": {
+                "type": "object",
+                "properties": {
+                  "planId": {
+                    "type": "string"
+                  },
+                  "title": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "planId",
+                  "title"
+                ],
+                "additionalProperties": false,
+                "description": "For used_up: the plan on sale that covers the next most"
+              },
               "ages": {
                 "type": "object",
                 "properties": {
@@ -134094,6 +134987,49 @@
               "detail",
               "opensAt",
               "closesAt"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "result": {
+                "type": "string",
+                "const": "confirm"
+              },
+              "rules": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "not_open",
+                        "closed",
+                        "overlap",
+                        "in_row",
+                        "most_in_day",
+                        "most_at_once"
+                      ]
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "The rule in words, for the person booking them in"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ],
+                  "additionalProperties": false
+                },
+                "description": "What stops a customer booking this. A person on the staff may go on: ask again with these codes in anyway.rules"
+              }
+            },
+            "required": [
+              "result",
+              "rules"
             ],
             "additionalProperties": false
           }
@@ -134528,12 +135464,17 @@
                   "no_drop_in",
                   "ask_desk",
                   "try_later",
+                  "used_up",
+                  "overlap",
+                  "in_row",
+                  "most_in_day",
+                  "most_at_once",
                   "ages",
                   "birth_date_needed",
                   "on_hold",
                   "limited"
                 ],
-                "description": "ages: the class is for other ages (see ages, and message says how old they are). birth_date_needed: the class has ages and no date of birth is held (see ages): the customer gives it once, staff add it to the person, then try again. on_hold: the person's bookings are on hold (until when, in message). limited: it is outside what this one person can book. Staff may book them anyway when anyway names a code. no_drop_in: the class cannot be paid for online (no drop-in price). ask_desk: the address given cannot be used. try_later: too many places are held for payment just now. waitlist_closed: the class is full and it is too close to the start to wait for a place (nobody is moved in from the waitlist then). not_open: booking has not opened yet (see opensAt). closed: booking has closed. not_running: the class was cancelled or is over. person_exists: someone on file has that email (see people). possible_duplicates: people on file may be this person (see people; book one of them, or ask again with confirmNew). staff_only: this class is booked by the business. no_use: nothing the customer holds can pay for it (see detail). already_booked: they already have a place. full: no places left. too_late: the class has started, so it cannot be cancelled. not_found: no such class or booking of theirs. changed: it changed meanwhile; try again."
+                "description": "used_up: their plan's or pass's classes for that week, month or in all are used (see offer). overlap: they are in another class at the same time. in_row: straight before or after another, and two in a row is not allowed. most_in_day, most_at_once: they have as many classes booked as one person may, on that day or in all. ages: the class is for other ages (see ages, and message says how old they are). birth_date_needed: the class has ages and no date of birth is held (see ages): the customer gives it once, staff add it to the person, then try again. on_hold: the person's bookings are on hold (until when, in message). limited: it is outside what this one person can book. Staff may book them anyway when anyway names a code. no_drop_in: the class cannot be paid for online (no drop-in price). ask_desk: the address given cannot be used. try_later: too many places are held for payment just now. waitlist_closed: the class is full and it is too close to the start to wait for a place (nobody is moved in from the waitlist then). not_open: booking has not opened yet (see opensAt). closed: booking has closed. not_running: the class was cancelled or is over. person_exists: someone on file has that email (see people). possible_duplicates: people on file may be this person (see people; book one of them, or ask again with confirmNew). staff_only: this class is booked by the business. no_use: nothing the customer holds can pay for it (see detail). already_booked: they already have a place. full: no places left. too_late: the class has started, so it cannot be cancelled. not_found: no such class or booking of theirs. changed: it changed meanwhile; try again."
               },
               "message": {
                 "type": "string"
@@ -134605,6 +135546,23 @@
                   "additionalProperties": false
                 },
                 "description": "For person_exists and possible_duplicates: who is already on file"
+              },
+              "offer": {
+                "type": "object",
+                "properties": {
+                  "planId": {
+                    "type": "string"
+                  },
+                  "title": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "planId",
+                  "title"
+                ],
+                "additionalProperties": false,
+                "description": "For used_up: the plan on sale that covers the next most"
               },
               "ages": {
                 "type": "object",
@@ -135276,6 +136234,38 @@
                   "bookings"
                 ],
                 "additionalProperties": false
+              },
+              "clashes": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "personId": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "className": {
+                      "description": "The other class they are in at that time",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "startsAt": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "personId",
+                    "name",
+                    "className",
+                    "startsAt"
+                  ],
+                  "additionalProperties": false
+                },
+                "description": "Who the new time puts in two classes at once: their bookings are all kept, so tell the person who moved it. Left out of a confirm answer when every week is asked about."
               }
             },
             "required": [
@@ -135335,13 +136325,46 @@
                   "bookings"
                 ],
                 "additionalProperties": false
+              },
+              "clashes": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "personId": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "className": {
+                      "description": "The other class they are in at that time",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "startsAt": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "personId",
+                    "name",
+                    "className",
+                    "startsAt"
+                  ],
+                  "additionalProperties": false
+                },
+                "description": "Who the new time puts in two classes at once: their bookings are all kept, so tell the person who moved it. Left out of a confirm answer when every week is asked about."
               }
             },
             "required": [
               "result",
               "added",
               "moved",
-              "cancelled"
+              "cancelled",
+              "clashes"
             ],
             "additionalProperties": false
           }
@@ -135513,6 +136536,38 @@
                   "bookings"
                 ],
                 "additionalProperties": false
+              },
+              "clashes": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "personId": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "className": {
+                      "description": "The other class they are in at that time",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "startsAt": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "personId",
+                    "name",
+                    "className",
+                    "startsAt"
+                  ],
+                  "additionalProperties": false
+                },
+                "description": "Who the new time puts in two classes at once: their bookings are all kept, so tell the person who moved it. Left out of a confirm answer when every week is asked about."
               }
             },
             "required": [
@@ -135580,6 +136635,38 @@
                   "bookings"
                 ],
                 "additionalProperties": false
+              },
+              "clashes": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "personId": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "className": {
+                      "description": "The other class they are in at that time",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "startsAt": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "personId",
+                    "name",
+                    "className",
+                    "startsAt"
+                  ],
+                  "additionalProperties": false
+                },
+                "description": "Who the new time puts in two classes at once: their bookings are all kept, so tell the person who moved it. Left out of a confirm answer when every week is asked about."
               }
             },
             "required": [
@@ -135588,7 +136675,8 @@
               "ended",
               "added",
               "moved",
-              "cancelled"
+              "cancelled",
+              "clashes"
             ],
             "additionalProperties": false
           }
@@ -138095,7 +139183,7 @@
     },
     {
       "name": "x.bookings.move",
-      "description": "Staff move a customer's booking to another class, with the use it spent, in one batch: the old booking is moved (its place given back, to the waitlist first before its cut-off), a new booking is made on the other class, and the use is spent again on it from the same membership or pass. Refused whole, with nothing changed, when the other class is full (places held for its waitlist included: raise its places first), was cancelled or is over, they are already booked on it, or the use cannot be spent in that class's week or period. Only a booked booking, before its class starts. A booking paid at the desk moves paid at the desk. Audited. (Extension tool from Bookings 0.1.0.)",
+      "description": "Staff move a customer's booking to another class, with the use it spent, in one batch: the old booking is moved (its place given back, to the waitlist first before its cut-off), a new booking is made on the other class, and the use is spent again on it from the same membership or pass. Refused whole, with nothing changed, when the other class is full (places held for its waitlist included: raise its places first), was cancelled or is over, they are already booked on it, or the use cannot be spent in that class's week or period. Only a booked booking, before its class starts. A booking paid at the desk moves paid at the desk. When it passes a booking window or a limit on how much one person books, the answer is confirm with each rule in words and nothing moves: a person on the staff asks again with those codes in anyway.rules. Audited. (Extension tool from Bookings 0.1.0.)",
       "risk": "write",
       "audiences": [
         "staff"
@@ -138123,7 +139211,7 @@
             "properties": {
               "rules": {
                 "minItems": 1,
-                "maxItems": 4,
+                "maxItems": 10,
                 "type": "array",
                 "items": {
                   "type": "string",
@@ -138131,7 +139219,13 @@
                     "ages",
                     "birth_date_needed",
                     "person_on_hold",
-                    "person_limited"
+                    "person_limited",
+                    "not_open",
+                    "closed",
+                    "overlap",
+                    "in_row",
+                    "most_in_day",
+                    "most_at_once"
                   ]
                 },
                 "description": "The rules you were shown: each refusal's code. Any other rule still refuses"
@@ -138146,7 +139240,7 @@
               "rules"
             ],
             "additionalProperties": false,
-            "description": "Go ahead although a rule says no (their age, no date of birth, on hold, or outside what they can book: the last two need a reason). Only a person on the staff, after being shown the refusal; kept with the reason."
+            "description": "Go ahead although a rule says no (their age, no date of birth, on hold, outside what they can book, before booking opens or after it closes, or past a limit on how much one person books: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason."
           }
         },
         "required": [
@@ -138217,12 +139311,17 @@
                   "no_drop_in",
                   "ask_desk",
                   "try_later",
+                  "used_up",
+                  "overlap",
+                  "in_row",
+                  "most_in_day",
+                  "most_at_once",
                   "ages",
                   "birth_date_needed",
                   "on_hold",
                   "limited"
                 ],
-                "description": "ages: the class is for other ages (see ages, and message says how old they are). birth_date_needed: the class has ages and no date of birth is held (see ages): the customer gives it once, staff add it to the person, then try again. on_hold: the person's bookings are on hold (until when, in message). limited: it is outside what this one person can book. Staff may book them anyway when anyway names a code. no_drop_in: the class cannot be paid for online (no drop-in price). ask_desk: the address given cannot be used. try_later: too many places are held for payment just now. waitlist_closed: the class is full and it is too close to the start to wait for a place (nobody is moved in from the waitlist then). not_open: booking has not opened yet (see opensAt). closed: booking has closed. not_running: the class was cancelled or is over. person_exists: someone on file has that email (see people). possible_duplicates: people on file may be this person (see people; book one of them, or ask again with confirmNew). staff_only: this class is booked by the business. no_use: nothing the customer holds can pay for it (see detail). already_booked: they already have a place. full: no places left. too_late: the class has started, so it cannot be cancelled. not_found: no such class or booking of theirs. changed: it changed meanwhile; try again."
+                "description": "used_up: their plan's or pass's classes for that week, month or in all are used (see offer). overlap: they are in another class at the same time. in_row: straight before or after another, and two in a row is not allowed. most_in_day, most_at_once: they have as many classes booked as one person may, on that day or in all. ages: the class is for other ages (see ages, and message says how old they are). birth_date_needed: the class has ages and no date of birth is held (see ages): the customer gives it once, staff add it to the person, then try again. on_hold: the person's bookings are on hold (until when, in message). limited: it is outside what this one person can book. Staff may book them anyway when anyway names a code. no_drop_in: the class cannot be paid for online (no drop-in price). ask_desk: the address given cannot be used. try_later: too many places are held for payment just now. waitlist_closed: the class is full and it is too close to the start to wait for a place (nobody is moved in from the waitlist then). not_open: booking has not opened yet (see opensAt). closed: booking has closed. not_running: the class was cancelled or is over. person_exists: someone on file has that email (see people). possible_duplicates: people on file may be this person (see people; book one of them, or ask again with confirmNew). staff_only: this class is booked by the business. no_use: nothing the customer holds can pay for it (see detail). already_booked: they already have a place. full: no places left. too_late: the class has started, so it cannot be cancelled. not_found: no such class or booking of theirs. changed: it changed meanwhile; try again."
               },
               "message": {
                 "type": "string"
@@ -138294,6 +139393,23 @@
                   "additionalProperties": false
                 },
                 "description": "For person_exists and possible_duplicates: who is already on file"
+              },
+              "offer": {
+                "type": "object",
+                "properties": {
+                  "planId": {
+                    "type": "string"
+                  },
+                  "title": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "planId",
+                  "title"
+                ],
+                "additionalProperties": false,
+                "description": "For used_up: the plan on sale that covers the next most"
               },
               "ages": {
                 "type": "object",
@@ -138437,6 +139553,23 @@
                 },
                 "description": "For person_exists and possible_duplicates: who is already on file"
               },
+              "offer": {
+                "type": "object",
+                "properties": {
+                  "planId": {
+                    "type": "string"
+                  },
+                  "title": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "planId",
+                  "title"
+                ],
+                "additionalProperties": false,
+                "description": "For used_up: the plan on sale that covers the next most"
+              },
               "ages": {
                 "type": "object",
                 "properties": {
@@ -138489,6 +139622,49 @@
               "detail",
               "opensAt",
               "closesAt"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "result": {
+                "type": "string",
+                "const": "confirm"
+              },
+              "rules": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "not_open",
+                        "closed",
+                        "overlap",
+                        "in_row",
+                        "most_in_day",
+                        "most_at_once"
+                      ]
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "The rule in words, for the person booking them in"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ],
+                  "additionalProperties": false
+                },
+                "description": "What stops a customer booking this. A person on the staff may go on: ask again with these codes in anyway.rules"
+              }
+            },
+            "required": [
+              "result",
+              "rules"
             ],
             "additionalProperties": false
           }
@@ -138551,7 +139727,7 @@
             "properties": {
               "rules": {
                 "minItems": 1,
-                "maxItems": 4,
+                "maxItems": 10,
                 "type": "array",
                 "items": {
                   "type": "string",
@@ -138559,7 +139735,13 @@
                     "ages",
                     "birth_date_needed",
                     "person_on_hold",
-                    "person_limited"
+                    "person_limited",
+                    "not_open",
+                    "closed",
+                    "overlap",
+                    "in_row",
+                    "most_in_day",
+                    "most_at_once"
                   ]
                 },
                 "description": "The rules you were shown: each refusal's code. Any other rule still refuses"
@@ -138574,7 +139756,7 @@
               "rules"
             ],
             "additionalProperties": false,
-            "description": "Go ahead although a rule says no (their age, no date of birth, on hold, or outside what they can book: the last two need a reason). Only a person on the staff, after being shown the refusal; kept with the reason."
+            "description": "Go ahead although a rule says no (their age, no date of birth, on hold, outside what they can book, before booking opens or after it closes, or past a limit on how much one person books: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason."
           }
         },
         "required": [
@@ -139904,12 +141086,17 @@
                   "no_drop_in",
                   "ask_desk",
                   "try_later",
+                  "used_up",
+                  "overlap",
+                  "in_row",
+                  "most_in_day",
+                  "most_at_once",
                   "ages",
                   "birth_date_needed",
                   "on_hold",
                   "limited"
                 ],
-                "description": "ages: the class is for other ages (see ages, and message says how old they are). birth_date_needed: the class has ages and no date of birth is held (see ages): the customer gives it once, staff add it to the person, then try again. on_hold: the person's bookings are on hold (until when, in message). limited: it is outside what this one person can book. Staff may book them anyway when anyway names a code. no_drop_in: the class cannot be paid for online (no drop-in price). ask_desk: the address given cannot be used. try_later: too many places are held for payment just now. waitlist_closed: the class is full and it is too close to the start to wait for a place (nobody is moved in from the waitlist then). not_open: booking has not opened yet (see opensAt). closed: booking has closed. not_running: the class was cancelled or is over. person_exists: someone on file has that email (see people). possible_duplicates: people on file may be this person (see people; book one of them, or ask again with confirmNew). staff_only: this class is booked by the business. no_use: nothing the customer holds can pay for it (see detail). already_booked: they already have a place. full: no places left. too_late: the class has started, so it cannot be cancelled. not_found: no such class or booking of theirs. changed: it changed meanwhile; try again."
+                "description": "used_up: their plan's or pass's classes for that week, month or in all are used (see offer). overlap: they are in another class at the same time. in_row: straight before or after another, and two in a row is not allowed. most_in_day, most_at_once: they have as many classes booked as one person may, on that day or in all. ages: the class is for other ages (see ages, and message says how old they are). birth_date_needed: the class has ages and no date of birth is held (see ages): the customer gives it once, staff add it to the person, then try again. on_hold: the person's bookings are on hold (until when, in message). limited: it is outside what this one person can book. Staff may book them anyway when anyway names a code. no_drop_in: the class cannot be paid for online (no drop-in price). ask_desk: the address given cannot be used. try_later: too many places are held for payment just now. waitlist_closed: the class is full and it is too close to the start to wait for a place (nobody is moved in from the waitlist then). not_open: booking has not opened yet (see opensAt). closed: booking has closed. not_running: the class was cancelled or is over. person_exists: someone on file has that email (see people). possible_duplicates: people on file may be this person (see people; book one of them, or ask again with confirmNew). staff_only: this class is booked by the business. no_use: nothing the customer holds can pay for it (see detail). already_booked: they already have a place. full: no places left. too_late: the class has started, so it cannot be cancelled. not_found: no such class or booking of theirs. changed: it changed meanwhile; try again."
               },
               "message": {
                 "type": "string"
@@ -139981,6 +141168,23 @@
                   "additionalProperties": false
                 },
                 "description": "For person_exists and possible_duplicates: who is already on file"
+              },
+              "offer": {
+                "type": "object",
+                "properties": {
+                  "planId": {
+                    "type": "string"
+                  },
+                  "title": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "planId",
+                  "title"
+                ],
+                "additionalProperties": false,
+                "description": "For used_up: the plan on sale that covers the next most"
               },
               "ages": {
                 "type": "object",
@@ -155723,7 +156927,7 @@
             "properties": {
               "rules": {
                 "minItems": 1,
-                "maxItems": 4,
+                "maxItems": 10,
                 "type": "array",
                 "items": {
                   "type": "string",
@@ -155731,7 +156935,13 @@
                     "ages",
                     "birth_date_needed",
                     "person_on_hold",
-                    "person_limited"
+                    "person_limited",
+                    "not_open",
+                    "closed",
+                    "overlap",
+                    "in_row",
+                    "most_in_day",
+                    "most_at_once"
                   ]
                 },
                 "description": "The rules you were shown: each refusal's code. Any other rule still refuses"
@@ -155746,7 +156956,7 @@
               "rules"
             ],
             "additionalProperties": false,
-            "description": "Go ahead although a rule says no (their age, no date of birth, on hold, or outside what they can book: the last two need a reason). Only a person on the staff, after being shown the refusal; kept with the reason."
+            "description": "Go ahead although a rule says no (their age, no date of birth, on hold, outside what they can book, before booking opens or after it closes, or past a limit on how much one person books: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason."
           }
         },
         "required": [
@@ -155777,7 +156987,8 @@
         "additionalProperties": false
       },
       "invalidates": [
-        "x.memberships.holdings"
+        "x.memberships.holdings",
+        "x.memberships.staffPlans"
       ],
       "pack": "memberships"
     },
@@ -155961,6 +157172,678 @@
       "pack": "memberships"
     },
     {
+      "name": "x.memberships.savePlan",
+      "description": "For staff: save a membership plan with all of its prices, a new one or one there is. Give the whole plan: a field left out is emptied, and a price left out is removed. Changing or removing a price changes nothing for people who joined at it: they keep what they agreed to. Each price says how much, how often (every 2 weeks: week and 2; once: paid upfront for its length), its contract (12 months; none), and, by its place in the list, the price it moves to by itself after. `status` on_sale puts the plan on sale, last, once every price is saved; draft keeps it to staff; retired stops selling it. A price that is not shown is sold by staff only, and a plan showing none says to contact the business. For a person with the memberships:plans permission; anyone else's waits for a person to approve. Returns the plan's id. (Extension tool from Memberships 0.1.0.)",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "planId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The plan to change; left out, a new plan"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "summary": {
+            "default": null,
+            "description": "What it gives, in a line",
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 300
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "description": {
+            "default": null,
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 5000
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "group": {
+            "default": null,
+            "description": "The heading it stands under",
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 60
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "covers": {
+            "default": [],
+            "description": "What it pays for: classes, one-to-one sessions; empty: classes",
+            "maxItems": 2,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "classes",
+                "sessions"
+              ]
+            }
+          },
+          "uses": {
+            "default": null,
+            "description": "Classes per period; null: unlimited",
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 1000
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "per": {
+            "default": "week",
+            "type": "string",
+            "enum": [
+              "week",
+              "month"
+            ]
+          },
+          "classTypes": {
+            "default": [],
+            "description": "Class type ids; empty: every class type",
+            "maxItems": 200,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
+          },
+          "services": {
+            "default": [],
+            "description": "One-to-one services; empty: every one",
+            "maxItems": 200,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
+          },
+          "includesOnline": {
+            "default": false,
+            "description": "Gives every online course too",
+            "type": "boolean"
+          },
+          "trialDays": {
+            "default": null,
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 90
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "payDay": {
+            "default": null,
+            "description": "Its own payment day; null: the business's",
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "joined",
+                  "shared"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "payWeekday": {
+            "default": null,
+            "description": "With payDay shared: 1 Monday to 7 Sunday, for prices paid by the week",
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "1",
+                  "2",
+                  "3",
+                  "4",
+                  "5",
+                  "6",
+                  "7"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "payDate": {
+            "default": null,
+            "description": "With payDay shared: the date, for prices paid by the month or year",
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 28
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "payFirst": {
+            "default": null,
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "days",
+                  "full"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "showAs": {
+            "default": "weeks",
+            "description": "When members see a price as a week's worth",
+            "type": "string",
+            "enum": [
+              "weeks",
+              "always",
+              "never"
+            ]
+          },
+          "agesFrom": {
+            "default": null,
+            "description": "The youngest it is for; null: no youngest",
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 120
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "agesTo": {
+            "default": null,
+            "description": "The oldest it is for, included; null: no oldest",
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 120
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "agesIn": {
+            "default": "years",
+            "description": "What both ages are in; months for little ones",
+            "type": "string",
+            "enum": [
+              "years",
+              "months"
+            ]
+          },
+          "status": {
+            "default": "draft",
+            "type": "string",
+            "enum": [
+              "draft",
+              "on_sale",
+              "retired"
+            ]
+          },
+          "prices": {
+            "maxItems": 12,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64,
+                  "description": "One of the plan's prices to change; left out, a new price"
+                },
+                "amount": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1000000,
+                  "description": "In the major unit; 0 is a price"
+                },
+                "unit": {
+                  "type": "string",
+                  "enum": [
+                    "week",
+                    "month",
+                    "year",
+                    "once"
+                  ]
+                },
+                "count": {
+                  "default": 1,
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 52
+                },
+                "lengthUnit": {
+                  "default": "none",
+                  "type": "string",
+                  "enum": [
+                    "none",
+                    "weeks",
+                    "months",
+                    "payments"
+                  ]
+                },
+                "length": {
+                  "default": null,
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 520
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "next": {
+                  "default": null,
+                  "description": "The place in this list (from 0) of the price it moves to; null: none",
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "shown": {
+                  "default": true,
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "amount",
+                "unit"
+              ],
+              "additionalProperties": {}
+            }
+          }
+        },
+        "required": [
+          "title",
+          "prices"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "planId": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "draft",
+              "on_sale",
+              "retired"
+            ]
+          },
+          "priceIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "planId",
+          "status",
+          "priceIds"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.memberships.holdings",
+        "x.memberships.staffPlans"
+      ],
+      "pack": "memberships"
+    },
+    {
+      "name": "x.memberships.staffPlans",
+      "description": "For staff: every membership plan, on sale, draft or no longer sold, in the business's order, with what it includes, its payment day, every price (hidden ones too) and how many people hold it now. Prices are in the major unit of `currency`. Read-only. (Extension tool from Memberships 0.1.0.)",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "plans": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "draft",
+                    "on_sale",
+                    "retired"
+                  ]
+                },
+                "members": {
+                  "type": "number",
+                  "description": "Memberships to it that have not ended"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "summary": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "description": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "group": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "covers": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "uses": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "per": {
+                  "type": "string",
+                  "enum": [
+                    "week",
+                    "month"
+                  ]
+                },
+                "classTypes": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "services": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "includesOnline": {
+                  "type": "boolean"
+                },
+                "trialDays": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "payDay": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "joined",
+                        "shared"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "payWeekday": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "payDate": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "payFirst": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "days",
+                        "full"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "showAs": {
+                  "type": "string",
+                  "enum": [
+                    "weeks",
+                    "always",
+                    "never"
+                  ]
+                },
+                "agesFrom": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "agesTo": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "agesIn": {
+                  "type": "string",
+                  "enum": [
+                    "years",
+                    "months"
+                  ]
+                },
+                "prices": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "amount": {
+                        "type": "number",
+                        "description": "In the major unit of `currency`"
+                      },
+                      "unit": {
+                        "type": "string",
+                        "enum": [
+                          "week",
+                          "month",
+                          "year",
+                          "once"
+                        ],
+                        "description": "Paid by the week, month or year; `once`: paid upfront"
+                      },
+                      "count": {
+                        "type": "number",
+                        "description": "Paid every this many of `unit`: 2 with week is every 2 weeks"
+                      },
+                      "lengthUnit": {
+                        "type": "string",
+                        "enum": [
+                          "none",
+                          "weeks",
+                          "months",
+                          "payments"
+                        ],
+                        "description": "What its length is counted in; `none`: no contract"
+                      },
+                      "length": {
+                        "description": "How long it lasts, in `lengthUnit`",
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      },
+                      "id": {
+                        "type": "string"
+                      },
+                      "nextId": {
+                        "description": "The plan's price it moves to after its length",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "shown": {
+                        "type": "boolean",
+                        "description": "Members see it; false: only staff"
+                      },
+                      "saleFrom": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "saleTo": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "amount",
+                      "unit",
+                      "count",
+                      "lengthUnit",
+                      "length",
+                      "id",
+                      "nextId",
+                      "shown",
+                      "saleFrom",
+                      "saleTo"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "id",
+                "status",
+                "members",
+                "title",
+                "summary",
+                "description",
+                "group",
+                "covers",
+                "uses",
+                "per",
+                "classTypes",
+                "services",
+                "includesOnline",
+                "trialDays",
+                "payDay",
+                "payWeekday",
+                "payDate",
+                "payFirst",
+                "showAs",
+                "agesFrom",
+                "agesTo",
+                "agesIn",
+                "prices"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "currency": {
+            "description": "The currency prices are in (ISO 4217), the deployment's one; null until it is set",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "plans",
+          "currency"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [],
+      "pack": "memberships"
+    },
+    {
       "name": "x.memberships.voidPass",
       "description": "Void a pass by hand, with the reason: it pays for no more classes; classes already booked with it stay booked. For a pass bought, refund its order instead (a full refund voids it). A person on the staff only, with the memberships:passes permission. Returns the pass. (Extension tool from Memberships 0.1.0.)",
       "risk": "write",
@@ -156009,7 +157892,8 @@
         "additionalProperties": false
       },
       "invalidates": [
-        "x.memberships.holdings"
+        "x.memberships.holdings",
+        "x.memberships.staffPlans"
       ],
       "pack": "memberships"
     },

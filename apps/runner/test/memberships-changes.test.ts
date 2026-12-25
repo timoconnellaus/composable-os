@@ -28,7 +28,16 @@ import Runner from "../src/runner.ts";
 import { setPreset } from "./automation-fixture.ts";
 import { rawSql } from "./database.ts";
 import { executionContext } from "./execution-context.ts";
-import { createAdmin, db, host, newCustomer, refusal, run, unique } from "./helpers.ts";
+import {
+  createAdmin,
+  createMonthlyPlan,
+  db,
+  host,
+  newCustomer,
+  refusal,
+  run,
+  unique,
+} from "./helpers.ts";
 import { waitDelivered } from "./jobs.ts";
 import { filesByName, packFiles } from "./pack-files.ts";
 
@@ -186,7 +195,7 @@ beforeAll(async () => {
     staff(admin),
   );
   const base = { per: "week", status: "on_sale" };
-  three = await create(PLAN, {
+  three = await createMonthlyPlan(staff(admin), {
     ...base,
     title: "Three a week",
     price: 30,
@@ -194,8 +203,8 @@ beforeAll(async () => {
     pauseMinDays: 7,
     pauseMaxDays: 60,
   });
-  unlimited = await create(PLAN, { ...base, title: "Unlimited", price: 70 });
-  one = await create(PLAN, { ...base, title: "One a week", price: 15, uses: 1 });
+  unlimited = await createMonthlyPlan(staff(admin), { ...base, title: "Unlimited", price: 70 });
+  one = await createMonthlyPlan(staff(admin), { ...base, title: "One a week", price: 15, uses: 1 });
   yoga = await create("bookings.classtype", { name: "Yoga" });
 });
 
@@ -293,6 +302,7 @@ describe("plan changes through the fake provider (decision 12)", () => {
           amount: 1500,
           currency: "AUD",
           interval: "month",
+          intervalCount: 1,
           cancelAtPeriodEnd: false,
           cancelAt: null,
           trialEnd: null,

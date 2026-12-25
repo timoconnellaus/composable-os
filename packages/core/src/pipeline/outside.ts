@@ -88,6 +88,7 @@ import {
   activityStatements,
   announcedTopics,
   isDealTaken,
+  isLimitPassed,
   isMovedMeanwhile,
   markedChange,
   operationObject,
@@ -268,6 +269,9 @@ function outsideError(error: unknown): OperationError {
   if (typed.code === "conflict" && (typed.details as { rule?: unknown })?.rule === "deal_taken") {
     return typed;
   }
+  // A limit on how much they book, passed each time it was read again: their own bookings.
+  const limitRule = (typed.details as { rule?: unknown })?.rule;
+  if (typed.code === "conflict" && String(limitRule ?? "").startsWith("limit_")) return typed;
   // The same for a continuation offer's page (migration 0532, ADR 0491): the caller's own offer.
   const offerRule = (typed.details as { rule?: unknown })?.rule;
   if (typed.code === "conflict" && (offerRule === "offer_held" || offerRule === "offer_changed")) {
@@ -962,6 +966,10 @@ export async function invokeOutside<O extends AnyOperation>(
       // A record it moves was moved a moment before (ADR 1850): nothing was written, so it runs
       // again on what is there now.
       if (op.readAgain && retried < READ_AGAIN_TRIES && isMovedMeanwhile(error)) {
+        return invokeOutside(op, rawInput, ctx, retried + 1);
+      }
+      // The caller's own other booking landed first: run again, the limit is refused in words.
+      if (isLimitPassed(error) && retried < READ_AGAIN_TRIES) {
         return invokeOutside(op, rawInput, ctx, retried + 1);
       }
       // A race the database decided: the operation may read again and say what happened, as on

@@ -36,6 +36,7 @@ import { buildPreviewOperations } from "./build-preview.ts";
 import { buildUsageOperations } from "./build-usage.ts";
 import { campaignOperations } from "./campaign.ts";
 import { capacityOperations } from "./capacity.ts";
+import { capacityEntryOperations } from "./capacity-entry.ts";
 import { carerOperations } from "./carer.ts";
 import { checklistOperations } from "./checklist.ts";
 import { checklistDayOperations } from "./checklist-days.ts";
@@ -280,6 +281,7 @@ export const coreOperations = [
   ...subscriptionOfferOperations,
   ...myOperations,
   ...capacityOperations,
+  ...capacityEntryOperations,
   ...stockOperations,
   ...recurringOperations,
   ...residencyOperations,

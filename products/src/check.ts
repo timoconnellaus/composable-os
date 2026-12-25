@@ -519,6 +519,10 @@ export function checkProduct(product: Product, catalog: Catalog): ProductIssue[]
         const why = missing({ list: item.opens.list }, catalog);
         if (why) issue(at, why);
         else unlisted(splitList(item.opens.list)?.[0] ?? null, at);
+      } else if ("screen" in item.opens) {
+        const why = missing({ screen: item.opens.screen }, catalog);
+        if (why) issue(at, why);
+        else unlisted(item.opens.screen.split("/")[0] ?? null, at);
       } else if (item.opens.import !== "person" && item.opens.import !== "organisation") {
         issue(at, "an import is of person or organisation");
       }

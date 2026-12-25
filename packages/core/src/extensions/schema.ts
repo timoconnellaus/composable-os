@@ -26,6 +26,7 @@ import {
   isDocumentType,
   isRestrictedField,
   type KeepsHoursManifest,
+  type LimitsManifest,
   type LocatedManifest,
   type OccupiesManifest,
   type PersonRulesManifest,
@@ -132,6 +133,7 @@ export interface ObjectDefinitionJson {
   signals?: ObjectSignal[];
   claims?: ClaimsManifest;
   unique?: UniqueManifest;
+  limits?: LimitsManifest;
   recurring?: RecurringScheduleManifest;
   /** A shift (stage 45, ADR 0621), as declared. */
   staffed?: StaffedManifest;
@@ -983,6 +985,7 @@ function allowanceDefinition(object: ObjectState): ObjectDefinition["allowance"]
       live: h.live ? [...h.live] : null,
       ...(h.zone ? { zone: h.zone } : {}),
       emptyIsUnlimited: h.emptyIsUnlimited === true,
+      ...(h.windows ? { windows: { ...h.windows } } : {}),
     };
   }
   const sp = declared.spends;
@@ -1459,6 +1462,18 @@ function sellableDefinition(object: ObjectState, own: FieldState[]): ObjectDefin
             ...(declared.recurring.coolingOff
               ? { coolingOff: { setting: declared.recurring.coolingOff.setting } }
               : {}),
+            // The prices' fields are of the prices' own object and stay as declared.
+            ...(declared.recurring.prices
+              ? {
+                  prices: {
+                    ...declared.recurring.prices,
+                    object: declared.recurring.prices.object.includes(".")
+                      ? declared.recurring.prices.object
+                      : `${object.extensionId}.${declared.recurring.prices.object}`,
+                  },
+                }
+              : {}),
+            ...(declared.recurring.payDay ? { payDay: { ...declared.recurring.payDay } } : {}),
             ...(declared.recurring.grants
               ? {
                   grants: {
@@ -1730,6 +1745,7 @@ export function buildRegistry(state: SchemaState): Map<string, ObjectDefinition>
       ...(object.definition.signals?.length ? { signals: object.definition.signals } : {}),
       ...claimsDefinition(object, own),
       ...(object.definition.unique?.length ? { unique: object.definition.unique } : {}),
+      ...(object.definition.limits ? { limits: object.definition.limits } : {}),
       ...recurringDefinition(object),
       ...staffedDefinition(object, own),
       ...workedOnDefinition(object, own),

@@ -95,14 +95,33 @@ export interface TimedMove {
  * time, else the organisation's": `{ field: "class.classType.lateMinutes", setting:
  * "lateMinutes" }`.
  */
-export type WindowNumber = number | string | { field?: string; setting?: string };
+export type WindowNumber = number | string | WindowNumberFrom;
+
+/** A window's number read from a field, a setting, or what the Person holds (see WindowNumber). */
+export interface WindowNumberFrom {
+  field?: string;
+  setting?: string;
+  /**
+   * What the Person holds may give its own number (stage 153, ADR 2130), on an object that spends
+   * uses (`allowance.spends`): the name of a number in the holders' `allowance.holds.windows`. The
+   * host reads the live holders that cover this record at its time. A holder's number takes the
+   * place of the setting's; one without a number has the setting's; the number that gives the
+   * longest window wins, among them and `field`'s own when it has one.
+   */
+  held?: string;
+  /** With `held`: the setting for someone holding nothing that covers it; empty, `setting`'s. */
+  unheld?: string;
+}
 
 /**
  * One end of a window (ADR 0503): the moment in the datetime field `at` (a field of the record,
  * or `<relation>.<field>` on the record a relation of one record points to, or two relations
  * away, `<relation>.<relation>.<field>`: ADR 0505), less `daysBefore` whole days at the same
  * local time in `zone` (a timezone field named the same way; the organisation's zone when left
- * out) and then `minutesBefore` minutes. Each of the two is a `WindowNumber`. A string is short
+ * out) and then `minutesBefore` minutes. `atMinute` gives the day's time instead of the same one
+ * (stage 153, ADR 2130): minutes from local midnight, so 480 is 8:00 am on both sides of a clock
+ * change; empty, the same time of day. Half a day (`10.5`) is twelve hours. Each is a
+ * `WindowNumber`. A string is short
  * for `{ at }`. When any of them has no value the window cannot be worked out, and a customer's
  * move is refused. Every field a path passes through is this extension's own: a field of its
  * objects, or one it adds to another extension's object (`fields: { "deals.deal": … }`).
@@ -110,6 +129,7 @@ export type WindowNumber = number | string | { field?: string; setting?: string 
 export interface WindowBound {
   at: string;
   daysBefore?: WindowNumber;
+  atMinute?: WindowNumber;
   minutesBefore?: WindowNumber;
   zone?: string;
 }
@@ -205,7 +225,12 @@ const windowNumber = (number: z.ZodNumber) =>
     number,
     fieldPath,
     z
-      .object({ field: fieldPath.optional(), setting: z.string().min(1).max(40).optional() })
+      .object({
+        field: fieldPath.optional(),
+        setting: z.string().min(1).max(40).optional(),
+        held: z.string().min(1).max(40).optional(),
+        unheld: z.string().min(1).max(40).optional(),
+      })
       .strict()
       .refine((n) => n.field !== undefined || n.setting !== undefined, "Name a field or a setting"),
   ]);
@@ -214,7 +239,8 @@ export const windowBoundSchema = z.union([
   z
     .object({
       at: fieldPath,
-      daysBefore: windowNumber(z.number().int().min(-366).max(366)).optional(),
+      daysBefore: windowNumber(z.number().min(-366).max(366)).optional(),
+      atMinute: windowNumber(z.number().int().min(0).max(1439)).optional(),
       minutesBefore: windowNumber(z.number().int().min(-527_040).max(527_040)).optional(),
       zone: fieldPath.optional(),
     })
@@ -667,22 +693,31 @@ export function windowChecks(
     if (typeof value === "string") checkPath(value, path, "number");
     else if (typeof value === "object") {
       if (value.field !== undefined) checkPath(value.field, `${path}.field`, "number");
-      if (value.setting !== undefined) {
+      for (const key of ["setting", "unheld"] as const) {
+        const named = value[key];
+        if (named === undefined) continue;
         const settings = m.settings ?? {};
-        const setting = Object.hasOwn(settings, value.setting)
-          ? settings[value.setting]
-          : undefined;
+        const setting = Object.hasOwn(settings, named) ? settings[named] : undefined;
         if (setting?.type !== "number") {
-          contract(`${path}.setting`, `"${value.setting}" must be a number setting of ${m.id}`);
+          contract(`${path}.${key}`, `"${named}" must be a number setting of ${m.id}`);
         }
+      }
+      if (value.held !== undefined && !(object.allowance && "spends" in object.allowance)) {
+        contract(`${path}.held`, `${name} spends nothing (allowance.spends): nothing held pays`);
+      }
+      if (value.unheld !== undefined && value.held === undefined) {
+        contract(`${path}.unheld`, "unheld is for someone holding nothing: it needs held");
       }
     }
   };
   const checkBound = (bound: string | WindowBound, path: string) => {
     const b = typeof bound === "string" ? { at: bound } : bound;
     checkPath(b.at, `${path}.at`, "datetime");
-    for (const key of ["daysBefore", "minutesBefore"] as const) {
+    for (const key of ["daysBefore", "atMinute", "minutesBefore"] as const) {
       checkNumber(b[key], `${path}.${key}`);
+    }
+    if (typeof b.atMinute === "object" && b.atMinute.held !== undefined) {
+      contract(`${path}.atMinute.held`, "What a person holds gives days and minutes, not a time");
     }
     if (b.zone !== undefined) checkPath(b.zone, `${path}.zone`, "timezone");
   };

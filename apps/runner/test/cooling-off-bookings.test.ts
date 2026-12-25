@@ -24,7 +24,7 @@ import Runner, { minuteTick } from "../src/runner.ts";
 import { setPreset } from "./automation-fixture.ts";
 import { rawSql } from "./database.ts";
 import { executionContext } from "./execution-context.ts";
-import { createAdmin, db, newCustomer, run, unique } from "./helpers.ts";
+import { createAdmin, createMonthlyPlan, db, newCustomer, run, unique } from "./helpers.ts";
 import { waitDelivered } from "./jobs.ts";
 import { gymHost as shippedHost } from "./pack-files.ts";
 import { meterStatements } from "./statement-meter.ts";
@@ -200,7 +200,7 @@ beforeAll(async () => {
     staff(),
   );
   yoga = await create("bookings.classtype", { name: unique("Yoga"), opensDays: 35 });
-  unlimited = await create("memberships.plan", {
+  unlimited = await createMonthlyPlan(staff(), {
     title: unique("Unlimited "),
     price: 70,
     per: "week",

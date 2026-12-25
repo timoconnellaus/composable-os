@@ -50,3 +50,8 @@ the hand-on, a held place not taken).
 
 A customer may make the new record of a move too, for a record of their own, where the object lists
 that move by `customer` and inside its window. Somebody else's record is answered as not found.
+
+## Amended 2026-12-25 (stage 153, ADR 2131)
+
+`x.bookings.move`, like `bookFor`, answers `confirm` with the rules the new class passes for that
+person, and moves them when called again with `anyway`.

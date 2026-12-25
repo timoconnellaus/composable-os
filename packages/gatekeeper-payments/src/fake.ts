@@ -97,6 +97,8 @@ export type FakeCheckout = {
   description: string;
   returnUrl: string;
   status: "open" | "paid";
+  /** Closed before it was paid (`expireSubscriptionCheckout`): it can never be. */
+  closed?: true;
   paymentRef: string | null;
   idempotencyKey: string;
   /** ISO 8601. */
@@ -136,6 +138,10 @@ export type FakeReaderOutcome = "tap" | "decline" | "cancel";
 export type FakeSubscriptionCheckout = {
   subscriptionId: string;
   interval: PaymentsInterval;
+  /** Every this many intervals (stage 151). Absent: 1. */
+  intervalCount?: number;
+  /** What is paid on the page when it is not one full period, and until when. */
+  firstPart?: { amount: number; until: string } | null;
   customerRef: string | null;
   trialDays: number | null;
   trialEnd: string | null;
@@ -167,6 +173,8 @@ export type FakeSubscription = {
   amount: number;
   currency: string;
   interval: PaymentsInterval;
+  /** Every this many intervals (stage 151). Absent: 1. */
+  intervalCount?: number;
   cancelAtPeriodEnd: boolean;
   trialEnd: string | null;
   currentPeriodStart: string;
@@ -298,12 +306,21 @@ export type FakeSubscriptionStep =
   | "pause_starts"
   | "pause_ends";
 
-/** The period after `from`, in UTC. */
-export function addInterval(from: string, interval: PaymentsInterval): string {
+/**
+ * The end of the period from `from`: `count` intervals later, in UTC. A month with no such day ends
+ * on its last (31 January and a month: 28 February), as Stripe's does.
+ */
+export function addInterval(from: string, interval: PaymentsInterval, count = 1): string {
   const at = new Date(from);
-  if (interval === "week") at.setUTCDate(at.getUTCDate() + 7);
-  else if (interval === "month") at.setUTCMonth(at.getUTCMonth() + 1);
-  else at.setUTCFullYear(at.getUTCFullYear() + 1);
+  if (interval === "week") {
+    at.setUTCDate(at.getUTCDate() + 7 * count);
+    return at.toISOString();
+  }
+  const day = at.getUTCDate();
+  at.setUTCDate(1);
+  at.setUTCMonth(at.getUTCMonth() + (interval === "month" ? count : 12 * count));
+  const last = new Date(Date.UTC(at.getUTCFullYear(), at.getUTCMonth() + 1, 0)).getUTCDate();
+  at.setUTCDate(Math.min(day, last));
   return at.toISOString();
 }
 
@@ -412,6 +429,7 @@ export function fakeSubscriptionRead(
     amount: sub.amount,
     currency: sub.currency,
     interval: sub.interval,
+    intervalCount: sub.intervalCount ?? 1,
     cancelAtPeriodEnd: sub.cancelAtPeriodEnd,
     cancelAt: null,
     trialEnd: sub.trialEnd,
@@ -493,6 +511,13 @@ export class FakePaymentsLedger {
     return this.#kv.get<FakeCheckout>(CHECKOUT + ref) ?? null;
   }
 
+  /** Closes an open checkout, as the provider's own expiry does: it can never be paid. */
+  async closeCheckout(ref: string): Promise<void> {
+    const checkout = this.#kv.get<FakeCheckout>(CHECKOUT + ref);
+    if (checkout?.status !== "open") return;
+    this.#kv.put(CHECKOUT + ref, { ...checkout, closed: true });
+  }
+
   /**
    * Marks a checkout paid, once. A second pay changes nothing. A taxed checkout needs the buyer's
    * billing country (Stripe requires the billing address when it calculates tax), and the tax is
@@ -505,7 +530,7 @@ export class FakePaymentsLedger {
   ): Promise<FakePayResult> {
     const kv = this.#kv;
     const checkout = kv.get<FakeCheckout>(CHECKOUT + ref);
-    if (!checkout) return { found: false };
+    if (!checkout || checkout.closed) return { found: false };
     if (checkout.status === "paid") return { found: true, checkout, newlyPaid: false };
     if ((checkout.tax || checkout.subscription?.taxCode) && billingCountry === null) {
       return { found: true, needsAddress: true };
@@ -852,6 +877,10 @@ export class FakePaymentsLedger {
       subscription: {
         subscriptionId: input.subscriptionId,
         interval: input.interval,
+        intervalCount: input.intervalCount ?? 1,
+        firstPart: input.firstPart
+          ? { amount: input.firstPart.amount, until: input.firstPart.until }
+          : null,
         customerRef: input.customerRef ?? null,
         trialDays: input.trialDays ?? null,
         trialEnd: input.trialEnd ?? null,
@@ -912,12 +941,21 @@ export class FakePaymentsLedger {
     if (sub.status !== "active") return { ok: false, reason: `the subscription is ${sub.status}` };
     // As Stripe's host-made schedule with a pause still to come refuses it (review of 32b).
     if (sub.pauseAt) return { ok: false, reason: "a pause is scheduled" };
-    if (input.currency !== sub.currency || input.interval !== sub.interval) {
-      return { ok: false, reason: "the currency and interval stay the subscription's" };
+    if (input.currency !== sub.currency) {
+      return { ok: false, reason: "the currency stays the subscription's" };
+    }
+    const count = input.intervalCount ?? 1;
+    const alike = input.interval === sub.interval && count === (sub.intervalCount ?? 1);
+    if (!alike && !input.startsAt) {
+      return { ok: false, reason: "a price paid at another time needs the moment it starts" };
     }
     const now = this.#tick();
     if (input.when === "next_period") {
       sub.amount = input.amount;
+      sub.interval = input.interval;
+      sub.intervalCount = count;
+      // The schedule starts again at `startsAt`: the period paid for ends there, nothing charged.
+      if (input.startsAt) sub.currentPeriodEnd = input.startsAt;
       sub.pendingAmount = null;
       this.#putSubscription(sub);
       return { ok: true, deliveries: [this.#delivery("updated", sub)] };
@@ -1026,7 +1064,7 @@ export class FakePaymentsLedger {
   /** The pause ends at `at`: a new period from then, charged less the credit for the paused one. */
   #endPause(sub: FakeSubscription, at: string): FakeWebhookBody[] {
     sub.currentPeriodStart = at;
-    sub.currentPeriodEnd = addInterval(at, sub.interval);
+    sub.currentPeriodEnd = addInterval(at, sub.interval, sub.intervalCount);
     sub.resumeAt = null;
     const invoice = this.#invoice(sub, "subscription_cycle");
     invoice.amountDue = Math.max(0, sub.amount - (sub.pauseCredit ?? 0));
@@ -1116,7 +1154,7 @@ export class FakePaymentsLedger {
       return { ok: true, deliveries: [this.#delivery("deleted", sub)] };
     }
     sub.currentPeriodStart = end;
-    sub.currentPeriodEnd = addInterval(end, sub.interval);
+    sub.currentPeriodEnd = addInterval(end, sub.interval, sub.intervalCount);
     const invoice = this.#invoice(sub, "subscription_cycle");
     sub.invoices.push(invoice);
     if (step === "renew" && !sub.declines) {
@@ -1159,10 +1197,12 @@ export class FakePaymentsLedger {
       amount: checkout.amount,
       currency: checkout.currency,
       interval: plan.interval,
+      intervalCount: plan.intervalCount ?? 1,
       cancelAtPeriodEnd: false,
       trialEnd,
       currentPeriodStart: now,
-      currentPeriodEnd: trialEnd ?? addInterval(now, plan.interval),
+      currentPeriodEnd:
+        trialEnd ?? plan.firstPart?.until ?? addInterval(now, plan.interval, plan.intervalCount),
       canceledAt: null,
       endedAt: null,
       endReason: null,
@@ -1180,6 +1220,7 @@ export class FakePaymentsLedger {
       first.status = "paid";
       first.periodEnd = trialEnd;
     } else {
+      if (plan.firstPart) first.amountDue = plan.firstPart.amount;
       this.#settle(sub, first);
     }
     sub.invoices.push(first);
@@ -1695,7 +1736,13 @@ export class FakeProvider implements PaymentProvider {
       throw new Error("The fake provider has no subscription checkout with that reference.");
     }
     if (checkout.status === "paid") return "complete";
+    if (checkout.closed) return "expired";
     return Date.parse(checkout.expiresAt) < Date.now() ? "expired" : "open";
+  }
+
+  async expireSubscriptionCheckout(ref: string): Promise<"open" | "complete" | "expired"> {
+    await this.#options.ledger.closeCheckout(ref);
+    return this.getSubscriptionCheckout(ref);
   }
 
   async cancelSubscription(input: PaymentsCancelSubscriptionInput): Promise<void> {

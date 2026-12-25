@@ -2672,6 +2672,15 @@ export interface CoreClientGuardTable {
   clashes: number;
 }
 
+/** Migration 2330 (ADR 2131): a limit judged in a write's own batch. No row is ever kept. */
+export interface CoreLimitGuardTable {
+  object_type: string;
+  record_id: string;
+  rule: string;
+  most: number;
+  others: number;
+}
+
 /** Migration 0560: one record a series made, keyed on the series and its local date. */
 export interface CoreRecurrenceOccurrenceTable {
   series_object: string;
@@ -4253,6 +4262,10 @@ export interface CoreOrderLineTable {
   tax_code: Defaulted<string | null>;
   /** Migration 0950: the line's share of the order's adjustments; its net is the difference. */
   line_discount: Generated<number>;
+  /** Migration 2310 (stage 151): a plan paid once, upfront: its price and how long it gives. */
+  price_id: Defaulted<string | null>;
+  lasts_unit: Defaulted<"weeks" | "months" | null>;
+  lasts: Defaulted<number | null>;
 }
 
 /**
@@ -4337,6 +4350,8 @@ export interface CoreOrderGrantTable {
   /** The host's unguessable code, when the grant declares one. Unique. */
   code: string | null;
   created_at: Timestamp;
+  /** Migration 2310 (stage 151): when what an upfront plan gave ends by itself. */
+  ends_at: Defaulted<Timestamp | null>;
 }
 
 /** A verified payment the provider reported, once per provider event. */
@@ -4551,6 +4566,18 @@ export interface CoreSubscriptionCheckoutTable {
    * Null: no cooling off on the plan, or started before it was built (0 days).
    */
   cooling_off_days: Defaulted<number | null>;
+  /** Migration 2310 (stage 151): the price chosen, as it was agreed when the page was opened. */
+  interval_count: Generated<number>;
+  price_id: Defaulted<string | null>;
+  committed_until: Defaulted<Timestamp | null>;
+  moves_after_unit: Defaulted<"weeks" | "months" | "payments" | null>;
+  moves_after: Defaulted<number | null>;
+  then_price_id: Defaulted<string | null>;
+  then_amount: Defaulted<number | null>;
+  then_interval: Defaulted<SubscriptionInterval | null>;
+  then_interval_count: Defaulted<number | null>;
+  first_amount: Defaulted<number | null>;
+  first_until: Defaulted<Timestamp | null>;
 }
 
 /** Migration 0530: a subscription the provider runs and the host mirrors. */
@@ -4588,6 +4615,15 @@ export interface CoreSubscriptionTable {
   created_at: Timestamp;
   updated_at: Timestamp;
   version: Generated<number>;
+  /** Migration 2310 (stage 151): how often it is paid, its contract and the price it moves to. */
+  interval_count: Generated<number>;
+  price_id: Defaulted<string | null>;
+  committed_until: Defaulted<Timestamp | null>;
+  moves_at: Defaulted<Timestamp | null>;
+  then_price_id: Defaulted<string | null>;
+  then_amount: Defaulted<number | null>;
+  then_interval: Defaulted<SubscriptionInterval | null>;
+  then_interval_count: Defaulted<number | null>;
 }
 
 /**
@@ -4627,7 +4663,7 @@ export interface CoreSubscriptionGrantTable {
 export interface CoreSubscriptionChangeTable {
   id: string;
   subscription_id: string;
-  kind: "upgrade" | "downgrade" | "pause";
+  kind: "upgrade" | "downgrade" | "pause" | "move";
   state: "requested" | "waiting" | "applied" | "lapsed" | "withdrawn";
   from_plan_id: string;
   from_plan_title: string;
@@ -4650,6 +4686,14 @@ export interface CoreSubscriptionChangeTable {
   requested_at: Timestamp;
   applied_at: Timestamp | null;
   updated_at: Timestamp;
+  /** Migration 2310 (stage 151): the price changed to, and a last part paid before a move. */
+  from_interval: Defaulted<SubscriptionInterval | null>;
+  from_interval_count: Defaulted<number | null>;
+  to_price_id: Defaulted<string | null>;
+  to_interval: Defaulted<SubscriptionInterval | null>;
+  to_interval_count: Defaulted<number | null>;
+  to_committed_until: Defaulted<Timestamp | null>;
+  part_amount: Defaulted<number | null>;
 }
 
 /**
@@ -6046,6 +6090,7 @@ export interface CoreDatabase {
   core_payout_sync: CorePayoutSyncTable;
   core_write_guard: CoreWriteGuardTable;
   core_client_guard: CoreClientGuardTable;
+  core_limit_guard: CoreLimitGuardTable;
   core_allowance: CoreAllowanceTable;
   core_allowance_period: CoreAllowancePeriodTable;
   core_allowance_use: CoreAllowanceUseTable;

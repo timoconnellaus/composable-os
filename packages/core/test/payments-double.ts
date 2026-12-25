@@ -176,6 +176,13 @@ export function paymentsDouble(events: () => Events, crm: () => CrmDb = () => db
         if (status === "error") throw new Error("the provider did not answer");
         return { value: { ref, status }, pending: [], applied: [] };
       }
+      if (input.method === "expireSubscriptionCheckout") {
+        const ref = String(input.args[0]);
+        const status = gw.pages.get(ref) ?? "expired";
+        if (status === "error") throw new Error("the provider did not answer");
+        if (status === "open") gw.pages.set(ref, "expired");
+        return { value: { ref, status: gw.pages.get(ref) ?? "expired" }, pending: [], applied: [] };
+      }
       if (input.method === "getSubscription") {
         const ref = String(input.args[0]);
         const read = gw.providerReads.get(ref);

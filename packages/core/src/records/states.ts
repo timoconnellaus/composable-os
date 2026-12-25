@@ -18,6 +18,7 @@ import type { ObjectDefinition, StatesDefinition, WindowDefinition } from "../fi
 import { type HandlerContext, personsTool } from "../operation.ts";
 import { guardStatement } from "../recurring/bookkeeping.ts";
 import { assertOnFreeTime } from "../staffing/free.ts";
+import { assertLimits } from "./limits.ts";
 import {
   ALL_MOVERS,
   type Lifecycle,
@@ -588,6 +589,8 @@ export async function assertCreateRules(
     `Creating ${object.label.toLowerCase()}`,
   );
   if (refusal) throw fail(refusal.rule, refusal.message, refusal.times);
+  // A place held for them while they pay counts towards their limits (ADR 2131).
+  await assertLimits(ctx, object, null, null, { ...after, [states.field]: toId });
   // A booked shift made for them is on a free time (ADR 0763), as their own create would be.
   await assertOnFreeTime(ctx, object, null, null, { ...after, [states.field]: toId });
 }

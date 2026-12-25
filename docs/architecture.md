@@ -806,7 +806,8 @@ How stage 3a built it ([ADR 0040](adr/0040-extension-runtime-build.md)):
   categories) as entries of kind `core`, each gated by the operations its page reads and writes
   with and suggesting a neutral place (General, the first group, for the business as a whole);
   a pack's settings route to its place's page,
-  `/settings/business/<place>`. Settings itself is listed only for an admin or a person who may
+  `/settings/business/<place>`, which draws the pack's own settings page when it has one
+  (`onSettings`, ADR 2132) and the host's form when not. Settings itself is listed only for an admin or a person who may
   change something there (U15). Two statements whatever is installed, as `screens.mine`;
   every pack role reaches it (`PACK_ROLE_CORE_READS`).
 - **Settings** (stage 79 step 11, ADR 1000 decision 7; `apps/app/src/routes/_app/settings/`): three
@@ -2220,6 +2221,13 @@ a path may pass through two relations, every field on the way the declaring exte
 it adds to another pack's object counts, as Leads' fields on `deals.deal`), a number may
 be `{ field, setting }` (the field, else the extension's setting), read in the write; and
 `staffOnly` may list several booleans, a boolean formula among them.
+Since stage 153 ([ADR 2130](adr/2130-a-window-reads-a-clock-time-and-the-plan-someone-holds.md)) an
+end may name a time of day (`atMinute`), and a number what the person holds (`held`: a plan's own
+days, `allowance.holds.windows`, read by `allowance/held.ts`), the longest window winning.
+An object's `limits` ([ADR 2131](adr/2131-limits-on-how-much-one-person-books.md),
+`records/limits.ts`) refuse a customer's record past the most at once, the most in a day, two at the
+same time or two in a row, counted in the write's own batch (`core_limit_guard`); staff are not
+bound. `capacity.entry` answers both for a screen, `capacity.clashes` who a moved class puts in two.
 `states.create.in` lists states a record may be created in, with who may (a booking created
 `waiting` by a member, `pending` only by the host), not judged as moves from `initial`.
 
@@ -3507,6 +3515,22 @@ auto-approvable. The host moves nothing until a verified read shows the change: 
 subscription's plan, and what it grants (`followSubscriptionGrant`'s `planChanged`), follow. The
 Memberships dashboard ([ADR 0532](adr/0532-the-memberships-dashboard-and-staff-side.md)) reads
 `rec_x_memberships_membership`, `rec_subscription`, `rec_order` and `rec_allowance_use`.
+
+**Plan prices** (stage 151; ADRs [2110](adr/2110-a-plans-prices-are-records.md) to
+[2113](adr/2113-a-plan-paid-once-upfront-is-an-order.md); migration 2310). A plan object may keep its
+prices as records of another object (`sellable.recurring.prices`; `memberships.price`): an amount,
+how often, how long, the price it moves to, whether members see it. `subscriptions/prices.ts` reads
+them through the visibility seam, so a price a member may not read cannot be bought by its id.
+`subscriptions/terms.ts` works out what joining means (today's payment, a shared payment day's first
+part, the contract's last day, the day the price moves), and both `subscription.quote` (what someone
+is shown) and `subscription.start` (what is asked and kept) use it. The checkout and then
+`core_subscription` keep what was agreed (`interval_count`, `committed_until`, `moves_at`, `then_*`),
+and a read must match it, the count included. `subscriptions/moves.ts` (the cron, every 5 minutes) asks the
+provider for a move near its day, in one `core_subscription_change` of kind `move`. A price paid
+`once` is an order (`orders/upfront.ts`): the line's `price_id` marks it, it grants what the plan's
+subscription grants, `core_order_grant.ends_at` ends it, and the order carries the period. Plans are
+made in the pack's plan editor (`memberships-plan-editor`), a screen with a phone beside it that
+shows what members see.
 
 **Ticketing** (`packs/ticketing`, stage 27) is the first pack that is not about a CRM: events,
 ticket types and tickets, built from these behaviours alone, with tools that compose the host's

@@ -154,12 +154,26 @@ const ACTIVE = ["pending", "booked", "waiting", "attended", "no_show"];
 /** When a customer may book, and when a cancel is late, from the class type or the org. */
 const opens = {
   at: "class.startsAt",
-  daysBefore: { field: "class.classType.opensDays", setting: "opensDays" },
+  // A plan's days, or those of people paying per class, stand beside the class type's own, and the
+  // longest window of what someone holds wins (ADR 2130). Memberships names the plan's.
+  daysBefore: {
+    field: "class.classType.opensDays",
+    setting: "opensDays",
+    held: "opensDays",
+    unheld: "payPerClassOpensDays",
+  },
+  // At a clock time ("8:00 am"), or, empty, at the class's own time of day.
+  atMinute: { field: "class.classType.opensMinute", setting: "opensMinute" },
   zone: "class.timezone",
 };
 const closes = {
   at: "class.startsAt",
-  minutesBefore: { field: "class.classType.closesMinutes", setting: "closesMinutes" },
+  minutesBefore: {
+    field: "class.classType.closesMinutes",
+    setting: "closesMinutes",
+    held: "closesMinutes",
+    unheld: "payPerClassClosesMinutes",
+  },
 };
 const lateFrom = {
   at: "class.startsAt",
@@ -339,6 +353,10 @@ export default defineExtension({
       "public.list",
       "public.get",
       "capacity.get",
+      // When this person may book a class, and which limits it would pass; who a class's new time
+      // puts in two classes at once (stage 153, ADRs 2130 and 2131).
+      "capacity.entry",
+      "capacity.clashes",
       "duplicate.check",
       "waitlist.position",
       "me.family",
@@ -410,10 +428,21 @@ export default defineExtension({
           type: "number",
           label: "Booking opens (days before)",
           description:
-            "{Term:customers} may book this many days before a class, at the same time of day. Empty: the " +
-            "organisation's setting.",
+            "{Term:customers} may book this many days before a class. Empty: the organisation's setting.",
           min: 0,
           max: 365,
+          step: 0.5,
+          personApproves: true,
+        },
+        opensMinute: {
+          type: "number",
+          label: "Booking opens at",
+          format: "timeOfDay",
+          description:
+            "The time of day booking opens, in minutes after local midnight (480 is 8:00 am). " +
+            "Empty: the organisation's setting; empty there too, the time the class starts.",
+          min: 0,
+          max: 1_439,
           step: 1,
           personApproves: true,
         },
@@ -705,7 +734,7 @@ export default defineExtension({
         closures: { object: "closure", from: "fromDate", until: "untilDate" },
         // The organisation's "opens" setting is at most 56 days; a class 56 days out must exist
         // when its booking opens, so one day more (as horizonAtLeast adds for a class type's).
-        horizonDays: 57,
+        horizonDays: 58,
         // Never less than the longest window a class type opens booking (ADR 0500, 0505).
         horizonAtLeast: { object: "classtype", field: "opensDays" },
       },
@@ -1198,6 +1227,19 @@ export default defineExtension({
         },
       },
       unique: [{ fields: ["person", "class"], states: ACTIVE }],
+      // How much one person books (stage 153, ADR 2131), each limit its own setting and off until
+      // it is set: places on a waitlist and drop-ins being paid for count. Staff are not bound.
+      limits: {
+        person: "person",
+        states: ACTIVE,
+        starts: "class.startsAt",
+        ends: "class.endsAt",
+        zone: "class.timezone",
+        atOnce: "mostAtOnce",
+        inDay: "mostInDay",
+        inRow: "inRowMinutes",
+        overlap: "overlapAllowed",
+      },
       // A drop-in (decision 8, ADR 0560): x.bookings.buy has the host make the booking held
       // (`pending`, a place claimed) with its order, priced from the class type's drop-in price,
       // else the organisation's. A verified payment books it; the order expiring or cancelled
@@ -2322,11 +2364,34 @@ export default defineExtension({
       type: "number",
       label: "Booking opens (days before)",
       description:
-        "{Term:customers} may book a class this many days before it, at the same time of day. At most " +
-        "56, the timetable's horizon; a class type may open further ahead.",
+        "{Term:customers} may book a class this many days before it. At most 56, the timetable's " +
+        "horizon; a class type may open further ahead.",
       default: 7,
       min: 0,
       max: 56,
+      step: 0.5,
+      personApproves: true,
+    },
+    opensMinute: {
+      type: "number",
+      label: "Booking opens at (minutes after midnight)",
+      description:
+        "The time of day booking opens, by the class's own clock (480 is 8:00 am). Empty: the time " +
+        "the class starts.",
+      min: 0,
+      max: 1_439,
+      step: 1,
+      personApproves: true,
+    },
+    payPerClassOpensDays: {
+      type: "number",
+      label: "Paying per class: booking opens (days before)",
+      description:
+        "For {term:customers} with no membership or pass. Empty: the same as everyone. A plan or a pass " +
+        "type has its own days, on itself.",
+      min: 0,
+      max: 56,
+      step: 0.5,
       personApproves: true,
     },
     closesMinutes: {
@@ -2337,6 +2402,54 @@ export default defineExtension({
       default: 0,
       min: 0,
       max: 10_080,
+      personApproves: true,
+    },
+    payPerClassClosesMinutes: {
+      type: "number",
+      label: "Paying per class: booking closes (minutes before)",
+      description: "For {term:customers} with no membership or pass. Empty: the same as everyone.",
+      min: 0,
+      max: 10_080,
+      personApproves: true,
+    },
+    // How much one person books (stage 153, ADR 2131). Empty: no limit.
+    mostAtOnce: {
+      type: "number",
+      label: "Most classes booked at once",
+      description:
+        "A {term:customer} may hold this many classes not over yet, waitlists included. Empty: no limit.",
+      min: 1,
+      max: 100,
+      step: 1,
+      personApproves: true,
+    },
+    mostInDay: {
+      type: "number",
+      label: "Most classes in a day",
+      description:
+        "A {term:customer} may book this many classes on one day, waitlists included. Empty: no limit.",
+      min: 1,
+      max: 20,
+      step: 1,
+      personApproves: true,
+    },
+    inRowMinutes: {
+      type: "number",
+      label: "Two classes in a row: minutes between",
+      description:
+        "A {term:customer} may not book a class starting within this many minutes of another ending. " +
+        "Empty: two in a row are allowed.",
+      min: 1,
+      max: 720,
+      step: 1,
+      personApproves: true,
+    },
+    // On by default so a business already running keeps what it had; a new one's setup turns it off.
+    overlapAllowed: {
+      type: "boolean",
+      label: "Two classes at the same time",
+      description: "Whether a {term:customer} may book two classes at the same time.",
+      default: true,
       personApproves: true,
     },
     lateMinutes: {
@@ -2627,6 +2740,38 @@ export default defineExtension({
       width: "standard",
       place: { key: "bookings", order: 60 },
       opens: ["oneToOneSetup", "oneToOneSave"],
+    },
+    // Class settings (stage 153, ADR 2132): every setting of this pack as sentences, in Settings in
+    // place of the host's list of them, for whoever sets the classes up and may change settings.
+    settings: {
+      label: "Class settings",
+      block: "bookings-settings",
+      export: "ClassSettings",
+      width: "standard",
+      onSettings: true,
+      writes: ["bookings.classtype"],
+    },
+    // A class type's own rules, on its page: only what differs from Class settings.
+    classTypeRules: {
+      label: "Its own rules",
+      block: "bookings-settings",
+      export: "ClassTypeRules",
+      width: "narrow",
+      writes: ["bookings.classtype"],
+      record: {
+        object: "bookings.classtype",
+        as: "classTypeId",
+        tab: "overview",
+        covers: [
+          "opensDays",
+          "opensMinute",
+          "closesMinutes",
+          "lateMinutes",
+          "promotionMinutes",
+          "reminderMinutes",
+          "dropInPrice",
+        ],
+      },
     },
   },
   // Today's classes on a screen on the wall (stage 83 step 5; decision 17): from the booking

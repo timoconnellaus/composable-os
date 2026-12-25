@@ -80,7 +80,8 @@ async function mine(
 }
 
 // Today's classes (stage 96 step 7) is for whoever reads the day.
-const BOOKINGS = [
+/** What Bookings gives whoever works its classes; and with them, whoever sets the classes up. */
+const CLASSES = [
   "bookings/classList",
   "bookings/desk",
   // A coach's own one to ones (stage 152).
@@ -88,6 +89,7 @@ const BOOKINGS = [
   "bookings/timetable",
   "bookings/today",
 ];
+const BOOKINGS = [...CLASSES, "bookings/classTypeRules", "bookings/settings"].sort();
 // What one to ones there are, their lengths and prices (stage 152): whoever may change records,
 // never a coach.
 const ONE_TO_ONE_SETUP = "bookings/oneToOneSetup";
@@ -114,6 +116,8 @@ const MEMBER_ELSE = [
   ONE_TO_ONE_SETUP,
   "courses/builder",
   "memberships/holdings",
+  // The plan editor (stage 151): whoever may write a plan's record, as before it.
+  "memberships/plans",
   // The memberships queue (stage 96).
   "memberships/queue",
   "programs/bank",
@@ -167,6 +171,7 @@ describe("screens.mine (ADR 0660)", () => {
       place: { key: "people", order: 80 },
       nav: { group: "People", order: 80 },
       onToday: null,
+      onSettings: false,
       route: "/s/core/desk",
       record: null,
       writes: [],
@@ -179,6 +184,7 @@ describe("screens.mine (ADR 0660)", () => {
       place: { key: "bookings", order: 10 },
       nav: { group: "Bookings", order: 10 },
       onToday: null,
+      onSettings: false,
       route: "/s/bookings/desk",
       record: null,
       writes: [],
@@ -234,7 +240,7 @@ describe("screens.mine (ADR 0660)", () => {
   // list, the desk (booking someone in, stage 79 step 12), the client tab and their own shifts,
   // whichever pack's spelling the account holds.
   const COACH = [
-    ...BOOKINGS,
+    ...CLASSES,
     "programs/client",
     // The bank (adding to it) and the builder (their own clients' programs), ADR 1001.
     "programs/bank",
@@ -285,7 +291,7 @@ describe("screens.mine (ADR 0660)", () => {
     await install("programs", "disabled");
     try {
       // Without Programs: the class list and the desk, their shifts, nothing of Programs.
-      expect(await mine(coach)).toEqual([...BOOKINGS, ...TEAM].sort());
+      expect(await mine(coach)).toEqual([...CLASSES, ...TEAM].sort());
     } finally {
       await install("programs");
     }
@@ -456,8 +462,9 @@ describe("what the admin's build holds (review of PR #303)", () => {
       place: null,
       nav: null,
       onToday: null,
+      onSettings: false,
       route: "/s/memberships/holdings",
-      record: { object: "person", as: "personId", at: "tab" },
+      record: { object: "person", as: "personId", at: "tab", covers: [] },
       writes: [],
       page: null,
     });

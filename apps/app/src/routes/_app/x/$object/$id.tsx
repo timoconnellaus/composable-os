@@ -28,7 +28,7 @@ import {
   useRecordTabs,
 } from "#/components/record/record-tabs";
 import { Timeline } from "#/components/record/timeline";
-import { useRecordPageScreen } from "#/components/screens/screens";
+import { useCoveredFields, useRecordPageScreen } from "#/components/screens/screens";
 import { formatDateTime } from "#/lib/format";
 import { OperationCallError } from "#/lib/operations";
 import { errorMessage, preloadOp, useOp, useOpMutation } from "#/lib/query";
@@ -100,7 +100,11 @@ function RecordPage({ info, id }: { info: ObjectInfo; id: string }) {
   const extensionLabel = useExtensionLabel();
   const data = record.data;
   const groups = fieldsByExtension(info);
-  const own = groups.find(([ext]) => ext === info.extension)?.[1] ?? [];
+  // A field a screen of its pack shows on this page is that screen's, not Details' too (ADR 2132).
+  const covered = useCoveredFields(info.name);
+  const own = (groups.find(([ext]) => ext === info.extension)?.[1] ?? []).filter(
+    (f) => !covered.has(f.name),
+  );
   const others = groups.filter(
     ([ext, fields]) => ext !== info.extension && fields.some((f) => !f.internal),
   );

@@ -62,6 +62,7 @@ const sub = (extra: Partial<AccountSubscription> = {}): AccountSubscription => (
   amount: 2900,
   currency: "AUD",
   interval: "month",
+  intervalCount: 1,
   trialEnd: null,
   currentPeriodEnd: "2026-12-01T00:00:00.000Z",
   cancelAtPeriodEnd: false,
