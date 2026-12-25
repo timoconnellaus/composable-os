@@ -14,14 +14,16 @@
 //    (checker.txt: the compiler, the declarations and src/checker/entry.ts in one module). The
 //    checker runs in its own Dynamic Worker (ADR 0043), so cos-runner's main bundle does not carry
 //    or parse the compiler; it ships checker.txt as a Text module.
-// 5. runtime-meta.ts: hashes that go into the Dynamic Workers' stable loader ids (ADR 0043).
+// 5. The packs that may run in the host process (in-host-packs.mjs, ADR 2600), each one ES module
+//    built from the same files as its source text in 2, with the SDK left to the host's own.
+// 6. runtime-meta.ts: hashes that go into the Dynamic Workers' stable loader ids (ADR 0043).
 //
-// Writes src/generated/{shipped,sdk-types,runtime-meta}.ts, sdk-bundle.txt, checker.txt and
-// typescript.{js,d.ts} (gitignored). Runs before typecheck, test, dev and build (see package.json).
+// Writes src/generated/{shipped,sdk-types,runtime-meta,in-host}.ts, in-host/<pack>.js,
+// sdk-bundle.txt, checker.txt and typescript.{js,d.ts} (gitignored). Runs before typecheck, test, dev and build (see package.json).
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { mkdir, writeFile } from "node:fs/promises";
-import { dirname, join } from "node:path";
+import { mkdir, rm, writeFile } from "node:fs/promises";
+import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
 import ts from "typescript";
@@ -32,6 +34,7 @@ import {
 } from "../../../packages/extension-check/src/sdk-artifacts.ts";
 import { chosenHost, loadHost } from "../../../packages/product/src/node.ts";
 import { releasePacks } from "../../../packages/product/src/packs.ts";
+import { IN_HOST_PACKS, inHostFaults } from "./in-host-packs.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, "..", "..", "..");
@@ -94,6 +97,60 @@ await writeFile(join(out, "shipped.txt"), JSON.stringify(shipped));
 await writeFile(
   join(out, "shipped.ts"),
   `${banner}/** The packs this release carries (every packs/<id>/), the shipped extensions, as source. */\nimport { SHIPPED_TEXT } from "../generated-text.ts";\nexport const PRODUCT_PACKS: readonly string[] = ${JSON.stringify([...product.packs].sort())};\nexport const SHIPPED_EXTENSIONS: readonly { id: string; version: string; optional?: boolean; label?: string; description?: string; files: Record<string, string> }[] = JSON.parse(SHIPPED_TEXT);\n`,
+);
+
+// 5. The packs that may run in the host. Only a pack's own files may be in its module: its source
+//    hash is what says the installed version is this code (src/executor/in-host.ts), so a file
+//    from outside the pack would be code the hash does not cover.
+const IN_HOST_IMPORTS = ["@composable-os/sdk", "@composable-os/sdk/messages"];
+const inHostDir = join(out, "in-host");
+await rm(inHostDir, { recursive: true, force: true });
+await mkdir(inHostDir, { recursive: true });
+const inHost = await Promise.all(
+  IN_HOST_PACKS.map(async (id) => {
+    const pack = shipped.find((p) => p.id === id);
+    if (!pack) throw new Error(`in-host-packs.mjs lists ${id}, which is not in packs/`);
+    const faults = inHostFaults(pack.files);
+    if (faults.length) {
+      throw new Error(`packs/${id} cannot run in the host:\n  ${faults.join("\n  ")}`);
+    }
+    const dir = join(root, "packs", id);
+    const built = await build({
+      entryPoints: [join(dir, "index.ts")],
+      absWorkingDir: dir,
+      bundle: true,
+      format: "esm",
+      platform: "neutral",
+      target: "es2022",
+      write: false,
+      metafile: true,
+      external: IN_HOST_IMPORTS,
+    });
+    // Some imports stay in the output without being an input (`https://…`): the SDK alone may.
+    for (const output of Object.values(built.metafile.outputs)) {
+      for (const { path } of output.imports) {
+        if (!IN_HOST_IMPORTS.includes(path)) {
+          throw new Error(`packs/${id} cannot run in the host: it imports ${path}, not the SDK`);
+        }
+      }
+    }
+    for (const input of Object.keys(built.metafile.inputs)) {
+      const path = relative(dir, resolve(dir, input)).split(sep).join("/");
+      if (!Object.hasOwn(pack.files, path)) {
+        throw new Error(`packs/${id} cannot run in the host: it imports ${path}, not its own file`);
+      }
+    }
+    await writeFile(join(inHostDir, `${id}.js`), `${banner}${built.outputFiles[0].text}`);
+    await writeFile(
+      join(inHostDir, `${id}.d.ts`),
+      `${banner}declare const extension: unknown;\nexport default extension;\n`,
+    );
+    return `  ${JSON.stringify(id)}: () => import(${JSON.stringify(`./in-host/${id}.js`)}),`;
+  }),
+);
+await writeFile(
+  join(out, "in-host.ts"),
+  `${banner}/** The packs that may run in the host process (ADR 2600), each loaded on first use. */\nexport const IN_HOST_MODULES: Readonly<Record<string, () => Promise<{ default: unknown }>>> = {\n${inHost.join("\n")}\n};\n`,
 );
 
 // sucrase's transform as an ES module of its own (src/sucrase.ts loads it on first use; the rule in
