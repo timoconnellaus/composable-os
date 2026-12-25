@@ -143,6 +143,27 @@ export async function withLocationDefault(
 }
 
 /**
+ * `withLocationDefault` for many new records of one object: an import checks its rows with the
+ * location each would be given (stage 168). Rows that name the same records are asked for once.
+ */
+export function locationDefaults(ctx: Ctx, object: ObjectDefinition) {
+  const by = new Set(
+    (object.agree ?? []).flatMap((rule) => [rule.a.via, rule.b.via]).filter((via) => via != null),
+  );
+  const found = new Map<string, Promise<Record<string, unknown>>>();
+  return async (values: Record<string, unknown>): Promise<Record<string, unknown>> => {
+    const field = object.located && !object.located.via ? object.located.field : null;
+    if (!field || text(values[field])) return values;
+    const named = Object.fromEntries([...by].map((via) => [via, values[via] ?? null]));
+    const key = JSON.stringify(named);
+    const filled = found.get(key) ?? withLocationDefault(ctx, object, named);
+    found.set(key, filled);
+    const at = (await filled)[field];
+    return at ? { ...values, [field]: at } : values;
+  };
+}
+
+/**
  * The location rules of a write (ADR 0911), refused with a clear message before the batch:
  * - a new record, or one moved to another location, at a closed location (`location_closed`);
  * - a live record whose `agree` paths name different locations (`location_mismatch`);
