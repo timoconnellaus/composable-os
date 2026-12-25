@@ -141,6 +141,12 @@ export function schedules(env: ScheduleEnv) {
       return mine.map((c) => c.request);
     }
 
+    /** The provider says it is set to end with its period, or that it carries on after all. */
+    async ending(on: boolean) {
+      this.sub = { ...this.sub, cancelAtPeriodEnd: on };
+      await this.deliver("updated");
+    }
+
     /** The host's minute step, at the test's time, and the provider doing what it asked. */
     async minute() {
       await runPlanPriceSweep(db, {

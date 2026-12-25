@@ -20,10 +20,19 @@ Status: accepted, 2026-12-25 ([stage 163](../stages/163-parents-and-children.md)
    stops after two weeks, when it is used and when another is sent. A wrong id, a wrong token and an
    old link are one answer. The business's documents due for the child are agreed to on the same page.
 5. **Signing by link links nobody.** The signer gets no account and no sight of the child.
+6. **No web address in a name that goes into the email.** The child types the parent's name and the
+   address, so either could be made into a link to a stranger. Such a name is refused, the child's
+   own name too, and one on file already is left out of the words (`family/names.ts`). A full stop
+   inside a word is refused with them: "St. John" needs its space.
+7. **Erasing someone who signed by link** finds them by their address: their name and address go from
+   the signing and the emails, a link still waiting ends, and the signature stands.
 
 ## Consequences
 
 - Who signs from a link is whoever reads that inbox: the address came from the child. This is one of
   the things for the lawyer.
+- The business's own documents agreed to from the link keep the name and address they were agreed
+  with, as evidence, until the retention period ends (ADR 0642). Erasing the signer does not reach
+  them.
 - Turning the switch on stops the next booking of every child nobody has signed for, not the
   bookings already made.

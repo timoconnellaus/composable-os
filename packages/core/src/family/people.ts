@@ -47,17 +47,30 @@ export function queueMergeFamily(ctx: HandlerContext, survivorId: string, merged
 
 /**
  * Deletes what is about these People. A parent's name on another child's signature goes with the
- * parent; the signature itself stays, since the child still joined on it. A paid order stays the
- * payer's, and stops naming the child it was for.
+ * parent; the signature itself stays, since the child still joined on it. Who signed from a link is
+ * known by their address alone (`addresses`): their name and address go the same way, a link still
+ * waiting ends, and so does every email to them. A paid order stays the payer's, and stops naming
+ * the child it was for.
  */
-export function queueEraseFamily(ctx: HandlerContext, personIds: readonly string[]): void {
+export function queueEraseFamily(
+  ctx: HandlerContext,
+  personIds: readonly string[],
+  addresses: readonly string[],
+): void {
   if (!personIds.length) return;
   const erased = jsonList(personIds);
+  const theirs = jsonList(addresses.map((address) => address.trim().toLowerCase()));
   const { db } = ctx;
   ctx.write(
     db
       .deleteFrom("core_family_mail")
-      .where((eb) => eb.or([eb("child_id", "in", erased), eb("person_id", "in", erased)])),
+      .where((eb) =>
+        eb.or([
+          eb("child_id", "in", erased),
+          eb("person_id", "in", erased),
+          eb(sql<string>`lower(to_address)`, "in", theirs),
+        ]),
+      ),
     db
       .deleteFrom("core_family_request")
       .where((eb) => eb.or([eb("guardian_id", "in", erased), eb("person_id", "in", erased)])),
@@ -67,6 +80,9 @@ export function queueEraseFamily(ctx: HandlerContext, personIds: readonly string
       .updateTable("core_guardian_signing")
       .set({ signer_name: "Erased", signer_email: null, guardian_id: null })
       .where("guardian_id", "in", erased),
+    sql`UPDATE core_guardian_signing SET signer_name = 'Erased', signer_email = NULL,
+        state = CASE WHEN state = 'waiting' THEN 'cancelled' ELSE state END, token_hash = NULL
+      WHERE lower(signer_email) IN ${theirs}`.compile(db),
     db.updateTable("core_order").set({ for_person_id: null }).where("for_person_id", "in", erased),
   );
 }

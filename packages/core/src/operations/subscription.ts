@@ -31,6 +31,7 @@ import { anywaySchema } from "@composable-os/sdk";
 import { z } from "zod";
 import { guestAcceptancesSchema } from "../agreements/enforce.ts";
 import { ForbiddenError } from "../errors.ts";
+import { resumeTooOld } from "../family/too-old.ts";
 import { SUBSCRIPTION_STATES } from "../fields/subscription.ts";
 import { filterSchema } from "../filter.ts";
 import { LIST_MAX_LIMIT, sortSchema } from "../list.ts";
@@ -509,7 +510,9 @@ export const subscriptionResume = defineOperation({
     "Keep a subscription going that was set to end when its period does, before that happens: " +
     "the provider charges the next period as usual. A signed-in customer resumes their own; staff " +
     "any, with the subscriptions:manage permission. An end date set at the provider another way " +
-    "is refused: staff change it there. Asked of the payment provider: the subscription shows it " +
+    "is refused: staff change it there. One ending because its holder gets too old for the plan " +
+    "carries on when staff resume it; a customer chooses another plan instead " +
+    "(me.family.tooOldAnswer). Asked of the payment provider: the subscription shows it " +
     "once the provider confirms. " +
     "A person decides, not an AI assistant.",
   input: z.object({ id: subscriptionId }),
@@ -522,7 +525,10 @@ export const subscriptionResume = defineOperation({
   mcp: { expose: false },
   async handler(input, ctx) {
     const row = await subscriptionForChange(ctx, input.id);
-    await resumeSubscription(ctx, row);
+    // Set to end for a birthday too old for the plan (ADR 2233): staff keep it, others choose.
+    const keep = await resumeTooOld(ctx, row);
+    const sent = await resumeSubscription(ctx, row);
+    await keep?.(sent);
     return { id: row.id, requested: true as const };
   },
 });

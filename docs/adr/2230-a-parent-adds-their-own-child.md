@@ -19,7 +19,11 @@ app plan). Amends ADR [0540](0540-the-family-link.md), where only staff made a f
    somebody still pays for it.
 6. **A child's own sign-in** is an address their parent gives, from the age the business sets
    (`family_sign_in_from`, 13). An address someone else signs in with, or that is on another Person,
-   waits for staff. A child signed in sees only their own.
+   waits for staff. A child signed in sees only their own. **No code is sent to an address on file
+   for a child under that age**, on every host that holds dates of birth. Staff often put a parent's
+   address on the child's record, so the first time one is refused, the staff who link families are
+   told on the child's page to move it to the parent's record. An address is on one live Person at a
+   time, so until they do, that parent can't sign in. An account that is there already still can.
 7. **Prices are for whoever pays.** `me.family.view` gives a child's plan to each parent linked now,
    and its price and next payment only to the one who pays it.
 8. **Every write is a person's**: never the assistant, an MCP client, an automation or extension code.

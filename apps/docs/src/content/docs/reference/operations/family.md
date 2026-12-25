@@ -23,7 +23,7 @@ Email a parent or guardian a link to read and sign so a child may join, on the c
 | Field | Type | Required | Limits | Description |
 | --- | --- | --- | --- | --- |
 | `personId` | string | yes | min length 1, max length 64 | The person (per_…) |
-| `name` | string | yes | min length 1, max length 120 | The parent's or guardian's name |
+| `name` | string | yes | min length 1, max length 120 | The parent's or guardian's name; never with a web address in it |
 | `email` | string | yes | min length 3, max length 320 | Their own address: the link to sign goes to it |
 
 ### Output

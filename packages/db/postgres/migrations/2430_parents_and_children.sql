@@ -125,6 +125,9 @@ CREATE TABLE core_age_step (
   state text COLLATE "C" NOT NULL CHECK (state IN ('told', 'done', 'kept', 'cancelled')),
   answered_by text COLLATE "C",
   answered_at timestamptz,
+  -- Set to end already when they chose otherwise: the provider was asked to keep it going then, and
+  -- until its event says so the plan still reads as ending.
+  resume_asked_at timestamptz,
   created_at timestamptz NOT NULL,
   updated_at timestamptz NOT NULL,
   UNIQUE (subscription_id, plan_id, birthday),

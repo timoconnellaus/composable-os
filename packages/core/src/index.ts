@@ -204,6 +204,7 @@ export * from "./extensions/shipped.ts";
 export * from "./extensions/tools.ts";
 export { sendFamilyMail } from "./family/mail.ts";
 export { runFamilySweep } from "./family/sweep.ts";
+export { reportTooYoungToSignIn } from "./family/too-young.ts";
 export { FEED_MAX_EVENTS, feedWindow, newFeedToken } from "./feeds/token.ts";
 export * from "./fields/field-types.ts";
 export * from "./fields/index.ts";

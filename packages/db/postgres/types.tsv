@@ -2251,6 +2251,7 @@ core_age_step	to_interval_count	-	bigint	judgment	migration 2430 (stage 163): no
 core_age_step	state	-	text	judgment	migration 2430 (stage 163): no SQLite column
 core_age_step	answered_by	-	text	judgment	migration 2430 (stage 163): no SQLite column
 core_age_step	answered_at	-	timestamptz	judgment	migration 2430 (stage 163): no SQLite column
+core_age_step	resume_asked_at	-	timestamptz	judgment	migration 2430 (stage 163): no SQLite column
 core_age_step	created_at	-	timestamptz	judgment	migration 2430 (stage 163): no SQLite column
 core_age_step	updated_at	-	timestamptz	judgment	migration 2430 (stage 163): no SQLite column
 core_family_mail	id	-	text	judgment	migration 2430 (stage 163): no SQLite column

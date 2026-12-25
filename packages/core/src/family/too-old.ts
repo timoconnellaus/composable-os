@@ -35,12 +35,12 @@ import { loadGeneralSettings } from "../settings.ts";
 import { NO_MOVE } from "../subscriptions/changes.ts";
 import type { SubscriptionRow } from "../subscriptions/events.ts";
 import { planPrices } from "../subscriptions/prices.ts";
-import { cancelAtPeriodEnd } from "../subscriptions/subscriptions.ts";
+import { cancelAtPeriodEnd, resumeSubscription } from "../subscriptions/subscriptions.ts";
 import { addPeriods } from "../subscriptions/terms.ts";
 import { localDateStart, parseLocalDate } from "../time/local.ts";
 import { type AnyRow, buyableSource, orgReader, visibleSource } from "../visibility/index.ts";
-import { birthdayAt, queueFamilyMail } from "./mail.ts";
-import { tellFamilyStaff } from "./staff.ts";
+import { birthdayAt, queueFamilyMail, tooOldWords } from "./mail.ts";
+import { tellFamilyStaff, tellFamilyStaffNow } from "./staff.ts";
 
 type Db = Kysely<CoreDatabase>;
 export type AgeStepRow = Selectable<CoreAgeStepTable>;
@@ -385,8 +385,17 @@ function settle(ctx: HandlerContext, step: AgeStepRow, state: "done" | "kept" | 
   );
 }
 
+/** Whether what is paid now covers the day an `end` comes, so the plan ends with this period. */
+export const lastPeriod = (step: AgeStepRow, row: SubscriptionRow): boolean =>
+  row.current_period_end !== null &&
+  Date.parse(row.current_period_end) >= Date.parse(step.happens_at) - DAY / 2;
+
+const isEnding = (row: SubscriptionRow) => flag(row.cancel_at_period_end) || row.cancel_at !== null;
+
 /** Follows every birthday a family has been told of. Gives the ends to ask the provider for. */
-async function followSteps(ctx: HandlerContext): Promise<SubscriptionRow[]> {
+async function followSteps(
+  ctx: HandlerContext,
+): Promise<{ stepId: string; row: SubscriptionRow }[]> {
   const steps = await ctx.db
     .selectFrom("core_age_step")
     .selectAll()
@@ -394,7 +403,7 @@ async function followSteps(ctx: HandlerContext): Promise<SubscriptionRow[]> {
     .orderBy("happens_at")
     .limit(200)
     .execute();
-  const ends: SubscriptionRow[] = [];
+  const ends: { stepId: string; row: SubscriptionRow }[] = [];
   for (const step of steps) {
     const row = await ctx.db
       .selectFrom("core_subscription")
@@ -421,14 +430,24 @@ async function followSteps(ctx: HandlerContext): Promise<SubscriptionRow[]> {
       settle(ctx, step, "cancelled");
       continue;
     }
-    const ending = flag(row.cancel_at_period_end) || row.cancel_at !== null;
+    const ending = isEnding(row);
     if (step.what === "end") {
       // Asked for in the period that covers the day, so it never ends before what was said.
-      const covers =
-        row.current_period_end !== null &&
-        Date.parse(row.current_period_end) >= Date.parse(step.happens_at) - DAY / 2;
-      if (!ending && covers && row.state !== "paused") ends.push(row);
+      if (!ending && lastPeriod(step, row) && row.state !== "paused") {
+        ends.push({ stepId: step.id, row });
+      }
       continue;
+    }
+    if (step.resume_asked_at) {
+      // They chose this after it was set to end, and the provider was asked to keep it going: it
+      // reads as ending until the provider's event, and what they chose waits for that.
+      if (ending) continue;
+      ctx.write(
+        ctx.db
+          .updateTable("core_age_step")
+          .set({ resume_asked_at: null, updated_at: ctx.now })
+          .where("id", "=", step.id),
+      );
     }
     if (ending) {
       disarm(ctx, row);
@@ -462,7 +481,16 @@ export async function sweepTooOld(
     told,
     mails,
     end: async () => {
-      for (const row of ends) {
+      for (const { stepId, row } of ends) {
+        // The family may have chosen something else since it was read.
+        const still = await ctx.db
+          .selectFrom("core_age_step")
+          .select("id")
+          .where("id", "=", stepId)
+          .where("state", "=", "told")
+          .where("what", "=", "end")
+          .executeTakeFirst();
+        if (!still) continue;
         // A refusal is asked again at the next sweep; the next family's still ends.
         await cancelAtPeriodEnd(ctx, row, "Too old for the plan").catch((error: unknown) => {
           console.error(
@@ -527,29 +555,32 @@ export async function tooOldOptions(
   return out;
 }
 
-/** The family's or the staff's choice for a birthday: written over what was going to happen. */
+/**
+ * The family's or the staff's choice for a birthday: written over what was going to happen. Gives
+ * whether the provider has to be asked to keep the plan going, since it was set to end by then.
+ */
 export async function answerTooOld(
   ctx: HandlerContext,
   step: AgeStepRow,
   row: SubscriptionRow,
   choice: TooOldChoice,
   by: string,
-): Promise<void> {
+): Promise<{ resume: boolean }> {
   if (step.state !== "told" || row.plan_id !== step.plan_id) {
     throw new ConflictError("This is already settled. Look at the plan to change it.", {
       rule: "too_old_settled",
     });
   }
+  // In its last period the end may be asked for and the provider's event still on its way, so the
+  // provider is asked to keep it going whether or not it reads as ending yet.
+  const resume =
+    choice.what !== "end" &&
+    (step.resume_asked_at !== null ||
+      (step.what === "end" && (isEnding(row) || lastPeriod(step, row))));
   if (choice.what === "keep") {
     disarm(ctx, row);
-    ctx.write(
-      ctx.db
-        .updateTable("core_age_step")
-        .set({ state: "kept", answered_by: by, answered_at: ctx.now, updated_at: ctx.now })
-        .where("id", "=", step.id)
-        .where("state", "=", "told"),
-    );
-    return;
+    keepOn(ctx, step, by);
+    return { resume };
   }
   const target =
     choice.what === "move"
@@ -583,6 +614,7 @@ export async function answerTooOld(
         ...targetColumns(target ?? null),
         answered_by: by,
         answered_at: ctx.now,
+        resume_asked_at: resume ? ctx.now : null,
         updated_at: ctx.now,
       })
       .where("id", "=", step.id)
@@ -590,4 +622,86 @@ export async function answerTooOld(
   );
   if (choice.what === "move") arm(ctx, next, row);
   else disarm(ctx, row);
+  return { resume };
+}
+
+/** The plan carries on past the birthday, as `by` chose. */
+function keepOn(ctx: HandlerContext, step: Pick<AgeStepRow, "id">, by: string): void {
+  ctx.write(
+    ctx.db
+      .updateTable("core_age_step")
+      .set({ state: "kept", answered_by: by, answered_at: ctx.now, updated_at: ctx.now })
+      .where("id", "=", step.id)
+      .where("state", "=", "told"),
+  );
+}
+
+/**
+ * Asks the provider to keep a plan going that was set to end for the birthday, once the choice is
+ * saved. When it can't be asked the plan would end although they chose otherwise: staff are told.
+ */
+export async function resumeChosen(
+  ctx: HandlerContext,
+  step: AgeStepRow,
+  row: SubscriptionRow,
+): Promise<void> {
+  const sent = await resumeSubscription(ctx, row, { mayBeEnding: true }).catch((error: unknown) => {
+    console.error(
+      "a plan kept past a birthday was not resumed at the provider",
+      error instanceof Error ? error.name : "error",
+    );
+    return false;
+  });
+  if (!sent) await tellFamilyStaffNow(ctx.db, ctx.now, await notResumed(ctx, step));
+}
+
+/** What staff are told when a plan was kept and the provider may not know it. */
+async function notResumed(ctx: HandlerContext, step: AgeStepRow) {
+  const name = (await firstNameOf(ctx.db, step.person_id)) || "Someone";
+  return {
+    title: "A plan may end although it was kept",
+    body: `${step.plan_title} was set to end because ${name} is getting too old for it. It was then chosen to carry on, but the payment provider didn't confirm it. Look at the subscription: if it still says it ends, press Keep it going.`,
+    personId: step.person_id,
+    dedupeKey: `family.too_old_resume:${step.id}:${ctx.now}`,
+  };
+}
+
+/**
+ * The ordinary Resume on a plan the birthday is ending: on its own the next sweep would end it
+ * again. From staff it is the answer, that the plan carries on. Whoever pays can't keep a plan its
+ * holder is too old for, so they are told where to choose another. Null: nothing to say about it;
+ * else what to do once the provider was asked, given whether that was sent.
+ */
+export async function resumeTooOld(
+  ctx: HandlerContext,
+  row: SubscriptionRow,
+): Promise<((sent: boolean) => Promise<void>) | null> {
+  if (!isEnding(row)) return null;
+  const step = await ctx.db
+    .selectFrom("core_age_step")
+    .selectAll()
+    .where("subscription_id", "=", row.id)
+    .where("plan_id", "=", row.plan_id)
+    .where("state", "=", "told")
+    .where("what", "=", "end")
+    .executeTakeFirst();
+  if (!step || !lastPeriod(step, row)) return null;
+  const principal = ctx.principal;
+  if (principal.kind === "staff") {
+    return async (sent) => {
+      keepOn(ctx, step, ctx.user.id);
+      if (!sent) await tellFamilyStaff(ctx, await notResumed(ctx, step));
+    };
+  }
+  const { timezone } = await loadGeneralSettings(ctx.db);
+  const says = tooOldWords(step, {
+    name: (await firstNameOf(ctx.db, step.person_id)) || "Your child",
+    self: principal.kind === "customer" && principal.personId === step.person_id,
+    currency: row.currency,
+    zone: timezone || "UTC",
+  });
+  throw new ConflictError(`${says} To choose another plan, open Family in your account.`, {
+    subscription: row.id,
+    rule: "too_old_ends",
+  });
 }

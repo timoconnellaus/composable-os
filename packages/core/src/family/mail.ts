@@ -29,6 +29,7 @@ import type { HandlerContext } from "../operation.ts";
 import { sendHostEmail } from "../orders/gateway.ts";
 import { formatMoney } from "../orders/orders.ts";
 import { everyWords } from "../subscriptions/changes.ts";
+import { mailName } from "./names.ts";
 
 type Db = CopyDeps["db"];
 type What = "sign" | "signed" | "added" | "too_old" | "turning_18" | "turned_18";
@@ -130,7 +131,7 @@ async function message(
   origin: () => Promise<string | null>,
 ): Promise<{ subject: string; text: string } | "wait" | null> {
   const [business, name] = await Promise.all([businessName(db), firstNameOf(db, mail.child_id)]);
-  const child = name || "Your child";
+  const child = mailName(name, "Your child");
   if (mail.what === "sign") {
     const signing = await db
       .selectFrom("core_guardian_signing")
@@ -144,7 +145,7 @@ async function message(
     return {
       subject: oneLine(`${child} needs you to sign so they can join ${business.name}`, 150),
       text: [
-        `Hi ${oneLine(signing.signer_name, 80)},`,
+        `Hi ${mailName(oneLine(signing.signer_name, 80), "there")},`,
         "",
         `${child} wants to join ${business.name}. A parent or guardian reads and signs first:`,
         "",
@@ -165,7 +166,7 @@ async function message(
     if (signing?.state !== "signed") return null;
     return {
       subject: "You can join now",
-      text: `${oneLine(signing.signer_name, 80)} has signed for you at ${business.name}. You can join and book now.`,
+      text: `${mailName(oneLine(signing.signer_name, 80), "Your parent or guardian")} has signed for you at ${business.name}. You can join and book now.`,
     };
   }
   if (mail.what === "added") {
@@ -211,7 +212,7 @@ async function message(
     .where("l.id", "=", mail.subject_id)
     .executeTakeFirst();
   if (!link || link.kept_at) return null;
-  const parent = (await firstNameOf(db, link.guardian_id)) || "Your parent";
+  const parent = mailName(await firstNameOf(db, link.guardian_id), "Your parent");
   const toChild = mail.person_id === mail.child_id;
   const birthday = dayWords(birthdayAt(link.birth_date, 18), business.timezone);
   if (mail.what === "turning_18") {

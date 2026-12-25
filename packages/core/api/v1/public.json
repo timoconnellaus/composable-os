@@ -5184,7 +5184,7 @@
     },
     {
       "name": "signing.sign",
-      "description": "Sign for a child from the emailed link, as their parent or guardian: type your name, say what you are to them, and agree to each document the page showed (agreements, one for each). It is done once. The child is told they can join, and nothing is booked or paid by it.",
+      "description": "Sign for a child from the emailed link, as their parent or guardian: type your name, say what you are to them, and agree to each document the page showed (agreements, one for each). It is done once. The child is emailed that they can join, when they have an address, and nothing is booked or paid by it.",
       "risk": "write",
       "audiences": ["public"],
       "kind": "mutation",
@@ -5460,9 +5460,21 @@
               "additionalProperties": false
             },
             "description": "The business's own documents due for the child, to agree to in the same step"
+          },
+          "childEmailed": {
+            "type": "boolean",
+            "description": "Signed, and an email goes to the child to say so; false: they have no address"
           }
         },
-        "required": ["state", "childName", "business", "signerName", "statement", "documents"],
+        "required": [
+          "state",
+          "childName",
+          "business",
+          "signerName",
+          "statement",
+          "documents",
+          "childEmailed"
+        ],
         "additionalProperties": false
       },
       "invalidates": []

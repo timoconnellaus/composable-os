@@ -934,7 +934,7 @@ When a parent or guardian has to sign before you join: give their name and email
 
 | Field | Type | Required | Limits | Description |
 | --- | --- | --- | --- | --- |
-| `name` | string | yes | min length 1, max length 120 | The parent's or guardian's name |
+| `name` | string | yes | min length 1, max length 120 | The parent's or guardian's name; never with a web address in it |
 | `email` | string | yes | min length 3, max length 320 | Their own address: the link to sign goes to it |
 
 ### Output

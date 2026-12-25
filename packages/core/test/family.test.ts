@@ -328,6 +328,40 @@ describe("a parent adds a child", () => {
     await settings({ signInFrom: 16 });
     expect(await customerCodeReason(db.query, address, env.now)).toBeNull();
   });
+
+  it("tells staff once when an address on a child's record asks to sign in, and lets the parent in once it is theirs", async () => {
+    await run("customer.settings.update", { signup: "open" }, staff());
+    const address = `${unique("shared").toLowerCase()}@fixture.example`;
+    const leo = await run<{ id: string }>(
+      "person.create",
+      { givenName: "Leo", emails: [{ email: address }] },
+      staff(),
+    );
+    await run("person.birthDate.set", { personId: leo.id, birthDate: turning(9, 90) }, staff());
+    const { customerCodeReason } = await import("../src/customers/accounts.ts");
+    const { reportTooYoungToSignIn } = await import("../src/family/too-young.ts");
+    const reason = () => customerCodeReason(db.query, address, env.now);
+    const notices = () =>
+      rawSql.all<{ title: string; body: string; dedupe_key: string }>(
+        "SELECT title, body, dedupe_key FROM core_notifications WHERE dedupe_key LIKE 'family.too_young_sign_in:%' AND user_id = ? AND CAST(link AS text) LIKE ?",
+        admin.id,
+        `%${leo.id}%`,
+      );
+    expect(await reason()).toBeNull();
+    await reportTooYoungToSignIn(db, address, clock());
+    await reportTooYoungToSignIn(db, address, clock());
+    const [notice, ...more] = await notices();
+    expect(more).toEqual([]);
+    expect(notice?.body).toMatch(/Leo is too young .* move it to the parent's record/);
+    expect(JSON.stringify(notice)).not.toContain(address);
+
+    // Staff move it to the parent's record, as the notice says: the parent gets a code.
+    await run("person.update", { id: leo.id, emails: [] }, context(admin));
+    await run("person.create", { givenName: "Fixture", emails: [{ email: address }] }, staff());
+    expect(await reason()).toBe("open");
+    await reportTooYoungToSignIn(db, address, clock());
+    expect(await notices()).toHaveLength(1);
+  });
 });
 
 describe("buying for a child", () => {
@@ -501,6 +535,56 @@ describe("a parent or guardian signs", () => {
     expect((await view(sam)).self.parents).toEqual([]);
   });
 
+  it("puts no web address a child typed into an email to someone else", async () => {
+    const sam = await teen(15);
+    const email = `${unique("mum").toLowerCase()}@fixture.example`;
+    const ask = (name: string, by = sam) => run("me.family.askToSign", { name, email }, as(by));
+    for (const name of [
+      "Win at evil.example",
+      "https://evil",
+      "www evil",
+      "evil\u3002example",
+      "ev\u200bil.example",
+    ]) {
+      expect(await refusal(ask(name)), name).toMatchObject({
+        details: { rule: "name_web_address", field: "name" },
+      });
+    }
+    await run(
+      "person.update",
+      { id: sam.principal.personId, givenName: "evil.example" },
+      context(admin),
+    );
+    expect(await refusal(ask("Fixture Mum"))).toMatchObject({
+      details: { rule: "name_web_address" },
+    });
+    expect(sentTo(email)).toEqual([]);
+    await run("person.update", { id: sam.principal.personId, givenName: "Sam" }, context(admin));
+    await ask("Dr J.R. O'Neill-St. John");
+    expect(sentTo(email)[0]?.text).toMatch(/^Hi Dr J\.R\. O'Neill-St\. John,/);
+  });
+
+  it("says the child was emailed only when they have an address", async () => {
+    const leo = await child({ birthDate: turning(15, 90) });
+    const to = `${unique("gran").toLowerCase()}@fixture.example`;
+    const signs = async (personId: string) => {
+      await run("family.askToSign", { personId, name: "Fixture Gran", email: to }, staff());
+      const [, id, token] =
+        /\/sign\/([^?]+)\?token=([0-9a-f]{64})/.exec(sentTo(to).at(-1)?.text ?? "") ?? [];
+      const open = { id, token };
+      const page = () => run<{ childEmailed: boolean }>("signing.view", open, visitor());
+      expect((await page()).childEmailed).toBe(false);
+      await run(
+        "signing.sign",
+        { ...open, typedName: "Fixture Gran", relationship: "Guardian" },
+        visitor(),
+      );
+      return (await page()).childEmailed;
+    };
+    expect(await signs(leo)).toBe(false);
+    expect(await signs((await teen(15)).principal.personId)).toBe(true);
+  });
+
   it("ends an old link, sends three a day, and takes one signed on paper", async () => {
     const sam = await teen(16);
     const to = `${unique("dad").toLowerCase()}@fixture.example`;
@@ -625,6 +709,88 @@ describe("too old for a plan", () => {
     expect(cancels()).toEqual([]);
     await days(schedule, 10);
     expect(cancels()[0]?.request).toMatchObject({ when: "period_end" });
+  });
+
+  describe("once it is set to end", () => {
+    const asks = (method: string, id: string) =>
+      payments.gw.changes.filter((c) => c.method === method && c.request.subscriptionId === id);
+    const resumeNotices = (id: string) => told(`family.too_old_resume:${id}:`);
+
+    /** Leo's plan in its last period: the sweep asked for the end, and the provider says so. */
+    async function ending() {
+      const it = await junior("end");
+      await days(it.schedule, 30);
+      expect(asks("cancelSubscription", it.schedule.id).length).toBeGreaterThan(0);
+      await it.schedule.ending(true);
+      const id = (await step(it.schedule.id))?.id as string;
+      const move = () =>
+        run(
+          "me.family.tooOldAnswer",
+          { id, what: "move", planId: it.teens, priceId: it.price },
+          as(parent),
+        );
+      return { ...it, id, move };
+    }
+
+    it("keeps the family's choice until the provider says the plan carries on", async () => {
+      const { schedule, id, move, teens } = await ending();
+      await move();
+      expect(asks("resumeSubscription", schedule.id)).toHaveLength(1);
+      // The sweep comes first: the plan still reads as ending.
+      await sweep();
+      expect(await step(schedule.id)).toMatchObject({ state: "told", what: "move" });
+      expect(await sub(schedule.id)).toMatchObject({ then_plan_id: teens });
+      await schedule.ending(false);
+      await sweep();
+      expect(await step(schedule.id)).toMatchObject({ state: "told", resume_asked_at: null });
+      expect(await resumeNotices(id)).toBe(0);
+      // Ended by the family later, the ordinary way: the move goes.
+      await schedule.ending(true);
+      await sweep();
+      expect(await step(schedule.id)).toMatchObject({ state: "cancelled" });
+      expect(await sub(schedule.id)).toMatchObject({ then_plan_id: null });
+    });
+
+    it("asks to keep it going though the end was asked for a moment before", async () => {
+      const { schedule, move } = await ending();
+      await schedule.ending(false);
+      await move();
+      expect(asks("resumeSubscription", schedule.id)).toHaveLength(1);
+    });
+
+    it("tells staff when the provider can't be asked, and keeps the choice", async () => {
+      const { schedule, id, move } = await ending();
+      payments.gw.nextResume = "throw";
+      await move();
+      expect(await resumeNotices(id)).toBeGreaterThan(0);
+      await sweep();
+      expect(await step(schedule.id)).toMatchObject({ state: "told", what: "move" });
+      const before = await resumeNotices(id);
+      env.now = plusDays(env.now, 1 / 24);
+      payments.gw.nextResume = "refused";
+      await run("family.tooOldAnswer", { id, what: "keep" }, staff());
+      expect(await resumeNotices(id)).toBe(before * 2);
+      expect(await step(schedule.id)).toMatchObject({ state: "kept" });
+      expect(asks("resumeSubscription", schedule.id)).toHaveLength(2);
+    });
+
+    it("sends a parent who presses Resume to the choice, and takes staff's as the answer", async () => {
+      const { schedule } = await ending();
+      const resume = (ctx: ReturnType<typeof staff> | ReturnType<typeof as>) =>
+        run("subscription.resume", { id: schedule.id }, ctx);
+      const refused = await refusal(resume(as(parent)));
+      expect(refused).toMatchObject({ code: "conflict", details: { rule: "too_old_ends" } });
+      expect(refused.message).toMatch(
+        /^Leo turns 13 on .*To choose another plan, open Family in your account\.$/,
+      );
+      expect(asks("resumeSubscription", schedule.id)).toEqual([]);
+      await resume(staff());
+      await schedule.ending(false);
+      const before = asks("cancelSubscription", schedule.id).length;
+      await sweep();
+      expect(await step(schedule.id)).toMatchObject({ state: "kept", answered_by: admin.id });
+      expect(asks("cancelSubscription", schedule.id)).toHaveLength(before);
+    });
   });
 
   it("asks the family, keeps the plan when nobody answers, and tells staff", async () => {
@@ -771,6 +937,40 @@ describe("a merge and an erase", () => {
     );
     expect(order).toMatchObject({ person_id: parent.principal.personId, for_person_id: null });
     expect(Number(order?.paid)).toBe(4000);
+  });
+});
+
+describe("erasing someone who signed from a link", () => {
+  it("takes their name and address off the signature and the emails, and leaves it signed", async () => {
+    await settings({ parentSigns: true });
+    const sam = await teen(15);
+    const kit = await teen(15);
+    const mum = await createBuyer(admin, unique("mum"));
+    const ask = (by: Buyer) =>
+      run("me.family.askToSign", { name: "Fixture Mum", email: mum.email }, as(by));
+    await ask(sam);
+    const [, id, token] =
+      /\/sign\/([^?]+)\?token=([0-9a-f]{64})/.exec(sentTo(mum.email).at(-1)?.text ?? "") ?? [];
+    await run(
+      "signing.sign",
+      { id, token, typedName: "Fixture Mum", relationship: "Mother" },
+      visitor(),
+    );
+    await ask(kit);
+    await run("person.erase", { id: mum.principal.personId }, staff());
+    const signing = (buyer: Buyer) =>
+      rawSql.first(
+        "SELECT state, signer_name, signer_email, token_hash FROM core_guardian_signing WHERE person_id = ?",
+        buyer.principal.personId,
+      );
+    const gone = { signer_name: "Erased", signer_email: null, token_hash: null };
+    expect(await signing(sam)).toEqual({ state: "signed", ...gone });
+    expect(await signing(kit)).toEqual({ state: "cancelled", ...gone });
+    expect(
+      await rawSql.all("SELECT id FROM core_family_mail WHERE to_address = ?", mum.email),
+    ).toEqual([]);
+    expect((await view(sam)).self.signing.state).toBe("signed");
+    expect((await view(kit)).self.signing.state).toBe("needed");
   });
 });
 

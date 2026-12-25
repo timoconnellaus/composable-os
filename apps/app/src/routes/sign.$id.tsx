@@ -87,7 +87,9 @@ export function SignForChild({
       <PublicFrame business={signing.business} title={`Signed for ${child}`}>
         <Alert>
           <AlertDescription>
-            {`Thank you. ${child} can join and book now, and we've told them.`}
+            {signing.childEmailed
+              ? `Thank you. ${child} can join and book now. We're emailing them to say so.`
+              : `Thank you. ${child} can join and book now. Let them know.`}
           </AlertDescription>
         </Alert>
       </PublicFrame>

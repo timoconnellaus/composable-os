@@ -191,7 +191,7 @@ export async function customerCodeReason(
   if (await isErased(db, address)) return null;
   const account = await loadCustomerByEmail(db, address);
   if (account) return account.status === "active" ? "account" : null;
-  if (await tooYoungToSignIn(db, address, now)) return null;
+  if ((await tooYoungToSignIn(db, address, now)).length) return null;
   const signup = await loadCustomerSignup(db);
   if (signup === "open") return "open";
   const invite = await db
@@ -212,21 +212,26 @@ export async function customerCodeReason(
 }
 
 /**
- * Whether `address` is that of a child under the age the business gives a sign-in of their own from
- * (stage 163, ADR 2230; Settings, Ages and families). A parent acts for them until then. Only with a
- * date of birth held, and never for an account that is there already.
+ * The people `address` belongs to when every one of them is a child under the age the business gives
+ * a sign-in of their own from (stage 163, ADR 2230; Settings, Ages and families); empty otherwise. A
+ * parent acts for them until then. Someone with no date of birth held is not known to be a child. Not
+ * asked for an account that is there already.
  */
-async function tooYoungToSignIn(
+export async function tooYoungToSignIn(
   db: Kysely<CoreDatabase>,
   address: string,
   now: string,
-): Promise<boolean> {
+): Promise<string[]> {
   const people = await sameEmailPeople(db, address);
-  if (!people.length) return false;
+  if (!people.length) return [];
   const { signInFrom } = await loadAgeSettings(db);
   const today = await businessDayAt(db, now);
   const dates = await birthDatesOf(db, people);
-  return [...dates.values()].some((held) => ageOn(held.birthDate, today) < signInFrom);
+  const young = people.every((id) => {
+    const held = dates.get(id);
+    return held !== undefined && ageOn(held.birthDate, today) < signInFrom;
+  });
+  return young ? people : [];
 }
 
 /**

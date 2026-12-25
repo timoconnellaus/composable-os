@@ -40,7 +40,8 @@ A business that changes no setting is as it was: staff link a child to a parent.
    are told some weeks before with the date and the price.
 7. **Turning 18** (ADR 2234): a parent's access ends that day unless the grown child says yes.
    Payments carry on until someone changes them.
-8. **A child's own sign-in**, from an age the business sets, seeing only their own.
+8. **A child's own sign-in**, from an age the business sets, seeing only their own. No sign-in code goes
+   to an address on a younger child's record; staff are told, since it is often the parent's.
 9. **Taking a child off the account**: at once with no plan; staff are asked where there is one.
 10. **Settings → Ages and families**: parents can add children, nobody joins until it is signed, what
     happens to a plan someone is too old for, how long before the family is told, and the youngest

@@ -304,6 +304,8 @@ test("a parent adds their child, signs, joins them and books, and another parent
     await read.getByLabel("Your full name").fill("Sam Nair");
     await read.getByRole("button", { name: `Sign for ${teen}` }).click();
     await expect(read.getByRole("heading", { name: `Signed for ${teen}` })).toBeVisible();
+    // Ava has no email address, so nobody is said to have told her.
+    await expect(read.getByText(`${teen} can join and book now. Let them know.`)).toBeVisible();
     await visitor.close();
     await open(page, `/people/${ava.id}`);
     await expect(card.getByText("Sam Nair (guardian) signed by the emailed link")).toBeVisible();

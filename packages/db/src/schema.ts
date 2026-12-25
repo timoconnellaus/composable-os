@@ -1567,6 +1567,7 @@ export interface CoreAgeStepTable {
   state: "told" | "done" | "kept" | "cancelled";
   answered_by: Defaulted<string | null>;
   answered_at: Defaulted<string | null>;
+  resume_asked_at: Defaulted<string | null>;
   created_at: string;
   updated_at: string;
 }

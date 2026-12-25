@@ -556,8 +556,17 @@ export async function cancelNow(
   );
 }
 
-/** Asks the provider to keep `row` going: undoes its end at the period's end, before it comes. */
-export async function resumeSubscription(ctx: HandlerContext, row: SubscriptionRow): Promise<void> {
+/**
+ * Asks the provider to keep `row` going: undoes its end at the period's end, before it comes.
+ * `mayBeEnding`: the host asked for that end and the provider's event may still be on its way, so
+ * one that doesn't read as ending yet is asked for too (asking for one that isn't changes nothing).
+ * Gives whether the gatekeeper sent it: false when it was refused or its answer was not clear.
+ */
+export async function resumeSubscription(
+  ctx: HandlerContext,
+  row: SubscriptionRow,
+  options: { mayBeEnding?: boolean } = {},
+): Promise<boolean> {
   refuseWithoutBoth(row);
   // An end date set at the provider another way (its dashboard) is not undone by setting
   // cancel_at_period_end back, which is all resume asks (Stripe's documented way to stop a
@@ -570,7 +579,7 @@ export async function resumeSubscription(ctx: HandlerContext, row: SubscriptionR
       { subscription: row.id, cancelAt: row.cancel_at, rule: "provider_end_date" },
     );
   }
-  if (!RUNNING.has(row.state) || !flag(row.cancel_at_period_end)) {
+  if (!RUNNING.has(row.state) || !(flag(row.cancel_at_period_end) || options.mayBeEnding)) {
     throw new ConflictError("This subscription is not set to end", {
       subscription: row.id,
       state: row.state,
@@ -581,7 +590,7 @@ export async function resumeSubscription(ctx: HandlerContext, row: SubscriptionR
       subscription: row.id,
     });
   }
-  await callSubscriptionGatekeeper(
+  const result = await callSubscriptionGatekeeper(
     ctx.integrations,
     await targetFor(ctx, row),
     "resumeSubscription",
@@ -590,6 +599,7 @@ export async function resumeSubscription(ctx: HandlerContext, row: SubscriptionR
       subscriptionRef: row.provider_ref,
     },
   );
+  return result.applied.length > 0;
 }
 
 /**

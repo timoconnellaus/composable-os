@@ -8,7 +8,7 @@ editUrl: false
 
 ## signing.sign
 
-Sign for a child from the emailed link, as their parent or guardian: type your name, say what you are to them, and agree to each document the page showed (agreements, one for each). It is done once. The child is told they can join, and nothing is booked or paid by it.
+Sign for a child from the emailed link, as their parent or guardian: type your name, say what you are to them, and agree to each document the page showed (agreements, one for each). It is done once. The child is emailed that they can join, when they have an address, and nothing is booked or paid by it.
 
 |  |  |
 | --- | --- |
@@ -90,3 +90,4 @@ See what a parent or guardian is asked to sign, from the link a child had emaile
 | `documents[].how` | `"typed"`, `"drawn"` | yes |   |   |
 | `documents[].effectiveFrom` | string | yes |   |   |
 | `documents[].hash` | string | yes |   |   |
+| `childEmailed` | boolean | yes |   | Signed, and an email goes to the child to say so; false: they have no address |

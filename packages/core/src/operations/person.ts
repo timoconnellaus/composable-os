@@ -1587,7 +1587,7 @@ export const personErase = defineOperation({
       .executeTakeFirst()) as { n: number } | undefined;
     queueEraseLinks(ctx, ids, leftAlone);
     queueErasePersonStops(ctx, ids);
-    queueEraseFamily(ctx, ids);
+    queueEraseFamily(ctx, ids, subject.addresses);
     const counts = await queueErase(ctx, {
       object: "person",
       recordId: input.id,

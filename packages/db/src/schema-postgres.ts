@@ -3626,6 +3626,11 @@ export interface CoreAgeStepTable {
   state: "told" | "done" | "kept" | "cancelled";
   answered_by: ColumnType<string | null, string | null | undefined, string | null>;
   answered_at: ColumnType<Instant | null, Instant | Date | null | undefined, Instant | Date | null>;
+  resume_asked_at: ColumnType<
+    Instant | null,
+    Instant | Date | null | undefined,
+    Instant | Date | null
+  >;
   created_at: ColumnType<Instant, Instant | Date, Instant | Date>;
   updated_at: ColumnType<Instant, Instant | Date, Instant | Date>;
 }

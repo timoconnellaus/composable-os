@@ -46,6 +46,7 @@ import {
 import { signingOf } from "../family/signed.ts";
 import {
   askGuardian,
+  childEmailed,
   recordPaper,
   signAsParent,
   signFromLink,
@@ -56,6 +57,7 @@ import {
   type AgeStepRow,
   answerTooOld,
   type PlanTarget,
+  resumeChosen,
   sweepTooOld,
   tooOldOptions,
 } from "../family/too-old.ts";
@@ -64,7 +66,6 @@ import { defineOperation, type HandlerContext } from "../operation.ts";
 import { type CustomerPrincipal, holdsPermission } from "../principals.ts";
 import { loadGeneralSettings } from "../settings.ts";
 import type { SubscriptionRow } from "../subscriptions/events.ts";
-import { resumeSubscription } from "../subscriptions/subscriptions.ts";
 import { GUARDIAN_LINK, isLiveDependant } from "../visibility/guardians.ts";
 import { visibleSource } from "../visibility/index.ts";
 import { versionOut, versionsById } from "./agreement-acceptance.ts";
@@ -598,7 +599,12 @@ const sendAfter = (ctx: HandlerContext, mails: readonly (string | null)[]) => {
 };
 
 const guardianInput = {
-  name: z.string().trim().min(1).max(120).describe("The parent's or guardian's name"),
+  name: z
+    .string()
+    .trim()
+    .min(1)
+    .max(120)
+    .describe("The parent's or guardian's name; never with a web address in it"),
   email: emailInput.describe("Their own address: the link to sign goes to it"),
 };
 
@@ -686,8 +692,7 @@ async function choose(
   if (input.what === "move" && !input.planId) {
     throw new ValidationError("Choose a plan.", { field: "planId" });
   }
-  const ending = flag(row.cancel_at_period_end);
-  await answerTooOld(
+  const { resume } = await answerTooOld(
     ctx,
     step,
     row,
@@ -698,7 +703,7 @@ async function choose(
   );
   return ctx.afterCommit(async () => {
     // It was set to end already for this birthday: kept or moved instead, it carries on.
-    if (step.what === "end" && ending && input.what !== "end") await resumeSubscription(ctx, row);
+    if (resume) await resumeChosen(ctx, step, row);
     return { what: input.what };
   });
 }
@@ -758,6 +763,9 @@ const signingPage = z.object({
   documents: z
     .array(versionOut)
     .describe("The business's own documents due for the child, to agree to in the same step"),
+  childEmailed: z
+    .boolean()
+    .describe("Signed, and an email goes to the child to say so; false: they have no address"),
 });
 
 async function openSigning(ctx: HandlerContext, input: { id: string; token: string }) {
@@ -798,6 +806,7 @@ export const signingView = defineOperation({
       signerName: row.signer_name,
       statement: row.statement ?? (await signingStatement(ctx, row.person_id)),
       documents: row.state === "signed" ? [] : await documentsFor(ctx, row.person_id),
+      childEmailed: row.state === "signed" && (await childEmailed(ctx.db, row.id)),
     };
   },
 });
@@ -808,7 +817,7 @@ export const signingSign = defineOperation({
   description:
     "Sign for a child from the emailed link, as their parent or guardian: type your name, say " +
     "what you are to them, and agree to each document the page showed (agreements, one for each). " +
-    "It is done once. The child is told they can join, and nothing is booked or paid by it.",
+    "It is done once. The child is emailed that they can join, when they have an address, and nothing is booked or paid by it.",
   input: z
     .object({
       ...linkInput,

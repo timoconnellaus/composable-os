@@ -20,6 +20,12 @@ Status: accepted, 2026-12-25 ([stage 163](../stages/163-parents-and-children.md)
 5. **Nobody loses days they paid for.** A move or an end comes on the birthday, or when what is paid
    by then runs out. A price that already moves by itself moves first.
 6. A date of birth put right cancels the step and what it set up.
+7. **A choice made after the plan was set to end is kept until the provider says it carries on**
+   (`resume_asked_at`), though the plan still reads as ending meanwhile. If the provider can't be
+   asked, or refuses, staff are told.
+8. **The ordinary Resume on a plan the birthday is ending** is staff's answer that it carries on.
+   Whoever pays is refused (`too_old_ends`) and told to choose another plan in Family: the next sweep
+   would otherwise end it again without a word.
 
 ## Consequences
 

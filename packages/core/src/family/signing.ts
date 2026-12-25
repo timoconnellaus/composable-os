@@ -19,6 +19,7 @@ import { ConflictError, ForbiddenError, RateLimitedError, ValidationError } from
 import { newId } from "../ids.ts";
 import type { HandlerContext } from "../operation.ts";
 import { queueFamilyMail } from "./mail.ts";
+import { hasWebAddress } from "./names.ts";
 import { signingOf } from "./signed.ts";
 
 export type SigningRow = Selectable<CoreGuardianSigningTable>;
@@ -68,6 +69,19 @@ export async function askGuardian(
   to: { name: string; email: string },
 ): Promise<string> {
   await requireNeeded(ctx, personId);
+  // Both names go into an email to any address the child gives.
+  if (hasWebAddress(to.name)) {
+    throw new ValidationError(
+      "Give just the parent's name. It can't have a web address in it, or a full stop inside a word.",
+      { field: "name", rule: "name_web_address" },
+    );
+  }
+  if (hasWebAddress(await firstNameOf(ctx.db, personId))) {
+    throw new ValidationError(
+      "The child's name on file has a web address in it. Put the name right first.",
+      { rule: "name_web_address" },
+    );
+  }
   const email = await usableAddress(ctx, to.email);
   const own = await ctx.db
     .selectFrom("core_person_emails")
@@ -240,4 +254,16 @@ export async function signFromLink(
         to,
       })
     : null;
+}
+
+/** Whether the child is emailed that this one was signed: false when they have no address. */
+export async function childEmailed(db: HandlerContext["db"], signingId: string): Promise<boolean> {
+  const mail = await db
+    .selectFrom("core_family_mail")
+    .select("id")
+    .where("what", "=", "signed")
+    .where("subject_id", "=", signingId)
+    .where("state", "not in", ["failed", "cancelled"])
+    .executeTakeFirst();
+  return mail !== undefined;
 }
