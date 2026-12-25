@@ -35,7 +35,7 @@ const atOf = (record: HostRecord) => text(record.values.createdAt) ?? record.cre
 export const gymPost = defineTool({
   description:
     "Posts to the community as the {term:business}: news for everyone, or for one group. It " +
-    "shows under the {term:business}'s name at once, whether or not members' posts are switched " +
+    "shows under the {term:business}'s name at once, whether or not people's posts are switched " +
     "on, to everyone who takes part. Up to 2,000 letters. An AI's call waits for a person.",
   input: z.object({
     words: z.string().trim().min(1).max(MAX_WORDS),

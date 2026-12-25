@@ -11311,7 +11311,7 @@
             "properties": {
               "on": {
                 "type": "boolean",
-                "description": "Members' posts are switched on"
+                "description": "People's posts are switched on"
               },
               "refusal": {
                 "anyOf": [
@@ -11512,7 +11512,7 @@
                 },
                 "youPost": {
                   "type": "boolean",
-                  "description": "You are in it, and members post in it"
+                  "description": "You are in it, and people in it post there"
                 },
                 "youAreIn": {
                   "type": "boolean"

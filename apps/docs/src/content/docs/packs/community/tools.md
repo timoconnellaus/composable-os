@@ -32,7 +32,7 @@ For the signed-in customer: the community's posts they may read, newest first, w
 | Field | Type | Required | Limits | Description |
 | --- | --- | --- | --- | --- |
 | `you` | object | yes |   |   |
-| `you.on` | boolean | yes |   | Members' posts are switched on |
+| `you.on` | boolean | yes |   | People's posts are switched on |
 | `you.refusal` | `"age"`, `"no_plan"` or null | yes |   | Why this person takes no part, or null |
 | `you.pausedUntil` | string or null | yes |   |   |
 | `you.toEveryone` | boolean | yes |   | A post may be for everyone |
@@ -112,7 +112,7 @@ No fields.
 | `groups[].name` | string | yes |   |   |
 | `groups[].lead` | string or null | yes |   | Who runs it |
 | `groups[].people` | `"everyone"`, `"rule"`, `"join"` | yes |   |   |
-| `groups[].youPost` | boolean | yes |   | You are in it, and members post in it |
+| `groups[].youPost` | boolean | yes |   | You are in it, and people in it post there |
 | `groups[].youAreIn` | boolean | yes |   |   |
 | `groups[].memberId` | string or null | yes |   | Your own place in it, to leave by |
 
@@ -376,7 +376,7 @@ Asks the business to look again at one of the signed-in customer's own posts or 
 
 ### gymPost
 
-Posts to the community as the business: news for everyone, or for one group. It shows under the business's name at once, whether or not members' posts are switched on, to everyone who takes part. Up to 2,000 letters. An AI's call waits for a person.
+Posts to the community as the business: news for everyone, or for one group. It shows under the business's name at once, whether or not people's posts are switched on, to everyone who takes part. Up to 2,000 letters. An AI's call waits for a person.
 
 |  |  |
 | --- | --- |

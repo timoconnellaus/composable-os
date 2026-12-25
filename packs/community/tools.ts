@@ -96,7 +96,7 @@ const group = z.object({
   name: z.string(),
   lead: z.string().nullable().describe("Who runs it"),
   people: z.enum(["everyone", "rule", "join"]),
-  youPost: z.boolean().describe("You are in it, and members post in it"),
+  youPost: z.boolean().describe("You are in it, and people in it post there"),
   youAreIn: z.boolean(),
   memberId: z.string().nullable().describe("Your own place in it, to leave by"),
 });
@@ -169,7 +169,7 @@ export const feed = defineTool({
   }),
   output: z.object({
     you: z.object({
-      on: z.boolean().describe("Members' posts are switched on"),
+      on: z.boolean().describe("People's posts are switched on"),
       refusal: z
         .enum(["age", "no_plan"])
         .nullable()

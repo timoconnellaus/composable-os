@@ -135,10 +135,10 @@ export function CheckItemView(props: CheckItemViewProps) {
       <PageHeader
         back={
           <PageBack asChild>
-            <button type="button" onClick={props.onBack}>
+            <Button variant="link" size="inline" onClick={props.onBack}>
               <PageBackMark />
               {t("community.check.title")}
-            </button>
+            </Button>
           </PageBack>
         }
         title={props.where}

@@ -306,6 +306,8 @@ export const MODULE_STATE = {
     "Intl formatters by time zone",
   ],
   "packages/core/src/visibility/access.ts#kinds": ["independent", CODE],
+  "packages/core/src/visibility/circle.ts#ready": ["client", PER_CALL],
+  "packages/core/src/visibility/circle.ts#settled": ["client", PER_CALL],
   "packages/core/src/visibility/writes.ts#recordWriter": ["independent", CODE],
   "packages/core/src/visibility/writes.ts#coreWriters": ["independent", CODE],
 
