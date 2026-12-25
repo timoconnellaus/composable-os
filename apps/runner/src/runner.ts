@@ -82,6 +82,7 @@ import { answerCallback } from "./connections/callback-door.ts";
 import { connectionsOf, passInbound } from "./connections/client.ts";
 import { connectionsClient, startConnections } from "./connections/node.ts";
 import { Executor, type ExecutorOptions } from "./executor/executor.ts";
+import { inHostProblem } from "./executor/in-host.ts";
 import { packsProblem } from "./extensions/shipped-list.ts";
 import { recordInstall, stampedInstall } from "./extensions/shipped-stamp.ts";
 import { extensionWorkspace } from "./extensions/workspace.ts";
@@ -124,6 +125,11 @@ export function startRunner(workerEnv: Env): void {
     workerEnv,
   );
   if (problem) console.error(`cos-runner: ${problem}`);
+  // Said once, and nothing worse: a pack not proved in the host runs in the sandbox (ADR 2600).
+  const inHost = inHostProblem(
+    (workerEnv as unknown as Record<string, string | undefined>).COS_IN_HOST_PACKS,
+  );
+  if (inHost) console.warn(`cos-runner: ${inHost}`);
 }
 
 export {
