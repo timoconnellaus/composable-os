@@ -22,10 +22,15 @@
     "me.agreements.due",
     "me.agreements.list",
     "me.agreements.get",
-    "me.agreements.accept"
+    "me.agreements.accept",
+    "me.calendar",
+    "me.calendarFeed.status",
+    "me.calendarFeed.rotate",
+    "me.calendarFeed.revoke"
   ],
   "files": ["account.tsx", "LICENSE"],
   "dependsOn": [
+    "web-calendar",
     "web-account-attention",
     "web-account-delete",
     "web-account-contact",

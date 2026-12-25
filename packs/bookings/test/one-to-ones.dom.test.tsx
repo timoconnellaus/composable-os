@@ -4,6 +4,7 @@
 // cancelling costs before they press; a time someone else just took says so and shows what is
 // left; a parent books for a child; a coach marks one done and books the next; and a one to one
 // that nobody can book yet says why. The host's answers are the screen previews' made-up gym.
+import type { CalendarEntry } from "@composable-os/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -19,7 +20,9 @@ import {
 } from "../../../apps/screens/previews/data/one-to-ones.ts";
 import { type Answers, at, dayAfter, NOW } from "../../../apps/screens/src/fake.ts";
 import { wearWords } from "../../../apps/screens/src/words.ts";
+import type { OpenedEntry } from "../../../blocks/native-calendar/calendar-screen.tsx";
 import { CoachDay } from "../blocks/bookings-coach-day/coach-day.tsx";
+import { oneToOneOpener } from "../blocks/bookings-native-one-to-ones/calendar-opener.tsx";
 import { OneToOnesScreen } from "../blocks/bookings-native-one-to-ones/one-to-ones-part.tsx";
 import { OneToOneSetup } from "../blocks/bookings-one-to-one-setup/setup.tsx";
 import { OneToOnes } from "../blocks/bookings-one-to-ones/one-to-ones.tsx";
@@ -95,11 +98,54 @@ const web = (answers: Answers<BookingsOperations> = {}) => {
   return draw(<OneToOnes bookings={bookings} />);
 };
 
+// One already booked: opened from the calendar on the phone, from the list on the website.
+const ENTRY: CalendarEntry = {
+  kind: "bookings.appointment",
+  label: "Appointment",
+  id: "apt_late",
+  title: "Personal training",
+  startsAt: at("07:00", dayAfter(1)),
+  endsAt: at("07:45", dayAfter(1)),
+  timeZone: "UTC",
+  place: null,
+  who: "Kai Mercer",
+  person: { id: "per_priya", self: true, name: null },
+  state: "booked",
+  section: null,
+};
+const LEOS = { id: "apt_leo", person: { id: "per_leo", self: false, name: "Leo" } };
+const fromCalendar = (
+  entry: CalendarEntry,
+  answers: Answers<BookingsOperations> = {},
+  over: Partial<OpenedEntry> = {},
+) => {
+  const page = oneToOneOpener(oneToOneHooks(answers))["bookings.appointment"];
+  return draw(
+    page?.({
+      id: entry.id,
+      entry,
+      back: "Calendar",
+      onBack: () => {},
+      done: () => {},
+      say: () => {},
+      refresh: () => {},
+      ...over,
+    }),
+  );
+};
+const phoneOne = (whose: "mine" | "Leo", answers: Answers<BookingsOperations>) =>
+  fromCalendar(whose === "mine" ? ENTRY : { ...ENTRY, ...LEOS }, answers);
+const webOne = async (whose: "mine" | "Leo", answers: Answers<BookingsOperations>) => {
+  await web(answers);
+  says("Coming up");
+  await press(whose === "mine" ? "with Kai Mercer" : "for Leo");
+};
+
 // The phone's and the website's are one run, so what a member is told is held to be the same.
 describe.each([
-  ["on the phone", phone],
-  ["on the website", web],
-])("a member's one to ones %s", (_where, open) => {
+  ["on the phone", phone, phoneOne],
+  ["on the website", web, webOne],
+])("a member's one to ones %s", (_where, open, openOne) => {
   it("picks a length, a coach and a time, is told what pays, and books it", async () => {
     const sent: In<"x.bookings.bookOneToOne">[] = [];
     await open({
@@ -226,7 +272,7 @@ describe.each([
 
   it("a late cancel says what it costs and does nothing until it is pressed again", async () => {
     const sent: In<"x.bookings.cancelOneToOne">[] = [];
-    await open({
+    await openOne("mine", {
       "x.bookings.cancelOneToOne": (input) => {
         sent.push(input);
         return {
@@ -239,8 +285,6 @@ describe.each([
         };
       },
     });
-    says("Coming up");
-    await press("with Kai Mercer");
     await press("Cancel booking");
     says("It uses the session.");
     says("It was free to cancel until");
@@ -253,7 +297,7 @@ describe.each([
   it("while it is still free, moving is offered first, with the same coach", async () => {
     const asked: In<"x.bookings.oneToOneTimes">[] = [];
     const moved: In<"x.bookings.moveOneToOne">[] = [];
-    await open({
+    await openOne("Leo", {
       "x.bookings.oneToOneTimes": (input) => {
         asked.push(input);
         return freeTimes(input);
@@ -263,8 +307,8 @@ describe.each([
         return { result: "refused", reason: "taken", message: "That time has just gone." } as never;
       },
     });
-    // Leo's, in the parent's own list, by his name.
-    await press("for Leo");
+    // Leo's, among the parent's own, by his name.
+    says("Leo");
     await press("Cancel booking");
     await press("Move it for free");
     expect(asked.at(-1)).toMatchObject({ staffMemberId: "stf_rosa", personId: "per_leo" });
@@ -280,6 +324,48 @@ describe.each([
     });
     says("No one to ones to book");
     saysNo("Coming up");
+  });
+});
+
+describe("one opened from the phone's calendar", () => {
+  it("adds to the phone's calendar, and a cancel goes back there and says so", async () => {
+    const saved: string[] = [];
+    const told: string[] = [];
+    await fromCalendar(
+      ENTRY,
+      {},
+      {
+        addToPhone: async (entry) => saved.push(entry.id) > 0,
+        done: ({ message }) => told.push(message),
+      },
+    );
+    await press("Add to phone calendar");
+    expect(saved).toEqual(["apt_late"]);
+    says("Added to your phone calendar");
+    await press("Cancel booking");
+    await press("Cancel it");
+    expect(told).toHaveLength(1);
+  });
+
+  it("one that is over says how it stands, with nothing to cancel", async () => {
+    const [one] = comingUp.oneToOnes;
+    if (!one) throw new Error("the made-up gym has none");
+    await fromCalendar(
+      { ...ENTRY, state: "came" },
+      { "x.bookings.myOneToOnes": { ...comingUp, oneToOnes: [{ ...one, state: "attended" }] } },
+    );
+    says("Came");
+    saysNo("Cancel booking");
+  });
+
+  it("one that is not theirs, or no longer there, goes back to the calendar", async () => {
+    let back = 0;
+    await fromCalendar(
+      ENTRY,
+      { "x.bookings.myOneToOnes": { ...comingUp, oneToOnes: [] } },
+      { onBack: () => back++ },
+    );
+    expect(back).toBeGreaterThan(0);
   });
 });
 

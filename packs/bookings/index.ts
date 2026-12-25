@@ -1229,6 +1229,21 @@ export default defineExtension({
         title: "classType.name",
         place: "class.room.name",
         live: ["booked", "attended"],
+        // In their own list (stage 142, ADR 2020): a place waited for, one not paid yet, what they
+        // came to or missed, and what was cancelled, with the class's own zone and its coach. A
+        // booking moved to another class shows as the new one; one left or never paid, as nothing.
+        zone: "class.timezone",
+        who: "class.staffMember.name",
+        says: {
+          waiting: "waiting",
+          pending: "to_pay",
+          attended: "came",
+          no_show: "missed",
+          cancelled: "cancelled",
+          late_cancelled: "cancelled",
+          excused: "cancelled",
+          cancelled_by_us: "called_off",
+        },
       },
       timelineLinks: ["person"],
       indexes: [["class", "state"], ["person", "state"], ["state"]],
@@ -1886,6 +1901,25 @@ export default defineExtension({
         write: ["service", "staffMember", "startsAt", "endsAt", "state", "holder"],
         createOnly: ["service", "staffMember", "startsAt", "endsAt", "holder"],
         guardians: { write: true, madeBy: "madeBy" },
+      },
+      calendarEntry: {
+        starts: "startsAt",
+        ends: "endsAt",
+        title: "service.title",
+        place: "room.name",
+        live: ["booked", "attended"],
+        zone: "timezone",
+        who: "staffMember.name",
+        says: {
+          pending: "to_pay",
+          unpaid: "to_pay",
+          attended: "came",
+          no_show: "missed",
+          cancelled: "cancelled",
+          late_cancelled: "cancelled",
+          excused: "cancelled",
+          cancelled_by_us: "called_off",
+        },
       },
       // Before an appointment (stage 44, ADRs 0641 and 0644): what the business attaches here is
       // due before the client's appointment is booked.

@@ -2619,7 +2619,8 @@ made it. A fetch answers while the account is active and may still call that too
 account's time claims from 14 days back to 120 days ahead (bounded, never the history); every other
 token gets the surface's own 404. Deactivation and a role, pack role or grant change that takes the
 tool away delete the row in their batch. Limited per address and per token; private, unindexed,
-no Referer. The file is written by `packages/calendar-file`, the zero-dependency iCalendar writer the
+no Referer. The file is written by `packages/calendar-file` (its code in `packages/sdk/src/calendar-file.ts`, which the
+typed client uses too), the zero-dependency iCalendar writer the
 email gatekeeper's calendar file (ADR 0571) shares. A tool may declare `redactResult`: answer keys
 never kept in the audit log, an approval or a stored idempotent reply.
 
@@ -2643,6 +2644,16 @@ window, one statement per declaring object. Since step 2, Bookings declares it o
 `bookings.booking` and Ticketing on `ticketing.ticket`, and the organisation's names setting
 (`calendarNames` on `customer.settings.*`, `customers/settings.ts`, default on) is read on every
 fetch: off, every title is "Booking at" the business.
+
+**The customer's calendar** (stage 142, [ADR 2020](adr/2020-one-calendar-for-everything-booked.md),
+`packages/core/src/customers/calendar.ts`, `operations/me-calendar.ts`): `me.calendar` answers the same
+declared entries to the customer themselves, from one day to another (at most 62), with the feed's query
+(`customers/calendar-entries.ts`), so the seam decides whose they are. It reads two more paths, `zone` and
+`who`, and gives each state the word its pack declares (`says`), so it also holds waitlisted, unpaid and
+past entries. Each names its kind and id, and its pack's account section. The logic of the month, the list
+and the kept copy for no signal is `packages/client/src/calendar.ts`; the screens are the base blocks
+`native-calendar` (the app gives it a page for each kind of entry, `openers`) and `web-calendar`. The host
+lists the base sections `calendar` and `calendarLink` while an active shipped pack declares an entry.
 
 **Checklists** (stage 45 step 4b, [ADR 0650](adr/0650-checklists-templates-runs-ticks-and-a-done-run-kept-unchanged.md),
 `packages/core/src/checklists/`, `operations/checklist.ts`, migration 0815): a platform piece any

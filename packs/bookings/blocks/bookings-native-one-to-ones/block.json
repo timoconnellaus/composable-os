@@ -22,10 +22,11 @@
     "book-one-to-one.tsx",
     "my-one-to-one.tsx",
     "choices.tsx",
+    "calendar-opener.tsx",
     "page.tsx",
     "LICENSE"
   ],
-  "dependsOn": ["native-agree", "native-base"],
+  "dependsOn": ["native-agree", "native-base", "native-calendar"],
   "packages": {
     "@composable-os/client": "*",
     "@composable-os/pack-bookings": "*"

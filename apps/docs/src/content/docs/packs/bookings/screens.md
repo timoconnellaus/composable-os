@@ -53,6 +53,12 @@ Web. Paying for one class on a gym's site (stage 31a step 8, a drop-in): the wee
 
 <img class="cos-screen" src="/screens/bookings-drop-in.png" alt="bookings-drop-in, drawn with dummy data" width="720" height="700" loading="lazy" decoding="async" />
 
+### bookings-native-calendar
+
+Native. The Calendar tab of a gym's phone app (stage 142): the shared calendar (native-calendar), with class bookings opened on their own page. [The block](/reference/blocks/bookings-native-calendar/).
+
+<img class="cos-screen cos-screen-native" src="/screens/bookings-native-calendar.png" alt="bookings-native-calendar, drawn with dummy data" width="390" height="844" loading="lazy" decoding="async" />
+
 ### bookings-native-check-in
 
 Native. The member's code to check in at the door (stage 96 step 9), opened from Account in the gym's app: the code to scan, its digits to type instead, and the way to the check-in PIN. [The block](/reference/blocks/bookings-native-check-in/).
@@ -73,7 +79,7 @@ Native. A gym's phone app for its members: the five tabs a member gets on the sh
 
 ### bookings-native-one-to-ones
 
-Native. One to ones on a gym's phone app: what a member can book under Book, and their own coming up. [The block](/reference/blocks/bookings-native-one-to-ones/).
+Native. One to ones on a gym's phone app: what a member can book, under Book. [The block](/reference/blocks/bookings-native-one-to-ones/).
 
 <img class="cos-screen cos-screen-native" src="/screens/bookings-native-one-to-ones.png" alt="bookings-native-one-to-ones, drawn with dummy data" width="390" height="844" loading="lazy" decoding="async" />
 

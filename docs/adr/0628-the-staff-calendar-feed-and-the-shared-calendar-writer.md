@@ -148,3 +148,8 @@ The feed's token code (`packages/core/src/feeds/token.ts`) and its route
 too. The staff feed is that module with the values above (its prefix, PRODID, name, bindings, rate
 limit keys and log line), and answers byte for byte as before: its tests pass unchanged. Its tokens
 stay in `core_staff_feed`; a customer's token is never looked up here.
+
+## Amended 2026-12-25 (stage 142, ADR 2020)
+The calendar writer's code is in the SDK (`@composable-os/sdk/calendar-file`), since the typed client,
+which is published, makes a customer's one-event file with it. `@composable-os/calendar-file` re-exports
+it, so nothing that imports it changed, and what it writes is the same byte for byte.

@@ -1048,7 +1048,19 @@ One person's place in one class.
     "live": [
       "booked",
       "attended"
-    ]
+    ],
+    "zone": "class.timezone",
+    "who": "class.staffMember.name",
+    "says": {
+      "waiting": "waiting",
+      "pending": "to_pay",
+      "attended": "came",
+      "no_show": "missed",
+      "cancelled": "cancelled",
+      "late_cancelled": "cancelled",
+      "excused": "cancelled",
+      "cancelled_by_us": "called_off"
+    }
   }
 }
 ```
@@ -1301,7 +1313,7 @@ One booked one-to-one session: a client, a staff member, a service, a start and 
 | Title field | `title` |
 | Listed in | the menu, in its suggested place |
 | Suggested place | `bookings`, position 33 |
-| Behaviours | [`staffed`](/reference/behaviours/#staffed), [`occupies`](/reference/behaviours/#occupies), [`byHand`](/reference/behaviours/#byhand), [`allowance`](/reference/behaviours/#allowance), [`customer`](/reference/behaviours/#customer), [`agreements`](/reference/behaviours/#agreements), [`states`](/reference/behaviours/#states) |
+| Behaviours | [`staffed`](/reference/behaviours/#staffed), [`occupies`](/reference/behaviours/#occupies), [`byHand`](/reference/behaviours/#byhand), [`allowance`](/reference/behaviours/#allowance), [`customer`](/reference/behaviours/#customer), [`calendarEntry`](/reference/behaviours/#calendarentry), [`agreements`](/reference/behaviours/#agreements), [`states`](/reference/behaviours/#states) |
 | Indexes | `startsAt`; `staffMember, startsAt`; `person, startsAt`; `state, startsAt`; `service`; `endsAt` |
 
 ### Fields
@@ -1540,6 +1552,28 @@ One booked one-to-one session: a client, a staff member, a service, a start and 
     "guardians": {
       "write": true,
       "madeBy": "madeBy"
+    }
+  },
+  "calendarEntry": {
+    "starts": "startsAt",
+    "ends": "endsAt",
+    "title": "service.title",
+    "place": "room.name",
+    "live": [
+      "booked",
+      "attended"
+    ],
+    "zone": "timezone",
+    "who": "staffMember.name",
+    "says": {
+      "pending": "to_pay",
+      "unpaid": "to_pay",
+      "attended": "came",
+      "no_show": "missed",
+      "cancelled": "cancelled",
+      "late_cancelled": "cancelled",
+      "excused": "cancelled",
+      "cancelled_by_us": "called_off"
     }
   },
   "agreements": {

@@ -335,7 +335,10 @@ export const oneToOneAnswers: Answers<BookingsOperations> = {
   "x.bookings.oneToOneTimes": freeTimes,
   "x.bookings.oneToOneCheck": check,
   "x.bookings.bookOneToOne": booking,
-  "x.bookings.myOneToOnes": comingUp,
+  "x.bookings.myOneToOnes": ({ appointmentId }) => ({
+    ...comingUp,
+    oneToOnes: comingUp.oneToOnes.filter((o) => !appointmentId || o.id === appointmentId),
+  }),
   "x.bookings.cancelOneToOne": cancelling,
   "x.bookings.moveOneToOne": (input) => ({
     result: "booked",

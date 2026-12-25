@@ -100,3 +100,8 @@ My account's one subscriptions part); a native shell gives each pack's screen `o
 Where this ADR says D1, read the client's Postgres schema, which the host reaches through
 Hyperdrive; the decision stands. D1's own limits no longer bind; the bounds set from them stay in
 the code as they are.
+
+## Amended 2026-12-25 (stage 142, ADR 2020)
+Two more base sections, `calendar` (order 0, before the packs') and `calendarLink` (order 91). The host
+lists both only while a shipped, active pack declares a `calendarEntry`. A shell with no part for one
+leaves it out, as with any base section.

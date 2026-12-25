@@ -28,6 +28,7 @@ const ROLES = {
   primary: "native-primary",
   onPrimary: "native-onprimary",
   primaryText: "native-primarytext",
+  child: "native-child",
   border: "native-border",
   buttonBorder: "native-buttonborder",
   danger: "native-danger",

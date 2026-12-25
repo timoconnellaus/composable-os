@@ -286,29 +286,6 @@ const BEFORE: Record<string, Record<string, unknown>> = {
       },
     },
     calendar: { date: "startsAt", end: "endsAt" },
-    customer: {
-      createOnly: ["service", "staffMember", "startsAt", "endsAt", "holder"],
-      field: "person",
-      guardians: { madeBy: "madeBy", write: true },
-      read: [
-        "person",
-        "service",
-        "lengthOption",
-        "staffMember",
-        "room",
-        "startsAt",
-        "endsAt",
-        "timezone",
-        "state",
-        "holder",
-        "uses",
-        "paidOtherwise",
-        "owes",
-        "amount",
-        "paidAt",
-      ],
-      write: ["service", "staffMember", "startsAt", "endsAt", "state", "holder"],
-    },
     description:
       "One booked one-to-one session: a client, a {term:staffmember}, a service, a start and an end, and the room it takes.",
     fields: {
@@ -1162,7 +1139,12 @@ describe("adopted by Bookings and Jobs", () => {
       expect(Object.keys(after.fields), `${name}: fields and their order`).toEqual(
         Object.keys(before.fields as Obj),
       );
-      expect(behaviour(after), name).toEqual(behaviour(before));
+      // An appointment's client reads it, and has it in their calendar, since stage 142 (ADR 2021).
+      const { customer, calendarEntry, ...main } = after;
+      const compared = name === "bookings.appointment" ? main : after;
+      if (name === "bookings.appointment")
+        expect([customer, calendarEntry]).not.toContain(undefined);
+      expect(behaviour(compared as Obj), name).toEqual(behaviour(before));
     }
   });
 });

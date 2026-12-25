@@ -8,6 +8,7 @@
 @source "../../../packages/ui/src";
 @source "../../../apps/app/src/components";
 @source "../../../packs";
+@source "../../../blocks";
 @source "../waiting";
 
 html,

@@ -1,23 +1,18 @@
-// One to ones on a gym's phone app: what a member can book under Book, and their own coming up.
+// One to ones on a gym's phone app: what a member can book, under Book.
 // Follows the owner's drawing (.kim/mockups/gym/coaching/, "book-a-coach" and "cancel-late").
-// The app puts it on Book beside the classes:
+// The app puts it on Book beside the classes, and the page of one already booked on Calendar
+// (calendar-opener.tsx):
 //
 //   const oneToOnes = useOneToOnesPart({ bookings, agreements, mediaUrl });
-//   memberTabs({ …, book: oneToOnes ? [oneToOnes] : [] })
+//   memberTabs({ …, book: oneToOnes ? [oneToOnes] : [], calendar: calendarTab({ …, openers }) })
 //
 // A business that offers customers none has no such switch at all.
 import type { BookingsHooks, MyOneToOne } from "@composable-os/pack-bookings/client";
-import {
-  bookedWith,
-  lengthsAndPrice,
-  minutesWith,
-  oneToOneTime,
-} from "@composable-os/pack-bookings/client";
+import { bookedWith, lengthsAndPrice } from "@composable-os/pack-bookings/client";
 import { t } from "@composable-os/pack-bookings/messages";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { EmptyState } from "../native-base/empty-state.tsx";
-import { GroupHeading } from "../native-base/group-heading.tsx";
 import { ItemRow } from "../native-base/item-row.tsx";
 import { List } from "../native-base/list.tsx";
 import { Banner, Notice, NoticeBar } from "../native-base/notice.tsx";
@@ -89,8 +84,8 @@ export function OneToOnesScreen({
 }: OneToOnesProps & { context: Pick<TabPartContext, "from"> }) {
   const offered = bookings.useOneToOnes();
   const family = bookings.useFamily();
-  // Theirs and their children's in one list: a parent has one place to look.
   const people = family.data?.people ?? [];
+  // Read so that an Undo that would cost something can open the one it is about.
   const mine = bookings.useMyOneToOnes({ everyone: true });
   const cancel = bookings.useCancelOneToOne();
   const [opened, setOpened] = useState<Opened | null>(null);
@@ -199,33 +194,6 @@ export function OneToOnesScreen({
               line={t("gym.oneToOne.noneOfferedLine")}
             />
           )}
-          {theirs.length ? (
-            <>
-              <GroupHeading label={t("gym.oneToOne.comingUp")} hasCount={false} />
-              <List>
-                {theirs.map((o, i) => {
-                  const forName = nameOf(o);
-                  return (
-                    <ItemRow
-                      key={o.id}
-                      divider={i > 0}
-                      title={oneToOneTime(o)}
-                      detail={[
-                        o.title,
-                        minutesWith(o.minutes, o.staffMember?.name),
-                        forName ? t("gym.oneToOne.forName", { name: forName }) : "",
-                      ]
-                        .filter(Boolean)
-                        .join(" · ")}
-                      hasStatus={false}
-                      onPress={() => open({ mine: o.id })}
-                    />
-                  );
-                })}
-              </List>
-            </>
-          ) : null}
-          {mine.error ? <CouldNotLoad onAgain={reload} /> : null}
         </Screen>
       </View>
       {notice && undoes ? (

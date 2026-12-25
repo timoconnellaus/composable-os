@@ -1,10 +1,10 @@
 ---
 title: "bookings-native-one-to-ones"
-description: "One to ones on a gym's phone app: what a member can book under Book, and their own coming up."
+description: "One to ones on a gym's phone app: what a member can book, under Book."
 editUrl: false
 ---
 
-One to ones on a gym's phone app: what a member can book under Book, and their own coming up. Follows the owner's drawing (.kim/mockups/gym/coaching/, "book-a-coach" and "cancel-late"). The app puts it on Book beside the classes: const oneToOnes = useOneToOnesPart({ bookings, agreements, mediaUrl }); memberTabs({ …, book: oneToOnes ? [oneToOnes] : [] }) A business that offers customers none has no such switch at all.
+One to ones on a gym's phone app: what a member can book, under Book. Follows the owner's drawing (.kim/mockups/gym/coaching/, "book-a-coach" and "cancel-late"). The app puts it on Book beside the classes, and the page of one already booked on Calendar (calendar-opener.tsx): const oneToOnes = useOneToOnesPart({ bookings, agreements, mediaUrl }); memberTabs({ …, book: oneToOnes ? [oneToOnes] : [], calendar: calendarTab({ …, openers }) }) A business that offers customers none has no such switch at all.
 
 <img class="cos-screen cos-screen-native" src="/screens/bookings-native-one-to-ones.png" alt="bookings-native-one-to-ones, drawn with dummy data" width="390" height="844" loading="lazy" decoding="async" />
 
@@ -15,8 +15,8 @@ Drawn with dummy data.
 | Skin | native |
 | Pack | [bookings](/packs/bookings/screens/) |
 | Add it | `cos add bookings-native-one-to-ones` |
-| Files | `one-to-ones-part.tsx`, `book-one-to-one.tsx`, `my-one-to-one.tsx`, `choices.tsx`, `page.tsx`, `LICENSE` |
-| Depends on | [native-agree](/reference/blocks/native-agree/), [native-base](/reference/blocks/native-base/) |
+| Files | `one-to-ones-part.tsx`, `book-one-to-one.tsx`, `my-one-to-one.tsx`, `choices.tsx`, `calendar-opener.tsx`, `page.tsx`, `LICENSE` |
+| Depends on | [native-agree](/reference/blocks/native-agree/), [native-base](/reference/blocks/native-base/), [native-calendar](/reference/blocks/native-calendar/) |
 | Packages | `@composable-os/client`, `@composable-os/pack-bookings` |
 
 ## Operations it calls

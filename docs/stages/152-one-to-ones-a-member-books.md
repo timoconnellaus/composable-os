@@ -109,5 +109,5 @@ they can book (piece 17).
   the gym, and the reminder. Off until a person connects the gym's email, as a class's are.
 
 - **Step 4** — built — PR #1322 — The screens: the phone, the website and My account, the coach's day and the
-  set-up under Class settings; demo data. Left for piece 02: a member's coming up in the shared
-  calendar. A real phone is not tried yet.
+  set-up under Class settings; demo data. On the phone one
+  already booked opens from the Calendar tab (stage 142). A real phone is not tried yet.

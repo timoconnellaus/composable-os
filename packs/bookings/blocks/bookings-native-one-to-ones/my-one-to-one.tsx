@@ -19,6 +19,7 @@ import { Button } from "../native-base/button.tsx";
 import { Fact } from "../native-base/fact.tsx";
 import { GroupHeading } from "../native-base/group-heading.tsx";
 import { List } from "../native-base/list.tsx";
+import { Notice } from "../native-base/notice.tsx";
 import { Sheet } from "../native-base/sheet.tsx";
 import { Text } from "../native-base/text.tsx";
 import { theme } from "../native-base/theme.ts";
@@ -34,6 +35,9 @@ export function MyOneToOnePage({
   onBack,
   onChanged,
   onStale,
+  state,
+  toPhone,
+  said,
 }: {
   bookings: Pick<BookingsHooks, "useOneToOneTimes" | "useCancelOneToOne" | "useMoveOneToOne">;
   one: MyOneToOne;
@@ -46,6 +50,12 @@ export function MyOneToOnePage({
   onChanged: (said: string) => void;
   /** What is shown may be out of date: read it again. */
   onStale: () => void;
+  /** How it stands once it is over or called off: "Came", "Cancelled". */
+  state?: { label: string; value: string } | null;
+  /** "Add to phone calendar", where the app can. */
+  toPhone?: { label: string; onPress: () => void } | null;
+  /** What was just done here, said for a few seconds. */
+  said?: string | null;
 }) {
   const run = useOneToOneChange({ useState }, bookings, one, {
     changed: onChanged,
@@ -93,6 +103,7 @@ export function MyOneToOnePage({
     { label: t("gym.bookings.where"), value: one.video ? "" : (one.room ?? "") },
     { label: t("gym.oneToOne.paidWith"), value: paidLine(one, currency) },
     { label: t("gym.oneToOne.freeToChange"), value: one.freeUntil ? freeUntilLabel(one) : "" },
+    ...(state ? [state] : []),
   ].filter((fact) => fact.value);
   const link = one.videoLink;
   const asked = run.asked;
@@ -123,6 +134,14 @@ export function MyOneToOnePage({
             label={t("gym.oneToOne.joinVideo")}
             onPress={() => void Linking.openURL(link)}
           />
+        ) : null}
+        {toPhone ? (
+          <Button quiet size="large" label={toPhone.label} onPress={toPhone.onPress} />
+        ) : null}
+        {said ? (
+          <View accessibilityLiveRegion="polite">
+            <Notice tone="done" message={said} hasAction={false} />
+          </View>
         ) : null}
         {booked && one.freeUntil ? (
           <Button
