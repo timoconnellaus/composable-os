@@ -10128,6 +10128,26 @@
               "string",
               "null"
             ]
+          },
+          "numbersChanged": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "words": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "name",
+                "words"
+              ],
+              "additionalProperties": false
+            },
+            "description": "The business's numbers it states ({free cancel time}) that its newest version says as they were before: it needs a new version. Empty when it is up to date"
           }
         },
         "required": [
@@ -10140,7 +10160,8 @@
           "agreeFrom",
           "points",
           "draftUpdatedAt",
-          "retiredAt"
+          "retiredAt",
+          "numbersChanged"
         ],
         "additionalProperties": false
       },
@@ -11284,6 +11305,26 @@
               "string",
               "null"
             ]
+          },
+          "numbersChanged": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "words": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "name",
+                "words"
+              ],
+              "additionalProperties": false
+            },
+            "description": "The business's numbers it states ({free cancel time}) that its newest version says as they were before: it needs a new version. Empty when it is up to date"
           }
         },
         "required": [
@@ -11296,7 +11337,8 @@
           "agreeFrom",
           "points",
           "draftUpdatedAt",
-          "retiredAt"
+          "retiredAt",
+          "numbersChanged"
         ],
         "additionalProperties": false
       },
@@ -11571,7 +11613,7 @@
           },
           "hash": {
             "type": "string",
-            "description": "Hash of everything a version made from it would hold"
+            "description": "Hash of everything a version made from it now would hold, its numbers put in"
           }
         },
         "required": [
@@ -11894,6 +11936,26 @@
               "null"
             ]
           },
+          "numbersChanged": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "words": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "name",
+                "words"
+              ],
+              "additionalProperties": false
+            },
+            "description": "The business's numbers it states ({free cancel time}) that its newest version says as they were before: it needs a new version. Empty when it is up to date"
+          },
           "draft": {
             "type": "object",
             "properties": {
@@ -12004,7 +12066,7 @@
               },
               "hash": {
                 "type": "string",
-                "description": "Hash of everything a version made from it would hold"
+                "description": "Hash of everything a version made from it now would hold, its numbers put in"
               }
             },
             "required": [
@@ -12153,6 +12215,7 @@
           "points",
           "draftUpdatedAt",
           "retiredAt",
+          "numbersChanged",
           "draft",
           "versions"
         ],
@@ -12585,6 +12648,26 @@
                     "string",
                     "null"
                   ]
+                },
+                "numbersChanged": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "type": "string"
+                      },
+                      "words": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "name",
+                      "words"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "description": "The business's numbers it states ({free cancel time}) that its newest version says as they were before: it needs a new version. Empty when it is up to date"
                 }
               },
               "required": [
@@ -12597,7 +12680,8 @@
                 "agreeFrom",
                 "points",
                 "draftUpdatedAt",
-                "retiredAt"
+                "retiredAt",
+                "numbersChanged"
               ],
               "additionalProperties": false
             }
@@ -13362,6 +13446,26 @@
                   "string",
                   "null"
                 ]
+              },
+              "numbersChanged": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "words": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "words"
+                  ],
+                  "additionalProperties": false
+                },
+                "description": "The business's numbers it states ({free cancel time}) that its newest version says as they were before: it needs a new version. Empty when it is up to date"
               }
             },
             "required": [
@@ -13374,7 +13478,8 @@
               "agreeFrom",
               "points",
               "draftUpdatedAt",
-              "retiredAt"
+              "retiredAt",
+              "numbersChanged"
             ],
             "additionalProperties": false
           },
@@ -13510,11 +13615,16 @@
               "intact"
             ],
             "additionalProperties": false
+          },
+          "draftRev": {
+            "type": "number",
+            "description": "The working copy's rev afterwards"
           }
         },
         "required": [
           "document",
-          "version"
+          "version",
+          "draftRev"
         ],
         "additionalProperties": false
       },
@@ -13704,7 +13814,7 @@
               },
               "hash": {
                 "type": "string",
-                "description": "Hash of everything a version made from it would hold"
+                "description": "Hash of everything a version made from it now would hold, its numbers put in"
               },
               "kind": {
                 "type": "string",
@@ -14850,6 +14960,26 @@
               "string",
               "null"
             ]
+          },
+          "numbersChanged": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "words": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "name",
+                "words"
+              ],
+              "additionalProperties": false
+            },
+            "description": "The business's numbers it states ({free cancel time}) that its newest version says as they were before: it needs a new version. Empty when it is up to date"
           }
         },
         "required": [
@@ -14862,7 +14992,8 @@
           "agreeFrom",
           "points",
           "draftUpdatedAt",
-          "retiredAt"
+          "retiredAt",
+          "numbersChanged"
         ],
         "additionalProperties": false
       },
@@ -135500,6 +135631,90 @@
       "invalidates": []
     },
     {
+      "name": "wording.numbers",
+      "description": "The numbers this business's own words may state and what each says now: {free cancel time} in a house rule, a \"Good to know\" line or a paper people sign is always the number in its settings. With `texts`, those texts with the numbers put in; with `of`, one record's own numbers first (a class type with its own free cancel time). Read-only.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "texts": {
+            "default": [],
+            "maxItems": 200,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 2000
+            }
+          },
+          "of": {
+            "description": "A record that may have numbers of its own",
+            "type": "object",
+            "properties": {
+              "object": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 81
+              },
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64
+              }
+            },
+            "required": [
+              "object",
+              "id"
+            ]
+          }
+        }
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "numbers": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "words": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "name",
+                "words",
+                "label"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "texts": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The texts given, in order, with the numbers put in"
+          }
+        },
+        "required": [
+          "numbers",
+          "texts"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
       "name": "x.bookings.bookAppointment",
       "description": "Staff book a one-to-one session (an appointment) for a client: a service, a start time, a staff member (or none: the first qualified staff member free then), and the client (personId; look them up with findPeople). It ends after the service's length, or the length lengthId names. The host refuses it when the staff member is on anything else then (a class, a duty or another session, the service's buffer included), when no room the service needs is free, when the staff member has no staff account, or when nothing the client holds pays for the service; staff may book any time, outside the booking windows and the staff member's open hours, and are told what it was made with (warnings: the staff member away, not qualified, outside open hours, the client busy). It spends one session of a pass or membership covering the service, unless paidAtDesk. The room is the first of the service's rooms free then unless roomId names one. Audited. (Extension tool from Bookings 0.1.0.)",
       "risk": "write",
@@ -135818,6 +136033,7 @@
         ]
       },
       "invalidates": [
+        "x.bookings.bringSetup",
         "x.bookings.classList",
         "x.bookings.coachOneToOne",
         "x.bookings.coachOneToOnes",
@@ -135827,7 +136043,8 @@
         "x.bookings.oneToOneSetup",
         "x.bookings.roster",
         "x.bookings.staffMemberDay",
-        "x.bookings.streams"
+        "x.bookings.streams",
+        "x.bookings.whatToBring"
       ],
       "pack": "bookings"
     },
@@ -135946,6 +136163,37 @@
             "default": false,
             "description": "Join online, taking no place in the room: only for a class that is here or online (its online, not only). Everyone in an online-only class joins online, with it or without.",
             "type": "boolean"
+          },
+          "gear": {
+            "maxItems": 20,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "item": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64,
+                  "description": "The thing's id (see whatToBring)"
+                },
+                "way": {
+                  "type": "string",
+                  "enum": [
+                    "own",
+                    "borrow",
+                    "buy",
+                    "none"
+                  ],
+                  "description": "own (they have some), borrow, buy, or none (go without, only for nice to have)"
+                }
+              },
+              "required": [
+                "item",
+                "way"
+              ],
+              "additionalProperties": {}
+            },
+            "description": "How they have each thing it needs (see whatToBring). Nobody books themselves without saying so for each must-have; `own` is always enough."
           }
         },
         "required": [
@@ -136068,9 +136316,10 @@
                   "ages",
                   "birth_date_needed",
                   "on_hold",
-                  "limited"
+                  "limited",
+                  "gear"
                 ],
-                "description": "used_up: their plan's or pass's classes for that week, month or in all are used (see offer). overlap: they are in another class at the same time. in_row: straight before or after another, and two in a row is not allowed. most_in_day, most_at_once: they have as many classes booked as one person may, on that day or in all. ages: the class is for other ages (see ages, and message says how old they are). birth_date_needed: the class has ages and no date of birth is held (see ages): the customer gives it once, staff add it to the person, then try again. on_hold: the person's bookings are on hold (until when, in message). limited: it is outside what this one person can book. Staff may book them anyway when anyway names a code. no_drop_in: the class cannot be paid for online (no drop-in price). ask_desk: the address given cannot be used. try_later: too many places are held for payment just now. waitlist_closed: the class is full and it is too close to the start to wait for a place (nobody is moved in from the waitlist then). not_open: booking has not opened yet (see opensAt). closed: booking has closed. not_online: this class is not joined online. not_running: the class was cancelled or is over. person_exists: someone on file has that email (see people). possible_duplicates: people on file may be this person (see people; book one of them, or ask again with confirmNew). staff_only: this class is booked by the business. no_use: nothing the customer holds can pay for it (see detail). already_booked: they already have a place. full: no places left. too_late: the class has started, so it cannot be cancelled. not_found: no such class or booking of theirs. changed: it changed meanwhile; try again."
+                "description": "gear: it needs something they have not said how they have (see whatToBring), or a way that is no longer offered: ask again with gear. used_up: their plan's or pass's classes for that week, month or in all are used (see offer). overlap: they are in another class at the same time. in_row: straight before or after another, and two in a row is not allowed. most_in_day, most_at_once: they have as many classes booked as one person may, on that day or in all. ages: the class is for other ages (see ages, and message says how old they are). birth_date_needed: the class has ages and no date of birth is held (see ages): the customer gives it once, staff add it to the person, then try again. on_hold: the person's bookings are on hold (until when, in message). limited: it is outside what this one person can book. Staff may book them anyway when anyway names a code. no_drop_in: the class cannot be paid for online (no drop-in price). ask_desk: the address given cannot be used. try_later: too many places are held for payment just now. waitlist_closed: the class is full and it is too close to the start to wait for a place (nobody is moved in from the waitlist then). not_open: booking has not opened yet (see opensAt). closed: booking has closed. not_online: this class is not joined online. not_running: the class was cancelled or is over. person_exists: someone on file has that email (see people). possible_duplicates: people on file may be this person (see people; book one of them, or ask again with confirmNew). staff_only: this class is booked by the business. no_use: nothing the customer holds can pay for it (see detail). already_booked: they already have a place. full: no places left. too_late: the class has started, so it cannot be cancelled. not_found: no such class or booking of theirs. changed: it changed meanwhile; try again."
               },
               "message": {
                 "type": "string"
@@ -136261,6 +136510,7 @@
         ]
       },
       "invalidates": [
+        "x.bookings.bringSetup",
         "x.bookings.classList",
         "x.bookings.coachOneToOne",
         "x.bookings.coachOneToOnes",
@@ -136270,8 +136520,466 @@
         "x.bookings.oneToOneSetup",
         "x.bookings.roster",
         "x.bookings.staffMemberDay",
-        "x.bookings.streams"
+        "x.bookings.streams",
+        "x.bookings.whatToBring"
       ],
+      "pack": "bookings"
+    },
+    {
+      "name": "x.bookings.bringRemove",
+      "description": "Remove a house rule (ruleId), or a thing people need (gearId): nobody is asked for it any more. What is already booked keeps what was said. It goes to Trash. (Extension tool from Bookings 0.1.0.)",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "ruleId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "gearId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "string",
+            "const": "removed"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.bookings.bringSetup",
+        "x.bookings.classList",
+        "x.bookings.coachOneToOne",
+        "x.bookings.coachOneToOnes",
+        "x.bookings.coachTimes",
+        "x.bookings.day",
+        "x.bookings.findPeople",
+        "x.bookings.oneToOneSetup",
+        "x.bookings.roster",
+        "x.bookings.staffMemberDay",
+        "x.bookings.streams",
+        "x.bookings.whatToBring"
+      ],
+      "pack": "bookings"
+    },
+    {
+      "name": "x.bookings.bringSave",
+      "description": "Save what a class type, a one to one or a room needs (gearIds, in the order asked) and what is good to know before it: short lines, some with a time ('No shaving', before, 12 hours; 'Arrive', early, 10 minutes). People read them before they book, on their booking and in the reminder. (Extension tool from Bookings 0.1.0.)",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "classType",
+              "service",
+              "room"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "gearIds": {
+            "maxItems": 20,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
+          },
+          "know": {
+            "type": "object",
+            "properties": {
+              "lines": {
+                "maxItems": 20,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "text": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 140
+                    },
+                    "when": {
+                      "type": "string",
+                      "enum": [
+                        "before",
+                        "early"
+                      ],
+                      "description": "before: 'in the 12 hours before'. early: '10 minutes early'"
+                    },
+                    "amount": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 999
+                    },
+                    "unit": {
+                      "type": "string",
+                      "enum": [
+                        "minutes",
+                        "hours",
+                        "days",
+                        "weeks"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "text"
+                  ],
+                  "additionalProperties": {}
+                }
+              }
+            },
+            "required": [
+              "lines"
+            ],
+            "additionalProperties": {},
+            "description": "Good to know, as it is kept: whole, in order"
+          }
+        },
+        "required": [
+          "kind",
+          "id",
+          "gearIds",
+          "know"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "string",
+            "const": "saved"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.bookings.bringSetup",
+        "x.bookings.classList",
+        "x.bookings.coachOneToOne",
+        "x.bookings.coachOneToOnes",
+        "x.bookings.coachTimes",
+        "x.bookings.day",
+        "x.bookings.findPeople",
+        "x.bookings.oneToOneSetup",
+        "x.bookings.roster",
+        "x.bookings.staffMemberDay",
+        "x.bookings.streams",
+        "x.bookings.whatToBring"
+      ],
+      "pack": "bookings"
+    },
+    {
+      "name": "x.bookings.bringSetup",
+      "description": "Everything the House rules and gear screen shows: the house rules and where each shows; the gear, whether it is a must-have, and how it can be borrowed or bought; what each class type, one to one and room needs and what is good to know before it; the shop products and plans gear can be tied to (null where that pack is not installed); and the numbers of the business's settings its words may state, each as {name}. Read-only. (Extension tool from Bookings 0.1.0.)",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "rules": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "rule": {
+                  "type": "string"
+                },
+                "more": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "roomId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "classTypeId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "rule",
+                "more",
+                "roomId",
+                "classTypeId"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "gear": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "must": {
+                  "type": "boolean"
+                },
+                "borrow": {
+                  "type": "boolean"
+                },
+                "borrowPrice": {
+                  "description": "Null: free",
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "start": {
+                  "type": "string",
+                  "enum": [
+                    "none",
+                    "borrow",
+                    "buy"
+                  ],
+                  "description": "What everybody starts on until they say"
+                },
+                "buyId": {
+                  "description": "The shop product they can buy",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "freeWith": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "The plans it is free with"
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "must",
+                "borrow",
+                "borrowPrice",
+                "start",
+                "buyId",
+                "freeWith"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "places": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "classType",
+                    "service",
+                    "room"
+                  ]
+                },
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "gearIds": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "know": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "text": {
+                        "type": "string"
+                      },
+                      "when": {
+                        "type": "string",
+                        "enum": [
+                          "before",
+                          "early"
+                        ]
+                      },
+                      "amount": {
+                        "type": "number"
+                      },
+                      "unit": {
+                        "type": "string",
+                        "enum": [
+                          "minutes",
+                          "hours",
+                          "days",
+                          "weeks"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "text"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "kind",
+                "id",
+                "name",
+                "gearIds",
+                "know"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "products": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "price": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "price"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "plans": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "numbers": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "words": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "name",
+                "words",
+                "label"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "rules",
+          "gear",
+          "places",
+          "products",
+          "plans",
+          "numbers"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [],
       "pack": "bookings"
     },
     {
@@ -136470,6 +137178,7 @@
         ]
       },
       "invalidates": [
+        "x.bookings.bringSetup",
         "x.bookings.classList",
         "x.bookings.coachOneToOne",
         "x.bookings.coachOneToOnes",
@@ -136479,7 +137188,8 @@
         "x.bookings.oneToOneSetup",
         "x.bookings.roster",
         "x.bookings.staffMemberDay",
-        "x.bookings.streams"
+        "x.bookings.streams",
+        "x.bookings.whatToBring"
       ],
       "pack": "bookings"
     },
@@ -136529,6 +137239,7 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "x.bookings.bringSetup",
         "x.bookings.classList",
         "x.bookings.coachOneToOne",
         "x.bookings.coachOneToOnes",
@@ -136538,7 +137249,8 @@
         "x.bookings.oneToOneSetup",
         "x.bookings.roster",
         "x.bookings.staffMemberDay",
-        "x.bookings.streams"
+        "x.bookings.streams",
+        "x.bookings.whatToBring"
       ],
       "pack": "bookings"
     },
@@ -136599,6 +137311,7 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "x.bookings.bringSetup",
         "x.bookings.classList",
         "x.bookings.coachOneToOne",
         "x.bookings.coachOneToOnes",
@@ -136608,7 +137321,8 @@
         "x.bookings.oneToOneSetup",
         "x.bookings.roster",
         "x.bookings.staffMemberDay",
-        "x.bookings.streams"
+        "x.bookings.streams",
+        "x.bookings.whatToBring"
       ],
       "pack": "bookings"
     },
@@ -136704,9 +137418,10 @@
                   "ages",
                   "birth_date_needed",
                   "on_hold",
-                  "limited"
+                  "limited",
+                  "gear"
                 ],
-                "description": "used_up: their plan's or pass's classes for that week, month or in all are used (see offer). overlap: they are in another class at the same time. in_row: straight before or after another, and two in a row is not allowed. most_in_day, most_at_once: they have as many classes booked as one person may, on that day or in all. ages: the class is for other ages (see ages, and message says how old they are). birth_date_needed: the class has ages and no date of birth is held (see ages): the customer gives it once, staff add it to the person, then try again. on_hold: the person's bookings are on hold (until when, in message). limited: it is outside what this one person can book. Staff may book them anyway when anyway names a code. no_drop_in: the class cannot be paid for online (no drop-in price). ask_desk: the address given cannot be used. try_later: too many places are held for payment just now. waitlist_closed: the class is full and it is too close to the start to wait for a place (nobody is moved in from the waitlist then). not_open: booking has not opened yet (see opensAt). closed: booking has closed. not_online: this class is not joined online. not_running: the class was cancelled or is over. person_exists: someone on file has that email (see people). possible_duplicates: people on file may be this person (see people; book one of them, or ask again with confirmNew). staff_only: this class is booked by the business. no_use: nothing the customer holds can pay for it (see detail). already_booked: they already have a place. full: no places left. too_late: the class has started, so it cannot be cancelled. not_found: no such class or booking of theirs. changed: it changed meanwhile; try again."
+                "description": "gear: it needs something they have not said how they have (see whatToBring), or a way that is no longer offered: ask again with gear. used_up: their plan's or pass's classes for that week, month or in all are used (see offer). overlap: they are in another class at the same time. in_row: straight before or after another, and two in a row is not allowed. most_in_day, most_at_once: they have as many classes booked as one person may, on that day or in all. ages: the class is for other ages (see ages, and message says how old they are). birth_date_needed: the class has ages and no date of birth is held (see ages): the customer gives it once, staff add it to the person, then try again. on_hold: the person's bookings are on hold (until when, in message). limited: it is outside what this one person can book. Staff may book them anyway when anyway names a code. no_drop_in: the class cannot be paid for online (no drop-in price). ask_desk: the address given cannot be used. try_later: too many places are held for payment just now. waitlist_closed: the class is full and it is too close to the start to wait for a place (nobody is moved in from the waitlist then). not_open: booking has not opened yet (see opensAt). closed: booking has closed. not_online: this class is not joined online. not_running: the class was cancelled or is over. person_exists: someone on file has that email (see people). possible_duplicates: people on file may be this person (see people; book one of them, or ask again with confirmNew). staff_only: this class is booked by the business. no_use: nothing the customer holds can pay for it (see detail). already_booked: they already have a place. full: no places left. too_late: the class has started, so it cannot be cancelled. not_found: no such class or booking of theirs. changed: it changed meanwhile; try again."
               },
               "message": {
                 "type": "string"
@@ -136854,6 +137569,7 @@
         ]
       },
       "invalidates": [
+        "x.bookings.bringSetup",
         "x.bookings.classList",
         "x.bookings.coachOneToOne",
         "x.bookings.coachOneToOnes",
@@ -136863,7 +137579,148 @@
         "x.bookings.oneToOneSetup",
         "x.bookings.roster",
         "x.bookings.staffMemberDay",
-        "x.bookings.streams"
+        "x.bookings.streams",
+        "x.bookings.whatToBring"
+      ],
+      "pack": "bookings"
+    },
+    {
+      "name": "x.bookings.changeGear",
+      "description": "Change how somebody has the things their booking needs: their own, borrow or buy (see whatToBring). A customer changes their own booking, or a child's the business linked to them, until it starts and while nothing is paid; staff change anyone's. The host prices it. No money moves. (Extension tool from Bookings 0.1.0.)",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "bookingId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "A booking of a class"
+          },
+          "appointmentId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "Or a one to one"
+          },
+          "gear": {
+            "maxItems": 20,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "item": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64,
+                  "description": "The thing's id (see whatToBring)"
+                },
+                "way": {
+                  "type": "string",
+                  "enum": [
+                    "own",
+                    "borrow",
+                    "buy",
+                    "none"
+                  ],
+                  "description": "own (they have some), borrow, buy, or none (go without, only for nice to have)"
+                }
+              },
+              "required": [
+                "item",
+                "way"
+              ],
+              "additionalProperties": {}
+            }
+          }
+        },
+        "required": [
+          "gear"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "result": {
+                "type": "string",
+                "const": "saved"
+              },
+              "due": {
+                "type": "number",
+                "description": "What the gear comes to now, in the currency's major unit"
+              },
+              "paid": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "with_booking",
+                      "at_desk"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "result",
+              "due",
+              "paid"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "result": {
+                "type": "string",
+                "const": "refused"
+              },
+              "reason": {
+                "type": "string",
+                "enum": [
+                  "gear",
+                  "paid",
+                  "too_late",
+                  "not_found"
+                ],
+                "description": "gear: a must-have is not answered, or something is no longer offered. paid: it is paid for already, the desk changes it. too_late: it has started, or is not booked."
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "result",
+              "reason",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      },
+      "invalidates": [
+        "x.bookings.bringSetup",
+        "x.bookings.classList",
+        "x.bookings.coachOneToOne",
+        "x.bookings.coachOneToOnes",
+        "x.bookings.coachTimes",
+        "x.bookings.day",
+        "x.bookings.findPeople",
+        "x.bookings.oneToOneSetup",
+        "x.bookings.roster",
+        "x.bookings.staffMemberDay",
+        "x.bookings.streams",
+        "x.bookings.whatToBring"
       ],
       "pack": "bookings"
     },
@@ -137028,6 +137885,7 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "x.bookings.bringSetup",
         "x.bookings.classList",
         "x.bookings.coachOneToOne",
         "x.bookings.coachOneToOnes",
@@ -137037,7 +137895,8 @@
         "x.bookings.oneToOneSetup",
         "x.bookings.roster",
         "x.bookings.staffMemberDay",
-        "x.bookings.streams"
+        "x.bookings.streams",
+        "x.bookings.whatToBring"
       ],
       "pack": "bookings"
     },
@@ -137426,6 +138285,70 @@
                 "online": {
                   "type": "boolean",
                   "description": "They join online, and take no place in the room"
+                },
+                "gear": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "item": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "must": {
+                        "type": "boolean"
+                      },
+                      "way": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "enum": [
+                              "own",
+                              "borrow",
+                              "buy",
+                              "none"
+                            ],
+                            "description": "own (they have some), borrow, buy, or none (go without, only for nice to have)"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "Null: they have not said"
+                      },
+                      "price": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "item",
+                      "name",
+                      "must",
+                      "way",
+                      "price"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "gearDue": {
+                  "type": "number",
+                  "description": "What the gear comes to, in the currency's major unit"
+                },
+                "gearPaid": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "with_booking",
+                        "at_desk"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
                 }
               },
               "required": [
@@ -137440,15 +138363,26 @@
                 "healthNote",
                 "onHold",
                 "passedOver",
-                "online"
+                "online",
+                "gear",
+                "gearDue",
+                "gearPaid"
               ],
               "additionalProperties": false
             }
+          },
+          "gearLine": {
+            "description": "What the class needs handed over: 3 to borrow, 1 to buy. Null: nothing",
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
           "class",
-          "bookings"
+          "bookings",
+          "gearLine"
         ],
         "additionalProperties": false
       },
@@ -137693,6 +138627,7 @@
         ]
       },
       "invalidates": [
+        "x.bookings.bringSetup",
         "x.bookings.classList",
         "x.bookings.coachOneToOne",
         "x.bookings.coachOneToOnes",
@@ -137702,7 +138637,8 @@
         "x.bookings.oneToOneSetup",
         "x.bookings.roster",
         "x.bookings.staffMemberDay",
-        "x.bookings.streams"
+        "x.bookings.streams",
+        "x.bookings.whatToBring"
       ],
       "pack": "bookings"
     },
@@ -137817,6 +138753,7 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "x.bookings.bringSetup",
         "x.bookings.classList",
         "x.bookings.coachOneToOne",
         "x.bookings.coachOneToOnes",
@@ -137826,7 +138763,8 @@
         "x.bookings.oneToOneSetup",
         "x.bookings.roster",
         "x.bookings.staffMemberDay",
-        "x.bookings.streams"
+        "x.bookings.streams",
+        "x.bookings.whatToBring"
       ],
       "pack": "bookings"
     },
@@ -138129,6 +139067,7 @@
         ]
       },
       "invalidates": [
+        "x.bookings.bringSetup",
         "x.bookings.classList",
         "x.bookings.coachOneToOne",
         "x.bookings.coachOneToOnes",
@@ -138138,7 +139077,8 @@
         "x.bookings.oneToOneSetup",
         "x.bookings.roster",
         "x.bookings.staffMemberDay",
-        "x.bookings.streams"
+        "x.bookings.streams",
+        "x.bookings.whatToBring"
       ],
       "pack": "bookings"
     },
@@ -138290,6 +139230,7 @@
         ]
       },
       "invalidates": [
+        "x.bookings.bringSetup",
         "x.bookings.classList",
         "x.bookings.coachOneToOne",
         "x.bookings.coachOneToOnes",
@@ -138299,7 +139240,8 @@
         "x.bookings.oneToOneSetup",
         "x.bookings.roster",
         "x.bookings.staffMemberDay",
-        "x.bookings.streams"
+        "x.bookings.streams",
+        "x.bookings.whatToBring"
       ],
       "pack": "bookings"
     },
@@ -138445,9 +139387,10 @@
                   "birth_date_needed",
                   "on_hold",
                   "limited",
+                  "gear",
                   "other"
                 ],
-                "description": "taken: someone else has that time now; `times` are what is left that day. nobody_free: nobody who gives it is free then. not_open, closed: outside when it may be booked. nothing_pays: nothing they hold covers it (detail says why). price_changed: it costs something else now. too_late: past when it is free to cancel or move, or started. late_now: a cancel they were told was free is late now. ages: it is for other ages. birth_date_needed: it has ages and no date of birth is held; the customer gives it once (see ages), then tries again. on_hold: their bookings are on hold, until when in message. limited: outside what this one person can book. other: another of the business's rules, in `code` and `message` as the host gave them."
+                "description": "gear: it needs something they have not said how they have (see whatToBring): ask again with gear. taken: someone else has that time now; `times` are what is left that day. nobody_free: nobody who gives it is free then. not_open, closed: outside when it may be booked. nothing_pays: nothing they hold covers it (detail says why). price_changed: it costs something else now. too_late: past when it is free to cancel or move, or started. late_now: a cancel they were told was free is late now. ages: it is for other ages. birth_date_needed: it has ages and no date of birth is held; the customer gives it once (see ages), then tries again. on_hold: their bookings are on hold, until when in message. limited: outside what this one person can book. other: another of the business's rules, in `code` and `message` as the host gave them."
               },
               "message": {
                 "type": "string",
@@ -138552,6 +139495,7 @@
         ]
       },
       "invalidates": [
+        "x.bookings.bringSetup",
         "x.bookings.classList",
         "x.bookings.coachOneToOne",
         "x.bookings.coachOneToOnes",
@@ -138561,7 +139505,8 @@
         "x.bookings.oneToOneSetup",
         "x.bookings.roster",
         "x.bookings.staffMemberDay",
-        "x.bookings.streams"
+        "x.bookings.streams",
+        "x.bookings.whatToBring"
       ],
       "pack": "bookings"
     },
@@ -138646,9 +139591,10 @@
                   "birth_date_needed",
                   "on_hold",
                   "limited",
+                  "gear",
                   "other"
                 ],
-                "description": "taken: someone else has that time now; `times` are what is left that day. nobody_free: nobody who gives it is free then. not_open, closed: outside when it may be booked. nothing_pays: nothing they hold covers it (detail says why). price_changed: it costs something else now. too_late: past when it is free to cancel or move, or started. late_now: a cancel they were told was free is late now. ages: it is for other ages. birth_date_needed: it has ages and no date of birth is held; the customer gives it once (see ages), then tries again. on_hold: their bookings are on hold, until when in message. limited: outside what this one person can book. other: another of the business's rules, in `code` and `message` as the host gave them."
+                "description": "gear: it needs something they have not said how they have (see whatToBring): ask again with gear. taken: someone else has that time now; `times` are what is left that day. nobody_free: nobody who gives it is free then. not_open, closed: outside when it may be booked. nothing_pays: nothing they hold covers it (detail says why). price_changed: it costs something else now. too_late: past when it is free to cancel or move, or started. late_now: a cancel they were told was free is late now. ages: it is for other ages. birth_date_needed: it has ages and no date of birth is held; the customer gives it once (see ages), then tries again. on_hold: their bookings are on hold, until when in message. limited: outside what this one person can book. other: another of the business's rules, in `code` and `message` as the host gave them."
               },
               "message": {
                 "type": "string",
@@ -138753,6 +139699,7 @@
         ]
       },
       "invalidates": [
+        "x.bookings.bringSetup",
         "x.bookings.classList",
         "x.bookings.coachOneToOne",
         "x.bookings.coachOneToOnes",
@@ -138762,7 +139709,8 @@
         "x.bookings.oneToOneSetup",
         "x.bookings.roster",
         "x.bookings.staffMemberDay",
-        "x.bookings.streams"
+        "x.bookings.streams",
+        "x.bookings.whatToBring"
       ],
       "pack": "bookings"
     },
@@ -138996,9 +139944,10 @@
                   "birth_date_needed",
                   "on_hold",
                   "limited",
+                  "gear",
                   "other"
                 ],
-                "description": "taken: someone else has that time now; `times` are what is left that day. nobody_free: nobody who gives it is free then. not_open, closed: outside when it may be booked. nothing_pays: nothing they hold covers it (detail says why). price_changed: it costs something else now. too_late: past when it is free to cancel or move, or started. late_now: a cancel they were told was free is late now. ages: it is for other ages. birth_date_needed: it has ages and no date of birth is held; the customer gives it once (see ages), then tries again. on_hold: their bookings are on hold, until when in message. limited: outside what this one person can book. other: another of the business's rules, in `code` and `message` as the host gave them."
+                "description": "gear: it needs something they have not said how they have (see whatToBring): ask again with gear. taken: someone else has that time now; `times` are what is left that day. nobody_free: nobody who gives it is free then. not_open, closed: outside when it may be booked. nothing_pays: nothing they hold covers it (detail says why). price_changed: it costs something else now. too_late: past when it is free to cancel or move, or started. late_now: a cancel they were told was free is late now. ages: it is for other ages. birth_date_needed: it has ages and no date of birth is held; the customer gives it once (see ages), then tries again. on_hold: their bookings are on hold, until when in message. limited: outside what this one person can book. other: another of the business's rules, in `code` and `message` as the host gave them."
               },
               "message": {
                 "type": "string",
@@ -139361,9 +140310,10 @@
                   "birth_date_needed",
                   "on_hold",
                   "limited",
+                  "gear",
                   "other"
                 ],
-                "description": "taken: someone else has that time now; `times` are what is left that day. nobody_free: nobody who gives it is free then. not_open, closed: outside when it may be booked. nothing_pays: nothing they hold covers it (detail says why). price_changed: it costs something else now. too_late: past when it is free to cancel or move, or started. late_now: a cancel they were told was free is late now. ages: it is for other ages. birth_date_needed: it has ages and no date of birth is held; the customer gives it once (see ages), then tries again. on_hold: their bookings are on hold, until when in message. limited: outside what this one person can book. other: another of the business's rules, in `code` and `message` as the host gave them."
+                "description": "gear: it needs something they have not said how they have (see whatToBring): ask again with gear. taken: someone else has that time now; `times` are what is left that day. nobody_free: nobody who gives it is free then. not_open, closed: outside when it may be booked. nothing_pays: nothing they hold covers it (detail says why). price_changed: it costs something else now. too_late: past when it is free to cancel or move, or started. late_now: a cancel they were told was free is late now. ages: it is for other ages. birth_date_needed: it has ages and no date of birth is held; the customer gives it once (see ages), then tries again. on_hold: their bookings are on hold, until when in message. limited: outside what this one person can book. other: another of the business's rules, in `code` and `message` as the host gave them."
               },
               "message": {
                 "type": "string",
@@ -140027,6 +140977,7 @@
         ]
       },
       "invalidates": [
+        "x.bookings.bringSetup",
         "x.bookings.classList",
         "x.bookings.coachOneToOne",
         "x.bookings.coachOneToOnes",
@@ -140036,7 +140987,8 @@
         "x.bookings.oneToOneSetup",
         "x.bookings.roster",
         "x.bookings.staffMemberDay",
-        "x.bookings.streams"
+        "x.bookings.streams",
+        "x.bookings.whatToBring"
       ],
       "pack": "bookings"
     },
@@ -140101,6 +141053,336 @@
         "additionalProperties": false
       },
       "invalidates": [],
+      "pack": "bookings"
+    },
+    {
+      "name": "x.bookings.gearPaid",
+      "description": "The desk takes the money for the gear somebody borrows or buys with a booking, or, with paid false, puts that right. It records that it was paid; it charges nothing itself. Gear paid for with the booking online is refused. (Extension tool from Bookings 0.1.0.)",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "bookingId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "A booking of a class"
+          },
+          "appointmentId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "Or a one to one"
+          },
+          "paid": {
+            "default": true,
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": {}
+      },
+      "output": {
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "result": {
+                "type": "string",
+                "const": "saved"
+              },
+              "due": {
+                "type": "number",
+                "description": "What the gear comes to now, in the currency's major unit"
+              },
+              "paid": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "with_booking",
+                      "at_desk"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "result",
+              "due",
+              "paid"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "result": {
+                "type": "string",
+                "const": "refused"
+              },
+              "reason": {
+                "type": "string",
+                "enum": [
+                  "gear",
+                  "paid",
+                  "too_late",
+                  "not_found"
+                ],
+                "description": "gear: a must-have is not answered, or something is no longer offered. paid: it is paid for already, the desk changes it. too_late: it has started, or is not booked."
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "result",
+              "reason",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      },
+      "invalidates": [
+        "x.bookings.bringSetup",
+        "x.bookings.classList",
+        "x.bookings.coachOneToOne",
+        "x.bookings.coachOneToOnes",
+        "x.bookings.coachTimes",
+        "x.bookings.day",
+        "x.bookings.findPeople",
+        "x.bookings.oneToOneSetup",
+        "x.bookings.roster",
+        "x.bookings.staffMemberDay",
+        "x.bookings.streams",
+        "x.bookings.whatToBring"
+      ],
+      "pack": "bookings"
+    },
+    {
+      "name": "x.bookings.gearSave",
+      "description": "Save a thing people need (grip socks), or make a new one (no gearId): whether they must have it, whether it can be borrowed and for how much, what they can buy from the shop, the plans it is free with, and what everybody starts on until they say. What is already booked keeps the price it was booked at. A person only: prices are never set by the assistant. (Extension tool from Bookings 0.1.0.)",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          },
+          "must": {
+            "type": "boolean"
+          },
+          "borrow": {
+            "type": "boolean"
+          },
+          "borrowPrice": {
+            "default": null,
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 10000
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "start": {
+            "default": "none",
+            "type": "string",
+            "enum": [
+              "none",
+              "borrow",
+              "buy"
+            ]
+          },
+          "buyId": {
+            "default": null,
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "freeWith": {
+            "default": [],
+            "maxItems": 50,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
+          },
+          "gearId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "name",
+          "must",
+          "borrow"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "gearId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "gearId"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.bookings.bringSetup",
+        "x.bookings.classList",
+        "x.bookings.coachOneToOne",
+        "x.bookings.coachOneToOnes",
+        "x.bookings.coachTimes",
+        "x.bookings.day",
+        "x.bookings.findPeople",
+        "x.bookings.oneToOneSetup",
+        "x.bookings.roster",
+        "x.bookings.staffMemberDay",
+        "x.bookings.streams",
+        "x.bookings.whatToBring"
+      ],
+      "pack": "bookings"
+    },
+    {
+      "name": "x.bookings.houseRulesSave",
+      "description": "Save house rules: new ones (no id) and changed ones. Each is one line, with a sentence more when it needs one, shown everywhere, or only in one room (roomId) or on one class type (classTypeId). A number of the business's settings is written as its name in braces (see bringSetup's numbers), so it changes with the setting. Customers read them at once. (Extension tool from Bookings 0.1.0.)",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "rules": {
+            "minItems": 1,
+            "maxItems": 40,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                },
+                "rule": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 140
+                },
+                "more": {
+                  "default": null,
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "maxLength": 300
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "roomId": {
+                  "default": null,
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 64
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "classTypeId": {
+                  "default": null,
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 64
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "rule"
+              ],
+              "additionalProperties": {}
+            }
+          }
+        },
+        "required": [
+          "rules"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Each rule's id, in the order given"
+          }
+        },
+        "required": [
+          "ids"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.bookings.bringSetup",
+        "x.bookings.classList",
+        "x.bookings.coachOneToOne",
+        "x.bookings.coachOneToOnes",
+        "x.bookings.coachTimes",
+        "x.bookings.day",
+        "x.bookings.findPeople",
+        "x.bookings.oneToOneSetup",
+        "x.bookings.roster",
+        "x.bookings.staffMemberDay",
+        "x.bookings.streams",
+        "x.bookings.whatToBring"
+      ],
       "pack": "bookings"
     },
     {
@@ -140205,6 +141487,7 @@
         ]
       },
       "invalidates": [
+        "x.bookings.bringSetup",
         "x.bookings.classList",
         "x.bookings.coachOneToOne",
         "x.bookings.coachOneToOnes",
@@ -140214,7 +141497,8 @@
         "x.bookings.oneToOneSetup",
         "x.bookings.roster",
         "x.bookings.staffMemberDay",
-        "x.bookings.streams"
+        "x.bookings.streams",
+        "x.bookings.whatToBring"
       ],
       "pack": "bookings"
     },
@@ -140400,6 +141684,7 @@
         ]
       },
       "invalidates": [
+        "x.bookings.bringSetup",
         "x.bookings.classList",
         "x.bookings.coachOneToOne",
         "x.bookings.coachOneToOnes",
@@ -140409,7 +141694,8 @@
         "x.bookings.oneToOneSetup",
         "x.bookings.roster",
         "x.bookings.staffMemberDay",
-        "x.bookings.streams"
+        "x.bookings.streams",
+        "x.bookings.whatToBring"
       ],
       "pack": "bookings"
     },
@@ -140552,6 +141838,7 @@
         ]
       },
       "invalidates": [
+        "x.bookings.bringSetup",
         "x.bookings.classList",
         "x.bookings.coachOneToOne",
         "x.bookings.coachOneToOnes",
@@ -140561,7 +141848,8 @@
         "x.bookings.oneToOneSetup",
         "x.bookings.roster",
         "x.bookings.staffMemberDay",
-        "x.bookings.streams"
+        "x.bookings.streams",
+        "x.bookings.whatToBring"
       ],
       "pack": "bookings"
     },
@@ -140704,6 +141992,7 @@
         ]
       },
       "invalidates": [
+        "x.bookings.bringSetup",
         "x.bookings.classList",
         "x.bookings.coachOneToOne",
         "x.bookings.coachOneToOnes",
@@ -140713,7 +142002,8 @@
         "x.bookings.oneToOneSetup",
         "x.bookings.roster",
         "x.bookings.staffMemberDay",
-        "x.bookings.streams"
+        "x.bookings.streams",
+        "x.bookings.whatToBring"
       ],
       "pack": "bookings"
     },
@@ -140856,9 +142146,10 @@
                   "ages",
                   "birth_date_needed",
                   "on_hold",
-                  "limited"
+                  "limited",
+                  "gear"
                 ],
-                "description": "used_up: their plan's or pass's classes for that week, month or in all are used (see offer). overlap: they are in another class at the same time. in_row: straight before or after another, and two in a row is not allowed. most_in_day, most_at_once: they have as many classes booked as one person may, on that day or in all. ages: the class is for other ages (see ages, and message says how old they are). birth_date_needed: the class has ages and no date of birth is held (see ages): the customer gives it once, staff add it to the person, then try again. on_hold: the person's bookings are on hold (until when, in message). limited: it is outside what this one person can book. Staff may book them anyway when anyway names a code. no_drop_in: the class cannot be paid for online (no drop-in price). ask_desk: the address given cannot be used. try_later: too many places are held for payment just now. waitlist_closed: the class is full and it is too close to the start to wait for a place (nobody is moved in from the waitlist then). not_open: booking has not opened yet (see opensAt). closed: booking has closed. not_online: this class is not joined online. not_running: the class was cancelled or is over. person_exists: someone on file has that email (see people). possible_duplicates: people on file may be this person (see people; book one of them, or ask again with confirmNew). staff_only: this class is booked by the business. no_use: nothing the customer holds can pay for it (see detail). already_booked: they already have a place. full: no places left. too_late: the class has started, so it cannot be cancelled. not_found: no such class or booking of theirs. changed: it changed meanwhile; try again."
+                "description": "gear: it needs something they have not said how they have (see whatToBring), or a way that is no longer offered: ask again with gear. used_up: their plan's or pass's classes for that week, month or in all are used (see offer). overlap: they are in another class at the same time. in_row: straight before or after another, and two in a row is not allowed. most_in_day, most_at_once: they have as many classes booked as one person may, on that day or in all. ages: the class is for other ages (see ages, and message says how old they are). birth_date_needed: the class has ages and no date of birth is held (see ages): the customer gives it once, staff add it to the person, then try again. on_hold: the person's bookings are on hold (until when, in message). limited: it is outside what this one person can book. Staff may book them anyway when anyway names a code. no_drop_in: the class cannot be paid for online (no drop-in price). ask_desk: the address given cannot be used. try_later: too many places are held for payment just now. waitlist_closed: the class is full and it is too close to the start to wait for a place (nobody is moved in from the waitlist then). not_open: booking has not opened yet (see opensAt). closed: booking has closed. not_online: this class is not joined online. not_running: the class was cancelled or is over. person_exists: someone on file has that email (see people). possible_duplicates: people on file may be this person (see people; book one of them, or ask again with confirmNew). staff_only: this class is booked by the business. no_use: nothing the customer holds can pay for it (see detail). already_booked: they already have a place. full: no places left. too_late: the class has started, so it cannot be cancelled. not_found: no such class or booking of theirs. changed: it changed meanwhile; try again."
               },
               "message": {
                 "type": "string"
@@ -141208,6 +142499,7 @@
         ]
       },
       "invalidates": [
+        "x.bookings.bringSetup",
         "x.bookings.classList",
         "x.bookings.coachOneToOne",
         "x.bookings.coachOneToOnes",
@@ -141217,7 +142509,8 @@
         "x.bookings.oneToOneSetup",
         "x.bookings.roster",
         "x.bookings.staffMemberDay",
-        "x.bookings.streams"
+        "x.bookings.streams",
+        "x.bookings.whatToBring"
       ],
       "pack": "bookings"
     },
@@ -141514,6 +142807,7 @@
         ]
       },
       "invalidates": [
+        "x.bookings.bringSetup",
         "x.bookings.classList",
         "x.bookings.coachOneToOne",
         "x.bookings.coachOneToOnes",
@@ -141523,7 +142817,8 @@
         "x.bookings.oneToOneSetup",
         "x.bookings.roster",
         "x.bookings.staffMemberDay",
-        "x.bookings.streams"
+        "x.bookings.streams",
+        "x.bookings.whatToBring"
       ],
       "pack": "bookings"
     },
@@ -141608,9 +142903,10 @@
                   "birth_date_needed",
                   "on_hold",
                   "limited",
+                  "gear",
                   "other"
                 ],
-                "description": "taken: someone else has that time now; `times` are what is left that day. nobody_free: nobody who gives it is free then. not_open, closed: outside when it may be booked. nothing_pays: nothing they hold covers it (detail says why). price_changed: it costs something else now. too_late: past when it is free to cancel or move, or started. late_now: a cancel they were told was free is late now. ages: it is for other ages. birth_date_needed: it has ages and no date of birth is held; the customer gives it once (see ages), then tries again. on_hold: their bookings are on hold, until when in message. limited: outside what this one person can book. other: another of the business's rules, in `code` and `message` as the host gave them."
+                "description": "gear: it needs something they have not said how they have (see whatToBring): ask again with gear. taken: someone else has that time now; `times` are what is left that day. nobody_free: nobody who gives it is free then. not_open, closed: outside when it may be booked. nothing_pays: nothing they hold covers it (detail says why). price_changed: it costs something else now. too_late: past when it is free to cancel or move, or started. late_now: a cancel they were told was free is late now. ages: it is for other ages. birth_date_needed: it has ages and no date of birth is held; the customer gives it once (see ages), then tries again. on_hold: their bookings are on hold, until when in message. limited: outside what this one person can book. other: another of the business's rules, in `code` and `message` as the host gave them."
               },
               "message": {
                 "type": "string",
@@ -141715,6 +143011,7 @@
         ]
       },
       "invalidates": [
+        "x.bookings.bringSetup",
         "x.bookings.classList",
         "x.bookings.coachOneToOne",
         "x.bookings.coachOneToOnes",
@@ -141724,7 +143021,8 @@
         "x.bookings.oneToOneSetup",
         "x.bookings.roster",
         "x.bookings.staffMemberDay",
-        "x.bookings.streams"
+        "x.bookings.streams",
+        "x.bookings.whatToBring"
       ],
       "pack": "bookings"
     },
@@ -141968,6 +143266,7 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "x.bookings.bringSetup",
         "x.bookings.classList",
         "x.bookings.coachOneToOne",
         "x.bookings.coachOneToOnes",
@@ -141977,7 +143276,8 @@
         "x.bookings.oneToOneSetup",
         "x.bookings.roster",
         "x.bookings.staffMemberDay",
-        "x.bookings.streams"
+        "x.bookings.streams",
+        "x.bookings.whatToBring"
       ],
       "pack": "bookings"
     },
@@ -142283,6 +143583,7 @@
         ]
       },
       "invalidates": [
+        "x.bookings.bringSetup",
         "x.bookings.classList",
         "x.bookings.coachOneToOne",
         "x.bookings.coachOneToOnes",
@@ -142292,7 +143593,8 @@
         "x.bookings.oneToOneSetup",
         "x.bookings.roster",
         "x.bookings.staffMemberDay",
-        "x.bookings.streams"
+        "x.bookings.streams",
+        "x.bookings.whatToBring"
       ],
       "pack": "bookings"
     },
@@ -142532,6 +143834,7 @@
         ]
       },
       "invalidates": [
+        "x.bookings.bringSetup",
         "x.bookings.classList",
         "x.bookings.coachOneToOne",
         "x.bookings.coachOneToOnes",
@@ -142541,7 +143844,8 @@
         "x.bookings.oneToOneSetup",
         "x.bookings.roster",
         "x.bookings.staffMemberDay",
-        "x.bookings.streams"
+        "x.bookings.streams",
+        "x.bookings.whatToBring"
       ],
       "pack": "bookings"
     },
@@ -142632,9 +143936,10 @@
                   "ages",
                   "birth_date_needed",
                   "on_hold",
-                  "limited"
+                  "limited",
+                  "gear"
                 ],
-                "description": "used_up: their plan's or pass's classes for that week, month or in all are used (see offer). overlap: they are in another class at the same time. in_row: straight before or after another, and two in a row is not allowed. most_in_day, most_at_once: they have as many classes booked as one person may, on that day or in all. ages: the class is for other ages (see ages, and message says how old they are). birth_date_needed: the class has ages and no date of birth is held (see ages): the customer gives it once, staff add it to the person, then try again. on_hold: the person's bookings are on hold (until when, in message). limited: it is outside what this one person can book. Staff may book them anyway when anyway names a code. no_drop_in: the class cannot be paid for online (no drop-in price). ask_desk: the address given cannot be used. try_later: too many places are held for payment just now. waitlist_closed: the class is full and it is too close to the start to wait for a place (nobody is moved in from the waitlist then). not_open: booking has not opened yet (see opensAt). closed: booking has closed. not_online: this class is not joined online. not_running: the class was cancelled or is over. person_exists: someone on file has that email (see people). possible_duplicates: people on file may be this person (see people; book one of them, or ask again with confirmNew). staff_only: this class is booked by the business. no_use: nothing the customer holds can pay for it (see detail). already_booked: they already have a place. full: no places left. too_late: the class has started, so it cannot be cancelled. not_found: no such class or booking of theirs. changed: it changed meanwhile; try again."
+                "description": "gear: it needs something they have not said how they have (see whatToBring), or a way that is no longer offered: ask again with gear. used_up: their plan's or pass's classes for that week, month or in all are used (see offer). overlap: they are in another class at the same time. in_row: straight before or after another, and two in a row is not allowed. most_in_day, most_at_once: they have as many classes booked as one person may, on that day or in all. ages: the class is for other ages (see ages, and message says how old they are). birth_date_needed: the class has ages and no date of birth is held (see ages): the customer gives it once, staff add it to the person, then try again. on_hold: the person's bookings are on hold (until when, in message). limited: it is outside what this one person can book. Staff may book them anyway when anyway names a code. no_drop_in: the class cannot be paid for online (no drop-in price). ask_desk: the address given cannot be used. try_later: too many places are held for payment just now. waitlist_closed: the class is full and it is too close to the start to wait for a place (nobody is moved in from the waitlist then). not_open: booking has not opened yet (see opensAt). closed: booking has closed. not_online: this class is not joined online. not_running: the class was cancelled or is over. person_exists: someone on file has that email (see people). possible_duplicates: people on file may be this person (see people; book one of them, or ask again with confirmNew). staff_only: this class is booked by the business. no_use: nothing the customer holds can pay for it (see detail). already_booked: they already have a place. full: no places left. too_late: the class has started, so it cannot be cancelled. not_found: no such class or booking of theirs. changed: it changed meanwhile; try again."
               },
               "message": {
                 "type": "string"
@@ -142782,6 +144087,7 @@
         ]
       },
       "invalidates": [
+        "x.bookings.bringSetup",
         "x.bookings.classList",
         "x.bookings.coachOneToOne",
         "x.bookings.coachOneToOnes",
@@ -142791,7 +144097,8 @@
         "x.bookings.oneToOneSetup",
         "x.bookings.roster",
         "x.bookings.staffMemberDay",
-        "x.bookings.streams"
+        "x.bookings.streams",
+        "x.bookings.whatToBring"
       ],
       "pack": "bookings"
     },
@@ -143164,6 +144471,52 @@
                     "boolean",
                     "null"
                   ]
+                },
+                "gear": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "item": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "must": {
+                        "type": "boolean"
+                      },
+                      "way": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "enum": [
+                              "own",
+                              "borrow",
+                              "buy",
+                              "none"
+                            ],
+                            "description": "own (they have some), borrow, buy, or none (go without, only for nice to have)"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "Null: they have not said"
+                      },
+                      "price": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "item",
+                      "name",
+                      "must",
+                      "way",
+                      "price"
+                    ],
+                    "additionalProperties": false
+                  }
                 }
               },
               "required": [
@@ -143175,15 +144528,24 @@
                 "promotedAt",
                 "healthNote",
                 "online",
-                "onHold"
+                "onHold",
+                "gear"
               ],
               "additionalProperties": false
             }
+          },
+          "gearLine": {
+            "description": "What the class needs handed over: 3 to borrow, 1 to buy. Null: nothing",
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
           "class",
-          "bookings"
+          "bookings",
+          "gearLine"
         ],
         "additionalProperties": false
       },
@@ -143968,6 +145330,7 @@
         ]
       },
       "invalidates": [
+        "x.bookings.bringSetup",
         "x.bookings.classList",
         "x.bookings.coachOneToOne",
         "x.bookings.coachOneToOnes",
@@ -143977,8 +145340,217 @@
         "x.bookings.oneToOneSetup",
         "x.bookings.roster",
         "x.bookings.staffMemberDay",
-        "x.bookings.streams"
+        "x.bookings.streams",
+        "x.bookings.whatToBring"
       ],
+      "pack": "bookings"
+    },
+    {
+      "name": "x.bookings.whatToBring",
+      "description": "What a class or a one to one needs, before it is booked (classId or serviceId) or once it is (bookingId or appointmentId): the gear, must-haves first, each with the ways to have it (their own, borrow, buy), what each costs this person, free with a plan they hold included, and what they said, or said last time; what is good to know; and the house rules for that room or class type. Prices are in the major unit of `currency`. A customer asks for themselves or a child the business linked to them (forPersonId). Read-only. (Extension tool from Bookings 0.1.0.)",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "classId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "serviceId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "bookingId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "appointmentId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "forPersonId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "A child of theirs (see family); left out, themselves"
+          }
+        },
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "gear": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "must": {
+                  "type": "boolean"
+                },
+                "ways": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "way": {
+                        "type": "string",
+                        "enum": [
+                          "own",
+                          "borrow",
+                          "buy",
+                          "none"
+                        ],
+                        "description": "own (they have some), borrow, buy, or none (go without, only for nice to have)"
+                      },
+                      "price": {
+                        "type": "number"
+                      },
+                      "free": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "way",
+                      "price",
+                      "free"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "said": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "own",
+                        "borrow",
+                        "buy",
+                        "none"
+                      ],
+                      "description": "own (they have some), borrow, buy, or none (go without, only for nice to have)"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "start": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "own",
+                        "borrow",
+                        "buy",
+                        "none"
+                      ],
+                      "description": "own (they have some), borrow, buy, or none (go without, only for nice to have)"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "last": {
+                  "type": "boolean",
+                  "description": "The start is what they said last time"
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "must",
+                "ways",
+                "said",
+                "start",
+                "last"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "know": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "rules": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "rule": {
+                  "type": "string"
+                },
+                "more": {
+                  "description": "A sentence more",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "rule",
+                "more"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "currency": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "due": {
+            "type": "number"
+          },
+          "paid": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "with_booking",
+                  "at_desk"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "gear",
+          "know",
+          "rules",
+          "currency",
+          "due",
+          "paid"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [],
       "pack": "bookings"
     },
     {

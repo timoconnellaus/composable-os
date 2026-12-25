@@ -9,6 +9,7 @@ import {
 } from "@composable-os/demo-data";
 import { agedSteps } from "./ages.ts";
 import { attendanceSteps, waitlistSteps } from "./attendance.ts";
+import { bringSteps } from "./bring.ts";
 import {
   appointmentSteps,
   duplicateSteps,
@@ -36,11 +37,11 @@ function steps(o: DemoOptions): DemoStep[] {
   // Nobody is booked on the class that was called off, so nobody is emailed about it.
   const off = calledOff(planned);
   const classes = planned.filter((c) => c !== off);
+  const before = [...timetableSteps(o), ...memberSteps(o, r, people), ...thisWeekSteps(planned)];
+  const attendance = attendanceSteps(r, people, classes);
   return [
-    ...timetableSteps(o),
-    ...memberSteps(o, r, people),
-    ...thisWeekSteps(planned),
-    ...attendanceSteps(r, people, classes),
+    ...before,
+    ...attendance,
     ...waitlistSteps(people, classes),
     ...holdSteps(o, people),
     ...doorSteps(o, people),
@@ -55,6 +56,7 @@ function steps(o: DemoOptions): DemoStep[] {
     ...formAnswerSteps(o, r, people),
     ...todaySteps(o, r, people),
     ...appointmentSteps(o, r, people),
+    ...bringSteps(classes, attendance),
     ...familySteps(o, classes),
     ...levelSteps(o),
     ...duplicateSteps(o),

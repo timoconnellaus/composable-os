@@ -58,6 +58,16 @@
       "toolOnly": true
     },
     {
+      "name": "bring.options",
+      "audiences": ["staff", "customer", "public"],
+      "risk": "read",
+      "hostInternal": true,
+      "toolOnly": true,
+      "perAddress": {
+        "tier": "read"
+      }
+    },
+    {
       "name": "capacity.entry",
       "audiences": ["staff", "customer", "public"],
       "risk": "read",
@@ -982,6 +992,15 @@
       "hostInternal": true
     },
     {
+      "name": "wording.numbers",
+      "audiences": ["staff", "customer", "public"],
+      "risk": "read",
+      "hostInternal": true,
+      "perAddress": {
+        "tier": "read"
+      }
+    },
+    {
       "name": "x.bookings.book",
       "audiences": ["customer"],
       "risk": "write",
@@ -1015,6 +1034,12 @@
       "pack": "bookings"
     },
     {
+      "name": "x.bookings.changeGear",
+      "audiences": ["staff", "customer"],
+      "risk": "write",
+      "pack": "bookings"
+    },
+    {
       "name": "x.bookings.classGet",
       "audiences": ["customer", "public"],
       "risk": "read",
@@ -1027,6 +1052,15 @@
       "name": "x.bookings.family",
       "audiences": ["customer"],
       "risk": "read",
+      "pack": "bookings"
+    },
+    {
+      "name": "x.bookings.houseRules",
+      "audiences": ["customer", "public"],
+      "risk": "read",
+      "perAddress": {
+        "tier": "read"
+      },
       "pack": "bookings"
     },
     {
@@ -1092,6 +1126,15 @@
     {
       "name": "x.bookings.timetable",
       "audiences": ["customer", "public"],
+      "risk": "read",
+      "perAddress": {
+        "tier": "read"
+      },
+      "pack": "bookings"
+    },
+    {
+      "name": "x.bookings.whatToBring",
+      "audiences": ["staff", "customer", "public"],
       "risk": "read",
       "perAddress": {
         "tier": "read"
