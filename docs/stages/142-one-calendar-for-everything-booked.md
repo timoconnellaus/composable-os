@@ -60,4 +60,6 @@ setting and no migration.
 
 ## Status
 
-- **Step 1** — in progress — branch `claude/project-thread-99og0j` — The calendar
+- **Step 1** — built — PR #1317 — The calendar: `me.calendar`, the app's Calendar tab, the website's account
+  section and the phone calendar link. ADRs 2020 and 2021, no migration. Left for a real phone: adding an
+  event, opening the link, and no signal.
