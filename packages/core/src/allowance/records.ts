@@ -923,6 +923,8 @@ export async function spenderWrite(
   let sourceMadeBy: unknown;
   const orderField = object.sellable?.moves?.order;
   let sourceOrder: unknown = null;
+  const priceField = orderField ? object.sellable?.price : undefined;
+  let sourcePrice: unknown = null;
   // The moment its windows count from (ADR 0764): its own, or the moved record's.
   const anchor = def.movedFrom?.anchor;
   let sourceAnchor: unknown = null;
@@ -959,6 +961,14 @@ export async function spenderWrite(
     // A drop-in's order moves with it (ADR 0560): what it paid for is now the new record, so a
     // later cancel of that one owes the refund, once, and the old one no longer does.
     if (orderField) sourceOrder = source[orderField] ?? null;
+    if (sourceOrder && priceField) {
+      sourcePrice = source[priceField] ?? null;
+      // One that costs more is not the same purchase: they cancel and buy that one (ADR 2262).
+      if (by === "customer") {
+        const { assertNotDearer } = await import("../orders/moves.ts");
+        await assertNotDearer(ctx, object, after, sourcePrice);
+      }
+    }
     if (anchor) sourceAnchor = source[anchor.field] ?? source[anchor.from] ?? null;
     if (!sourceWaived && isWaived(after)) {
       // Moving a paid one into one paid another way would give its use back for nothing.
@@ -979,6 +989,7 @@ export async function spenderWrite(
     ...(sourceWaived && def.waived ? { [def.waived]: true } : {}),
     ...(madeByField && moving ? { [madeByField]: sourceMadeBy ?? null } : {}),
     ...(orderField && moving && sourceOrder ? { [orderField]: sourceOrder } : {}),
+    ...(priceField && moving && sourcePrice !== null ? { [priceField]: sourcePrice } : {}),
     // Set by the host at create only: the moved record's anchor, else its own `from`.
     ...(anchor && before === null
       ? { [anchor.field]: (moving ? sourceAnchor : null) ?? after[anchor.from] ?? null }

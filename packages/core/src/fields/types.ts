@@ -875,6 +875,8 @@ export interface StatesDefinition {
     bindsStaff?: boolean | undefined;
     /** A customer's own window, in place of `window` (ADR 2121). */
     customerWindow?: WindowDefinition | undefined;
+    /** A boolean setting: off, a customer may not make it (ADR 2262). */
+    customerIf?: string | undefined;
   }[];
   /** Rules on every create (ADR 0503). */
   create?:
