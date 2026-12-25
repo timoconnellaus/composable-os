@@ -17,6 +17,7 @@ import { STAGE_TYPES } from "../contract.ts";
 import { discountManifestSchema } from "../discount.ts";
 import { intakeManifestSchema } from "../intake.ts";
 import { keepsHoursManifestSchema } from "../keeps-hours.ts";
+import { limitsManifestSchema } from "../limits.ts";
 import { agreeManifestSchema, locatedManifestSchema } from "../located.ts";
 import { occupiesManifestSchema } from "../occupies.ts";
 import { partiesManifestSchema } from "../parties.ts";
@@ -189,6 +190,7 @@ export const objectManifestSchema = z.object({
   states: statesManifestSchema.optional(),
   claims: claimsManifestSchema.optional(),
   unique: uniqueManifestSchema.optional(),
+  limits: limitsManifestSchema.optional(),
   recurring: recurringManifestSchema.optional(),
   staffed: staffedManifestSchema.optional(),
   workedOn: workedOnManifestSchema.optional(),

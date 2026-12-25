@@ -78,21 +78,34 @@ async function requestEnds(
   const states = claimant?.states;
   const claims = claimant?.claims;
   if (!claimant || !states?.requests || !claims) return undefined;
+  return requestEndsOf(reader, claimant, claims.confirmed[0] ?? states.initial, {
+    [claims.on]: id,
+  });
+}
+
+/**
+ * Until when each request of `object` enters its first state for a record in `holding` with
+ * `values`, made or not (a booking about to be made, an appointment at a free time), read as the
+ * host: null for one with no end, or that cannot be worked out.
+ */
+export async function requestEndsOf(
+  reader: Reader,
+  object: ObjectDefinition,
+  holding: string | undefined,
+  values: Record<string, unknown>,
+): Promise<Record<string, string | null>> {
+  const states = object.states;
   const org = orgReader(reader.db);
-  const holding = claims.confirmed[0] ?? states.initial;
   const out: Record<string, string | null> = {};
+  if (!states?.requests) return out;
   for (const [request, into] of Object.entries(states.requests)) {
     const to = into[0];
     const move = states.moves.find(
       (m) => m.to === to && holding !== undefined && moveOrigins(m).includes(holding),
     );
-    const until = move?.window?.until;
+    const until = (move?.customerWindow ?? move?.window)?.until;
     const moment = until
-      ? await boundMoment(
-          org,
-          pathReader(org, claimant, { [claims.on]: id, [states.field]: to }),
-          until,
-        )
+      ? await boundMoment(org, pathReader(org, object, { ...values, [states.field]: to }), until)
       : null;
     out[request] = moment === null ? null : new Date(moment).toISOString();
   }

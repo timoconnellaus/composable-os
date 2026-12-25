@@ -257,13 +257,14 @@ describe("spending (step 4)", () => {
     const raced = await Promise.all([book(who, tue9), book(who, wed9)]);
     expect(raced.filter((r) => r.result === "booked")).toHaveLength(1);
     expect(raced.filter((r) => r.result === "refused")).toEqual([
-      expect.objectContaining({ reason: "no_use" }),
+      expect.objectContaining({ reason: "used_up" }),
     ]);
     // A fourth in that week is refused with the reason; the week after has its own three.
     expect(await book(who, thu9)).toMatchObject({
       result: "refused",
-      reason: "no_use",
+      reason: "used_up",
       detail: "no_uses_left",
+      message: "Your plan covers 3 a week. You've used them.",
     });
     const during = (iso: string) =>
       run<{ period: { used: number; left: number } }>(

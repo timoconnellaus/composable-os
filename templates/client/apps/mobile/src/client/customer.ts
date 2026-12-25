@@ -45,6 +45,14 @@ export type Operations = {
     output: { items: ({ object: string; id: string; personId?: (string) | (null); uses?: (number) | (null); per?: ("total") | ("week") | ("month"); zone?: string; validFrom?: (string) | (null); validUntil?: (string) | (null); live?: boolean; at: string; payable: boolean; period: { key: string; startsAt: string; endsAt: string; used: number; left: (number) | (null) } })[] };
   };
   /**
+   * When a person may take a place on each of some records (classes), and which booking limits taking one would pass: opensAt and closesAt (ISO 8601) by the class's own rules, the organisation's, and the plan or pass the person holds; limits as the most at once, the most in a day, two at the same time, two in a row. Staff may name any person, and are not bound by either; a signed-in customer asks about themselves or a child they act for; the public get the times for someone holding nothing. Read-only.
+   */
+  "capacity.entry": {
+    kind: "query";
+    input: { object: string; ids: string[]; person?: string; leaving?: string };
+    output: { entries: ({ id: string; opensAt: (string) | (null); closesAt: (string) | (null); opens: { holds: boolean; days: (number) | (null); holderDays: (number) | (null) }; limits: ({ rule: ("overlap") | ("in_row") | ("in_day") | ("at_once"); most: number; count: number; other?: { id: string; title: (string) | (null); startsAt: string; endsAt: string } })[] })[] };
+  };
+  /**
    * How many places a record of an object with a capacity has left (a ticket type, a class). Staff get places, held (while someone pays), taken (paid), available, and the pool's numbers when the record draws on a parent's places. Customers and the public get only what the object shows: the number left, a low-stock warning, or available / sold out. A record something can wait for (a class) also says how many wait, never who, and when its waitlist stops moving people in, and until when a place taken now may be cancelled in time. With show exact, outsiders are also told how many places it has. Read-only; claims nothing.
    */
   "capacity.get": {
@@ -577,7 +585,7 @@ export type Operations = {
    */
   "order.start": {
     kind: "mutation";
-    input: { lines: { object: string; id: string; quantity?: number; priceId?: string }[]; pay?: ("full") | ("deposit"); email?: string; agreements?: { versionId: string; typedName: string; signature?: { width: 1000; height: 400; strokes: [number, number][][] }; answers?: { key: string; yes: boolean; note?: string }[] }[]; anyway?: { rules: (("ages") | ("birth_date_needed") | ("person_on_hold") | ("person_limited"))[]; reason?: string }; code?: string; delivery?: { object: string; id: string; address?: { name: string; line1: string; line2?: string; city?: string; region?: string; postcode?: string; country: string } } };
+    input: { lines: { object: string; id: string; quantity?: number; priceId?: string }[]; pay?: ("full") | ("deposit"); email?: string; agreements?: { versionId: string; typedName: string; signature?: { width: 1000; height: 400; strokes: [number, number][][] }; answers?: { key: string; yes: boolean; note?: string }[] }[]; anyway?: { rules: (("ages") | ("birth_date_needed") | ("person_on_hold") | ("person_limited") | ("not_open") | ("closed") | ("overlap") | ("in_row") | ("most_in_day") | ("most_at_once"))[]; reason?: string }; code?: string; delivery?: { object: string; id: string; address?: { name: string; line1: string; line2?: string; city?: string; region?: string; postcode?: string; country: string } } };
     output: { id: string; state: ("pending") | ("part_paid") | ("paid") | ("cancelled") | ("expired") | ("refunded"); currency: string; total: number; paid: number; balance: number; refunded: number; pay: ("full") | ("deposit"); deposit: (number) | (null); balanceDueAt: (string) | (null); expiresAt: (string) | (null); paidAt: (string) | (null); createdAt: string; taxAmount: number; taxRefunded: number; taxCountry: (string) | (null); discount: number; lines: { id: string; position: number; object: string; recordId: string; title: string; quantity: number; unitPrice: number; total: number; taxAmount: number; discount: number }[]; adjustments?: ({ id: string; lineId: (string) | (null); kind: ("code") | ("automatic") | ("staff") | ("referral"); amount: number; percent: (number) | (null); reason: (string) | (null); givenBy: (string) | (null); approval: (string) | (null); createdAt: string })[]; giftCard?: number; personId?: (string) | (null); email?: (string) | (null); placedAs?: ("customer") | ("public") | ("staff"); token: (string) | (null); deal: ({ kind: ("code") | ("automatic"); title: string; amount: number }) | (null); codeApplied: (boolean) | (null) };
   };
   /**
@@ -665,7 +673,7 @@ export type Operations = {
    */
   "subscription.change": {
     kind: "mutation";
-    input: { id: string; planId: string; priceId?: string; reason?: string; anyway?: { rules: (("ages") | ("birth_date_needed") | ("person_on_hold") | ("person_limited"))[]; reason?: string } };
+    input: { id: string; planId: string; priceId?: string; reason?: string; anyway?: { rules: (("ages") | ("birth_date_needed") | ("person_on_hold") | ("person_limited") | ("not_open") | ("closed") | ("overlap") | ("in_row") | ("most_in_day") | ("most_at_once"))[]; reason?: string } };
     output: { id: string; changeId: string; kind: ("upgrade") | ("downgrade"); effectiveAt: (string) | (null); amount: number; interval: ("week") | ("month") | ("year"); intervalCount: number; currency: string; asked: ("sent") | ("pending") | ("unknown") | ("not_needed"); requested: true };
   };
   /**
@@ -745,7 +753,7 @@ export type Operations = {
    */
   "subscription.start": {
     kind: "mutation";
-    input: { plan: { object: string; id: string }; priceId?: string; returnUrl: string; email?: string; offerId?: string; holderPersonId?: string; agreements?: { versionId: string; typedName: string; signature?: { width: 1000; height: 400; strokes: [number, number][][] }; answers?: { key: string; yes: boolean; note?: string }[] }[]; anyway?: { rules: (("ages") | ("birth_date_needed") | ("person_on_hold") | ("person_limited"))[]; reason?: string } };
+    input: { plan: { object: string; id: string }; priceId?: string; returnUrl: string; email?: string; offerId?: string; holderPersonId?: string; agreements?: { versionId: string; typedName: string; signature?: { width: 1000; height: 400; strokes: [number, number][][] }; answers?: { key: string; yes: boolean; note?: string }[] }[]; anyway?: { rules: (("ages") | ("birth_date_needed") | ("person_on_hold") | ("person_limited") | ("not_open") | ("closed") | ("overlap") | ("in_row") | ("most_in_day") | ("most_at_once"))[]; reason?: string } };
     output: { subscriptionId: string; url: string; amount: number; currency: string; interval: ("week") | ("month") | ("year"); intervalCount: number; today: number; committedUntil: (string) | (null); trialDays: (number) | (null); freeUntil: (string) | (null); noTrial: (("sign_in") | ("used") | ("permission") | ("held") | ("unconfirmed") | ("continuation")) | (null); expiresAt: (string) | (null) };
   };
   /**
@@ -765,6 +773,7 @@ export const operations = {
   "agreement.guestVersions": { kind: "query", invalidates: [] },
   "allowance.get": { kind: "query", invalidates: [] },
   "allowance.list": { kind: "query", invalidates: [] },
+  "capacity.entry": { kind: "query", invalidates: [] },
   "capacity.get": { kind: "query", invalidates: [] },
   "contact.stop": { kind: "mutation", invalidates: [] },
   "content.get": { kind: "query", invalidates: [] },

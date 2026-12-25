@@ -16,13 +16,13 @@ const objectName = z
   .max(80)
   .describe("An object that declares what the public may read, e.g. `ticketing.event`");
 
-/** Beside a sellable object's records: the currency their prices are in (ADR 0435). */
+/** Beside records with a price: the currency their prices are in (ADR 0435, stage 152). */
 export const visibleCurrency = z
   .string()
   .nullable()
   .optional()
   .describe(
-    "For an object that is for sale: the currency every price of it is in (the deployment's " +
+    "For an object that is for sale or shows a price: the currency every price of it is in (the deployment's " +
       "one currency), or null until one is set. Absent for any other object.",
   );
 

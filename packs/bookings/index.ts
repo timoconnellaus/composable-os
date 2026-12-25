@@ -71,6 +71,9 @@ import {
 } from "@composable-os/sdk";
 import { bookingsAutomations } from "./automations.ts";
 import { bookingsDashboards } from "./dashboards.ts";
+import { memberOneToOneTools } from "./one-to-ones.ts";
+import { coachOneToOneTools } from "./one-to-ones-coach.ts";
+import { oneToOneSetupTools } from "./one-to-ones-setup.ts";
 import { bookingsRoutineMail } from "./routine-mail.ts";
 import { STREAM_COLOUR_OPTIONS, STREAM_ICON_OPTIONS } from "./streams.ts";
 import {
@@ -151,12 +154,26 @@ const ACTIVE = ["pending", "booked", "waiting", "attended", "no_show"];
 /** When a customer may book, and when a cancel is late, from the class type or the org. */
 const opens = {
   at: "class.startsAt",
-  daysBefore: { field: "class.classType.opensDays", setting: "opensDays" },
+  // A plan's days, or those of people paying per class, stand beside the class type's own, and the
+  // longest window of what someone holds wins (ADR 2130). Memberships names the plan's.
+  daysBefore: {
+    field: "class.classType.opensDays",
+    setting: "opensDays",
+    held: "opensDays",
+    unheld: "payPerClassOpensDays",
+  },
+  // At a clock time ("8:00 am"), or, empty, at the class's own time of day.
+  atMinute: { field: "class.classType.opensMinute", setting: "opensMinute" },
   zone: "class.timezone",
 };
 const closes = {
   at: "class.startsAt",
-  minutesBefore: { field: "class.classType.closesMinutes", setting: "closesMinutes" },
+  minutesBefore: {
+    field: "class.classType.closesMinutes",
+    setting: "closesMinutes",
+    held: "closesMinutes",
+    unheld: "payPerClassClosesMinutes",
+  },
 };
 const lateFrom = {
   at: "class.startsAt",
@@ -260,6 +277,30 @@ const CLASS_READ = [
   "state",
 ];
 
+/** What anyone reads of a service they may book (stage 152): never its rooms or buffers. */
+const SERVICE_READ = [
+  "title",
+  "description",
+  "photo",
+  "length",
+  "price",
+  "uses",
+  "payThere",
+  "whoBooks",
+  "video",
+];
+
+/** How many uses of a pass or membership a booking spends. */
+const usesOf = (description: string) => ({
+  type: "number" as const,
+  label: "Sessions it uses",
+  description,
+  min: 1,
+  max: 20,
+  step: 1,
+  personApproves: true,
+});
+
 // A booking rule is a person's to change (spec 31: "Change the booking rules: a person only"):
 // set by the assistant, an MCP client, an automation or extension code, it waits for a person's
 // approval (`personApproves`, ADR 0507).
@@ -312,6 +353,10 @@ export default defineExtension({
       "public.list",
       "public.get",
       "capacity.get",
+      // When this person may book a class, and which limits it would pass; who a class's new time
+      // puts in two classes at once (stage 153, ADRs 2130 and 2131).
+      "capacity.entry",
+      "capacity.clashes",
       "duplicate.check",
       "waitlist.position",
       "me.family",
@@ -323,6 +368,12 @@ export default defineExtension({
       "person.may",
       "staffing.free",
       "staffing.week",
+      // One to ones (stage 152): what a client holds that could pay, before they book; and, on the
+      // set-up screen, who gives a service and whether they have open hours.
+      "allowance.options",
+      "staffing.qualify",
+      "staffing.qualifications",
+      "staffing.hours.list",
       // A wall screen's classes: the booking system's timetable file (stage 83 step 5).
       "outside.classes",
       // A special day (stage 145): whether that date has hours of its own.
@@ -377,10 +428,21 @@ export default defineExtension({
           type: "number",
           label: "Booking opens (days before)",
           description:
-            "{Term:customers} may book this many days before a class, at the same time of day. Empty: the " +
-            "organisation's setting.",
+            "{Term:customers} may book this many days before a class. Empty: the organisation's setting.",
           min: 0,
           max: 365,
+          step: 0.5,
+          personApproves: true,
+        },
+        opensMinute: {
+          type: "number",
+          label: "Booking opens at",
+          format: "timeOfDay",
+          description:
+            "The time of day booking opens, in minutes after local midnight (480 is 8:00 am). " +
+            "Empty: the organisation's setting; empty there too, the time the class starts.",
+          min: 0,
+          max: 1_439,
           step: 1,
           personApproves: true,
         },
@@ -548,11 +610,24 @@ export default defineExtension({
             "Their staff account, if they have one (a visiting {term:staffmember} may not).",
         },
         active: { type: "boolean", label: "Active", default: true },
+        videoLink: {
+          type: "url",
+          label: "Their video link",
+          description:
+            "Where they meet someone for a one to one by video. Only the person booked sees it. " +
+            "Empty: the one to one's own link.",
+        },
       },
       // One coach profile per staff account (stage 45, ADR 0621): the host writes the right
       // profile when a shift changes hands, and an account's classes are its profile's.
       unique: [{ fields: ["user"] }],
       public: { read: ["name", "photo", "bio"] },
+      // Whoever has a one to one with them reads where to meet by video (stage 152).
+      customerVia: {
+        from: "bookings.appointment",
+        field: "staffMember",
+        read: ["name", "photo", "bio", "videoLink"],
+      },
     },
     series: {
       label: "Series",
@@ -659,7 +734,7 @@ export default defineExtension({
         closures: { object: "closure", from: "fromDate", until: "untilDate" },
         // The organisation's "opens" setting is at most 56 days; a class 56 days out must exist
         // when its booking opens, so one day more (as horizonAtLeast adds for a class type's).
-        horizonDays: 57,
+        horizonDays: 58,
         // Never less than the longest window a class type opens booking (ADR 0500, 0505).
         horizonAtLeast: { object: "classtype", field: "opensDays" },
       },
@@ -1155,6 +1230,19 @@ export default defineExtension({
         },
       },
       unique: [{ fields: ["person", "class"], states: ACTIVE }],
+      // How much one person books (stage 153, ADR 2131), each limit its own setting and off until
+      // it is set: places on a waitlist and drop-ins being paid for count. Staff are not bound.
+      limits: {
+        person: "person",
+        states: ACTIVE,
+        starts: "class.startsAt",
+        ends: "class.endsAt",
+        zone: "class.timezone",
+        atOnce: "mostAtOnce",
+        inDay: "mostInDay",
+        inRow: "inRowMinutes",
+        overlap: "overlapAllowed",
+      },
       // A drop-in (decision 8, ADR 0560): x.bookings.buy has the host make the booking held
       // (`pending`, a place claimed) with its order, priced from the class type's drop-in price,
       // else the organisation's. A verified payment books it; the order expiring or cancelled
@@ -1272,17 +1360,11 @@ export default defineExtension({
       description:
         "A kind of one-to-one session the business offers (personal training, 60 minutes): its " +
         "length, buffers, the rooms it may use and its booking rules. Who gives it is a " +
-        "qualification, not a list here.",
+        "qualification, not a list here. More lengths, each with its own price, are records of " +
+        "their own (stage 152).",
       navigation: "settings",
       place: { key: "bookings" },
       ages: AGES,
-      // Its title, to every signed-in customer when they may book it, and to a client of one
-      // booked by staff only through their own appointment (stage 142, ADR 2021).
-      signedIn: {
-        read: ["title"],
-        when: { field: "whoBooks", in: ["members_visitors", "members"] },
-      },
-      customerVia: { from: "bookings.appointment", field: "service", read: ["title"] },
       fields: {
         title: { type: "text", label: "Title", required: true },
         description: { type: "longText", label: "Description" },
@@ -1321,6 +1403,9 @@ export default defineExtension({
             "What one session costs when paid for on its own. Empty: not sold per session.",
           personApproves: true,
         },
+        // How many uses of a pass or a plan the first length spends (stage 152, ADR 2120).
+        uses: usesOf("How many sessions of a pass or membership one booking uses. Empty: one."),
+        photo: { type: "image", label: "Photo" },
         rooms: {
           type: "relation",
           label: "Rooms it may use",
@@ -1372,11 +1457,54 @@ export default defineExtension({
           personApproves: true,
         },
         active: { type: "boolean", label: "Offered", default: true },
+        // Off until a person turns it on in One to ones (stage 152, ADR 2123): a service made
+        // before members could book stays the staff's to book.
+        bookable: {
+          type: "select",
+          label: "Booked in the app and on the website",
+          description:
+            "Whether {term:customers} book it themselves. Staff can always book it for them.",
+          default: "desk",
+          options: [
+            { value: "desk", label: "No, staff book it" },
+            { value: "online", label: "Yes" },
+          ],
+          personApproves: true,
+        },
+        payThere: {
+          type: "boolean",
+          label: "Can be paid for at the {term:business}",
+          description:
+            "Someone with nothing that covers it books it and pays its price when they come. Off: " +
+            "only a pass or membership that covers it pays.",
+          default: false,
+          personApproves: true,
+        },
+        video: {
+          type: "boolean",
+          label: "By video",
+          description: "It is held over a video call. The person booked is given the link.",
+          default: false,
+        },
+        videoLink: {
+          type: "url",
+          label: "Video link",
+          description: "Used when the {term:staffmember} has no link of their own.",
+        },
         // Booked by staff only: a customer cannot book it themselves (the create rule).
         staffOnly: {
           type: "formula",
           label: "Booked by staff only",
-          expression: 'coalesce(whoBooks, "members_visitors") = "staff"',
+          expression:
+            'coalesce(whoBooks, "members_visitors") = "staff" or coalesce(bookable, "desk") != "online"',
+        },
+        // Whether a customer may book it now and pay when they come (the allowance's `owed`, ADR
+        // 2120). One for members only is paid for by what they hold.
+        owable: {
+          type: "formula",
+          label: "Booked now, paid for later",
+          expression:
+            'coalesce(payThere, false) and coalesce(whoBooks, "members_visitors") = "members_visitors"',
         },
         // A service no longer offered: nobody books it, staff included (the create rule).
         closed: {
@@ -1385,7 +1513,107 @@ export default defineExtension({
           expression: "not coalesce(active, true)",
         },
       },
+      // What anyone sees before they book: only one a person has opened to the app and website.
+      public: {
+        read: SERVICE_READ,
+        when: [
+          { field: "bookable", in: ["online"] },
+          { field: "active", is: true },
+          { field: "whoBooks", in: ["members_visitors", "members"] },
+        ],
+      },
+      // Someone booked reads what they booked, still offered or not, and where to meet by video.
+      customerVia: {
+        from: "bookings.appointment",
+        field: "service",
+        read: [...SERVICE_READ, "videoLink"],
+      },
       indexes: [["active"]],
+    },
+    // Another length of a service (stage 152, ADR 2120), with its own price: a service lasts its
+    // own `length` for its own `price`, and each of these is one more to choose.
+    servicelength: {
+      label: "Another length",
+      plural: "More lengths",
+      icon: "timer",
+      titleField: "title",
+      titleDefault: { from: ["service"] },
+      description: "One more length a service can be booked for, with its own price.",
+      // Set up on the One to ones screen, and on the service's own page.
+      navigation: "none",
+      fields: {
+        title: { type: "text", label: "Title" },
+        // What it is a length of never changes: an appointment's minutes and price are read by it.
+        service: {
+          type: "relation",
+          label: "Service",
+          to: "bookings.service",
+          required: true,
+        },
+        minutes: {
+          type: "number",
+          label: "Length (minutes)",
+          required: true,
+          min: 5,
+          max: 480,
+          step: 5,
+        },
+        price: {
+          type: "currency",
+          label: "Price per session",
+          description:
+            "What one session of this length costs when paid for on its own. Empty: not sold on its own.",
+          personApproves: true,
+        },
+        uses: usesOf("How many sessions of a pass or membership this length uses. Empty: one."),
+      },
+      public: {
+        read: ["title", "service", "minutes", "price", "uses"],
+        when: { via: "service", field: "bookable", in: ["online"] },
+      },
+      customerVia: {
+        from: "bookings.appointment",
+        field: "lengthOption",
+        read: ["title", "service", "minutes", "price", "uses"],
+      },
+      indexes: [["service", "minutes"]],
+    },
+    // What one coach costs on top of a service's price ("$10 more", stage 152).
+    serviceextra: {
+      label: "Extra for a {term:staffmember}",
+      plural: "Extras for {term:staffmembers}",
+      icon: "circle-plus",
+      titleField: "title",
+      titleDefault: { from: ["staffMember", "service"] },
+      description: "What a service costs on top of its price with one {term:staffmember}.",
+      // Set up on the One to ones screen, and on the service's own page.
+      navigation: "none",
+      fields: {
+        title: { type: "text", label: "Title" },
+        service: {
+          type: "relation",
+          label: "Service",
+          to: "bookings.service",
+          required: true,
+        },
+        staffMember: {
+          type: "relation",
+          label: "{Term:staffmember}",
+          to: "bookings.staffmember",
+          required: true,
+        },
+        extra: {
+          type: "currency",
+          label: "On top of the price",
+          required: true,
+          personApproves: true,
+        },
+      },
+      unique: [{ fields: ["service", "staffMember"] }],
+      public: {
+        read: ["service", "staffMember", "extra"],
+        when: { via: "service", field: "bookable", in: ["online"] },
+      },
     },
     // A booked time a coach works for a client (the scheduled archetype, ADR 1140): it keeps its
     // own states, every one mapped onto the archetype's three.
@@ -1439,8 +1667,15 @@ export default defineExtension({
           to: "bookings.room",
           description: "Left empty, the host gives it the first of the service's rooms free then.",
         },
-        // Its times and service (the archetype's) change only by a move (a new appointment, ADR
-        // 0764).
+        // Its times, service and length change only by a move (a new appointment, ADR 0764).
+        // Empty: the service's own length (stage 152, ADR 2120).
+        lengthOption: {
+          type: "relation",
+          label: "Length",
+          to: "bookings.servicelength",
+          readOnly: true,
+          description: "Which of the service's other lengths it is. Empty: the service's own.",
+        },
         lateAnchor: {
           type: "datetime",
           label: "Late cancel counted from",
@@ -1494,6 +1729,33 @@ export default defineExtension({
           description:
             "Paid at the desk or another way: it spends no session. Set when it is made.",
         },
+        uses: {
+          type: "number",
+          label: "Sessions it uses",
+          readOnly: true,
+          description:
+            "How many sessions of the pass or membership it uses, kept by the host when it is made.",
+        },
+        // Booked now and paid for when they come, where the service allows it (ADR 2120).
+        owes: {
+          type: "boolean",
+          label: "Pays when they come",
+          readOnly: true,
+          description: "Booked without a pass or membership: they pay its price at the desk.",
+        },
+        amount: {
+          type: "currency",
+          label: "To pay",
+          readOnly: true,
+          description:
+            "What it cost when it was booked, with any extra for the {term:staffmember}.",
+        },
+        paidAt: {
+          type: "datetime",
+          label: "Paid on",
+          readOnly: true,
+          description: "When the desk took the money for it.",
+        },
         bookedBy: {
           type: "user",
           label: "Booked by",
@@ -1533,6 +1795,15 @@ export default defineExtension({
           type: "longText",
           label: "Why it was cancelled or given back",
           readOnly: true,
+        },
+        madeBy: {
+          type: "relation",
+          label: "Booked by ({term:customer})",
+          to: "person",
+          readOnly: true,
+          description:
+            "The {term:customer} who booked it, set by the host: the person themselves, or the " +
+            "parent or guardian who booked for them. Empty when staff booked.",
         },
       },
       states: {
@@ -1578,10 +1849,12 @@ export default defineExtension({
           {
             from: "booked",
             to: "moved",
-            by: ["staff"],
+            by: ["staff", "customer"],
             final: true,
             window: { until: "startsAt" },
             bindsStaff: true,
+            // A client moves their own for free until a cancel would be late (ADR 2121).
+            customerWindow: { until: appointmentLateFrom },
           },
           // Marked once it has started, by the coach or staff; attended by the host 30 minutes
           // after the end when nobody marked it (`after`). Each keeps the session.
@@ -1661,7 +1934,10 @@ export default defineExtension({
         account: "required",
         private: true,
         open: {
-          length: { field: "service.length" },
+          length: {
+            field: "service.length",
+            choice: { by: "lengthOption", field: "minutes", of: "service" },
+          },
           step: { field: "service.step" },
           rooms: { field: "service.rooms" },
           client: "person",
@@ -1695,11 +1971,15 @@ export default defineExtension({
           movedFrom: {
             field: "movedFrom",
             state: "moved",
-            fixed: ["startsAt", "endsAt", "service"],
+            fixed: ["startsAt", "endsAt", "service", "lengthOption"],
             anchor: { field: "lateAnchor", from: "startsAt" },
           },
           paidBy: ["memberships.membership", "memberships.pass"],
           waived: "paidOtherwise",
+          // A longer one may use two (stage 152, ADR 2120), given back as they were taken.
+          units: { field: "uses", from: ["lengthOption.uses", "service.uses"] },
+          // Paid for when they come, only where the service allows it.
+          owed: { field: "owes", when: "service.owable" },
           released: "cancelled_by_us",
         },
       },
@@ -1724,23 +2004,31 @@ export default defineExtension({
         enter: ["booked"],
         anyway: "anywayRules",
       },
-      // The client reads their own appointments, and a parent or guardian a child's (ADR 0540):
-      // what, when, where, with whom and how it stands (stage 142, ADR 2021). Never the staff
-      // note, what paid, or who booked it. They change nothing here.
+      // Booked by its client (stage 49 step 6, stage 152): their own, and a parent or guardian
+      // staff linked to a child the child's too (ADR 0540); never anyone else's. The host picks
+      // the room; the price, what is owed and a move are the pack's tools' alone to set.
       customer: {
         field: "person",
         read: [
           "person",
           "service",
+          "lengthOption",
           "staffMember",
           "room",
           "startsAt",
           "endsAt",
           "timezone",
           "state",
+          "holder",
+          "uses",
+          "paidOtherwise",
+          "owes",
+          "amount",
+          "paidAt",
         ],
-        write: [],
-        guardians: {},
+        write: ["service", "staffMember", "startsAt", "endsAt", "state", "holder"],
+        createOnly: ["service", "staffMember", "startsAt", "endsAt", "holder"],
+        guardians: { write: true, madeBy: "madeBy" },
       },
       calendarEntry: {
         starts: "startsAt",
@@ -1783,6 +2071,7 @@ export default defineExtension({
       order: [
         "title",
         "service",
+        "lengthOption",
         "person",
         "staffMember",
         "room",
@@ -1795,8 +2084,13 @@ export default defineExtension({
         "serviceId",
         "weekday",
         "minute",
+        "uses",
         "paidOtherwise",
+        "owes",
+        "amount",
+        "paidAt",
         "bookedBy",
+        "madeBy",
         "movedFrom",
         "note",
         "anywayRules",
@@ -1871,6 +2165,20 @@ export default defineExtension({
       filter: { field: "state", op: "eq", value: "late_cancelled" },
       sort: { field: "updatedAt", direction: "desc" },
       columns: ["title", "class", "person", "updatedAt"],
+    },
+    // What the desk still has to take money for (stage 152): "Mark paid" is on each one's page.
+    appointmentsToPay: {
+      label: "To pay",
+      object: "bookings.appointment",
+      filter: {
+        and: [
+          { field: "owes", op: "eq", value: true },
+          { field: "paidAt", op: "is_null" },
+          { field: "state", op: "in", value: ["booked", "attended", "no_show", "late_cancelled"] },
+        ],
+      },
+      sort: { field: "startsAt", direction: "asc" },
+      columns: ["title", "person", "staffMember", "startsAt", "amount", "state"],
     },
     // Step 9's saved views: this month's, by when the booking last changed (became one).
     noShowsThisMonth: {
@@ -2061,11 +2369,34 @@ export default defineExtension({
       type: "number",
       label: "Booking opens (days before)",
       description:
-        "{Term:customers} may book a class this many days before it, at the same time of day. At most " +
-        "56, the timetable's horizon; a class type may open further ahead.",
+        "{Term:customers} may book a class this many days before it. At most 56, the timetable's " +
+        "horizon; a class type may open further ahead.",
       default: 7,
       min: 0,
       max: 56,
+      step: 0.5,
+      personApproves: true,
+    },
+    opensMinute: {
+      type: "number",
+      label: "Booking opens at (minutes after midnight)",
+      description:
+        "The time of day booking opens, by the class's own clock (480 is 8:00 am). Empty: the time " +
+        "the class starts.",
+      min: 0,
+      max: 1_439,
+      step: 1,
+      personApproves: true,
+    },
+    payPerClassOpensDays: {
+      type: "number",
+      label: "Paying per class: booking opens (days before)",
+      description:
+        "For {term:customers} with no membership or pass. Empty: the same as everyone. A plan or a pass " +
+        "type has its own days, on itself.",
+      min: 0,
+      max: 56,
+      step: 0.5,
       personApproves: true,
     },
     closesMinutes: {
@@ -2076,6 +2407,54 @@ export default defineExtension({
       default: 0,
       min: 0,
       max: 10_080,
+      personApproves: true,
+    },
+    payPerClassClosesMinutes: {
+      type: "number",
+      label: "Paying per class: booking closes (minutes before)",
+      description: "For {term:customers} with no membership or pass. Empty: the same as everyone.",
+      min: 0,
+      max: 10_080,
+      personApproves: true,
+    },
+    // How much one person books (stage 153, ADR 2131). Empty: no limit.
+    mostAtOnce: {
+      type: "number",
+      label: "Most classes booked at once",
+      description:
+        "A {term:customer} may hold this many classes not over yet, waitlists included. Empty: no limit.",
+      min: 1,
+      max: 100,
+      step: 1,
+      personApproves: true,
+    },
+    mostInDay: {
+      type: "number",
+      label: "Most classes in a day",
+      description:
+        "A {term:customer} may book this many classes on one day, waitlists included. Empty: no limit.",
+      min: 1,
+      max: 20,
+      step: 1,
+      personApproves: true,
+    },
+    inRowMinutes: {
+      type: "number",
+      label: "Two classes in a row: minutes between",
+      description:
+        "A {term:customer} may not book a class starting within this many minutes of another ending. " +
+        "Empty: two in a row are allowed.",
+      min: 1,
+      max: 720,
+      step: 1,
+      personApproves: true,
+    },
+    // On by default so a business already running keeps what it had; a new one's setup turns it off.
+    overlapAllowed: {
+      type: "boolean",
+      label: "Two classes at the same time",
+      description: "Whether a {term:customer} may book two classes at the same time.",
+      default: true,
       personApproves: true,
     },
     lateMinutes: {
@@ -2160,6 +2539,17 @@ export default defineExtension({
       max: 10_080,
       personApproves: true,
     },
+    appointmentReminderMinutes: {
+      type: "number",
+      label: "Appointments: reminder (minutes before)",
+      description:
+        "When someone booked for a one to one is sent a reminder (1,440: 24 hours). At most two " +
+        "days before.",
+      default: 1_440,
+      min: 0,
+      max: 2_880,
+      personApproves: true,
+    },
     bookingsUrl: {
       type: "text",
       label: "Where {term:customers} see their bookings",
@@ -2216,6 +2606,13 @@ export default defineExtension({
           at: "class.startsAt",
           until: "class.endsAt",
           zone: "class.timezone",
+          only: "changes",
+        },
+        // Their one to ones (stage 152): marked done or not come on the day.
+        "bookings.appointment": {
+          at: "startsAt",
+          until: "endsAt",
+          zone: "timezone",
           only: "changes",
         },
       },
@@ -2279,6 +2676,10 @@ export default defineExtension({
     excuseAppointment,
     reassignAppointment,
     staffMemberDay,
+    // One to ones a member books, a coach's own day and the set-up screen (stage 152).
+    ...memberOneToOneTools,
+    ...coachOneToOneTools,
+    ...oneToOneSetupTools,
     screenClasses,
   },
   automations: bookingsAutomations,
@@ -2326,6 +2727,57 @@ export default defineExtension({
       onToday: { lead: true, order: 10 },
       opens: ["day"],
     },
+    // A person's own one to ones on a day, on their phone (stage 152): open one, mark it done or
+    // not come, book the next.
+    oneToOnes: {
+      label: "My one to ones",
+      block: "bookings-coach-day",
+      export: "CoachDay",
+      width: "narrow",
+      place: { key: "bookings", order: 25 },
+      opens: ["coachOneToOnes", "coachMark"],
+    },
+    // Setting up what customers book one to one (stage 152, ADR 2123).
+    oneToOneSetup: {
+      label: "One to ones",
+      block: "bookings-one-to-one-setup",
+      export: "OneToOneSetup",
+      width: "standard",
+      place: { key: "bookings", order: 60 },
+      opens: ["oneToOneSetup", "oneToOneSave"],
+    },
+    // Class settings (stage 153, ADR 2132): every setting of this pack as sentences, in Settings in
+    // place of the host's list of them, for whoever sets the classes up and may change settings.
+    settings: {
+      label: "Class settings",
+      block: "bookings-settings",
+      export: "ClassSettings",
+      width: "standard",
+      onSettings: true,
+      writes: ["bookings.classtype"],
+    },
+    // A class type's own rules, on its page: only what differs from Class settings.
+    classTypeRules: {
+      label: "Its own rules",
+      block: "bookings-settings",
+      export: "ClassTypeRules",
+      width: "narrow",
+      writes: ["bookings.classtype"],
+      record: {
+        object: "bookings.classtype",
+        as: "classTypeId",
+        tab: "overview",
+        covers: [
+          "opensDays",
+          "opensMinute",
+          "closesMinutes",
+          "lateMinutes",
+          "promotionMinutes",
+          "reminderMinutes",
+          "dropInPrice",
+        ],
+      },
+    },
   },
   // Today's classes on a screen on the wall (stage 83 step 5; decision 17): from the booking
   // system's loaded timetable, about no one person, so the TV's remote may choose it.
@@ -2357,6 +2809,13 @@ export default defineExtension({
       native: { block: "bookings-native-timetable", export: "TimetableScreen" },
       order: 10,
       has: ["bookings.booking"],
+    },
+    // On the website (stage 152). The phone app has them under Book instead.
+    oneToOnes: {
+      label: "One to ones",
+      web: { block: "bookings-one-to-ones", export: "OneToOnes" },
+      order: 11,
+      has: ["bookings.appointment", "bookings.booking"],
     },
   },
 });

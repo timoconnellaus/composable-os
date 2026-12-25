@@ -24,6 +24,8 @@ import {
 export function screenIssues(m: ExtensionManifest): { path: string; message: string }[] {
   const issues: { path: string; message: string }[] = [];
   const add = (path: string, message: string) => issues.push({ path, message });
+  // The screen that is the pack's settings page (ADR 2132): a pack has one at most.
+  let settingsPage: string | null = null;
   // The screen that is each object's page: an object has one.
   const pages = new Map<string, string>();
   for (const [name, screen] of Object.entries(m.screens ?? {})) {
@@ -105,6 +107,12 @@ export function screenIssues(m: ExtensionManifest): { path: string; message: str
           `"${object}" must be an object of this pack (${m.id}.<object>), person or organisation`,
         );
       }
+      (screen.record.covers ?? []).forEach((field, i) => {
+        const fields = own ? m.objects[local as string]?.fields : undefined;
+        if (!fields || !Object.hasOwn(fields, field)) {
+          add(`${path}.record.covers.${i}`, `"${field}" must be a field of an object of this pack`);
+        }
+      });
       if (!FIELD_NAME_RE.test(as)) add(`${path}.record.as`, `"${as}" must be a camelCase prop`);
       if (screen.record.at === "header") {
         if (screen.record.tab !== undefined) {
@@ -129,6 +137,24 @@ export function screenIssues(m: ExtensionManifest): { path: string; message: str
         `${path}.onToday`,
         "A screen on Today is about the day: a record screen or a record's page is never a part of it",
       );
+    }
+    if (screen.onSettings) {
+      if (screen.record || screen.page || screen.onToday || screen.place) {
+        add(
+          `${path}.onSettings`,
+          "The pack's settings page is in Settings: it is no place in the menu, no part of Today and no record's page",
+        );
+      }
+      if (!Object.keys(m.settings ?? {}).length) {
+        add(`${path}.onSettings`, "The pack has no settings for this page to change");
+      }
+      if (settingsPage) {
+        add(
+          `${path}.onSettings`,
+          `The pack already has its settings page: screens.${settingsPage}`,
+        );
+      }
+      settingsPage = name;
     }
     if (screen.page) {
       const { object } = screen.page;

@@ -31,6 +31,16 @@ const CLASS = {
   available: 9,
 };
 
+/** What the host says of a class for whoever books: open, and past no limit. */
+const openEntry = (id: string, more: Record<string, unknown> = {}) => ({
+  id,
+  opensAt: "2020-01-01T00:00:00.000Z",
+  closesAt: "2099-01-01T00:00:00.000Z",
+  opens: { holds: false, days: 7, holderDays: 7 },
+  limits: [],
+  ...more,
+});
+
 const refusal = (rule: string, extra: Record<string, unknown> = {}) => {
   throw new ExtensionToolError("invalid_input", `Refused: ${rule}`, { rule, ...extra });
 };
@@ -75,6 +85,10 @@ function host(operations: Record<string, (input: Record<string, unknown>) => unk
         waitlist: { waiting: 0, closesAt: "2026-12-02T05:00:00.000Z" },
         requests: { cancel: "2026-12-02T03:00:00.000Z" },
       }),
+      "capacity.entry": (input) => ({
+        entries: (input.ids as string[]).map((id) => openEntry(id)),
+      }),
+      "capacity.clashes": () => ({ clashes: [] }),
       "person.get": (input) =>
         input.id === "per_ann" ? { id: "per_ann", displayName: "Ann" } : null,
       // A list's health notes (stage 44): the host's yes or no per Person, nothing of the form.
@@ -128,6 +142,9 @@ describe("bookings pack (test host)", () => {
       "booking",
       // Stage 49 step 5 (ADR 0764): one-to-one sessions (test/appointments.test.ts).
       "service",
+      // Stage 152 (ADR 2120): a service's other lengths, and what one of the staff costs on top.
+      "servicelength",
+      "serviceextra",
       "appointment",
     ]);
     // The class type's own rules; empty means the organisation's setting.
@@ -137,6 +154,7 @@ describe("bookings pack (test host)", () => {
       "stream",
       "colour",
       "opensDays",
+      "opensMinute",
       "closesMinutes",
       "lateMinutes",
       "promotionMinutes",
@@ -168,7 +186,7 @@ describe("bookings pack (test host)", () => {
       cancel: "cancelled",
       ended: { field: "state", in: ["ended"] },
       closures: { object: "closure", from: "fromDate", until: "untilDate" },
-      horizonDays: 57,
+      horizonDays: 58,
       horizonAtLeast: { object: "classtype", field: "opensDays" },
     });
   });
@@ -190,12 +208,23 @@ describe("bookings pack (test host)", () => {
     expect(states?.create?.window).toEqual({
       from: {
         at: "class.startsAt",
-        daysBefore: { field: "class.classType.opensDays", setting: "opensDays" },
+        daysBefore: {
+          field: "class.classType.opensDays",
+          setting: "opensDays",
+          held: "opensDays",
+          unheld: "payPerClassOpensDays",
+        },
+        atMinute: { field: "class.classType.opensMinute", setting: "opensMinute" },
         zone: "class.timezone",
       },
       until: {
         at: "class.startsAt",
-        minutesBefore: { field: "class.classType.closesMinutes", setting: "closesMinutes" },
+        minutesBefore: {
+          field: "class.classType.closesMinutes",
+          setting: "closesMinutes",
+          held: "closesMinutes",
+          unheld: "payPerClassClosesMinutes",
+        },
       },
     });
     expect(states?.create?.staffOnly).toEqual("class.classType.staffOnly");
@@ -271,6 +300,8 @@ describe("bookings pack (test host)", () => {
       "public.list",
       "public.get",
       "capacity.get",
+      "capacity.entry",
+      "capacity.clashes",
       "duplicate.check",
       "waitlist.position",
       "me.family",
@@ -286,6 +317,11 @@ describe("bookings pack (test host)", () => {
       "person.may",
       "staffing.free",
       "staffing.week",
+      // One to ones (stage 152): what would pay, and who gives one, on its set-up screen.
+      "allowance.options",
+      "staffing.qualify",
+      "staffing.qualifications",
+      "staffing.hours.list",
       // A wall screen's classes, from the booking system's timetable file (stage 83 step 5).
       "outside.classes",
       // A special day (stage 145).
@@ -324,6 +360,14 @@ describe("bookings pack (test host)", () => {
       ["leaveWaitlist", ["customer"], "write"],
       ["mine", ["customer"], "read"],
       ["family", ["customer"], "read"],
+      // One to ones a member books (stage 152).
+      ["oneToOnes", ["customer", "public"], "read"],
+      ["oneToOneTimes", ["customer", "public"], "read"],
+      ["oneToOneCheck", ["customer"], "read"],
+      ["bookOneToOne", ["customer"], "write"],
+      ["myOneToOnes", ["customer"], "read"],
+      ["cancelOneToOne", ["customer"], "write"],
+      ["moveOneToOne", ["customer"], "write"],
       // A paired screen reads today's classes from the timetable file: times, names, coaches.
       ["screenClasses", ["device"], "read"],
     ]);
@@ -570,6 +614,7 @@ describe("bookings pack (test host)", () => {
         places: { status: "available", available: 9, places: 14 },
         waitlist: { waiting: 0, closesAt: "2026-12-02T05:00:00.000Z" },
         cancelBy: "2026-12-02T03:00:00.000Z",
+        opensAt: "2020-01-01T00:00:00.000Z",
       },
     ]);
     const asked = h.calls.find((c) => c.operation === "public.list");
@@ -617,7 +662,8 @@ describe("bookings pack (test host)", () => {
       ["state_window_not_open", { opensAt: "2026-11-24T19:00:00.000Z" }, "not_open"],
       ["state_window_closed", {}, "closed"],
       ["state_staff_only", {}, "staff_only"],
-      ["allowance", { reason: "no_uses_left" }, "no_use"],
+      ["allowance", { reason: "no_uses_left", uses: 3, period: "week:2026-11-30" }, "used_up"],
+      ["allowance", { reason: "ended" }, "no_use"],
       ["capacity", {}, "full"],
     ];
     for (const [rule, extra, reason] of cases) {
@@ -1468,6 +1514,12 @@ describe("bookings pack (test host)", () => {
         at: "class.startsAt",
         until: "class.endsAt",
         zone: "class.timezone",
+        only: "changes",
+      },
+      "bookings.appointment": {
+        at: "startsAt",
+        until: "endsAt",
+        zone: "timezone",
         only: "changes",
       },
     });

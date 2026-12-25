@@ -454,6 +454,7 @@ core_allowance_use	spent_by	TEXT	text	kysely-text
 core_allowance_use	returned_at	TEXT	timestamptz	name-instant	
 core_allowance_use	returned_by	TEXT	text	kysely-text	
 core_allowance_use	moved_from	TEXT	text	judgment	the id of the use this one took over (0533)
+core_allowance_use	units	-	bigint	judgment	migration 2320 (stage 152): no SQLite column
 core_assignment_fallback	object_type	TEXT	text	kysely-text	
 core_assignment_fallback	user_id	TEXT	text	kysely-text	
 core_assignment_fallback	updated_at	TEXT	timestamptz	name-instant	
@@ -3363,6 +3364,11 @@ core_own_hours	record_id	-	text	judgment	migration 2250 (ADR 2050): no SQLite co
 core_own_hours	hours	-	jsonb	judgment	migration 2250 (ADR 2050): no SQLite column
 core_own_hours	updated_at	-	timestamptz	judgment	migration 2250 (ADR 2050): no SQLite column
 core_own_hours	updated_by	-	text	judgment	migration 2250 (ADR 2050): no SQLite column
+core_limit_guard	object_type	-	text	judgment	migration 2330 (ADR 2131): no SQLite column
+core_limit_guard	record_id	-	text	judgment	migration 2330 (ADR 2131): no SQLite column
+core_limit_guard	rule	-	text	judgment	migration 2330 (ADR 2131): no SQLite column
+core_limit_guard	most	-	bigint	judgment	migration 2330 (ADR 2131): no SQLite column
+core_limit_guard	others	-	bigint	judgment	migration 2330 (ADR 2131): no SQLite column
 core_visit	id	-	text	judgment	migration 2490 (ADR 2290): no SQLite column
 core_visit	person_id	-	text	judgment	migration 2490 (ADR 2290): no SQLite column
 core_visit	location_id	-	text	judgment	migration 2490 (ADR 2290): no SQLite column

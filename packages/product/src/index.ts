@@ -173,7 +173,7 @@ export interface ClientMenu {
   places: { key: string; label: string; icon: string; group?: string; holds: ClientMenuTab[] }[];
   menus: Record<string, string[]>;
   absorbs?: Record<string, string>;
-  settings?: Record<string, { packs?: string[]; lists?: string[] }>;
+  settings?: Record<string, { packs?: string[]; lists?: string[]; screens?: string[] }>;
   leaves?: string[];
   /** The host's own pages this kind of business does not have, by core page id (ADR 1440). */
   without?: string[];

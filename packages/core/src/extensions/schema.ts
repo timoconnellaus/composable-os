@@ -26,6 +26,7 @@ import {
   isDocumentType,
   isRestrictedField,
   type KeepsHoursManifest,
+  type LimitsManifest,
   type LocatedManifest,
   type OccupiesManifest,
   type PersonRulesManifest,
@@ -132,6 +133,7 @@ export interface ObjectDefinitionJson {
   signals?: ObjectSignal[];
   claims?: ClaimsManifest;
   unique?: UniqueManifest;
+  limits?: LimitsManifest;
   recurring?: RecurringScheduleManifest;
   /** A shift (stage 45, ADR 0621), as declared. */
   staffed?: StaffedManifest;
@@ -983,6 +985,7 @@ function allowanceDefinition(object: ObjectState): ObjectDefinition["allowance"]
       live: h.live ? [...h.live] : null,
       ...(h.zone ? { zone: h.zone } : {}),
       emptyIsUnlimited: h.emptyIsUnlimited === true,
+      ...(h.windows ? { windows: { ...h.windows } } : {}),
     };
   }
   const sp = declared.spends;
@@ -998,6 +1001,8 @@ function allowanceDefinition(object: ObjectState): ObjectDefinition["allowance"]
     ...(sp.movedFrom ? { movedFrom: { ...sp.movedFrom } } : {}),
     paidBy: [...(sp.paidBy ?? [])],
     ...(sp.waived ? { waived: sp.waived } : {}),
+    ...(sp.units ? { units: { field: sp.units.field, from: [...sp.units.from] } } : {}),
+    ...(sp.owed ? { owed: { ...sp.owed } } : {}),
     ...(sp.released ? { released: sp.released } : {}),
   };
 }
@@ -1740,6 +1745,7 @@ export function buildRegistry(state: SchemaState): Map<string, ObjectDefinition>
       ...(object.definition.signals?.length ? { signals: object.definition.signals } : {}),
       ...claimsDefinition(object, own),
       ...(object.definition.unique?.length ? { unique: object.definition.unique } : {}),
+      ...(object.definition.limits ? { limits: object.definition.limits } : {}),
       ...recurringDefinition(object),
       ...staffedDefinition(object, own),
       ...workedOnDefinition(object, own),

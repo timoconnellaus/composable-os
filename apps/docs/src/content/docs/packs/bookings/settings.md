@@ -10,8 +10,15 @@ Settings are typed, edited in Settings → Extensions. They are about the place 
 
 | Setting | Type | Label | Default | Limits | Description |
 | --- | --- | --- | --- | --- | --- |
-| `opensDays` | `number` | Booking opens (days before) | `7` | min 0; max 56; a person's to change | Customers may book a class this many days before it, at the same time of day. At most 56, the timetable's horizon; a class type may open further ahead. |
+| `opensDays` | `number` | Booking opens (days before) | `7` | min 0; max 56; a person's to change | Customers may book a class this many days before it. At most 56, the timetable's horizon; a class type may open further ahead. |
+| `opensMinute` | `number` | Booking opens at (minutes after midnight) |   | min 0; max 1439; a person's to change | The time of day booking opens, by the class's own clock (480 is 8:00 am). Empty: the time the class starts. |
+| `payPerClassOpensDays` | `number` | Paying per class: booking opens (days before) |   | min 0; max 56; a person's to change | For customers with no membership or pass. Empty: the same as everyone. A plan or a pass type has its own days, on itself. |
 | `closesMinutes` | `number` | Booking closes (minutes before) | `0` | min 0; max 10080; a person's to change | Customers may book until this many minutes before a class (0: until it starts). |
+| `payPerClassClosesMinutes` | `number` | Paying per class: booking closes (minutes before) |   | min 0; max 10080; a person's to change | For customers with no membership or pass. Empty: the same as everyone. |
+| `mostAtOnce` | `number` | Most classes booked at once |   | min 1; max 100; a person's to change | A customer may hold this many classes not over yet, waitlists included. Empty: no limit. |
+| `mostInDay` | `number` | Most classes in a day |   | min 1; max 20; a person's to change | A customer may book this many classes on one day, waitlists included. Empty: no limit. |
+| `inRowMinutes` | `number` | Two classes in a row: minutes between |   | min 1; max 720; a person's to change | A customer may not book a class starting within this many minutes of another ending. Empty: two in a row are allowed. |
+| `overlapAllowed` | `boolean` | Two classes at the same time | `true` | a person's to change | Whether a customer may book two classes at the same time. |
 | `lateMinutes` | `number` | Late cancel from (minutes before) | `60` | min 0; max 10080; a person's to change | A cancel this close to the start is late: it keeps the class it used. |
 | `promotionMinutes` | `number` | Waitlist stops (minutes before) | `120` | min 0; max 10080; a person's to change | Nobody is moved in from the waitlist after this: a place freed later goes to whoever books first. |
 | `dropInPrice` | `number` | Drop-in price |   | min 0; max 100000; a person's to change | What one class costs someone paying for it on the website, in the organisation's currency, unless its class type sets its own. Empty: no drop-ins. |
@@ -20,6 +27,7 @@ Settings are typed, edited in Settings → Extensions. They are about the place 
 | `appointmentOpensDays` | `number` | Appointments: booking opens (days before) | `28` | min 0; max 365; a person's to change | Clients may book a one-to-one session this many days ahead. |
 | `appointmentClosesMinutes` | `number` | Appointments: booking closes (minutes before) | `720` | min 0; max 10080; a person's to change | Clients may book a session until this many minutes before it (720: 12 hours). |
 | `appointmentLateMinutes` | `number` | Appointments: late cancel from (minutes before) | `1440` | min 0; max 10080; a person's to change | A cancel this close to a session's start is late: the session is used, with no fee (1,440: 24 hours). Staff can give it back. |
+| `appointmentReminderMinutes` | `number` | Appointments: reminder (minutes before) | `1440` | min 0; max 2880; a person's to change | When someone booked for a one to one is sent a reminder (1,440: 24 hours). At most two days before. |
 | `bookingsUrl` | `text` | Where customers see their bookings |   | a person's to change | The page on your site where a signed-in customer sees their bookings (https), linked from every booking email, when it is on your site (Settings → Routine email). Empty: the emails say to sign in. |
 | `feedbackForm` | `text` | Feedback form (its address) |   | a person's to change | The address of a Forms form answered by personal link (open, published, Who may answer: By personal link) that customers are asked to answer after a class they came to, with a link that works once and for a week; at most once a month each, a child's to their parent or guardian. Empty: nobody is asked. |
 | `feedbackMinutes` | `number` | Feedback asked (minutes after the tick) | `180` | min 0; max 2880; a person's to change | How long after a customer is ticked as come the feedback email goes. |

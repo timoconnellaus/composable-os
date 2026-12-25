@@ -315,6 +315,8 @@ export interface ObjectDefinition {
   claims?: ClaimsDefinition;
   /** Extension objects: uniqueness among live records in some states (ADR 0502). */
   unique?: readonly UniqueDefinition[];
+  /** Limits on how many one Person holds (ADR 2131). */
+  limits?: LimitsDefinition;
   /** Extension objects: a weekly schedule generating records of another object (ADR 0500). */
   recurring?: RecurringDefinition;
   /** Extension objects: a shift, who works it, when and on what (stage 45, ADR 0621). */
@@ -608,6 +610,8 @@ export type AllowanceDefinition =
       readonly zone?: string | undefined;
       /** An empty `uses` is unlimited (declared); otherwise it is none. */
       readonly emptyIsUnlimited: boolean;
+      /** Numbers it gives a window of what it pays for: a name and a path (ADR 2130). */
+      readonly windows?: Readonly<Record<string, string>> | undefined;
     }
   | {
       readonly kind: "spender";
@@ -636,6 +640,10 @@ export type AllowanceDefinition =
       readonly paidBy: readonly string[];
       /** A boolean field: while true, entering a spend state spends nothing (ADR 0506). */
       readonly waived?: string | undefined;
+      /** How many uses it spends, kept on it when it is made (ADR 2120). Left out: one. */
+      readonly units?: { readonly field: string; readonly from: readonly string[] } | undefined;
+      /** Paid for when they come, where `when` allows it: spends nothing (ADR 2120). */
+      readonly owed?: { readonly field: string; readonly when: string } | undefined;
       /** The return state the host moves it into when its holder is cooled off (ADR 0647). */
       readonly released?: string | undefined;
     };
@@ -867,6 +875,8 @@ export interface StatesDefinition {
     tools?: readonly string[] | undefined;
     /** Its window binds staff too (ADR 0507). */
     bindsStaff?: boolean | undefined;
+    /** A customer's own window, in place of `window` (ADR 2121). */
+    customerWindow?: WindowDefinition | undefined;
   }[];
   /** Rules on every create (ADR 0503). */
   create?:
@@ -913,7 +923,14 @@ export interface StatesDefinition {
 export type WindowNumberDefinition =
   | number
   | string
-  | { field?: string | undefined; setting?: string | undefined };
+  | {
+      field?: string | undefined;
+      setting?: string | undefined;
+      /** A number the Person's holders give (`allowance.holds.windows`, ADR 2130). */
+      held?: string | undefined;
+      /** The setting for someone holding nothing that covers it. */
+      unheld?: string | undefined;
+    };
 
 /** One end of a window (the SDK's WindowBound): field paths, numbers in days and minutes. */
 export type WindowBoundDefinition =
@@ -921,6 +938,8 @@ export type WindowBoundDefinition =
   | {
       at: string;
       daysBefore?: WindowNumberDefinition | undefined;
+      /** The local time of that day, minutes from midnight; empty, the same time (ADR 2130). */
+      atMinute?: WindowNumberDefinition | undefined;
       minutesBefore?: WindowNumberDefinition | undefined;
       zone?: string | undefined;
     };
@@ -951,6 +970,19 @@ export interface WaitlistDefinition {
   promotedAt?: string | undefined;
   passedOverAt?: string | undefined;
   passedOverReason?: string | undefined;
+}
+
+/** The limits behaviour as the host enforces it (the SDK's LimitsSpec, validated, ADR 2131). */
+export interface LimitsDefinition {
+  person: string;
+  states: readonly string[];
+  starts: string;
+  ends: string;
+  zone?: string | undefined;
+  atOnce?: string | undefined;
+  inDay?: string | undefined;
+  inRow?: string | undefined;
+  overlap?: string | undefined;
 }
 
 /** The SDK's UniqueSpec: fields and states by name. */
@@ -1003,7 +1035,11 @@ export interface StaffedDefinition {
 
 /** The SDK's StaffedOpenSpec with the closures' registry name (ADRs 0762 and 0763). */
 export interface StaffedOpenDefinition {
-  length: { field: string };
+  length: {
+    field: string;
+    /** A length of the kind a shift may name instead of the kind's own (ADR 2120). */
+    choice?: { by: string; field: string; of: string } | undefined;
+  };
   step?: { field: string } | undefined;
   rooms?: { field: string } | undefined;
   client?: string | undefined;

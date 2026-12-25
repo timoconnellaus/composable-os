@@ -34,3 +34,8 @@ that reads `booked`.
 as it was; the host cannot clear the mark while it is booked, nor set it on a paid booking.
 `apps/runner/test/bookings.test.ts`: staff book a walk-in into a staff-only class paid at the desk
 (no use, a place taken), cannot clear the mark, and without it a walk-in with nothing is refused.
+
+## Amended 2026-12-25 (stage 152, [ADR 2120](2120-lengths-uses-and-paying-at-the-business.md))
+
+`waived` stays the staff's to say. A customer who will pay on the day is `owed`, which the host allows
+only where the business's own field is on.
