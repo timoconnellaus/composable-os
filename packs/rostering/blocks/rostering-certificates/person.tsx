@@ -25,7 +25,6 @@ import {
 } from "../ui-alert-dialog/alert-dialog.tsx";
 import { Badge } from "../ui-badge/badge.tsx";
 import { Button } from "../ui-button/button.tsx";
-import { Card } from "../ui-card/card.tsx";
 import { EmptyState } from "../ui-empty-state/empty-state.tsx";
 import { FieldError } from "../ui-field/field.tsx";
 import { PageHeader } from "../ui-page-layout/page-layout.tsx";

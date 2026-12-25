@@ -17,8 +17,6 @@ export default defineConfig({
     include: ["test/**/*.dom.test.tsx"],
   },
   resolve: {
-    alias: [
-      { find: /^\.\.\/(ui-[a-z-]+)\//, replacement: `${here("../../../blocks")}/$1/` },
-    ],
+    alias: [{ find: /^\.\.\/(ui-[a-z-]+)\//, replacement: `${here("../../../blocks")}/$1/` }],
   },
 });

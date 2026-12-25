@@ -97,6 +97,8 @@ export const gym = defineProduct({
           { screen: "bookings/timetable" },
           { screen: "bookings/classList" },
           { screen: "bookings/oneToOnes" },
+          // What members read about a coach, on the coach's own account (stage 186).
+          { screen: "bookings/myPage" },
           { screen: "bookings/desk", label: "Book someone in" },
         ],
       },
@@ -200,6 +202,8 @@ export const gym = defineProduct({
           { screen: "rostering/home" },
           { screen: "rostering/roster" },
           { screen: "rostering/timeOff" },
+          // Who holds which certificate, and what is about to run out (stage 186).
+          { screen: "rostering/certificates" },
           { screen: "rostering/pay" },
           { list: "knowledge.procedure" },
           { screen: "rostering/patterns" },
@@ -218,6 +222,7 @@ export const gym = defineProduct({
           { screen: "rostering/myShifts" },
           { screen: "rostering/offers", label: "On offer" },
           { screen: "rostering/myTimeOff" },
+          { screen: "rostering/myCertificates" },
           { screen: "rostering/myCalendar" },
         ],
       },
@@ -334,7 +339,12 @@ export const gym = defineProduct({
       online: { lists: ["courses.plan", "courses.theme", "courses.progress"] },
       events: { packs: ["ticketing"], lists: ["ticketing.tickettype"] },
       shop: { packs: ["shop"], lists: ["shop.delivery"] },
-      team: { packs: ["rostering"], lists: ["rostering.duty", "knowledge.section"] },
+      team: {
+        packs: ["rostering"],
+        lists: ["rostering.duty", "knowledge.section"],
+        // The certificates the gym asks for, and who needs each (stage 186).
+        screens: ["rostering/certificateSetup"],
+      },
       website: { packs: ["forms"], lists: ["content.category", "knowledge.helptopic"] },
     },
     leaves: [

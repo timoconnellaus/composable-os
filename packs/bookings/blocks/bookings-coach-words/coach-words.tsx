@@ -60,7 +60,7 @@ export function CoachWords({
           <h3 className="font-semibold text-base">{t("gym.coachPage.checkTitle", { name })}</h3>
           <p className="whitespace-pre-line">{waiting}</p>
           <p className="text-muted-foreground text-sm">{t("gym.coachPage.checkLine")}</p>
-          {failed ? <FieldError>{t("gym.coachPage.offline")}</FieldError> : null}
+          {failed ? <FieldError>{t("gym.coachPage.notSaved")}</FieldError> : null}
           <div className="flex flex-wrap gap-2">
             <Button
               type="button"

@@ -307,6 +307,13 @@ export function teamSteps(o: DemoOptions, r: Random): DemoStep[] {
       })),
       { at: at(-29) },
     ),
+    // Beside the first aid and CPR every gym starts with (setup.ts): a list to choose from, that
+    // nobody needs until the gym says so. The demo's coaches have no account, so none holds one.
+    {
+      key: "certificates",
+      op: "staffing.certificates.start",
+      input: { names: ["Working with children check", "Coaching certificate"] },
+    },
   ];
   for (const d of duties) {
     for (const when of [at(-29, "05:00"), undefined]) {

@@ -105,7 +105,7 @@ function Words({
               .join(" ")}
           </FieldDescription>
         </Field>
-        {failed ? <FieldError>{t("gym.coachPage.offline")}</FieldError> : null}
+        {failed ? <FieldError>{t("gym.coachPage.notSaved")}</FieldError> : null}
         <Button
           type="submit"
           size="touch"

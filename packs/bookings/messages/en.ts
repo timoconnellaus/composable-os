@@ -279,6 +279,7 @@ export const WORDS: Record<string, string> = {
   "gym.coachPage.noWords": "Nothing written yet",
   "gym.coachPage.none": "No pages to show yet",
   "gym.coachPage.noneLine": "They show here once the {term:business} adds them.",
+  "gym.coachPage.notSaved": "That didn't save. Check the connection and try again.",
   "gym.coachPage.notShown": "{Term:customers} can't open these pages at the moment.",
   "gym.coachPage.offline": "That didn't load. Check the connection and try again.",
   "gym.coachPage.oneToOnes": "One to ones",
