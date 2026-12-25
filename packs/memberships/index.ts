@@ -491,6 +491,15 @@ export default defineExtension({
             saleWindow: { from: "saleFrom", until: "saleTo" },
           },
           payDay: { settings: PAY_NAMES, plan: PAY_NAMES },
+          // Taken once with the first payment, each as its own line (stage 160, ADR 2200).
+          joiningFees: {
+            object: "fee",
+            plan: "plan",
+            price: "price",
+            name: "name",
+            amount: "amount",
+            order: "position",
+          },
           trialDays: "trialDays",
           // Staff pause a membership for a set time (decision 10, ADR 0531): nothing charged, no
           // classes, until the provider resumes it on its date.
@@ -620,6 +629,31 @@ export default defineExtension({
           "saleTo",
         ],
         when: [{ field: "shown", in: ["shown"] }, { via: "plan" }],
+      },
+      indexes: [["plan"]],
+    },
+    // One joining fee of one plan, or of one of its prices (stage 160, ADR 2200). Not public: what
+    // someone is charged on joining is the host's answer for them (`subscription.quote`).
+    fee: {
+      label: "Joining fee",
+      plural: "Joining fees",
+      icon: "tag",
+      titleField: "name",
+      navigation: "none",
+      description:
+        "A fee taken once, with the first payment on a membership plan. A {term:customer} who " +
+        "moves between plans without a break is not charged it again.",
+      fields: {
+        name: { type: "text", label: "Name", required: true, maxLength: 60 },
+        plan: { type: "relation", label: "Plan", to: "memberships.plan", required: true },
+        price: {
+          type: "relation",
+          label: "Only with this price",
+          to: "memberships.price",
+          description: "Empty: with every price of the plan.",
+        },
+        amount: { type: "currency", label: "Amount", required: true, min: 0 },
+        position: { type: "number", label: "Order", min: 0, max: 1000, step: 1 },
       },
       indexes: [["plan"]],
     },

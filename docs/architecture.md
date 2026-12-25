@@ -3863,6 +3863,17 @@ days it waits for an admin), `credit.takeBack`, `order.useCredit`, `order.refund
 only its hash is kept. The minute's job (`runOrdersTick`) sends the cards that are due, takes off what
 ran out and gives back what a page nobody paid was holding.
 
+**Joining fees and late payments** (stage 160, ADRs
+[2200](adr/2200-joining-fees-are-records-and-taken-with-the-first-payment.md) to
+[2203](adr/2203-owes-money-is-one-list.md), `packages/core/src/owing/`,
+`packages/core/src/subscriptions/fees.ts`, migration 2400). A plan's joining fees are records its
+sellable object names; the quote and the start work them out, and the first order has a line for each.
+`addPendingCharge` is how any rule asks for an amount with the person's next payment: a row first, given
+to the provider as an invoice item by the minute's job, taken by the order the paid invoice makes. A
+renewal that fails is a row owed until it is paid; the email, the fee, the hold (`person-stops/computed.ts`),
+the children and telling staff are settings, and nothing new happens until one is set (`owingInUse`).
+Staff read it all at `/owing` (`owing.list`) and on a person's page (`owing.get`).
+
 **Subscriptions** (stage 32a, ADRs [0485](adr/0485-recurring-billing-the-provider-runs-the-schedule.md)
 to [0487](adr/0487-the-payer-and-the-holder.md), `packages/core/src/subscriptions/`). The provider
 runs the schedule: it keeps the card, charges each period, retries and ends the subscription; the

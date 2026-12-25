@@ -151,6 +151,14 @@ A membership: unlimited classes, or a number a week or a month, of the class typ
           "first": "payFirst"
         }
       },
+      "joiningFees": {
+        "object": "fee",
+        "plan": "plan",
+        "price": "price",
+        "name": "name",
+        "amount": "amount",
+        "order": "position"
+      },
       "trialDays": "trialDays",
       "pause": {
         "minDays": "pauseMinDays",
@@ -276,6 +284,32 @@ One price of a membership plan: how much, how often it is paid, how long it last
 ```
 
 </details>
+
+## Joining fee (`memberships.fee`)
+
+A fee taken once, with the first payment on a membership plan. A customer who moves between plans without a break is not charged it again.
+
+|  |  |
+| --- | --- |
+| Plural | Joining fees |
+| Title field | `name` |
+| Listed in | no menu: reached by links and search |
+| Indexes | `plan` |
+
+### Fields
+
+| Field | Type | Label | Required | Details | Description |
+| --- | --- | --- | --- | --- | --- |
+| `name` | `text` | Name | yes |   |   |
+| `plan` | `relation` | Plan | yes | to `memberships.plan` |   |
+| `price` | `relation` | Only with this price |   | to `memberships.price` | Empty: with every price of the plan. |
+| `amount` | `currency` | Amount | yes | min 0 |   |
+| `position` | `number` | Order |   | min 0; max 1000 |   |
+
+### Relations
+
+- `plan` → `memberships.plan`
+- `price` → `memberships.price`
 
 ## Membership (`memberships.membership`)
 

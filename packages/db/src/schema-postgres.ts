@@ -4701,6 +4701,86 @@ export interface CoreSubscriptionChangeTable {
   part_amount: ColumnType<number | null, number | null | undefined, number | null>;
 }
 
+/** Migration 2400 (ADR 2201): one amount for one person's next payment. */
+export interface CorePendingChargeTable {
+  id: string;
+  person_id: string;
+  amount: number;
+  currency: string;
+  /** What the person reads. */
+  title: string;
+  source: "rule" | "staff";
+  rule: ColumnType<string | null, string | null | undefined, string | null>;
+  /** What a rule asked it for, once: "payment_failed:<invoice>". */
+  occasion: ColumnType<string | null, string | null | undefined, string | null>;
+  added_by: ColumnType<string | null, string | null | undefined, string | null>;
+  state: "waiting" | "taken" | "ordered" | "removed";
+  subscription_id: ColumnType<string | null, string | null | undefined, string | null>;
+  tax_code: ColumnType<string | null, string | null | undefined, string | null>;
+  claimed_at: ColumnType<Instant | null, Instant | Date | null | undefined, Instant | Date | null>;
+  provider_ref: ColumnType<string | null, string | null | undefined, string | null>;
+  invoice_ref: ColumnType<string | null, string | null | undefined, string | null>;
+  order_id: ColumnType<string | null, string | null | undefined, string | null>;
+  created_at: ColumnType<Instant, Instant | Date, Instant | Date>;
+  settled_at: ColumnType<Instant | null, Instant | Date | null | undefined, Instant | Date | null>;
+  removed_by: ColumnType<string | null, string | null | undefined, string | null>;
+  removed_reason: ColumnType<string | null, string | null | undefined, string | null>;
+}
+
+/** Migration 2400 (ADR 2202): a subscription's payment that failed, until it is settled. */
+export interface CoreOwedPaymentTable {
+  id: string;
+  provider: string;
+  invoice_ref: string;
+  subscription_id: string;
+  person_id: ColumnType<string | null, string | null | undefined, string | null>;
+  amount: number;
+  currency: string;
+  title: string;
+  attempts: Generated<number>;
+  next_attempt_at: ColumnType<
+    Instant | null,
+    Instant | Date | null | undefined,
+    Instant | Date | null
+  >;
+  pay_url: ColumnType<string | null, string | null | undefined, string | null>;
+  owed_since: ColumnType<Instant, Instant | Date, Instant | Date>;
+  observed_at: ColumnType<Instant, Instant | Date, Instant | Date>;
+  settled_at: ColumnType<Instant | null, Instant | Date | null | undefined, Instant | Date | null>;
+  settled_how: ColumnType<
+    "paid" | "written_off" | null,
+    "paid" | "written_off" | null | undefined,
+    "paid" | "written_off" | null
+  >;
+  settled_by: ColumnType<string | null, string | null | undefined, string | null>;
+  settled_reason: ColumnType<string | null, string | null | undefined, string | null>;
+  staff_told_at: ColumnType<
+    Instant | null,
+    Instant | Date | null | undefined,
+    Instant | Date | null
+  >;
+}
+
+/** Migration 2400 (ADR 2202): one email about money owed. */
+export interface CoreOwingMailTable {
+  id: string;
+  person_id: string;
+  what: "failed" | "staff";
+  owed_id: ColumnType<string | null, string | null | undefined, string | null>;
+  to_address: string;
+  words: ColumnType<string | null, string | null | undefined, string | null>;
+  sent_by: ColumnType<string | null, string | null | undefined, string | null>;
+  state: "queued" | "sending" | "sent" | "waiting" | "failed" | "cancelled";
+  send_key: string;
+  attempts: Generated<number>;
+  next_at: ColumnType<Instant | null, Instant | Date | null, Instant | Date | null>;
+  claimed_at: ColumnType<Instant | null, Instant | Date | null | undefined, Instant | Date | null>;
+  sent_at: ColumnType<Instant | null, Instant | Date | null | undefined, Instant | Date | null>;
+  pending_action_id: ColumnType<string | null, string | null | undefined, string | null>;
+  error: ColumnType<string | null, string | null | undefined, string | null>;
+  created_at: ColumnType<Instant, Instant | Date, Instant | Date>;
+}
+
 export interface CoreSubscriptionCheckoutTable {
   id: string;
   provider: string;
@@ -4746,6 +4826,8 @@ export interface CoreSubscriptionCheckoutTable {
   then_interval_count: ColumnType<number | null, number | null | undefined, number | null>;
   first_amount: ColumnType<number | null, number | null | undefined, number | null>;
   first_until: ColumnType<Instant | null, Instant | Date | null | undefined, Instant | Date | null>;
+  /** Migration 2400 (stage 160): the joining fees agreed. Null: none. */
+  fees: ColumnType<JsonValue | null, JsonInput | null | undefined, JsonInput | null>;
 }
 
 export interface CoreSubscriptionCoolOffTable {
@@ -5573,6 +5655,9 @@ export interface PostgresCoreDatabase {
   core_storage_stats: CoreStorageStatsTable;
   core_subscription: CoreSubscriptionTable;
   core_subscription_change: CoreSubscriptionChangeTable;
+  core_owed_payment: CoreOwedPaymentTable;
+  core_owing_mail: CoreOwingMailTable;
+  core_pending_charge: CorePendingChargeTable;
   core_subscription_checkout: CoreSubscriptionCheckoutTable;
   core_subscription_cool_off: CoreSubscriptionCoolOffTable;
   core_subscription_cool_off_action: CoreSubscriptionCoolOffActionTable;

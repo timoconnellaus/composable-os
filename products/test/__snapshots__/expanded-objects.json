@@ -13178,6 +13178,14 @@
           "until": "until"
         },
         "interval": "month",
+        "joiningFees": {
+          "amount": "amount",
+          "name": "name",
+          "object": "fee",
+          "order": "position",
+          "plan": "plan",
+          "price": "price"
+        },
         "pause": {
           "maxDays": "pauseMaxDays",
           "minDays": "pauseMinDays"
@@ -13376,6 +13384,51 @@
       ]
     },
     "titleField": "title"
+  },
+  "memberships.fee": {
+    "description": "A fee taken once, with the first payment on a membership plan. A {term:customer} who moves between plans without a break is not charged it again.",
+    "fields": {
+      "name": {
+        "label": "Name",
+        "required": true,
+        "type": "text"
+      },
+      "plan": {
+        "label": "Plan",
+        "required": true,
+        "to": "memberships.plan",
+        "type": "relation"
+      },
+      "price": {
+        "description": "Empty: with every price of the plan.",
+        "label": "Only with this price",
+        "to": "memberships.price",
+        "type": "relation"
+      },
+      "amount": {
+        "label": "Amount",
+        "min": 0,
+        "required": true,
+        "type": "currency"
+      },
+      "position": {
+        "label": "Order",
+        "max": 1000,
+        "min": 0,
+        "step": 1,
+        "type": "number"
+      }
+    },
+    "icon": "tag",
+    "indexes": [
+      [
+        "plan"
+      ]
+    ],
+    "label": "Joining fee",
+    "navigation": "none",
+    "plural": "Joining fees",
+    "titleField": "name"
   },
   "memberships.membership": {
     "allowance": {

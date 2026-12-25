@@ -18,6 +18,7 @@ A capability is platform work any pack composes: core tables, operations and beh
 | [Invoices](/capabilities/invoices/) | Quotes, invoices and credit notes with numbers nobody reuses and documents nobody changes. An issued invoice is an order, paid online or recorded by a person, and put right with a credit note. |
 | [Client notes](/capabilities/notes/) | Notes staff keep about a person, each with a kind and a level that decides who reads it, written from the kind's template. |
 | [Booking system copy](/capabilities/outside/) | The host's read-only copy of a business's booking system, loaded as lists, matched to People by address and never merged. |
+| [Joining fees and late payments](/capabilities/late-payments/) | Fees taken with the first payment, an amount added to someone's next payment, and what happens when a payment fails. |
 | [Parties](/capabilities/parties/) | People and organisations on a record in a role its object declares, one core record read the same way on every object. |
 | [On hold](/capabilities/on-hold/) | One way to stop a person booking or coming in, with a reason they can read and an end; and what one person can book. |
 | [Members' photos](/capabilities/photos/) | Pictures and private files a member adds from their phone, who may see each one, and taking one down. |

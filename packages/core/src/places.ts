@@ -223,6 +223,7 @@ export const CORE_PAGE_PLACES: Readonly<
   inbox: { route: "/inbox", suggests: { key: "inbox", order: 0 } },
   orders: { route: "/orders", suggests: { key: "payments", order: 0 } },
   subscriptions: { route: "/subscriptions", suggests: { key: "payments", order: 10 } },
+  owing: { route: "/owing", suggests: { key: "payments", order: 20 } },
   dashboards: { route: "/dashboards", suggests: { key: "reports", order: 0 } },
   settings: { route: "/settings", suggests: { key: "settings", order: 0 } },
   assistant: { route: "/assistant", suggests: null },

@@ -221,12 +221,12 @@ export type Operations = {
     output: { filename: string; document: { business: string; title: string; versionNumber: number; versionHash: string; body: { blocks: unknown[] }; tickLabel: string; questions?: { key: string; text: string }[]; answers?: ({ key: string; yes: boolean; note?: string }[]) | ("in-app") | ("withheld"); record?: { label: string; value: string }[]; signature?: { width: number; height: number; strokes: number[][][] }; acceptanceId?: string; blank?: boolean } };
   };
   /**
-   * What needs your attention, as a signed-in customer, soonest first: a document to agree to (for you or a child linked to you), a card payment that failed, a payment waiting for you to confirm with your bank, the rest of a deposit to pay, an order you started paying for and did not finish, a pass about to expire with uses left or with none left (yours or a child's), a free trial about to end, and a form you were asked to answer (yours or a child's). `days` is how far ahead it looks for a pass or a trial ending. An item goes once its cause is fixed. Read-only.
+   * What needs your attention, as a signed-in customer, soonest first: a document to agree to (for you or a child linked to you), a card payment that failed, an amount you owe, a payment waiting for you to confirm with your bank, the rest of a deposit to pay, an order you started paying for and did not finish, a pass about to expire with uses left or with none left (yours or a child's), a free trial about to end, and a form you were asked to answer (yours or a child's). `days` is how far ahead it looks for a pass or a trial ending. An item goes once its cause is fixed. Read-only.
    */
   "me.attention": {
     kind: "query";
     input: Record<string, unknown>;
-    output: { days: number; items: ({ key: string; kind: ("agree") | ("card_failing") | ("confirm_payment") | ("balance_due") | ("finish_paying") | ("pass_expiring") | ("pass_used_up") | ("trial_ending") | ("form_to_fill"); person: { id: string; name: string; self: boolean }; record: { object: string; id: string; title: string }; at: (string) | (null); amount: (number) | (null); currency: (string) | (null); usesLeft: (number) | (null); link: (string) | (null) })[] };
+    output: { days: number; items: ({ key: string; kind: ("agree") | ("card_failing") | ("to_pay") | ("confirm_payment") | ("balance_due") | ("finish_paying") | ("pass_expiring") | ("pass_used_up") | ("trial_ending") | ("form_to_fill"); person: { id: string; name: string; self: boolean }; record: { object: string; id: string; title: string }; at: (string) | (null); amount: (number) | (null); currency: (string) | (null); usesLeft: (number) | (null); link: (string) | (null); payUrl: (string) | (null); stopsBookings: boolean })[] };
   };
   /**
    * Your own date of birth as the business has it, or that of someone you act for, as a signed-in customer. Null when none is held. Read-only.
@@ -593,7 +593,7 @@ export type Operations = {
    */
   "order.start": {
     kind: "mutation";
-    input: { lines: { object: string; id: string; quantity?: number; priceId?: string }[]; pay?: ("full") | ("deposit"); email?: string; agreements?: { versionId: string; typedName: string; signature?: { width: 1000; height: 400; strokes: [number, number][][] }; answers?: { key: string; yes: boolean; note?: string }[] }[]; anyway?: { rules: (("ages") | ("birth_date_needed") | ("person_on_hold") | ("person_limited") | ("not_open") | ("closed") | ("overlap") | ("in_row") | ("most_in_day") | ("most_at_once"))[]; reason?: string }; code?: string; delivery?: { object: string; id: string; address?: { name: string; line1: string; line2?: string; city?: string; region?: string; postcode?: string; country: string } } };
+    input: { lines: { object: string; id: string; quantity?: number; priceId?: string }[]; pay?: ("full") | ("deposit"); email?: string; agreements?: { versionId: string; typedName: string; signature?: { width: 1000; height: 400; strokes: [number, number][][] }; answers?: { key: string; yes: boolean; note?: string }[] }[]; anyway?: { rules: (("ages") | ("birth_date_needed") | ("person_on_hold") | ("person_limited") | ("not_open") | ("closed") | ("overlap") | ("in_row") | ("most_in_day") | ("most_at_once"))[]; reason?: string }; code?: string; delivery?: { object: string; id: string; address?: { name: string; line1: string; line2?: string; city?: string; region?: string; postcode?: string; country: string } }; leaveOutFees?: string[] };
     output: { id: string; state: ("pending") | ("part_paid") | ("paid") | ("cancelled") | ("expired") | ("refunded"); currency: string; total: number; paid: number; balance: number; refunded: number; pay: ("full") | ("deposit"); deposit: (number) | (null); balanceDueAt: (string) | (null); expiresAt: (string) | (null); paidAt: (string) | (null); createdAt: string; taxAmount: number; taxRefunded: number; taxCountry: (string) | (null); discount: number; lines: { id: string; position: number; object: string; recordId: string; title: string; quantity: number; unitPrice: number; total: number; taxAmount: number; discount: number }[]; adjustments?: ({ id: string; lineId: (string) | (null); kind: ("code") | ("automatic") | ("staff") | ("referral"); amount: number; percent: (number) | (null); reason: (string) | (null); givenBy: (string) | (null); approval: (string) | (null); createdAt: string })[]; giftCard?: number; personId?: (string) | (null); email?: (string) | (null); placedAs?: ("customer") | ("public") | ("staff"); token: (string) | (null); deal: ({ kind: ("code") | ("automatic"); title: string; amount: number }) | (null); codeApplied: (boolean) | (null) };
   };
   /**
@@ -611,6 +611,14 @@ export type Operations = {
     kind: "query";
     input: { id: string; token: string };
     output: { id: string; state: ("pending") | ("part_paid") | ("paid") | ("cancelled") | ("expired") | ("refunded"); currency: string; total: number; paid: number; balance: number; refunded: number; pay: ("full") | ("deposit"); deposit: (number) | (null); balanceDueAt: (string) | (null); expiresAt: (string) | (null); paidAt: (string) | (null); createdAt: string; taxAmount: number; taxRefunded: number; taxCountry: (string) | (null); discount: number; lines: { id: string; position: number; object: string; recordId: string; title: string; quantity: number; unitPrice: number; total: number; taxAmount: number; discount: number }[]; adjustments?: ({ id: string; lineId: (string) | (null); kind: ("code") | ("automatic") | ("staff") | ("referral"); amount: number; percent: (number) | (null); reason: (string) | (null); givenBy: (string) | (null); approval: (string) | (null); createdAt: string })[]; giftCard?: number; personId?: (string) | (null); email?: (string) | (null); placedAs?: ("customer") | ("public") | ("staff") };
+  };
+  /**
+   * What someone owes now, and their next payments with every amount that waits for each, so nothing on a payment is a surprise. A signed-in customer reads their own; staff with subscriptions:manage give personId. Read-only.
+   */
+  "owing.get": {
+    kind: "query";
+    input: { personId?: string };
+    output: { owed: ({ kind: ("payment") | ("order") | ("subscription"); id: string; title: string; amount: number; currency: string; since: string; attempts: (number) | (null); nextAttemptAt: (string) | (null); payUrl: (string) | (null) })[]; total: { currency: string; amount: number }[]; next: { subscriptionId: string; title: string; at: string; currency: string; plan: number; charges: { id: string; title: string; amount: number }[]; total: number }[] };
   };
   /**
    * Which of some records with ages (plans, passes, class types) fit a person today. fits is true, false, or null when it has ages and the person has no date of birth. words says the ages in force, null when anyone may. Staff ask about anyone they see; a customer about themselves or someone they act for. Read-only.
@@ -809,8 +817,8 @@ export type Operations = {
    */
   "subscription.quote": {
     kind: "query";
-    input: { plan: { object: string; id: string }; priceId?: string; once?: boolean };
-    output: { planId: string; planTitle: string; priceId: (string) | (null); currency: string; amount: number; every: ({ interval: ("week") | ("month") | ("year"); count: number }) | (null); today: number; trialDays: (number) | (null); freeUntil: (string) | (null); payments: ({ amount: number; from: string; every: ({ interval: ("week") | ("month") | ("year"); count: number }) | (null); times: (number) | (null) })[]; committedUntil: (string) | (null); movesAt: (string) | (null); endsAt: (string) | (null) };
+    input: { plan: { object: string; id: string }; priceId?: string; once?: boolean; personId?: string };
+    output: { planId: string; planTitle: string; priceId: (string) | (null); currency: string; amount: number; every: ({ interval: ("week") | ("month") | ("year"); count: number }) | (null); today: number; fees: { id: string; name: string; amount: number }[]; trialDays: (number) | (null); freeUntil: (string) | (null); payments: ({ amount: number; from: string; every: ({ interval: ("week") | ("month") | ("year"); count: number }) | (null); times: (number) | (null) })[]; committedUntil: (string) | (null); movesAt: (string) | (null); endsAt: (string) | (null) };
   };
   /**
    * Keep a subscription going that was set to end when its period does, before that happens: the provider charges the next period as usual. A signed-in customer resumes their own; staff any, with the subscriptions:manage permission. An end date set at the provider another way is refused: staff change it there. Asked of the payment provider: the subscription shows it once the provider confirms. A person decides, not an AI assistant.
@@ -825,8 +833,8 @@ export type Operations = {
    */
   "subscription.start": {
     kind: "mutation";
-    input: { plan: { object: string; id: string }; priceId?: string; returnUrl: string; email?: string; offerId?: string; holderPersonId?: string; agreements?: { versionId: string; typedName: string; signature?: { width: 1000; height: 400; strokes: [number, number][][] }; answers?: { key: string; yes: boolean; note?: string }[] }[]; anyway?: { rules: (("ages") | ("birth_date_needed") | ("person_on_hold") | ("person_limited") | ("not_open") | ("closed") | ("overlap") | ("in_row") | ("most_in_day") | ("most_at_once"))[]; reason?: string } };
-    output: { subscriptionId: string; url: string; amount: number; currency: string; interval: ("week") | ("month") | ("year"); intervalCount: number; today: number; committedUntil: (string) | (null); trialDays: (number) | (null); freeUntil: (string) | (null); noTrial: (("sign_in") | ("used") | ("permission") | ("held") | ("unconfirmed") | ("continuation")) | (null); expiresAt: (string) | (null) };
+    input: { plan: { object: string; id: string }; priceId?: string; returnUrl: string; email?: string; offerId?: string; holderPersonId?: string; agreements?: { versionId: string; typedName: string; signature?: { width: 1000; height: 400; strokes: [number, number][][] }; answers?: { key: string; yes: boolean; note?: string }[] }[]; anyway?: { rules: (("ages") | ("birth_date_needed") | ("person_on_hold") | ("person_limited") | ("not_open") | ("closed") | ("overlap") | ("in_row") | ("most_in_day") | ("most_at_once"))[]; reason?: string }; leaveOutFees?: string[] };
+    output: { subscriptionId: string; url: string; amount: number; currency: string; interval: ("week") | ("month") | ("year"); intervalCount: number; today: number; fees: { id: string; name: string; amount: number }[]; committedUntil: (string) | (null); trialDays: (number) | (null); freeUntil: (string) | (null); noTrial: (("sign_in") | ("used") | ("permission") | ("held") | ("unconfirmed") | ("continuation")) | (null); expiresAt: (string) | (null) };
   };
   /**
    * Where a waiting record (a booking on a class's waitlist) stands: its position (1 is next) and how many are waiting. Staff any; a signed-in customer only their own record (anyone else's is not found). Never who the others are. Null position when it is not waiting.
@@ -916,6 +924,7 @@ export const operations = {
   "order.start": { kind: "mutation", invalidates: ["order.delivery.get","order.get","order.quote","order.toPay","order.view"] },
   "order.toPay": { kind: "query", invalidates: [] },
   "order.view": { kind: "query", invalidates: [] },
+  "owing.get": { kind: "query", invalidates: [] },
   "person.agesFit": { kind: "query", invalidates: [] },
   "photo.checkUpload": { kind: "query", invalidates: [] },
   "photo.delete": { kind: "mutation", invalidates: ["photo.checkUpload","photo.open","photo.profile.get","photo.serve"] },

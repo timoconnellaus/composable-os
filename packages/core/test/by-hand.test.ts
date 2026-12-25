@@ -76,6 +76,7 @@ const MADE_BY_HAND: Record<string, string | { none: string }> = {
   "knowledge.procedure": "New procedure | title, section",
   "knowledge.section": "New section | name",
   "leads.lead": "New lead | name, person, organisation, source, owner, notes",
+  "memberships.fee": { none: "saved with its plan (savePlan)" },
   "levels.done": { none: "ticked for a person (tickSkill), or by itself after some classes" },
   "levels.level": { none: "saved with its set (the save tool), which keeps the order" },
   "levels.set": { none: "set up whole on its own page (the save tool), from a few to start with" },

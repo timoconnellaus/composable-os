@@ -27673,6 +27673,146 @@
       "invalidates": []
     },
     {
+      "name": "charge.add",
+      "description": "Add an amount to someone's next payment, as its own line: a late cancel, a lost key. They see it in their account before it is taken, and it can be taken off until then. Someone with no payment coming gets an order to pay instead. Give `occasion` when a rule adds it: the same occasion is never charged twice.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "personId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "amount": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100000,
+            "description": "In minor units, tax included"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120,
+            "description": "What they read: \"Late cancel (Spin, 2 Feb)\""
+          },
+          "occasion": {
+            "description": "What a rule charges it for, unique to it, like late_cancel:<booking>",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "personId",
+          "amount",
+          "title"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "waiting",
+              "taken",
+              "ordered",
+              "removed"
+            ],
+            "description": "waiting for the next payment, or ordered: an order to pay by itself"
+          },
+          "orderId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "state",
+          "orderId"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
+      "name": "charge.remove",
+      "description": "Take an amount off someone's next payment before it is taken. Once it is on a payment it can't be: refund that payment's order instead.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "reason": {
+            "default": "Taken off by staff",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
+      "name": "charge.sweep",
+      "description": "The host's hourly step for amounts whose plan has ended: each moves to the person's next payment, or becomes an order to pay. The host's own cron only.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "moved": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "moved"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
       "name": "checklist.due",
       "description": "Platform use only (the minute cron, as the host), in two steps, each its own call: `close` keeps open runs with their record's person and times and closes those past their close and grace (missed, whoever oversees each is told once, and the record moves to its declared missed state; or cancelled); `make` makes checklist runs for records opening within a day. Returns what it did.",
       "risk": "write",
@@ -82316,6 +82456,16 @@
               "id"
             ],
             "additionalProperties": false
+          },
+          "leaveOutFees": {
+            "description": "Staff only: joining fees of a plan paid once that this person is not charged, by id",
+            "maxItems": 10,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
           }
         },
         "required": [
@@ -87853,6 +88003,617 @@
       ]
     },
     {
+      "name": "owing.get",
+      "description": "What someone owes now, and their next payments with every amount that waits for each, so nothing on a payment is a surprise. A signed-in customer reads their own; staff with subscriptions:manage give personId. Read-only.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "personId": {
+            "description": "Staff only; left out: yourself",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        }
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "owed": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "payment",
+                    "order",
+                    "subscription"
+                  ],
+                  "description": "A subscription's payment that failed, an order past its date, or an older failure"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "amount": {
+                  "type": "number",
+                  "description": "In minor units"
+                },
+                "currency": {
+                  "type": "string"
+                },
+                "since": {
+                  "type": "string"
+                },
+                "attempts": {
+                  "description": "How often the card was tried",
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "nextAttemptAt": {
+                  "description": "When the card is tried again by itself",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "payUrl": {
+                  "description": "The provider's page to pay it on, with any card; null for an order",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "kind",
+                "id",
+                "title",
+                "amount",
+                "currency",
+                "since",
+                "attempts",
+                "nextAttemptAt",
+                "payUrl"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "total": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "currency": {
+                  "type": "string"
+                },
+                "amount": {
+                  "type": "number",
+                  "description": "In minor units"
+                }
+              },
+              "required": [
+                "currency",
+                "amount"
+              ],
+              "additionalProperties": false
+            },
+            "description": "What is owed in all, for each currency"
+          },
+          "next": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "subscriptionId": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "at": {
+                  "type": "string"
+                },
+                "currency": {
+                  "type": "string"
+                },
+                "plan": {
+                  "type": "number",
+                  "description": "The plan's price, in minor units; 0 when it ends then"
+                },
+                "charges": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "title": {
+                        "type": "string"
+                      },
+                      "amount": {
+                        "type": "number",
+                        "description": "In minor units"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "title",
+                      "amount"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "total": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "subscriptionId",
+                "title",
+                "at",
+                "currency",
+                "plan",
+                "charges",
+                "total"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "owed",
+          "total",
+          "next"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
+      "name": "owing.list",
+      "description": "Everyone who owes money, the longest owed first: how much, since when, how often their card was tried, and the last message sent about it. Read-only.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "people": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "personId": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "total": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "currency": {
+                        "type": "string"
+                      },
+                      "amount": {
+                        "type": "number",
+                        "description": "In minor units"
+                      }
+                    },
+                    "required": [
+                      "currency",
+                      "amount"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "since": {
+                  "type": "string"
+                },
+                "attempts": {
+                  "type": "number",
+                  "description": "How often a card was tried, for all of it"
+                },
+                "nextAttemptAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "messagedAt": {
+                  "description": "When they were last sent an email about it",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "canMessage": {
+                  "type": "boolean",
+                  "description": "The host holds an email address for them"
+                },
+                "owed": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "payment",
+                          "order",
+                          "subscription"
+                        ],
+                        "description": "A subscription's payment that failed, an order past its date, or an older failure"
+                      },
+                      "id": {
+                        "type": "string"
+                      },
+                      "title": {
+                        "type": "string"
+                      },
+                      "amount": {
+                        "type": "number",
+                        "description": "In minor units"
+                      },
+                      "currency": {
+                        "type": "string"
+                      },
+                      "since": {
+                        "type": "string"
+                      },
+                      "attempts": {
+                        "description": "How often the card was tried",
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      },
+                      "nextAttemptAt": {
+                        "description": "When the card is tried again by itself",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "payUrl": {
+                        "description": "The provider's page to pay it on, with any card; null for an order",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "id",
+                      "title",
+                      "amount",
+                      "currency",
+                      "since",
+                      "attempts",
+                      "nextAttemptAt",
+                      "payUrl"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "personId",
+                "name",
+                "total",
+                "since",
+                "attempts",
+                "nextAttemptAt",
+                "messagedAt",
+                "canMessage",
+                "owed"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "total": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "currency": {
+                  "type": "string"
+                },
+                "amount": {
+                  "type": "number",
+                  "description": "In minor units"
+                }
+              },
+              "required": [
+                "currency",
+                "amount"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "people",
+          "total"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
+      "name": "owing.message",
+      "description": "The words of a message to someone who owes money, to start from and change. Read-only.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "personId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "personId"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "to": {
+            "description": "The address it would go to; null: none is held",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "words": {
+            "description": "Null when nothing is owed any more",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "link": {
+            "type": "boolean",
+            "description": "A link to pay is added after the words"
+          }
+        },
+        "required": [
+          "to",
+          "words",
+          "link"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
+      "name": "owing.send",
+      "description": "Email someone who owes money, in your own words. A link to pay a failed payment is added after them. It goes within a minute, and not at all if they pay first.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "personId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "words": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          }
+        },
+        "required": [
+          "personId",
+          "words"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "owing.get",
+        "owing.list",
+        "owing.message",
+        "owing.settings.get"
+      ]
+    },
+    {
+      "name": "owing.settings.get",
+      "description": "What happens when a payment fails: the fee added to the next payment, and after how many days staff are told. When it stops bookings is person.hold.settings.get. Read-only.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "failedFee": {
+            "description": "Added to someone's next payment when one fails, in minor units; null: no fee",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "tellStaffDays": {
+            "description": "Staff are told once money has been owed this many days; null: they are not",
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "failedFee",
+          "tellStaffDays"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
+      "name": "owing.settings.update",
+      "description": "Set the fee added to someone's next payment when one fails (null for none), and after how many days owed staff are told (null for never). A fee is for payments that fail from now on. Admins only, and only a human can call it.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "failedFee": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 10000
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "tellStaffDays": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 365
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "failedFee": {
+            "description": "Added to someone's next payment when one fails, in minor units; null: no fee",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "tellStaffDays": {
+            "description": "Staff are told once money has been owed this many days; null: they are not",
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "failedFee",
+          "tellStaffDays"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "owing.get",
+        "owing.list",
+        "owing.message",
+        "owing.settings.get"
+      ]
+    },
+    {
+      "name": "owing.writeOff",
+      "description": "Stop asking for a payment that failed, with a reason: nothing is owed for it any more, so it stops nobody booking. The payment provider may still try the card until the plan ends there; if it is paid it is recorded as usual. An order is cancelled with order.cancel instead.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The failed payment, from owing.get or owing.list"
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          }
+        },
+        "required": [
+          "id",
+          "reason"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "owing.get",
+        "owing.list",
+        "owing.message",
+        "owing.settings.get"
+      ]
+    },
+    {
       "name": "party.add",
       "description": "Put a person or an organisation on a record in a role its object declares (a job's tenant, a deal's decision maker): give personId or organisationId, one of the two. The roles an object takes are in schema.objects (parties.roles); a role it does not declare, an object with no parties, and the same person or organisation twice in one role are refused. Needs the same rights as changing the record. Being a party gives no access to the record.",
       "risk": "write",
@@ -91287,7 +92048,7 @@
     },
     {
       "name": "person.hold.settings.get",
-      "description": "Whether money owed stops bookings, and after how many days. Read-only.",
+      "description": "Whether money owed stops bookings, after how many days, and whether it also holds the children of whoever owes it and stops them getting in. Read-only.",
       "risk": "read",
       "audiences": [
         "staff"
@@ -91301,15 +92062,25 @@
         "type": "object",
         "properties": {
           "owingDays": {
-            "description": "Money owed for more than this many days stops bookings; null: it never does",
+            "description": "Bookings go on hold once money has been owed this many days: 0 is at once, null never",
             "type": [
               "number",
               "null"
             ]
+          },
+          "owingChildren": {
+            "type": "boolean",
+            "description": "Whether the children of whoever owes it are held too"
+          },
+          "owingEntry": {
+            "type": "boolean",
+            "description": "Whether it also stops them getting in at the door"
           }
         },
         "required": [
-          "owingDays"
+          "owingDays",
+          "owingChildren",
+          "owingEntry"
         ],
         "additionalProperties": false
       },
@@ -91317,7 +92088,7 @@
     },
     {
       "name": "person.hold.settings.update",
-      "description": "Set how many days money may be owed before it stops bookings, or null for never. It stops whoever owes it, from the moment it is asked, and is over as soon as it is paid. Bookings already made stay. Admins only, and only a human can call it.",
+      "description": "Set how many days money may be owed before it stops bookings (0 for at once, null for never), whether the children of whoever owes it are held too, and whether it also stops them getting in. It counts from the moment it is asked, and is over as soon as it is paid. Bookings already made stay. Admins only, and only a human can call it.",
       "risk": "write",
       "audiences": [
         "staff"
@@ -91330,32 +92101,45 @@
             "anyOf": [
               {
                 "type": "integer",
-                "minimum": 1,
+                "minimum": 0,
                 "maximum": 365
               },
               {
                 "type": "null"
               }
             ]
+          },
+          "owingChildren": {
+            "type": "boolean"
+          },
+          "owingEntry": {
+            "type": "boolean"
           }
-        },
-        "required": [
-          "owingDays"
-        ]
+        }
       },
       "output": {
         "type": "object",
         "properties": {
           "owingDays": {
-            "description": "Money owed for more than this many days stops bookings; null: it never does",
+            "description": "Bookings go on hold once money has been owed this many days: 0 is at once, null never",
             "type": [
               "number",
               "null"
             ]
+          },
+          "owingChildren": {
+            "type": "boolean",
+            "description": "Whether the children of whoever owes it are held too"
+          },
+          "owingEntry": {
+            "type": "boolean",
+            "description": "Whether it also stops them getting in at the door"
           }
         },
         "required": [
-          "owingDays"
+          "owingDays",
+          "owingChildren",
+          "owingEntry"
         ],
         "additionalProperties": false
       },
@@ -119072,6 +119856,12 @@
             "default": false,
             "description": "The price is one paid once, upfront",
             "type": "boolean"
+          },
+          "personId": {
+            "description": "Staff only: who would hold it. Someone already on such a plan pays no joining fee.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
           }
         },
         "required": [
@@ -119131,7 +119921,33 @@
           },
           "today": {
             "type": "number",
-            "description": "Taken today, in minor units"
+            "description": "Taken today, joining fees with it, in minor units"
+          },
+          "fees": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "description": "The fee's record"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "amount": {
+                  "type": "number",
+                  "description": "In minor units, tax included"
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "amount"
+              ],
+              "additionalProperties": false
+            },
+            "description": "Joining fees inside `today`, charged once and never again while the person stays"
           },
           "trialDays": {
             "type": [
@@ -119235,6 +120051,7 @@
           "amount",
           "every",
           "today",
+          "fees",
           "trialDays",
           "freeUntil",
           "payments",
@@ -119495,6 +120312,16 @@
             ],
             "additionalProperties": false,
             "description": "Go ahead although a rule says no (their age, no date of birth, on hold, outside what they can book, before booking opens or after it closes, or past a limit on how much one person books: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason."
+          },
+          "leaveOutFees": {
+            "description": "Staff only: joining fees not charged to this person, by id",
+            "maxItems": 10,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
           }
         },
         "required": [
@@ -119532,7 +120359,33 @@
           },
           "today": {
             "type": "number",
-            "description": "Paid on the provider's page now, in minor units"
+            "description": "Paid on the provider's page now, joining fees with it, in minor units"
+          },
+          "fees": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "description": "The fee's record"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "amount": {
+                  "type": "number",
+                  "description": "In minor units, tax included"
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "amount"
+              ],
+              "additionalProperties": false
+            },
+            "description": "Joining fees inside `today`, charged once; none for someone already on such a plan"
           },
           "committedUntil": {
             "description": "The contract's last moment, or null",
@@ -119589,6 +120442,7 @@
           "interval",
           "intervalCount",
           "today",
+          "fees",
           "committedUntil",
           "trialDays",
           "freeUntil",
@@ -165236,7 +166090,7 @@
     },
     {
       "name": "x.memberships.savePlan",
-      "description": "For staff: save a membership plan with all of its prices, a new one or one there is. Give the whole plan: a field left out is emptied, and a price left out is removed. Changing or removing a price changes nothing for people who joined at it: they keep what they agreed to. Each price says how much, how often (every 2 weeks: week and 2; once: paid upfront for its length), its contract (12 months; none), and, by its place in the list, the price it moves to by itself after. `status` on_sale puts the plan on sale, last, once every price is saved; draft keeps it to staff; retired stops selling it. A price that is not shown is sold by staff only, and a plan showing none says to contact the business. For a person with the memberships:plans permission; anyone else's waits for a person to approve. Returns the plan's id. (Extension tool from Memberships 0.1.0.)",
+      "description": "For staff: save a membership plan with all of its prices and joining fees, a new one or one there is. Give the whole plan: a field left out is emptied, and a price or a fee left out is removed. A joining fee is taken once, with the first payment, and never from someone moving between plans; one with `price` goes with that price only. Changing or removing a price changes nothing for people who joined at it: they keep what they agreed to. Each price says how much, how often (every 2 weeks: week and 2; once: paid upfront for its length), its contract (12 months; none), and, by its place in the list, the price it moves to by itself after. `status` on_sale puts the plan on sale, last, once every price is saved; draft keeps it to staff; retired stops selling it. A price that is not shown is sold by staff only, and a plan showing none says to contact the business. For a person with the memberships:plans permission; anyone else's waits for a person to approve. Returns the plan's id. (Extension tool from Memberships 0.1.0.)",
       "risk": "write",
       "audiences": [
         "staff"
@@ -165572,6 +166426,54 @@
               ],
               "additionalProperties": {}
             }
+          },
+          "fees": {
+            "default": [],
+            "description": "Joining fees, in the order members see them",
+            "maxItems": 10,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64,
+                  "description": "One of the plan's fees to change; left out, a new fee"
+                },
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 60,
+                  "description": "What members see: Joining fee, Key"
+                },
+                "amount": {
+                  "type": "number",
+                  "exclusiveMinimum": 0,
+                  "maximum": 100000,
+                  "description": "In the major unit"
+                },
+                "price": {
+                  "default": null,
+                  "description": "The place in `prices` (from 0) of the only price it goes with; null: all",
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "name",
+                "amount"
+              ],
+              "additionalProperties": {}
+            }
           }
         },
         "required": [
@@ -165617,7 +166519,7 @@
     },
     {
       "name": "x.memberships.staffPlans",
-      "description": "For staff: every membership plan, on sale, draft or no longer sold, in the business's order, with what it includes, its payment day, every price (hidden ones too) and how many people hold it now. Prices are in the major unit of `currency`. Read-only. (Extension tool from Memberships 0.1.0.)",
+      "description": "For staff: every membership plan, on sale, draft or no longer sold, in the business's order, with what it includes, its payment day, every price (hidden ones too), its joining fees and how many people hold it now. Prices are in the major unit of `currency`. Read-only. (Extension tool from Memberships 0.1.0.)",
       "risk": "read",
       "audiences": [
         "staff"
@@ -165860,6 +166762,39 @@
                     ],
                     "additionalProperties": false
                   }
+                },
+                "fees": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "amount": {
+                        "type": "number",
+                        "description": "In the major unit of `currency`"
+                      },
+                      "priceId": {
+                        "description": "The one price it is charged with; null: every price",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "name",
+                      "amount",
+                      "priceId"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "description": "Taken once, with the first payment"
                 }
               },
               "required": [
@@ -165885,7 +166820,8 @@
                 "agesFrom",
                 "agesTo",
                 "agesIn",
-                "prices"
+                "prices",
+                "fees"
               ],
               "additionalProperties": false
             }

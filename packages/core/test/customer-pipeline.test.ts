@@ -197,6 +197,8 @@ describe("default closed (criterion 1)", () => {
       "order.toPay",
       "order.view",
       // Stage 144 (ADR 2041): which plans and classes fit the caller, or a live dependant.
+      // Stage 160 (ADR 2201): what they owe and their next payments, themselves only.
+      "owing.get",
       "person.agesFit",
       // Stage 150 (ADR 2100): a member's own photos and private files, and those they may see.
       "photo.checkUpload",
@@ -698,6 +700,8 @@ describe("the closed handler context (ADR 0413)", () => {
       "order.toPay",
       "order.view",
       // Stage 144 (ADR 2041): which plans and classes fit the caller, or a live dependant.
+      // Stage 160 (ADR 2201): amounts waiting for a payment, read for the caller's own Person.
+      "owing.get",
       "person.agesFit",
       // Stage 150 (ADR 2100): members' files are core tables; each is judged by the record it is on, through the seam.
       "photo.checkUpload",

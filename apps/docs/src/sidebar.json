@@ -950,6 +950,30 @@
         ]
       },
       {
+        "label": "Joining fees and late payments",
+        "collapsed": true,
+        "items": [
+          {
+            "slug": "capabilities/late-payments"
+          },
+          {
+            "slug": "capabilities/late-payments/operations"
+          },
+          {
+            "slug": "capabilities/late-payments/permissions"
+          },
+          {
+            "slug": "capabilities/late-payments/behaviours"
+          },
+          {
+            "slug": "capabilities/late-payments/screens"
+          },
+          {
+            "slug": "capabilities/late-payments/decisions"
+          }
+        ]
+      },
+      {
         "label": "Parties",
         "collapsed": true,
         "items": [
@@ -1185,6 +1209,9 @@
             "slug": "reference/operations/changeset"
           },
           {
+            "slug": "reference/operations/charge"
+          },
+          {
             "slug": "reference/operations/checklist"
           },
           {
@@ -1342,6 +1369,9 @@
           },
           {
             "slug": "reference/operations/outside"
+          },
+          {
+            "slug": "reference/operations/owing"
           },
           {
             "slug": "reference/operations/party"

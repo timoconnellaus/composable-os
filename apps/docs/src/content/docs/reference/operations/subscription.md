@@ -671,6 +671,7 @@ What a plan costs at one of its prices, before anyone pays: what is taken today,
 | Risk | `read` |
 | Audiences | `staff`, `customer`, `public` |
 | Also | host-internal (`hostInternal`) |
+| Staff-only input | `personId` |
 
 ### Input
 
@@ -681,6 +682,7 @@ What a plan costs at one of its prices, before anyone pays: what is taken today,
 | `plan.id` | string | yes | min length 1, max length 64 | The plan |
 | `priceId` | string |   | min length 1, max length 64 | Which of the plan's prices; needed when it has several |
 | `once` | boolean |   | default `false` | The price is one paid once, upfront |
+| `personId` | string |   | min length 1, max length 64 | Staff only: who would hold it. Someone already on such a plan pays no joining fee. |
 
 ### Output
 
@@ -694,7 +696,11 @@ What a plan costs at one of its prices, before anyone pays: what is taken today,
 | `every` | object or null | yes |   | How often it is paid; null: once |
 | `every.interval` | `"week"`, `"month"`, `"year"` | yes |   |   |
 | `every.count` | number | yes |   |   |
-| `today` | number | yes |   | Taken today, in minor units |
+| `today` | number | yes |   | Taken today, joining fees with it, in minor units |
+| `fees` | array of object | yes |   | Joining fees inside `today`, charged once and never again while the person stays |
+| `fees[].id` | string | yes |   | The fee's record |
+| `fees[].name` | string | yes |   |   |
+| `fees[].amount` | number | yes |   | In minor units, tax included |
 | `trialDays` | number or null | yes |   |   |
 | `freeUntil` | string or null | yes |   | Free until then: nothing is taken today |
 | `payments` | array of object | yes |   | Every payment, in the order they are taken |
@@ -743,7 +749,7 @@ Start a subscription to a plan (a record of an object sold every week, month or 
 | Risk | `write` |
 | Audiences | `staff`, `customer`, `public` |
 | Also | host-internal (`hostInternal`); not offered to MCP clients (`mcp.expose: false`) |
-| Staff-only input | `holderPersonId`, `anyway` |
+| Staff-only input | `holderPersonId`, `anyway`, `leaveOutFees` |
 
 ### Input
 
@@ -771,6 +777,7 @@ Start a subscription to a plan (a record of an object sold every week, month or 
 | `anyway` | object |   |   | Go ahead although a rule says no (their age, no date of birth, on hold, outside what they can book, before booking opens or after it closes, or past a limit on how much one person books: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason. |
 | `anyway.rules` | array of `"ages"`, `"birth_date_needed"`, `"person_on_hold"`, `"person_limited"`, `"not_open"`, `"closed"`, `"overlap"`, `"in_row"`, `"most_in_day"`, `"most_at_once"` | yes | at least 1, at most 10 | The rules you were shown: each refusal's code. Any other rule still refuses |
 | `anyway.reason` | string |   | max length 300 | Why, in your words |
+| `leaveOutFees` | array of string |   | at most 10 | Staff only: joining fees not charged to this person, by id |
 
 ### Output
 
@@ -782,7 +789,11 @@ Start a subscription to a plan (a record of an object sold every week, month or 
 | `currency` | string | yes |   |   |
 | `interval` | `"week"`, `"month"`, `"year"` | yes |   |   |
 | `intervalCount` | number | yes |   | Paid every this many of `interval` |
-| `today` | number | yes |   | Paid on the provider's page now, in minor units |
+| `today` | number | yes |   | Paid on the provider's page now, joining fees with it, in minor units |
+| `fees` | array of object | yes |   | Joining fees inside `today`, charged once; none for someone already on such a plan |
+| `fees[].id` | string | yes |   | The fee's record |
+| `fees[].name` | string | yes |   |   |
+| `fees[].amount` | number | yes |   | In minor units, tax included |
 | `committedUntil` | string or null | yes |   | The contract's last moment, or null |
 | `trialDays` | number or null | yes |   | The free days given; null: charged from the start |
 | `freeUntil` | string or null | yes |   | Free until this moment (a continuation offer taken), then charged; else null |

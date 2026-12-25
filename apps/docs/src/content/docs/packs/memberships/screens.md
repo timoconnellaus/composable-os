@@ -48,13 +48,13 @@ Web. Buying a pass on a gym's site (stage 32b): the pass types on sale (class pa
 
 Web. Plans and passes (stage 151): every membership plan with its price and how many hold it, and the passes under them. [The block](/reference/blocks/memberships-plan-editor/).
 
-<img class="cos-screen" src="/screens/memberships-plan-editor.png" alt="memberships-plan-editor, drawn with dummy data" width="1280" height="1154" loading="lazy" decoding="async" />
+<img class="cos-screen" src="/screens/memberships-plan-editor.png" alt="memberships-plan-editor, drawn with dummy data" width="1280" height="1447" loading="lazy" decoding="async" />
 
 ### memberships-plans
 
 Web. Joining a gym on its site (stage 32b, plan prices stage 151): the membership plans on sale, each with its lowest price as the business shows it, and a plan's own page: what it gives, its prices as choices with their contract, what is paid today and after, and Join. [The block](/reference/blocks/memberships-plans/).
 
-<img class="cos-screen" src="/screens/memberships-plans.png" alt="memberships-plans, drawn with dummy data" width="720" height="708" loading="lazy" decoding="async" />
+<img class="cos-screen" src="/screens/memberships-plans.png" alt="memberships-plans, drawn with dummy data" width="720" height="798" loading="lazy" decoding="async" />
 
 ### memberships-queue
 

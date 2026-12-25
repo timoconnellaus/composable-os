@@ -62,6 +62,7 @@ import {
   MERCHANT_URL_PATTERN,
   merchantUrl,
   PROVIDER_NAMES,
+  parseAddChargeInput,
   parseCancelSubscriptionInput,
   parseChangeSubscriptionInput,
   parseCheckoutInput,
@@ -73,6 +74,7 @@ import {
   parsePresentInput,
   parseRefundInput,
   parseRegisterReaderInput,
+  parseRemoveChargeInput,
   parseRemoveReaderInput,
   parseResumeSubscriptionInput,
   parseSubscriptionCheckoutInput,
@@ -493,6 +495,11 @@ function paymentsSession(context: SessionContext): Session {
                 },
               ]
             : []),
+          ...(parsed.fees ?? []).map((fee) => ({
+            label: "Charged once at the start",
+            kind: "inline" as const,
+            value: `${formatMinor(fee.amount, parsed.currency)} ${fee.description}`,
+          })),
           ...(parsed.trialEnd
             ? [{ label: "Free until", kind: "inline" as const, value: parsed.trialEnd }]
             : parsed.trialDays
@@ -577,6 +584,36 @@ function paymentsSession(context: SessionContext): Session {
       const parsed = parseUnpauseSubscriptionInput(input);
       await requireHostQueue(queue);
       return change("unpause", parsed);
+    },
+
+    async addCharge(input: unknown) {
+      const parsed = parseAddChargeInput(input);
+      await requireHostQueue(queue);
+      await ready();
+      const amount = formatMinor(parsed.amount, parsed.currency);
+      await observe(queue, {
+        title: sanitizeTitle(`Add ${amount} to a subscription's next payment`),
+        description:
+          `Put ${amount} on the next payment of subscription \`${parsed.subscriptionRef}\` on ` +
+          `${title}. Nothing is charged until that payment is made, and it can be taken off until then.`,
+        fields: [
+          { label: "Charge", kind: "inline", value: parsed.chargeId },
+          { label: "Amount", kind: "inline", value: `${amount} (${parsed.amount} minor units)` },
+          { label: "For", kind: "inline", value: parsed.description },
+        ],
+      });
+      return use((p) => p.addCharge(parsed));
+    },
+
+    async removeCharge(input: unknown) {
+      const parsed = parseRemoveChargeInput(input);
+      await requireHostQueue(queue);
+      await ready();
+      await observe(queue, {
+        title: "Take a charge off a subscription's next payment",
+        description: `Took charge \`${parsed.chargeId}\` off the next payment on ${title}. No money moved.`,
+      });
+      return use((p) => p.removeCharge(parsed));
     },
 
     /**

@@ -30,12 +30,15 @@ import {
 } from "./tools.ts";
 
 const PRICE = "memberships.price";
+const FEE = "memberships.fee";
 const MEMBERSHIP = "memberships.membership";
 const LIVE = ["trialing", "active", "past_due", "unpaid", "paused"];
 
 /** The most plans one answer holds, and the most prices one plan has. */
 const PLANS_MAX = 100;
 const PRICES_MAX = 12;
+/** The most joining fees one plan has: what the host charges at one start. */
+const FEES_MAX = 10;
 
 const unit = z.enum(["week", "month", "year", "once"]);
 const lengthUnit = z.enum(["none", "weeks", "months", "payments"]);
@@ -70,17 +73,18 @@ const termsOf = (p: RecordShape): PriceTerms => ({
   length: num(p.values.length),
 });
 
-/** Every price of an object read, as `read` shows them, by plan, in the order staff gave them. */
-async function pricesByPlan(
+/** Every price (or joining fee) as `read` shows them, by plan, in the order staff gave them. */
+async function byPlan(
   ctx: ExtensionContext,
+  object: typeof PRICE | typeof FEE,
   read: "public.list" | "record.list",
 ): Promise<Map<string, RecordShape[]>> {
   const all: RecordShape[] = [];
   let cursor: string | null | undefined;
-  // Bounded: more than this many prices is no price list a person reads.
+  // Bounded: more than this many is no price list a person reads.
   for (let page = 0; page < 5; page += 1) {
     const got: ListShape = await ctx.ops.call<ListShape>(read, {
-      object: PRICE,
+      object,
       limit: 200,
       ...(cursor ? { cursor } : {}),
     });
@@ -163,7 +167,7 @@ export const plans = defineTool({
   async handler(input, ctx) {
     const [page, prices] = await Promise.all([
       ctx.ops.call<ListShape>("public.list", { object: PLAN, limit: PLANS_MAX }),
-      pricesByPlan(ctx, "public.list"),
+      byPlan(ctx, PRICE, "public.list"),
     ]);
     const ages = await agesFor(ctx, PLAN, page.items, input.personId);
     const now = Date.now();
@@ -315,11 +319,18 @@ const staffPrice = priceTerms.extend({
   saleTo: z.string().nullable(),
 });
 
+const staffFee = z.object({
+  id: z.string(),
+  name: z.string(),
+  amount: z.number().describe("In the major unit of `currency`"),
+  priceId: z.string().nullable().describe("The one price it is charged with; null: every price"),
+});
+
 export const staffPlans = defineTool({
   description:
     "For staff: every membership plan, on sale, draft or no longer sold, in the business's order, " +
-    "with what it includes, its payment day, every price (hidden ones too) and how many people " +
-    "hold it now. Prices are in the major unit of `currency`. Read-only.",
+    "with what it includes, its payment day, every price (hidden ones too), its joining fees and " +
+    "how many people hold it now. Prices are in the major unit of `currency`. Read-only.",
   input: z.object({}),
   output: z.object({
     plans: z.array(
@@ -347,15 +358,17 @@ export const staffPlans = defineTool({
         agesTo: z.number().nullable(),
         agesIn,
         prices: z.array(staffPrice),
+        fees: z.array(staffFee).describe("Taken once, with the first payment"),
       }),
     ),
     currency,
   }),
   risk: "read",
   async handler(_input, ctx) {
-    const [page, prices, groups, settings] = await Promise.all([
+    const [page, prices, fees, groups, settings] = await Promise.all([
       ctx.ops.call<ListShape>("record.list", { object: PLAN, limit: PLANS_MAX }),
-      pricesByPlan(ctx, "record.list"),
+      byPlan(ctx, PRICE, "record.list"),
+      byPlan(ctx, FEE, "record.list"),
       ctx.ops.call<{ groups: { value: string | null; count: number }[] }>("record.groups", {
         object: MEMBERSHIP,
         groupBy: "plan",
@@ -398,6 +411,12 @@ export const staffPlans = defineTool({
             saleFrom: text(p.values.saleFrom),
             saleTo: text(p.values.saleTo),
           })),
+          fees: (fees.get(plan.id) ?? []).map((f) => ({
+            id: f.id,
+            name: text(f.values.name) ?? "",
+            amount: num(f.values.amount) ?? 0,
+            priceId: text(f.values.price),
+          })),
         };
       }),
       currency: settings.currency,
@@ -411,8 +430,10 @@ const refuse = (message: string, details: Record<string, unknown>): never => {
 
 export const savePlan = defineTool({
   description:
-    "For staff: save a membership plan with all of its prices, a new one or one there is. Give " +
-    "the whole plan: a field left out is emptied, and a price left out is removed. Changing or " +
+    "For staff: save a membership plan with all of its prices and joining fees, a new one or one " +
+    "there is. Give the whole plan: a field left out is emptied, and a price or a fee left out is " +
+    "removed. A joining fee is taken once, with the first payment, and never from someone moving " +
+    "between plans; one with `price` goes with that price only. Changing or " +
     "removing a price changes nothing for people who joined at it: they keep what they agreed to. " +
     "Each price says how much, how often (every 2 weeks: week and 2; once: paid upfront for its " +
     "length), its contract (12 months; none), and, by its place in the list, the price it moves " +
@@ -444,6 +465,24 @@ export const savePlan = defineTool({
         }),
       )
       .max(PRICES_MAX),
+    fees: z
+      .array(
+        z.object({
+          id: id.optional().describe("One of the plan's fees to change; left out, a new fee"),
+          name: z.string().trim().min(1).max(60).describe("What members see: Joining fee, Key"),
+          amount: z.number().positive().max(100_000).describe("In the major unit"),
+          price: z
+            .number()
+            .int()
+            .min(0)
+            .nullable()
+            .default(null)
+            .describe("The place in `prices` (from 0) of the only price it goes with; null: all"),
+        }),
+      )
+      .max(FEES_MAX)
+      .default([])
+      .describe("Joining fees, in the order members see them"),
   }),
   output: z.object({ planId: z.string(), status, priceIds: z.array(z.string()) }),
   risk: "write",
@@ -452,7 +491,7 @@ export const savePlan = defineTool({
   personApproves: true,
   permission: "memberships:plans",
   async handler(input, ctx) {
-    const { planId, status: wanted, prices, ...fields } = input;
+    const { planId, status: wanted, prices, fees, ...fields } = input;
     // What the editor shows beside the price; the host holds the same when someone joins.
     prices.forEach((price, at) => {
       if (price.lengthUnit !== "none" && !price.length) {
@@ -486,29 +525,46 @@ export const savePlan = defineTool({
         });
       }
     });
+    fees.forEach((fee, at) => {
+      if (fee.price !== null && !prices[fee.price]) {
+        refuse("A joining fee goes with one of the plan's prices, or all of them", {
+          rule: "fee_price",
+          fee: at,
+        });
+      }
+    });
     if (fields.agesFrom !== null && fields.agesTo !== null && fields.agesFrom > fields.agesTo) {
       refuse("The oldest age can't be under the youngest", { rule: "ages", field: "agesTo" });
     }
     if (wanted === "on_sale" && prices.length === 0) {
       refuse("Add a price first", { rule: "no_price" });
     }
-    const [settings, before, held] = await Promise.all([
+    const ownOf = (object: typeof PRICE | typeof FEE): Promise<ListShape> =>
+      planId
+        ? ctx.ops.call<ListShape>("record.list", {
+            object,
+            filter: { field: "plan", op: "eq", value: planId },
+            limit: 200,
+          })
+        : Promise.resolve({ items: [] } as ListShape);
+    const [settings, before, held, heldFees] = await Promise.all([
       ctx.ops.call<{ currency: string | null }>("order.settings.get", {}),
       planId
         ? ctx.ops.call<RecordShape>("record.get", { object: PLAN, id: planId })
         : Promise.resolve(null),
-      planId
-        ? ctx.ops.call<ListShape>("record.list", {
-            object: PRICE,
-            filter: { field: "plan", op: "eq", value: planId },
-            limit: 200,
-          })
-        : Promise.resolve({ items: [] } as ListShape),
+      ownOf(PRICE),
+      ownOf(FEE),
     ]);
     const own = new Set(held.items.map((p) => p.id));
     prices.forEach((price, at) => {
       if (price.id && !own.has(price.id)) {
         refuse("That price is not one of this plan's", { rule: "not_its_price", price: at });
+      }
+    });
+    const ownFees = new Set(heldFees.items.map((f) => f.id));
+    fees.forEach((fee, at) => {
+      if (fee.id && !ownFees.has(fee.id)) {
+        refuse("That joining fee is not one of this plan's", { rule: "not_its_fee", fee: at });
       }
     });
     // Off sale first, on sale last: nobody can join a plan whose prices are half saved.
@@ -562,6 +618,30 @@ export const savePlan = defineTool({
           values: { ...row, plan: savedId },
         });
         priceIds[at] = made.id;
+      }
+    }
+    const feeIds: string[] = [];
+    for (const [at, fee] of fees.entries()) {
+      const row = {
+        name: fee.name,
+        amount: fee.amount,
+        price: fee.price === null ? null : priceIds[fee.price],
+        position: at,
+      };
+      if (fee.id) {
+        await ctx.ops.call("record.update", { object: FEE, id: fee.id, values: row });
+        feeIds.push(fee.id);
+      } else {
+        const made = await ctx.ops.call<RecordShape>("record.create", {
+          object: FEE,
+          values: { ...row, plan: savedId },
+        });
+        feeIds.push(made.id);
+      }
+    }
+    for (const gone of heldFees.items) {
+      if (!feeIds.includes(gone.id)) {
+        await ctx.ops.call("record.delete", { object: FEE, id: gone.id });
       }
     }
     for (const gone of held.items) {

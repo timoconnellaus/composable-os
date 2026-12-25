@@ -12,6 +12,7 @@ import {
   type OutsideInvocationContext,
   paymentsTarget,
   refreshSchemaRegistry,
+  runOwingDue,
   runPlanPriceSweep,
   stepPretendSubscription,
 } from "@composable-os/core";
@@ -287,4 +288,78 @@ describe("a plan with several prices, through the fake provider", () => {
     );
     expect(subscriptions?.n).toBe(0);
   }, 60_000);
+
+  // Stage 160: the pack's joining fees, an amount added by staff, and a payment that fails.
+  it("takes $75 to join with the first $62, then $62, then an added $10 once", async () => {
+    const { planId, priceIds } = await run<{ planId: string; priceIds: string[] }>(
+      "x.memberships.savePlan",
+      {
+        title: unique("Joining "),
+        status: "on_sale",
+        prices: [
+          { amount: 62, unit: "week", count: 2 },
+          { amount: 50, unit: "week", count: 2, lengthUnit: "months", length: 12 },
+        ],
+        fees: [{ name: "Joining fee", amount: 75, price: 0 }],
+      },
+      staff(),
+    );
+    const quote = (priceId: string | undefined) =>
+      run<{ today: number; fees: { title: string; amount: number }[] }>(
+        "subscription.quote",
+        { plan: { object: PLAN, id: planId }, priceId },
+        guest,
+      );
+    expect(await quote(priceIds[0])).toMatchObject({ fees: [{ amount: 7500 }] });
+    // The 12 month price has none.
+    expect((await quote(priceIds[1])).fees).toEqual([]);
+
+    const { member, id } = await join("fees", planId, priceIds[0] as string);
+    expect((await orders(id))[0]).toMatchObject({ total: 13_700, period_flag: null });
+    await renew(id, 1);
+    expect((await orders(id))[1]).toMatchObject({ total: 6200, period_flag: null });
+
+    const personId = (await subscription(id))?.payer_person_id as string;
+    await run("charge.add", { personId, title: "Late cancel (Spin)", amount: 1000 }, staff());
+    const next = async () =>
+      (await run<{ next: { total: number }[] }>("owing.get", {}, outside(member))).next[0]?.total;
+    expect(await next()).toBe(7200);
+    await runOwingDue({ crm: db, integrations });
+    await renew(id, 2);
+    expect((await orders(id)).map((o) => [o.total, o.period_flag])).toEqual([
+      [13_700, null],
+      [6200, null],
+      [7200, null],
+      [6200, null],
+    ]);
+  }, 120_000);
+
+  it("keeps a failed payment as owed until the card works", async () => {
+    const { planId, priceIds } = await savePlan("Late ", [{ amount: 64, unit: "week", count: 2 }]);
+    const { member, id } = await join("late", planId, priceIds[0] as string);
+    const owed = async () =>
+      (
+        await run<{ owed: { amount: number; attempts: number }[] }>(
+          "owing.get",
+          {},
+          outside(member),
+        )
+      ).owed;
+    const step = async (what: "fail" | "recover") =>
+      stepPretendSubscription(
+        integrations,
+        await paymentsTarget(db.query),
+        (await subscription(id))?.provider_ref as string,
+        what,
+      );
+    expect(await owed()).toEqual([]);
+    await step("fail");
+    await waitDelivered(
+      async () => expect(await owed()).toMatchObject([{ amount: 6400, attempts: 1 }]),
+      WAIT,
+    );
+    await step("recover");
+    await waitDelivered(async () => expect(await owed()).toEqual([]), WAIT);
+    expect((await orders(id)).map((o) => o.total)).toEqual([6400, 6400]);
+  }, 120_000);
 });

@@ -15,6 +15,7 @@ import { queueEraseSignals } from "../journeys/signals.ts";
 import { decodeCursor, encodeCursor } from "../list.ts";
 import { defineOperation } from "../operation.ts";
 import { queuePurgeOutside } from "../outside/erase.ts";
+import { queueEraseOwing } from "../owing/people.ts";
 import { queueErasePersonStops } from "../person-stops/people.ts";
 import {
   chunk,
@@ -291,6 +292,11 @@ export const trashPurge = defineOperation({
     );
     // And what was set about their bookings (stage 146, ADR 2060).
     queueErasePersonStops(
+      ctx,
+      purged.filter((r) => r.object === "person").map((r) => r.id),
+    );
+    // And what they owed (stage 160, ADR 2202).
+    queueEraseOwing(
       ctx,
       purged.filter((r) => r.object === "person").map((r) => r.id),
     );

@@ -101,7 +101,8 @@ type Hooks = Pick<
   | "useChangeEmail"
   | "useConfirmEmail"
   | "useDeleteAccount"
->;
+> &
+  Partial<Pick<AccountHooks, "useOwing">>;
 
 export function MyAccount({
   account,

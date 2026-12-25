@@ -1563,7 +1563,7 @@ Start an order for one or more records that are for sale, as a signed-in custome
 | Risk | `write` |
 | Audiences | `staff`, `customer`, `public` |
 | Also | host-internal (`hostInternal`); not offered to MCP clients (`mcp.expose: false`) |
-| Staff-only input | `anyway` |
+| Staff-only input | `anyway`, `leaveOutFees` |
 
 ### Input
 
@@ -1602,6 +1602,7 @@ Start an order for one or more records that are for sale, as a signed-in custome
 | `delivery.address.region` | string |   | max length 100 | State, county or province |
 | `delivery.address.postcode` | string |   | max length 20 |   |
 | `delivery.address.country` | string | yes | pattern `^[A-Za-z]{2}$` |   |
+| `leaveOutFees` | array of string |   | at most 10 | Staff only: joining fees of a plan paid once that this person is not charged, by id |
 
 ### Output
 

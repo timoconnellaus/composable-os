@@ -107,6 +107,10 @@ export const ID_PREFIXES = {
   /** A hold on a Person, and one email of it (stage 146, ADR 2060). */
   personStop: "pst",
   personStopMail: "psm",
+  /** An amount for someone's next payment, a payment that failed, and an email about it (stage 160). */
+  pendingCharge: "pch",
+  owedPayment: "owp",
+  owingMail: "owm",
   /** A time a Person came in, and what happened at the door (stage 169, ADR 2290). */
   visit: "vis",
   doorEvent: "dre",

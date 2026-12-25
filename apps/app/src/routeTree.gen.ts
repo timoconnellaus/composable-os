@@ -25,6 +25,7 @@ import { Route as AppAssistantRouteImport } from './routes/_app/assistant'
 import { Route as AppDuplicatesRouteImport } from './routes/_app/duplicates'
 import { Route as AppImportRouteImport } from './routes/_app/import'
 import { Route as AppNotificationsRouteImport } from './routes/_app/notifications'
+import { Route as AppOwingRouteImport } from './routes/_app/owing'
 import { Route as AppSetupRouteImport } from './routes/_app/setup'
 import { Route as AppStatusRouteImport } from './routes/_app/status'
 import { Route as AppSuggestedContactsRouteImport } from './routes/_app/suggested-contacts'
@@ -186,6 +187,11 @@ const AppImportRoute = AppImportRouteImport.update({
 const AppNotificationsRoute = AppNotificationsRouteImport.update({
   id: '/notifications',
   path: '/notifications',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppOwingRoute = AppOwingRouteImport.update({
+  id: '/owing',
+  path: '/owing',
   getParentRoute: () => AppRoute,
 } as any)
 const AppSetupRoute = AppSetupRouteImport.update({
@@ -637,6 +643,7 @@ export interface FileRoutesByFullPath {
   '/duplicates': typeof AppDuplicatesRoute
   '/import': typeof AppImportRoute
   '/notifications': typeof AppNotificationsRoute
+  '/owing': typeof AppOwingRoute
   '/setup': typeof AppSetupRoute
   '/status': typeof AppStatusRoute
   '/suggested-contacts': typeof AppSuggestedContactsRoute
@@ -736,6 +743,7 @@ export interface FileRoutesByTo {
   '/duplicates': typeof AppDuplicatesRoute
   '/import': typeof AppImportRoute
   '/notifications': typeof AppNotificationsRoute
+  '/owing': typeof AppOwingRoute
   '/setup': typeof AppSetupRoute
   '/status': typeof AppStatusRoute
   '/suggested-contacts': typeof AppSuggestedContactsRoute
@@ -838,6 +846,7 @@ export interface FileRoutesById {
   '/_app/duplicates': typeof AppDuplicatesRoute
   '/_app/import': typeof AppImportRoute
   '/_app/notifications': typeof AppNotificationsRoute
+  '/_app/owing': typeof AppOwingRoute
   '/_app/setup': typeof AppSetupRoute
   '/_app/status': typeof AppStatusRoute
   '/_app/suggested-contacts': typeof AppSuggestedContactsRoute
@@ -941,6 +950,7 @@ export interface FileRouteTypes {
     | '/duplicates'
     | '/import'
     | '/notifications'
+    | '/owing'
     | '/setup'
     | '/status'
     | '/suggested-contacts'
@@ -1040,6 +1050,7 @@ export interface FileRouteTypes {
     | '/duplicates'
     | '/import'
     | '/notifications'
+    | '/owing'
     | '/setup'
     | '/status'
     | '/suggested-contacts'
@@ -1141,6 +1152,7 @@ export interface FileRouteTypes {
     | '/_app/duplicates'
     | '/_app/import'
     | '/_app/notifications'
+    | '/_app/owing'
     | '/_app/setup'
     | '/_app/status'
     | '/_app/suggested-contacts'
@@ -1362,6 +1374,13 @@ declare module '@tanstack/react-router' {
       path: '/notifications'
       fullPath: '/notifications'
       preLoaderRoute: typeof AppNotificationsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/owing': {
+      id: '/_app/owing'
+      path: '/owing'
+      fullPath: '/owing'
+      preLoaderRoute: typeof AppOwingRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/setup': {
@@ -1955,6 +1974,7 @@ interface AppRouteChildren {
   AppDuplicatesRoute: typeof AppDuplicatesRoute
   AppImportRoute: typeof AppImportRoute
   AppNotificationsRoute: typeof AppNotificationsRoute
+  AppOwingRoute: typeof AppOwingRoute
   AppSetupRoute: typeof AppSetupRoute
   AppStatusRoute: typeof AppStatusRoute
   AppSuggestedContactsRoute: typeof AppSuggestedContactsRoute
@@ -2033,6 +2053,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppDuplicatesRoute: AppDuplicatesRoute,
   AppImportRoute: AppImportRoute,
   AppNotificationsRoute: AppNotificationsRoute,
+  AppOwingRoute: AppOwingRoute,
   AppSetupRoute: AppSetupRoute,
   AppStatusRoute: AppStatusRoute,
   AppSuggestedContactsRoute: AppSuggestedContactsRoute,

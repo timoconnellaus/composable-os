@@ -128,8 +128,11 @@ and nothing stronger than the repository shows:
   2026-12-09: there is no programs import command and no import of past training); tested against
   the real host in tests, not yet done for a gym: say nothing more of it until it has been.
 - Plan prices (stage 151, ADRs 2110 to 2113): row 5's and G4's Memberships lines name how often a plan
-  can be paid. Run on the pretend payment provider only, as every card payment here. A joining fee,
-  notice to leave and prices for some members only are not built and not claimed.
+  can be paid. Run on the pretend payment provider only, as every card payment here. Notice
+  to leave and prices for some members only are not built and not claimed.
+- Joining fees and late payments (stage 160, ADRs 2200 to 2203): the same lines say a joining fee can be
+  taken with the first payment. The page doesn't mention failed payments, "Owes money" or an amount added
+  to a next payment. All of it has run on the pretend payment provider only.
 - Online programs (stage 93 step 19, ADR 1280): row 5's and G4's Programs, Courses and Memberships
   lines say a program can be sold online as a course, each person picking their own starting
   level, and that a plan can include online courses. The online set-up screen and the member's
