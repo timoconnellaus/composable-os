@@ -565,6 +565,7 @@ export const memberships: {
   },
   plans: {
     currency: "GBP",
+    for: { personId: "p_10", name: "Rachel Moore", self: true, age: null },
     plans: [
       {
         id: "pln_offpeak",
@@ -573,6 +574,8 @@ export const memberships: {
         description: null,
         price: 45,
         uses: null,
+        ages: null,
+        fits: true,
         per: null,
         trialDays: 7,
         classTypes: [],
@@ -587,6 +590,8 @@ export const memberships: {
         description: null,
         price: 65,
         uses: null,
+        ages: null,
+        fits: true,
         per: null,
         trialDays: 7,
         classTypes: [],

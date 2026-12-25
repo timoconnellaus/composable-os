@@ -89,7 +89,10 @@ describe("the date of birth over a business's rows", () => {
   });
 
   it("answers as it did while no date is held", async () => {
-    await run([accept("b-adult", "adult", "self"), accept("b-child", "child", "guardian", "parent")]);
+    await run([
+      accept("b-adult", "adult", "self"),
+      accept("b-child", "child", "guardian", "parent"),
+    ]);
     await expect(run([accept("b-own", "child", "self")])).rejects.toThrow(
       "core_agreement_minor_self",
     );
@@ -105,8 +108,7 @@ describe("the date of birth over a business's rows", () => {
   });
 
   it("works out an age on a day, with 29 February kept on 1 March in other years", async () => {
-    const age = (birth: string, day: string) =>
-      one(`core_age_on(DATE '${birth}', DATE '${day}')`);
+    const age = (birth: string, day: string) => one(`core_age_on(DATE '${birth}', DATE '${day}')`);
     expect(await age("2010-06-02", "2026-06-01")).toBe(15);
     expect(await age("2010-06-02", "2026-06-02")).toBe(16);
     expect(await age("2008-02-29", "2026-02-28")).toBe(17);

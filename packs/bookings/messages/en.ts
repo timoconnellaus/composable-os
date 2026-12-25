@@ -51,6 +51,7 @@ export const WORDS: Record<string, string> = {
   "gym.app.undo": "Undo",
   "gym.bookings.aPlaceThatComesFreeBefore":
     "A place that comes free before {time} is booked for you, and you get an email.",
+  "gym.bookings.ages": "Ages",
   "gym.bookings.addToWaitlist": "Add {name} to the waitlist",
   "gym.bookings.bookSomeoneIn": "Book someone in",
   "gym.bookings.bookSomeoneInto": "Book someone into {className}",

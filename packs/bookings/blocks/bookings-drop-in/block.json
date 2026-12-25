@@ -8,10 +8,19 @@
     "order.checkout",
     "me.agreements.due",
     "me.agreements.accept",
-    "agreement.guestVersions"
+    "agreement.guestVersions",
+    "me.birthDate.set"
   ],
   "files": ["drop-in.tsx", "LICENSE"],
-  "dependsOn": ["ui-button", "ui-input", "web-agree", "ui-hooks", "ui-field", "ui-empty-state"],
+  "dependsOn": [
+    "ui-button",
+    "ui-input",
+    "web-agree",
+    "ui-hooks",
+    "ui-field",
+    "ui-empty-state",
+    "web-birth-date"
+  ],
   "packages": {
     "@composable-os/client": "*",
     "@composable-os/pack-bookings": "*"

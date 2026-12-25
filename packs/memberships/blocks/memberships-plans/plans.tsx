@@ -13,10 +13,18 @@
 // step) and "Join" is tried again. A visitor's agreements travel in subscription.start, held in
 // memory until then; a member's are recorded as they agree. A minor is told a parent or guardian
 // buys it.
+//
+// A plan may be for some ages (stage 144; agreed mock-up: .kim/mockups/gym/ages/member.html): it says
+// so, and the host goes by the age of the person who will hold it. A member with no date of birth is
+// asked for it here, once. One it is not for is told why and shown the plans that are, and a parent
+// sees the plans for each child linked to them, which staff start for the child.
 import {
+  type AgeRefusal,
   type AgreeInput,
   type AgreementsHooks,
+  ageRefusal,
   agreementRefusal,
+  asksBirthDate,
   forgetAfter,
   purchaseErrorWords,
   type RefusedDocument,
@@ -29,14 +37,23 @@ import type {
   StartedSubscription,
 } from "@composable-os/pack-memberships/client";
 import { allowsWords, formatPrice, PLAN } from "@composable-os/pack-memberships/client";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useId, useState } from "react";
+import { Alert, AlertTitle } from "../ui-alert/alert.tsx";
 import { Button } from "../ui-button/button.tsx";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../ui-card/card.tsx";
 import { EmptyState } from "../ui-empty-state/empty-state.tsx";
 import { Field, FieldError, FieldLabel, Form } from "../ui-field/field.tsx";
 import { useForgetOnLeave } from "../ui-hooks/use-forget-on-leave.ts";
 import { Input } from "../ui-input/input.tsx";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "../ui-select/select.tsx";
 import { GuestAgreementStep, MemberAgreementStep } from "../web-agree/agreement-step.tsx";
+import { BirthDateStep } from "../web-birth-date/birth-date-step.tsx";
 
 /** The agreements hooks the inline step uses: a member's (due, accept) and a visitor's (words). */
 export type PlansAgreements = Pick<AgreementsHooks, "useDue" | "useAccept" | "useGuestVersions">;
@@ -74,7 +91,9 @@ export function Plans({
   signedIn,
   signIn,
 }: {
-  memberships: Pick<MembershipsHooks, "usePlans" | "useSubscribe">;
+  /** `useFamily` and `useGiveBirthDate` are a signed-in customer's: a visitor's client has neither. */
+  memberships: Pick<MembershipsHooks, "usePlans" | "useSubscribe"> &
+    Partial<Pick<MembershipsHooks, "useFamily" | "useGiveBirthDate">>;
   /** For what must be agreed to first, shown inline. Without it, the refusal is only named. */
   agreements?: PlansAgreements;
   /** Where the provider's page sends the member back to (one of the host's listed origins). */
@@ -84,7 +103,11 @@ export function Plans({
   /** A guest confirms their address with a code here for the trial. */
   signIn?: PlansSignIn;
 }) {
-  const { data, isPending, error } = memberships.usePlans();
+  // Whose ages the plans go by: the member's own unless they pick a child.
+  const [childId, setChildId] = useState<string | null>(null);
+  const { data, isPending, error, refetch } = memberships.usePlans(
+    childId ? { personId: childId } : {},
+  );
   const subscribe = memberships.useSubscribe();
   const [email, setEmail] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
@@ -105,6 +128,12 @@ export function Plans({
   // A visitor's agreements for one plan: this component's state only, kept if the membership does
   // not start (nothing typed twice), forgotten once it starts and when they leave the page.
   const [agreed, setAgreed] = useState<{ planId: string; given: AgreeInput[] } | null>(null);
+  // The host's refusal about an age: a date of birth to ask for, or a plan that is not for them.
+  const [age, setAge] = useState<{
+    planId: string;
+    hasTrial: boolean;
+    refusal: AgeRefusal;
+  } | null>(null);
   // A member's "a copy is on its way".
   const [said, setSaid] = useState<string | null>(null);
   useForgetOnLeave(() => setAgreed(null));
@@ -112,6 +141,10 @@ export function Plans({
   if (isPending) return <p aria-busy="true">Loading the memberships…</p>;
   if (error || !data) return <FieldError>We could not load the memberships.</FieldError>;
   if (!data.plans.length) return <EmptyState title="No memberships are on sale yet." />;
+  // Once someone is told a plan is not for them, only those that are stay; a child's list starts so.
+  const forChild = data.for && !data.for.self ? data.for : null;
+  const onlyFitting = forChild !== null || age?.refusal.rule === "ages";
+  const shown = onlyFitting ? data.plans.filter((plan) => plan.fits !== false) : data.plans;
 
   async function onSubscribe(
     planId: string,
@@ -121,6 +154,7 @@ export function Plans({
   ) {
     setProblem(null);
     setNoTrial(null);
+    setAge(null);
     try {
       const outcome = await withAgreements((previous) =>
         forgetAfter(subscribe, {
@@ -151,6 +185,13 @@ export function Plans({
       if (hasTrial && started.noTrial) setNoTrial({ planId, started });
       else window.location.assign(started.url);
     } catch (e) {
+      const tooYoungOrOld = ageRefusal(e);
+      if (tooYoungOrOld) {
+        setAge({ planId, hasTrial, refusal: tooYoungOrOld });
+        // Asked for its date a moment ago, the list now knows which plans are for them.
+        if (tooYoungOrOld.rule === "ages") refetch?.();
+        return;
+      }
       const refusal = agreementRefusal(e);
       if (refusal) setAgreed(null);
       setProblem(
@@ -191,6 +232,18 @@ export function Plans({
     } finally {
       setBusy(false);
     }
+  }
+
+  if (age && asksBirthDate(age.refusal) && memberships.useGiveBirthDate) {
+    const { planId, hasTrial, refusal } = age;
+    return (
+      <BirthDateStep
+        asked={refusal}
+        hooks={{ useGiveBirthDate: memberships.useGiveBirthDate }}
+        onCancel={() => setAge(null)}
+        onGiven={() => void onSubscribe(planId, hasTrial)}
+      />
+    );
   }
 
   if (due && agreements) {
@@ -261,51 +314,93 @@ export function Plans({
 
   return (
     <section className="grid gap-4" aria-label="Memberships">
-      {data.plans.map((plan) => {
+      {/* Whose they are matters once one of them is for some ages only. */}
+      {memberships.useFamily && data?.plans.some((plan) => plan.ages !== null) ? (
+        <WhoFor
+          useFamily={memberships.useFamily}
+          value={childId}
+          onChange={(id) => {
+            setChildId(id);
+            setAge(null);
+            setProblem(null);
+          }}
+        />
+      ) : null}
+      {age ? (
+        <Alert variant="warning" data-age={age.refusal.rule}>
+          <AlertTitle className="line-clamp-none">{age.refusal.message}</AlertTitle>
+        </Alert>
+      ) : null}
+      {onlyFitting && data.for ? (
+        <h2 className="text-lg font-semibold">
+          {forChild ? `Plans for ${forChild.name}` : "Plans for you"}
+        </h2>
+      ) : null}
+      {shown.length === 0 ? (
+        <EmptyState
+          title={
+            data.for?.age == null
+              ? "No plan is open to them."
+              : `No plan is open to age ${data.for.age}.`
+          }
+        />
+      ) : null}
+      {forChild && shown.length ? (
+        <p>{say(`Ask the {term:business} to start one for ${forChild.name}.`)}</p>
+      ) : null}
+      {shown.map((plan) => {
         const trial = plan.trialDays && plan.trialDays > 0 ? plan.trialDays : null;
         return (
           <Card key={plan.id}>
             <CardHeader>
               <CardTitle>{plan.title}</CardTitle>
               <CardDescription>
-                {`${formatPrice(plan.price, data.currency)} a month · ${plan.summary ?? allowsWords(plan)}`}
+                {[
+                  `${formatPrice(plan.price, data.currency)} a month`,
+                  plan.summary ?? allowsWords(plan),
+                  plan.ages,
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
               </CardDescription>
             </CardHeader>
             <CardContent>
               {plan.description ? <p>{plan.description}</p> : null}
-              <Form
-                className="grid max-w-sm gap-2"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  void onSubscribe(plan.id, trial !== null);
-                }}
-              >
-                {asCustomer ? null : (
-                  <>
-                    {trial ? (
-                      <p>{`Sign in for your ${trial}-day free trial, or join now and pay from today.`}</p>
-                    ) : null}
-                    <Field need="required" missing="Add your email" className="gap-2">
-                      <FieldLabel htmlFor={`member-email-${plan.id}`}>Your email</FieldLabel>
-                      <Input
-                        id={`member-email-${plan.id}`}
-                        type="email"
-                        value={email}
-                        onChange={(e) => setEmail(e.target.value)}
-                      />
-                    </Field>
-                  </>
-                )}
-                <Button type="submit" disabled={subscribe.isPending}>
-                  {asCustomer && trial ? `Start your ${trial}-day free trial` : "Join"}
-                </Button>
-                {asCustomer && trial ? (
-                  <p className="text-sm">
-                    Your card is taken now and charged when the trial ends, unless you cancel. One
-                    free trial per person.
-                  </p>
-                ) : null}
-              </Form>
+              {forChild ? null : (
+                <Form
+                  className="grid max-w-sm gap-2"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    void onSubscribe(plan.id, trial !== null);
+                  }}
+                >
+                  {asCustomer ? null : (
+                    <>
+                      {trial ? (
+                        <p>{`Sign in for your ${trial}-day free trial, or join now and pay from today.`}</p>
+                      ) : null}
+                      <Field need="required" missing="Add your email" className="gap-2">
+                        <FieldLabel htmlFor={`member-email-${plan.id}`}>Your email</FieldLabel>
+                        <Input
+                          id={`member-email-${plan.id}`}
+                          type="email"
+                          value={email}
+                          onChange={(e) => setEmail(e.target.value)}
+                        />
+                      </Field>
+                    </>
+                  )}
+                  <Button type="submit" disabled={subscribe.isPending}>
+                    {asCustomer && trial ? `Start your ${trial}-day free trial` : "Join"}
+                  </Button>
+                  {asCustomer && trial ? (
+                    <p className="text-sm">
+                      Your card is taken now and charged when the trial ends, unless you cancel. One
+                      free trial per person.
+                    </p>
+                  ) : null}
+                </Form>
+              )}
             </CardContent>
           </Card>
         );
@@ -318,5 +413,37 @@ export function Plans({
       ) : null}
       {problem ? <FieldError>{problem}</FieldError> : null}
     </section>
+  );
+}
+
+/** Whose plans are shown: the member's, or a child's linked to them. Nothing with no children. */
+function WhoFor({
+  useFamily,
+  value,
+  onChange,
+}: Pick<MembershipsHooks, "useFamily"> & {
+  value: string | null;
+  onChange: (childId: string | null) => void;
+}) {
+  const id = useId();
+  const family = useFamily();
+  const children = family.data?.dependants ?? [];
+  if (!children.length) return null;
+  return (
+    <Field className="max-w-sm gap-1.5">
+      <FieldLabel htmlFor={id}>Who is it for?</FieldLabel>
+      <Select value={value ?? ""} onValueChange={(next) => onChange(next || null)} none="Me">
+        <SelectTrigger id={id}>
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {children.map((child) => (
+            <SelectItem key={child.personId} value={child.personId}>
+              {child.name}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </Field>
   );
 }

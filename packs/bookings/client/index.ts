@@ -10,6 +10,7 @@
 // host's answer (`book`'s and `cancel`'s), never works one out.
 import {
   addDays,
+  ageWords,
   type ClientHolding,
   dateIn,
   formatClock,
@@ -137,6 +138,23 @@ export type BookingsOperations = {
       refreshAt: string;
       algorithm: { kind: "totp"; hash: "SHA-1"; periodSeconds: number; digits: number };
     };
+  };
+  // A date of birth, asked for where the host needs one (stage 144): the member's own or that of a
+  // child linked to them, given once; and staff's, with a list's ages for today.
+  "me.birthDate.set": {
+    kind: "mutation";
+    input: { birthDate: string; personId?: string | undefined };
+    output: { birthDate: string | null; age: number | null };
+  };
+  "person.birthDate.set": {
+    kind: "mutation";
+    input: { personId: string; birthDate: string | null };
+    output: { personId: string; birthDate: string | null; age: number | null };
+  };
+  "person.ages": {
+    kind: "query";
+    input: { personIds: string[] };
+    output: { ages: { personId: string; age: number | null }[] };
   };
   "me.pin.set": { kind: "mutation"; input: { pin: string }; output: { set: true } };
 };
@@ -312,6 +330,17 @@ export function refusalMessage(
     return `Booking opens ${day}, ${formatClock(result.opensAt, zone)}.`;
   }
   return result.message;
+}
+
+/** A class's ages in words, as staff set them: "Ages 6 to 12"; empty when it is for everyone. */
+export function agesLine(ages: StreamsView["unstreamed"][number]["ages"]): string {
+  return ageWords(ages) ?? "";
+}
+
+/** How old someone on a staff list is: "15 years old", or that there is no date of birth. */
+export function agedLabel(age: number | null | undefined): string {
+  if (age === undefined) return "";
+  return age === null ? "No date of birth" : `${age} ${age === 1 ? "year" : "years"} old`;
 }
 
 /** An amount the host gave in the minor unit, as a buyer reads it: `$25.00`. Display only. */
@@ -491,6 +520,9 @@ export const BOOKINGS_HOOKS_CALL = {
   useOpenGym: ["x.bookings.openGym"],
   useAddStream: ["record.create"],
   useRemoveStream: ["record.delete"],
+  useGiveBirthDate: ["me.birthDate.set"],
+  useAddBirthDate: ["person.birthDate.set"],
+  useAges: ["person.ages"],
   useMyCode: ["me.code"],
   useSetPin: ["me.pin.set"],
 } as const;
@@ -678,6 +710,21 @@ function allBookingsHooks(
     /** Staff: remove a stream, `{ object: "bookings.stream", id }`; its classes stay on. */
     useRemoveStream() {
       return useMutation(api.mutation("record.delete"));
+    },
+    /** The member's date of birth, or a child's (`personId`), where the host asked for it. */
+    useGiveBirthDate() {
+      return useMutation({ ...api.mutation("me.birthDate.set"), gcTime: 0 });
+    },
+    /** Staff: someone's date of birth, added where they had none. */
+    useAddBirthDate() {
+      return useMutation({ ...api.mutation("person.birthDate.set"), gcTime: 0 });
+    },
+    /** Staff: how old each of these people is today; null for one with no date of birth. */
+    useAges(personIds: string[]) {
+      return useQuery({
+        ...api.query("person.ages", { personIds }),
+        enabled: personIds.length > 0,
+      });
     },
     /**
      * The signed-in member's check-in code (and a code for each child linked to them), read again

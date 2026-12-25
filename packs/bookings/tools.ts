@@ -1456,6 +1456,7 @@ const staffClass = z.object({
   held: z.number(),
   available: z.number().nullable(),
   state: z.string().nullable(),
+  ages: z.string().nullable().describe('Who it is for: "Ages 6 to 12"; null for everyone'),
   staffOnly: z.boolean().describe("Its class type is booked by staff only"),
   weekly: z.boolean().describe("Made by a weekly class: it can be moved for every week"),
 });
@@ -1495,6 +1496,7 @@ async function staffClasses(ctx: Ctx, classes: RecordShape[]) {
       available: num(v.available),
       state: text(v.state),
       staffOnly: flag(type?.staffOnly),
+      ages: agesOf(type),
       weekly: Boolean(text(v.series)),
     };
   });
@@ -1596,9 +1598,24 @@ const weeklyTime = z.object({
   until: z.string().nullable().describe("The last date it is on, when it is ending"),
 });
 
+/** A class type's ages, as staff set them: from, to (null: and over), in years or months. */
+const classAges = z.object({
+  from: z.number().int().min(0).max(1200).nullable(),
+  to: z.number().int().min(0).max(1200).nullable(),
+  in: z.enum(["years", "months"]),
+});
+
+/** Ages as a record keeps them; null clears them. */
+const agesValues = (ages: z.infer<typeof classAges>) => ({
+  agesFrom: ages.from ?? null,
+  agesTo: ages.to ?? null,
+  agesIn: ages.in,
+});
+
 const streamClass = z.object({
   id: z.string().describe("The class type"),
   name: z.string().nullable(),
+  ages: classAges.nullable().describe("Who it is for; null for everyone"),
   times: z.array(weeklyTime).describe("Its weekly classes that are still on, earliest first"),
 });
 
@@ -1607,7 +1624,7 @@ const WEEKDAY_ORDER = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
 export const streams = defineTool({
   description:
     "Staff's set-up view of classes: every stream in its order with its colour and icon and the " +
-    "classes (class types) in it, each with the weekly times it is on (days, start, minutes, " +
+    "classes (class types) in it, each with its ages and the weekly times it is on (days, start, minutes, " +
     "room, class capacity); then the classes in no stream; and the rooms a new class can be put " +
     "in. A class whose stream was deleted is among those in no stream. A weekly time whose last " +
     "date has passed is left out. Read-only.",
@@ -1664,6 +1681,7 @@ export const streams = defineTool({
     const classOf = (type: RecordShape) => ({
       id: type.id,
       name: text(type.values.name),
+      ages: ageRange(type.values.agesFrom, type.values.agesTo, type.values.agesIn),
       times: timesOf(type.id),
     });
     const order = (s: RecordShape) => num(s.values.order) ?? Number.MAX_SAFE_INTEGER;
@@ -1712,6 +1730,7 @@ export const classAdd = defineTool({
       .describe("One for each time of day it is on, with the days of that time"),
     roomId: z.string().min(1).max(64).optional().describe("Where it is on"),
     places: z.number().int().min(0).max(10_000).describe("Its class capacity"),
+    ages: classAges.optional().describe("Who it is for; leave out for everyone"),
     firstDate: z
       .string()
       .regex(/^\d{4}-\d{2}-\d{2}$/)
@@ -1761,12 +1780,20 @@ export const classAdd = defineTool({
       await ctx.ops.call("record.update", {
         object: CLASS_TYPE,
         id: classTypeId,
-        values: { stream: input.streamId ?? null },
+        // Ages it was given before stay unless new ones are asked for.
+        values: {
+          stream: input.streamId ?? null,
+          ...(input.ages ? agesValues(input.ages) : {}),
+        },
       });
     } else {
       const made = await ctx.ops.call<{ id: string }>("record.create", {
         object: CLASS_TYPE,
-        values: { name, ...(input.streamId ? { stream: input.streamId } : {}) },
+        values: {
+          name,
+          ...(input.streamId ? { stream: input.streamId } : {}),
+          ...(input.ages ? agesValues(input.ages) : {}),
+        },
       });
       classTypeId = made.id;
     }

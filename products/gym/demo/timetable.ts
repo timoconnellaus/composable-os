@@ -5,6 +5,7 @@ import {
   addDays,
   type DemoOptions,
   type DemoStep,
+  defined,
   type Find,
   imports,
   localInstant,
@@ -26,6 +27,9 @@ export const CLASS_TYPES = [
   { key: "handstands", name: "Handstands", colour: "#9333ea" },
   { key: "kettlebells", name: "Kettlebell Conditioning", colour: "#ea580c" },
   { key: "open", name: "Open Gym", colour: "#64748b" },
+  // For some ages only (stage 144): nobody older or younger is booked in without a "Book anyway".
+  { key: "movers", name: "Little Movers", colour: "#0891b2", ages: { from: 6, to: 12 } },
+  { key: "barbell", name: "Barbell Basics", colour: "#b91c1c", ages: { from: 16, to: null } },
 ] as const;
 export type ClassTypeKey = (typeof CLASS_TYPES)[number]["key"];
 
@@ -144,6 +148,33 @@ export const SERIES: readonly SeriesPlan[] = [
   },
 ];
 
+/**
+ * The weekly classes with ages. The adults above have no date of birth on file, so none of them is
+ * booked into these; the families (families.ts) are.
+ */
+export const AGED_SERIES: readonly SeriesPlan[] = [
+  {
+    key: "movers",
+    type: "movers",
+    days: [1, 3],
+    time: "16:00",
+    length: 45,
+    room: "studio",
+    coach: "ana",
+    places: 10,
+  },
+  {
+    key: "barbell",
+    type: "barbell",
+    days: [3],
+    time: "17:00",
+    length: 60,
+    room: "rig",
+    coach: "marcus",
+    places: 8,
+  },
+];
+
 /** How far back the timetable starts: nine weeks, so eight full weeks of history. */
 export const HISTORY_DAYS = 63;
 
@@ -159,11 +190,15 @@ export interface PlannedClass {
 }
 
 /** Every class the timetable makes from HISTORY_DAYS back to `ahead` days ahead. */
-export function plannedClasses(o: DemoOptions, ahead: number): PlannedClass[] {
+export function plannedClasses(
+  o: DemoOptions,
+  ahead: number,
+  weekly: readonly SeriesPlan[] = SERIES,
+): PlannedClass[] {
   const out: PlannedClass[] = [];
   for (let offset = -HISTORY_DAYS; offset <= ahead; offset++) {
     const date = addDays(o.anchor, offset);
-    for (const series of SERIES) {
+    for (const series of weekly) {
       if (!series.days.includes(weekday(date))) continue;
       const startsAt = localInstant(date, series.time, o.timeZone);
       out.push({
@@ -190,6 +225,8 @@ export function classRef(c: PlannedClass): Find {
   };
 }
 
+const EVERY_SERIES = [...SERIES, ...AGED_SERIES];
+
 export function timetableSteps(o: DemoOptions): DemoStep[] {
   const first = addDays(o.anchor, -HISTORY_DAYS);
   const startedAt = localInstant(first, "05:00", o.timeZone);
@@ -203,7 +240,16 @@ export function timetableSteps(o: DemoOptions): DemoStep[] {
       "bookings.classtype",
       CLASS_TYPES.map((t, i) => ({
         key: `classtype:${t.key}`,
-        values: { name: t.name, order: i + 1, colour: t.colour, opensDays: 14, closesMinutes: 30 },
+        values: defined({
+          name: t.name,
+          order: i + 1,
+          colour: t.colour,
+          opensDays: 14,
+          closesMinutes: 30,
+          agesFrom: "ages" in t ? t.ages.from : undefined,
+          agesTo: "ages" in t ? (t.ages.to ?? undefined) : undefined,
+          agesIn: "ages" in t ? "years" : undefined,
+        }),
       })),
       { at: startedAt },
     ),
@@ -217,7 +263,7 @@ export function timetableSteps(o: DemoOptions): DemoStep[] {
     ),
     ...imports(
       "bookings.series",
-      SERIES.map((s) => ({
+      EVERY_SERIES.map((s) => ({
         key: `series:${s.key}`,
         values: {
           classType: ref(`classtype:${s.type}`),
@@ -238,7 +284,7 @@ export function timetableSteps(o: DemoOptions): DemoStep[] {
   // The host makes each series' classes as its own minute cron does: nine weeks back (up to its
   // horizon), then a week back and today, which carry them to eight weeks ahead.
   for (const at of [startedAt, localInstant(addDays(o.anchor, -7), "05:00", o.timeZone)]) {
-    for (const s of SERIES) {
+    for (const s of EVERY_SERIES) {
       steps.push({
         key: `generate:${s.key}:${at.slice(0, 10)}`,
         op: "recurring.generate",
@@ -248,7 +294,7 @@ export function timetableSteps(o: DemoOptions): DemoStep[] {
       });
     }
   }
-  for (const s of SERIES) {
+  for (const s of EVERY_SERIES) {
     steps.push({
       key: `generate:${s.key}:now`,
       op: "recurring.generate",

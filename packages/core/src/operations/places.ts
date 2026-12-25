@@ -29,6 +29,7 @@ import {
 } from "../places.ts";
 import { currentGlossary, currentProduct, inProductWords } from "../product.ts";
 import { activityList } from "./activity.ts";
+import { agesSettings, agesUpdateSettings } from "./ages.ts";
 import { agreementCreate, agreementList } from "./agreement.ts";
 import { approvalList } from "./approval.ts";
 import { checklistList, checklistSave } from "./checklist.ts";
@@ -185,6 +186,7 @@ const CORE_SETTINGS_GATES: Readonly<Record<string, { reads: AnyOperation; writes
       writes: routineMailSettingsUpdate as AnyOperation,
     },
     agreements: { reads: agreementList as AnyOperation, writes: agreementCreate as AnyOperation },
+    ages: { reads: agesSettings as AnyOperation, writes: agesUpdateSettings as AnyOperation },
     notes: { reads: noteKindsList as AnyOperation, writes: noteKindsSave as AnyOperation },
     duplicates: {
       reads: duplicateSettings as AnyOperation,

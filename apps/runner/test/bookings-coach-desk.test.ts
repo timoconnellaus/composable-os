@@ -396,11 +396,18 @@ describe("who reads a class type (stage 102, the owner 2026-12-22)", () => {
     const closed = await create(TYPE, { name, staffOnly: true });
     const who = await member("Reader");
     const other = await member("Other");
-    // One they can book: its name, order and stream, and no more.
+    // One they can book: its name, order, stream and ages, and no more.
     for (const ctx of [guest, as(who)]) {
       const open = await read(type, ctx);
       expect(open.values.name).toEqual(expect.any(String));
-      expect(Object.keys(open.values).sort()).toEqual(["name", "order", "stream"]);
+      expect(Object.keys(open.values).sort()).toEqual([
+        "agesFrom",
+        "agesIn",
+        "agesTo",
+        "name",
+        "order",
+        "stream",
+      ]);
       // Booked by staff only: not found by its id, in a list or by its name.
       expect(await refusal(read(closed, ctx))).toMatchObject({ code: "not_found" });
       const ids = await listed(ctx);

@@ -129,6 +129,16 @@ beforeAll(async () => {
     staff(),
   );
   await run("integration.setVendor", { vendor: "payments", enabled: true }, staff());
+  const payments = await run<{ connection: { id: string } }>(
+    "connection.create",
+    { vendor: "payments", scope: "org" },
+    staff(),
+  );
+  await run(
+    "connection.bindResource",
+    { id: payments.connection.id, url: "payments://merchant/fake" },
+    staff(),
+  );
   barbell = await create("bookings.classtype", {
     name: "Barbell Basics",
     agesFrom: 16,
@@ -299,22 +309,20 @@ describe("plans and passes", () => {
       await run("person.link.add", { guardianId: parent.personId, dependantId }, staff());
     }
     const start = (planId: string, holderPersonId: string) =>
-      failure(
-        run(
-          "subscription.start",
-          {
-            plan: { object: "memberships.plan", id: planId },
-            returnUrl: "https://gym.test/back",
-            email: `${unique("payer")}@ages.test`,
-            holderPersonId,
-          },
-          staff(),
-        ),
+      run<{ url: string }>(
+        "subscription.start",
+        {
+          plan: { object: "memberships.plan", id: planId },
+          returnUrl: "https://gym.test/back",
+          email: `${unique("payer")}@ages.test`,
+          holderPersonId,
+        },
+        staff(),
       );
-    expect((await start(kids, mia)).message).toBe("Mia is 13. Kids Unlimited is for ages 6 to 12.");
-    expect((await start(adults, leo)).message).toBe("Leo is 9. Full Gym is for 18 and over.");
+    expect((await failure(start(kids, mia))).message).toBe("Mia is 13. Kids Unlimited is for ages 6 to 12.");
+    expect((await failure(start(adults, leo))).message).toBe("Leo is 9. Full Gym is for 18 and over.");
     // The parent pays; it is the child's age that counts, and Leo is not refused for it.
-    expect((await start(kids, leo)).details?.rule).not.toBe("ages");
+    expect(await start(kids, leo)).toBeTruthy();
 
     const plans = await run<{
       plans: { id: string; ages: string | null; fits: boolean | null }[];

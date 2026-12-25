@@ -134,6 +134,10 @@ describe("bookings pack (test host)", () => {
       "reminderMinutes",
       "dropInPrice",
       "staffOnly",
+      // Who it is for (stage 144, ADR 2041).
+      "agesFrom",
+      "agesTo",
+      "agesIn",
       // Pay only (stage 45 step 6, ADR 0627): set-up and pack-down minutes for the coach.
       "rosterBeforeMinutes",
       "rosterAfterMinutes",

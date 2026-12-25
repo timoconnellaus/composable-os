@@ -201,6 +201,18 @@ export type MembershipsOperations = {
     input: { object: string; sort?: { field: string; direction?: "asc" | "desc" }; limit?: number };
     output: { items: { id: string; values: Record<string, unknown> }[]; nextCursor: string | null };
   };
+  // A date of birth, asked for where the host needs one (stage 144): the member's own or that of a
+  // child linked to them, given once; and staff's, with a list's ages for today.
+  "me.birthDate.set": {
+    kind: "mutation";
+    input: { birthDate: string; personId?: string | undefined };
+    output: { birthDate: string | null; age: number | null };
+  };
+  "person.birthDate.set": {
+    kind: "mutation";
+    input: { personId: string; birthDate: string | null };
+    output: { personId: string; birthDate: string | null; age: number | null };
+  };
   "order.checkout": {
     kind: "mutation";
     input: { id: string; token?: string; returnUrl: string };
@@ -579,6 +591,8 @@ export const MEMBERSHIPS_HOOKS_CALL = {
   useGivePass: ["x.memberships.givePass"],
   useVoidPass: ["x.memberships.voidPass"],
   useStaffPassTypes: ["record.list"],
+  useGiveBirthDate: ["me.birthDate.set"],
+  useAddBirthDate: ["person.birthDate.set"],
   // A membership's billing (stage 32a's flows). Every action is the web's: a native block may
   // read the subscription only (the block lint).
   useSubscribe: ["subscription.start"],
@@ -622,13 +636,24 @@ function allMembershipsHooks(
 ) {
   const { useQuery, useMutation } = react;
   return {
-    /** The membership plans on sale, with the host's prices and trial days. */
-    usePlans() {
-      return useQuery(api.query("x.memberships.plans", {}));
+    /**
+     * The membership plans on sale, with the host's prices and trial days, and whether each is for
+     * the member's age, or that of a child linked to them (`personId`).
+     */
+    usePlans(input: { personId?: string } = {}) {
+      return useQuery(api.query("x.memberships.plans", input));
     },
-    /** The passes on sale, with the host's prices. */
-    usePassTypes() {
-      return useQuery(api.query("x.memberships.passTypes", {}));
+    /** The passes on sale, with the host's prices and ages. */
+    usePassTypes(input: { personId?: string } = {}) {
+      return useQuery(api.query("x.memberships.passTypes", input));
+    },
+    /** The member's date of birth, or a child's (`personId`), where the host asked for it. */
+    useGiveBirthDate() {
+      return useMutation({ ...api.mutation("me.birthDate.set"), gcTime: 0 });
+    },
+    /** Staff: someone's date of birth, added where they had none. */
+    useAddBirthDate() {
+      return useMutation({ ...api.mutation("person.birthDate.set"), gcTime: 0 });
     },
     /**
      * Staff: every pass type, by title, for giving one by hand (stage 47). The staff client's

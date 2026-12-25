@@ -20,6 +20,7 @@ import {
   waitingSteps,
   websiteSteps,
 } from "./business.ts";
+import { familySteps } from "./families.ts";
 import { memberSteps, members } from "./members.ts";
 import { paymentSteps } from "./payments.ts";
 import { plannedClasses, timetableSteps } from "./timetable.ts";
@@ -34,6 +35,7 @@ function steps(o: DemoOptions): DemoStep[] {
     ...memberSteps(o, r, people),
     ...attendanceSteps(r, people, classes),
     ...waitlistSteps(people, classes),
+    ...familySteps(o),
     ...trainingSteps(o, r, people),
     ...courseSteps(o, people),
     ...eventSteps(o),

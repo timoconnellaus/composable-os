@@ -25,7 +25,7 @@ import {
 } from "../ages/settings.ts";
 import { birthDateOf, birthDatesOf, businessDayAt, queueSetBirthDate } from "../ages/store.ts";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "../errors.ts";
-import { getObject } from "../fields/index.ts";
+import { getObject, listObjects } from "../fields/index.ts";
 import { birthdayOf } from "../journeys/birthday.ts";
 import { defineOperation, type HandlerContext, recordHostChange } from "../operation.ts";
 import { rowUserId } from "../users.ts";
@@ -249,14 +249,24 @@ export const agesSettings = defineOperation({
   name: "ages.settings",
   description:
     "The business's two choices about ages: the youngest who may join (null for any age), and " +
-    "the age under which a parent or guardian signs first (16 or 18). Read-only.",
+    "the age under which a parent or guardian signs first (16 or 18). With what can have ages of " +
+    "its own. Read-only.",
   input: z.object({}),
-  output: ageSettingsSchema,
+  output: ageSettingsSchema.extend({
+    things: z
+      .array(z.object({ object: z.string(), label: z.string() }))
+      .describe("What can have ages of its own here: class types, plans. Empty: nothing can"),
+  }),
   permission: "records:read",
   risk: "read",
   mcp: { idempotent: true },
   async handler(_input, ctx) {
-    return loadAgeSettings(ctx.db);
+    return {
+      ...(await loadAgeSettings(ctx.db)),
+      things: listObjects()
+        .filter((object) => object.ages)
+        .map((object) => ({ object: object.name, label: object.label })),
+    };
   },
 });
 
