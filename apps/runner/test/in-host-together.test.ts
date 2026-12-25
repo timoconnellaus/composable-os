@@ -4,10 +4,12 @@
 // each save are the real ones. No product, trade or gym is in it: any pack saves together this way.
 import {
   type ActingUser,
+  createTestSimulation,
   installShippedExtensions,
   invokeByName,
   newId,
 } from "@composable-os/core";
+import { openUnit } from "@composable-os/db/open-unit";
 import { env } from "@composable-os/db/testing/env";
 import {
   defineExtension,
@@ -17,6 +19,7 @@ import {
   z,
 } from "@composable-os/sdk";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { RunHost, type RunState } from "../src/executor/host.ts";
 import { inHostWorker } from "../src/executor/in-host.ts";
 import { IN_HOST_MODULES } from "../src/generated/in-host.ts";
 import { extensionHost } from "../src/runner.ts";
@@ -281,7 +284,7 @@ describe("ctx.together of a pack in the host", () => {
     });
     await pause(50);
     await call(admin, "task.create", { title: "waited for the hang" });
-    expect(String(await hanging)).toMatch(/over \d+ ms|Timed out/);
+    expect(String(await hanging)).toMatch(/took longer than it may|Timed out/);
     expect(await titles("hang")).toEqual([]);
     expect(await titles("waited for the hang")).toHaveLength(1);
     await run("both");
@@ -336,5 +339,107 @@ describe("ctx.together of a pack in the host", () => {
     expect(worker).toBeTruthy();
     const { HOST_METHODS } = await import("../src/executor/worker-code.ts");
     expect(HOST_METHODS.ops).not.toContain("together");
+  });
+
+  it("counts the wait for the client's lock in the run's time", async () => {
+    const holder = await openUnit(env.DB, 5_000, () => undefined);
+    const asked = Date.now();
+    const work = vi.fn(async () => true);
+    const reply = new RunHost(on, runState({ deadline: asked + 500 })).together(async (one) => {
+      await one("task.create", { title: "lock first" });
+      await new Promise(() => undefined);
+      return work();
+    });
+    await pause(350);
+    await holder.undo("let the other go");
+    expect(await reply).toMatchObject({ ok: false, error: { code: "timeout" } });
+    // Well under a second time over what was left when it asked.
+    expect(Date.now() - asked).toBeLessThan(800);
+    expect(work).not.toHaveBeenCalled();
+    expect(await titles("lock first")).toEqual([]);
+  });
+
+  it("is refused by the host itself for a run it did not start in its own process", async () => {
+    const work = vi.fn(async () => true);
+    const reply = await new RunHost(on, runState({ inHost: undefined })).together(work);
+    expect(reply).toMatchObject({ ok: false, error: { code: "forbidden" } });
+    expect(work).not.toHaveBeenCalled();
+  });
+});
+
+const runState = (over: Partial<RunState>): RunState => ({
+  runId: "xrn_together",
+  extensionId: "deals",
+  inHost: true,
+  modules: new Set(["ops"]),
+  user: admin,
+  permissions: { read: [], write: ["task"], operations: ["query.sql"], modules: ["ops"] },
+  deadline: Date.now() + 8_000,
+  logs: [],
+  operations: [],
+  ...over,
+});
+
+describe("a unit in an automation's test run", () => {
+  const test = async (runner: Env, work: Parameters<RunHost["together"]>[0]) => {
+    const simulate = createTestSimulation();
+    const state = runState({
+      automation: {
+        automationId: "deals.test",
+        runId: "test",
+        depth: 1,
+        chain: [],
+        rootEventId: "test",
+        simulate,
+      },
+    });
+    const reply = await new RunHost(runner, state).together(work);
+    return { reply, simulate, calls: state.operations.map((o) => [o.operation, o.code ?? "ok"]) };
+  };
+  const create = ["task.create", { title: "only a test" }] as const;
+
+  it("shows what would be saved, and saves nothing", async () => {
+    const { reply, simulate, calls } = await test(on, async (one) => {
+      await one(...create);
+      return true;
+    });
+    expect(reply).toMatchObject({ ok: true });
+    expect(simulate.writes).toHaveLength(1);
+    expect(simulate.overlay.records()).toHaveLength(1);
+    expect(calls).toEqual([["task.create", "ok"]]);
+    expect(await titles("only a test")).toEqual([]);
+  });
+
+  it("refuses what the real run refuses, and shows no save that it would undo", async () => {
+    const { reply, simulate, calls } = await test(on, async (one) => {
+      await one(...create);
+      await one("query.sql", { sql: "SELECT 1 AS one" });
+      return true;
+    });
+    expect(reply).toMatchObject({ ok: false, error: { details: { rule: "not_in_a_unit" } } });
+    expect(simulate.writes).toEqual([]);
+    expect(simulate.overlay.records()).toEqual([]);
+    expect(calls).toEqual([
+      ["task.create", "undone"],
+      ["query.sql", "forbidden"],
+    ]);
+  });
+
+  it("fails where a call would wait for approval, as the real run does", async () => {
+    const floor = JSON.stringify({ automation: { write: "review" } });
+    const { reply, simulate, calls } = await test(
+      { ...on, APPROVAL_FLOOR: floor } as Env,
+      async (one) => {
+        await one(...create);
+        return true;
+      },
+    );
+    expect(reply).toMatchObject({
+      ok: false,
+      error: { code: "denied", details: { rule: "unit_needs_approval" } },
+    });
+    expect(simulate.writes).toEqual([]);
+    expect(simulate.gates).toEqual([]);
+    expect(calls).toEqual([["task.create", "denied"]]);
   });
 });

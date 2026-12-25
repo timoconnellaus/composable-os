@@ -32,6 +32,8 @@ import {
   joinsUnit,
   type LooksAfterLimit,
   type MineLimit,
+  needsApprovalInUnit,
+  notInUnit,
   OperationError,
   type OperationErrorCode,
   type Origin,
@@ -48,6 +50,7 @@ import {
   type TestSimulation,
   type TodayLimits,
   type ToolCascade,
+  testUnit,
   toOperationError,
   type WritesLimit,
 } from "@composable-os/core";
@@ -151,6 +154,8 @@ export interface RunState {
   extensionId: string;
   code?: CodeRun;
   automation?: AutomationRunContext;
+  /** Set by the executor alone, for a proved pack it runs in the host process (ADR 2600). */
+  inHost?: true;
   modules: ReadonlySet<HostModule>;
   user: ActingUser;
   permissions: ExtensionManifest["permissions"];
@@ -434,7 +439,8 @@ export class RunHost extends RpcTarget {
   /**
    * `ctx.together` (ADR 2601): what `work` calls through the `call` it is given is saved as one
    * unit, or not at all. For a pack running in the host process only (in-host.ts): it is not a host
-   * module's method, so nothing in the sandbox can reach it.
+   * module's method, so nothing in the sandbox can reach it, and a run that was not started in the
+   * host is refused here too.
    *
    * `work` answers whether the pack's code finished: false (it threw) undoes the unit. A save that
    * failed undoes it whatever the pack's code made of the failure.
@@ -453,6 +459,7 @@ export class RunHost extends RpcTarget {
   async #together(work: (call: UnitCall) => Promise<boolean>): Promise<void> {
     const run = this.#run;
     if (this.#closed) throw new UnitError("This run has ended; the host no longer answers it");
+    if (!run.inHost) throw new UnitError("Only a pack running in the host can save together");
     if (!run.modules.has("ops")) throw new UnitError('Host module "ops" is not declared');
     if (run.outside) {
       throw new UnitError("A tool called by a customer cannot save together yet; save one by one");
@@ -465,22 +472,48 @@ export class RunHost extends RpcTarget {
     if (left <= 0) throw new OperationError("timeout", "The run passed its deadline");
     this.#unitOpen = true;
     try {
-      // Test mode saves nothing, so there is nothing to undo: each call is simulated in order.
-      if (run.automation?.simulate || run.simulate) await this.#work(work, this.#env.DB, left);
-      else await this.#inUnit(work, left);
+      const until = Date.now() + left;
+      const first = run.operations.length;
+      try {
+        if (run.automation?.simulate) await this.#inTestUnit(run.automation.simulate, work, until);
+        else await this.#inUnit(work, until);
+      } catch (error) {
+        for (const done of run.operations.slice(first)) {
+          if (!done.ok) continue;
+          // Not kept: the run history says so, and no count of what the run wrote includes it.
+          done.ok = false;
+          done.code = "undone";
+          delete done.recordId;
+        }
+        throw error;
+      }
     } finally {
       this.#unitOpen = false;
     }
   }
 
-  async #inUnit(work: (call: UnitCall) => Promise<boolean>, left: number): Promise<void> {
-    const run = this.#run;
-    const first = run.operations.length;
-    const unit = await openUnit(this.#env.DB, left, (what, error) =>
-      console.error(`cos-runner: ${what}`, run.extensionId, errorForLog(error)),
+  /** Test mode saves nothing: the calls are simulated, held to what a unit may do. */
+  async #inTestUnit(
+    simulate: TestSimulation,
+    work: (call: UnitCall) => Promise<boolean>,
+    until: number,
+  ): Promise<void> {
+    const unit = testUnit(simulate);
+    try {
+      await this.#work(work, this.#env.DB, until);
+    } catch (error) {
+      await this.#unitCalls;
+      unit.undo();
+      throw error;
+    }
+  }
+
+  async #inUnit(work: (call: UnitCall) => Promise<boolean>, until: number): Promise<void> {
+    const unit = await openUnit(this.#env.DB, until - Date.now(), (what, error) =>
+      console.error(`cos-runner: ${what}`, this.#run.extensionId, errorForLog(error)),
     );
     try {
-      await this.#work(work, unit.db, left);
+      await this.#work(work, unit.db, until);
       // The run may have been ended while the last call ran: what it was doing is not kept.
       if (this.#closed) throw new UnitError("This run has ended, so nothing was saved");
       await unit.keep();
@@ -488,28 +521,28 @@ export class RunHost extends RpcTarget {
       await unit.undo("it was undone");
       // A call still running when the time ran out finds the unit ended, and is counted below.
       await this.#unitCalls;
-      for (const done of run.operations.slice(first)) {
-        if (!done.ok) continue;
-        // Not kept: the run history says so, and no count of what the run wrote includes it.
-        done.ok = false;
-        done.code = "undone";
-        delete done.recordId;
-      }
       throw error;
     }
   }
 
   /** Runs `work`, its calls one at a time through `db`. Throws when the unit may not be kept. */
-  async #work(work: (call: UnitCall) => Promise<boolean>, db: CrmDb, left: number): Promise<void> {
+  async #work(work: (call: UnitCall) => Promise<boolean>, db: CrmDb, until: number): Promise<void> {
     const run = this.#run;
+    // What is left now: waiting for the client's lock may have used most of it, or all.
+    const left = until - Date.now();
+    const late = new OperationError(
+      "timeout",
+      "Saving together took longer than it may, so nothing was saved",
+    );
+    if (left <= 0) throw late;
     let failed: OperationError | undefined;
     /** No call is taken any more; `over`: nor is one that was waiting its turn. */
     let closing = false;
     let over = false;
     let calls = 0;
     this.#unitCalls = Promise.resolve();
-    const refuse = (operation: string, message: string) => {
-      const error = new UnitError(message);
+    const refuse = (operation: string, why: string | OperationError) => {
+      const error = typeof why === "string" ? new UnitError(why) : why;
       failed ??= error;
       run.operations.push({ operation, ok: false, code: error.code, ms: 0 });
       return json(errorEnvelope(error));
@@ -524,12 +557,19 @@ export class RunHost extends RpcTarget {
       if (calls > UNIT_MAX_CALLS) {
         return refuse(operation, `At most ${UNIT_MAX_CALLS} calls can be saved together`);
       }
+      // The pipeline holds an open unit to these two; in test mode there is none to hold.
+      const test = !db.unit;
+      if (test && !joinsUnit(operation)) return refuse(operation, notInUnit(operation));
       const list = inProductWords(args);
       const reply = (
         run.automation
           ? await this.#automationCall(run.automation, list, db)
           : await this.#crmCall(list, db)
       ) as Envelope;
+      if (test && run.operations.at(-1)?.pending) {
+        run.operations.pop();
+        return refuse(operation, needsApprovalInUnit(operation));
+      }
       // A read that found nothing, or was refused, is the pack's to deal with. Anything else that
       // failed is a part of the unit that will not be saved, so none of it is.
       if (!reply.ok && !(joinsUnit(operation) && (await this.#isRead(operation)))) {
@@ -542,17 +582,8 @@ export class RunHost extends RpcTarget {
       return reply;
     };
     let timer: ReturnType<typeof setTimeout> | undefined;
-    const late = new Promise<never>((_, reject) => {
-      timer = setTimeout(
-        () =>
-          reject(
-            new OperationError(
-              "timeout",
-              `Saving together took over ${left} ms, so nothing was saved`,
-            ),
-          ),
-        left,
-      );
+    const timeUp = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(late), left);
     });
     const all = async () => {
       const finished = await work((...args) => {
@@ -567,7 +598,7 @@ export class RunHost extends RpcTarget {
       return finished;
     };
     try {
-      const finished = await Promise.race([all(), late]);
+      const finished = await Promise.race([all(), timeUp]);
       if (failed) throw failed;
       if (!finished) throw new UnitError("The code saving together failed, so nothing was saved");
     } finally {

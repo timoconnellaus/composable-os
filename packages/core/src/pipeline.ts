@@ -125,7 +125,7 @@ import { ALWAYS_REVIEWED_PUBLISHERS } from "./records/publish.ts";
 import { resolveInputFilter } from "./relative.ts";
 import { type MarkedChange, markStatements, type Standing } from "./routine-mail/marks.ts";
 import { loadApprovalPolicy } from "./settings.ts";
-import { joinsUnit, notInUnit } from "./unit-operations.ts";
+import { joinsUnit, needsApprovalInUnit, notInUnit } from "./unit-operations.ts";
 import { SYSTEM_USER } from "./users.ts";
 import { recordAccess } from "./visibility/records.ts";
 
@@ -907,11 +907,7 @@ async function invokeOnce<O extends AnyOperation>(
 
   // A unit is kept or undone whole, so no part of it can wait for a person (ADR 2601).
   if (decision === "review" && !ctx.approval && ctx.db.unit) {
-    const error = new GateDeniedError(
-      `${op.name} would wait for approval here, and part of a unit cannot wait, so nothing in it ` +
-        "was saved. Call it on its own, or have the whole tool approved.",
-      { rule: "unit_needs_approval", operation: op.name, source: reviewSource },
-    );
+    const error = needsApprovalInUnit(op.name, reviewSource);
     await auditAlone({ ...base, gate: "review", outcome: "denied", error });
     throw error;
   }

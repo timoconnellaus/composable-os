@@ -437,6 +437,7 @@ export class Executor {
       // extension's code was authored in the app, perhaps by an AI, so it writes as an AI, the
       // person's own given values still theirs. A tool called by another run writes no better
       // than that run (its standing and given values carried in `caller`).
+      ...(inHost ? { inHost: true as const } : {}),
       ...toolRunStanding(input.caller, row.source, input.input),
       ...(input.cascade ? { cascade: input.cascade } : {}),
       ...(input.readOnly || input.dryRun
@@ -666,6 +667,7 @@ export class Executor {
       runId: input.automation.runId,
       extensionId: input.extensionId,
       automation: input.automation,
+      ...(inHost ? { inHost: true as const } : {}),
       // Who stands behind what an automation writes (ADR 0590, the third review): the host only
       // for an automation shipped in an installed pack's own code; one authored in the app (by an
       // AI, or in a runtime extension) writes as an AI, so mail it causes is held for a person.

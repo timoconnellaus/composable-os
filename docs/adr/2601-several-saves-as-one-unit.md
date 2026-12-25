@@ -20,9 +20,9 @@ runs beside it, so nothing has to be held open across a network.
    called through `ops` commits with the others or not at all. It is an addition; a tool that does
    not use it is unchanged.
 2. **It exists only for a pack running in the host.** In the sandbox it is refused with a plain
-   error, never run as separate saves: the client's lock would be held while a sandbox answered. So
-   a pack uses it only once it is proved, and from then on it cannot be put back in the sandbox for
-   the tools that use it. The change that first uses it in a pack says so.
+   error, by the SDK and by the host, never run as separate saves: the client's lock would be held
+   while a sandbox answered. So a pack uses it only once it is proved, and from then on it cannot be
+   put back in the sandbox for the tools that use it. The change that first uses it in a pack says so.
 3. **One transaction on one connection.** It takes the client's lock first, as every write does,
    and a call in the unit reads what earlier calls in it wrote. It is short by rule: a limit on
    calls and on time. The host enforces both, and so does Postgres, because an endless loop in the
@@ -66,11 +66,13 @@ runs beside it, so nothing has to be held open across a network.
    and a call to another service would hold the lock for as long as that took. Its own calls run one
    at a time, and one the pack did not wait for is still waited for.
 13. **The limits** are 20 calls and 5 seconds, or what is left of the run's time if that is less.
+   Waiting for the client's lock counts.
 14. **Not for a customer's call yet.** A tool a customer or a device called is refused a unit: their
    calls take another path through the pipeline, with its own checks and counts, that has not been
    read for this. Nor for Code Mode, or a tool declared to read only.
 15. **Dry runs do not open one.** A dry run of a tool runs read operations only, and an automation's
-   test run simulates each call in order.
+   test run simulates each call in order. The test is held to the same list, limits and approvals,
+   and shows no save the real run would undo.
 16. **No retry inside.** A choice of assignee, and a discount's last use, are tried again when
    another save got there first. In a unit nothing can: it holds the lock before it reads.
 

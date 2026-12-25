@@ -6,7 +6,7 @@
 // To add one, read its handler and everything it returns `afterCommit` for: it may only read and
 // queue writes, through `ctx.db`, `ctx.records` and `ctx.write`. Nothing that reaches a gatekeeper,
 // a model, a file store, mail or another extension's tool belongs here.
-import { ForbiddenError } from "./errors.ts";
+import { ForbiddenError, GateDeniedError } from "./errors.ts";
 
 const JOINS: ReadonlySet<string> = new Set([
   "activity.get",
@@ -39,5 +39,14 @@ export function notInUnit(name: string): ForbiddenError {
   return new ForbiddenError(
     `${name} cannot be saved together with others: it may do something that cannot be undone. Call it before or after.`,
     { rule: "not_in_a_unit", operation: name },
+  );
+}
+
+/** The refusal of a call in a unit that would wait for a person: no part of a unit can. */
+export function needsApprovalInUnit(name: string, source?: string): GateDeniedError {
+  return new GateDeniedError(
+    `${name} would wait for approval here, and part of a unit cannot wait, so nothing in it ` +
+      "was saved. Call it on its own, or have the whole tool approved.",
+    { rule: "unit_needs_approval", operation: name, ...(source ? { source } : {}) },
   );
 }

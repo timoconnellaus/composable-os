@@ -556,7 +556,7 @@ export * from "./texts/blanks.ts";
 export * from "./texts/history.ts";
 export * from "./texts/send.ts";
 export * from "./time/local.ts";
-export { joinsUnit } from "./unit-operations.ts";
+export { joinsUnit, needsApprovalInUnit, notInUnit } from "./unit-operations.ts";
 export * from "./updates.ts";
 export { type PrincipalLike, resolveActingUser, SYSTEM_USER } from "./users.ts";
 export * from "./views/spec.ts";
