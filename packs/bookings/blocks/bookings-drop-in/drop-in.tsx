@@ -97,9 +97,7 @@ export function DropIn({
   const classes = timetable.data.classes.filter((klass) => !klass.running);
   return (
     <section className="grid gap-4" aria-label="Pay for a class">
-      {classes.length === 0 ? (
-        <EmptyState title="No classes in these days." />
-      ) : null}
+      {classes.length === 0 ? <EmptyState title="No classes in these days." /> : null}
       <ul className="grid gap-2">
         {classes.map((klass) => (
           <li

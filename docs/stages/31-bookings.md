@@ -91,7 +91,7 @@ out is an issue each.
 | 13. Who sees who is booked | **(a)**: members see only how many places are left; names are for coaches and staff ([#233](https://github.com/timoconnellaus/composable-os/issues/233)) |
 | 14. Booking for others | **(b)**: parents book for their children (kids' classes), **in scope**; a guest on a member's booking is left out ([#234](https://github.com/timoconnellaus/composable-os/issues/234)) |
 | 15. A class the gym cancels | **(a)**: a drop-in payer gets their money back to their card, a refund approved by staff as every refund is |
-| 16. Messages | **(b)**: an email on booking (with "add to calendar"), on a change or cancellation by the gym, and a reminder before each class; coach swaps are not emailed ([#238](https://github.com/timoconnellaus/composable-os/issues/238)) |
+| 16. Messages | **(b)**: an email on booking (with "add to calendar"), on a change or cancellation by the gym, and a reminder before each class; coach swaps are not emailed ([#238](https://github.com/timoconnellaus/composable-os/issues/238)). *Changed 2026-12-25 (stage 154, [ADR 2144](../adr/2144-a-stand-in-is-shown-and-telling-people-is-a-setting.md)): the business chooses, and it starts off* |
 
 ### The defaults (the company's to set)
 The owner gave no numbers for question 2. Proposed defaults, each an organisation setting with an
@@ -525,7 +525,7 @@ for a dependant, the guardians:
 - **a reminder before each class** (3 hours before by default, a setting per class type): needs
   `dateRelative` with an offset in hours and minutes (platform, small; today it counts whole
   days), by the class's own zone, and the runner's minute cron.
-- **Not emailed:** a coach swap (decision 16), a booking the member cancelled themselves (shown on
+- **Not emailed:** a coach swap (decision 16; since stage 154 a setting, off to begin with), a booking the member cancelled themselves (shown on
   screen; guess).
 - Promotion close to a class is only as good as email; push is stage 30's. Nothing here sends a
   push or a text.

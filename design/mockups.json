@@ -3082,6 +3082,70 @@
     },
     {
       "folder": "gym/members-website",
+      "name": "timetable-filter",
+      "title": "Timetable, the filter",
+      "view": "packs/bookings/blocks/bookings-timetable/timetable-view.tsx#TimetableView",
+      "fixture": "apps/screens/previews/frames/bookings-timetable.ts#filter",
+      "width": 1280,
+      "height": 849,
+      "brand": "Ghetto Movement",
+      "page": {
+        "x": 0,
+        "y": 64,
+        "width": 1280,
+        "height": 785
+      }
+    },
+    {
+      "folder": "gym/members-website",
+      "name": "timetable-filter-phone",
+      "title": "Timetable, the filter · phone",
+      "view": "packs/bookings/blocks/bookings-timetable/timetable-view.tsx#TimetableView",
+      "fixture": "apps/screens/previews/frames/bookings-timetable.ts#filter",
+      "width": 390,
+      "height": 1209,
+      "brand": "Ghetto Movement",
+      "page": {
+        "x": 0,
+        "y": 64,
+        "width": 390,
+        "height": 1145
+      }
+    },
+    {
+      "folder": "gym/members-website",
+      "name": "timetable-cancelled-class",
+      "title": "Timetable, a cancelled class",
+      "view": "packs/bookings/blocks/bookings-timetable/timetable-view.tsx#TimetableView",
+      "fixture": "apps/screens/previews/frames/bookings-timetable.ts#cancelled",
+      "width": 1280,
+      "height": 849,
+      "brand": "Ghetto Movement",
+      "page": {
+        "x": 0,
+        "y": 64,
+        "width": 1280,
+        "height": 785
+      }
+    },
+    {
+      "folder": "gym/members-website",
+      "name": "timetable-cancelled-class-phone",
+      "title": "Timetable, a cancelled class · phone",
+      "view": "packs/bookings/blocks/bookings-timetable/timetable-view.tsx#TimetableView",
+      "fixture": "apps/screens/previews/frames/bookings-timetable.ts#cancelled",
+      "width": 390,
+      "height": 1209,
+      "brand": "Ghetto Movement",
+      "page": {
+        "x": 0,
+        "y": 64,
+        "width": 390,
+        "height": 1145
+      }
+    },
+    {
+      "folder": "gym/members-website",
       "name": "a-class-opened",
       "title": "A class opened",
       "view": "packs/bookings/blocks/bookings-timetable/timetable-view.tsx#TimetableView",

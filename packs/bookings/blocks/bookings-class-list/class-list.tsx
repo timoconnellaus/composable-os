@@ -152,8 +152,7 @@ export function classListProps(
       id: b.id,
       name: name(b),
       // When they were ticked, in the class's zone.
-      line:
-        b.state === "attended" && b.markedAt ? formatClock(b.markedAt, zone) : stateWords(b),
+      line: b.state === "attended" && b.markedAt ? formatClock(b.markedAt, zone) : stateWords(b),
       checked: b.state === "attended",
       checkboxCheckbox: {
         checked: b.state === "attended",

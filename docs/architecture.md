@@ -2248,6 +2248,15 @@ claim made, whatever the move spends spent), passes over a waiter whose spend is
 its batch; an erase hands on the places it gives back; a waiter cannot change its record, and may
 take a free place itself where its object declares that customer move (never a hold). `waitlist.position` reads a waiter's place (a customer's own only).
 
+**`gives`** ([ADR 2141](adr/2141-a-link-only-people-booked-are-given.md),
+`packages/sdk/src/gives.ts`, `packages/core/src/visibility/gives.ts`). A value kept on the record a
+claimant points to (a class's online link) that its customer is given only while their record is in a
+`live` state and between `opens` and `closes`, by the host's clock. `my.given` alone answers it. The
+contract check refuses a value any outside read opens, and `capacity.get` tells anyone the two times,
+never the value. Beside it, `claims.unless`
+([ADR 2142](adr/2142-a-booking-that-holds-no-place.md)) names a tick box that has a record hold no
+place, settled when it is made and allowed only where the claimed record says so.
+
 **Timed moves** ([ADR 0550](adr/0550-timed-moves-and-a-cancel-that-races-a-booking.md),
 `packages/core/src/operations/timed-moves.ts`). `states.after: [{ from, to, at, minutesAfter?,
 ifAnyIn? }]`: once `at` (a datetime of the record or one relation away) plus `minutesAfter` has
@@ -3332,8 +3341,10 @@ record, read by the public as a person published it, ADR 0810), and one shared p
 **Bookings** (`packs/bookings`, stage 31a, step 3 the spine, steps 4 and 5 spending and the
 waitlist; [ADRs 0504](adr/0504-the-bookings-pack.md) and [0520](adr/0520-a-waitlist-on-a-claimant.md)):
 rooms, coaches, series (`recurring`, making classes in local time, the horizon at least the
-longest window a class type opens), classes (places shown exactly, public while scheduled),
-closures, and bookings: a claimant on its class, one live per Person per class, windows on its
+longest window a class type opens), classes (places shown as the business chose, public while
+scheduled or cancelled unless its class type is off the website or the timetable is for members, ADRs
+2140 and 2143), labels (the business's own words on a class type or a class, ADR 2145), closures, and
+bookings: a claimant on its class, one live per Person per class, windows on its
 create and its cancels worked out from the class type's own rule (its own `bookings.classtype`,
 Programs' until stage 78, ADR 0980) or the organisation's setting, a staff-only rule (the class type's, or a
 class not scheduled), the requested `cancel` the host resolves to in time or late, and an
@@ -3341,7 +3352,8 @@ allowance spender (`paidBy` the Memberships pack's `membership` and `pass`, the 
 its time, its class type and local weekday and minute copied; `waived` for a walk-in paid at the
 desk, [ADR 0506](adr/0506-a-spender-paid-another-way.md); `released: "cancelled_by_us"` for its
 bookings ahead when a membership ends by cooling off, ADR 0647). It requires no other pack. Its tools:
-`timetable`, `classGet` (public), `book` (joins a full class's waitlist unless asked not to),
+`timetable` (filtered by the host over the whole window, ADR 2145), `classGet` (public), `joinLink`
+(the online link, to someone booked, from the setting's minutes before, ADR 2141), `book` (joins a full class's waitlist unless asked not to),
 `cancel` (with `state.resolve`'s preview), `leaveWaitlist`, `mine` (with a waiter's position)
 (customers), `bookFor`, `cancelFor`, `day`, `classList` (staff). Hooks, web blocks (the timetable,
 the desk) and a native timetable marked `noPurchase`. The booking declares its waitlist

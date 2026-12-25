@@ -186,3 +186,8 @@ one that started earlier would make the leaving days a second time beside the re
 with the first series before `from` (the review, 2026-12-22). The operation does not check that
 the new series keeps the old one's other fields; whoever may write the series could change them
 with `record.update` too.
+
+## Amendment, 2026-12-25 (stage 154, ADR 2143)
+`closures.copy` names fields of the records a closure cancels and the closure's own field each is
+filled from, written in the same update as the cancel: a closed day's words reach every class it
+cancels. See [ADR 2143](2143-a-cancelled-class-stays-on-the-timetable.md).

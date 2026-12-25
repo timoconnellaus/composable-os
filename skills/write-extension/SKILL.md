@@ -284,7 +284,8 @@ extension declares it; it never implements it. Each behaviour the platform has i
   `capacity: { places: "<field>" }`; add `pool: "<relation>"` to draw on a parent's places too (a
   ticket type within its event; the parent object must declare a capacity and no pool), and
   `show: "exact" | "low" | "availability"` (with `lowAt` for `low`) for what customers and the
-  public are told. Records get read-only `held`, `taken` and `available`, so don't declare fields
+  public are told. `showSetting: "<setting>"` lets the business choose (a select setting whose
+  options are some of those three; `show` stands while it is empty, ADR 2140). Records get read-only `held`, `taken` and `available`, so don't declare fields
   with those names. Never count places in a tool: claims are made by the host in the write that
   needs them (an order). See `CapacitySpec` in `packages/sdk/src/capacity.ts` and ADR 0431.
 - **`claims`** on an object with `states`: its records hold a place on the record a relation
@@ -294,8 +295,17 @@ extension declares it; it never implements it. Each behaviour the platform has i
   leaving both gives it back, in the write's batch, and the database refuses one past the places.
   No move may go from a confirmed state back to a held one; while a record holds a place its
   `on` cannot change (a move to another class is a new record) and it cannot go to Trash. Never
-  count places or claim them in a tool. See `ClaimsSpec` in `packages/sdk/src/capacity.ts` and
-  ADR 0501.
+  count places or claim them in a tool. `unless: { field, allowed: { first: [<paths>], in:
+  [<values>] } }` names a tick box that has a record hold no place (joining a class online),
+  settled when it is made and allowed only where the first of the paths with a value holds one of
+  `in` (ADR 2142). See `ClaimsSpec` in `packages/sdk/src/capacity.ts` and ADR 0501.
+- **`gives`** on an object with a `customer` and `states`: a value its customer is given only while
+  their record is in a `live` state and between two moments (a booked class's online link, ADR
+  2141), `gives: { <key>: { value: [<paths>], live: [<states>], when?, opens, closes } }`. Your tool
+  reads it with `my.given`; `capacity.get` says when it opens. The field it reads may be in no
+  `public`, `signedIn`, `customer` or `customerVia` read, and never put it in a message or a tool's
+  answer to anyone else. See Bookings: `objects.booking.gives`, and `GivesSpec` in
+  `packages/sdk/src/gives.ts`.
 - **`stock`** on a sellable object: its records are things counted on a shelf (a variant of an
   item), and the host keeps how many there are from a ledger nobody edits. Declare
   `stock: { reorderAt?: "<number field>", reorderQty?: "<number field>", show?, lowAt? }`; not
@@ -597,7 +607,10 @@ extension declares it; it never implements it. Each behaviour the platform has i
   shop's variant: `when: [{ field: "state", in: ["active"] }, { via: "item" }]`, never sold while
   its item is a draft (ADR 0689; Shop: `objects.variant.public`). A condition may also be
   `{ field, is }` on a boolean field of the record itself: `is: false` holds for an unticked or
-  empty box (Bookings: `objects.classtype.public`, public unless booked by staff only). Nothing is public by default,
+  empty box (Bookings: `objects.classtype.public`, public unless booked by staff only), or with
+  `via` a tick box of the record the relation points to; or `{ setting, in }` on a select setting of
+  your pack; and any condition with `visitorsOnly: true` binds only people who are not signed in
+  (ADR 2140; Bookings: `objects.class.public`). Nothing is public by default,
   and an object declares `customer` or `public`, not both. A customer reads it too. The public reaches it only through your tool, which
   calls `public.list` or `public.get` (add them to `permissions.operations`); never filter by state
   in the tool, the seam does. Anything you sell to customers or guests must declare it: they buy

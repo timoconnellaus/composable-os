@@ -815,7 +815,7 @@ export default defineExtension({
           readOnly: true,
           description:
             "The reason staff gave when they cancelled the class, for staff alone: {term:customers} " +
-            "read the field below.",
+            "read the one above.",
         },
         membersReason: {
           type: "text",

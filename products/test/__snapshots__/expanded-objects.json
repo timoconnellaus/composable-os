@@ -13,7 +13,9 @@
       "read": [
         "name",
         "order",
-        "stream"
+        "stream",
+        "labels",
+        "online"
       ]
     },
     "description": "A kind of class (Strength, Yoga, Kids): what a series and its classes are of, with its booking rules when they differ from the organisation's.",
@@ -31,6 +33,44 @@
         "label": "Stream",
         "to": "bookings.stream",
         "type": "relation"
+      },
+      "labels": {
+        "description": "Your own words for it (Beginner, Low impact): {term:customers} filter by them.",
+        "label": "Labels",
+        "many": true,
+        "to": "bookings.label",
+        "type": "relation"
+      },
+      "online": {
+        "description": "Whether its classes are joined online too, or only. Empty: here.",
+        "label": "Where",
+        "options": [
+          {
+            "label": "Here",
+            "value": "in_person"
+          },
+          {
+            "label": "Here or online",
+            "value": "also"
+          },
+          {
+            "label": "Online only",
+            "value": "only"
+          }
+        ],
+        "type": "select"
+      },
+      "onlineLink": {
+        "description": "The link its classes are joined with. Only {term:customers} booked into a class are given it, shortly before the class starts.",
+        "label": "Online link",
+        "personApproves": true,
+        "type": "url"
+      },
+      "offWebsite": {
+        "description": "Visitors to the website do not see its classes. Signed-in {term:customers} still do.",
+        "label": "Hide from the website",
+        "personApproves": true,
+        "type": "boolean"
       },
       "colour": {
         "description": "How its classes show on the timetable, e.g. #2f6fed.",
@@ -127,12 +167,21 @@
       "read": [
         "name",
         "order",
-        "stream"
+        "stream",
+        "labels",
+        "online"
       ],
-      "when": {
-        "field": "staffOnly",
-        "is": false
-      }
+      "when": [
+        {
+          "field": "staffOnly",
+          "is": false
+        },
+        {
+          "field": "offWebsite",
+          "is": false,
+          "visitorsOnly": true
+        }
+      ]
     },
     "titleField": "name"
   },
@@ -312,6 +361,42 @@
         "name",
         "colour",
         "icon"
+      ]
+    },
+    "titleField": "name",
+    "unique": [
+      {
+        "fields": [
+          "name"
+        ]
+      }
+    ]
+  },
+  "bookings.label": {
+    "byHand": {
+      "fields": [
+        "name"
+      ],
+      "label": "New label"
+    },
+    "description": "Your own word for a class (Beginner, Low impact, Silent). {Term:customers} see it on the class and filter the timetable by it.",
+    "fields": {
+      "name": {
+        "label": "Name",
+        "required": true,
+        "type": "text"
+      }
+    },
+    "icon": "tag",
+    "label": "Label",
+    "navigation": "settings",
+    "place": {
+      "key": "bookings"
+    },
+    "plural": "Labels",
+    "public": {
+      "read": [
+        "name"
       ]
     },
     "titleField": "name",
@@ -578,6 +663,9 @@
     "recurring": {
       "cancel": "cancelled",
       "closures": {
+        "copy": {
+          "membersReason": "membersReason"
+        },
         "from": "fromDate",
         "object": "closure",
         "until": "untilDate"
@@ -587,7 +675,8 @@
         "places": "places",
         "room": "room",
         "staffMember": "staffMember",
-        "title": "title"
+        "title": "title",
+        "usualStaffMember": "staffMember"
       },
       "ended": {
         "field": "state",
@@ -675,8 +764,10 @@
       "end": "endsAt"
     },
     "capacity": {
+      "lowAt": 3,
       "places": "places",
-      "show": "exact"
+      "show": "exact",
+      "showSetting": "placesLeft"
     },
     "customerVia": {
       "field": "class",
@@ -691,6 +782,11 @@
         "staffMember",
         "notes",
         "state",
+        "membersReason",
+        "usualStaffMember",
+        "wetPlace",
+        "labels",
+        "online",
         "series"
       ]
     },
@@ -733,10 +829,22 @@
         "to": "bookings.room",
         "type": "relation"
       },
+      "wetPlace": {
+        "description": "Where it moves in wet weather, for a class held outside.",
+        "label": "If it's wet",
+        "type": "text"
+      },
       "staffMember": {
         "label": "{Term:staffmember}",
         "personApproves": true,
         "renamedFrom": "coach",
+        "to": "bookings.staffmember",
+        "type": "relation"
+      },
+      "usualStaffMember": {
+        "description": "Who takes it every week, from its series. When somebody else takes this one, the timetable shows them as standing in.",
+        "label": "Usual {term:staffmember}",
+        "readOnly": true,
         "to": "bookings.staffmember",
         "type": "relation"
       },
@@ -746,6 +854,38 @@
         "required": true,
         "step": 1,
         "type": "number"
+      },
+      "online": {
+        "description": "Empty: as its class type.",
+        "label": "Where",
+        "options": [
+          {
+            "label": "Here",
+            "value": "in_person"
+          },
+          {
+            "label": "Here or online",
+            "value": "also"
+          },
+          {
+            "label": "Online only",
+            "value": "only"
+          }
+        ],
+        "type": "select"
+      },
+      "onlineLink": {
+        "description": "This class's own link. Empty: its class type's. Only {term:customers} booked into it are given it, shortly before it starts.",
+        "label": "Online link",
+        "personApproves": true,
+        "type": "url"
+      },
+      "labels": {
+        "description": "Labels of this one class, beside its class type's.",
+        "label": "Labels",
+        "many": true,
+        "to": "bookings.label",
+        "type": "relation"
       },
       "notes": {
         "label": "Notes for {term:customers}",
@@ -776,8 +916,13 @@
         "readOnly": true,
         "type": "boolean"
       },
+      "membersReason": {
+        "description": "Shown on the timetable and in the email when the class is cancelled: Mia is away today.",
+        "label": "What {term:customers} read about the cancel",
+        "type": "text"
+      },
       "cancelledReason": {
-        "description": "The reason staff gave when they cancelled the class.",
+        "description": "The reason staff gave when they cancelled the class, for staff alone: {term:customers} read the one above.",
         "label": "Why it was cancelled",
         "readOnly": true,
         "type": "longText"
@@ -835,14 +980,35 @@
         "room",
         "staffMember",
         "notes",
-        "state"
+        "state",
+        "membersReason",
+        "usualStaffMember",
+        "wetPlace",
+        "labels",
+        "online"
       ],
-      "when": {
-        "field": "state",
-        "in": [
-          "scheduled"
-        ]
-      }
+      "when": [
+        {
+          "field": "state",
+          "in": [
+            "scheduled",
+            "cancelled"
+          ]
+        },
+        {
+          "field": "offWebsite",
+          "is": false,
+          "via": "classType",
+          "visitorsOnly": true
+        },
+        {
+          "in": [
+            "everyone"
+          ],
+          "setting": "timetableFor",
+          "visitorsOnly": true
+        }
+      ]
     },
     "staffed": {
       "ends": "endsAt",
@@ -916,7 +1082,8 @@
       "fields": [
         "name",
         "fromDate",
-        "untilDate"
+        "untilDate",
+        "membersReason"
       ],
       "help": "Days the {term:business} is shut: no class is held or booked on them.",
       "label": "New closure"
@@ -941,6 +1108,11 @@
         "label": "Until",
         "required": true,
         "type": "date"
+      },
+      "membersReason": {
+        "description": "Shown on the classes it cancels, on the timetable and in the email: Closed for the long weekend. The reason above is for staff.",
+        "label": "What {term:customers} read",
+        "type": "text"
       }
     },
     "icon": "calendar-x",
@@ -1022,6 +1194,18 @@
         "pending"
       ],
       "on": "class",
+      "unless": {
+        "allowed": {
+          "first": [
+            "class.online",
+            "class.classType.online"
+          ],
+          "in": [
+            "also"
+          ]
+        },
+        "field": "online"
+      },
       "waitlist": {
         "passedOverAt": "passedOverAt",
         "passedOverReason": "passedOverReason",
@@ -1040,7 +1224,8 @@
     "customer": {
       "createOnly": [
         "class",
-        "holder"
+        "holder",
+        "online"
       ],
       "field": "person",
       "guardians": {
@@ -1058,12 +1243,14 @@
         "passedOverReason",
         "paidOtherwise",
         "dropInPrice",
-        "dropInOrder"
+        "dropInOrder",
+        "online"
       ],
       "write": [
         "class",
         "state",
-        "holder"
+        "holder",
+        "online"
       ]
     },
     "description": "One person's place in one class.",
@@ -1137,6 +1324,11 @@
         ],
         "track": "timeline",
         "type": "select"
+      },
+      "online": {
+        "description": "They join by the class's online link, and take no place in the room.",
+        "label": "Joins online",
+        "type": "boolean"
       },
       "holder": {
         "description": "The membership or pass the booking spent a use of (its id). Left empty, the host chooses the one whose use would lapse first.",
@@ -1249,6 +1441,35 @@
         "label": "Why passed over",
         "readOnly": true,
         "type": "text"
+      }
+    },
+    "gives": {
+      "onlineLink": {
+        "closes": "class.endsAt",
+        "live": [
+          "booked",
+          "attended"
+        ],
+        "opens": {
+          "at": "class.startsAt",
+          "minutesBefore": {
+            "setting": "onlineOpensMinutes"
+          }
+        },
+        "value": [
+          "class.onlineLink",
+          "class.classType.onlineLink"
+        ],
+        "when": {
+          "first": [
+            "class.online",
+            "class.classType.online"
+          ],
+          "in": [
+            "also",
+            "only"
+          ]
+        }
       }
     },
     "healthNotes": {

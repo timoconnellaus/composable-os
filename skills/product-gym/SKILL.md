@@ -166,7 +166,7 @@ domain, read from a connected mailbox). It is in no place and the command palett
 it. The CRM stays: people, organisations (the shop's suppliers), the inbox, notes, tasks,
 duplicates and recent activity.
 
-Settings by slice: Classes (streams, class types, rooms, coaches, closures, services), Members (plans, pass
+Settings by slice: Classes (streams, labels, class types, rooms, coaches, closures, services), Members (plans, pass
 types), Online (courses), Events (ticket types), Shop (delivery), Team (duties, sections), Website
 (categories, help topics). Rostering's own Team settings screen (the trades' page) is left out:
 a gym sets Rostering on Settings, under Team. Rostering's Hours screen (usual hours, ADR 1389) is left
@@ -210,6 +210,12 @@ The reasons are written elsewhere; read them, do not copy them here.
   its series, and a class type runs a queue of programs from a start week. Amended 2026-12-22
   (issue #909): a member reads the weekly class of a class they booked and its session number,
   nothing else of it (ADR 0402 amended), so their class shows its own session, not the week's.
+- [Stage 154](../../docs/stages/154-a-timetable-members-can-read.md) (ADRs 2140 to 2145): members pick
+  a day or filter by class, coach, time and the gym's own labels; a cancelled class stays on the list
+  with the reason written for members (the staff's own reason is never shown); a stand-in is "Sam
+  for Mia"; a class can be joined online with a link only people booked are given, from 15 minutes
+  before. The gym chooses how places left are shown, whether the timetable is for everyone or for
+  members, and whether people booked are told of a change of coach. The demo gym has one of each.
 - [ADR 1350](../../docs/adr/1350-streams-group-classes.md): a stream groups classes ("Strength",
   "Mobility") and gives them a colour and icon; a class type is in one at most; members see the
   stream's name with a class; a class is added inside its stream, a weekly class for each time;

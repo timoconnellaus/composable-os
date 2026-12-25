@@ -199,3 +199,7 @@ Where this ADR says D1, read the client's Postgres schema, which the host reache
 Hyperdrive; the decision stands. Writes of one client still run one at a time: every write batch
 takes the client's advisory lock first, at `READ COMMITTED` (stage 67, "Writes, guards and the
 lock").
+
+## Amendment, 2026-12-25 (stage 154, ADR 2142)
+A record that holds no place (`claims.unless`) cannot join the waitlist, and cancelling one frees no
+place to move anybody into. See [ADR 2142](2142-a-booking-that-holds-no-place.md).

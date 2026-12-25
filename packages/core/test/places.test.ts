@@ -227,6 +227,7 @@ describe("places.mine with the fixture's menu and packs", () => {
       "bookings",
       "bookings.classtype",
       "bookings.closure",
+      "bookings.label",
       "bookings.room",
       "bookings.service",
       "bookings.staffmember",

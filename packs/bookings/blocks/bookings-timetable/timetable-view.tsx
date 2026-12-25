@@ -272,7 +272,7 @@ function Chip({ className, ...props }: ComponentProps<typeof Button>) {
 
 function ClassRow({ row }: { row: TimetableViewRow }) {
   return (
-    <li className="relative flex min-h-17 items-center gap-3 pr-3 max-sm:flex-wrap max-sm:pb-0">
+    <li className="relative flex min-h-17 items-center gap-3 pr-3">
       {row.colour ? (
         <span
           aria-hidden
@@ -295,19 +295,18 @@ function ClassRow({ row }: { row: TimetableViewRow }) {
           ) : null}
         </span>
       </Pressable>
-      {row.status ? (
-        <span
-          className={cn(
-            "text-[13px] leading-4.5",
-            row.mine ? "font-semibold text-primary-ink" : "text-muted-foreground",
-            row.actions.length && "max-sm:pl-26",
-          )}
-        >
-          {row.status}
-        </span>
-      ) : null}
-      {row.actions.length ? (
-        <span className="flex gap-2">
+      {row.status || row.actions.length ? (
+        <span className="flex shrink-0 items-center gap-3 py-2 max-sm:max-w-40 max-sm:flex-col max-sm:items-end max-sm:gap-1.5">
+          {row.status ? (
+            <span
+              className={cn(
+                "text-[13px] leading-4.5 max-sm:text-right",
+                row.mine ? "font-semibold text-primary-ink" : "text-muted-foreground",
+              )}
+            >
+              {row.status}
+            </span>
+          ) : null}
           {row.actions.map((action) => (
             <Press key={action.key} action={action} />
           ))}
