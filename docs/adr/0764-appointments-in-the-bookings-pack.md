@@ -173,3 +173,8 @@ desk's until a person opens it. Appointments made before are unchanged.
 An appointment has a `customer`: its client, and a child's parent or guardian, read what, when, where,
 with whom and how it stands, and change nothing. The staff's note, what paid for it and who booked it stay
 with the business.
+
+## Amended 2026-12-25: a room is a member's to book too (stage 158, [ADR 2183](2183-rooms-members-book-in-bookings.md))
+
+An appointment also takes its room whole while customers can book that room, whether or not it is marked
+"one booking at a time".

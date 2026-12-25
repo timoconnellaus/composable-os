@@ -73,6 +73,11 @@ const screenOut = z.object({
   /** The objects it edits (its `writes`): a record page of one links to it (U14). */
   writes: z.array(z.string()),
   /**
+   * The packs named in the screen's `usesIfInstalled` that are installed here, so whose hooks it
+   * is given (ADR 1385). Absent for a screen that names none.
+   */
+  with: z.array(z.string()).optional(),
+  /**
    * The object whose records this screen is the page of (ADR 1260): a link to one of them opens
    * the screen on it (`<route>?record=<id>`). Null for a screen that is no record's page.
    */
@@ -257,6 +262,9 @@ export function myScreens(
               }
             : null,
           writes: [...(screen.writes ?? [])],
+          ...(screen.usesIfInstalled
+            ? { with: screen.usesIfInstalled.filter((pack) => installed.has(pack)) }
+            : {}),
           page: screen.page ? { object: screen.page.object } : null,
         });
       }

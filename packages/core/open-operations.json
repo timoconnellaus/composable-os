@@ -815,6 +815,16 @@
       }
     },
     {
+      "name": "rooms.free",
+      "audiences": ["staff", "customer", "public"],
+      "risk": "read",
+      "hostInternal": true,
+      "toolOnly": true,
+      "perAddress": {
+        "tier": "read"
+      }
+    },
+    {
       "name": "screen.current",
       "audiences": ["device"],
       "risk": "read",
@@ -994,6 +1004,12 @@
       "pack": "bookings"
     },
     {
+      "name": "x.bookings.bookRoom",
+      "audiences": ["customer"],
+      "risk": "write",
+      "pack": "bookings"
+    },
+    {
       "name": "x.bookings.buy",
       "audiences": ["customer", "public"],
       "risk": "write",
@@ -1010,6 +1026,12 @@
     },
     {
       "name": "x.bookings.cancelOneToOne",
+      "audiences": ["customer"],
+      "risk": "write",
+      "pack": "bookings"
+    },
+    {
+      "name": "x.bookings.cancelRoom",
       "audiences": ["customer"],
       "risk": "write",
       "pack": "bookings"
@@ -1054,7 +1076,19 @@
       "pack": "bookings"
     },
     {
+      "name": "x.bookings.moveRoom",
+      "audiences": ["customer"],
+      "risk": "write",
+      "pack": "bookings"
+    },
+    {
       "name": "x.bookings.myOneToOnes",
+      "audiences": ["customer"],
+      "risk": "read",
+      "pack": "bookings"
+    },
+    {
+      "name": "x.bookings.myRooms",
       "audiences": ["customer"],
       "risk": "read",
       "pack": "bookings"
@@ -1076,6 +1110,30 @@
     },
     {
       "name": "x.bookings.oneToOneTimes",
+      "audiences": ["customer", "public"],
+      "risk": "read",
+      "perAddress": {
+        "tier": "read"
+      },
+      "pack": "bookings"
+    },
+    {
+      "name": "x.bookings.roomCheck",
+      "audiences": ["customer"],
+      "risk": "read",
+      "pack": "bookings"
+    },
+    {
+      "name": "x.bookings.rooms",
+      "audiences": ["customer", "public"],
+      "risk": "read",
+      "perAddress": {
+        "tier": "read"
+      },
+      "pack": "bookings"
+    },
+    {
+      "name": "x.bookings.roomTimes",
       "audiences": ["customer", "public"],
       "risk": "read",
       "perAddress": {

@@ -34,3 +34,8 @@ Bookings' `room` is the first: Settings → Opening hours lists every room.
   nobody books a room themselves until piece 18, and a class in a room is the timetable's.
 - An object that belongs to a location is listed with that location. One that names none is listed
   with the main location.
+
+## Amended 2026-12-25: free times read a room's hours (stage 158, [ADR 2181](2181-a-customer-books-a-rooms-free-time.md))
+
+What keeps hours may be booked inside them: the host reads a room's open stretches over several days, special
+days and closed days included. With no hours said, every hour is offered but for closed days.

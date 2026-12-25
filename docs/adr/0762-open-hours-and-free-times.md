@@ -113,3 +113,8 @@ free, judged as the host would judge the cancel.
 
 Open hours here are when one member of staff takes appointments. When the business is open, and when
 anyone is on, are a location's opening hours and staffed hours (ADR 2050). Neither reads the other.
+
+## Amended 2026-12-25: free times of a room (stage 158, [ADR 2181](2181-a-customer-books-a-rooms-free-time.md))
+
+Free times are also worked out for a room customers book (`rooms.free`), from the room's own hours and
+not a shift. This ADR's times are still a person's.

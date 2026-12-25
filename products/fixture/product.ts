@@ -176,7 +176,15 @@ export const fixture = defineProduct({
     },
     // A contact's page opens on its timeline; each pack's tab after.
     // The timetable screen is the way in to classes (stage 96 step 7).
-    leaves: ["bookings.class", "bookings/oneToOnes", "bookings/oneToOneSetup", "memberships.plan"],
+    leaves: [
+      "bookings.class",
+      "bookings/oneToOnes",
+      "bookings/oneToOneSetup",
+      "bookings/roomDay",
+      "bookings/roomSetup",
+      "bookings.roombooking",
+      "memberships.plan",
+    ],
     recordTabs: {
       person: [
         { key: "messages", label: "Timeline" },

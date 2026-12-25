@@ -1688,6 +1688,585 @@ Save a one to one from its set-up screen, or make a new one (no serviceId): its 
 | `online` | boolean | yes |   |   |
 | `lengthIds` | array of string or null | yes |   | Each length's id, in the order given: null for the first, the service's own |
 
+### rooms
+
+The rooms a customer can book for themselves (a sauna, a recovery room, a studio, a court): each with its words, photo, how many it fits, whether it is theirs alone or shared by the place, its lengths, whether a plan of theirs includes it, else what it costs from, and the next time it is free. Only those a person has opened to customers. Every free time is roomTimes. Read-only.
+
+|  |  |
+| --- | --- |
+| Risk | `read` |
+| Audiences | `customer`, `public` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `personId` | string |   | min length 1, max length 64 | A child of theirs (see family); left out, themselves |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `currency` | string or null | yes |   | The currency prices are in (ISO 4217); null until the business has set it |
+| `timeZone` | string or null | yes |   |   |
+| `rooms` | array of object | yes |   |   |
+| `rooms[].id` | string | yes |   |   |
+| `rooms[].name` | string | yes |   |   |
+| `rooms[].about` | string or null | yes |   |   |
+| `rooms[].photo` | map of any or null | yes |   | Its photo, as the host gives it |
+| `rooms[].photo.media` | string | yes |   |   |
+| `rooms[].byPlace` | boolean | yes |   | Shared with others, by the place; false: theirs alone |
+| `rooms[].most` | number or null | yes |   | The most people: in it at once, or in one booking |
+| `rooms[].ages` | object | yes |   |   |
+| `rooms[].ages.from` | number or null | yes |   |   |
+| `rooms[].ages.to` | number or null | yes |   |   |
+| `rooms[].ages.in` | `"years"`, `"months"` | yes |   |   |
+| `rooms[].lengths` | array of object | yes |   | Shortest first |
+| `rooms[].lengths[].id` | string | yes |   | Pass it as lengthId |
+| `rooms[].lengths[].minutes` | number | yes |   |   |
+| `rooms[].included` | boolean | yes |   | A plan of theirs includes it |
+| `rooms[].from` | number or null | yes |   | The lowest it costs them for one person; null: not sold to them |
+| `rooms[].next` | string or null | yes |   | The next time they can start; null: none soon |
+
+### roomTimes
+
+When a room can be booked: its free start times for the next 28 days (or from a time), by day in the business's time zone, for a length and so many people, each with what it costs and, when it is shared, the places left. The host works them out from the room's hours, closed days and everything else in it, the minutes kept free after a booking included. A time that would pass one of the room's limits is given with passes, so they can be told why. Days without a time are left out. Read-only.
+
+|  |  |
+| --- | --- |
+| Risk | `read` |
+| Audiences | `customer`, `public` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `roomId` | string | yes | min length 1, max length 64 |   |
+| `lengthId` | string |   | min length 1, max length 64 | One of the room's lengths; left out, its shortest |
+| `people` | integer |   | ≥ 1, ≤ 1000, default `1` | How many come, them included |
+| `from` | string (date-time) |   | pattern `^(?:(?:\d\d[2468][048]\|\d\d[13579][26]\|\d\d0[48]\|[02468][048]00\|[13579][26]00)-02-29\|\d{4}-(?:(?:0[13578]\|1[02])-(?:0[1-9]\|[12]\d\|3[01])\|(?:0[469]\|11)-(?:0[1-9]\|[12]\d\|30)\|(?:02)-(?:0[1-9]\|1\d\|2[0-8])))T(?:(?:[01]\d\|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$` | From this time (ISO 8601). Default: now |
+| `personId` | string |   | min length 1, max length 64 | A child of theirs (see family); left out, themselves |
+| `roomBookingId` | string |   | min length 1, max length 64 | One of theirs being moved: times as long as it is, for the people it is for |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `timeZone` | string | yes |   |   |
+| `currency` | string or null | yes |   | The currency prices are in (ISO 4217); null until the business has set it |
+| `room` | object | yes |   |   |
+| `room.id` | string | yes |   |   |
+| `room.name` | string | yes |   |   |
+| `room.about` | string or null | yes |   |   |
+| `room.photo` | map of any or null | yes |   | Its photo, as the host gives it |
+| `room.photo.media` | string | yes |   |   |
+| `room.byPlace` | boolean | yes |   | Shared with others, by the place; false: theirs alone |
+| `room.most` | number or null | yes |   | The most people: in it at once, or in one booking |
+| `room.ages` | object | yes |   |   |
+| `room.ages.from` | number or null | yes |   |   |
+| `room.ages.to` | number or null | yes |   |   |
+| `room.ages.in` | `"years"`, `"months"` | yes |   |   |
+| `room.included` | boolean | yes |   | A plan of theirs includes it |
+| `room.lengths` | array of object | yes |   |   |
+| `room.lengths[].id` | string | yes |   | Pass it as lengthId |
+| `room.lengths[].minutes` | number | yes |   |   |
+| `room.lengths[].extra` | number or null | yes |   | What each person after the first adds; null for nothing said |
+| `room.payThere` | boolean | yes |   | Can be booked now and paid for at the business |
+| `room.changeMinutes` | number | yes |   | Free to cancel or move until this long before |
+| `days` | array of object | yes |   |   |
+| `days[].date` | string | yes |   |   |
+| `days[].times` | array of object | yes |   |   |
+| `days[].times[].startsAt` | string | yes |   |   |
+| `days[].times[].endsAt` | string | yes |   |   |
+| `days[].times[].left` | number or null | yes |   | Places left then, when it is shared by the place |
+| `days[].times[].price` | number or null | yes |   | What it costs them paid for on its own then; null: not sold to them |
+| `days[].times[].passes` | `"overlap"`, `"in_row"`, `"in_day"`, `"in_week"` or null | yes |   | The limit they would pass, so it cannot be booked: they have a room at that time already (overlap), two in a row, or the most in a day or a week |
+
+### roomCheck
+
+What a customer is shown before they book a room: which membership of theirs includes it, with how many room bookings are left on it that week now and after, what the extra people add, or what it costs paid for on its own and whether that can be at the business, and until when it can be cancelled or moved. Nothing is held: another person may still take the time. Read-only.
+
+|  |  |
+| --- | --- |
+| Risk | `read` |
+| Audiences | `customer` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `roomId` | string | yes | min length 1, max length 64 |   |
+| `lengthId` | string |   | min length 1, max length 64 | Left out, its shortest |
+| `startsAt` | string (date-time) | yes | pattern `^(?:(?:\d\d[2468][048]\|\d\d[13579][26]\|\d\d0[48]\|[02468][048]00\|[13579][26]00)-02-29\|\d{4}-(?:(?:0[13578]\|1[02])-(?:0[1-9]\|[12]\d\|3[01])\|(?:0[469]\|11)-(?:0[1-9]\|[12]\d\|30)\|(?:02)-(?:0[1-9]\|1\d\|2[0-8])))T(?:(?:[01]\d\|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$` |   |
+| `people` | integer |   | ≥ 1, ≤ 1000, default `1` | How many come, them included |
+| `personId` | string |   | min length 1, max length 64 | A child of theirs (see family); left out, themselves |
+
+#### Output
+
+No fields.
+
+### bookRoom
+
+Book a room for the signed-in customer, or a child the business linked to them (personId): which, how long, when and for how many. A membership of theirs whose plan includes it covers the first person (holderId, or the one the host picks), and any extra people are paid for at the business; or, with payThere, all of it is, where the business allows that. The host refuses a time that is taken or outside the room's hours, more people than fit, too far ahead, too many in a day or a week, and an age it is not for, and says what is left that day. Of two people booking the last place at once one gets it. No money moves here.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `customer` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `roomId` | string | yes | min length 1, max length 64 |   |
+| `lengthId` | string |   | min length 1, max length 64 | Left out, its shortest |
+| `startsAt` | string (date-time) | yes | pattern `^(?:(?:\d\d[2468][048]\|\d\d[13579][26]\|\d\d0[48]\|[02468][048]00\|[13579][26]00)-02-29\|\d{4}-(?:(?:0[13578]\|1[02])-(?:0[1-9]\|[12]\d\|3[01])\|(?:0[469]\|11)-(?:0[1-9]\|[12]\d\|30)\|(?:02)-(?:0[1-9]\|1\d\|2[0-8])))T(?:(?:[01]\d\|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$` |   |
+| `people` | integer |   | ≥ 1, ≤ 1000, default `1` | How many come, them included |
+| `personId` | string |   | min length 1, max length 64 | A child of theirs (see family); left out, themselves |
+| `holderId` | string |   | min length 1, max length 64 | A membership of theirs (roomCheck's holders) |
+| `payThere` | boolean |   | default `false` | Pay for all of it at the business |
+| `amount` | number |   | ≥ 0 | What they were told there is to pay; refused when it has changed |
+
+#### Output
+
+No fields.
+
+### myRooms
+
+The signed-in customer's own room bookings, soonest first (or, with upcoming false, the latest first): which room, when, for how many, what is still to pay and until when it can be cancelled or moved. With personId, a child's the business linked to them; with everyone, theirs and their children's together. Nobody else's exist here. Read-only.
+
+|  |  |
+| --- | --- |
+| Risk | `read` |
+| Audiences | `customer` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `personId` | string |   | min length 1, max length 64 | A child of theirs (see family); left out, themselves |
+| `everyone` | boolean |   | default `false` | Theirs and their children's, in one list |
+| `roomBookingId` | string |   | min length 1, max length 64 | Only this one |
+| `upcoming` | boolean |   | default `true` | Only those booked and not over yet |
+| `limit` | integer |   | ≥ 1, ≤ 50, default `30` |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `currency` | string or null | yes |   | The currency prices are in (ISO 4217); null until the business has set it |
+| `rooms` | array of object | yes |   |   |
+| `rooms[].id` | string | yes |   |   |
+| `rooms[].personId` | string or null | yes |   |   |
+| `rooms[].state` | `"booked"`, `"attended"`, `"cancelled"`, `"cancelled_by_us"`, `"moved"` or null | yes |   |   |
+| `rooms[].roomId` | string or null | yes |   |   |
+| `rooms[].room` | string or null | yes |   |   |
+| `rooms[].about` | string or null | yes |   |   |
+| `rooms[].photo` | map of any or null | yes |   | Its photo, as the host gives it |
+| `rooms[].photo.media` | string | yes |   |   |
+| `rooms[].lengthId` | string or null | yes |   |   |
+| `rooms[].minutes` | number | yes |   |   |
+| `rooms[].startsAt` | string | yes |   |   |
+| `rooms[].endsAt` | string | yes |   |   |
+| `rooms[].timeZone` | string or null | yes |   |   |
+| `rooms[].people` | number | yes |   |   |
+| `rooms[].byPlace` | boolean | yes |   |   |
+| `rooms[].included` | boolean | yes |   | A plan of theirs includes it |
+| `rooms[].owes` | number or null | yes |   | Still to pay at the business; null for nothing |
+| `rooms[].freeUntil` | string or null | yes |   | While booked: until when it can be cancelled or moved; null once it cannot be |
+| `rooms[].open` | boolean | yes |   | The room is still booked by customers, so it can be moved |
+
+### cancelRoom
+
+Cancel one of the signed-in customer's own room bookings, or a child's of theirs, while it is free to (myRooms' freeUntil): the time is open again, a plan's booking goes back, and there is nothing to pay. After that it is refused, and they can still come.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `customer` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `roomBookingId` | string | yes | min length 1, max length 64 |   |
+
+#### Output
+
+No fields.
+
+### moveRoom
+
+Move one of the signed-in customer's own room bookings, or a child's of theirs, to another free time of the same room, as long and for as many people as it is, while it is free to (myRooms' freeUntil). What paid moves with it; what is still to pay is what the new time costs. All in one step: refused whole, the booking as it was, when the time is taken or it is too late.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `customer` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `roomBookingId` | string | yes | min length 1, max length 64 |   |
+| `startsAt` | string (date-time) | yes | pattern `^(?:(?:\d\d[2468][048]\|\d\d[13579][26]\|\d\d0[48]\|[02468][048]00\|[13579][26]00)-02-29\|\d{4}-(?:(?:0[13578]\|1[02])-(?:0[1-9]\|[12]\d\|3[01])\|(?:0[469]\|11)-(?:0[1-9]\|[12]\d\|30)\|(?:02)-(?:0[1-9]\|1\d\|2[0-8])))T(?:(?:[01]\d\|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$` |   |
+| `amount` | number |   | ≥ 0 | What they were told there is to pay then; refused when it has changed |
+
+#### Output
+
+No fields.
+
+### roomDay
+
+Rooms at the desk: every room with what it is (booked whole or by the place, how many it fits), and what is in it on one local date (default today): each booking with who it is for, how many and what is still to pay, each time it is kept for something else and why, and each class and one to one. With roomId, only that room. Read-only.
+
+|  |  |
+| --- | --- |
+| Risk | `read` |
+| Audiences | `staff` |
+| Permission | `bookings:desk` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `date` | string |   | pattern `^\d{4}-\d{2}-\d{2}$` | The local date, YYYY-MM-DD; left out, today |
+| `roomId` | string |   | min length 1, max length 64 |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `date` | string | yes |   |   |
+| `today` | string | yes |   |   |
+| `timeZone` | string | yes |   |   |
+| `currency` | string or null | yes |   |   |
+| `rooms` | array of object | yes |   |   |
+| `rooms[].id` | string | yes |   |   |
+| `rooms[].name` | string | yes |   |   |
+| `rooms[].bookable` | boolean | yes |   | Customers book it themselves |
+| `rooms[].byPlace` | boolean | yes |   |   |
+| `rooms[].most` | number or null | yes |   |   |
+| `rooms[].hours` | string or null | yes |   |   |
+| `rooms[].lengths` | array of object | yes |   |   |
+| `rooms[].lengths[].id` | string | yes |   |   |
+| `rooms[].lengths[].minutes` | number | yes |   |   |
+| `rooms[].items` | array of object | yes |   |   |
+| `rooms[].items[].kind` | `"booking"`, `"block"`, `"class"`, `"other"` | yes |   |   |
+| `rooms[].items[].id` | string or null | yes |   |   |
+| `rooms[].items[].title` | string or null | yes |   | Who booked it, what it is kept for, or the class |
+| `rooms[].items[].startsAt` | string | yes |   |   |
+| `rooms[].items[].endsAt` | string | yes |   |   |
+| `rooms[].items[].freeAt` | string | yes |   | When the room is free again, the minutes kept free after it added |
+| `rooms[].items[].people` | number or null | yes |   | A booking's; null for anything else |
+| `rooms[].items[].personId` | string or null | yes |   |   |
+| `rooms[].items[].included` | boolean | yes |   | A plan includes it |
+| `rooms[].items[].owes` | number or null | yes |   | Still to pay at the desk |
+| `rooms[].items[].paid` | boolean | yes |   |   |
+| `rooms[].items[].lengthId` | string or null | yes |   |   |
+| `rooms[].items[].note` | string or null | yes |   |   |
+
+### roomSlots
+
+Staff pick a time for someone: a room's free start times over the next 28 days (or from a time) for one of its lengths and so many people, by day, with what each costs them. With roomBookingId, for moving that one. Read-only.
+
+|  |  |
+| --- | --- |
+| Risk | `read` |
+| Audiences | `staff` |
+| Permission | `bookings:desk` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `roomId` | string | yes | min length 1, max length 64 |   |
+| `lengthId` | string |   | min length 1, max length 64 |   |
+| `people` | integer |   | ≥ 1, ≤ 1000, default `1` |   |
+| `personId` | string |   | min length 1, max length 64 |   |
+| `from` | string (date-time) |   | pattern `^(?:(?:\d\d[2468][048]\|\d\d[13579][26]\|\d\d0[48]\|[02468][048]00\|[13579][26]00)-02-29\|\d{4}-(?:(?:0[13578]\|1[02])-(?:0[1-9]\|[12]\d\|3[01])\|(?:0[469]\|11)-(?:0[1-9]\|[12]\d\|30)\|(?:02)-(?:0[1-9]\|1\d\|2[0-8])))T(?:(?:[01]\d\|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$` |   |
+| `roomBookingId` | string |   | min length 1, max length 64 |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `timeZone` | string | yes |   |   |
+| `included` | boolean | yes |   | A plan of theirs includes it |
+| `days` | array of object | yes |   |   |
+| `days[].date` | string | yes |   |   |
+| `days[].times` | array of object | yes |   |   |
+| `days[].times[].startsAt` | string | yes |   |   |
+| `days[].times[].endsAt` | string | yes |   |   |
+| `days[].times[].left` | number or null | yes |   | Places left then, when it is shared by the place |
+| `days[].times[].price` | number or null | yes |   | What it costs them paid for on its own then; null: not sold to them |
+| `days[].times[].passes` | `"overlap"`, `"in_row"`, `"in_day"`, `"in_week"` or null | yes |   | The limit they would pass, so it cannot be booked: they have a room at that time already (overlap), two in a row, or the most in a day or a week |
+
+### roomFor
+
+Staff book a room for someone on file: how long (one of its lengths, or any minutes), when and for how many. `pays` is what pays: plan, a membership of theirs that includes the room (extra people are paid for at the desk); there, they pay the room's price when they come; paid, the desk has taken it. Outside the room's hours, further ahead than customers may book, or more often than one person can, it answers ask with what it passes: call again with sure. The room being taken and more people than it fits are refused. So are its ages, and a person on hold or limited in what they can book: a person on the staff goes on by naming the refusal's code in anyway.rules (a hold or a limit needs a reason). Charges nothing itself.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff` |
+| Permission | `bookings:desk` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `roomId` | string | yes | min length 1, max length 64 |   |
+| `personId` | string | yes | min length 1, max length 64 |   |
+| `startsAt` | string (date-time) | yes | pattern `^(?:(?:\d\d[2468][048]\|\d\d[13579][26]\|\d\d0[48]\|[02468][048]00\|[13579][26]00)-02-29\|\d{4}-(?:(?:0[13578]\|1[02])-(?:0[1-9]\|[12]\d\|3[01])\|(?:0[469]\|11)-(?:0[1-9]\|[12]\d\|30)\|(?:02)-(?:0[1-9]\|1\d\|2[0-8])))T(?:(?:[01]\d\|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$` |   |
+| `lengthId` | string |   | min length 1, max length 64 |   |
+| `minutes` | integer |   | ≥ 5, ≤ 1440 | With no lengthId |
+| `people` | integer |   | ≥ 1, ≤ 1000, default `1` |   |
+| `pays` | `"plan"`, `"there"`, `"paid"` |   | default `"plan"` |   |
+| `amount` | number |   | ≥ 0, ≤ 100000 | Left out, the room's price |
+| `note` | string |   | max length 2000 |   |
+| `sure` | boolean |   | default `false` |   |
+| `anyway` | object |   |   | Go ahead although a rule says no (their age, no date of birth, on hold, outside what they can book, before booking opens or after it closes, or past a limit on how much one person books: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason. |
+| `anyway.rules` | array of `"ages"`, `"birth_date_needed"`, `"person_on_hold"`, `"person_limited"`, `"not_open"`, `"closed"`, `"overlap"`, `"in_row"`, `"most_in_day"`, `"most_at_once"` | yes | at least 1, at most 10 | The rules you were shown: each refusal's code. Any other rule still refuses |
+| `anyway.reason` | string |   | max length 300 | Why, in your words |
+
+#### Output
+
+No fields.
+
+### roomMoveFor
+
+Staff move someone's room booking to another time of the same room, as long and for as many people as it is, before it starts. What paid moves with it. Answers ask with what the new time passes, as roomFor does; refused when the room is taken then, or for the person, whom anyway lets past as in roomFor.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff` |
+| Permission | `bookings:desk` |
+| Button on | `bookings.roombooking` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `roomBookingId` | string | yes | min length 1, max length 64 |   |
+| `startsAt` | string (date-time) | yes | pattern `^(?:(?:\d\d[2468][048]\|\d\d[13579][26]\|\d\d0[48]\|[02468][048]00\|[13579][26]00)-02-29\|\d{4}-(?:(?:0[13578]\|1[02])-(?:0[1-9]\|[12]\d\|3[01])\|(?:0[469]\|11)-(?:0[1-9]\|[12]\d\|30)\|(?:02)-(?:0[1-9]\|1\d\|2[0-8])))T(?:(?:[01]\d\|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$` |   |
+| `sure` | boolean |   | default `false` |   |
+| `anyway` | object |   |   | Go ahead although a rule says no (their age, no date of birth, on hold, outside what they can book, before booking opens or after it closes, or past a limit on how much one person books: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason. |
+| `anyway.rules` | array of `"ages"`, `"birth_date_needed"`, `"person_on_hold"`, `"person_limited"`, `"not_open"`, `"closed"`, `"overlap"`, `"in_row"`, `"most_in_day"`, `"most_at_once"` | yes | at least 1, at most 10 | The rules you were shown: each refusal's code. Any other rule still refuses |
+| `anyway.reason` | string |   | max length 300 | Why, in your words |
+
+#### Output
+
+No fields.
+
+### roomCancelFor
+
+Staff cancel someone's room booking: the time is open again and a plan's booking goes back. They are told it is cancelled; the reason is for staff. Money already taken is for the desk to give back.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff` |
+| Permission | `bookings:desk` |
+| Button on | `bookings.roombooking` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `roomBookingId` | string | yes | min length 1, max length 64 |   |
+| `reason` | string |   | max length 500 |   |
+
+#### Output
+
+No fields.
+
+### roomPaid
+
+The desk takes the money for a room booking that has something to pay, or, with paid false, puts that right. It records that it was paid and when; it charges nothing itself.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff` |
+| Permission | `bookings:desk` |
+| Button on | `bookings.roombooking` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `roomBookingId` | string | yes | min length 1, max length 64 |   |
+| `paid` | boolean |   | default `true` |   |
+
+#### Output
+
+No fields.
+
+### roomBlock
+
+Keep a room for something else for a time (cleaning, a party, a repair), so nobody can book it, or close it for some days. When people have it booked then, nothing is changed and the answer is affected with who they are: call again with cancel set to their roomBookingIds, and each is cancelled by the business and told, then the time is blocked. If someone else has booked since, nothing is changed and the answer is affected again. A class or a one to one in the room then is refused, and named: move it first.
+
+|  |  |
+| --- | --- |
+| Risk | `destructive` |
+| Audiences | `staff` |
+| Permission | `bookings:desk` |
+| Approval | a person approves anyone else's call (`personApproves`) |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `roomId` | string | yes | min length 1, max length 64 |   |
+| `startsAt` | string (date-time) | yes | pattern `^(?:(?:\d\d[2468][048]\|\d\d[13579][26]\|\d\d0[48]\|[02468][048]00\|[13579][26]00)-02-29\|\d{4}-(?:(?:0[13578]\|1[02])-(?:0[1-9]\|[12]\d\|3[01])\|(?:0[469]\|11)-(?:0[1-9]\|[12]\d\|30)\|(?:02)-(?:0[1-9]\|1\d\|2[0-8])))T(?:(?:[01]\d\|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$` |   |
+| `endsAt` | string (date-time) | yes | pattern `^(?:(?:\d\d[2468][048]\|\d\d[13579][26]\|\d\d0[48]\|[02468][048]00\|[13579][26]00)-02-29\|\d{4}-(?:(?:0[13578]\|1[02])-(?:0[1-9]\|[12]\d\|3[01])\|(?:0[469]\|11)-(?:0[1-9]\|[12]\d\|30)\|(?:02)-(?:0[1-9]\|1\d\|2[0-8])))T(?:(?:[01]\d\|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$` |   |
+| `reason` | string | yes | min length 1, max length 200 | What for: Cleaning, a private party |
+| `cancel` | array of string |   | at least 1, at most 1000 | The bookings to cancel: every roomBookingId of the affected answer |
+
+#### Output
+
+No fields.
+
+### roomUnblock
+
+Open a blocked time of a room again, so it can be booked. Bookings cancelled for it stay cancelled.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff` |
+| Permission | `bookings:desk` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `blockId` | string | yes | min length 1, max length 64 |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `result` | `"open"` | yes |   |   |
+| `blockId` | string | yes |   |   |
+
+### roomSetup
+
+Everything the Rooms set-up screen shows: each room with whether customers book it, whole or by the place, how many it fits, when it is open, its lengths and prices, the prices at chosen times, its limits and until when a booking is free to change; and how many bookings it has this week. Read-only.
+
+|  |  |
+| --- | --- |
+| Risk | `read` |
+| Audiences | `staff` |
+| Permission | `bookings:timetable` |
+
+#### Input
+
+No fields.
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `currency` | string or null | yes |   |   |
+| `rooms` | array of object | yes |   |   |
+| `rooms[].id` | string | yes |   |   |
+| `rooms[].name` | string | yes | min length 1, max length 120 |   |
+| `rooms[].about` | string or null | yes | default `null` |   |
+| `rooms[].bookable` | boolean | yes |   | Customers can book it |
+| `rooms[].byPlace` | boolean | yes | default `false` | Shared by the place; false: booked whole |
+| `rooms[].most` | integer | yes | ≥ 1, ≤ 1000, default `2` | The most people |
+| `rooms[].hours` | `"business"`, `"staffed"`, `"own"` | yes | default `"business"` |   |
+| `rooms[].step` | `15` or `30` or `60` | yes | default `30` |   |
+| `rooms[].keepFree` | integer | yes | ≥ 0, ≤ 240, default `0` |   |
+| `rooms[].aheadDays` | integer | yes | ≥ 0, ≤ 365, default `14` |   |
+| `rooms[].mostDay` | integer or null | yes | default `1` |   |
+| `rooms[].mostWeek` | integer or null | yes | default `null` |   |
+| `rooms[].backToBack` | boolean | yes | default `false` |   |
+| `rooms[].changeMinutes` | integer | yes | ≥ 0, ≤ 10080, default `240` |   |
+| `rooms[].payThere` | boolean | yes | default `true` |   |
+| `rooms[].agesFrom` | integer or null | yes | default `null` |   |
+| `rooms[].agesTo` | integer or null | yes | default `null` |   |
+| `rooms[].agesIn` | `"years"`, `"months"` | yes | default `"years"` |   |
+| `rooms[].photo` | map of any or null | yes |   |   |
+| `rooms[].photo.media` | string | yes |   |   |
+| `rooms[].exclusive` | boolean | yes |   | One booking at a time, for classes |
+| `rooms[].lengths` | array of object | yes |   |   |
+| `rooms[].lengths[].id` | string | yes |   |   |
+| `rooms[].lengths[].minutes` | integer | yes | ≥ 5, ≤ 1440 |   |
+| `rooms[].lengths[].price` | number or null | yes | default `null` | With a membership; 0 is free, null is not for sale |
+| `rooms[].lengths[].otherPrice` | number or null | yes | default `null` | With none; 0 is free, null is not for sale |
+| `rooms[].lengths[].extraPrice` | number or null | yes | default `null` | Each person after the first |
+| `rooms[].times` | array of object | yes |   |   |
+| `rooms[].times[].weekdays` | array of `"mon"`, `"tue"`, `"wed"`, `"thu"`, `"fri"`, `"sat"`, `"sun"` | yes | at most 7 | None: every day |
+| `rooms[].times[].from` | string | yes | pattern `^([01]\d\|2[0-3]):[0-5]\d$\|^24:00$` |   |
+| `rooms[].times[].until` | string | yes | pattern `^([01]\d\|2[0-3]):[0-5]\d$\|^24:00$` | The first start it does not cover; before `from`: past midnight |
+| `rooms[].times[].prices` | array of object | yes | at most 8 | For each length, by its minutes; null keeps the length's own |
+| `rooms[].times[].prices[].minutes` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 |   |
+| `rooms[].times[].prices[].price` | number or null | yes |   |   |
+| `rooms[].times[].prices[].otherPrice` | number or null | yes |   |   |
+| `rooms[].soon` | number | yes |   | Bookings over the next 7 days |
+
+### roomSave
+
+Save a room from its set-up screen, or make a new one (no roomId): its name and words, whether customers book it, whole or by the place, for how many, when it is open, its lengths and prices, its limits, its ages, and until when a booking is free to change. What is booked already keeps its time and price. Refused when what is booked already does not fit the change. A person at the screen only: prices and booking rules are never set by the assistant or other code.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff` |
+| Permission | `bookings:timetable` |
+| Who may call it | a person only (`humanOnly`) |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `roomId` | string |   | min length 1, max length 64 |   |
+| `name` | string | yes | min length 1, max length 120 |   |
+| `about` | string or null |   | default `null` |   |
+| `bookable` | boolean | yes |   | Customers can book it |
+| `byPlace` | boolean |   | default `false` | Shared by the place; false: booked whole |
+| `most` | integer |   | ≥ 1, ≤ 1000, default `2` | The most people |
+| `hours` | `"business"`, `"staffed"`, `"own"` |   | default `"business"` |   |
+| `step` | `15` or `30` or `60` |   | default `30` |   |
+| `keepFree` | integer |   | ≥ 0, ≤ 240, default `0` |   |
+| `aheadDays` | integer |   | ≥ 0, ≤ 365, default `14` |   |
+| `mostDay` | integer or null |   | default `1` |   |
+| `mostWeek` | integer or null |   | default `null` |   |
+| `backToBack` | boolean |   | default `false` |   |
+| `changeMinutes` | integer |   | ≥ 0, ≤ 10080, default `240` |   |
+| `payThere` | boolean |   | default `true` |   |
+| `agesFrom` | integer or null |   | default `null` |   |
+| `agesTo` | integer or null |   | default `null` |   |
+| `agesIn` | `"years"`, `"months"` |   | default `"years"` |   |
+| `photo` | string or null |   |   | A media id; left out, as it is |
+| `lengths` | array of object | yes | at most 8 |   |
+| `lengths[].id` | string or null |   | default `null` | One it has; null for a new one |
+| `lengths[].minutes` | integer | yes | ≥ 5, ≤ 1440 |   |
+| `lengths[].price` | number or null |   | default `null` | With a membership; 0 is free, null is not for sale |
+| `lengths[].otherPrice` | number or null |   | default `null` | With none; 0 is free, null is not for sale |
+| `lengths[].extraPrice` | number or null |   | default `null` | Each person after the first |
+| `times` | array of object |   | at most 12, default `[]` |   |
+| `times[].weekdays` | array of `"mon"`, `"tue"`, `"wed"`, `"thu"`, `"fri"`, `"sat"`, `"sun"` | yes | at most 7 | None: every day |
+| `times[].from` | string | yes | pattern `^([01]\d\|2[0-3]):[0-5]\d$\|^24:00$` |   |
+| `times[].until` | string | yes | pattern `^([01]\d\|2[0-3]):[0-5]\d$\|^24:00$` | The first start it does not cover; before `from`: past midnight |
+| `times[].prices` | array of object | yes | at most 8 | For each length, by its minutes; null keeps the length's own |
+| `times[].prices[].minutes` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 |   |
+| `times[].prices[].price` | number or null | yes |   |   |
+| `times[].prices[].otherPrice` | number or null | yes |   |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `result` | `"saved"` | yes |   |   |
+| `roomId` | string | yes |   |   |
+| `bookable` | boolean | yes |   |   |
+| `lengthIds` | array of string | yes |   | Each length's id, in the order given |
+
 ### screenClasses
 
 Today's classes on a screen on the wall, from the booking system's timetable as last loaded from a file (the outside connection, not this pack's classes): each one's start and end, its name, its type, its location and its staff member's first name. Never who is booked, nor places left. Called by a screen showing it.
@@ -1718,6 +2297,26 @@ No fields.
 | `classes[].coach` | string or null | yes |   |   |
 
 ## Automations
+
+### roomBooked
+
+**Room booked or moved.** When a room is booked or moved (by the customer, a parent or staff), emails the customer and their parents or guardians which and when, with an add-to-calendar file. Routine email: Room booking confirmations.
+
+|  |  |
+| --- | --- |
+| Trigger | record on bookings.roombooking (created) |
+| Steps | `compose` Check it is still booked; `send` Email the customer (and their guardians) |
+| Gatekeepers | `email-send` |
+
+### roomCancelled
+
+**Room booking cancelled by the business.** When the business cancels a room someone booked, emails the customer and their parents or guardians, and says what they get back. One the customer cancelled themselves sends nothing. Routine email: Room booking cancellations.
+
+|  |  |
+| --- | --- |
+| Trigger | fieldChanged on bookings.roombooking, field state |
+| Steps | `compose` Read what was cancelled; `send` Email the customer (and their guardians) |
+| Gatekeepers | `email-send` |
 
 ### oneToOneBooked
 
@@ -1891,5 +2490,9 @@ The operations its code may call through `ctx.ops`, as its manifest asks for the
 - [`staffing.hours.list`](/reference/operations/staffing/#staffinghourslist)
 - [`outside.classes`](/reference/operations/outside/#outsideclasses)
 - [`openingHours.day.get`](/reference/operations/openinghours/#openinghoursdayget)
+- [`rooms.free`](/reference/operations/rooms/#roomsfree)
+- [`rooms.passes`](/reference/operations/rooms/#roomspasses)
+- [`rooms.week`](/reference/operations/rooms/#roomsweek)
+- [`rooms.check`](/reference/operations/rooms/#roomscheck)
 
 Host modules it asks for: `ops`, `routine-mail`, `email-send`, `storage`.

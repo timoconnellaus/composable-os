@@ -1759,9 +1759,10 @@ export function checkGrantedHolder(
   for (const target of spendsOnList(h)) {
     for (const clause of target.when ?? []) {
       for (const v of [clause.in, clause.atLeast, clause.below]) {
-        if (typeof v === "string") terms.add(v);
+        if (typeof v === "string") terms.add(v.split(".")[0] as string);
       }
     }
+    if (target.apart) terms.add(target.apart.uses.split(".")[0] as string);
   }
   const customer = customerWritable(m, local);
   for (const term of terms) {
