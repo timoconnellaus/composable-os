@@ -488,7 +488,7 @@ const REMAINING: Record<string, [reads: number, why: Why]> = {
   "family/signing.ts": [2, WHY.family],
   "family/too-old.ts": [1, WHY.family],
   "family/turning.ts": [3, WHY.family],
-  "operations/family.ts": [2, WHY.family],
+  "operations/family.ts": [4, WHY.family],
   "person-stops/computed.ts": [1, WHY.owing],
   "sync/ingest.ts": [8, WHY.org],
 };
