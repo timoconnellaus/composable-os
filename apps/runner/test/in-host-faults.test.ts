@@ -5,11 +5,12 @@ import { type ActingUser, installShippedExtensions, invokeByName } from "@compos
 import { env } from "@composable-os/db/testing/env";
 import { defineExtension, defineTool, type ExtensionContext, z } from "@composable-os/sdk";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { inHostWorker } from "../src/executor/in-host.ts";
 import { IN_HOST_MODULES } from "../src/generated/in-host.ts";
 import { extensionHost } from "../src/runner.ts";
 import { auditFor, context, createAdmin, extensionRow } from "./helpers.ts";
 
-const seen = { late: null as unknown, reply: null as unknown };
+const seen = { late: null as unknown, reply: null as unknown, details: null as unknown };
 
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 const does: Record<string, (ctx: ExtensionContext) => Promise<unknown>> = {
@@ -26,6 +27,9 @@ const does: Record<string, (ctx: ExtensionContext) => Promise<unknown>> = {
   forbidden: (ctx) => ctx.ops.call("view.list", { object: "person" }),
   throws: () => {
     throw new Error("a fault in the pack");
+  },
+  details: () => {
+    throw Object.assign(new Error("no"), { code: "conflict", details: seen.details });
   },
   async changes(ctx) {
     const input = { sql: "SELECT 1 AS one" };
@@ -102,6 +106,24 @@ describe("a pack in the host whose code goes wrong", () => {
     await vi.waitFor(() => expect(seen.late).toBeInstanceOf(Error), 2_000);
     expect(String(seen.late)).toMatch(/This run has ended/);
     await run("nothing");
+  });
+
+  it("answers with a copy, within the size a call may be", async () => {
+    const { commit_oid: commit } = await extensionRow("deals");
+    const worker = await inHostWorker(on, { id: "deals", source: "shipped", commit }, []);
+    const entry = worker?.getEntrypoint() as unknown as {
+      runTool(request: object, host: object): Promise<{ error?: { details?: unknown } }>;
+    };
+    const ask = () =>
+      entry.runTool({ tool: "stageMetrics", input: { pipelineId: "details" }, version: "1" }, {});
+    const kept = { rule: "one" };
+    seen.details = kept;
+    const { error } = await ask();
+    expect(error?.details).toEqual({ rule: "one" });
+    kept.rule = "two";
+    expect(error?.details).toEqual({ rule: "one" });
+    seen.details = { text: "x".repeat(9 * 1024 * 1024) };
+    await expect(ask()).rejects.toThrow("The answer is too large");
   });
 
   it("cannot use a host module it did not declare", async () => {

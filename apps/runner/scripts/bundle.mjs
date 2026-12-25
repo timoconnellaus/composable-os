@@ -102,6 +102,7 @@ await writeFile(
 // 5. The packs that may run in the host. Only a pack's own files may be in its module: its source
 //    hash is what says the installed version is this code (src/executor/in-host.ts), so a file
 //    from outside the pack would be code the hash does not cover.
+const IN_HOST_IMPORTS = ["@composable-os/sdk", "@composable-os/sdk/messages"];
 const inHostDir = join(out, "in-host");
 await rm(inHostDir, { recursive: true, force: true });
 await mkdir(inHostDir, { recursive: true });
@@ -123,8 +124,16 @@ const inHost = await Promise.all(
       target: "es2022",
       write: false,
       metafile: true,
-      external: ["@composable-os/sdk", "@composable-os/sdk/messages"],
+      external: IN_HOST_IMPORTS,
     });
+    // Some imports stay in the output without being an input (`https://…`): the SDK alone may.
+    for (const output of Object.values(built.metafile.outputs)) {
+      for (const { path } of output.imports) {
+        if (!IN_HOST_IMPORTS.includes(path)) {
+          throw new Error(`packs/${id} cannot run in the host: it imports ${path}, not the SDK`);
+        }
+      }
+    }
     for (const input of Object.keys(built.metafile.inputs)) {
       const path = relative(dir, resolve(dir, input)).split(sep).join("/");
       if (!Object.hasOwn(pack.files, path)) {

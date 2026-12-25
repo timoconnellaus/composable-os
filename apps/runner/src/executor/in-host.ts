@@ -76,7 +76,12 @@ function releaseHash(id: string): Promise<string> {
 
 /** Each installed version's source hash, per client's database. A version's source never changes. */
 const versionHashes = new WeakMap<object, Map<string, string>>();
-async function versionHash(env: InHostEnv, id: string, commit: string): Promise<string> {
+async function versionHash(
+  env: InHostEnv,
+  id: string,
+  commit: string,
+  release: string,
+): Promise<string> {
   const database = databaseOf(env.DB);
   let hashes = versionHashes.get(database);
   if (!hashes) {
@@ -88,6 +93,12 @@ async function versionHash(env: InHostEnv, id: string, commit: string): Promise<
   if (hash === undefined) {
     hash = await workspaceStub(env).sourceHashOf(id, commit);
     hashes.set(key, hash);
+    // Once per version: the hash is kept.
+    if (hash !== release) {
+      console.warn(
+        `cos-runner: ${id} is named in COS_IN_HOST_PACKS but runs in the sandbox: its installed version ${commit} is not this release's`,
+      );
+    }
   }
   return hash;
 }
@@ -173,10 +184,8 @@ export async function inHostWorker(
   const { id, source, commit } = installed;
   if (source !== "shipped" || !namedInHost(env, id)) return null;
   // A version whose source cannot be told is not known to be the release's: the sandbox's.
-  const [release, version] = await Promise.all([
-    releaseHash(id),
-    versionHash(env, id, commit).catch(() => null),
-  ]);
+  const release = await releaseHash(id);
+  const version = await versionHash(env, id, commit, release).catch(() => null);
   if (release !== version) return null;
   const load = IN_HOST_MODULES[id];
   if (!load) return null;
@@ -187,7 +196,9 @@ export async function inHostWorker(
   ): Promise<RunResponse> => {
     const { default: extension } = await load();
     if (!isExtension(extension)) return NOT_AN_EXTENSION;
-    return packRun.run({ pack: id }, () => fn(extension, hostModules(host, modules)));
+    const answer = await packRun.run({ pack: id }, () => fn(extension, hostModules(host, modules)));
+    // Copied outside the pack's code: what it kept hold of is not what the host reads.
+    return crossed(answer, "The answer") as RunResponse;
   };
   const entrypoint = {
     runTool: (request: ToolRequest, host: RunHost) => {

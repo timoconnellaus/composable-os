@@ -47,9 +47,11 @@ deployment trusts already.
    (`scripts/check-module-state.mjs`), and a test runs two clients' calls side by side.
 5. **The build refuses code that reaches past what the sandbox gave it.** For each proved pack the
    runner's build reads the source and fails on a global that is not plain computation (`process`,
-   `fetch`, timers, `globalThis`), on a change to a shared built-in, on a dynamic import, and on a
-   file from outside the pack. This keeps honest code honest. It is not a wall, and code written to
-   get past it would. The review is what stands there, as it does for the host's own code.
+   `fetch`, timers, `globalThis`), on a change to a built-in or to the SDK the pack now shares with
+   the host (its `z` and zod's settings included), on a dynamic import, and on a file or module from
+   outside the pack other than the SDK. It reads names and does not follow values, so it keeps
+   honest code honest and is not a wall: code written to get past it would. The review is what
+   stands there, as it does for the host's own code.
 6. **Checks and builds stay where they are.** Reading a manifest, building and type checking still
    run in the sandbox for every pack, so the sandbox copy is always ready and switching back is
    removing the name and restarting the processes. No data changes either way.
@@ -63,6 +65,9 @@ deployment trusts already.
   every call it makes afterwards. Code that never waits holds the process, and with it every client
   on that process, until the process is restarted. The sandbox killed it.
 - **Memory is the host's.** A pack that uses too much can take the process down.
+- **One client's busy pack can slow the others.** The sandbox gave each client a function of its
+  own, and refused runs past Lambda's limit on runs at once. In the host every client's runs share
+  one process and its one thread, and nothing here limits how many run together.
 - **A run is not a new process.** Nothing one run leaves behind is cleared. The module state check
   and the build's check are what prevent it.
 - **A flaw in a pack, or in a library it brings in, is now a flaw in the host.** The network and

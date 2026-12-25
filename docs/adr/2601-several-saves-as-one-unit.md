@@ -24,7 +24,11 @@ runs beside it, so nothing has to be held open across a network.
    the tools that use it. The change that first uses it in a pack says so.
 3. **One transaction on one connection.** It takes the client's lock first, as every write does,
    and a call in the unit reads what earlier calls in it wrote. It is short by rule: a limit on
-   calls and on time, enforced by the host and by the server's own timeouts.
+   calls and on time. The host enforces both, and so does Postgres, because an endless loop in the
+   pack would stop the host's own timer while the lock is held: the transaction sets
+   `idle_in_transaction_session_timeout` and `statement_timeout`, local to itself. The first ends a
+   unit whose code has stopped sending statements. The server closes the connection, rolls back and
+   frees the client's lock, though the loop still holds its process (ADR 2600).
 4. **Every check runs for every call, as it does now.** Permissions, the grant, the policy gate,
    behaviours, and one audit row per call, as `extension:<id>`. A unit is not an operation and
    gives no authority.
@@ -39,10 +43,17 @@ runs beside it, so nothing has to be held open across a network.
    undone.
 8. **What others hear waits for the commit.** Live updates, events and follow-on work of the calls
    in a unit are sent once, after it commits, and not at all if it does not.
-9. **Refused inside a unit:** another extension's tool, a gatekeeper, a model, an operation with
+9. **Caches hold only what is committed.** In-process caches are kept per client database, and the
+   unit's handle must be recognised as the same database for them to be read. So while a unit is
+   open its calls do not fill or change a cache that outlives it: a value read inside is used inside
+   and dropped, and what a write would clear is cleared once, after the commit.
+10. **Rate limits are not given back.** They are counted in the process and stop floods, so a call
+    in a unit that was undone still counts. Limits held as rows are part of the transaction and
+    roll back with it, except where one exists to count failed attempts: that is written apart.
+11. **Refused inside a unit:** another extension's tool, a gatekeeper, a model, an operation with
    work that can only be done after its own commit, and anything of risk `schema` or `extension`.
    None of these can be rolled back.
-10. **Dry runs do not open one.** A dry run of a tool runs read operations only, and an automation's
+12. **Dry runs do not open one.** A dry run of a tool runs read operations only, and an automation's
     test run simulates each call in order.
 
 ## Consequences

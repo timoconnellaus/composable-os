@@ -29,8 +29,23 @@ const OBJECT_REACHING = new Set([
   "setPrototypeOf",
 ]);
 
+/** Calls of `Object` that change what they are given first. */
+const OBJECT_CHANGING = new Set(["assign", "freeze", "preventExtensions", "seal"]);
+
+/** Methods that change the array, map, set or date they are called on. */
+const CHANGING = new Set([
+  ...["add", "clear", "copyWithin", "delete", "fill", "pop", "push", "reverse", "set", "shift"],
+  ...["sort", "splice", "unshift"],
+]);
+
+/** Built-ins that are one object of functions: code that hands one on could change it elsewhere. */
+const WHOLE = new Set(["Intl", "JSON", "Math"]);
+
 /** Exports of the SDK that set something for the whole process. */
 const HOST_ONLY_IMPORTS = new Set(["setGlossary"]);
+
+/** What of `z` is one for the process: its settings, its registry, and the ways to them. */
+const Z_SHARED = new Set(["config", "core", "globalRegistry", "locales", "setErrorMap", "util"]);
 
 /** Whether an identifier names a value here (not a property, a label or part of a type). */
 function readsValue(node) {
@@ -57,20 +72,106 @@ function readsValue(node) {
   );
 }
 
-/** The leftmost name of `a.b[c]`. */
-function rootOf(node) {
+/** `node` without the parentheses and type assertions around it. */
+function bare(node) {
   let at = node;
-  while (ts.isPropertyAccessExpression(at) || ts.isElementAccessExpression(at)) at = at.expression;
-  return ts.isIdentifier(at) ? at.text : null;
+  while (
+    ts.isParenthesizedExpression(at) ||
+    ts.isAsExpression(at) ||
+    ts.isSatisfiesExpression(at) ||
+    ts.isNonNullExpression(at) ||
+    ts.isTypeAssertionExpression(at)
+  ) {
+    at = at.expression;
+  }
+  return at;
+}
+
+/** The leftmost identifier of `a.b[c]`. */
+function rootOf(node) {
+  let at = bare(node);
+  while (ts.isPropertyAccessExpression(at) || ts.isElementAccessExpression(at)) {
+    at = bare(at.expression);
+  }
+  return ts.isIdentifier(at) ? at : null;
+}
+
+/** Everything an assignment to `node` changes: itself, or each target of a destructuring. */
+function targetsOf(node) {
+  const at = bare(node);
+  if (ts.isArrayLiteralExpression(at)) return at.elements.flatMap(targetsOf);
+  if (ts.isSpreadElement(at)) return targetsOf(at.expression);
+  if (ts.isBinaryExpression(at)) return targetsOf(at.left); // `[a = 1] = …`
+  if (ts.isObjectLiteralExpression(at)) {
+    return at.properties.flatMap((property) => {
+      if (ts.isPropertyAssignment(property)) return targetsOf(property.initializer);
+      if (ts.isShorthandPropertyAssignment(property)) return [property.name];
+      if (ts.isSpreadAssignment(property)) return targetsOf(property.expression);
+      return [];
+    });
+  }
+  return [at];
+}
+
+/** Whether a name declared in `node` is seen in all of it and nowhere outside. */
+function isScope(node) {
+  return (
+    ts.isSourceFile(node) ||
+    ts.isBlock(node) ||
+    ts.isFunctionLike(node) ||
+    ts.isClassLike(node) ||
+    ts.isCatchClause(node) ||
+    ts.isCaseBlock(node) ||
+    ts.isForStatement(node) ||
+    ts.isForInStatement(node) ||
+    ts.isForOfStatement(node)
+  );
+}
+
+/** The names a file declares, by the scope they are seen in, each with its import if it is one. */
+function scopesOf(source) {
+  const scopes = new Map();
+  const add = (from, name, imported = null) => {
+    let scope = from;
+    while (!isScope(scope)) scope = scope.parent;
+    if (!scopes.has(scope)) scopes.set(scope, new Map());
+    scopes.get(scope).set(name.text, imported);
+  };
+  const declare = (node) => {
+    const { name } = node;
+    if (ts.isImportSpecifier(node)) {
+      const from = node.parent.parent.parent.moduleSpecifier.text;
+      add(source, name, { from, name: (node.propertyName ?? name).text });
+    } else if (ts.isImportClause(node) && name) {
+      add(source, name, { from: node.parent.moduleSpecifier.text, name: "default" });
+    } else if (ts.isNamespaceImport(node)) {
+      add(source, name, { from: node.parent.parent.moduleSpecifier.text, name: "*" });
+    } else if (name && ts.isIdentifier(name)) {
+      if (ts.isVariableDeclaration(node) || ts.isParameter(node) || ts.isBindingElement(node)) {
+        add(node.parent, name);
+      } else if (ts.isFunctionDeclaration(node) || ts.isEnumDeclaration(node)) {
+        add(node.parent, name);
+      } else if (ts.isClassDeclaration(node)) {
+        add(node.parent, name);
+      } else if (ts.isFunctionExpression(node) || ts.isClassExpression(node)) {
+        add(node, name);
+      }
+    }
+    ts.forEachChild(node, declare);
+  };
+  declare(source);
+  return scopes;
 }
 
 /**
  * What in a pack's source must not run in the host process, as "file:line: message" strings.
  *
  * It holds honest code to what the sandbox gave it: no global that reaches out of the pack, and no
- * change to what every pack and the host share. It is not a wall against code written to get past
- * it; that is what the review is for, and why nobody else's code is ever on the list. State kept in
- * a module is `pnpm lint`'s (scripts/check-module-state.mjs), for every pack.
+ * change to what every pack and the host share (the built-ins, the SDK and its `z`). It reads names
+ * and does not follow values, so a shared object kept under another name, or changed by a function
+ * it is handed to, passes. It is not a wall against code written to get past it; that is what the
+ * review is for, and why nobody else's code is ever on the list. State kept in a module is
+ * `pnpm lint`'s (scripts/check-module-state.mjs), for every pack.
  */
 export function inHostFaults(files) {
   const faults = [];
@@ -80,32 +181,35 @@ export function inHostFaults(files) {
       const { line } = source.getLineAndCharacterOfPosition(node.getStart(source));
       faults.push(`${path}:${line + 1}: ${message}`);
     };
-    // Every name the file declares anywhere. Coarse on purpose: a name that is also a global not
-    // on the list (a parameter called `name`) is the file's own.
-    const declared = new Set();
-    const declare = (node) => {
-      const { name } = node;
-      if (name && ts.isIdentifier(name) && !ts.isPropertyAccessExpression(node)) {
-        if (
-          ts.isVariableDeclaration(node) ||
-          ts.isParameter(node) ||
-          ts.isBindingElement(node) ||
-          ts.isFunctionLike(node) ||
-          ts.isClassLike(node) ||
-          ts.isEnumDeclaration(node) ||
-          ts.isImportSpecifier(node) ||
-          ts.isImportClause(node) ||
-          ts.isNamespaceImport(node)
-        ) {
-          declared.add(name.text);
-        }
+    const scopes = scopesOf(source);
+    /** What an identifier names: "own", an import from outside the pack, or null for a global. */
+    const named = (node) => {
+      for (let at = node.parent; at; at = at.parent) {
+        const names = scopes.get(at);
+        if (!names?.has(node.text)) continue;
+        const imported = names.get(node.text);
+        return imported && !imported.from.startsWith(".") ? imported : "own";
       }
-      ts.forEachChild(node, declare);
+      return null;
     };
-    declare(source);
+    const isGlobal = (node, name) =>
+      ts.isIdentifier(node) && node.text === name && named(node) === null;
+    const isZ = (node) => {
+      const at = bare(node);
+      return ts.isIdentifier(at) && named(at)?.name === "z";
+    };
     const shared = (node) => {
       const root = rootOf(node);
-      return root !== null && !declared.has(root) && GLOBALS.has(root);
+      if (!root) return false;
+      const what = named(root);
+      return what === null ? GLOBALS.has(root.text) : what !== "own";
+    };
+    const changes = (node) => {
+      for (const target of targetsOf(node)) {
+        if (shared(target)) {
+          say(node, `changes ${target.getText(source)}, which every pack and the host share`);
+        }
+      }
     };
     const check = (node) => {
       // Types are gone before the code runs.
@@ -122,11 +226,24 @@ export function inHostFaults(files) {
         if (HOST_ONLY_IMPORTS.has(name)) say(node, `imports ${name}, which is the host's to call`);
       } else if (ts.isNamespaceImport(node)) {
         say(node, "imports a whole module as one name; import what it uses by name");
+      } else if (ts.isExportDeclaration(node) && node.moduleSpecifier) {
+        if (!node.moduleSpecifier.text.startsWith(".")) {
+          say(node, "passes on another module's exports; import what it uses by name");
+        } else if (node.exportClause && ts.isNamespaceExport(node.exportClause)) {
+          say(node, "exports a whole module as one name");
+        }
       } else if (node.kind === ts.SyntaxKind.ImportKeyword && ts.isCallExpression(node.parent)) {
         say(node, "loads a module while it runs");
       } else if (ts.isIdentifier(node) && readsValue(node)) {
-        if (!declared.has(node.text) && !GLOBALS.has(node.text)) {
+        const what = named(node);
+        const { parent } = node;
+        const reads = ts.isPropertyAccessExpression(parent) && parent.expression === node;
+        if (what === null && !GLOBALS.has(node.text)) {
           say(node, `uses ${node.text}, which a pack in the host may not`);
+        } else if (!reads && what === null && WHOLE.has(node.text)) {
+          say(node, `hands on ${node.text}, which every pack and the host share`);
+        } else if (!reads && what?.name === "z") {
+          say(node, `hands on ${node.text}, which every pack and the host share`);
         }
       } else if (ts.isBindingElement(node)) {
         const key = node.propertyName ?? node.name;
@@ -139,12 +256,11 @@ export function inHostFaults(files) {
         }
       } else if (ts.isPropertyAccessExpression(node)) {
         if (REACHING.has(node.name.text)) say(node, `reads .${node.name.text}`);
-        if (
-          OBJECT_REACHING.has(node.name.text) &&
-          ts.isIdentifier(node.expression) &&
-          node.expression.text === "Object"
-        ) {
+        if (OBJECT_REACHING.has(node.name.text) && isGlobal(bare(node.expression), "Object")) {
           say(node, `uses Object.${node.name.text}`);
+        }
+        if (Z_SHARED.has(node.name.text) && isZ(node.expression)) {
+          say(node, `uses z.${node.name.text}, which every pack and the host share`);
         }
       } else if (
         ts.isElementAccessExpression(node) &&
@@ -155,10 +271,31 @@ export function inHostFaults(files) {
       } else if (
         ts.isBinaryExpression(node) &&
         node.operatorToken.kind >= ts.SyntaxKind.FirstAssignment &&
-        node.operatorToken.kind <= ts.SyntaxKind.LastAssignment &&
-        shared(node.left)
+        node.operatorToken.kind <= ts.SyntaxKind.LastAssignment
       ) {
-        say(node, `changes ${node.left.getText(source)}, which every pack and the host share`);
+        changes(node.left);
+      } else if (
+        (ts.isPrefixUnaryExpression(node) || ts.isPostfixUnaryExpression(node)) &&
+        (node.operator === ts.SyntaxKind.PlusPlusToken ||
+          node.operator === ts.SyntaxKind.MinusMinusToken)
+      ) {
+        changes(node.operand);
+      } else if (
+        (ts.isForOfStatement(node) || ts.isForInStatement(node)) &&
+        !ts.isVariableDeclarationList(node.initializer)
+      ) {
+        changes(node.initializer);
+      } else if (
+        ts.isCallExpression(node) &&
+        ts.isPropertyAccessExpression(bare(node.expression))
+      ) {
+        const { expression: on, name } = bare(node.expression);
+        const [first] = node.arguments;
+        if (OBJECT_CHANGING.has(name.text) && isGlobal(bare(on), "Object")) {
+          if (first && shared(first)) changes(first);
+        } else if (CHANGING.has(name.text) && shared(on) && !isZ(on)) {
+          changes(on);
+        }
       } else if (ts.isDeleteExpression(node) && shared(node.expression)) {
         say(
           node,

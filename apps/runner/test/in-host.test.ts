@@ -10,7 +10,7 @@ import {
 } from "@composable-os/core";
 import type { Sandbox } from "@composable-os/db/sandbox";
 import { env } from "@composable-os/db/testing/env";
-import { beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { IN_HOST_PACKS, inHostFaults } from "../scripts/in-host-packs.mjs";
 import { inHostProblem, inHostWorker, namedInHost } from "../src/executor/in-host.ts";
 import { extensionHost } from "../src/runner.ts";
@@ -123,7 +123,13 @@ describe("where a pack runs", () => {
       "INSERT INTO core_extension_version SELECT (jsonb_populate_record(v, jsonb_build_object('version_id', repeat('a', 40), 'source_hash', repeat('b', 64), 'parent', version_id))).* FROM core_extension_version v WHERE extension_id = 'deals' AND version_id = ?",
       commit,
     );
+    const warned = vi.spyOn(console, "warn").mockImplementation(() => undefined);
     expect(await worker({ source: "shipped", commit: "a".repeat(40) })).toBeNull();
+    expect(await worker({ source: "shipped", commit: "a".repeat(40) })).toBeNull();
+    expect(
+      warned.mock.calls.flat().filter((line) => /runs in the sandbox/.test(line)),
+    ).toHaveLength(1);
+    warned.mockRestore();
   });
 
   it("says which named packs still run in the sandbox", () => {
@@ -161,8 +167,39 @@ export const kind = z.string();`),
     ["Math.max = () => 1", "changes Math.max"],
     ["delete JSON.parse", "deletes JSON.parse"],
     ["import('./other.ts')", "loads a module while it runs"],
+    ["Object.assign(Math, {})", "changes Math"],
+    ["Math.max++", "changes Math.max"],
+    ["[Math.max] = [1]", "changes Math.max"],
+    ["({ a: [Math.max = 1] } = { a: [] })", "changes Math.max"],
+    ["for (JSON.parse of [1]) {}", "changes JSON.parse"],
+    ["(Math as { max: unknown }).max = 1", "changes (Math as"],
+    ["const m = Math", "hands on Math"],
+    ["((process: number) => process)(1); process.exit()", "uses process"],
+    ['export { setGlossary } from "@composable-os/sdk"', "passes on another module's exports"],
+    ['export * from "@composable-os/sdk"', "passes on another module's exports"],
   ])("refuses %s", (code, message) => {
     expect(faults(`export const x = 1;\n${code};`).join("\n")).toContain(`index.ts:2: ${message}`);
+  });
+
+  it.each([
+    ["z.config({})", "uses z.config"],
+    ["z.core.config({})", "uses z.core"],
+    ["z.globalRegistry.clear()", "uses z.globalRegistry"],
+    ["z['config']({})", "hands on z"],
+    ["const { config } = z", "hands on z"],
+    ["z.string = z.number", "changes z.string"],
+    ["Object.assign(addDays, {})", "changes addDays"],
+    ["FIELD_TYPES.push('x')", "changes FIELD_TYPES"],
+  ])("refuses a change to the host's copy of the SDK: %s", (code, message) => {
+    const from = 'import { addDays, FIELD_TYPES, z } from "@composable-os/sdk";';
+    expect(faults(`${from}\n${code};`).join("\n")).toContain(`index.ts:2: ${message}`);
+  });
+
+  it("leaves a pack's own names alone", () => {
+    expect(
+      faults(`import { rows } from "./rows.ts";
+export function own() { const Math = { max: 1 }; Math.max = 2; rows.push(Math); return Math; }`),
+    ).toEqual([]);
   });
 
   it("refuses what sets the whole process's words", () => {
