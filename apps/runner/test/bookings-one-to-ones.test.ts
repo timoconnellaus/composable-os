@@ -609,7 +609,7 @@ describe("setting one up", () => {
       call(
         "oneToOneSave",
         { title: "PT", lengths: [{ minutes: 30, price: 1 }], online: true },
-        staff({ actor: "agent", origin: { surface: "chat" } }),
+        staff({ actor: "assistant", origin: { surface: "assistant" } }),
       ),
     );
     expect(machine.code).toBeTruthy();
