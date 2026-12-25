@@ -1543,12 +1543,20 @@ own secret (`CALLBACK_STATE_SECRET`, ADR 1600); the name routes and authorises n
 
 **Fleet's domain** (stage 66; ADRs 0618, 0619)
 The domain a fleet deployment's own hostnames are under (`composableos.app` for live): each
-client's staff hostname (`<id>-admin.<domain>`, unless it has one on its own domain), its desk
-hostname (`<id>-desk.<domain>`), its preview hostname (`<id>-preview.<domain>`) and the callback
+client's staff hostname (`<id>-admin.<domain>`, unless it has one on its own domain or its
+product's), its desk hostname (`<id>-desk.<domain>`), its preview hostname (`<id>-preview.<domain>`) and the callback
 address. Only our code is served under its registrable domain: it is not on the Public Suffix
 List, so a client's web code never is (the owner's rule of 2026-11-27). One wildcard DNS record
 (DNS only, on Cloudflare) and one wildcard certificate on the fleet's CloudFront distribution
 serve them all, so nothing is attached per client.
+
+**Product's domain** (stage 133; ADR 1820)
+A domain we hold for one product (`gymproduct.example`), shared by that product's clients: each at
+`<id>.<domain>`, with its TV at `<id>-desk.<domain>`, and nothing else there. Recorded in the
+registry by `cos fleet product-domain set`; a product has one current domain, and keeps older ones
+until its clients have moved off them. Every rule of the fleet's domain holds under it. A request
+there is still matched to its client by the whole hostname, never by the id read out of it.
+_Avoid_: tenant domain, shared domain
 
 **Client's own domain** (stage 66 step 8; ADR 0619; on AWS, stage 70 step 7)
 A client's web hostname, on a domain whose DNS the client holds (`www.gym-a.example`): a

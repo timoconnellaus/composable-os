@@ -193,11 +193,22 @@ const raw = (text: string, parameters: readonly unknown[] = []) =>
 /** SQLSTATE for a schema that is there already. */
 const DUPLICATE_SCHEMA = "42P06";
 
+/** The line of registry.sql after which every statement runs again at each upgrade (ADR 1820). */
+export const REGISTRY_UPGRADE_MARK = "-- registry:upgrade";
+
+/** The statements of registry.sql after its `REGISTRY_UPGRADE_MARK` line; none without one. */
+export function registryUpgradeStatements(registrySql: string): string[] {
+  const lines = registrySql.split("\n");
+  const mark = lines.findIndex((line) => line.trim() === REGISTRY_UPGRADE_MARK);
+  return mark === -1 ? [] : splitPostgresStatements(lines.slice(mark + 1).join("\n"));
+}
+
 /**
- * Makes the fleet's database ready before it takes traffic, once (idempotent): the extensions
- * schema and the role's empty default path (`prepareDatabase`), then the registry's schema from
- * `registrySql` (packages/db/postgres/registry.sql) in one batch, if it is not there. Run by the
- * operator (step 11 wires it to `cos`).
+ * Makes the fleet's database ready before it takes traffic (idempotent): the extensions schema and
+ * the role's empty default path (`prepareDatabase`), then the registry's schema from `registrySql`
+ * (packages/db/postgres/registry.sql) in one batch, if it is not there. A registry that is there
+ * already gets the file's upgrade part (`registryUpgradeStatements`, stage 133), so the release
+ * about to start finds what it reads. Run by the operator (step 11 wires it to `cos`).
  */
 export async function prepareFleetDatabase(
   connection: PostgresConnection,
@@ -207,7 +218,12 @@ export async function prepareFleetDatabase(
   await prepareDatabase(connection);
   const schema = assertSchemaName(options.registrySchema ?? REGISTRY_SCHEMA);
   const db = registryDb(connection, schema);
-  if (await registryIsMade(db)) return { registry: "there" };
+  const upgrade = async () => {
+    const statements = registryUpgradeStatements(registrySql);
+    if (statements.length) await db.batch(statements.map((statement) => raw(statement)));
+    return { registry: "there" as const };
+  };
+  if (await registryIsMade(db)) return upgrade();
   try {
     await db.batch([
       raw(`CREATE SCHEMA "${schema}"`),
@@ -215,9 +231,7 @@ export async function prepareFleetDatabase(
     ]);
   } catch (error) {
     // Two operators at once: the second waited for the lock and found the schema made.
-    if (sqlStateOf(error) === DUPLICATE_SCHEMA && (await registryIsMade(db))) {
-      return { registry: "there" };
-    }
+    if (sqlStateOf(error) === DUPLICATE_SCHEMA && (await registryIsMade(db))) return upgrade();
     throw error;
   }
   return { registry: "made" };
@@ -304,7 +318,7 @@ export function registryDb(connection: PostgresConnection, schema = REGISTRY_SCH
 const STAMP = "SELECT value, nonce FROM registry_meta WHERE key = 'version'";
 
 /**
- * The registry's five reads as one statement, so one snapshot (a statement's subqueries share it
+ * The registry's six reads as one statement, so one snapshot (a statement's subqueries share it
  * at READ COMMITTED) and one round trip, whatever the number of clients.
  */
 const SNAPSHOT = `SELECT
@@ -312,7 +326,8 @@ const SNAPSHOT = `SELECT
   (SELECT coalesce(jsonb_agg(to_jsonb(r)), '[]'::jsonb) FROM (SELECT id, environment, status, tier, repository, location_hint, schema_version, secret_generation, imported FROM registry_clients) r) AS clients,
   (SELECT coalesce(jsonb_agg(to_jsonb(r)), '[]'::jsonb) FROM (SELECT client, name, value FROM registry_settings) r) AS settings,
   (SELECT coalesce(jsonb_agg(to_jsonb(r)), '[]'::jsonb) FROM (SELECT hostname, client, surface, verified, is_primary FROM registry_hostnames) r) AS hostnames,
-  (SELECT coalesce(jsonb_agg(to_jsonb(r)), '[]'::jsonb) FROM (SELECT domain, client, verified FROM registry_sender_domains) r) AS senders`;
+  (SELECT coalesce(jsonb_agg(to_jsonb(r)), '[]'::jsonb) FROM (SELECT domain, client, verified FROM registry_sender_domains) r) AS senders,
+  (SELECT coalesce(jsonb_agg(to_jsonb(r)), '[]'::jsonb) FROM (SELECT domain, product, is_current FROM registry_product_domains) r) AS "productDomains"`;
 
 /** The registry's stamp (`RegistrySnapshot.stamp`): one row read. */
 export async function readPostgresRegistryStamp(registry: CrmDb): Promise<string> {
@@ -328,6 +343,7 @@ export async function readPostgresRegistry(registry: CrmDb): Promise<RegistrySna
     settings: unknown[];
     hostnames: unknown[];
     senders: unknown[];
+    productDomains: unknown[];
   }>(raw(SNAPSHOT));
   const row = result.rows[0];
   return registrySnapshotOf({
@@ -336,6 +352,7 @@ export async function readPostgresRegistry(registry: CrmDb): Promise<RegistrySna
     settings: row?.settings ?? [],
     hostnames: row?.hostnames ?? [],
     senders: row?.senders ?? [],
+    productDomains: row?.productDomains ?? [],
   });
 }
 
@@ -359,14 +376,17 @@ export interface WebHostnameRow {
   status: string;
 }
 
-/** The client a verified `web` hostname is of (cos-front's one exact lookup), or null. */
+/**
+ * The client a verified `web` hostname is of (cos-front's one exact lookup), or null. Never one
+ * under a product's domain: no client's own pages are served there (ADR 1820), whatever the row says.
+ */
 export async function readPostgresWebHostname(
   registry: CrmDb,
   hostname: string,
 ): Promise<WebHostnameRow | null> {
   const result = await registry.query.executeQuery<WebHostnameRow>(
     raw(
-      "SELECT h.client AS client, c.environment AS environment, c.status AS status FROM registry_hostnames h JOIN registry_clients c ON c.id = h.client WHERE h.hostname = $1 AND h.surface = 'web' AND h.verified",
+      "SELECT h.client AS client, c.environment AS environment, c.status AS status FROM registry_hostnames h JOIN registry_clients c ON c.id = h.client WHERE h.hostname = $1 AND h.surface = 'web' AND h.verified AND NOT EXISTS (SELECT 1 FROM registry_product_domains p WHERE h.hostname = p.domain OR right(h.hostname, length(p.domain) + 1) = '.' || p.domain)",
       [hostname],
     ),
   );
