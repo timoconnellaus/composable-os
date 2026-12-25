@@ -1,0 +1,16 @@
+{
+  "name": "native-calendar",
+  "pack": null,
+  "skin": "native",
+  "operations": [
+    "me.calendar",
+    "me.calendarFeed.status",
+    "me.calendarFeed.rotate",
+    "me.calendarFeed.revoke"
+  ],
+  "files": ["calendar-screen.tsx", "entry-page.tsx", "calendar-link.tsx", "LICENSE"],
+  "dependsOn": ["native-base"],
+  "packages": {
+    "@composable-os/client": "*"
+  }
+}

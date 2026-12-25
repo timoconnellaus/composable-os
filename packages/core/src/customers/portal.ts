@@ -6,8 +6,8 @@
 // with every signed-in customer). No pack code runs: the declaration is the pack's manifest, and
 // whether a section shows is a count of rows. The client renders the answer.
 //
-// Cost: two statements whatever is installed: the installed shipped packs' `portal` declarations,
-// and one statement of EXISTS checks (one row, a column each) over every named object and the
+// Cost: three statements whatever is installed: the installed shipped packs' `portal` declarations,
+// which of them have things for a customer's calendar, and one statement of EXISTS checks (one row, a column each) over every named object and the
 // subscriptions the caller pays. The checks are split over more statements only past
 // `CHECKS_PER_STATEMENT`, which the packs in the repository (seven objects) do not reach.
 
@@ -19,17 +19,22 @@ import { getObject } from "../fields/index.ts";
 import type { HandlerContext } from "../operation.ts";
 import { inProductWords } from "../product.ts";
 import { ownReadSource } from "../visibility/index.ts";
+import { entryObjects } from "./calendar-entries.ts";
 
 /**
  * The base sections and where they sit (the client's `BASE_SECTIONS` holds the same keys, labels
- * and orders): a pack's come first, at 1 to 59.
+ * and orders): a pack's sit at 1 to 59, after the calendar.
  */
 export const BASE_PORTAL_SECTIONS = [
+  // Everything booked, first, and its link for a calendar app (stage 142): only where an installed
+  // pack has something to put on it (`calendarEntry`).
+  { key: "calendar", label: "Calendar", order: 0 },
   { key: "orders", label: "Orders", order: 60 },
   { key: "agreements", label: "Agreements", order: 70 },
   { key: "family", label: "Family", order: 80 },
   { key: "payment", label: "Payment method", order: 85 },
   { key: "details", label: "Your details", order: 90 },
+  { key: "calendarLink", label: "Phone calendar", order: 91 },
   { key: "contact", label: "Contact preferences", order: 92 },
   { key: "devices", label: "Sign-in and devices", order: 95 },
   // Last, for every customer: deleting the account from their own side (stage 48 step 7).
@@ -140,8 +145,13 @@ export async function portalOf(
     });
   }
 
-  const sections: PortalSection[] = BASE_PORTAL_SECTIONS.filter(
-    (s) => s.key !== "payment" || paysSubscription,
+  const books = (await entryObjects(ctx.db)).length > 0;
+  const sections: PortalSection[] = BASE_PORTAL_SECTIONS.filter((s) =>
+    s.key === "payment"
+      ? paysSubscription
+      : s.key === "calendar" || s.key === "calendarLink"
+        ? books
+        : true,
   ).map((s) => ({ ...s, pack: null, web: null, native: null }));
   for (const { pack, key, section } of candidates) {
     if (!section.has.some((name) => held.has(name))) continue;

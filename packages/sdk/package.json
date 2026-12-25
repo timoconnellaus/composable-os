@@ -13,7 +13,8 @@
     "./rich-text": "./src/rich-text.ts",
     "./screen-version": "./src/screen-version.ts",
     "./testing": "./src/testing.ts",
-    "./text-count": "./src/text-count.ts"
+    "./text-count": "./src/text-count.ts",
+    "./calendar-file": "./src/calendar-file.ts"
   },
   "scripts": {
     "typecheck": "tsgo --noEmit",
