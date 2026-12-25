@@ -581,6 +581,7 @@ describe("plan changes, pauses and the dashboard (stage 32b, ADRs 0530 to 0532)"
       until: "2026-10-12",
       endsAt: "2026-10-12T13:00:00.000Z",
       refund: 4450,
+      kept: 0,
       currency: "AUD",
       coolOff: null,
     };

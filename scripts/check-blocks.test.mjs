@@ -62,12 +62,12 @@ test("a noPurchase block that buys or shows a price fails (stage 42: no buying i
   assert.deepEqual(lintNoPurchase('<Text>{"Find it on the website"}</Text>'), []);
 });
 
-test("no native block changes a subscription (stage 32a: billing on the web only)", () => {
-  const marked = lintBlocks([fixture("native-cancel")], root);
+test("no native block changes what a subscription charges (stage 32a: billing on the web only)", () => {
+  const marked = lintBlocks([fixture("native-cool-off")], root);
   assert.ok(
-    marked.some((p) => /block\.json: no-purchase: the block lists subscription\.cancel/.test(p)),
+    marked.some((p) => /block\.json: no-purchase: the block lists subscription\.coolOff/.test(p)),
   );
-  assert.ok(marked.some((p) => /cancel-screen\.tsx:\d+: no-purchase/.test(p)));
+  assert.ok(marked.some((p) => /cool-off-screen\.tsx:\d+: no-purchase/.test(p)));
   // Not marked noPurchase: a native block is held to it all the same.
   const unmarked = lintBlocks([fixture("native-portal")], root);
   assert.ok(
@@ -77,6 +77,10 @@ test("no native block changes a subscription (stage 32a: billing on the web only
   );
   assert.ok(unmarked.some((p) => /portal-screen\.tsx:\d+: native-billing/.test(p)));
   assert.equal(lintNoPurchase("const go = courses.useSubscribe();")[0]?.rule, "no-purchase");
+  // Leaving one is not a purchase (stage 161, ADR 2212): the app cancels as the website does.
+  assert.deepEqual(lintNoPurchase("const leave = courses.useCancelSubscription();"), []);
+  assert.deepEqual(lintBillingNames('api.mutation("subscription.cancel")'), []);
+  assert.deepEqual(lintBillingNames('api.mutation("subscription.resume")'), []);
   // Reading one is allowed: the app shows the subscription.
   assert.deepEqual(lintNoPurchase("const { data } = courses.useMySubscriptions();"), []);
 });
@@ -90,7 +94,7 @@ test("a billing operation named as a string, in a subfolder, and unlisted is cau
   );
   // And the block's code names an operation its block.json does not list.
   assert.ok(
-    problems.some((p) => /lib\/call\.ts:3: unlisted-operation: .*subscription\.cancel/.test(p)),
+    problems.some((p) => /lib\/call\.ts:3: unlisted-operation: .*subscription\.pause/.test(p)),
   );
   assert.equal(lintBillingNames('api.mutation("subscription.portal")')[0]?.rule, "native-billing");
   assert.deepEqual(lintBillingNames('api.query("subscription.list", {})'), []);
