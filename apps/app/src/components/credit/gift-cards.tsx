@@ -131,17 +131,19 @@ function ResendDialog({ card, onClose }: { card: GiftCard; onClose: () => void }
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent data-cos="dialog:giftCard.resend">
         <DialogHeader>
-          <DialogTitle>{card.sentAt ? "Send it again" : "Send it now"}</DialogTitle>
+          <DialogTitle>
+            {waits ? "Waiting for an admin" : card.sentAt ? "Send it again" : "Send it now"}
+          </DialogTitle>
           <DialogDescription>
-            It goes within a minute
-            {card.sentAt ? " with a new code. The old code stops working" : ""}.
+            {waits
+              ? `Nothing has been sent${card.sentAt ? ", and the old code still works" : ""}.`
+              : `It goes within a minute${card.sentAt ? " with a new code. The old code stops working" : ""}.`}
           </DialogDescription>
         </DialogHeader>
         {waits ? (
           <div className="grid gap-4">
             <p className="text-sm" role="status">
-              This sends the card to a different address, so it waits for an admin to approve it.
-              Nothing has been sent, and the old code still works.{" "}
+              This sends the card to a different address, so an admin approves it first.{" "}
               <Link to="/approvals" className="font-medium underline underline-offset-4">
                 Open Approvals
               </Link>
