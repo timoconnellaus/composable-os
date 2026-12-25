@@ -14,7 +14,7 @@
 import type { CoreDatabase } from "@composable-os/db";
 import { type Kysely, type RawBuilder, sql } from "kysely";
 import { GUARDIAN_LINK, isLiveDependant } from "../visibility/guardians.ts";
-import { isMinor, personFacts } from "./due.ts";
+import { isMinor, personFacts, wasChildOn } from "./due.ts";
 
 /** Whether the signed-in customer `me` may read the answers given with `acceptance`. */
 export async function mayReadAnswers(
@@ -39,6 +39,7 @@ export async function mayReadAnswers(
       if (person !== me) return isLiveDependant(db, me, person);
       if (acceptance.signed_by || !acceptance.signed_on) return false;
       if (isMinor(await personFacts(db, person))) return false;
+      if (await wasChildOn(db, person, acceptance.signed_on)) return false;
       if (await minorForm(db, acceptance.id)) return false;
       return !(await hadGuardian(db, person, acceptance.signed_on));
     default:

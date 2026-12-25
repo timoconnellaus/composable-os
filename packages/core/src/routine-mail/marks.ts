@@ -27,6 +27,12 @@ export interface MarkSource {
 export interface ChangeMarks {
   /** Fields the host filled from other records' fields. */
   copied?: Record<string, MarkSource[]>;
+  /**
+   * Fields the host works out from other records', or holds to what they allow (a booked shift's
+   * end from its service's length; the free time a customer picked): one a person did not write
+   * stands as those records do. One a person wrote is theirs, and an AI's stays an AI's.
+   */
+  derived?: Record<string, MarkSource[]>;
   /** Fields the host filled itself with no source (its own write: not routine). */
   hostFilled?: readonly string[];
   /** Fields filled with their declared default. */
@@ -263,7 +269,12 @@ export async function markStatements(
       }
       const row: Row = { o: change.object, r: change.id, f: field, h: await valueHash(value), s };
       all.push(row);
-      if (copied?.length) copies.push({ row, sources: copied });
+      const from = copied?.length
+        ? copied
+        : s === "host" || s === "customer" || s === "public"
+          ? change.marks?.derived?.[field]
+          : null;
+      if (from?.length) copies.push({ row, sources: from });
       else pending.set(keyOf(row.o, row.r, row.f), { h: row.h, s: row.s });
       if (change.object === "person" && field === "phones") {
         // Each number its own mark, as each address (ADR 0673): an added one is marked as the

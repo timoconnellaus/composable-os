@@ -389,6 +389,33 @@ describe("feedback after a class (criteria 13 and 14)", { timeout: 90_000 }, () 
     );
     expect(mine.map((s) => s.values.person)).toEqual([child.id]);
   });
+
+  it("someone under the signing age with no parent linked answers for themselves (ADR 2040)", async () => {
+    const set = (receipt: boolean) =>
+      run("record.update", { object: FORM, id: feedback.id, values: { receipt } }, staff());
+    await set(true);
+    try {
+      const teen = await member("teen");
+      const birthDate = `${new Date().getUTCFullYear() - 17}-01-01`;
+      await run("person.birthDate.set", { personId: teen.personId, birthDate }, staff());
+      await givePass(teen.personId);
+      const booking = await cameTo(teen);
+      await feedbackDue(booking);
+      const token = tokenIn((await mailsOnce(teen.email, 1))[0]);
+      await run(
+        "x.forms.submit",
+        { id: feedback.id, version: 1, answers: { score: 4 }, link: token },
+        outside(PUBLIC),
+      );
+      const answer = (await submissionsOf(feedback.id)).find(
+        (s) => s.values.about === booking.bookingId,
+      );
+      await finished("forms.receipt", String(answer?.id));
+      expect((await mailsOnce(teen.email, 2))[1]?.subject).toBe("Gym Co: we got your answers");
+    } finally {
+      await set(false);
+    }
+  });
 });
 
 describe("the link is used once (criterion 13, proof a)", { timeout: 90_000 }, () => {

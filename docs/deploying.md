@@ -1015,6 +1015,9 @@ cos fleet install $P --env staging --domain staging.<fleet domain> \
 # A client: its registry rows, its schema, its sandbox function and its sender
 # gym-a.<mail domain>; gym-a-admin.<domain> and gym-a-preview.<domain> need no DNS of their own.
 cos client add gym-a $P --env staging --product gym --name "Gym A"   # --add <pack> for an addition
+# The gym product's own domain: from then on a gym is added as <id>.gymproduct.example
+# (docs/second-customer-runbook.md).
+cos fleet product-domain set gym gymproduct.example $P --env staging
 # Its own domain: two records printed for its DNS; verify once they are in (Client domains).
 cos client hostname add gym-a www.gym-a.example $P --env staging
 cos client hostname verify gym-a www.gym-a.example $P --env staging
@@ -1203,7 +1206,7 @@ cos client remove gym-a $P --env staging
   `COS_PRODUCT` var (`COS_PRESET`, its old name, still read), else its host's `defaultProduct`
   (`crm` for the CRM), and `COS_PACKS="*"` installs that product's packs. A client repository's
   deployment with a bespoke product takes the one `COS_PRODUCT_DEFINITION` pins.
-- **Routine mail's reply address** is the client's admin's (Settings → Your business → Routine email, "Replies"):
+- **Routine mail's reply address** is the client's admin's (Settings → Your business → Messages, "Replies"):
   routine email (a booking's confirmation, a reminder) carries it as its Reply-To and still goes on
   its own. A Reply-To from anywhere else makes an email an ordinary send that waits for a person;
   sign-in codes never carry one.

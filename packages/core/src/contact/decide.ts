@@ -20,7 +20,7 @@ import { loadRoutineMailSettings, type RoutineMailSettings } from "../routine-ma
 import { quietDecision } from "../routine-mail/quiet.ts";
 import { type ChannelReach, HOST_REACH } from "../routine-mail/reach.ts";
 import { isTimezone } from "../settings.ts";
-import { hasLiveGuardian } from "../visibility/guardians.ts";
+import { isChild } from "../visibility/guardians.ts";
 import {
   allows,
   type ChoicesInForce,
@@ -119,7 +119,7 @@ export async function registerRefusal(
   q: Pick<ContactQuestion, "person" | "channel" | "purpose" | "kind" | "essential">,
   choices?: ChoicesInForce,
 ): Promise<ContactDecision | null> {
-  if (q.purpose === "news_and_offers" && (await hasLiveGuardian(db, q.person))) {
+  if (q.purpose === "news_and_offers" && (await isChild(db, q.person))) {
     return refuse("child", "news and offers never go to a child");
   }
   const mine = (choices ?? (await choicesInForce(db, [q.person]))).get(q.person);

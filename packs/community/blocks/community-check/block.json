@@ -1,0 +1,27 @@
+{
+  "name": "community-check",
+  "pack": "community",
+  "skin": "web",
+  "operations": [
+    "x.community.toCheck",
+    "x.community.checkItem",
+    "x.community.removeIt",
+    "x.community.putBack",
+    "x.community.removeAndPause"
+  ],
+  "files": ["check-screen.tsx", "check-view.tsx", "LICENSE"],
+  "dependsOn": [
+    "ui-avatar",
+    "ui-button",
+    "ui-empty-state",
+    "ui-field",
+    "ui-item",
+    "ui-page-layout",
+    "ui-today",
+    "ui-utils"
+  ],
+  "packages": {
+    "@composable-os/client": "*",
+    "@composable-os/pack-community": "*"
+  }
+}

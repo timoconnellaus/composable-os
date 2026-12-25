@@ -16,7 +16,7 @@ Drawn with dummy data.
 | Pack | [bookings](/packs/bookings/screens/) |
 | Add it | `cos add bookings-native-member-app` |
 | Files | `member-app.tsx`, `home-screen.tsx`, `book-tab.tsx`, `LICENSE` |
-| Depends on | [bookings-native-check-in](/reference/blocks/bookings-native-check-in/), [bookings-native-parts](/reference/blocks/bookings-native-parts/), [bookings-native-timetable](/reference/blocks/bookings-native-timetable/), [native-account](/reference/blocks/native-account/), [native-app](/reference/blocks/native-app/), [native-base](/reference/blocks/native-base/) |
+| Depends on | [bookings-native-check-in](/reference/blocks/bookings-native-check-in/), [bookings-native-parts](/reference/blocks/bookings-native-parts/), [bookings-native-timetable](/reference/blocks/bookings-native-timetable/), [native-account](/reference/blocks/native-account/), [native-app](/reference/blocks/native-app/), [native-base](/reference/blocks/native-base/), [native-get-in](/reference/blocks/native-get-in/), [native-opening-hours](/reference/blocks/native-opening-hours/) |
 | Packages | `@composable-os/pack-bookings`, `lucide-react-native` |
 
 ## Operations it calls

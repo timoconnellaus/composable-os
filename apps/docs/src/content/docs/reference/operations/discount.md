@@ -27,6 +27,7 @@ Check a promo code against a basket before an order is started: whether it appli
 | `lines[].object` | string | yes | min length 1, max length 80 | The object of the record to buy |
 | `lines[].id` | string | yes | min length 1, max length 64 | The record to buy |
 | `lines[].quantity` | integer |   | ≥ 1, ≤ 1000, default `1` |   |
+| `lines[].priceId` | string |   | min length 1, max length 64 | A plan's price that is paid once, upfront: the plan's record is the line, one of it. What a subscription to the plan gives is given from the payment until the price's length is over. Any other plan is subscribed to (subscription.start) |
 
 ### Output
 

@@ -12,6 +12,20 @@ export const setup = [
     key: "core:member-app",
     settings: { pack: "core", values: { memberApp: "dark" } },
   },
+  // When a payment fails (stage 160, ADR 2202): bookings and getting in go on hold after 7 days
+  // owed, and staff are told after 14. No fee. The gym changes them in Settings, Orders. A gym
+  // already running has none of them set, and nothing new happens there until it sets one.
+  {
+    key: "core:owing-hold",
+    call: {
+      op: "person.hold.settings.update",
+      input: { owingDays: 7, owingChildren: false, owingEntry: true },
+    },
+  },
+  {
+    key: "core:owing-tell-staff",
+    call: { op: "owing.settings.update", input: { failedFee: null, tellStaffDays: 14 } },
+  },
   // Knowledge: the sections staff procedures are filed under.
   {
     key: "knowledge:section:safety",
@@ -51,6 +65,12 @@ export const setup = [
   {
     key: "content:category:news",
     record: { object: "content.category", values: { name: "News" } },
+  },
+  // Bookings: a member is not booked into two classes at the same time (stage 153, ADR 2131). New
+  // gyms only: one already running keeps what it had, and changes it in Class settings.
+  {
+    key: "bookings:settings:overlap",
+    settings: { pack: "bookings", values: { overlapAllowed: false } },
   },
   // Pipelines (stage 103, ADR 1370 as amended 2026-12-22): what a gym's boards start from. Each
   // is an ordinary record the gym changes or removes in Pipeline settings; none is made again.

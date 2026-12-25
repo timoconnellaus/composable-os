@@ -17,6 +17,7 @@ import type {
 import { verifySignatureHeader } from "./signature.js";
 import { SUBSCRIPTION_STATUSES, subscriptionEvent } from "./subscription-shape.js";
 import type {
+  PaymentsAddChargeInput,
   PaymentsCancelSubscriptionInput,
   PaymentsChangeSubscriptionInput,
   PaymentsCustomerEmailInput,
@@ -35,6 +36,7 @@ import type {
   PaymentsReader,
   PaymentsReaderAddress,
   PaymentsRegisterReaderInput,
+  PaymentsRemoveChargeInput,
   PaymentsRemoveReaderInput,
   PaymentsResumeSubscriptionInput,
   PaymentsSubscription,
@@ -293,6 +295,7 @@ export class StripeProvider implements PaymentProvider {
     form.set(`${p}[price_data][currency]`, input.currency.toLowerCase());
     form.set(`${p}[price_data][unit_amount]`, String(input.amount));
     form.set(`${p}[price_data][recurring][interval]`, input.interval);
+    form.set(`${p}[price_data][recurring][interval_count]`, String(input.intervalCount ?? 1));
     form.set(`${p}[price_data][product_data][name]`, input.description);
     form.set(`${p}[quantity]`, "1");
     if (input.tax) {
@@ -302,9 +305,17 @@ export class StripeProvider implements PaymentProvider {
       form.set("automatic_tax[enabled]", "true");
       form.set("billing_address_collection", "required");
     }
-    // The card is taken on the page even when nothing is charged until a trial ends.
+    // The card is taken on the page even when nothing is charged until a trial ends, or the price
+    // is nothing (ADR 2110): a later price or a change of plan is charged to it.
     form.set("payment_method_collection", "always");
     form.set("subscription_data[metadata][cos_subscription]", input.subscriptionId);
+    if (input.firstPart) this.#firstPart(form, input, input.firstPart);
+    // A one-time line on a subscription's Checkout goes on the first invoice only, on trial too
+    // (docs.stripe.com/api/checkout/sessions/create, line_items; read 2026-12-25).
+    const next = input.firstPart && input.firstPart.amount > 0 ? 2 : 1;
+    for (const [i, fee] of (input.fees ?? []).entries()) {
+      onceLine(form, next + i, input, fee);
+    }
     form.set("subscription_data[billing_mode][type]", "flexible");
     if (input.trialDays !== undefined) {
       form.set("subscription_data[trial_period_days]", String(input.trialDays));
@@ -361,6 +372,104 @@ export class StripeProvider implements PaymentProvider {
     return { ref, url, expiresAt: new Date(expires * 1000).toISOString() };
   }
 
+  /**
+   * A shared payment day (stage 151, ADR 2112): the part until the first shared day is a one-off
+   * line on the first invoice, at the host's own figure, and the plan is held until that day with
+   * `trial_end`. Checkout's `billing_cycle_anchor` is not used: its proration is Stripe's figure,
+   * and with no proration it takes no one-off line (docs.stripe.com/billing/subscriptions/
+   * billing-cycle, read 2026-12-25). `cos_starts` marks the hold, so a read says active, not on
+   * trial (`stripeSubscriptionRead`).
+   */
+  #firstPart(
+    form: URLSearchParams,
+    input: SubscriptionCheckoutInput,
+    part: NonNullable<SubscriptionCheckoutInput["firstPart"]>,
+  ): void {
+    const until = String(Math.floor(Date.parse(part.until) / 1000));
+    form.set("subscription_data[trial_end]", until);
+    form.set("subscription_data[metadata][cos_starts]", until);
+    if (part.amount === 0) return;
+    onceLine(form, 1, input, part);
+  }
+
+  /**
+   * One amount on the subscription's next invoice (docs.stripe.com/api/invoiceitems/create, read
+   * 2026-12-25). An idempotency key is kept for a day at least, so an item already made for this
+   * charge is looked for first: a call cut off and made again days later adds nothing twice.
+   */
+  async addCharge(input: PaymentsAddChargeInput): Promise<{ ref: string }> {
+    const made = await this.#call(
+      "GET",
+      `/v1/invoiceitems?customer=${encodeURIComponent(input.customerRef)}&limit=100`,
+      undefined,
+      undefined,
+      STRIPE_BILLING_VERSION,
+    );
+    const items = Array.isArray(made.body.data) ? made.body.data.map(metadataOf) : [];
+    for (const item of items) {
+      const mark = metadataOf(item.metadata);
+      const ref = stringOrNull(item.id);
+      if (!ref || mark.cos_charge !== input.chargeId) continue;
+      if (mark.cos_subscription === input.subscriptionRef) return { ref };
+      // Made for a subscription that has ended since, which will never take it: off there, and on
+      // here. One already on an invoice is on that payment, so it is not asked for twice.
+      const { removed } = await this.removeCharge({ chargeId: input.chargeId, ref });
+      if (!removed) return { ref };
+    }
+    const form = new URLSearchParams();
+    form.set("customer", input.customerRef);
+    form.set("subscription", input.subscriptionRef);
+    form.set("amount", String(input.amount));
+    form.set("currency", input.currency.toLowerCase());
+    form.set("description", input.description);
+    form.set("discountable", "false");
+    form.set("metadata[cos_charge]", input.chargeId);
+    form.set("metadata[cos_subscription]", input.subscriptionRef);
+    if (input.tax) {
+      form.set("tax_behavior", "inclusive");
+      form.set("tax_code", input.tax.taxCode);
+    }
+    const { body } = await this.#call(
+      "POST",
+      "/v1/invoiceitems",
+      form,
+      `cos-charge-${input.chargeId}-${input.subscriptionRef}`,
+      STRIPE_BILLING_VERSION,
+    );
+    const ref = stringOrNull(body.id);
+    if (!ref) throw new Error("Stripe answered the charge without an id.");
+    return { ref };
+  }
+
+  /** Only an item on no invoice, or on a draft, can be deleted: the read says why one was not. */
+  async removeCharge(input: PaymentsRemoveChargeInput): Promise<{ removed: boolean }> {
+    const path = `/v1/invoiceitems/${encodeURIComponent(input.ref)}`;
+    try {
+      await this.#call("DELETE", path, undefined, undefined, STRIPE_BILLING_VERSION);
+      return { removed: true };
+    } catch (error) {
+      if (!(error instanceof StripeCallError) || error.outcome !== "refused") throw error;
+      if (error.code === "resource_missing") return { removed: true };
+      let item: Record<string, unknown>;
+      try {
+        ({ body: item } = await this.#call(
+          "GET",
+          path,
+          undefined,
+          undefined,
+          STRIPE_BILLING_VERSION,
+        ));
+      } catch (read) {
+        if (read instanceof StripeCallError && read.code === "resource_missing") {
+          return { removed: true };
+        }
+        throw read;
+      }
+      if (idOf(item.invoice)) return { removed: false };
+      throw error;
+    }
+  }
+
   async getSubscription(ref: string): Promise<PaymentsSubscription> {
     const { body } = await this.#call(
       "GET",
@@ -387,6 +496,23 @@ export class StripeProvider implements PaymentProvider {
     const status = (body as { status?: unknown }).status;
     if (status === "open" || status === "complete" || status === "expired") return status;
     throw new Error("Stripe answered the checkout session without a status this can read.");
+  }
+
+  async expireSubscriptionCheckout(ref: string): Promise<"open" | "complete" | "expired"> {
+    // Only an open session can be expired (docs.stripe.com/api/checkout/sessions/expire): one
+    // completed or expired meanwhile is refused, and the read says which.
+    try {
+      await this.#call(
+        "POST",
+        `/v1/checkout/sessions/${encodeURIComponent(ref)}/expire`,
+        new URLSearchParams(),
+        undefined,
+        STRIPE_BILLING_VERSION,
+      );
+    } catch (error) {
+      if (!(error instanceof StripeCallError) || error.outcome !== "refused") throw error;
+    }
+    return this.getSubscriptionCheckout(ref);
   }
 
   async cancelSubscription(input: PaymentsCancelSubscriptionInput): Promise<void> {
@@ -430,7 +556,12 @@ export class StripeProvider implements PaymentProvider {
    *   the period is invoiced at once, and the change applies only once that invoice is paid.
    * - `next_period` (a downgrade): `items[].price_data` on the same product with
    *   `proration_behavior=none`: nothing is credited or charged now, the next invoice is the new
-   *   price.
+   *   price. With `startsAt` (stage 151, ADR 2111) the item's price changes now and `trial_end`
+   *   holds the schedule until that moment, when the first full period is charged and the cycle
+   *   starts again: the way Stripe documents to move a billing date without a charge
+   *   (docs.stripe.com/billing/subscriptions/billing-cycle, read 2026-12-25). Without it, a price
+   *   with another interval is charged at once. `cos_starts` marks the hold and
+   *   `cos_period_start` keeps the paid period's start, so a read still says active.
    * The item's id is required (without it Stripe adds a second item), and its quantity is sent
    * as 1 (a price change resets it to 1 anyway).
    */
@@ -442,6 +573,12 @@ export class StripeProvider implements PaymentProvider {
     await this.#releaseFinishedSchedule(input.subscriptionRef, `change-${input.changeId}`);
     const path = `/v1/subscriptions/${encodeURIComponent(input.subscriptionRef)}`;
     const item = await this.#item(input.subscriptionRef);
+    const count = input.intervalCount ?? 1;
+    if (!input.startsAt && (item.interval !== input.interval || item.intervalCount !== count)) {
+      throw new ActionApplyError(
+        "The new price is paid at another time and names no moment to start: nothing changed.",
+      );
+    }
     const form = new URLSearchParams();
     form.set("items[0][id]", item.id);
     form.set("items[0][quantity]", "1");
@@ -451,6 +588,7 @@ export class StripeProvider implements PaymentProvider {
       price.set("unit_amount", String(input.amount));
       price.set("product", item.product);
       price.set("recurring[interval]", input.interval);
+      price.set("recurring[interval_count]", String(count));
       if (input.taxed) price.set("tax_behavior", "inclusive");
       price.set("metadata[cos_change]", input.changeId);
       let priceId: string | null = null;
@@ -480,8 +618,20 @@ export class StripeProvider implements PaymentProvider {
       form.set("items[0][price_data][product]", item.product);
       form.set("items[0][price_data][unit_amount]", String(input.amount));
       form.set("items[0][price_data][recurring][interval]", input.interval);
+      form.set("items[0][price_data][recurring][interval_count]", String(count));
       if (input.taxed) form.set("items[0][price_data][tax_behavior]", "inclusive");
       form.set("proration_behavior", "none");
+      if (input.startsAt) {
+        const at = String(Math.floor(Date.parse(input.startsAt) / 1000));
+        form.set("trial_end", at);
+        form.set("metadata[cos_starts]", at);
+        if (item.periodStart) {
+          form.set(
+            "metadata[cos_period_start]",
+            String(Math.floor(Date.parse(item.periodStart) / 1000)),
+          );
+        }
+      }
     }
     await this.#change("POST", path, form, `cos-change-${input.changeId}`);
   }
@@ -710,7 +860,13 @@ export class StripeProvider implements PaymentProvider {
   }
 
   /** The subscription's one item: its id and its product's. */
-  async #item(subscriptionRef: string): Promise<{ id: string; product: string }> {
+  async #item(subscriptionRef: string): Promise<{
+    id: string;
+    product: string;
+    interval: string | null;
+    intervalCount: number;
+    periodStart: string | null;
+  }> {
     const { body } = await this.#read(`/v1/subscriptions/${encodeURIComponent(subscriptionRef)}`);
     const items = metadataOf(body.items).data;
     if (!Array.isArray(items) || items.length !== 1) {
@@ -724,7 +880,15 @@ export class StripeProvider implements PaymentProvider {
     if (id === null || product === null) {
       throw new ActionApplyError("The subscription's item could not be read: nothing changed.");
     }
-    return { id, product };
+    const recurring = metadataOf(metadataOf(item.price).recurring);
+    return {
+      id,
+      product,
+      interval: stringOrNull(recurring.interval),
+      intervalCount: nonNegativeInteger(recurring.interval_count) ?? 1,
+      periodStart:
+        stripeSubscriptionRead(body, new Date().toISOString())?.currentPeriodStart ?? null,
+    };
   }
 
   /** A read before a change: any failure is a refusal, since nothing has been sent yet. */
@@ -803,7 +967,7 @@ export class StripeProvider implements PaymentProvider {
         undefined,
         STRIPE_BILLING_VERSION,
       );
-      const mapped = stripeInvoiceRead(body);
+      const mapped = stripeInvoiceRead(await this.#withEveryLine(body, read.invoiceRef));
       if (!mapped) return { ignored: "unreadable" };
       invoice = mapped;
     }
@@ -816,6 +980,22 @@ export class StripeProvider implements PaymentProvider {
       read.occurredAt,
     );
     return event ? { event } : { ignored: "unreadable" };
+  }
+
+  /** An invoice carries its first ten lines: one with more has them all read (up to 100). */
+  async #withEveryLine(
+    invoice: Record<string, unknown>,
+    ref: string,
+  ): Promise<Record<string, unknown>> {
+    if (metadataOf(invoice.lines).has_more !== true) return invoice;
+    const { body } = await this.#call(
+      "GET",
+      `/v1/invoices/${encodeURIComponent(ref)}/lines?limit=100`,
+      undefined,
+      undefined,
+      STRIPE_BILLING_VERSION,
+    );
+    return { ...invoice, lines: body };
   }
 
   /**
@@ -1476,25 +1656,36 @@ export function stripeSubscriptionRead(
   const currency = currencyOf(price.currency) ?? currencyOf(body.currency);
   if (amount === null || currency === null) return null;
   const reason = stringOrNull(metadataOf(body.cancellation_details).reason);
+  // A schedule held until a date by this gatekeeper (a shared payment day, a price that starts on
+  // its own date; stage 151): Stripe calls it a trial, and it is a period already paid for.
+  const metadata = metadataOf(body.metadata);
+  const starts = Number(metadata.cos_starts ?? Number.NaN);
+  const held = Number.isSafeInteger(starts) && starts > 0 && body.trial_end === starts;
+  const paidFrom = Number(metadata.cos_period_start ?? Number.NaN);
+  const waiting = held && status === "trialing";
   return {
     provider: "stripe",
     ref,
     customerRef: idOf(body.customer),
-    subscriptionId: stringOrNull(metadataOf(body.metadata).cos_subscription),
-    status,
+    subscriptionId: stringOrNull(metadata.cos_subscription),
+    status: waiting ? "active" : status,
     amount,
     currency,
     interval: interval === "week" || interval === "month" || interval === "year" ? interval : null,
+    intervalCount: nonNegativeInteger(recurring.interval_count) || 1,
     // `cancel_at_period_end` is deprecated in favour of `cancel_at` but still set and honoured
     // (changelog 2025-05-28.basil), and setting it false is Stripe's documented way to stop a
     // pending cancellation (docs.stripe.com/billing/subscriptions/cancel). A `cancel_at` date set
     // another way (the dashboard, a schedule) is reported apart: the host's resume cannot undo it.
     cancelAtPeriodEnd: body.cancel_at_period_end === true,
     cancelAt: body.cancel_at_period_end === true ? null : seconds(body.cancel_at),
-    trialEnd: seconds(body.trial_end),
+    trialEnd: held ? null : seconds(body.trial_end),
     // Since 2025-03-31.basil a subscription's period is on its items.
-    currentPeriodStart: seconds(item.current_period_start),
-    currentPeriodEnd: seconds(item.current_period_end),
+    currentPeriodStart:
+      waiting && Number.isSafeInteger(paidFrom)
+        ? seconds(paidFrom)
+        : seconds(item.current_period_start),
+    currentPeriodEnd: waiting ? seconds(starts) : seconds(item.current_period_end),
     canceledAt: seconds(body.canceled_at),
     endedAt: seconds(body.ended_at),
     endReason: reason && /^[a-z_]{1,60}$/.test(reason) ? reason : null,
@@ -1519,8 +1710,25 @@ export function stripeInvoiceRead(body: Record<string, unknown>): PaymentsInvoic
     rows.find((row) => row.status === "paid" && row.is_default === true) ??
     rows.find((row) => row.status === "paid");
   const paymentRef = paidRow ? idOf(metadataOf(paidRow.payment).payment_intent) : null;
-  const lines = metadataOf(body.lines).data;
-  const period = metadataOf(metadataOf(Array.isArray(lines) ? lines[0] : undefined).period);
+  const data = metadataOf(body.lines).data;
+  const lines = Array.isArray(data) ? data.map(metadataOf) : [];
+  // The plan's own line says the period: a fee or a charge beside it has dates of its own. An
+  // upgrade's invoice has only proration lines, and the first of those says it.
+  const plan = lines.find((line) => {
+    const parent = metadataOf(line.parent);
+    return (
+      parent.type === "subscription_item_details" &&
+      metadataOf(parent.subscription_item_details).proration !== true
+    );
+  });
+  const period = metadataOf((plan ?? lines[0])?.period);
+  const charges = lines.flatMap((line) => {
+    const chargeId = stringOrNull(metadataOf(line.metadata).cos_charge);
+    const details = metadataOf(metadataOf(line.parent).invoice_item_details);
+    const item = idOf(details.invoice_item);
+    const amount = nonNegativeInteger(line.amount);
+    return chargeId && item && amount !== null ? [{ chargeId, ref: item, amount }] : [];
+  });
   const taxed = metadataOf(body.automatic_tax).enabled === true;
   const taxes = Array.isArray(body.total_taxes) ? body.total_taxes.map(metadataOf) : [];
   let tax: PaymentsInvoice["tax"];
@@ -1549,7 +1757,26 @@ export function stripeInvoiceRead(body: Record<string, unknown>): PaymentsInvoic
     nextAttemptAt: seconds(body.next_payment_attempt),
     hostedUrl: hosted?.startsWith("https://") && hosted.length <= 2000 ? hosted : null,
     ...(tax ? { tax } : {}),
+    ...(charges.length ? { charges } : {}),
   };
+}
+
+/** A line charged once, on the first invoice of a subscription's Checkout. */
+function onceLine(
+  form: URLSearchParams,
+  index: number,
+  input: Pick<SubscriptionCheckoutInput, "currency" | "tax">,
+  item: { amount: number; description: string },
+): void {
+  const line = `line_items[${index}]`;
+  form.set(`${line}[price_data][currency]`, input.currency.toLowerCase());
+  form.set(`${line}[price_data][unit_amount]`, String(item.amount));
+  form.set(`${line}[price_data][product_data][name]`, item.description);
+  form.set(`${line}[quantity]`, "1");
+  if (input.tax) {
+    form.set(`${line}[price_data][tax_behavior]`, "inclusive");
+    form.set(`${line}[price_data][product_data][tax_code]`, input.tax.taxCode);
+  }
 }
 
 /** The PaymentsEvent a Stripe event stands for, or null for one this gatekeeper ignores. */

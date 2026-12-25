@@ -13,6 +13,7 @@ import {
   ref,
   setup,
   WEEKDAY_KEYS,
+  weekday,
 } from "@composable-os/demo-data";
 import type { Member } from "./members.ts";
 
@@ -722,9 +723,11 @@ export function formAnswerSteps(o: DemoOptions, r: Random, list: Member[]): Demo
 }
 
 /**
- * One-to-one coaching: a service, booked with the admin who loaded the demo as its coach (an
- * appointment needs a coach with a staff account, and the demo's own coaches have none): a few
- * done in the last fortnight, a few to come.
+ * One to ones: two that members book themselves (coaching in two lengths, and a first assessment)
+ * and a massage the desk books. The admin who loaded the demo gives the first two (a one to one
+ * needs someone with a staff account, and the demo's own coaches have none), with hours on the
+ * next two weeks' weekdays so there are times to pick: a few done in the last fortnight, a few to
+ * come.
  */
 export function appointmentSteps(o: DemoOptions, r: Random, list: Member[]): DemoStep[] {
   const steps: DemoStep[] = [
@@ -733,18 +736,99 @@ export function appointmentSteps(o: DemoOptions, r: Random, list: Member[]): Dem
         key: "service:pt",
         values: {
           title: "Private coaching",
-          description: "An hour one-to-one on whatever you are working towards.",
+          description: "One-to-one on whatever you are working towards.",
           length: 60,
           price: 85,
+          payThere: true,
+          active: true,
+        },
+      },
+      {
+        key: "service:assessment",
+        values: {
+          title: "First assessment",
+          description:
+            "Where you are now, and a plan for your first month. Wear what you train in.",
+          length: 45,
+          price: 60,
+          payThere: true,
+          active: true,
+        },
+      },
+      {
+        key: "service:massage",
+        values: {
+          title: "Massage",
+          description: "Remedial massage in the quiet room. Call the desk to book.",
+          length: 60,
+          price: 110,
+          bufferAfter: 15,
           whoBooks: "staff",
           active: true,
+        },
+      },
+    ]),
+    ...imports("bookings.servicelength", [
+      {
+        key: "length:pt90",
+        values: {
+          title: "Private coaching, 90 min",
+          service: ref("service:pt"),
+          minutes: 90,
+          price: 120,
+          uses: 2,
         },
       },
     ]),
     ...imports("bookings.staffmember", [
       { key: "coach:me", values: { name: "You (private coaching)", user: me, active: true } },
     ]),
+    // Opened to members from their set-up screen, as a person does it.
+    ...(
+      [
+        ["pt", "Private coaching", "One-to-one on whatever you are working towards.", 60, 85],
+        [
+          "assessment",
+          "First assessment",
+          "Where you are now, and a plan for your first month. Wear what you train in.",
+          45,
+          60,
+        ],
+      ] as const
+    ).map(([key, title, description, minutes, price]) => ({
+      key: `open:${key}`,
+      op: "x.bookings.oneToOneSave",
+      input: {
+        serviceId: ref(`service:${key}`),
+        title,
+        description,
+        lengths: [
+          { minutes, price },
+          ...(key === "pt" ? [{ id: ref("length:pt90"), minutes: 90, price: 120, uses: 2 }] : []),
+        ],
+        staff: [{ staffMemberId: ref("coach:me") }],
+        payThere: true,
+        online: true,
+      },
+    })),
   ];
+  // Hours of their own on those days only: they pass by themselves and nothing is left behind.
+  for (let day = 1; day <= 14; day++) {
+    const date = addDays(o.anchor, day);
+    if (weekday(date) > 4) continue;
+    steps.push({
+      key: `hours:${date}`,
+      op: "x.rostering.addException",
+      input: {
+        account: me,
+        date,
+        startsAt: localInstant(date, "07:00", o.timeZone),
+        endsAt: localInstant(date, "18:00", o.timeZone),
+        anyway: true,
+      },
+      tolerate: ["refused"],
+    });
+  }
   const clients = list.filter((m) => m.habit === "regular").slice(20, 26);
   for (const [i, m] of clients.entries()) {
     const day = i < 3 ? -r.int(2, 13) : r.int(1, 12);

@@ -6,10 +6,11 @@
 // One class moved alone can be put back with Undo for a short while. A closed day says so; on a
 // phone the week is a strip of its days over one day's hours.
 import { addDays, clockIn, formatDay } from "@composable-os/client";
-import type { BookingsHooks } from "@composable-os/pack-bookings/client";
+import type { BookingsHooks, Clash } from "@composable-os/pack-bookings/client";
 import { clockLine, streamHex, takenLabel } from "@composable-os/pack-bookings/client";
 import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
+import { TwoAtOnce } from "../bookings-parts/staff-lines.tsx";
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -101,6 +102,8 @@ type Asked = {
   classes: number;
   moved: { classes: number; bookings: number };
   cancelled: { classes: number; bookings: number };
+  /** Who the move would put in two classes at once: said before a class is moved alone. */
+  clashes: readonly Clash[];
 };
 
 /** One class's block on the week. */
@@ -147,7 +150,11 @@ function ClassBlock({
         />
       ) : null}
       <span
-        className={cn("font-medium break-words", height < 76 ? "line-clamp-1" : "line-clamp-2")}
+        className={cn(
+          "font-medium break-words",
+          height < 76 ? "line-clamp-1" : "line-clamp-2",
+          off && "line-through",
+        )}
       >
         {name}
       </span>
@@ -305,6 +312,8 @@ export function WeekCalendar({
   const [asked, setAsked] = useState<Asked | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  // Who the last move put in two classes at once, until staff have read it.
+  const [twice, setTwice] = useState<readonly Clash[]>([]);
   const now = Date.now();
   const week = weekDays(monday, classes, today, closed);
   const all = week.flatMap((d) => d.times);
@@ -327,10 +336,17 @@ export function WeekCalendar({
         ...(confirm ? { confirm } : {}),
       });
       if (out.result === "confirm") {
-        setAsked({ every, classes: out.classes, moved: out.moved, cancelled: out.cancelled });
+        setAsked({
+          every,
+          classes: out.classes,
+          moved: out.moved,
+          cancelled: out.cancelled,
+          clashes: out.clashes ?? [],
+        });
         return;
       }
       setMessage(`${nameOf(dropped.klass)} moved`);
+      setTwice(out.clashes);
       // It goes back where it was, alone or every week, unless a class was cancelled by the move:
       // that one would stay cancelled.
       const was = out.cancelled.classes ? null : weekItem(dropped.klass);
@@ -367,6 +383,7 @@ export function WeekCalendar({
       every: undo.every,
     };
     setUndo(null);
+    setTwice([]);
     try {
       // The people booked were asked about once already: it goes back with them.
       const out = await move.mutateAsync(input);
@@ -391,6 +408,7 @@ export function WeekCalendar({
   const every = dropped ? `Every ${weekday} from ${formatDay(dropped.date, { year: false })}` : "";
   return (
     <>
+      <TwoAtOnce clashes={twice} onClose={() => setTwice([])} />
       <HourCalendar<WeekItem>
         days={days}
         all={all}
@@ -432,6 +450,7 @@ export function WeekCalendar({
               </AlertDialogDescription>
               {problem ? <FieldError>{problem}</FieldError> : null}
             </AlertDialogHeader>
+            {asked ? <TwoAtOnce clashes={asked.clashes} /> : null}
             <AlertDialogFooter>
               <AlertDialogCancel>Keep as it is</AlertDialogCancel>
               {asked ? (

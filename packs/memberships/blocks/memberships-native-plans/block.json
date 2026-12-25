@@ -1,0 +1,12 @@
+{
+  "name": "memberships-native-plans",
+  "pack": "memberships",
+  "skin": "native",
+  "operations": ["x.memberships.plans", "subscription.quote"],
+  "files": ["plans-screen.tsx", "LICENSE"],
+  "dependsOn": ["native-base"],
+  "packages": {
+    "@composable-os/client": "*",
+    "@composable-os/pack-memberships": "*"
+  }
+}

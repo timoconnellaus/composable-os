@@ -19,21 +19,27 @@
     "x.bookings.closeGym",
     "x.bookings.openGym",
     "record.create",
-    "record.delete"
+    "record.delete",
+    "x.bookings.classOnce",
+    "person.birthDate.set"
   ],
   "files": [
     "class-card.tsx",
+    "class-details.tsx",
     "classes.tsx",
     "close-gym.tsx",
     "hour-calendar.tsx",
-    "timetable.tsx",
+    "one-off.tsx",
     "timetable-view.tsx",
+    "timetable.tsx",
     "week-calendar.tsx",
     "LICENSE"
   ],
   "dependsOn": [
+    "bookings-parts",
     "ui-alert-dialog",
     "ui-at-width",
+    "ui-badge",
     "ui-button",
     "ui-dialog",
     "ui-dropdown-menu",
@@ -43,6 +49,7 @@
     "ui-input",
     "ui-item-sheet",
     "ui-page-layout",
+    "ui-picker",
     "ui-popover",
     "ui-pressable",
     "ui-queue",
@@ -52,10 +59,14 @@
     "ui-select",
     "ui-separator",
     "ui-side-dock",
+    "ui-switch",
+    "ui-textarea",
     "ui-toggle-group",
     "ui-utils",
     "ui-week",
-    "ui-weekly-times"
+    "ui-weekly-times",
+    "ui-ages-pick",
+    "ui-let-past"
   ],
   "packages": {
     "@composable-os/client": "*",

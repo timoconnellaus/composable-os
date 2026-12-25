@@ -1,0 +1,599 @@
+---
+title: "Community: data model"
+sidebar:
+  label: "Data model"
+  order: 1
+editUrl: false
+---
+
+A general pack: a business of another kind installs it unchanged. It requires no domain pack.
+
+It requires no other pack.
+
+## Community group (`community.group`)
+
+People who read and post to each other: everyone, the people who book a class type, or whoever joins.
+
+|  |  |
+| --- | --- |
+| Plural | Community groups |
+| Title field | `name` |
+| Listed in | the menu, in its suggested place |
+| Suggested place | `community`, position 30 |
+| Behaviours | [`byHand`](/reference/behaviours/#byhand), [`circle`](/reference/behaviours/#circle) |
+| Indexes | `state`; `people` |
+
+### Fields
+
+| Field | Type | Label | Required | Details | Description |
+| --- | --- | --- | --- | --- | --- |
+| `name` | `text` | Name | yes |   |   |
+| `lead` | `text` | Who runs it |   |   | A first name people know, such as the staff member who runs it. |
+| `people` | `select` | Who is in it |   | one of `everyone`, `rule`, `join`; default `"join"` |   |
+| `posts` | `boolean` | Customers post in it |   | default `true` | Off, only the business posts and people comment. |
+| `state` | `select` | State |   | one of `active`, `archived`; default `"active"` |   |
+
+### Behaviour declarations
+
+<details>
+<summary>The declarations as the manifest gives them</summary>
+
+```json
+{
+  "byHand": {
+    "label": "New group",
+    "fields": [
+      "name",
+      "lead",
+      "people",
+      "posts"
+    ]
+  },
+  "circle": {
+    "role": "group",
+    "read": [
+      "name",
+      "lead",
+      "people",
+      "posts"
+    ],
+    "when": {
+      "field": "state",
+      "in": [
+        "active"
+      ]
+    },
+    "everyone": {
+      "field": "people",
+      "in": [
+        "everyone"
+      ]
+    },
+    "open": {
+      "field": "people",
+      "in": [
+        "join"
+      ]
+    },
+    "posting": "posts"
+  }
+}
+```
+
+</details>
+
+## Person in a group (`community.member`)
+
+One person's place in one group, kept when they leave so nothing adds them back.
+
+|  |  |
+| --- | --- |
+| Plural | People in groups |
+| Title field | `state` |
+| Listed in | no menu: reached by links and search |
+| Behaviours | [`byHand`](/reference/behaviours/#byhand), [`unique`](/reference/behaviours/#unique), [`customer`](/reference/behaviours/#customer), [`circle`](/reference/behaviours/#circle) |
+| Indexes | `person`; `group` |
+
+### Fields
+
+| Field | Type | Label | Required | Details | Description |
+| --- | --- | --- | --- | --- | --- |
+| `group` | `relation` | Group | yes | to `community.group` |   |
+| `person` | `relation` | Person | yes | to `person` |   |
+| `state` | `select` | State |   | one of `in`, `left`; default `"in"` |   |
+
+### Relations
+
+- `group` → `community.group`
+- `person` → `person`
+
+### Behaviour declarations
+
+<details>
+<summary>The declarations as the manifest gives them</summary>
+
+```json
+{
+  "byHand": {
+    "label": "Add someone",
+    "fields": [
+      "group",
+      "person"
+    ]
+  },
+  "unique": [
+    {
+      "fields": [
+        "group",
+        "person"
+      ]
+    }
+  ],
+  "customer": {
+    "field": "person",
+    "read": [
+      "group",
+      "state"
+    ],
+    "write": []
+  },
+  "circle": {
+    "role": "member",
+    "of": "group",
+    "in": {
+      "field": "state",
+      "in": [
+        "in"
+      ]
+    }
+  }
+}
+```
+
+</details>
+
+## Community post (`community.post`)
+
+What someone, or the business, posted to everyone or a group.
+
+|  |  |
+| --- | --- |
+| Plural | Community posts |
+| Title field | `shownName` |
+| Listed in | the menu, in its suggested place |
+| Suggested place | `community`, position 20 |
+| Behaviours | [`customer`](/reference/behaviours/#customer), [`circle`](/reference/behaviours/#circle) |
+| Indexes | `author`; `group`; `state` |
+
+### Fields
+
+| Field | Type | Label | Required | Details | Description |
+| --- | --- | --- | --- | --- | --- |
+| `words` | `longText` | Words |   | read-only |   |
+| `author` | `relation` | Written by |   | to `person`; read-only | Never shown to other customers. Empty on the business's own. |
+| `shownName` | `text` | Name shown |   | read-only | First name and last initial, as others see them, set when it was posted. |
+| `state` | `select` | State |   | one of `shown`, `removed`; default `"shown"`; read-only |   |
+| `askedAgainAt` | `datetime` | Asked for another look |   |   | When its author asked the business to look again after it was removed. |
+| `lookedAgainAt` | `datetime` | Looked at again |   | read-only |   |
+| `group` | `relation` | Group |   | to `community.group`; read-only | Empty: everyone. |
+| `kind` | `select` | Posted by |   | one of `member`, `business`; default `"member"`; read-only |   |
+
+### Relations
+
+- `author` → `person`
+- `group` → `community.group`
+
+### Behaviour declarations
+
+<details>
+<summary>The declarations as the manifest gives them</summary>
+
+```json
+{
+  "customer": {
+    "field": "author",
+    "read": [
+      "words",
+      "author",
+      "shownName",
+      "group",
+      "kind",
+      "state",
+      "askedAgainAt",
+      "lookedAgainAt",
+      "createdAt"
+    ],
+    "write": [],
+    "delete": true
+  },
+  "circle": {
+    "role": "post",
+    "read": [
+      "words",
+      "shownName",
+      "group",
+      "kind",
+      "state",
+      "createdAt"
+    ],
+    "name": "shownName",
+    "when": {
+      "field": "state",
+      "in": [
+        "shown"
+      ]
+    },
+    "rules": {
+      "on": "on",
+      "always": {
+        "field": "kind",
+        "in": [
+          "business"
+        ]
+      },
+      "holders": "holders",
+      "hideAfter": "hideAfter",
+      "tell": [
+        "houseRules",
+        "blockedWords",
+        "allowedWords",
+        "contact"
+      ]
+    },
+    "group": {
+      "field": "group",
+      "everyone": "postToHome"
+    }
+  }
+}
+```
+
+</details>
+
+## Community comment (`community.comment`)
+
+What someone wrote under a post.
+
+|  |  |
+| --- | --- |
+| Plural | Community comments |
+| Title field | `shownName` |
+| Listed in | no menu: reached by links and search |
+| Behaviours | [`customer`](/reference/behaviours/#customer), [`circle`](/reference/behaviours/#circle) |
+| Indexes | `post`; `author`; `state` |
+
+### Fields
+
+| Field | Type | Label | Required | Details | Description |
+| --- | --- | --- | --- | --- | --- |
+| `words` | `longText` | Words |   | read-only |   |
+| `author` | `relation` | Written by |   | to `person`; read-only | Never shown to other customers. Empty on the business's own. |
+| `shownName` | `text` | Name shown |   | read-only | First name and last initial, as others see them, set when it was posted. |
+| `state` | `select` | State |   | one of `shown`, `removed`; default `"shown"`; read-only |   |
+| `askedAgainAt` | `datetime` | Asked for another look |   |   | When its author asked the business to look again after it was removed. |
+| `lookedAgainAt` | `datetime` | Looked at again |   | read-only |   |
+| `post` | `relation` | Post |   | to `community.post`; read-only |   |
+
+### Relations
+
+- `author` → `person`
+- `post` → `community.post`
+
+### Behaviour declarations
+
+<details>
+<summary>The declarations as the manifest gives them</summary>
+
+```json
+{
+  "customer": {
+    "field": "author",
+    "read": [
+      "words",
+      "author",
+      "shownName",
+      "post",
+      "state",
+      "askedAgainAt",
+      "lookedAgainAt",
+      "createdAt"
+    ],
+    "write": [],
+    "delete": true
+  },
+  "circle": {
+    "role": "reply",
+    "to": "post",
+    "read": [
+      "words",
+      "shownName",
+      "post",
+      "state",
+      "createdAt"
+    ],
+    "name": "shownName",
+    "when": {
+      "field": "state",
+      "in": [
+        "shown"
+      ]
+    },
+    "on": "likeAndComment"
+  }
+}
+```
+
+</details>
+
+## Community like (`community.like`)
+
+One person's like of one post.
+
+|  |  |
+| --- | --- |
+| Plural | Community likes |
+| Title field | `kind` |
+| Listed in | no menu: reached by links and search |
+| Behaviours | [`unique`](/reference/behaviours/#unique), [`customer`](/reference/behaviours/#customer), [`circle`](/reference/behaviours/#circle) |
+| Indexes | `post`; `person` |
+
+### Fields
+
+| Field | Type | Label | Required | Details | Description |
+| --- | --- | --- | --- | --- | --- |
+| `kind` | `select` | Kind |   | one of `like`; default `"like"`; read-only |   |
+| `post` | `relation` | Post |   | to `community.post`; read-only |   |
+| `person` | `relation` | Liked by |   | to `person`; read-only |   |
+
+### Relations
+
+- `post` → `community.post`
+- `person` → `person`
+
+### Behaviour declarations
+
+<details>
+<summary>The declarations as the manifest gives them</summary>
+
+```json
+{
+  "unique": [
+    {
+      "fields": [
+        "post",
+        "person"
+      ]
+    }
+  ],
+  "customer": {
+    "field": "person",
+    "read": [
+      "post"
+    ],
+    "write": [],
+    "delete": true
+  },
+  "circle": {
+    "role": "reply",
+    "to": "post",
+    "on": "likeAndComment"
+  }
+}
+```
+
+</details>
+
+## Community report (`community.report`)
+
+One person's report of one post or comment, open until someone answers it.
+
+|  |  |
+| --- | --- |
+| Plural | Community reports |
+| Title field | `reason` |
+| Listed in | no menu: reached by links and search |
+| Behaviours | [`unique`](/reference/behaviours/#unique), [`customer`](/reference/behaviours/#customer), [`circle`](/reference/behaviours/#circle) |
+| Indexes | `state`; `post`; `comment`; `person` |
+
+### Fields
+
+| Field | Type | Label | Required | Details | Description |
+| --- | --- | --- | --- | --- | --- |
+| `reason` | `select` | Why |   | one of `unkind`, `no_consent`, `spam`, `unsafe`, `other`, `in_photo`; read-only |   |
+| `post` | `relation` | Post |   | to `community.post`; read-only |   |
+| `comment` | `relation` | Comment |   | to `community.comment`; read-only |   |
+| `person` | `relation` | Reported by |   | to `person`; read-only |   |
+| `who` | `relation` | Written by |   | to `person`; read-only |   |
+| `state` | `select` | State |   | one of `open`, `kept`, `removed`; default `"open"`; read-only |   |
+
+### Relations
+
+- `post` → `community.post`
+- `comment` → `community.comment`
+- `person` → `person`
+- `who` → `person`
+
+### Behaviour declarations
+
+<details>
+<summary>The declarations as the manifest gives them</summary>
+
+```json
+{
+  "unique": [
+    {
+      "fields": [
+        "person",
+        "post"
+      ]
+    },
+    {
+      "fields": [
+        "person",
+        "comment"
+      ]
+    }
+  ],
+  "customer": {
+    "field": "person",
+    "read": [
+      "reason",
+      "post",
+      "comment",
+      "createdAt"
+    ],
+    "write": []
+  },
+  "circle": {
+    "role": "report",
+    "of": [
+      "post",
+      "comment"
+    ],
+    "who": "who",
+    "open": {
+      "field": "state",
+      "in": [
+        "open"
+      ]
+    }
+  }
+}
+```
+
+</details>
+
+## Community block (`community.block`)
+
+One person who chose not to see another, or be seen by them, in Community.
+
+|  |  |
+| --- | --- |
+| Plural | Community blocks |
+| Title field | `shownName` |
+| Listed in | no menu: reached by links and search |
+| Behaviours | [`unique`](/reference/behaviours/#unique), [`customer`](/reference/behaviours/#customer), [`circle`](/reference/behaviours/#circle) |
+| Indexes | `person`; `who` |
+
+### Fields
+
+| Field | Type | Label | Required | Details | Description |
+| --- | --- | --- | --- | --- | --- |
+| `person` | `relation` | Blocked by |   | to `person`; read-only |   |
+| `who` | `relation` | Blocked |   | to `person`; read-only |   |
+| `shownName` | `text` | Name shown |   | read-only |   |
+| `post` | `relation` | From a post |   | to `community.post`; read-only |   |
+| `comment` | `relation` | From a comment |   | to `community.comment`; read-only |   |
+| `report` | `relation` | From a report |   | to `community.report`; read-only |   |
+
+### Relations
+
+- `person` → `person`
+- `who` → `person`
+- `post` → `community.post`
+- `comment` → `community.comment`
+- `report` → `community.report`
+
+### Behaviour declarations
+
+<details>
+<summary>The declarations as the manifest gives them</summary>
+
+```json
+{
+  "unique": [
+    {
+      "fields": [
+        "person",
+        "who"
+      ]
+    }
+  ],
+  "customer": {
+    "field": "person",
+    "read": [
+      "shownName",
+      "post",
+      "comment",
+      "report"
+    ],
+    "write": [],
+    "delete": true
+  },
+  "circle": {
+    "role": "block",
+    "of": [
+      "post",
+      "comment",
+      "report"
+    ],
+    "who": "who",
+    "name": "shownName"
+  }
+}
+```
+
+</details>
+
+## Community standing (`community.profile`)
+
+That a person read the house rules, and until when they are paused.
+
+|  |  |
+| --- | --- |
+| Plural | Community standings |
+| Title field | `state` |
+| Listed in | no menu: reached by links and search |
+| Behaviours | [`unique`](/reference/behaviours/#unique), [`customer`](/reference/behaviours/#customer), [`circle`](/reference/behaviours/#circle) |
+| Indexes | `person` |
+
+### Fields
+
+| Field | Type | Label | Required | Details | Description |
+| --- | --- | --- | --- | --- | --- |
+| `state` | `select` | State |   | one of `in`; default `"in"`; read-only |   |
+| `person` | `relation` | Person |   | to `person`; read-only |   |
+| `rulesSeenAt` | `datetime` | Read the house rules |   |   |   |
+| `pausedUntil` | `datetime` | Paused until |   | read-only | Until then they read, and can't post or comment. |
+
+### Relations
+
+- `person` → `person`
+
+### Behaviour declarations
+
+<details>
+<summary>The declarations as the manifest gives them</summary>
+
+```json
+{
+  "unique": [
+    {
+      "fields": [
+        "person"
+      ]
+    }
+  ],
+  "customer": {
+    "field": "person",
+    "read": [
+      "rulesSeenAt",
+      "pausedUntil"
+    ],
+    "write": []
+  },
+  "circle": {
+    "role": "pause",
+    "until": "pausedUntil"
+  }
+}
+```
+
+</details>
+
+## Views
+
+| View | Object | Label |
+| --- | --- | --- |
+| `postsShown` | `community.post` | Posts |
+| `postsRemoved` | `community.post` | Removed |

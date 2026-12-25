@@ -16,6 +16,7 @@ import { SERIES } from "./timetable.ts";
 
 export const MEMBER_COUNT = 180;
 
+/** The plans, each with what a week of it costs. */
 export const PLANS = [
   {
     key: "unlimited",
@@ -24,6 +25,8 @@ export const PLANS = [
     price: 69,
     uses: null,
     per: "week",
+    // Books two weeks ahead; the other plans have the gym's usual week.
+    opensDays: 14,
   },
   {
     key: "three",
@@ -40,6 +43,16 @@ export const PLANS = [
     price: 39,
     uses: 2,
     per: "week",
+  },
+  // For some ages only (stage 144); nobody above is on it.
+  {
+    key: "kids",
+    title: "Kids",
+    summary: "Two kids' classes a week",
+    price: 24,
+    uses: 2,
+    per: "week",
+    ages: { from: 6, to: 12 },
   },
 ] as const;
 export type PlanKey = (typeof PLANS)[number]["key"];
@@ -189,16 +202,60 @@ export function memberSteps(o: DemoOptions, r: Random, list: Member[]): DemoStep
         values: defined({
           title: p.title,
           summary: p.summary,
-          price: p.price,
           uses: p.uses ?? undefined,
           per: p.per,
+          opensDays: "opensDays" in p ? p.opensDays : undefined,
           covers: ["classes"],
           pauseMinDays: 7,
           pauseMaxDays: 60,
           trialDays: p.key === "three" ? 7 : undefined,
+          agesFrom: "ages" in p ? p.ages.from : undefined,
+          agesTo: "ages" in p ? p.ages.to : undefined,
+          agesIn: "ages" in p ? "years" : undefined,
           status: "on_sale",
         }),
       })),
+      { at: opened },
+    ),
+    // Paid every 2 weeks with no contract, as the plan editor starts one; Unlimited is less a week
+    // on a 12 month contract.
+    ...imports(
+      "memberships.price",
+      [
+        ...PLANS.map((p) => ({
+          key: `price:${p.key}`,
+          values: { plan: ref(`plan:${p.key}`), amount: p.price * 2, unit: "week", count: 2 },
+        })),
+        {
+          key: "price:unlimited:year",
+          values: {
+            plan: ref("plan:unlimited"),
+            amount: 118,
+            unit: "week",
+            count: 2,
+            lengthUnit: "months",
+            length: 12,
+            position: 1,
+          },
+        },
+      ],
+      { at: opened },
+    ),
+    // A joining fee on Unlimited without the contract, as gyms often have it (stage 160).
+    ...imports(
+      "memberships.fee",
+      [
+        {
+          key: "fee:unlimited",
+          values: {
+            name: "Joining fee",
+            plan: ref("plan:unlimited"),
+            price: ref("price:unlimited"),
+            amount: 75,
+            position: 0,
+          },
+        },
+      ],
       { at: opened },
     ),
     ...imports(
@@ -263,3 +320,37 @@ export function memberSteps(o: DemoOptions, r: Random, list: Member[]): DemoStep
 
 /** How far back people and what they hold are dated (the timetable's history and a little more). */
 export const HISTORY_FOR_SALES = 70;
+
+/**
+ * One member on hold for ten days, their bookings kept, and one who comes only on weekday mornings:
+ * what a person's page and a class list look like then (stage 146). Nobody is emailed.
+ */
+export function holdSteps(o: DemoOptions, list: Member[]): DemoStep[] {
+  const regulars = list.filter(
+    (m) =>
+      m.habit === "regular" && m.holding?.kind === "membership" && m.holding.status === "active",
+  );
+  const [held, limited] = regulars;
+  if (!held || !limited) return [];
+  return [
+    {
+      key: "hold:one",
+      op: "person.hold.start",
+      input: {
+        personId: ref(held.key),
+        until: addDays(o.anchor, 10),
+        words: "Come and see us at the front desk first.",
+        note: "Asked for a break while they move house.",
+      },
+    },
+    {
+      key: "limit:one",
+      op: "person.limit.set",
+      input: {
+        personId: ref(limited.key),
+        hours: [{ days: [1, 2, 3, 4, 5], from: "06:00", to: "12:00" }],
+        until: addDays(o.anchor, 30),
+      },
+    },
+  ];
+}

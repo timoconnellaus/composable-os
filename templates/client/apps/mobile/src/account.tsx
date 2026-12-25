@@ -15,6 +15,7 @@ import {
   type AccountSignIn,
   createAccountHooks,
   createAgreementsHooks,
+  createCreditHooks,
 } from "@composable-os/client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type ComponentProps, useEffect, useMemo, useState, useSyncExternalStore } from "react";
@@ -22,6 +23,7 @@ import { Linking } from "react-native";
 import type { PhoneAlerts } from "./alerts.ts";
 import { ACCOUNT_SECTIONS } from "./blocks/account-sections.gen.ts";
 import { type AccountScreen, usePackSections } from "./blocks/native-account/account-screen.tsx";
+import { calendarHooks } from "./calendar.ts";
 import type { HostSession } from "./host.ts";
 
 /** The React functions the packs' hooks are made with: at module level, so they are made once. */
@@ -32,6 +34,8 @@ export interface AppParts {
   session: HostSession;
   /** The business's alerts on this phone (src/alerts.ts). */
   alerts: PhoneAlerts;
+  /** The host's own address (`extra.hostUrl`), which a link for a calendar app starts with. */
+  hostUrl: string;
   /** The business's website account page (`extra.websiteUrl`, from product.ts by app.config.ts). */
   websiteUrl: string;
   /** A picture of the host's media library, at a width (`mediaUrlFor`). */
@@ -48,15 +52,23 @@ const NOTHING: Pick<PhoneAlerts, "state" | "subscribe"> = {
 export function useAccount({
   session,
   alerts,
+  hostUrl,
   websiteUrl,
-}: Pick<AppParts, "websiteUrl"> & {
+}: Pick<AppParts, "hostUrl" | "websiteUrl"> & {
   /** Without them Account says nothing of alerts. */
   alerts?: PhoneAlerts;
   session: Pick<HostSession, "api" | "requestCode" | "signIn" | "signOut">;
 }): Pick<
   ComponentProps<typeof AccountScreen>,
-  "account" | "agreements" | "alerts" | "sections" | "websiteUrl" | "signIn" | "endSession"
-> {
+  | "account"
+  | "agreements"
+  | "alerts"
+  | "credit"
+  | "sections"
+  | "websiteUrl"
+  | "signIn"
+  | "endSession"
+> & { calendarLink: { calendar: ReturnType<typeof calendarHooks>; hostUrl: string } } {
   const sections = usePackSections(ACCOUNT_SECTIONS, react, session.api);
   const state = useSyncExternalStore(
     alerts?.subscribe ?? NOTHING.subscribe,
@@ -77,6 +89,9 @@ export function useAccount({
       // `useQueryClient` lets a deletion forget the cache at once.
       account: createAccountHooks({ useQuery, useMutation, useQueryClient }, session.api),
       agreements: createAgreementsHooks({ useQuery, useMutation }, session.api),
+      credit: createCreditHooks({ useQuery, useMutation }, session.api),
+      // The link a calendar app follows; its hooks are the Calendar tab's too.
+      calendarLink: { calendar: calendarHooks(session), hostUrl },
       sections,
       websiteUrl,
       signIn,
@@ -89,5 +104,5 @@ export function useAccount({
             }
           : undefined,
     };
-  }, [session, alerts, state, sections, websiteUrl]);
+  }, [session, alerts, state, sections, hostUrl, websiteUrl]);
 }

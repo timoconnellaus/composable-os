@@ -39,7 +39,7 @@ export interface ClassViewProps {
   /** What the host refused, or what could not be done, over the facts. */
   problem?: string | null;
   /** What stands between them and a place: a parent asked, or a class that filled meanwhile. */
-  notice?: { title: string; line: string } | null;
+  notice?: { title: string; line?: string } | null;
   /** What was just done, over the foot for a few seconds: "Asked Hannah Okafor again". */
   toast?: string | null;
   /** The line over the buttons: what pays, what a late cancel costs. */

@@ -125,8 +125,9 @@ here is what made parallel PRs conflict.
 | DI | 1890–1899 | 1320–1329 | Stage 98, Text history and the message writer (spec `docs/stages/98-text-history-and-the-message-writer.md`, agreed 2026-12-22, `timoconnellaus/text-messages-build`): ADR 1320 written; each step's numbers are in its Status | in flight |
 | DL | 1950–1969 | 1370–1379 | Stage 103, Pipelines, follow-ups and campaigns (spec `docs/stages/103-pipelines-follow-ups-and-campaigns.md`, agreed 2026-12-22, `timoconnellaus/gym-crm-build`): ADR 1370 written, ADR 1020 amended; each step's numbers are in its Status (blocks DJ and DK are left for the stages numbered 101 and 102 on other branches) | in flight |
 | DJ | 1910–1929 | — | Stage 105, a review comment's picture kept as a record file (`stage-98-pictures`): migration 1910 lets a record file belong to an extension's record (a field of type `file`); ADRs 0834 and 1332 amended 2026-12-16 | in flight |
-| GA08 | 2280–2289 | 2080–2089 | Stage 148, Alerts on the phone (spec `docs/stages/148-alerts-on-the-phone.md`, agreed 2026-12-25; stage 30 step 4): each number used is in its Status section | in flight |
-| GYM-01 | 2210–2219 | 2010–2019 | Stage 141, Five tabs and one look (spec `docs/stages/141-five-tabs-and-one-look.md`, agreed 2026-12-25): the gym app plan's first piece; each step's numbers are in its Status | in flight |
+| GC | 2290–2299 | 2090–2099 | Stage 149, Community (spec `docs/stages/149-community.md`, agreed 2026-12-25, `claude/project-thread-wjckkh`): ADR 2090; no migrations | in flight |
+| PH | 2800–2809 (none used) | 2600–2609 | Our own packs in the host process, and several saves as one unit (issue #1326) | in flight |
+| GYM | 2200+10×NN to +9 | 2000+10×NN to +9 | The gym app plan, one row for all its pieces: piece NN is stage 140+NN, with migrations 2200+10×NN to 2209+10×NN and ADRs 2000+10×NN to 2009+10×NN (piece 05 is stage 145, migrations 2250–2259, ADRs 2050–2059). A piece adds no row of its own; its numbers are in its spec's Status | in flight |
 
 **`core_write_guard` remakes come in order.** Each kind added drops and recreates the table and its
 trigger, carrying every earlier kind. Stage 44 step 2's remake (migration 0851, kind `agreements`)

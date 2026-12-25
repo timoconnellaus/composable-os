@@ -176,7 +176,8 @@ describe("a product's setup on a new business", () => {
     expect(new Set(Object.values(outcomes(second)))).toEqual(new Set(["unchanged"]));
     expect(await ledger(fixtureProduct.id)).toEqual(rows);
     expect(await writes()).toBe(before);
-  });
+    // It installs every pack: about 10 s on a quick machine, twice that on a busy one.
+  }, 60_000);
 
   it("an upgrade entry with find makes nothing where the business has the record already", async () => {
     // The fixture's Inspection stage is on the Trades pipeline now (the run above made it). A

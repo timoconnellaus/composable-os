@@ -63,3 +63,9 @@ The worked example above is history: Bookings' rules are no longer fields it add
 decision stands as written: a path may still pass through a field an extension adds to another
 pack's object, and `horizonAtLeast` may still name another extension's object it adds a number
 field to.
+
+## Amended 2026-12-25 (stage 153, ADR 2130)
+
+A number may also name what the person holds (`held`) and a setting for people holding nothing
+(`unheld`). Without `held`, the field still comes before the setting. With it, the longest window of
+the field's number and the holders' wins.

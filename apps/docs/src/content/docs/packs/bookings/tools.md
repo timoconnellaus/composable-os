@@ -12,7 +12,7 @@ Each tool is called as `x.bookings.<tool>`. Its description is the one a model r
 
 ### timetable
 
-The business's timetable: its scheduled classes between two times (default: the next 7 days), soonest first, each with its name, class type, start and end in its own time zone, staff member, room, notes for customers, how many places are left of how many, how many wait and until when its waitlist moves people in, and until when a place booked now is cancelled in time. Filter by class type or staff member. Only what the public may read: never who is booked. Booking rules (when booking opens, whether the business books it) are the host's: book answers with them. Read-only.
+The business's timetable: its classes between two times (default: the next 7 days), soonest first, each with its name, class type, start and end in its own time zone, staff member, room, notes for customers, how many places are left of how many, how many wait and until when its waitlist moves people in, and until when a place booked now is cancelled in time. A class that is over is left out; one on now stays until it ends (running). A cancelled one stays too (state cancelled), with what the business wrote for customers and the next of its kind. A stand-in names who usually takes it (standsInFor). Filter by class type, staff member, part of the day, label or online: a filter is of every class in the window, total says how many match, and choices what there is to filter by. Only what the public may read: never who is booked, nor an online class's link (joinLink). Each class says when booking opens for the person asking, or for the child they book for (forPersonId). The other booking rules are the host's: book answers with them. Read-only.
 
 |  |  |
 | --- | --- |
@@ -28,6 +28,15 @@ The business's timetable: its scheduled classes between two times (default: the 
 | `classType` | string |   | min length 1, max length 64 |   |
 | `staffMember` | string |   | min length 1, max length 64 |   |
 | `limit` | integer |   | ≥ 1, ≤ 100, default `50` |   |
+| `forPersonId` | string |   | min length 1, max length 64 | A child of theirs to book for instead (a dependant the business linked to them; see family). The child's own membership or pass pays, never the parent's. |
+| `classTypes` | array of string |   | at most 50 | Any of these class types |
+| `staffMembers` | array of string |   | at most 50 | Taken by any of these staff members |
+| `times` | array of `"morning"`, `"midday"`, `"evening"` |   | at most 3 | Any of these parts of the day: morning before 11 am, midday until 4 pm, evening |
+| `labels` | array of string |   | at most 50 | With any of these labels, its own or its class type's |
+| `online` | boolean |   |   | True: only classes joined online, too or only |
+| `skip` | integer |   | ≥ 0, ≤ 2000, default `0` | Matching classes to pass over: the last answer's next, for the rest |
+| `day` | string (date) |   | pattern `^(?:(?:\d\d[2468][048]\|\d\d[13579][26]\|\d\d0[48]\|[02468][048]00\|[13579][26]00)-02-29\|\d{4}-(?:(?:0[13578]\|1[02])-(?:0[1-9]\|[12]\d\|3[01])\|(?:0[469]\|11)-(?:0[1-9]\|[12]\d\|30)\|(?:02)-(?:0[1-9]\|1\d\|2[0-8])))$` | From this date (YYYY-MM-DD) by each class's own clock, in place of from and to |
+| `days` | integer |   | ≥ 1, ≤ 62 | With day: how many days. Default 1 |
 
 #### Output
 
@@ -57,11 +66,48 @@ The business's timetable: its scheduled classes between two times (default: the 
 | `classes[].waitlist` | object or null | yes |   | The class's waitlist, as the host tells anyone; null when the host gave none |
 | `classes[].waitlist.waiting` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 | How many wait for a place (never who) |
 | `classes[].waitlist.closesAt` | string or null | yes |   | When the waitlist stops moving people in (ISO 8601); null when not known |
+| `classes[].ages` | string or null | yes |   | Who it is for by age: "Ages 6 to 12", "16 and over"; null when for everyone |
 | `classes[].cancelBy` | string or null | yes |   | Until when a place booked now may be cancelled in time, giving the class back (ISO 8601, as the host works it out); null when not known. Later a cancel is late. |
+| `classes[].state` | `"scheduled"`, `"cancelled"` | yes |   | Cancelled: it is off, and is not booked |
+| `classes[].running` | boolean | yes |   | It has started and not ended: it can no longer be booked |
+| `classes[].cancelled` | object or null | yes |   | Only of a cancelled class |
+| `classes[].cancelled.reason` | string or null | yes |   | What the business wrote for customers |
+| `classes[].cancelled.next` | object or null | yes |   | The next class of its kind after it; null when none is on the timetable |
+| `classes[].cancelled.next.id` | string | yes |   |   |
+| `classes[].cancelled.next.startsAt` | string | yes |   |   |
+| `classes[].cancelled.next.timeZone` | string or null | yes |   | The class's IANA time zone: show its times in this zone. |
+| `classes[].standsInFor` | object or null | yes |   | Who usually takes it, when its staff member is standing in |
+| `classes[].standsInFor.id` | string | yes |   |   |
+| `classes[].standsInFor.name` | string or null | yes |   |   |
+| `classes[].labels` | array of object | yes |   | The business's words |
+| `classes[].labels[].id` | string | yes |   |   |
+| `classes[].labels[].name` | string | yes |   |   |
+| `classes[].online` | object or null | yes |   | Joined online; the link itself is joinLink's, for whoever is booked |
+| `classes[].online.only` | boolean | yes |   | Online only; otherwise in the room or online |
+| `classes[].online.opensAt` | string or null | yes |   | From when whoever is booked is given the link |
+| `classes[].online.closesAt` | string or null | yes |   |   |
+| `classes[].wetPlace` | string or null | yes |   | Where it moves in wet weather |
+| `classes[].opensAt` | string or null | yes |   | When booking opens for the person asking, by the class's rules and the plan or pass they hold (ISO 8601); in the past once it is open, null when not known. |
+| `total` | number | yes |   | Classes in the window that match, cancelled ones too |
+| `next` | number or null | yes |   | Pass back as skip for the rest; null: that is all |
+| `dates` | array of object | yes |   | Each date (YYYY-MM-DD) in the window with a class that matches, and how many |
+| `dates[].date` | string | yes |   |   |
+| `dates[].classes` | number | yes |   |   |
+| `choices` | object | yes |   | What the window's classes can be filtered by, whatever the filter now |
+| `choices.classTypes` | array of object | yes |   |   |
+| `choices.classTypes[].id` | string | yes |   |   |
+| `choices.classTypes[].name` | string | yes |   |   |
+| `choices.staffMembers` | array of object | yes |   |   |
+| `choices.staffMembers[].id` | string | yes |   |   |
+| `choices.staffMembers[].name` | string | yes |   |   |
+| `choices.labels` | array of object | yes |   |   |
+| `choices.labels[].id` | string | yes |   |   |
+| `choices.labels[].name` | string | yes |   |   |
+| `choices.online` | boolean | yes |   | Some class is joined online |
 
 ### classGet
 
-One scheduled class of the timetable: its name, class type, start and end in its own time zone, staff member, room, notes for customers, how many places are left of how many, how many wait and until when its waitlist moves people in, and until when a place booked now is cancelled in time. Not found once it is not scheduled. Never who is booked. Read-only.
+One class of the timetable: its name, class type, start and end in its own time zone, staff member, room, notes for customers, how many places are left of how many, how many wait and until when its waitlist moves people in, and until when a place booked now is cancelled in time; whether it is cancelled, with what the business wrote for customers and the next of its kind; who it is standing in for; its labels; whether it is joined online and from when; and where it moves in the wet. Never who is booked, nor the online link (joinLink). Read-only.
 
 |  |  |
 | --- | --- |
@@ -102,11 +148,32 @@ One scheduled class of the timetable: its name, class type, start and end in its
 | `class.waitlist` | object or null | yes |   | The class's waitlist, as the host tells anyone; null when the host gave none |
 | `class.waitlist.waiting` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 | How many wait for a place (never who) |
 | `class.waitlist.closesAt` | string or null | yes |   | When the waitlist stops moving people in (ISO 8601); null when not known |
+| `class.ages` | string or null | yes |   | Who it is for by age: "Ages 6 to 12", "16 and over"; null when for everyone |
 | `class.cancelBy` | string or null | yes |   | Until when a place booked now may be cancelled in time, giving the class back (ISO 8601, as the host works it out); null when not known. Later a cancel is late. |
+| `class.state` | `"scheduled"`, `"cancelled"` | yes |   | Cancelled: it is off, and is not booked |
+| `class.running` | boolean | yes |   | It has started and not ended: it can no longer be booked |
+| `class.cancelled` | object or null | yes |   | Only of a cancelled class |
+| `class.cancelled.reason` | string or null | yes |   | What the business wrote for customers |
+| `class.cancelled.next` | object or null | yes |   | The next class of its kind after it; null when none is on the timetable |
+| `class.cancelled.next.id` | string | yes |   |   |
+| `class.cancelled.next.startsAt` | string | yes |   |   |
+| `class.cancelled.next.timeZone` | string or null | yes |   | The class's IANA time zone: show its times in this zone. |
+| `class.standsInFor` | object or null | yes |   | Who usually takes it, when its staff member is standing in |
+| `class.standsInFor.id` | string | yes |   |   |
+| `class.standsInFor.name` | string or null | yes |   |   |
+| `class.labels` | array of object | yes |   | The business's words |
+| `class.labels[].id` | string | yes |   |   |
+| `class.labels[].name` | string | yes |   |   |
+| `class.online` | object or null | yes |   | Joined online; the link itself is joinLink's, for whoever is booked |
+| `class.online.only` | boolean | yes |   | Online only; otherwise in the room or online |
+| `class.online.opensAt` | string or null | yes |   | From when whoever is booked is given the link |
+| `class.online.closesAt` | string or null | yes |   |   |
+| `class.wetPlace` | string or null | yes |   | Where it moves in wet weather |
+| `class.opensAt` | string or null | yes |   | When booking opens for the person asking, by the class's rules and the plan or pass they hold (ISO 8601); in the past once it is open, null when not known. |
 
 ### streams
 
-Staff's set-up view of classes: every stream in its order with its colour and icon and the classes (class types) in it, each with the weekly times it is on (days, start, minutes, room, class capacity); then the classes in no stream; and the rooms a new class can be put in. A class whose stream was deleted is among those in no stream. A weekly time whose last date has passed is left out. Read-only.
+Staff's set-up view of classes: every stream in its order with its colour and icon and the classes (class types) in it, each with its ages and the weekly times it is on (days, start, minutes, room, class capacity), its labels, whether it is joined online and with what link, and whether the website hides it; then the classes in no stream; the rooms a new class can be put in; and every label. A class whose stream was deleted is among those in no stream. A weekly time whose last date has passed is left out. Read-only.
 
 |  |  |
 | --- | --- |
@@ -130,6 +197,10 @@ No fields.
 | `streams[].classes` | array of object | yes |   |   |
 | `streams[].classes[].id` | string | yes |   | The class type |
 | `streams[].classes[].name` | string or null | yes |   |   |
+| `streams[].classes[].ages` | object or null | yes |   | Who it is for; null for everyone |
+| `streams[].classes[].ages.from` | integer or null | yes |   |   |
+| `streams[].classes[].ages.to` | integer or null | yes |   |   |
+| `streams[].classes[].ages.in` | `"years"`, `"months"` | yes |   |   |
 | `streams[].classes[].times` | array of object | yes |   | Its weekly classes that are still on, earliest first |
 | `streams[].classes[].times[].id` | string | yes |   | The weekly class (series) this time is |
 | `streams[].classes[].times[].weekdays` | array of string | yes |   | The days it is on: mon to sun |
@@ -139,9 +210,17 @@ No fields.
 | `streams[].classes[].times[].roomId` | string or null | yes |   | Where it is on (the room) |
 | `streams[].classes[].times[].places` | number or null | yes |   | Its class capacity |
 | `streams[].classes[].times[].until` | string or null | yes |   | The last date it is on, when it is ending |
+| `streams[].classes[].labels` | array of string | yes |   | Its labels, by id |
+| `streams[].classes[].online` | `"in_person"`, `"also"`, `"only"` | yes |   | Whether its classes are joined online |
+| `streams[].classes[].onlineLink` | string or null | yes |   | The link they are joined with |
+| `streams[].classes[].offWebsite` | boolean | yes |   | Visitors to the website do not see its classes |
 | `unstreamed` | array of object | yes |   | The classes in no stream |
 | `unstreamed[].id` | string | yes |   | The class type |
 | `unstreamed[].name` | string or null | yes |   |   |
+| `unstreamed[].ages` | object or null | yes |   | Who it is for; null for everyone |
+| `unstreamed[].ages.from` | integer or null | yes |   |   |
+| `unstreamed[].ages.to` | integer or null | yes |   |   |
+| `unstreamed[].ages.in` | `"years"`, `"months"` | yes |   |   |
 | `unstreamed[].times` | array of object | yes |   | Its weekly classes that are still on, earliest first |
 | `unstreamed[].times[].id` | string | yes |   | The weekly class (series) this time is |
 | `unstreamed[].times[].weekdays` | array of string | yes |   | The days it is on: mon to sun |
@@ -151,9 +230,16 @@ No fields.
 | `unstreamed[].times[].roomId` | string or null | yes |   | Where it is on (the room) |
 | `unstreamed[].times[].places` | number or null | yes |   | Its class capacity |
 | `unstreamed[].times[].until` | string or null | yes |   | The last date it is on, when it is ending |
+| `unstreamed[].labels` | array of string | yes |   | Its labels, by id |
+| `unstreamed[].online` | `"in_person"`, `"also"`, `"only"` | yes |   | Whether its classes are joined online |
+| `unstreamed[].onlineLink` | string or null | yes |   | The link they are joined with |
+| `unstreamed[].offWebsite` | boolean | yes |   | Visitors to the website do not see its classes |
 | `rooms` | array of object | yes |   |   |
 | `rooms[].id` | string | yes |   |   |
 | `rooms[].name` | string or null | yes |   |   |
+| `labels` | array of object | yes |   |   |
+| `labels[].id` | string | yes |   |   |
+| `labels[].name` | string or null | yes |   |   |
 
 ### classAdd
 
@@ -177,6 +263,10 @@ Add a class to the timetable: makes the class (a class type of this name, in the
 | `times[].length` | integer | yes | ≥ 5, ≤ 1440 | In minutes |
 | `roomId` | string |   | min length 1, max length 64 | Where it is on |
 | `places` | integer | yes | ≥ 0, ≤ 10000 | Its class capacity |
+| `ages` | object |   |   | Who it is for; leave out for everyone |
+| `ages.from` | integer or null | yes |   |   |
+| `ages.to` | integer or null | yes |   |   |
+| `ages.in` | `"years"`, `"months"` | yes |   |   |
 | `firstDate` | string | yes | pattern `^\d{4}-\d{2}-\d{2}$` | The local date it is first on, YYYY-MM-DD |
 
 #### Output
@@ -186,6 +276,41 @@ Add a class to the timetable: makes the class (a class type of this name, in the
 | `result` | `"added"` | yes |   |   |
 | `classTypeId` | string | yes |   |   |
 | `seriesIds` | array of string | yes |   |   |
+
+### classOnce
+
+Add one dated class outside the weekly timetable: of a class type there is, or of a new one by its name (in the stream given, or in none). Its date and start are local times of the time zone given. Refused, with nothing made, when that time has passed (past), or when a new class's name is one there is already (name_taken: give its classTypeId).
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff` |
+| Permission | `bookings:timetable` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `classTypeId` | string |   | min length 1, max length 64 | The class it is one of |
+| `name` | string |   | min length 1, max length 80 | Or a new class's name |
+| `streamId` | string |   | min length 1, max length 64 | The stream a new class is in |
+| `date` | string | yes | pattern `^\d{4}-\d{2}-\d{2}$` | The local date it is on, YYYY-MM-DD |
+| `time` | string | yes | pattern `^([01]\d\|2[0-3]):[0-5]\d$` | When it starts, HH:MM local time |
+| `length` | integer | yes | ≥ 5, ≤ 1440 | In minutes |
+| `timeZone` | string | yes | min length 1, max length 64 | The zone its times are in: Australia/Sydney |
+| `places` | integer | yes | ≥ 0, ≤ 10000 | Its class capacity |
+| `roomId` | string |   | min length 1, max length 64 | Where it is on |
+| `staffMemberId` | string |   | min length 1, max length 64 | Who takes it |
+| `notes` | string |   | max length 2000 | A note customers read |
+| `wetPlace` | string |   | max length 200 | Where it moves in wet weather |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `result` | `"added"` | yes |   |   |
+| `classId` | string | yes |   |   |
+| `classTypeId` | string | yes |   |   |
 
 ### classMove
 
@@ -261,6 +386,7 @@ Close the business for a day or a run of days (a holiday): no class is held or m
 | `from` | string | yes | pattern `^\d{4}-\d{2}-\d{2}$` | The first day closed, YYYY-MM-DD |
 | `until` | string | yes | pattern `^\d{4}-\d{2}-\d{2}$` | The last day closed, YYYY-MM-DD; the same as from for one day |
 | `reason` | string |   | max length 120 | Why, as staff read it |
+| `membersReason` | string |   | max length 200 | Why, as customers read it: on each class it cancels, and in their email |
 | `today` | string | yes | pattern `^\d{4}-\d{2}-\d{2}$` | Today's local date, YYYY-MM-DD |
 | `confirm` | integer |   | ≥ 1, ≤ 9007199254740991 | The classes count a confirm answered |
 
@@ -306,6 +432,7 @@ Book the signed-in customer into a class with what they already hold (a membersh
 | `forPersonId` | string |   | min length 1, max length 64 | A child of theirs to book for instead (a dependant the business linked to them; see family). The child's own membership or pass pays, never the parent's. |
 | `holderId` | string |   | min length 1, max length 64 | A membership or pass of theirs to spend, when they hold several |
 | `waitlist` | boolean |   | default `true` | When the class is full, join its waitlist (default) rather than be refused |
+| `online` | boolean |   | default `false` | Join online, taking no place in the room: only for a class that is here or online (its online, not only). Everyone in an online-only class joins online, with it or without. |
 
 #### Output
 
@@ -328,6 +455,7 @@ Pay for one class (a drop-in), on the website: for a visitor, or a customer with
 | `forPersonId` | string |   | min length 1, max length 64 | A child of theirs to book for instead (a dependant the business linked to them; see family). The child's own membership or pass pays, never the parent's. |
 | `email` | string |   | max length 320 | A guest's email address |
 | `agreements` | array of map of any |   | at most 20 | A guest only: their acceptances of what is due, passed on to the host as they are (each { versionId, typedName, signature?, answers? }); the host checks and records them. A signed-in customer agrees first. |
+| `online` | boolean |   | default `false` | Join online, taking no place in the room: only for a class that is here or online (its online, not only). Everyone in an online-only class joins online, with it or without. |
 
 #### Output
 
@@ -388,7 +516,7 @@ The signed-in customer's own bookings, soonest class first: each with its state 
 | --- | --- | --- | --- | --- |
 | `personId` | string |   | min length 1, max length 64 | A child of theirs (see family); left out, their own |
 | `state` | `"booked"`, `"pending"`, `"waiting"`, `"cancelled"`, `"late_cancelled"`, `"left"` |   |   |   |
-| `upcoming` | boolean |   | default `true` | Only classes that have not started |
+| `upcoming` | boolean |   | default `true` | Only classes that have not started, and one joined online until it ends |
 | `limit` | integer |   | ≥ 1, ≤ 100, default `50` |   |
 
 #### Output
@@ -417,6 +545,31 @@ The signed-in customer's own bookings, soonest class first: each with its state 
 | `bookings[].stream.name` | string or null | yes |   |   |
 | `bookings[].stream.colour` | string or null | yes |   | The stream's colour, by its key (teal, orange) |
 | `bookings[].stream.icon` | string or null | yes |   | The stream's icon, by its key (dumbbell, flame) |
+| `bookings[].cancelledReason` | string or null | yes |   | What the business wrote for customers when it cancelled the class |
+| `bookings[].standsInFor` | string or null | yes |   | Who usually takes it, when the staff member is standing in |
+| `bookings[].online` | object or null | yes |   | While booked into, or marked as come to, a class that is joined online |
+| `bookings[].online.joining` | boolean | yes |   | They join online; otherwise they have a place in the room |
+| `bookings[].online.opensAt` | string or null | yes |   | From when joinLink gives them the link |
+| `bookings[].online.closesAt` | string or null | yes |   |   |
+
+### joinLink
+
+The online link of a class the signed-in customer (or a child linked to them) is booked into: `open` with the link, from the business's minutes before it starts (15 to begin with) until it ends; `wait` with when it opens; `no_link` when it is open and the business has not added one; `over` once the class has ended. Refused for a booking that is not theirs, is cancelled, or is of a class that is not joined online. Nobody else is ever given the link. Read-only.
+
+|  |  |
+| --- | --- |
+| Risk | `read` |
+| Audiences | `customer` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `bookingId` | string | yes | min length 1, max length 64 |   |
+
+#### Output
+
+No fields.
 
 ### findPeople
 
@@ -445,7 +598,7 @@ Staff look a person up before booking them: People on file whose name or email c
 
 ### bookFor
 
-Staff book a person into a class: someone on file (`personId`; look them up with findPeople first), or a walk-in not on file yet (`newPerson`). A walk-in and their booking are made in one batch, so a refused booking leaves nobody behind; the platform's duplicate check runs first, and a match is answered (person_exists or possible_duplicates, with who) rather than made twice: book them, or pass confirmNew when you checked it is someone else. Staff are not bound by the booking windows or by 'booked by staff only'; a class that was cancelled or is over, the places, one booking per person per class and the use it spends still hold. With `paidAtDesk` it spends no use (they paid at the desk). With `waitlist`, a person on file is put on a full class's waitlist instead of being refused (it spends nothing until the host moves them in). Audited.
+Staff book a person into a class: someone on file (`personId`; look them up with findPeople first), or a walk-in not on file yet (`newPerson`). A walk-in and their booking are made in one batch, so a refused booking leaves nobody behind; the platform's duplicate check runs first, and a match is answered (person_exists or possible_duplicates, with who) rather than made twice: book them, or pass confirmNew when you checked it is someone else. Staff are not bound by the booking windows, the limits on how much one person books or 'booked by staff only': when someone on file would pass a window or a limit the answer is confirm with each rule in words and nothing is booked; a person on the staff books them by asking again with those codes in anyway.rules (and a reason, if given). A class that was cancelled or is over, the places, one booking per person per class and the use it spends still hold. With `paidAtDesk` it spends no use (they paid at the desk). With `waitlist`, a person on file is put on a full class's waitlist instead of being refused (it spends nothing until the host moves them in). Someone outside the class's ages, or with no date of birth where it has ages, is refused; `anyway` books them all the same, for a person on the staff only, kept on the booking. Audited.
 
 |  |  |
 | --- | --- |
@@ -468,6 +621,10 @@ Staff book a person into a class: someone on file (`personId`; look them up with
 | `paidAtDesk` | boolean |   | default `false` |   |
 | `waitlist` | boolean |   | default `false` | A person on file, a full class: put them on its waitlist instead |
 | `note` | string |   | max length 2000 |   |
+| `anyway` | object |   |   | Go ahead although a rule says no (their age, no date of birth, on hold, outside what they can book, before booking opens or after it closes, or past a limit on how much one person books: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason. |
+| `anyway.rules` | array of `"ages"`, `"birth_date_needed"`, `"person_on_hold"`, `"person_limited"`, `"not_open"`, `"closed"`, `"overlap"`, `"in_row"`, `"most_in_day"`, `"most_at_once"` | yes | at least 1, at most 10 | The rules you were shown: each refusal's code. Any other rule still refuses |
+| `anyway.reason` | string |   | max length 300 | Why, in your words |
+| `online` | boolean |   | default `false` | Join online, taking no place in the room: only for a class that is here or online (its online, not only). Everyone in an online-only class joins online, with it or without. |
 
 #### Output
 
@@ -561,13 +718,27 @@ Staff's day view: every class on one local date (scheduled, cancelled or done), 
 | `classes[].held` | number | yes |   |   |
 | `classes[].available` | number or null | yes |   |   |
 | `classes[].state` | string or null | yes |   |   |
+| `classes[].ages` | string or null | yes |   | Who it is for: "Ages 6 to 12"; null for everyone |
 | `classes[].staffOnly` | boolean | yes |   | Its class type is booked by staff only |
 | `classes[].weekly` | boolean | yes |   | Made by a weekly class: it can be moved for every week |
+| `classes[].standsInFor` | string or null | yes |   | Who usually takes it, when its staff member is standing in |
+| `classes[].membersReason` | string or null | yes |   | What customers read of why it was cancelled |
+| `classes[].notes` | string or null | yes |   | The note customers read |
+| `classes[].wetPlace` | string or null | yes |   | Where it moves in wet weather |
+| `classes[].labels` | array of string | yes |   | This class's own labels, by id |
+| `classes[].online` | object | yes |   | Whether it is joined online |
+| `classes[].online.own` | `"in_person"`, `"also"`, `"only"` or null | yes |   | Null: as its class type |
+| `classes[].online.mode` | `"in_person"`, `"also"`, `"only"` | yes |   | What it comes to |
+| `classes[].online.link` | string or null | yes |   | This class's own link; null: its class type's |
 | `closed` | object or null | yes |   | The closure the date is in, when the business is closed that day |
 | `closed.id` | string | yes |   | The closure |
 | `closed.reason` | string or null | yes |   |   |
 | `closed.from` | string | yes |   |   |
 | `closed.until` | string | yes |   |   |
+| `special` | object or null | yes |   | The special day set on Settings, Opening hours, when its hours differ and its classes are on |
+| `special.name` | string | yes |   |   |
+| `special.shut` | boolean | yes |   | Nobody can come in that day |
+| `special.staffed` | boolean | yes |   | Whether anyone is on that day |
 
 ### classList
 
@@ -611,8 +782,18 @@ A class's list for staff: the class (as on the day view) and every booking of it
 | `class.held` | number | yes |   |   |
 | `class.available` | number or null | yes |   |   |
 | `class.state` | string or null | yes |   |   |
+| `class.ages` | string or null | yes |   | Who it is for: "Ages 6 to 12"; null for everyone |
 | `class.staffOnly` | boolean | yes |   | Its class type is booked by staff only |
 | `class.weekly` | boolean | yes |   | Made by a weekly class: it can be moved for every week |
+| `class.standsInFor` | string or null | yes |   | Who usually takes it, when its staff member is standing in |
+| `class.membersReason` | string or null | yes |   | What customers read of why it was cancelled |
+| `class.notes` | string or null | yes |   | The note customers read |
+| `class.wetPlace` | string or null | yes |   | Where it moves in wet weather |
+| `class.labels` | array of string | yes |   | This class's own labels, by id |
+| `class.online` | object | yes |   | Whether it is joined online |
+| `class.online.own` | `"in_person"`, `"also"`, `"only"` or null | yes |   | Null: as its class type |
+| `class.online.mode` | `"in_person"`, `"also"`, `"only"` | yes |   | What it comes to |
+| `class.online.link` | string or null | yes |   | This class's own link; null: its class type's |
 | `bookings` | array of object | yes |   |   |
 | `bookings[].id` | string | yes |   |   |
 | `bookings[].person` | object or null | yes |   |   |
@@ -625,7 +806,9 @@ A class's list for staff: the class (as on the day view) and every booking of it
 | `bookings[].promotedAt` | string or null | yes |   | When they were moved in from the waitlist |
 | `bookings[].cancelBy` | string or null | yes |   | While booked: until when a cancel is in time and gives the use back (ISO 8601), as the host says (as on mine); null once a cancel would be late, or when not booked |
 | `bookings[].healthNote` | boolean or null | yes |   | A yes on their current health form: a mark only (staff who may read health answers open it from the Person page). Null when not shown. |
+| `bookings[].onHold` | boolean or null | yes |   | They are on hold: a mark only, never why. Null when not shown. |
 | `bookings[].passedOver` | string or null | yes |   | While waiting: why a free place could not be theirs (what they hold) |
+| `bookings[].online` | boolean | yes |   | They join online, and take no place in the room |
 
 ### roster
 
@@ -669,8 +852,18 @@ A class's list for its staff member: the class (as on the day view) and every bo
 | `class.held` | number | yes |   |   |
 | `class.available` | number or null | yes |   |   |
 | `class.state` | string or null | yes |   |   |
+| `class.ages` | string or null | yes |   | Who it is for: "Ages 6 to 12"; null for everyone |
 | `class.staffOnly` | boolean | yes |   | Its class type is booked by staff only |
 | `class.weekly` | boolean | yes |   | Made by a weekly class: it can be moved for every week |
+| `class.standsInFor` | string or null | yes |   | Who usually takes it, when its staff member is standing in |
+| `class.membersReason` | string or null | yes |   | What customers read of why it was cancelled |
+| `class.notes` | string or null | yes |   | The note customers read |
+| `class.wetPlace` | string or null | yes |   | Where it moves in wet weather |
+| `class.labels` | array of string | yes |   | This class's own labels, by id |
+| `class.online` | object | yes |   | Whether it is joined online |
+| `class.online.own` | `"in_person"`, `"also"`, `"only"` or null | yes |   | Null: as its class type |
+| `class.online.mode` | `"in_person"`, `"also"`, `"only"` | yes |   | What it comes to |
+| `class.online.link` | string or null | yes |   | This class's own link; null: its class type's |
 | `bookings` | array of object | yes |   |   |
 | `bookings[].id` | string | yes |   |   |
 | `bookings[].person` | object or null | yes |   |   |
@@ -681,6 +874,8 @@ A class's list for its staff member: the class (as on the day view) and every bo
 | `bookings[].markedBy` | string or null | yes |   | The name of who marked it |
 | `bookings[].promotedAt` | string or null | yes |   | When they were moved in from the waitlist |
 | `bookings[].healthNote` | boolean or null | yes |   | A yes on their current health form: a mark only (staff who may read health answers open it from the Person page). Null when not shown. |
+| `bookings[].online` | boolean | yes |   | They join online, and take no place in the room |
+| `bookings[].onHold` | boolean or null | yes |   | They are on hold: a mark only, never why. Null when not shown. |
 
 ### markAttended
 
@@ -764,7 +959,7 @@ No fields.
 
 ### move
 
-Staff move a customer's booking to another class, with the use it spent, in one batch: the old booking is moved (its place given back, to the waitlist first before its cut-off), a new booking is made on the other class, and the use is spent again on it from the same membership or pass. Refused whole, with nothing changed, when the other class is full (places held for its waitlist included: raise its places first), was cancelled or is over, they are already booked on it, or the use cannot be spent in that class's week or period. Only a booked booking, before its class starts. A booking paid at the desk moves paid at the desk. Audited.
+Staff move a customer's booking to another class, with the use it spent, in one batch: the old booking is moved (its place given back, to the waitlist first before its cut-off), a new booking is made on the other class, and the use is spent again on it from the same membership or pass. Refused whole, with nothing changed, when the other class is full (places held for its waitlist included: raise its places first), was cancelled or is over, they are already booked on it, or the use cannot be spent in that class's week or period. Only a booked booking, before its class starts. A booking paid at the desk moves paid at the desk. When it passes a booking window or a limit on how much one person books, the answer is confirm with each rule in words and nothing moves: a person on the staff asks again with those codes in anyway.rules. Audited.
 
 |  |  |
 | --- | --- |
@@ -779,6 +974,9 @@ Staff move a customer's booking to another class, with the use it spent, in one 
 | `bookingId` | string | yes | min length 1, max length 64 |   |
 | `toClassId` | string | yes | min length 1, max length 64 |   |
 | `note` | string |   | max length 2000 |   |
+| `anyway` | object |   |   | Go ahead although a rule says no (their age, no date of birth, on hold, outside what they can book, before booking opens or after it closes, or past a limit on how much one person books: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason. |
+| `anyway.rules` | array of `"ages"`, `"birth_date_needed"`, `"person_on_hold"`, `"person_limited"`, `"not_open"`, `"closed"`, `"overlap"`, `"in_row"`, `"most_in_day"`, `"most_at_once"` | yes | at least 1, at most 10 | The rules you were shown: each refusal's code. Any other rule still refuses |
+| `anyway.reason` | string |   | max length 300 | Why, in your words |
 
 #### Output
 
@@ -786,7 +984,7 @@ No fields.
 
 ### cancelClass
 
-Cancel a scheduled class that has not ended, with a reason: in the same batch every booking of it holding a place or a use (booked, waiting, held while paying, ticked as come, marked not come, cancelled late) is cancelled by the business, each place given back and each use returned once. A person's act: the assistant, MCP clients and automations may ask, and it waits for a person to approve it. When it cannot be done (no such class, not scheduled, already ended, or it changed twice while being done) it fails with the reason, so an approved request shows it did not apply. (Emails to the customers, and refunds of paid drop-ins, come in a later release.)
+Cancel a scheduled class that has not ended, with a reason for staff and one for customers, who still find it on the timetable, crossed out: in the same batch every booking of it holding a place or a use (booked, waiting, held while paying, ticked as come, marked not come, cancelled late) is cancelled by the business, each place given back and each use returned once. A person's act: the assistant, MCP clients and automations may ask, and it waits for a person to approve it. When it cannot be done (no such class, not scheduled, already ended, or it changed twice while being done) it fails with the reason, so an approved request shows it did not apply. (Emails to the customers, and refunds of paid drop-ins, come in a later release.)
 
 |  |  |
 | --- | --- |
@@ -800,7 +998,8 @@ Cancel a scheduled class that has not ended, with a reason: in the same batch ev
 | Field | Type | Required | Limits | Description |
 | --- | --- | --- | --- | --- |
 | `classId` | string | yes | min length 1, max length 64 |   |
-| `reason` | string | yes | min length 3, max length 2000 |   |
+| `reason` | string | yes | min length 3, max length 2000 | Why, as staff read it: never shown |
+| `membersReason` | string |   | max length 200 | Why, as customers read it, on the timetable and in the email: Mia is away today. Left out, they read only that it is cancelled. |
 
 #### Output
 
@@ -834,7 +1033,7 @@ No fields.
 
 ### bookAppointment
 
-Staff book a one-to-one session (an appointment) for a client: a service, a start time, a staff member (or none: the first qualified staff member free then), and the client (personId; look them up with findPeople). It ends after the service's length. The host refuses it when the staff member is on anything else then (a class, a duty or another session, the service's buffer included), when no room the service needs is free, when the staff member has no staff account, or when nothing the client holds pays for the service; staff may book any time, outside the booking windows and the staff member's open hours, and are told what it was made with (warnings: the staff member away, not qualified, outside open hours, the client busy). It spends one session of a pass or membership covering the service, unless paidAtDesk. The room is the first of the service's rooms free then unless roomId names one. Audited.
+Staff book a one-to-one session (an appointment) for a client: a service, a start time, a staff member (or none: the first qualified staff member free then), and the client (personId; look them up with findPeople). It ends after the service's length, or the length lengthId names. The host refuses it when the staff member is on anything else then (a class, a duty or another session, the service's buffer included), when no room the service needs is free, when the staff member has no staff account, or when nothing the client holds pays for the service; staff may book any time, outside the booking windows and the staff member's open hours, and are told what it was made with (warnings: the staff member away, not qualified, outside open hours, the client busy). It spends one session of a pass or membership covering the service, unless paidAtDesk. The room is the first of the service's rooms free then unless roomId names one. Audited.
 
 |  |  |
 | --- | --- |
@@ -847,6 +1046,7 @@ Staff book a one-to-one session (an appointment) for a client: a service, a star
 | Field | Type | Required | Limits | Description |
 | --- | --- | --- | --- | --- |
 | `serviceId` | string | yes | min length 1, max length 64 |   |
+| `lengthId` | string |   | min length 1, max length 64 | One of the service's other lengths (oneToOneSetup); left out, its own |
 | `startsAt` | string (date-time) | yes | pattern `^(?:(?:\d\d[2468][048]\|\d\d[13579][26]\|\d\d0[48]\|[02468][048]00\|[13579][26]00)-02-29\|\d{4}-(?:(?:0[13578]\|1[02])-(?:0[1-9]\|[12]\d\|3[01])\|(?:0[469]\|11)-(?:0[1-9]\|[12]\d\|30)\|(?:02)-(?:0[1-9]\|1\d\|2[0-8])))T(?:(?:[01]\d\|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$` | When it starts (ISO 8601) |
 | `personId` | string | yes | min length 1, max length 64 | The client |
 | `staffMemberId` | string |   | min length 1, max length 64 | Left out: any staff member free then |
@@ -854,6 +1054,9 @@ Staff book a one-to-one session (an appointment) for a client: a service, a star
 | `holderId` | string |   | min length 1, max length 64 | A pass or membership to spend |
 | `paidAtDesk` | boolean |   | default `false` | Paid at the desk: it spends no session |
 | `note` | string |   | max length 2000 | A staff note, never shown to the client |
+| `anyway` | object |   |   | Go ahead although a rule says no (their age, no date of birth, on hold, outside what they can book, before booking opens or after it closes, or past a limit on how much one person books: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason. |
+| `anyway.rules` | array of `"ages"`, `"birth_date_needed"`, `"person_on_hold"`, `"person_limited"`, `"not_open"`, `"closed"`, `"overlap"`, `"in_row"`, `"most_in_day"`, `"most_at_once"` | yes | at least 1, at most 10 | The rules you were shown: each refusal's code. Any other rule still refuses |
+| `anyway.reason` | string |   | max length 300 | Why, in your words |
 
 #### Output
 
@@ -861,7 +1064,7 @@ No fields.
 
 ### moveAppointment
 
-Staff move a booked appointment to another start time, or another staff member, or both, in one batch: a new appointment is made at the new time and the old one is moved, the session it spent moving with it (a session paid at the desk stays paid). The host refuses it whole, nothing changed, when the staff member is on anything else then, no room is free, or it has started. Same warnings as booking. Only a booked appointment, before it starts.
+Staff move a booked appointment to another start time, or another staff member, or both, in one batch: a new appointment is made at the new time and the old one is moved, the session it spent moving with it (a session paid at the desk stays paid). It stays as long, and uses as many sessions, as when it was booked, though the service has changed since. The host refuses it whole, nothing changed, when the staff member is on anything else then, no room is free, or it has started. Same warnings as booking. Only a booked appointment, before it starts.
 
 |  |  |
 | --- | --- |
@@ -877,6 +1080,9 @@ Staff move a booked appointment to another start time, or another staff member, 
 | `startsAt` | string (date-time) | yes | pattern `^(?:(?:\d\d[2468][048]\|\d\d[13579][26]\|\d\d0[48]\|[02468][048]00\|[13579][26]00)-02-29\|\d{4}-(?:(?:0[13578]\|1[02])-(?:0[1-9]\|[12]\d\|3[01])\|(?:0[469]\|11)-(?:0[1-9]\|[12]\d\|30)\|(?:02)-(?:0[1-9]\|1\d\|2[0-8])))T(?:(?:[01]\d\|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$` | The new start (ISO 8601) |
 | `staffMemberId` | string |   | min length 1, max length 64 | Left out: the same staff member |
 | `note` | string |   | max length 2000 |   |
+| `anyway` | object |   |   | Go ahead although a rule says no (their age, no date of birth, on hold, outside what they can book, before booking opens or after it closes, or past a limit on how much one person books: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason. |
+| `anyway.rules` | array of `"ages"`, `"birth_date_needed"`, `"person_on_hold"`, `"person_limited"`, `"not_open"`, `"closed"`, `"overlap"`, `"in_row"`, `"most_in_day"`, `"most_at_once"` | yes | at least 1, at most 10 | The rules you were shown: each refusal's code. Any other rule still refuses |
+| `anyway.reason` | string |   | max length 300 | Why, in your words |
 
 #### Output
 
@@ -907,7 +1113,7 @@ No fields.
 
 ### cancelAppointmentByUs
 
-The business cancels an appointment that is booked, held while paying or not paid yet (the staff member is ill, the room is closed): it is cancelled by the business and the session it spent is given back, whatever the time, with the reason kept. A person's act: the assistant, MCP clients and automations may ask, and it waits for a person to approve it. Fails with the reason when it cannot be done, so an approved request shows it did not apply. (The client's email comes in a later release.)
+The business cancels an appointment that is booked, held while paying or not paid yet (the staff member is ill, the room is closed): it is cancelled by the business and the session it spent is given back, whatever the time, with the reason kept. A person's act: the assistant, MCP clients and automations may ask, and it waits for a person to approve it. Fails with the reason when it cannot be done, so an approved request shows it did not apply. The client is emailed when the business's One to one emails are on.
 
 |  |  |
 | --- | --- |
@@ -1035,6 +1241,1032 @@ Each staff member's day, for the desk: for each staff member (or one, with staff
 | `staffMembers[].items[].client.id` | string | yes |   |   |
 | `staffMembers[].items[].client.name` | string or null | yes |   |   |
 
+### oneToOnes
+
+The one to ones a customer can book themselves (personal training, an assessment, a massage): each with its words, photo, lengths and prices, whether it is by video and whether it can be paid for at the business. Only those a person has opened to customers. Who gives one, and when, is oneToOneTimes. Read-only.
+
+|  |  |
+| --- | --- |
+| Risk | `read` |
+| Audiences | `customer`, `public` |
+
+#### Input
+
+No fields.
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `currency` | string or null | yes |   | The currency prices are in (ISO 4217); null until the business has set it |
+| `services` | array of object | yes |   |   |
+| `services[].id` | string | yes |   |   |
+| `services[].title` | string | yes |   |   |
+| `services[].description` | string or null | yes |   |   |
+| `services[].photo` | map of any or null | yes |   | Its photo, as the host gives it |
+| `services[].photo.media` | string | yes |   |   |
+| `services[].video` | boolean | yes |   | Held over a video call |
+| `services[].membersOnly` | boolean | yes |   | Only a pass or membership that covers it pays |
+| `services[].payThere` | boolean | yes |   | Can be booked now and paid for at the business |
+| `services[].lengths` | array of object | yes |   | Shortest first |
+| `services[].lengths[].id` | string or null | yes |   | Pass it as lengthId; null is the first length |
+| `services[].lengths[].minutes` | number | yes |   |   |
+| `services[].lengths[].price` | number or null | yes |   | Paid on its own, in the major unit of `currency`; null: not sold alone |
+| `services[].lengths[].uses` | number | yes |   | How many sessions of a pass or membership it uses |
+
+### oneToOneTimes
+
+When a one to one can be booked: its free start times for the next 28 days (or from a time), by day in the business's time zone, each with who is free, and who gives it with what they cost on top. The host works them out from open hours, time off, everything else each person is on, rooms and closures, for the length chosen; nothing outside the booking window and nothing over the customer's own. Days without a time are left out, so the first day after one asked for is the next that has one. Read-only.
+
+|  |  |
+| --- | --- |
+| Risk | `read` |
+| Audiences | `customer`, `public` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `serviceId` | string | yes | min length 1, max length 64 |   |
+| `lengthId` | string |   | min length 1, max length 64 | Which of its other lengths (lengths[].id); left out, its first length |
+| `staffMemberId` | string |   | min length 1, max length 64 | Only this person's; left out, anyone's |
+| `from` | string (date-time) |   | pattern `^(?:(?:\d\d[2468][048]\|\d\d[13579][26]\|\d\d0[48]\|[02468][048]00\|[13579][26]00)-02-29\|\d{4}-(?:(?:0[13578]\|1[02])-(?:0[1-9]\|[12]\d\|3[01])\|(?:0[469]\|11)-(?:0[1-9]\|[12]\d\|30)\|(?:02)-(?:0[1-9]\|1\d\|2[0-8])))T(?:(?:[01]\d\|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$` | From this time (ISO 8601). Default: now |
+| `personId` | string |   | min length 1, max length 64 | A child of theirs (see family); left out, themselves |
+| `appointmentId` | string |   | min length 1, max length 64 | One of theirs being moved: times as long as it was booked for (lengthId is not read) |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `timeZone` | string | yes |   |   |
+| `staffMembers` | array of object | yes |   | Who has a time, by name |
+| `staffMembers[].id` | string | yes |   |   |
+| `staffMembers[].name` | string or null | yes |   |   |
+| `staffMembers[].photo` | string or null | yes |   |   |
+| `staffMembers[].extra` | number | yes |   | On top of the price with them, in the major unit; 0 for none |
+| `days` | array of object | yes |   |   |
+| `days[].date` | string | yes |   |   |
+| `days[].times` | array of object | yes |   |   |
+| `days[].times[].startsAt` | string | yes |   |   |
+| `days[].times[].endsAt` | string | yes |   |   |
+| `days[].times[].staffMemberIds` | array of string | yes |   | Who is free then |
+
+### oneToOneCheck
+
+What a customer is shown before they book a one to one: what they hold that pays for it (each pass or membership with how many sessions are left now and after), whether it can be paid for at the business and how much, how many sessions it uses, and until when it can be cancelled or moved for free. The first way to pay is the one the host would use. Nothing is held: another person may still take the time. Read-only.
+
+|  |  |
+| --- | --- |
+| Risk | `read` |
+| Audiences | `customer` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `serviceId` | string | yes | min length 1, max length 64 |   |
+| `lengthId` | string |   | min length 1, max length 64 | Which of its other lengths (lengths[].id); left out, its first length |
+| `startsAt` | string (date-time) | yes | pattern `^(?:(?:\d\d[2468][048]\|\d\d[13579][26]\|\d\d0[48]\|[02468][048]00\|[13579][26]00)-02-29\|\d{4}-(?:(?:0[13578]\|1[02])-(?:0[1-9]\|[12]\d\|3[01])\|(?:0[469]\|11)-(?:0[1-9]\|[12]\d\|30)\|(?:02)-(?:0[1-9]\|1\d\|2[0-8])))T(?:(?:[01]\d\|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$` |   |
+| `staffMemberId` | string |   | min length 1, max length 64 | Left out: anyone free then |
+| `personId` | string |   | min length 1, max length 64 | A child of theirs (see family); left out, themselves |
+
+#### Output
+
+No fields.
+
+### bookOneToOne
+
+Book a one to one for the signed-in customer, or a child the business linked to them (personId): what it is, how long, when, and who with (left out: someone free then). It is paid for by a pass or membership they hold that covers it (holderId, or the one whose session would end first), or, with payThere, at the business when they come, where the business allows that. The host refuses a time that is taken, off shift, away or outside the booking window, and says what is left that day. Of two people booking the same time at once one gets it. No money moves here.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `customer` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `serviceId` | string | yes | min length 1, max length 64 |   |
+| `lengthId` | string |   | min length 1, max length 64 | Which of its other lengths (lengths[].id); left out, its first length |
+| `startsAt` | string (date-time) | yes | pattern `^(?:(?:\d\d[2468][048]\|\d\d[13579][26]\|\d\d0[48]\|[02468][048]00\|[13579][26]00)-02-29\|\d{4}-(?:(?:0[13578]\|1[02])-(?:0[1-9]\|[12]\d\|3[01])\|(?:0[469]\|11)-(?:0[1-9]\|[12]\d\|30)\|(?:02)-(?:0[1-9]\|1\d\|2[0-8])))T(?:(?:[01]\d\|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$` |   |
+| `staffMemberId` | string |   | min length 1, max length 64 | Left out: anyone free then |
+| `personId` | string |   | min length 1, max length 64 | A child of theirs (see family); left out, themselves |
+| `holderId` | string |   | min length 1, max length 64 | A pass or membership of theirs (oneToOneCheck's holders) |
+| `payThere` | boolean |   | default `false` | Pay at the business when they come |
+| `amount` | number |   | ≥ 0 | With payThere: what they were told it costs; refused when it has changed |
+
+#### Output
+
+No fields.
+
+### myOneToOnes
+
+The signed-in customer's own one to ones, soonest first (or, with upcoming false, the latest first): what, when, who with, the room, what it used or what is still to pay, until when it can be cancelled or moved for free, and where to meet when it is by video. With personId, a child's the business linked to them; with everyone, theirs and their children's together. Nobody else's exist here. Read-only.
+
+|  |  |
+| --- | --- |
+| Risk | `read` |
+| Audiences | `customer` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `personId` | string |   | min length 1, max length 64 | A child of theirs (see family); left out, themselves |
+| `everyone` | boolean |   | default `false` | Theirs and their children's, in one list |
+| `appointmentId` | string |   | min length 1, max length 64 | Only this one |
+| `upcoming` | boolean |   | default `true` | Only those booked and not over yet |
+| `limit` | integer |   | ≥ 1, ≤ 50, default `30` |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `currency` | string or null | yes |   | The currency prices are in (ISO 4217); null until the business has set it |
+| `oneToOnes` | array of object | yes |   |   |
+| `oneToOnes[].id` | string | yes |   |   |
+| `oneToOnes[].personId` | string or null | yes |   |   |
+| `oneToOnes[].state` | `"booked"`, `"pending"`, `"unpaid"`, `"cancelled"`, `"late_cancelled"`, `"excused"`, `"attended"`, `"no_show"`, `"cancelled_by_us"`, `"moved"`, `"expired"` or null | yes |   |   |
+| `oneToOnes[].serviceId` | string or null | yes |   |   |
+| `oneToOnes[].lengthId` | string or null | yes |   |   |
+| `oneToOnes[].title` | string or null | yes |   |   |
+| `oneToOnes[].minutes` | number | yes |   |   |
+| `oneToOnes[].startsAt` | string | yes |   |   |
+| `oneToOnes[].endsAt` | string | yes |   |   |
+| `oneToOnes[].timeZone` | string or null | yes |   |   |
+| `oneToOnes[].staffMember` | object or null | yes |   |   |
+| `oneToOnes[].staffMember.id` | string | yes |   |   |
+| `oneToOnes[].staffMember.name` | string or null | yes |   |   |
+| `oneToOnes[].staffMember.photo` | string or null | yes |   |   |
+| `oneToOnes[].room` | string or null | yes |   |   |
+| `oneToOnes[].uses` | number or null | yes |   | Sessions of a pass or membership it used; null: none |
+| `oneToOnes[].owes` | number or null | yes |   | Still to pay at the business; null for nothing |
+| `oneToOnes[].freeUntil` | string or null | yes |   | While booked: until when cancelling or moving it is free; null once it is not |
+| `oneToOnes[].video` | boolean | yes |   |   |
+| `oneToOnes[].videoLink` | string or null | yes |   | Where to meet, for one by video that is booked |
+
+### cancelOneToOne
+
+Cancel one of the signed-in customer's own one to ones, or a child's of theirs. First without `confirm`: the host says whether a cancel now is free (the sessions go back, nothing to pay) or late (they stay used, or the price is still to pay). Then with `confirm: true` and `expect` set to that answer: cancelled as said, or refused when it has become late meanwhile, so nobody loses a session they were told they would keep. Once it has started it cannot be cancelled.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `customer` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `appointmentId` | string | yes | min length 1, max length 64 |   |
+| `confirm` | boolean |   | default `false` |   |
+| `expect` | `"free"`, `"late"` |   |   | What the preview said |
+
+#### Output
+
+No fields.
+
+### moveOneToOne
+
+Move one of the signed-in customer's own one to ones, or a child's of theirs, to another free time, as long as it was booked for though the business has changed its lengths since, with the same person or another who is free (staffMemberId). Free until the moment a cancel stops being free, and refused after it. What paid, and how many sessions it uses, move with it, and when it stops being free to cancel stays counted from the first time it was booked for. All in one step: refused whole, the booking as it was, when the time is taken.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `customer` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `appointmentId` | string | yes | min length 1, max length 64 |   |
+| `startsAt` | string (date-time) | yes | pattern `^(?:(?:\d\d[2468][048]\|\d\d[13579][26]\|\d\d0[48]\|[02468][048]00\|[13579][26]00)-02-29\|\d{4}-(?:(?:0[13578]\|1[02])-(?:0[1-9]\|[12]\d\|3[01])\|(?:0[469]\|11)-(?:0[1-9]\|[12]\d\|30)\|(?:02)-(?:0[1-9]\|1\d\|2[0-8])))T(?:(?:[01]\d\|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$` |   |
+| `staffMemberId` | string |   | min length 1, max length 64 | Left out: the same person |
+
+#### Output
+
+No fields.
+
+### coachOneToOnes
+
+The signed-in staff member's own one to ones on one local date (default today): who, what, when and where, with those marked done or not come. Never another's. Read-only.
+
+|  |  |
+| --- | --- |
+| Risk | `read` |
+| Audiences | `staff` |
+| Permission | `bookings:staffmember` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `date` | string |   | pattern `^\d{4}-\d{2}-\d{2}$` | The local date, YYYY-MM-DD; left out, today |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `date` | string | yes |   |   |
+| `timeZone` | string | yes |   |   |
+| `profile` | boolean | yes |   | Whether their staff account is set up to give one to ones and classes |
+| `sessions` | array of object | yes |   |   |
+| `sessions[].id` | string | yes |   |   |
+| `sessions[].startsAt` | string | yes |   |   |
+| `sessions[].endsAt` | string | yes |   |   |
+| `sessions[].minutes` | number | yes |   |   |
+| `sessions[].state` | `"booked"`, `"pending"`, `"unpaid"`, `"cancelled"`, `"late_cancelled"`, `"excused"`, `"attended"`, `"no_show"`, `"cancelled_by_us"`, `"moved"`, `"expired"` or null | yes |   |   |
+| `sessions[].title` | string or null | yes |   |   |
+| `sessions[].client` | object or null | yes |   |   |
+| `sessions[].client.id` | string | yes |   |   |
+| `sessions[].client.name` | string or null | yes |   |   |
+| `sessions[].room` | string or null | yes |   |   |
+| `sessions[].video` | boolean | yes |   |   |
+
+### coachOneToOne
+
+One of the signed-in staff member's own one to ones: who it is for, when and where, the staff note, what pays for it with how many sessions are left, and when they last came to one of theirs. Another's is not found. Read-only.
+
+|  |  |
+| --- | --- |
+| Risk | `read` |
+| Audiences | `staff` |
+| Permission | `bookings:staffmember` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `appointmentId` | string | yes | min length 1, max length 64 |   |
+
+#### Output
+
+No fields.
+
+### coachMark
+
+The signed-in staff member marks one of their own one to ones on its day, once it has started: done (they came) or no_show (they did not; the session stays used). One may be changed into the other the same day. Another's is not found. After the day, the desk changes it.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff` |
+| Permission | `bookings:staffmember` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `appointmentId` | string | yes | min length 1, max length 64 |   |
+| `mark` | `"done"`, `"no_show"` | yes |   |   |
+
+#### Output
+
+No fields.
+
+### coachTimes
+
+When the signed-in staff member is free for another one to one like one of their own (the same client, service and length), by day for the next 28 days. Another's is not found. Read-only.
+
+|  |  |
+| --- | --- |
+| Risk | `read` |
+| Audiences | `staff` |
+| Permission | `bookings:staffmember` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `appointmentId` | string | yes | min length 1, max length 64 |   |
+
+#### Output
+
+No fields.
+
+### coachBookNext
+
+The signed-in staff member books the same client's next one to one like one of their own: the same service, length and staff member, at a start time. It is paid for by what the client holds that covers it, else, where the business allows it, at the business when they come. Refused when the staff member is on anything else then or nothing pays. Another's client is not found.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff` |
+| Permission | `bookings:staffmember` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `appointmentId` | string | yes | min length 1, max length 64 | The one it follows: one of their own |
+| `startsAt` | string (date-time) | yes | pattern `^(?:(?:\d\d[2468][048]\|\d\d[13579][26]\|\d\d0[48]\|[02468][048]00\|[13579][26]00)-02-29\|\d{4}-(?:(?:0[13578]\|1[02])-(?:0[1-9]\|[12]\d\|3[01])\|(?:0[469]\|11)-(?:0[1-9]\|[12]\d\|30)\|(?:02)-(?:0[1-9]\|1\d\|2[0-8])))T(?:(?:[01]\d\|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$` | When (coachOneToOne gives nextWeek, the same time a week later) |
+
+#### Output
+
+No fields.
+
+### oneToOnePaid
+
+The desk takes the money for a one to one its client booked to pay for when they came, or, with paid false, puts that right. It records that it was paid and when; it charges nothing itself. Only one booked to be paid for at the business.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff` |
+| Permission | `bookings:desk`, `bookings:appointments` |
+| Button on | `bookings.appointment` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `appointmentId` | string | yes | min length 1, max length 64 |   |
+| `paid` | boolean |   | default `true` |   |
+
+#### Output
+
+No fields.
+
+### oneToOneSetup
+
+Everything the One to ones set-up screen shows: each one to one with its lengths and prices, who gives it and what they cost on top, its booking and cancelling times, whether customers book it themselves and what pays; who could give one, and whether they have set the hours they take them; and the business's own times that apply where one sets none. Read-only.
+
+|  |  |
+| --- | --- |
+| Risk | `read` |
+| Audiences | `staff` |
+| Permission | `bookings:appointments` |
+
+#### Input
+
+No fields.
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `services` | array of object | yes |   |   |
+| `services[].id` | string | yes |   |   |
+| `services[].title` | string | yes |   |   |
+| `services[].description` | string or null | yes |   |   |
+| `services[].online` | boolean | yes |   | Customers can book it themselves |
+| `services[].offered` | boolean | yes |   |   |
+| `services[].lengths` | array of object | yes |   | The first is the service's own |
+| `services[].lengths[].id` | string or null | yes |   |   |
+| `services[].lengths[].minutes` | number | yes |   |   |
+| `services[].lengths[].price` | number or null | yes |   |   |
+| `services[].lengths[].uses` | number | yes |   |   |
+| `services[].staff` | array of object | yes |   |   |
+| `services[].staff[].staffMemberId` | string | yes |   |   |
+| `services[].staff[].extra` | number | yes |   |   |
+| `services[].roomIds` | array of string | yes |   |   |
+| `services[].gapAfter` | number | yes |   |   |
+| `services[].opensDays` | number or null | yes |   | Null: the business's setting |
+| `services[].closesMinutes` | number or null | yes |   |   |
+| `services[].lateMinutes` | number or null | yes |   |   |
+| `services[].whoBooks` | `"members_visitors"`, `"members"`, `"staff"` | yes |   |   |
+| `services[].payThere` | boolean | yes |   |   |
+| `services[].video` | boolean | yes |   |   |
+| `services[].videoLink` | string or null | yes |   |   |
+| `staffMembers` | array of object | yes |   |   |
+| `staffMembers[].id` | string | yes |   |   |
+| `staffMembers[].name` | string | yes |   |   |
+| `staffMembers[].account` | boolean | yes |   | Has a staff account, which giving one to ones needs |
+| `staffMembers[].hours` | boolean | yes |   | Has hours set that they take one to ones |
+| `rooms` | array of object | yes |   |   |
+| `rooms[].id` | string | yes |   |   |
+| `rooms[].name` | string | yes |   |   |
+| `defaults` | object | yes |   |   |
+| `defaults.opensDays` | number | yes |   |   |
+| `defaults.closesMinutes` | number | yes |   |   |
+| `defaults.lateMinutes` | number | yes |   |   |
+
+### oneToOneSave
+
+Save a one to one from its set-up screen, or make a new one (no serviceId): its name, words, lengths with prices, who gives it and what each costs on top, room, gap, when it is booked and until when it is free to cancel, what pays, by video, and whether customers book it themselves (`online`). What is already booked keeps the length, price and sessions it was booked with. A person at the screen only: prices, booking rules and who is qualified are never set by the assistant or other code.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff` |
+| Permission | `bookings:appointments` |
+| Who may call it | a person only (`humanOnly`) |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `serviceId` | string |   | min length 1, max length 64 |   |
+| `title` | string | yes | min length 1, max length 120 |   |
+| `description` | string or null |   | default `null` |   |
+| `lengths` | array of object | yes | at least 1, at most 8 | The first is the service's own |
+| `lengths[].id` | string or null |   | default `null` | One of its other lengths; null for the first or a new one |
+| `lengths[].minutes` | integer | yes | ≥ 5, ≤ 480 |   |
+| `lengths[].price` | number or null | yes |   |   |
+| `lengths[].uses` | integer |   | ≥ 1, ≤ 20, default `1` |   |
+| `staff` | array of object |   | at most 50, default `[]` |   |
+| `staff[].staffMemberId` | string | yes | min length 1, max length 64 |   |
+| `staff[].extra` | number |   | ≥ 0, default `0` |   |
+| `roomIds` | array of string |   | at most 20, default `[]` |   |
+| `gapAfter` | integer |   | ≥ 0, ≤ 240, default `0` |   |
+| `opensDays` | integer or null |   | default `null` |   |
+| `closesMinutes` | integer or null |   | default `null` |   |
+| `lateMinutes` | integer or null |   | default `null` |   |
+| `whoBooks` | `"members_visitors"`, `"members"` |   | default `"members_visitors"` |   |
+| `payThere` | boolean |   | default `false` |   |
+| `video` | boolean |   | default `false` |   |
+| `videoLink` | string (starts_with) or null |   | default `null` |   |
+| `online` | boolean | yes |   | Customers can book it themselves |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `result` | `"saved"` | yes |   |   |
+| `serviceId` | string | yes |   |   |
+| `online` | boolean | yes |   |   |
+| `lengthIds` | array of string or null | yes |   | Each length's id, in the order given: null for the first, the service's own |
+
+### rooms
+
+The rooms a customer can book for themselves (a sauna, a recovery room, a studio, a court): each with its words, photo, how many it fits, whether it is theirs alone or shared by the place, its lengths, whether a plan of theirs includes it, else what it costs from, and the next time it is free. Only those a person has opened to customers. Every free time is roomTimes. Read-only.
+
+|  |  |
+| --- | --- |
+| Risk | `read` |
+| Audiences | `customer`, `public` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `personId` | string |   | min length 1, max length 64 | A child of theirs (see family); left out, themselves |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `currency` | string or null | yes |   | The currency prices are in (ISO 4217); null until the business has set it |
+| `timeZone` | string or null | yes |   |   |
+| `rooms` | array of object | yes |   |   |
+| `rooms[].id` | string | yes |   |   |
+| `rooms[].name` | string | yes |   |   |
+| `rooms[].about` | string or null | yes |   |   |
+| `rooms[].photo` | map of any or null | yes |   | Its photo, as the host gives it |
+| `rooms[].photo.media` | string | yes |   |   |
+| `rooms[].byPlace` | boolean | yes |   | Shared with others, by the place; false: theirs alone |
+| `rooms[].most` | number or null | yes |   | The most people: in it at once, or in one booking |
+| `rooms[].ages` | object | yes |   |   |
+| `rooms[].ages.from` | number or null | yes |   |   |
+| `rooms[].ages.to` | number or null | yes |   |   |
+| `rooms[].ages.in` | `"years"`, `"months"` | yes |   |   |
+| `rooms[].lengths` | array of object | yes |   | Shortest first |
+| `rooms[].lengths[].id` | string | yes |   | Pass it as lengthId |
+| `rooms[].lengths[].minutes` | number | yes |   |   |
+| `rooms[].included` | boolean | yes |   | A plan of theirs includes it |
+| `rooms[].from` | number or null | yes |   | The lowest it costs them for one person; null: not sold to them |
+| `rooms[].next` | string or null | yes |   | The next time they can start; null: none soon |
+
+### roomTimes
+
+When a room can be booked: its free start times for the next 28 days (or from a time), by day in the business's time zone, for a length and so many people, each with what it costs and, when it is shared, the places left. The host works them out from the room's hours, closed days and everything else in it, the minutes kept free after a booking included. A time that would pass one of the room's limits is given with passes, so they can be told why. Days without a time are left out. Read-only.
+
+|  |  |
+| --- | --- |
+| Risk | `read` |
+| Audiences | `customer`, `public` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `roomId` | string | yes | min length 1, max length 64 |   |
+| `lengthId` | string |   | min length 1, max length 64 | One of the room's lengths; left out, its shortest |
+| `people` | integer |   | ≥ 1, ≤ 1000, default `1` | How many come, them included |
+| `from` | string (date-time) |   | pattern `^(?:(?:\d\d[2468][048]\|\d\d[13579][26]\|\d\d0[48]\|[02468][048]00\|[13579][26]00)-02-29\|\d{4}-(?:(?:0[13578]\|1[02])-(?:0[1-9]\|[12]\d\|3[01])\|(?:0[469]\|11)-(?:0[1-9]\|[12]\d\|30)\|(?:02)-(?:0[1-9]\|1\d\|2[0-8])))T(?:(?:[01]\d\|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$` | From this time (ISO 8601). Default: now |
+| `personId` | string |   | min length 1, max length 64 | A child of theirs (see family); left out, themselves |
+| `roomBookingId` | string |   | min length 1, max length 64 | One of theirs being moved: times as long as it is, for the people it is for |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `timeZone` | string | yes |   |   |
+| `currency` | string or null | yes |   | The currency prices are in (ISO 4217); null until the business has set it |
+| `room` | object | yes |   |   |
+| `room.id` | string | yes |   |   |
+| `room.name` | string | yes |   |   |
+| `room.about` | string or null | yes |   |   |
+| `room.photo` | map of any or null | yes |   | Its photo, as the host gives it |
+| `room.photo.media` | string | yes |   |   |
+| `room.byPlace` | boolean | yes |   | Shared with others, by the place; false: theirs alone |
+| `room.most` | number or null | yes |   | The most people: in it at once, or in one booking |
+| `room.ages` | object | yes |   |   |
+| `room.ages.from` | number or null | yes |   |   |
+| `room.ages.to` | number or null | yes |   |   |
+| `room.ages.in` | `"years"`, `"months"` | yes |   |   |
+| `room.included` | boolean | yes |   | A plan of theirs includes it |
+| `room.lengths` | array of object | yes |   |   |
+| `room.lengths[].id` | string | yes |   | Pass it as lengthId |
+| `room.lengths[].minutes` | number | yes |   |   |
+| `room.lengths[].extra` | number or null | yes |   | What each person after the first adds; null for nothing said |
+| `room.payThere` | boolean | yes |   | Can be booked now and paid for at the business |
+| `room.changeMinutes` | number | yes |   | Free to cancel or move until this long before |
+| `days` | array of object | yes |   |   |
+| `days[].date` | string | yes |   |   |
+| `days[].times` | array of object | yes |   |   |
+| `days[].times[].startsAt` | string | yes |   |   |
+| `days[].times[].endsAt` | string | yes |   |   |
+| `days[].times[].left` | number or null | yes |   | Places left then, when it is shared by the place |
+| `days[].times[].price` | number or null | yes |   | What it costs them paid for on its own then; null: not sold to them |
+| `days[].times[].passes` | `"overlap"`, `"in_row"`, `"in_day"`, `"in_week"` or null | yes |   | The limit they would pass, so it cannot be booked: they have a room at that time already (overlap), two in a row, or the most in a day or a week |
+
+### roomCheck
+
+What a customer is shown before they book a room: which membership of theirs includes it, with how many room bookings are left on it that week now and after, what the extra people add, or what it costs paid for on its own and whether that can be at the business, and until when it can be cancelled or moved. Nothing is held: another person may still take the time. Read-only.
+
+|  |  |
+| --- | --- |
+| Risk | `read` |
+| Audiences | `customer` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `roomId` | string | yes | min length 1, max length 64 |   |
+| `lengthId` | string |   | min length 1, max length 64 | Left out, its shortest |
+| `startsAt` | string (date-time) | yes | pattern `^(?:(?:\d\d[2468][048]\|\d\d[13579][26]\|\d\d0[48]\|[02468][048]00\|[13579][26]00)-02-29\|\d{4}-(?:(?:0[13578]\|1[02])-(?:0[1-9]\|[12]\d\|3[01])\|(?:0[469]\|11)-(?:0[1-9]\|[12]\d\|30)\|(?:02)-(?:0[1-9]\|1\d\|2[0-8])))T(?:(?:[01]\d\|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$` |   |
+| `people` | integer |   | ≥ 1, ≤ 1000, default `1` | How many come, them included |
+| `personId` | string |   | min length 1, max length 64 | A child of theirs (see family); left out, themselves |
+
+#### Output
+
+No fields.
+
+### bookRoom
+
+Book a room for the signed-in customer, or a child the business linked to them (personId): which, how long, when and for how many. A membership of theirs whose plan includes it covers the first person (holderId, or the one the host picks), and any extra people are paid for at the business; or, with payThere, all of it is, where the business allows that. The host refuses a time that is taken or outside the room's hours, more people than fit, too far ahead, too many in a day or a week, and an age it is not for, and says what is left that day. Of two people booking the last place at once one gets it. No money moves here.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `customer` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `roomId` | string | yes | min length 1, max length 64 |   |
+| `lengthId` | string |   | min length 1, max length 64 | Left out, its shortest |
+| `startsAt` | string (date-time) | yes | pattern `^(?:(?:\d\d[2468][048]\|\d\d[13579][26]\|\d\d0[48]\|[02468][048]00\|[13579][26]00)-02-29\|\d{4}-(?:(?:0[13578]\|1[02])-(?:0[1-9]\|[12]\d\|3[01])\|(?:0[469]\|11)-(?:0[1-9]\|[12]\d\|30)\|(?:02)-(?:0[1-9]\|1\d\|2[0-8])))T(?:(?:[01]\d\|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$` |   |
+| `people` | integer |   | ≥ 1, ≤ 1000, default `1` | How many come, them included |
+| `personId` | string |   | min length 1, max length 64 | A child of theirs (see family); left out, themselves |
+| `holderId` | string |   | min length 1, max length 64 | A membership of theirs (roomCheck's holders) |
+| `payThere` | boolean |   | default `false` | Pay for all of it at the business |
+| `amount` | number |   | ≥ 0 | What they were told there is to pay; refused when it has changed |
+
+#### Output
+
+No fields.
+
+### myRooms
+
+The signed-in customer's own room bookings, soonest first (or, with upcoming false, the latest first): which room, when, for how many, what is still to pay and until when it can be cancelled or moved. With personId, a child's the business linked to them; with everyone, theirs and their children's together. Nobody else's exist here. Read-only.
+
+|  |  |
+| --- | --- |
+| Risk | `read` |
+| Audiences | `customer` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `personId` | string |   | min length 1, max length 64 | A child of theirs (see family); left out, themselves |
+| `everyone` | boolean |   | default `false` | Theirs and their children's, in one list |
+| `roomBookingId` | string |   | min length 1, max length 64 | Only this one |
+| `upcoming` | boolean |   | default `true` | Only those booked and not over yet |
+| `limit` | integer |   | ≥ 1, ≤ 50, default `30` |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `currency` | string or null | yes |   | The currency prices are in (ISO 4217); null until the business has set it |
+| `rooms` | array of object | yes |   |   |
+| `rooms[].id` | string | yes |   |   |
+| `rooms[].personId` | string or null | yes |   |   |
+| `rooms[].state` | `"booked"`, `"attended"`, `"cancelled"`, `"cancelled_by_us"`, `"moved"` or null | yes |   |   |
+| `rooms[].roomId` | string or null | yes |   |   |
+| `rooms[].room` | string or null | yes |   |   |
+| `rooms[].about` | string or null | yes |   |   |
+| `rooms[].photo` | map of any or null | yes |   | Its photo, as the host gives it |
+| `rooms[].photo.media` | string | yes |   |   |
+| `rooms[].lengthId` | string or null | yes |   |   |
+| `rooms[].minutes` | number | yes |   |   |
+| `rooms[].startsAt` | string | yes |   |   |
+| `rooms[].endsAt` | string | yes |   |   |
+| `rooms[].timeZone` | string or null | yes |   |   |
+| `rooms[].people` | number | yes |   |   |
+| `rooms[].byPlace` | boolean | yes |   |   |
+| `rooms[].included` | boolean | yes |   | A plan of theirs includes it |
+| `rooms[].owes` | number or null | yes |   | Still to pay at the business; null for nothing |
+| `rooms[].freeUntil` | string or null | yes |   | While booked: until when it can be cancelled or moved; null once it cannot be |
+| `rooms[].open` | boolean | yes |   | The room is still booked by customers, so it can be moved |
+
+### cancelRoom
+
+Cancel one of the signed-in customer's own room bookings, or a child's of theirs, while it is free to (myRooms' freeUntil): the time is open again, a plan's booking goes back, and there is nothing to pay. After that it is refused, and they can still come.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `customer` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `roomBookingId` | string | yes | min length 1, max length 64 |   |
+
+#### Output
+
+No fields.
+
+### moveRoom
+
+Move one of the signed-in customer's own room bookings, or a child's of theirs, to another free time of the same room, as long and for as many people as it is, while it is free to (myRooms' freeUntil). What paid moves with it; what is still to pay is what the new time costs. All in one step: refused whole, the booking as it was, when the time is taken or it is too late.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `customer` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `roomBookingId` | string | yes | min length 1, max length 64 |   |
+| `startsAt` | string (date-time) | yes | pattern `^(?:(?:\d\d[2468][048]\|\d\d[13579][26]\|\d\d0[48]\|[02468][048]00\|[13579][26]00)-02-29\|\d{4}-(?:(?:0[13578]\|1[02])-(?:0[1-9]\|[12]\d\|3[01])\|(?:0[469]\|11)-(?:0[1-9]\|[12]\d\|30)\|(?:02)-(?:0[1-9]\|1\d\|2[0-8])))T(?:(?:[01]\d\|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$` |   |
+| `amount` | number |   | ≥ 0 | What they were told there is to pay then; refused when it has changed |
+
+#### Output
+
+No fields.
+
+### roomDay
+
+Rooms at the desk: every room with what it is (booked whole or by the place, how many it fits), and what is in it on one local date (default today): each booking with who it is for, how many and what is still to pay, each time it is kept for something else and why, and each class and one to one. With roomId, only that room. Read-only.
+
+|  |  |
+| --- | --- |
+| Risk | `read` |
+| Audiences | `staff` |
+| Permission | `bookings:desk` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `date` | string |   | pattern `^\d{4}-\d{2}-\d{2}$` | The local date, YYYY-MM-DD; left out, today |
+| `roomId` | string |   | min length 1, max length 64 |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `date` | string | yes |   |   |
+| `today` | string | yes |   |   |
+| `timeZone` | string | yes |   |   |
+| `currency` | string or null | yes |   |   |
+| `rooms` | array of object | yes |   |   |
+| `rooms[].id` | string | yes |   |   |
+| `rooms[].name` | string | yes |   |   |
+| `rooms[].bookable` | boolean | yes |   | Customers book it themselves |
+| `rooms[].byPlace` | boolean | yes |   |   |
+| `rooms[].most` | number or null | yes |   |   |
+| `rooms[].hours` | string or null | yes |   |   |
+| `rooms[].lengths` | array of object | yes |   |   |
+| `rooms[].lengths[].id` | string | yes |   |   |
+| `rooms[].lengths[].minutes` | number | yes |   |   |
+| `rooms[].items` | array of object | yes |   |   |
+| `rooms[].items[].kind` | `"booking"`, `"block"`, `"class"`, `"other"` | yes |   |   |
+| `rooms[].items[].id` | string or null | yes |   |   |
+| `rooms[].items[].title` | string or null | yes |   | Who booked it, what it is kept for, or the class |
+| `rooms[].items[].startsAt` | string | yes |   |   |
+| `rooms[].items[].endsAt` | string | yes |   |   |
+| `rooms[].items[].freeAt` | string | yes |   | When the room is free again, the minutes kept free after it added |
+| `rooms[].items[].people` | number or null | yes |   | A booking's; null for anything else |
+| `rooms[].items[].personId` | string or null | yes |   |   |
+| `rooms[].items[].included` | boolean | yes |   | A plan includes it |
+| `rooms[].items[].owes` | number or null | yes |   | Still to pay at the desk |
+| `rooms[].items[].paid` | boolean | yes |   |   |
+| `rooms[].items[].lengthId` | string or null | yes |   |   |
+| `rooms[].items[].note` | string or null | yes |   |   |
+
+### roomSlots
+
+Staff pick a time for someone: a room's free start times over the next 28 days (or from a time) for one of its lengths and so many people, by day, with what each costs them. With roomBookingId, for moving that one. Read-only.
+
+|  |  |
+| --- | --- |
+| Risk | `read` |
+| Audiences | `staff` |
+| Permission | `bookings:desk` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `roomId` | string | yes | min length 1, max length 64 |   |
+| `lengthId` | string |   | min length 1, max length 64 |   |
+| `people` | integer |   | ≥ 1, ≤ 1000, default `1` |   |
+| `personId` | string |   | min length 1, max length 64 |   |
+| `from` | string (date-time) |   | pattern `^(?:(?:\d\d[2468][048]\|\d\d[13579][26]\|\d\d0[48]\|[02468][048]00\|[13579][26]00)-02-29\|\d{4}-(?:(?:0[13578]\|1[02])-(?:0[1-9]\|[12]\d\|3[01])\|(?:0[469]\|11)-(?:0[1-9]\|[12]\d\|30)\|(?:02)-(?:0[1-9]\|1\d\|2[0-8])))T(?:(?:[01]\d\|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$` |   |
+| `roomBookingId` | string |   | min length 1, max length 64 |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `timeZone` | string | yes |   |   |
+| `included` | boolean | yes |   | A plan of theirs includes it |
+| `days` | array of object | yes |   |   |
+| `days[].date` | string | yes |   |   |
+| `days[].times` | array of object | yes |   |   |
+| `days[].times[].startsAt` | string | yes |   |   |
+| `days[].times[].endsAt` | string | yes |   |   |
+| `days[].times[].left` | number or null | yes |   | Places left then, when it is shared by the place |
+| `days[].times[].price` | number or null | yes |   | What it costs them paid for on its own then; null: not sold to them |
+| `days[].times[].passes` | `"overlap"`, `"in_row"`, `"in_day"`, `"in_week"` or null | yes |   | The limit they would pass, so it cannot be booked: they have a room at that time already (overlap), two in a row, or the most in a day or a week |
+
+### roomFor
+
+Staff book a room for someone on file: how long (one of its lengths, or any minutes), when and for how many. `pays` is what pays: plan, a membership of theirs that includes the room (extra people are paid for at the desk); there, they pay the room's price when they come; paid, the desk has taken it. Outside the room's hours, further ahead than customers may book, or more often than one person can, it answers ask with what it passes: call again with sure. The room being taken and more people than it fits are refused. So are its ages, and a person on hold or limited in what they can book: a person on the staff goes on by naming the refusal's code in anyway.rules (a hold or a limit needs a reason). Charges nothing itself.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff` |
+| Permission | `bookings:desk` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `roomId` | string | yes | min length 1, max length 64 |   |
+| `personId` | string | yes | min length 1, max length 64 |   |
+| `startsAt` | string (date-time) | yes | pattern `^(?:(?:\d\d[2468][048]\|\d\d[13579][26]\|\d\d0[48]\|[02468][048]00\|[13579][26]00)-02-29\|\d{4}-(?:(?:0[13578]\|1[02])-(?:0[1-9]\|[12]\d\|3[01])\|(?:0[469]\|11)-(?:0[1-9]\|[12]\d\|30)\|(?:02)-(?:0[1-9]\|1\d\|2[0-8])))T(?:(?:[01]\d\|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$` |   |
+| `lengthId` | string |   | min length 1, max length 64 |   |
+| `minutes` | integer |   | ≥ 5, ≤ 1440 | With no lengthId |
+| `people` | integer |   | ≥ 1, ≤ 1000, default `1` |   |
+| `pays` | `"plan"`, `"there"`, `"paid"` |   | default `"plan"` |   |
+| `amount` | number |   | ≥ 0, ≤ 100000 | Left out, the room's price |
+| `note` | string |   | max length 2000 |   |
+| `sure` | boolean |   | default `false` |   |
+| `anyway` | object |   |   | Go ahead although a rule says no (their age, no date of birth, on hold, outside what they can book, before booking opens or after it closes, or past a limit on how much one person books: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason. |
+| `anyway.rules` | array of `"ages"`, `"birth_date_needed"`, `"person_on_hold"`, `"person_limited"`, `"not_open"`, `"closed"`, `"overlap"`, `"in_row"`, `"most_in_day"`, `"most_at_once"` | yes | at least 1, at most 10 | The rules you were shown: each refusal's code. Any other rule still refuses |
+| `anyway.reason` | string |   | max length 300 | Why, in your words |
+
+#### Output
+
+No fields.
+
+### roomMoveFor
+
+Staff move someone's room booking to another time of the same room, as long and for as many people as it is, before it starts. What paid moves with it. Answers ask with what the new time passes, as roomFor does; refused when the room is taken then, or for the person, whom anyway lets past as in roomFor.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff` |
+| Permission | `bookings:desk` |
+| Button on | `bookings.roombooking` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `roomBookingId` | string | yes | min length 1, max length 64 |   |
+| `startsAt` | string (date-time) | yes | pattern `^(?:(?:\d\d[2468][048]\|\d\d[13579][26]\|\d\d0[48]\|[02468][048]00\|[13579][26]00)-02-29\|\d{4}-(?:(?:0[13578]\|1[02])-(?:0[1-9]\|[12]\d\|3[01])\|(?:0[469]\|11)-(?:0[1-9]\|[12]\d\|30)\|(?:02)-(?:0[1-9]\|1\d\|2[0-8])))T(?:(?:[01]\d\|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$` |   |
+| `sure` | boolean |   | default `false` |   |
+| `anyway` | object |   |   | Go ahead although a rule says no (their age, no date of birth, on hold, outside what they can book, before booking opens or after it closes, or past a limit on how much one person books: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason. |
+| `anyway.rules` | array of `"ages"`, `"birth_date_needed"`, `"person_on_hold"`, `"person_limited"`, `"not_open"`, `"closed"`, `"overlap"`, `"in_row"`, `"most_in_day"`, `"most_at_once"` | yes | at least 1, at most 10 | The rules you were shown: each refusal's code. Any other rule still refuses |
+| `anyway.reason` | string |   | max length 300 | Why, in your words |
+
+#### Output
+
+No fields.
+
+### roomCancelFor
+
+Staff cancel someone's room booking: the time is open again and a plan's booking goes back. They are told it is cancelled; the reason is for staff. Money already taken is for the desk to give back.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff` |
+| Permission | `bookings:desk` |
+| Button on | `bookings.roombooking` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `roomBookingId` | string | yes | min length 1, max length 64 |   |
+| `reason` | string |   | max length 500 |   |
+
+#### Output
+
+No fields.
+
+### roomPaid
+
+The desk takes the money for a room booking that has something to pay, or, with paid false, puts that right. It records that it was paid and when; it charges nothing itself.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff` |
+| Permission | `bookings:desk` |
+| Button on | `bookings.roombooking` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `roomBookingId` | string | yes | min length 1, max length 64 |   |
+| `paid` | boolean |   | default `true` |   |
+
+#### Output
+
+No fields.
+
+### roomBlock
+
+Keep a room for something else for a time (cleaning, a party, a repair), so nobody can book it, or close it for some days. When people have it booked then, nothing is changed and the answer is affected with who they are: call again with cancel set to their roomBookingIds, and each is cancelled by the business and told, then the time is blocked. If someone else has booked since, nothing is changed and the answer is affected again. A class or a one to one in the room then is refused, and named: move it first.
+
+|  |  |
+| --- | --- |
+| Risk | `destructive` |
+| Audiences | `staff` |
+| Permission | `bookings:desk` |
+| Approval | a person approves anyone else's call (`personApproves`) |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `roomId` | string | yes | min length 1, max length 64 |   |
+| `startsAt` | string (date-time) | yes | pattern `^(?:(?:\d\d[2468][048]\|\d\d[13579][26]\|\d\d0[48]\|[02468][048]00\|[13579][26]00)-02-29\|\d{4}-(?:(?:0[13578]\|1[02])-(?:0[1-9]\|[12]\d\|3[01])\|(?:0[469]\|11)-(?:0[1-9]\|[12]\d\|30)\|(?:02)-(?:0[1-9]\|1\d\|2[0-8])))T(?:(?:[01]\d\|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$` |   |
+| `endsAt` | string (date-time) | yes | pattern `^(?:(?:\d\d[2468][048]\|\d\d[13579][26]\|\d\d0[48]\|[02468][048]00\|[13579][26]00)-02-29\|\d{4}-(?:(?:0[13578]\|1[02])-(?:0[1-9]\|[12]\d\|3[01])\|(?:0[469]\|11)-(?:0[1-9]\|[12]\d\|30)\|(?:02)-(?:0[1-9]\|1\d\|2[0-8])))T(?:(?:[01]\d\|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$` |   |
+| `reason` | string | yes | min length 1, max length 200 | What for: Cleaning, a private party |
+| `cancel` | array of string |   | at least 1, at most 1000 | The bookings to cancel: every roomBookingId of the affected answer |
+
+#### Output
+
+No fields.
+
+### roomUnblock
+
+Open a blocked time of a room again, so it can be booked. Bookings cancelled for it stay cancelled.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff` |
+| Permission | `bookings:desk` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `blockId` | string | yes | min length 1, max length 64 |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `result` | `"open"` | yes |   |   |
+| `blockId` | string | yes |   |   |
+
+### roomSetup
+
+Everything the Rooms set-up screen shows: each room with whether customers book it, whole or by the place, how many it fits, when it is open, its lengths and prices, the prices at chosen times, its limits and until when a booking is free to change; and how many bookings it has this week. Read-only.
+
+|  |  |
+| --- | --- |
+| Risk | `read` |
+| Audiences | `staff` |
+| Permission | `bookings:timetable` |
+
+#### Input
+
+No fields.
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `currency` | string or null | yes |   |   |
+| `rooms` | array of object | yes |   |   |
+| `rooms[].id` | string | yes |   |   |
+| `rooms[].name` | string | yes | min length 1, max length 120 |   |
+| `rooms[].about` | string or null | yes | default `null` |   |
+| `rooms[].bookable` | boolean | yes |   | Customers can book it |
+| `rooms[].byPlace` | boolean | yes | default `false` | Shared by the place; false: booked whole |
+| `rooms[].most` | integer | yes | ≥ 1, ≤ 1000, default `2` | The most people |
+| `rooms[].hours` | `"business"`, `"staffed"`, `"own"` | yes | default `"business"` |   |
+| `rooms[].step` | `15` or `30` or `60` | yes | default `30` |   |
+| `rooms[].keepFree` | integer | yes | ≥ 0, ≤ 240, default `0` |   |
+| `rooms[].aheadDays` | integer | yes | ≥ 0, ≤ 365, default `14` |   |
+| `rooms[].mostDay` | integer or null | yes | default `1` |   |
+| `rooms[].mostWeek` | integer or null | yes | default `null` |   |
+| `rooms[].backToBack` | boolean | yes | default `false` |   |
+| `rooms[].changeMinutes` | integer | yes | ≥ 0, ≤ 10080, default `240` |   |
+| `rooms[].payThere` | boolean | yes | default `true` |   |
+| `rooms[].agesFrom` | integer or null | yes | default `null` |   |
+| `rooms[].agesTo` | integer or null | yes | default `null` |   |
+| `rooms[].agesIn` | `"years"`, `"months"` | yes | default `"years"` |   |
+| `rooms[].photo` | map of any or null | yes |   |   |
+| `rooms[].photo.media` | string | yes |   |   |
+| `rooms[].exclusive` | boolean | yes |   | One booking at a time, for classes |
+| `rooms[].lengths` | array of object | yes |   |   |
+| `rooms[].lengths[].id` | string | yes |   |   |
+| `rooms[].lengths[].minutes` | integer | yes | ≥ 5, ≤ 1440 |   |
+| `rooms[].lengths[].price` | number or null | yes | default `null` | With a membership; 0 is free, null is not for sale |
+| `rooms[].lengths[].otherPrice` | number or null | yes | default `null` | With none; 0 is free, null is not for sale |
+| `rooms[].lengths[].extraPrice` | number or null | yes | default `null` | Each person after the first |
+| `rooms[].times` | array of object | yes |   |   |
+| `rooms[].times[].weekdays` | array of `"mon"`, `"tue"`, `"wed"`, `"thu"`, `"fri"`, `"sat"`, `"sun"` | yes | at most 7 | None: every day |
+| `rooms[].times[].from` | string | yes | pattern `^([01]\d\|2[0-3]):[0-5]\d$\|^24:00$` |   |
+| `rooms[].times[].until` | string | yes | pattern `^([01]\d\|2[0-3]):[0-5]\d$\|^24:00$` | The first start it does not cover; before `from`: past midnight |
+| `rooms[].times[].prices` | array of object | yes | at most 8 | For each length, by its minutes; null keeps the length's own |
+| `rooms[].times[].prices[].minutes` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 |   |
+| `rooms[].times[].prices[].price` | number or null | yes |   |   |
+| `rooms[].times[].prices[].otherPrice` | number or null | yes |   |   |
+| `rooms[].soon` | number | yes |   | Bookings over the next 7 days |
+
+### roomSave
+
+Save a room from its set-up screen, or make a new one (no roomId): its name and words, whether customers book it, whole or by the place, for how many, when it is open, its lengths and prices, its limits, its ages, and until when a booking is free to change. What is booked already keeps its time and price. Refused when what is booked already does not fit the change. A person at the screen only: prices and booking rules are never set by the assistant or other code.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff` |
+| Permission | `bookings:timetable` |
+| Who may call it | a person only (`humanOnly`) |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `roomId` | string |   | min length 1, max length 64 |   |
+| `name` | string | yes | min length 1, max length 120 |   |
+| `about` | string or null |   | default `null` |   |
+| `bookable` | boolean | yes |   | Customers can book it |
+| `byPlace` | boolean |   | default `false` | Shared by the place; false: booked whole |
+| `most` | integer |   | ≥ 1, ≤ 1000, default `2` | The most people |
+| `hours` | `"business"`, `"staffed"`, `"own"` |   | default `"business"` |   |
+| `step` | `15` or `30` or `60` |   | default `30` |   |
+| `keepFree` | integer |   | ≥ 0, ≤ 240, default `0` |   |
+| `aheadDays` | integer |   | ≥ 0, ≤ 365, default `14` |   |
+| `mostDay` | integer or null |   | default `1` |   |
+| `mostWeek` | integer or null |   | default `null` |   |
+| `backToBack` | boolean |   | default `false` |   |
+| `changeMinutes` | integer |   | ≥ 0, ≤ 10080, default `240` |   |
+| `payThere` | boolean |   | default `true` |   |
+| `agesFrom` | integer or null |   | default `null` |   |
+| `agesTo` | integer or null |   | default `null` |   |
+| `agesIn` | `"years"`, `"months"` |   | default `"years"` |   |
+| `photo` | string or null |   |   | A media id; left out, as it is |
+| `lengths` | array of object | yes | at most 8 |   |
+| `lengths[].id` | string or null |   | default `null` | One it has; null for a new one |
+| `lengths[].minutes` | integer | yes | ≥ 5, ≤ 1440 |   |
+| `lengths[].price` | number or null |   | default `null` | With a membership; 0 is free, null is not for sale |
+| `lengths[].otherPrice` | number or null |   | default `null` | With none; 0 is free, null is not for sale |
+| `lengths[].extraPrice` | number or null |   | default `null` | Each person after the first |
+| `times` | array of object |   | at most 12, default `[]` |   |
+| `times[].weekdays` | array of `"mon"`, `"tue"`, `"wed"`, `"thu"`, `"fri"`, `"sat"`, `"sun"` | yes | at most 7 | None: every day |
+| `times[].from` | string | yes | pattern `^([01]\d\|2[0-3]):[0-5]\d$\|^24:00$` |   |
+| `times[].until` | string | yes | pattern `^([01]\d\|2[0-3]):[0-5]\d$\|^24:00$` | The first start it does not cover; before `from`: past midnight |
+| `times[].prices` | array of object | yes | at most 8 | For each length, by its minutes; null keeps the length's own |
+| `times[].prices[].minutes` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 |   |
+| `times[].prices[].price` | number or null | yes |   |   |
+| `times[].prices[].otherPrice` | number or null | yes |   |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `result` | `"saved"` | yes |   |   |
+| `roomId` | string | yes |   |   |
+| `bookable` | boolean | yes |   |   |
+| `lengthIds` | array of string | yes |   | Each length's id, in the order given |
+
 ### screenClasses
 
 Today's classes on a screen on the wall, from the booking system's timetable as last loaded from a file (the outside connection, not this pack's classes): each one's start and end, its name, its type, its location and its staff member's first name. Never who is booked, nor places left. Called by a screen showing it.
@@ -1065,6 +2297,66 @@ No fields.
 | `classes[].coach` | string or null | yes |   |   |
 
 ## Automations
+
+### roomBooked
+
+**Room booked or moved.** When a room is booked or moved (by the customer, a parent or staff), emails the customer and their parents or guardians which and when, with an add-to-calendar file. Routine email: Room booking confirmations.
+
+|  |  |
+| --- | --- |
+| Trigger | record on bookings.roombooking (created) |
+| Steps | `compose` Check it is still booked; `send` Email the customer (and their guardians) |
+| Gatekeepers | `email-send` |
+
+### roomCancelled
+
+**Room booking cancelled by the business.** When the business cancels a room someone booked, emails the customer and their parents or guardians, and says what they get back. One the customer cancelled themselves sends nothing. Routine email: Room booking cancellations.
+
+|  |  |
+| --- | --- |
+| Trigger | fieldChanged on bookings.roombooking, field state |
+| Steps | `compose` Read what was cancelled; `send` Email the customer (and their guardians) |
+| Gatekeepers | `email-send` |
+
+### oneToOneBooked
+
+**One to one booked or moved.** When a one to one is booked or moved (by the customer, a parent or staff), emails the customer and their parents or guardians what, when, where and who with, with an add-to-calendar file. Routine email: One to one confirmations.
+
+|  |  |
+| --- | --- |
+| Trigger | record on bookings.appointment (created) |
+| Steps | `compose` Check it is still booked; `send` Email the customer (and their guardians) |
+| Gatekeepers | `email-send` |
+
+### oneToOneChanged
+
+**One to one changed by the business.** When staff change who gives a booked one to one, emails the customer and their parents or guardians what it is now. Routine email: One to one changes.
+
+|  |  |
+| --- | --- |
+| Trigger | fieldChanged on bookings.appointment, field staffMember |
+| Steps | `compose` Check it is still booked; `send` Email the customer (and their guardians) |
+| Gatekeepers | `email-send` |
+
+### oneToOneCancelled
+
+**One to one cancelled by the business.** When the business cancels a one to one, emails the customer and their parents or guardians, and says what they get back. One the customer cancelled themselves sends nothing. Routine email: One to one cancellations.
+
+|  |  |
+| --- | --- |
+| Trigger | fieldChanged on bookings.appointment, field state |
+| Steps | `compose` Read what was cancelled; `send` Email the customer (and their guardians) |
+| Gatekeepers | `email-send` |
+
+### oneToOneReminder
+
+**One to one reminder.** Before each booked one to one (24 hours by default), emails the customer and their parents or guardians a reminder. Routine email: One to one reminders.
+
+|  |  |
+| --- | --- |
+| Trigger | dateRelative on bookings.appointment, field startsAt |
+| Steps | `compose` Check it is still booked; `send` Email the customer (and their guardians) |
+| Gatekeepers | `email-send` |
 
 ### bookingConfirmed
 
@@ -1098,12 +2390,22 @@ No fields.
 
 ### classChanged
 
-**Class time or room changed.** When staff change a scheduled class's time, day, end or room (one class, or a series from a date), emails everyone booked or waiting what it is now, with an updated add-to-calendar file; several changes within two minutes make one email. A change of staff member sends nothing. Routine email: Class changes.
+**Class time or room changed.** When staff change a scheduled class's time, day, end or room (one class, or a series from a date), emails everyone booked or waiting what it is now, with an updated add-to-calendar file; several changes within two minutes make one email. A change of staff member is told by its own automation, when the business chose to. Routine email: Class changes.
 
 |  |  |
 | --- | --- |
 | Trigger | record on bookings.class (updated) |
 | Steps | `note` Note what changed; `settle` ; `compose` Read who is booked or waiting; `send` Email each customer (and their guardians); `release` Give up the class's turn |
+| Gatekeepers | `email-send` |
+
+### coachChanged
+
+**Staff member of a class changed.** When somebody else takes a scheduled class, emails everyone booked who takes it now, only when the business chose to tell them (Tell people booked when the staff member changes: off to begin with). Several changes within two minutes make one email, and one changed back makes none. Routine email: Staff member changes.
+
+|  |  |
+| --- | --- |
+| Trigger | record on bookings.class (updated) |
+| Steps | `note` Note who took it before, if people are told; `settle` ; `compose` Read who is booked; `send` Email each customer (and their guardians); `release` Give up the class's turn |
 | Gatekeepers | `email-send` |
 
 ### classCancelled
@@ -1169,6 +2471,8 @@ The operations its code may call through `ctx.ops`, as its manifest asks for the
 - [`public.list`](/reference/operations/public/#publiclist)
 - [`public.get`](/reference/operations/public/#publicget)
 - [`capacity.get`](/reference/operations/capacity/#capacityget)
+- [`capacity.entry`](/reference/operations/capacity/#capacityentry)
+- [`capacity.clashes`](/reference/operations/capacity/#capacityclashes)
 - [`duplicate.check`](/reference/operations/duplicate/#duplicatecheck)
 - [`waitlist.position`](/reference/operations/waitlist/#waitlistposition)
 - [`me.family`](/reference/operations/me/#mefamily)
@@ -1177,8 +2481,18 @@ The operations its code may call through `ctx.ops`, as its manifest asks for the
 - [`extensionSettings.list`](/reference/operations/extensionsettings/#extensionsettingslist)
 - [`notification.send`](/reference/operations/notification/#notificationsend)
 - [`agreement.listHealthNotes`](/reference/operations/agreement/#agreementlisthealthnotes)
+- [`person.may`](/reference/operations/person/#personmay)
 - [`staffing.free`](/reference/operations/staffing/#staffingfree)
 - [`staffing.week`](/reference/operations/staffing/#staffingweek)
+- [`allowance.options`](/reference/operations/allowance/#allowanceoptions)
+- [`staffing.qualify`](/reference/operations/staffing/#staffingqualify)
+- [`staffing.qualifications`](/reference/operations/staffing/#staffingqualifications)
+- [`staffing.hours.list`](/reference/operations/staffing/#staffinghourslist)
 - [`outside.classes`](/reference/operations/outside/#outsideclasses)
+- [`openingHours.day.get`](/reference/operations/openinghours/#openinghoursdayget)
+- [`rooms.free`](/reference/operations/rooms/#roomsfree)
+- [`rooms.passes`](/reference/operations/rooms/#roomspasses)
+- [`rooms.week`](/reference/operations/rooms/#roomsweek)
+- [`rooms.check`](/reference/operations/rooms/#roomscheck)
 
 Host modules it asks for: `ops`, `routine-mail`, `email-send`, `storage`.

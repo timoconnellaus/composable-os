@@ -15,6 +15,9 @@ import { loadOrderCurrency } from "../orders/settings.ts";
 import { viewColumnOf } from "../records/columns.ts";
 import { holdsAccess } from "./access.ts";
 import { type CapacityView, readCapacity } from "./capacity.ts";
+import { readyCircle } from "./circle.ts";
+import { type EntryOptions, type EntryView, readEntries } from "./entry.ts";
+import { type GivenView, readGiven } from "./gives.ts";
 import { type Family, familyOf } from "./guardians.ts";
 import {
   type AnyRow,
@@ -33,23 +36,25 @@ export interface VisibleRecord {
   id: string;
   values: Record<string, unknown>;
   /**
-   * On a record of a sellable object (ADR 0435): the deployment's currency, which every price
-   * of it is in (stage 25: one per deployment), or null until an admin sets one. Absent on any
-   * other object.
+   * On a record of a sellable object (ADR 0435), or one with a price the caller reads (stage
+   * 152): the deployment's currency, which every price of it is in (stage 25: one per
+   * deployment), or null until an admin sets one. Absent on any other object.
    */
   currency?: string | null;
 }
 
 /**
- * The currency a sellable object's prices are in, for a read that returns them: so no client
- * states a currency of its own beside the host's prices. Undefined for an object that is not
- * sellable. One read of the setting.
+ * The currency an object's prices are in, for a read that returns them: so no client states a
+ * currency of its own beside the host's prices. Undefined for an object that is not sellable and
+ * shows the caller no price (a one to one's is only quoted, stage 152). One read of the setting.
  */
 async function currencyOf(
   ctx: Reader,
   object: ObjectDefinition,
 ): Promise<{ currency?: string | null }> {
-  if (!getObject(object.name)?.sellable) return {};
+  const priced =
+    getObject(object.name)?.sellable || object.fields.some((f) => f.fieldType === "currency");
+  if (!priced) return {};
   return { currency: await loadOrderCurrency(ctx.db) };
 }
 
@@ -159,6 +164,7 @@ export async function listVisible(
   input: Pick<ListInput, "filter" | "sort" | "cursor" | "limit">,
 ): Promise<{ items: VisibleRecord[]; nextCursor: string | null; currency?: string | null }> {
   const visible = visibleObject(ctx, object);
+  await readyCircle(ctx, visible);
   const page = await runListQuery<AnyRow & { id: string }>(ctx, visible, input);
   const held = await heldOf(ctx, visible, page.rows);
   return {
@@ -179,6 +185,7 @@ export async function getVisible(
   id: string,
 ): Promise<VisibleRecord> {
   const visible = visibleObject(ctx, object);
+  await readyCircle(ctx, visible);
   // biome-ignore lint/suspicious/noExplicitAny: the source is a registry-driven view, not a key of the typed schema.
   const row = await (ctx.db as any)
     .selectFrom(visibleSource(ctx, visible))
@@ -225,6 +232,7 @@ export async function countVisible(
   filter?: Filter,
 ): Promise<{ count: number; capped: boolean }> {
   const visible = visibleObject(ctx, object);
+  await readyCircle(ctx, visible);
   // biome-ignore lint/suspicious/noExplicitAny: the source is a registry-driven view, not a key of the typed schema.
   const db = ctx.db as any;
   let matching = db.selectFrom(visibleSource(ctx, visible)).select(sql<number>`1`.as("one"));
@@ -252,6 +260,10 @@ export interface RecordAccess {
   count(object: string, filter?: Filter): Promise<{ count: number; capped: boolean }>;
   /** A record's places: the real numbers for staff, what the object's `show` allows otherwise. */
   capacity(object: string, id: string): Promise<CapacityView>;
+  /** What the caller is given for one record of their own at `now` (my.given, ADR 2141). */
+  given(object: string, id: string, key: string, now: string): Promise<GivenView>;
+  /** When the caller (or whoever they may ask about) may take a place, and the limits it passes. */
+  entries(object: string, ids: readonly string[], options: EntryOptions): Promise<EntryView[]>;
   /** A record's stock: the numbers for staff, what the object's `show` allows otherwise. */
   stock(object: string, id: string): Promise<StockView>;
   /**
@@ -300,6 +312,8 @@ export function recordAccess(
     get: (object, id) => getVisible(reader, object, id),
     count: (object, filter) => countVisible(reader, object, filter),
     capacity: (object, id) => readCapacity(reader, object, id),
+    given: (object, id, key, now) => readGiven(reader, object, id, key, now),
+    entries: (object, ids, options) => readEntries(reader, object, ids, options),
     stock: (object, id) => readStock(reader, object, id),
     create: writes?.create ?? none,
     update: writes?.update ?? none,

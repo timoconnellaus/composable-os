@@ -14,6 +14,7 @@ import { SafeAreaProvider, useSafeAreaInsets } from "react-native-safe-area-cont
 import { phoneAlerts, tookAPlace } from "./src/alerts.ts";
 import { AppShell } from "./src/blocks/native-app/app-shell.tsx";
 import { theme } from "./src/blocks/native-base/theme.ts";
+import { forgetCalendar } from "./src/calendar.ts";
 import { hostSession, mediaUrlFor } from "./src/host.ts";
 import { useAppLink } from "./src/link.ts";
 import { keepLook } from "./src/look.ts";
@@ -66,14 +67,14 @@ export default function App() {
 function Shell({ session, alerts, queryClient }: Running) {
   const insets = useSafeAreaInsets();
   const tabs = useTabs(
-    useMemo(() => ({ session, alerts, websiteUrl, mediaUrl }), [session, alerts]),
+    useMemo(() => ({ session, alerts, hostUrl, websiteUrl, mediaUrl }), [session, alerts]),
   );
   const link = useAppLink(TAB_KEYS);
-  const signedIn = useCallback(() => {
+  const refresh = useCallback(() => {
     void keepLook(session);
     void alerts.refresh();
   }, [session, alerts]);
-  useEffect(signedIn, [signedIn]);
+  useEffect(refresh, [refresh]);
   // Back from the phone's settings, where alerts are allowed or not.
   useEffect(() => {
     const back = AppState.addEventListener("change", (state) => {
@@ -81,6 +82,16 @@ function Shell({ session, alerts, queryClient }: Running) {
     });
     return () => back.remove();
   }, [alerts]);
+  const signedOut = useCallback(() => {
+    queryClient.clear();
+    void forgetCalendar().catch(() => undefined);
+    void alerts.signedOut();
+  }, [queryClient, alerts]);
+  const signedIn = useCallback(() => {
+    // The last person's session may have run out with nobody signing them out.
+    void forgetCalendar().catch(() => undefined);
+    refresh();
+  }, [refresh]);
   return (
     <AppShell
       session={session}
@@ -89,12 +100,9 @@ function Shell({ session, alerts, queryClient }: Running) {
       top={insets.top}
       inset={insets.bottom}
       onSignedIn={signedIn}
-      // Nothing of the account stays in memory for whoever signs in next, and no alert of theirs
-      // comes to this phone.
-      onSignedOut={() => {
-        queryClient.clear();
-        void alerts.signedOut();
-      }}
+      // Nothing of the account stays in memory, or on the phone, for whoever signs in next, and no
+      // alert of theirs comes to this phone.
+      onSignedOut={signedOut}
     />
   );
 }

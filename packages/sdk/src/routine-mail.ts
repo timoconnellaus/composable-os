@@ -867,7 +867,7 @@ export function routineMailIssues(manifest: CheckManifest): { path: string; mess
       `Routine mail is sent through the "${ROUTINE_MAIL_MODULE}" module`,
     );
   }
-  if (names.length > 12) contract("routineMail", "At most 12 kinds of routine mail");
+  if (names.length > 20) contract("routineMail", "At most 20 kinds of routine mail");
   for (const [kindName, kind] of Object.entries(kinds)) {
     const base = `routineMail.${kindName}`;
     const about = kind.about;

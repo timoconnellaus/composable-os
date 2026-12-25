@@ -10,6 +10,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { parseEnv } from "node:util";
+import { sourcePictureFiles } from "@composable-os/pictures/files";
 import { createServer } from "vite";
 import { localBucketSettings } from "../../../scripts/s3.mjs";
 import { devPostgresTarget } from "../dev-database.ts";
@@ -113,7 +114,7 @@ let host;
 let server;
 try {
   server = await vite.environments.ssr.runner.import("/src/server.ts");
-  host = server.startHost(server.readSettings(source));
+  host = server.startHost({ ...server.readSettings(source), pictures: sourcePictureFiles() });
 } catch (error) {
   console.error(`cos-host: ${error?.message ?? error}`);
   await vite.close();

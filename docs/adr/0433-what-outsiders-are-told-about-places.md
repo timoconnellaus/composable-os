@@ -52,3 +52,10 @@ pool's. And when what takes the record's places declares requests (a booking's `
 when each, made by one holding a place, enters its first state (`requests: { cancel }`: until
 when a place booked now is cancelled in time). Customer-facing fields: the owner agreed on
 2026-12-11 that the public may see a class's places ("5 of 14 places left").
+
+## Amendment, 2026-12-25 (stage 154, ADR 2140)
+How places are told may be the business's choice: `capacity.showSetting` names a select setting whose
+options are some of `exact`, `low` and `availability`, and `show` stands while it is empty. Bookings'
+"Places left" is one. For something its customer is given (a class's online link) `capacity.get` also
+answers `gives`: when it opens and closes, never the value
+([ADR 2141](2141-a-link-only-people-booked-are-given.md)).

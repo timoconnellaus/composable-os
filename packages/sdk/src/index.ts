@@ -4,8 +4,12 @@
 //   export default defineExtension({ id: "example", version: "1.0.0", contractVersion: 1, ... });
 export { z } from "zod";
 export * from "./acknowledge.ts";
+export * from "./age-words.ts";
+export * from "./ages.ts";
+export * from "./ages-refusal.ts";
 export * from "./agreements.ts";
 export * from "./allowance.ts";
+export * from "./anyway.ts";
 export * from "./archetypes/index.ts";
 export * from "./automation.ts";
 export * from "./automation-check.ts";
@@ -15,18 +19,33 @@ export * from "./by-hand.ts";
 export * from "./calendar-entry.ts";
 export * from "./capacity.ts";
 export * from "./checklists.ts";
+export * from "./circle.ts";
 export * from "./contract.ts";
 export * from "./discount.ts";
 // Calendar dates in a zone, for extension code that stamps "today" on a record: a business's day
-// is its own zone's, never UTC's. (Screens take every display helper from `/display`.)
-export { addDays, dateIn, todayIn } from "./display.ts";
+// is its own zone's, never UTC's; a moment in words, for a sentence a tool answers with; and a price
+// paid again and again in words, for code that titles or tells one (stage 151). (Screens take every
+// display helper from `/display`.)
+export {
+  addDays,
+  dateIn,
+  everyWords,
+  formatClock,
+  formatDay,
+  type PaidEvery,
+  priceWords,
+  todayIn,
+} from "./display.ts";
 export * from "./document.ts";
 export * from "./document-rules.ts";
 export * from "./field-types.ts";
 export * from "./file-fields.ts";
+export * from "./gives.ts";
 export * from "./intake.ts";
 export * from "./journey-signals.ts";
+export * from "./keeps-hours.ts";
 export * from "./layouts.ts";
+export * from "./limits.ts";
 export * from "./located.ts";
 export * from "./manifest.ts";
 export * from "./measures.ts";
@@ -38,6 +57,7 @@ export * from "./occupies.ts";
 export * from "./parties.ts";
 export * from "./parts.ts";
 export * from "./permissions.ts";
+export * from "./person-rules.ts";
 export * from "./questions.ts";
 export * from "./quoted.ts";
 export * from "./recurring.ts";

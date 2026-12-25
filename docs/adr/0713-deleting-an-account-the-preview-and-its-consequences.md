@@ -87,3 +87,7 @@ of the period already paid for, and refunds nothing: what cancelling does today.
 - Tried against the payments gatekeeper's test double only; not yet against the provider's test
   mode. Whether the provider still retries an overdue invoice on a `past_due` subscription set to
   end at its period's end is the provider's, and needs a test-mode run.
+
+## Amended 2026-12-25 (stage 155, [ADR 2154](2154-what-the-business-owes-in-credit.md))
+The preview says how much credit goes when the account is deleted, and the amount is part of what
+the customer agreed to: if it changes before they confirm, they are shown the preview again.

@@ -20,9 +20,22 @@ import { type AliasedRawBuilder, type Kysely, type RawBuilder, sql } from "kysel
 import { ident } from "../extensions/naming.ts";
 import { objectTableOf } from "../extensions/schema.ts";
 import { BASE_TABLES, type CoreObjectName, getObject, isCoreObject } from "../fields/index.ts";
-import type { ObjectDefinition } from "../fields/types.ts";
+import type { FieldDefinition, ObjectDefinition } from "../fields/types.ts";
 import { type Principal, staffPrincipal } from "../principals.ts";
-import { type CustomerScope, customerObject, customerScope, unknownObject } from "./customer.ts";
+import {
+  type CircleStanding,
+  circleColumns,
+  circleFields,
+  circleWhere,
+  standingOf,
+} from "./circle.ts";
+import {
+  type CustomerScope,
+  customerObject,
+  customerScope,
+  shownObject,
+  unknownObject,
+} from "./customer.ts";
 import { ownersWhere } from "./guardians.ts";
 import { type NoteViewer, noteScopeWhere } from "./notes.ts";
 import {
@@ -30,10 +43,12 @@ import {
   type PublicScope,
   publicObject,
   publicScope,
+  resolveCondition,
   signedInScope,
 } from "./public.ts";
 import { customerViaScope, type ViaScope, viaObject } from "./via.ts";
 
+export { type CircleStanding, readyCircle } from "./circle.ts";
 export { type CustomerScope, customerProblems } from "./customer.ts";
 export {
   dependantFirstNames,
@@ -80,6 +95,9 @@ export interface Reader extends Viewer {
  * - `public`: the rows the object's `public` declaration covers, its listed fields only.
  * - `via`: for a customer, the rows one of their own records points to, the fields the object's
  *   `customerVia` lists, and what the public may read of it too (ADR 0439).
+ * - `circle`: for a customer, the groups of a circle they are in or can join, the fields the
+ *   object's `circle` lists (ADR 2090). A circle's other objects are `customer` scopes with
+ *   others' records beside the caller's own.
  * - `none`: nothing. The object does not exist for this caller.
  */
 export type Scope =
@@ -87,7 +105,15 @@ export type Scope =
   | CustomerScope
   | PublicScope
   | ViaScope
+  | CircleScope
   | { readonly kind: "none" };
+
+/** A circle's group, for a customer: which rows is `circleWhere`'s to say. */
+export interface CircleScope {
+  readonly kind: "circle";
+  readonly fields: readonly FieldDefinition[];
+  readonly columns: readonly string[];
+}
 
 const NONE: Scope = Object.freeze({ kind: "none" });
 
@@ -113,9 +139,10 @@ export function scopeOf(
       // at least what the public may.
       return (
         customerScope(object, principal.personId) ??
+        (throughOwnRecords ? circleScope(object) : null) ??
         (throughOwnRecords ? customerViaScope(object, principal.personId) : null) ??
         signedInScope(object) ??
-        publicScope(object) ??
+        publicScope(object, true) ??
         NONE
       );
     case "public":
@@ -129,6 +156,11 @@ export function scopeOf(
       // A principal this code does not know sees nothing.
       return NONE;
   }
+}
+
+function circleScope(object: ObjectDefinition): CircleScope | null {
+  if (object.circle?.role !== "group") return null;
+  return { kind: "circle", fields: circleFields(object), columns: [...circleColumns(object)] };
 }
 
 /**
@@ -150,6 +182,8 @@ export function visibleObject(ctx: Viewer, object: string | ObjectDefinition): O
       return publicObject(definition, scope);
     case "via":
       return viaObject(definition, scope);
+    case "circle":
+      return shownObject(definition, scope.fields);
     case "none":
       throw unknownObject(definition.name);
   }
@@ -211,7 +245,12 @@ export function visibleSource(
   alias?: string,
 ): VisibleSource<AnyRow, string> {
   const definition = resolve(object);
-  return sourceOf(scopeOf(ctx.principal, definition), definition, alias ?? definition.source);
+  return sourceOf(
+    scopeOf(ctx.principal, definition),
+    definition,
+    alias ?? definition.source,
+    standingOf(ctx, definition),
+  );
 }
 
 /**
@@ -237,7 +276,12 @@ function reachedWhere(scope: ViaScope): RawBuilder<unknown> {
   const { link } = scope;
   // Their own records, and a live dependant's where the `from` object opens to guardians
   // (ADR 0540): a child's booking's class.
-  const owners = ownersWhere(link.owner, scope.personId, link.dependants);
+  const owners = ownersWhere(
+    link.owner,
+    scope.personId,
+    link.dependants,
+    onlyWhen(link.dependantsWhen),
+  );
   return sql`id IN (SELECT ${sql.ref(link.pointer)} FROM ${sql.table(link.source)} WHERE ${owners} AND ${sql.ref(link.pointer)} IS NOT NULL)`;
 }
 
@@ -245,6 +289,8 @@ function sourceOf(
   scope: Scope,
   definition: ObjectDefinition,
   name: string,
+  /** Whether the caller takes part in the object's circle, once asked (ADR 2090). */
+  standing: CircleStanding | null = null,
 ): VisibleSource<AnyRow, string> {
   switch (scope.kind) {
     case "all":
@@ -254,7 +300,28 @@ function sourceOf(
       // in the source at all, so no filter, sort or select can reach it. Registry columns are
       // trusted identifiers (fields/types.ts); the person id is a bound parameter. On an object
       // that opens to guardians, a live dependant's rows are the caller's too (ADR 0540).
-      const own = ownersWhere(scope.column, scope.personId, scope.dependants);
+      const own = ownersWhere(
+        scope.column,
+        scope.personId,
+        scope.dependants,
+        onlyWhen(scope.dependantsWhen),
+      );
+      const others = scope.circle ? circleWhere(definition, standing) : null;
+      if (others) {
+        // With records people make for each other (ADR 2090): others' too, showing only what the
+        // circle lists. The column that says whose a record is stays empty on every one of theirs.
+        const read = circleColumns(definition);
+        const columns = sql.join(
+          scope.columns.map((column) =>
+            read.has(column)
+              ? sql.ref(column)
+              : sql`CASE WHEN ${own} THEN ${sql.ref(column)} END AS ${sql.ref(column)}`,
+          ),
+        );
+        return sql<AnyRow>`(SELECT ${columns} FROM ${sql.table(definition.source)} WHERE ${own} OR ${others})`.as(
+          name,
+        );
+      }
       if (!scope.shared) {
         const columns = sql.join(scope.columns.map((column) => sql.ref(column)));
         return sql<AnyRow>`(SELECT ${columns} FROM ${sql.table(definition.source)} WHERE ${own})`.as(
@@ -303,6 +370,12 @@ function sourceOf(
         name,
       );
     }
+    case "circle": {
+      const columns = sql.join(scope.columns.map((column) => sql.ref(column)));
+      return sql<AnyRow>`(SELECT ${columns} FROM ${sql.table(definition.source)} WHERE ${circleWhere(definition, standing)})`.as(
+        name,
+      );
+    }
     case "none":
       throw unknownObject(definition.name);
   }
@@ -333,16 +406,35 @@ function conditionSql(conditions: readonly Condition[] | null): RawBuilder<unkno
   return sql`(${sql.join(conditions.map(oneConditionSql), sql` AND `)})`;
 }
 
+/** `guardians.when` as SQL (ADR 2072), or null when every dependant's record is read. */
+function onlyWhen(conditions: readonly Condition[] | null): RawBuilder<unknown> | null {
+  return conditions?.length ? conditionSql(conditions) : null;
+}
+
 function oneConditionSql(condition: Condition): RawBuilder<unknown> {
   // `via` alone: the record pointed to is in its object's public source and meets its own `when`.
   if (condition.public) {
     return sql`${sql.ref(condition.column)} IN (SELECT id FROM ${sql.table(condition.public.source)} WHERE ${conditionSql(condition.public.conditions)})`;
   }
+  // What the business chose in the extension's settings, else the setting's default.
+  if (condition.setting) {
+    const { extension, name } = condition.setting;
+    const stored = sql`(SELECT s.value ->> ${name} FROM core_extension_settings s WHERE s.extension_id = ${extension})`;
+    const declared = sql`(SELECT e.manifest -> 'settings' -> ${name} ->> 'default' FROM core_extensions e WHERE e.id = ${extension})`;
+    return sql`coalesce(nullif(${stored}, ''), ${declared}) IN (${sql.join(condition.values.map((value) => sql`${value}`))})`;
+  }
+  // A tick box of the record pointed to. Not ticked: also when it points to none.
+  if (condition.is !== undefined && condition.via) {
+    const ticked = sql`${sql.ref(condition.column)} IN (SELECT id FROM ${sql.table(condition.via.source)} WHERE ${sql.ref(condition.via.column)} IS TRUE)`;
+    return condition.is ? ticked : sql`(${ticked}) IS NOT TRUE`;
+  }
   // A tick box: ticked, or not ticked, which an empty one is too.
   if (condition.is !== undefined) {
-    return condition.is
-      ? sql`${sql.ref(condition.column)} IS TRUE`
-      : sql`${sql.ref(condition.column)} IS NOT TRUE`;
+    const box = sql.ref(condition.via?.column ?? condition.column);
+    const ticked = condition.is ? sql`${box} IS TRUE` : sql`${box} IS NOT TRUE`;
+    return condition.via
+      ? sql`${sql.ref(condition.column)} IN (SELECT id FROM ${sql.table(condition.via.source)} WHERE ${ticked})`
+      : ticked;
   }
   const values = sql.join(condition.values.map((value) => sql`${value}`));
   return condition.via
@@ -390,9 +482,32 @@ export function ownReadSource(
 ): VisibleSource<AnyRow, string> {
   const scope = scopeOf(ctx.principal, object);
   if (scope.kind !== "customer") throw unknownObject(object.name);
-  return sql<AnyRow>`(SELECT id, ${sql.ref(scope.column)} AS owner FROM ${sql.table(object.source)} WHERE ${ownersWhere(scope.column, scope.personId, scope.dependants)})`.as(
+  return sql<AnyRow>`(SELECT id, ${sql.ref(scope.column)} AS owner FROM ${sql.table(object.source)} WHERE ${ownersWhere(scope.column, scope.personId, scope.dependants, onlyWhen(scope.dependantsWhen))})`.as(
     alias,
   );
+}
+
+/**
+ * Whether the guardians of this record's Person may read it (ADR 0540): the object opens to
+ * guardians, and the record meets its `guardians.when` where it has one (ADR 2072). For work that
+ * tells a guardian about a record without them asking (routine mail): what they may not read is
+ * not sent to them either. Whose guardian someone is, is asked apart.
+ */
+export async function opensToGuardians(
+  db: Kysely<CoreDatabase>,
+  object: ObjectDefinition,
+  id: string,
+): Promise<boolean> {
+  const declared = object.customer?.guardians;
+  if (!declared) return false;
+  const when = resolveCondition(object, declared, "customer.guardians");
+  if (typeof when === "string") throw new Error(`${object.name}: ${when}`);
+  if (!when?.length) return true;
+  const { rows } =
+    await sql`SELECT 1 FROM ${sql.table(object.source)} WHERE id = ${id} AND ${conditionSql(when)}`.execute(
+      db,
+    );
+  return rows.length > 0;
 }
 
 /**

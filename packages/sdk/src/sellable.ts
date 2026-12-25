@@ -319,6 +319,103 @@ export interface RecurringSpec {
    * confirm; the platform only holds the number.
    */
   coolingOff?: { setting: string };
+  /**
+   * The plan's prices (stage 151, ADR 2110): another object of this extension, each record one
+   * price of one plan: how much, how often it is paid and how long it lasts. With it, the plan's
+   * own `sellable.price` is only what an older plan had: the upgrade gives each plan that has one
+   * and no price record one record of that amount every `interval`, once, and nothing reads the
+   * field after. See PlanPricesSpec.
+   */
+  prices?: PlanPricesSpec;
+  /**
+   * The day everybody pays (stage 151, ADR 2112): the extension's settings for the whole business
+   * and, optionally, the plan's own fields that take their place. See PlanPayDaySpec.
+   */
+  payDay?: PlanPayDaySpec;
+  /**
+   * What someone pays once, on joining (stage 160, ADR 2200): another object of this extension,
+   * each record one fee of one plan. The host adds them to the first payment, each as its own
+   * line, and never to somebody who already holds a plan of this object. See JoiningFeesSpec.
+   */
+  joiningFees?: JoiningFeesSpec;
+}
+
+/**
+ * Where a plan's joining fees are (ADR 2200). Every value names a field of `object`:
+ *
+ * - `plan`: a required relation to the plan.
+ * - `price`: optional, a relation to one of the plan's prices (`recurring.prices`): the fee is
+ *   charged at that price only. Empty: at every price of the plan.
+ * - `name`: a required text field, what the buyer reads.
+ * - `amount`: a required number or currency field, in the major unit; more than 0.
+ * - `order`: optional, a number: the order fees are listed in.
+ */
+export interface JoiningFeesSpec {
+  object: string;
+  plan: string;
+  price?: string;
+  name: string;
+  amount: string;
+  order?: string;
+}
+
+/** How often a plan's price is paid: by the week, month or year, or `once`, upfront. */
+export const PLAN_PRICE_UNITS = ["week", "month", "year", "once"] as const;
+/** What a price's length is counted in; `none`: no contract. */
+export const PLAN_PRICE_LENGTHS = ["none", "weeks", "months", "payments"] as const;
+/** The most periods of its unit one payment may cover (Stripe's: up to 3 years). */
+export const PLAN_PRICE_MAX_COUNT: Readonly<Record<"week" | "month" | "year", number>> = {
+  week: 52,
+  month: 36,
+  year: 3,
+};
+
+/**
+ * Where a plan's prices are (ADR 2110). Every value names a field of `object`:
+ *
+ * - `plan`: a required relation to the plan.
+ * - `amount`: a required number or currency field, in the major unit; 0 is a price.
+ * - `unit`: a required select of exactly PLAN_PRICE_UNITS; `count`: a number, how many of the unit
+ *   one payment covers (empty: 1; not read for `once`).
+ * - `lengthUnit`: a select of exactly PLAN_PRICE_LENGTHS (empty: none), and `length`, a number: how
+ *   long the price lasts. A price paid `once` needs one, in weeks or months.
+ * - `next`: optional, a relation to the price it moves to when its length is over.
+ * - `shown`: optional, a select with the value `shown`: any other is a price only staff see and sell.
+ *   The object's own `public` must leave the others out: a customer buys only what they may read.
+ * - `order`: optional, a number: the order prices are listed in.
+ * - `saleWindow`: optional date or datetime fields: on sale from and until.
+ */
+export interface PlanPricesSpec {
+  object: string;
+  plan: string;
+  amount: string;
+  unit: string;
+  count: string;
+  lengthUnit: string;
+  length: string;
+  next?: string;
+  shown?: string;
+  order?: string;
+  saleWindow?: { from?: string; until?: string };
+}
+
+/**
+ * One payment day for everybody (ADR 2112). `day` is a select of `joined` and `shared`; when it is
+ * `shared`, a price paid by the week is charged on `weekday` (a select of "1" Monday to "7" Sunday)
+ * and one paid by the month or year on `date` (a number, 1 to 28); the one left empty is the day
+ * each joined. `first`: a select of `days` (the days until the first shared day, by the day) and
+ * `full` (a whole payment for them). `settings` names settings of the extension; `plan` names
+ * fields of the plan, which take the settings' place for a plan whose `day` is filled.
+ */
+export interface PlanPayDaySpec {
+  settings: PlanPayDayFields;
+  plan?: PlanPayDayFields;
+}
+export interface PlanPayDayFields {
+  day: string;
+  weekday: string;
+  date: string;
+  first: string;
 }
 
 /** The longest cooling-off period the host keeps (days); a longer setting reads as this. */
@@ -393,6 +490,10 @@ export const GRANT_SOURCES = [
 const itemSource = z
   .string()
   .regex(/^item\.[a-z][a-zA-Z0-9]{0,39}$/, "item.<field>") as z.ZodType<`item.${string}`>;
+
+const payDayFields = z
+  .object({ day: fieldName, weekday: fieldName, date: fieldName, first: fieldName })
+  .strict();
 
 const recurringGrantSource = z.union([
   z.enum(["item", "subscription", "subscription.holder", "subscription.payer"]),
@@ -480,6 +581,40 @@ export const sellableManifestSchema = z
           .strict()
           .optional(),
         coolingOff: z.object({ setting: fieldName }).strict().optional(),
+        prices: z
+          .object({
+            object: z.string().max(40),
+            plan: fieldName,
+            amount: fieldName,
+            unit: fieldName,
+            count: fieldName,
+            lengthUnit: fieldName,
+            length: fieldName,
+            next: fieldName.optional(),
+            shown: fieldName.optional(),
+            order: fieldName.optional(),
+            saleWindow: z
+              .object({ from: fieldName.optional(), until: fieldName.optional() })
+              .strict()
+              .optional(),
+          })
+          .strict()
+          .optional(),
+        joiningFees: z
+          .object({
+            object: z.string().max(40),
+            plan: fieldName,
+            price: fieldName.optional(),
+            name: fieldName,
+            amount: fieldName,
+            order: fieldName.optional(),
+          })
+          .strict()
+          .optional(),
+        payDay: z
+          .object({ settings: payDayFields, plan: payDayFields.optional() })
+          .strict()
+          .optional(),
         grants: z
           .object({
             object: z.string().max(40),
@@ -635,6 +770,22 @@ export function checkObjectSellable(
         `${path}.onePerPerson`,
         "A plan's trial is already one per person (ADR 0489); onePerPerson is for things bought once",
       );
+    }
+    if (sellable.recurring.prices) {
+      checkPlanPrices(
+        m,
+        name,
+        object,
+        sellable.recurring.prices,
+        `${path}.recurring.prices`,
+        contract,
+      );
+    }
+    if (sellable.recurring.joiningFees) {
+      checkJoiningFees(m, name, object, sellable.recurring, `${path}.recurring`, contract);
+    }
+    if (sellable.recurring.payDay) {
+      checkPayDay(m, object, name, sellable.recurring.payDay, `${path}.recurring.payDay`, contract);
     }
     if (sellable.recurring.grants) {
       checkRecurringGrants(
@@ -1272,6 +1423,267 @@ function checkGrants(
   }
 }
 
+/** Whether a select field offers exactly `values`, no more and no fewer. */
+function offersExactly(field: FieldSpecLike | undefined, values: readonly string[]): boolean {
+  if (field?.type !== "select" || field.many) return false;
+  const own = (field.options ?? []).map((o) => (typeof o === "string" ? o : o.value));
+  return own.length === values.length && values.every((v) => own.includes(v));
+}
+type FieldSpecLike = {
+  type: string;
+  many?: boolean | undefined;
+  options?: readonly (string | { value: string })[] | undefined;
+};
+
+/** `recurring.joiningFees` against the object it names (stage 160, ADR 2200). */
+function checkJoiningFees(
+  m: ExtensionManifest,
+  name: string,
+  plan: ObjectManifest,
+  recurring: NonNullable<SellableManifest["recurring"]>,
+  at: string,
+  contract: (path: string, message: string) => void,
+): void {
+  const fees = recurring.joiningFees;
+  if (!fees) return;
+  const path = `${at}.joiningFees`;
+  const localOf = (object: string) =>
+    object.startsWith(`${m.id}.`) ? object.slice(m.id.length + 1) : object;
+  const local = localOf(fees.object);
+  const object = Object.hasOwn(m.objects, local) ? m.objects[local] : undefined;
+  if (!object || local === name) {
+    contract(`${path}.object`, `"${fees.object}" must be another of this extension's objects`);
+    return;
+  }
+  if (object.sellable) {
+    contract(`${path}.object`, `${local} is itself sellable; a joining fee is not sold on its own`);
+  }
+  const field = (key: string) =>
+    Object.hasOwn(object.fields, key) ? object.fields[key] : undefined;
+  const to = field(fees.plan);
+  if (to?.type !== "relation" || to.many || to.to !== `${m.id}.${name}` || !to.required) {
+    contract(
+      `${path}.plan`,
+      `"${fees.plan}" must be a required relation (one record) of ${local} to ${m.id}.${name}`,
+    );
+  }
+  if (fees.price !== undefined) {
+    const f = field(fees.price);
+    const prices = recurring.prices ? `${m.id}.${localOf(recurring.prices.object)}` : null;
+    if (f?.type !== "relation" || f.many || !prices || f.to !== prices) {
+      contract(
+        `${path}.price`,
+        `"${fees.price}" must be a relation (one record) of ${local} to the object holding ${name}'s prices`,
+      );
+    }
+  }
+  const text = field(fees.name);
+  if (text?.type !== "text" || !text.required) {
+    contract(`${path}.name`, `"${fees.name}" must be a required text field of ${local}`);
+  }
+  const amount = field(fees.amount);
+  if (
+    (amount?.type !== "number" && amount?.type !== "currency") ||
+    amount.many ||
+    !amount.required
+  ) {
+    contract(
+      `${path}.amount`,
+      `"${fees.amount}" must be a required number or currency field of ${local}`,
+    );
+  }
+  const currency = (f: typeof amount) => (f?.type === "currency" ? (f.currency ?? null) : null);
+  const planPrice = plan.sellable ? plan.fields[plan.sellable.price] : undefined;
+  if (amount && planPrice && currency(amount) !== currency(planPrice)) {
+    contract(`${path}.amount`, `"${fees.amount}" must be in the currency ${name}'s price is in`);
+  }
+  if (fees.order !== undefined) {
+    const f = field(fees.order);
+    if (f?.type !== "number" || f.many) {
+      contract(`${path}.order`, `"${fees.order}" must be a number field of ${local}`);
+    }
+  }
+}
+
+/** `recurring.prices` against the object it names (stage 151, ADR 2110). */
+function checkPlanPrices(
+  m: ExtensionManifest,
+  name: string,
+  plan: ObjectManifest,
+  prices: NonNullable<NonNullable<SellableManifest["recurring"]>["prices"]>,
+  path: string,
+  contract: (path: string, message: string) => void,
+): void {
+  const local = prices.object.startsWith(`${m.id}.`)
+    ? prices.object.slice(m.id.length + 1)
+    : prices.object;
+  const object = Object.hasOwn(m.objects, local) ? m.objects[local] : undefined;
+  if (!object || local === name) {
+    contract(`${path}.object`, `"${prices.object}" must be another of this extension's objects`);
+    return;
+  }
+  if (object.sellable) {
+    contract(
+      `${path}.object`,
+      `${local} is itself sellable; a plan's price is not sold on its own`,
+    );
+  }
+  const field = (key: string) =>
+    Object.hasOwn(object.fields, key) ? object.fields[key] : undefined;
+  const to = field(prices.plan);
+  if (to?.type !== "relation" || to.many || to.to !== `${m.id}.${name}` || !to.required) {
+    contract(
+      `${path}.plan`,
+      `"${prices.plan}" must be a required relation (one record) of ${local} to ${m.id}.${name}`,
+    );
+  }
+  const amount = field(prices.amount);
+  if (
+    (amount?.type !== "number" && amount?.type !== "currency") ||
+    amount.many ||
+    !amount.required
+  ) {
+    contract(
+      `${path}.amount`,
+      `"${prices.amount}" must be a required number or currency field of ${local}`,
+    );
+  }
+  const currency = (f: typeof amount) => (f?.type === "currency" ? (f.currency ?? null) : null);
+  const planPrice = plan.sellable ? plan.fields[plan.sellable.price] : undefined;
+  if (amount && planPrice && currency(amount) !== currency(planPrice)) {
+    contract(`${path}.amount`, `"${prices.amount}" must be in the currency ${name}'s price is in`);
+  }
+  // A plan paid once, upfront, grants from an order: there is no subscription to name.
+  const grants = plan.sellable?.recurring?.grants;
+  const granted = grants ? m.objects[grants.object.replace(`${m.id}.`, "")] : undefined;
+  for (const [target, source] of Object.entries(grants?.set ?? {})) {
+    if (source === "subscription" && granted?.fields[target]?.required) {
+      contract(
+        path,
+        `${grants?.object}.${target} is required, and a plan paid once has no subscription to fill it`,
+      );
+    }
+  }
+  const unit = field(prices.unit);
+  if (!offersExactly(unit, PLAN_PRICE_UNITS) || !unit?.required) {
+    contract(
+      `${path}.unit`,
+      `"${prices.unit}" must be a required select of ${local} offering ${PLAN_PRICE_UNITS.join(", ")}`,
+    );
+  }
+  if (!offersExactly(field(prices.lengthUnit), PLAN_PRICE_LENGTHS)) {
+    contract(
+      `${path}.lengthUnit`,
+      `"${prices.lengthUnit}" must be a select of ${local} offering ${PLAN_PRICE_LENGTHS.join(", ")}`,
+    );
+  }
+  for (const key of ["count", "length", "order"] as const) {
+    const named = prices[key];
+    if (named === undefined) continue;
+    const f = field(named);
+    if (f?.type !== "number" || f.many) {
+      contract(`${path}.${key}`, `"${named}" must be a number field of ${local}`);
+    }
+  }
+  if (prices.next !== undefined) {
+    const f = field(prices.next);
+    if (f?.type !== "relation" || f.many || f.to !== `${m.id}.${local}`) {
+      contract(
+        `${path}.next`,
+        `"${prices.next}" must be a relation (one record) to ${m.id}.${local}`,
+      );
+    }
+  }
+  if (prices.shown !== undefined) {
+    const f = field(prices.shown);
+    const offers = (f?.options ?? []).some(
+      (o) => (typeof o === "string" ? o : o.value) === "shown",
+    );
+    if (f?.type !== "select" || !offers) {
+      contract(
+        `${path}.shown`,
+        `"${prices.shown}" must be a select field of ${local} offering shown`,
+      );
+    }
+    // A customer buys only what they may read, so the public must not read a hidden price.
+    if (
+      object.public &&
+      ![object.public.when]
+        .flat()
+        .some(
+          (c) =>
+            c !== undefined &&
+            c.via === undefined &&
+            c.field === prices.shown &&
+            c.in?.length === 1 &&
+            c.in[0] === "shown",
+        )
+    ) {
+      contract(
+        `objects.${local}.public.when`,
+        `${local} is public only while "${prices.shown}" is shown: a price hidden from customers is staff's to sell`,
+      );
+    }
+  }
+  for (const key of ["from", "until"] as const) {
+    const named = prices.saleWindow?.[key];
+    if (named === undefined) continue;
+    const f = field(named);
+    if ((f?.type !== "date" && f?.type !== "datetime") || f.many) {
+      contract(
+        `${path}.saleWindow.${key}`,
+        `"${named}" must be a date or datetime field of ${local}`,
+      );
+    }
+  }
+}
+
+const PAY_DAY_OPTIONS = {
+  day: ["joined", "shared"],
+  weekday: ["1", "2", "3", "4", "5", "6", "7"],
+  first: ["days", "full"],
+} as const;
+
+/** `recurring.payDay` against the settings and the plan's fields it names (ADR 2112). */
+function checkPayDay(
+  m: ExtensionManifest,
+  plan: ObjectManifest,
+  name: string,
+  payDay: NonNullable<NonNullable<SellableManifest["recurring"]>["payDay"]>,
+  path: string,
+  contract: (path: string, message: string) => void,
+): void {
+  const settings = m.settings ?? {};
+  for (const [where, named, own] of [
+    ["settings", payDay.settings, settings],
+    ["plan", payDay.plan, plan.fields],
+  ] as const) {
+    if (!named) continue;
+    const what = where === "settings" ? `setting of ${m.id}` : `field of ${name}`;
+    const find = (key: string) => (Object.hasOwn(own, key) ? own[key] : undefined);
+    for (const key of ["day", "weekday", "first"] as const) {
+      if (!offersExactly(find(named[key]) as FieldSpecLike | undefined, PAY_DAY_OPTIONS[key])) {
+        contract(
+          `${path}.${where}.${key}`,
+          `"${named[key]}" must be a select ${what} offering ${PAY_DAY_OPTIONS[key].join(", ")}`,
+        );
+      }
+    }
+    const date = find(named.date);
+    if (
+      date?.type !== "number" ||
+      date.min === undefined ||
+      date.min < 1 ||
+      (date.max ?? 99) > 28
+    ) {
+      contract(
+        `${path}.${where}.date`,
+        `"${named.date}" must be a number ${what} from 1 to at most 28: every month has the day`,
+      );
+    }
+  }
+}
+
 /**
  * Checks what a plan's subscription grants (ADR 0510), as `checkGrants` checks an order line's:
  * each of these is a way the verified event's batch could otherwise fail, which would leave the
@@ -1456,9 +1868,10 @@ export function checkGrantedHolder(
   for (const target of spendsOnList(h)) {
     for (const clause of target.when ?? []) {
       for (const v of [clause.in, clause.atLeast, clause.below]) {
-        if (typeof v === "string") terms.add(v);
+        if (typeof v === "string") terms.add(v.split(".")[0] as string);
       }
     }
+    if (target.apart) terms.add(target.apart.uses.split(".")[0] as string);
   }
   const customer = customerWritable(m, local);
   for (const term of terms) {

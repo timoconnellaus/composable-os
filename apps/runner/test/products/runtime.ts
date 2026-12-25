@@ -17,6 +17,7 @@ import {
   installShippedExtensions,
   invokeByName,
   newId,
+  personCodeKeys,
   productDefinitionKey,
   refreshSchemaRegistry,
   runProductSetup,
@@ -37,6 +38,9 @@ import { shippedExtensions } from "../../src/extensions/shipped-list.ts";
 import { integrationRuntime } from "../../src/integrations/runtime.ts";
 import { rawSql } from "../database.ts";
 import { db, host, unique } from "../helpers.ts";
+
+/** The keys of check-in codes, PINs and door codes, which the app derives from its own secret. */
+const PERSON_CODES = personCodeKeys("a-made-up-secret-for-the-products-tests");
 
 /** The extension host of a deployment whose product lists `packs`. */
 function deployment(packs: readonly string[]): ExtensionHost {
@@ -85,6 +89,7 @@ export function harnessRuntime(): HarnessRuntime {
     integrations,
     extensionHost,
     automationHost: automationHost(env),
+    personCodes: PERSON_CODES,
     ...(at ? { clock: () => at } : {}),
   });
   /** The account as the pipeline reads it now (its role changes with a pack role). */
@@ -187,6 +192,7 @@ export function harnessRuntime(): HarnessRuntime {
         db,
         integrations,
         extensionHost,
+        personCodes: PERSON_CODES,
         ...(at ? { clock: () => at } : {}),
       });
     },

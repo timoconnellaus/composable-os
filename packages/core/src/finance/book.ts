@@ -18,6 +18,9 @@
 // - **Late**: in a month's book (a close or a month's preview), a source dated in a closed month
 //   that no closed version counted is counted now, in a `late` entry dated the month's first day
 //   and naming the month it belongs to.
+// - **Gym credit** (ADR 2154): what is paid with credit is a sale whose money side is what the
+//   business holds (`held:credit`); a gift card sold is money held and no sale until it is spent;
+//   credit given and credit that ran out are lines of their own in the day's entry.
 // - **Currency**: one currency, the organisation's; a source in another is listed apart in Sales
 //   and summed nowhere.
 import { type CoreDatabase, jsonList } from "@composable-os/db";
@@ -25,6 +28,8 @@ import { type Kysely, sql } from "kysely";
 import { listObjects } from "../fields/index.ts";
 import { loadOrderCurrency } from "../orders/settings.ts";
 import { splitInProportion } from "../orders/tax.ts";
+import { GIFT_CARD_LINE } from "../stored-value/pay.ts";
+import { FEE_CATEGORY, FEE_LINE } from "../subscriptions/fees.ts";
 import type { CountedSource, ReportRow } from "./close.ts";
 import { localDateAt } from "./day.ts";
 import { type BookEntry, type EntryLine, entryKey } from "./entries.ts";
@@ -45,7 +50,8 @@ export const TAX_NOTE =
   "report is the authority.";
 /** What the figures cover (decision 10) and whose call their treatment is. */
 export const COVERS_NOTE =
-  "Covers money taken through the payment provider and recorded by the host, nothing else. Not " +
+  "Covers money taken through the payment provider and recorded by the host, and what was paid " +
+  "with credit, nothing else. A gift card counts as a sale when it is spent, not when it is sold. Not " +
   "accounting or tax advice: how each figure is treated in the books is for the business to " +
   "confirm with its accountant.";
 
@@ -68,6 +74,8 @@ interface SourceRow {
   tax_country: string | null;
   requested_by: string | null;
   approved_by: string | null;
+  /** How the money moved: `stored_value` is gym credit, which moves what is held, not money. */
+  method: string;
 }
 
 interface OrderRow {
@@ -156,18 +164,18 @@ async function readSources(db: Db, span: Span, late: boolean): Promise<SourceRow
     await sql<SourceRow>`
       SELECT 'payment' AS k, ${PAYMENT_ID} AS id, p.order_id, p.amount, p.currency,
         p.received_at AS at, p.tax_amount AS tax, p.tax_country, NULL AS requested_by,
-        NULL AS approved_by
+        NULL AS approved_by, p.method
       FROM core_order_payment p
       WHERE p.outcome = 'applied' AND p.received_at >= ${a} AND p.received_at < ${b} AND ${payments}
       UNION ALL
       SELECT 'payment', ${PAYMENT_ID}, p.order_id, p.amount, p.currency, p.resolved_at,
-        p.tax_amount, p.tax_country, NULL, NULL
+        p.tax_amount, p.tax_country, NULL, NULL, p.method
       FROM core_order_payment p
       WHERE p.outcome = 'late' AND p.resolved = 'honoured' AND p.resolved_at >= ${a}
         AND p.resolved_at < ${b} AND ${payments}
       UNION ALL
       SELECT 'refund', r.id, r.order_id, r.amount, r.currency, r.confirmed_at, r.tax_amount,
-        NULL, r.requested_by, pa.decided_by
+        NULL, r.requested_by, pa.decided_by, r.method
       FROM core_order_refund r LEFT JOIN core_pending_action pa ON pa.id = r.pending_action_id
       WHERE r.status = 'confirmed' AND r.confirmed_at >= ${a} AND r.confirmed_at < ${b}
         AND ${refundOfASale()} AND ${refunds}
@@ -207,6 +215,44 @@ function spanGuards(span: Span, late: boolean): string[] {
     `SELECT count(o.person_id) * 3 + count(o.email) FROM core_order o WHERE o.id IN (SELECT order_id FROM ${refundsIn})`,
     `SELECT coalesce(sum(length(pr.display_name)), 0) + count(pr.id) FROM core_order o JOIN core_person pr ON pr.id = o.person_id WHERE o.id IN (SELECT order_id FROM ${refundsIn})`,
   ];
+}
+
+/**
+ * Credit that changed with no order behind it (ADR 2154): what staff or a rule gave, less what they
+ * took back, and what ran out or was given up. The ledger only ever adds rows, each dated when it
+ * is written, so none of these can arrive late for a closed month.
+ */
+interface CreditRow {
+  what: "given" | "expired";
+  amount: number;
+  at: string;
+}
+
+const CREDIT_WHAT =
+  "CASE WHEN e.kind = 'expire' OR e.rule IN ('expired', 'erased') THEN 'expired' ELSE 'given' END";
+const creditIn = (span: Span) =>
+  `core_stored_value_entry e JOIN core_stored_value v ON v.id = e.stored_value_id WHERE e.created_at >= '${iso(span.starts)}' AND e.created_at < '${iso(span.ends)}' AND e.kind IN ('issue', 'void', 'expire') AND e.rule IN ('staff', 'reward', 'expired', 'erased')`;
+
+async function readCredit(db: Db, span: Span, currency: string): Promise<CreditRow[]> {
+  return (
+    await sql<CreditRow>`
+      SELECT ${sql.raw(CREDIT_WHAT)} AS what, e.amount, e.created_at AS at
+      FROM ${sql.raw(creditIn(span))} AND v.currency = ${currency}
+      ORDER BY e.created_at, e.id
+    `.execute(db)
+  ).rows;
+}
+
+/** A credit row's two lines: what is held for customers against what it cost or gave back. */
+function creditLines(lines: Lines, row: CreditRow) {
+  const up = row.amount > 0;
+  const amount = Math.abs(row.amount);
+  add(lines, { heading: HELD_CREDIT, side: up ? "credit" : "debit", amount });
+  add(lines, {
+    heading: row.what === "given" ? "credit_given" : "held_expired",
+    side: up ? "debit" : "credit",
+    amount,
+  });
 }
 
 /** Order ids to one JSON parameter: a month of 50,000 orders is five reads of each kind. */
@@ -268,6 +314,9 @@ export async function categoryLabels(db: Db): Promise<{
       declared.set(finance.category.key, finance.category.label);
     }
   }
+  // Joining fees and amounts added to a payment (stage 160): the host's own lines.
+  byObject.set(FEE_LINE, FEE_CATEGORY.key);
+  declared.set(FEE_CATEGORY.key, declared.get(FEE_CATEGORY.key) ?? FEE_CATEGORY.label);
   return {
     of: (objectType) => byObject.get(objectType) ?? "other",
     label: (key) =>
@@ -341,6 +390,11 @@ export function piecesOf(
 
 type Lines = Map<string, EntryLine>;
 
+/** What the business owes in credit, gift cards included (ADR 2154): one balance, one heading. */
+const HELD_CREDIT = "held:credit";
+/** A gift card sold is money held, not a sale: the sale is counted when the credit is spent. */
+const isGiftCard = (p: Piece) => p.line.object_type === GIFT_CARD_LINE;
+
 function add(lines: Lines, line: EntryLine) {
   if (line.amount <= 0) return;
   const key = [line.side, line.heading, line.taxCode, line.taxCountry, line.method, line.category]
@@ -355,14 +409,23 @@ function add(lines: Lines, line: EntryLine) {
 function sourceLines(lines: Lines, source: Source, pieces: readonly Piece[]) {
   const sale = source.k === "payment";
   const money: EntryLine = {
-    heading: sale ? "money_in:provider" : "money_out:provider",
+    heading:
+      source.method === "stored_value"
+        ? HELD_CREDIT
+        : sale
+          ? "money_in:provider"
+          : "money_out:provider",
     side: sale ? "debit" : "credit",
     amount: source.amount,
-    method: "provider",
+    ...(source.method === "stored_value" ? {} : { method: "provider" }),
   };
   add(lines, money);
   const side = sale ? "credit" : "debit";
   for (const p of pieces) {
+    if (isGiftCard(p)) {
+      add(lines, { heading: HELD_CREDIT, side, amount: p.gross });
+      continue;
+    }
     add(lines, {
       heading: `${sale ? "sales" : "refunds"}:${p.category}`,
       side,
@@ -481,7 +544,11 @@ export async function moneyBook(
   ].sort((a, b) => a.at.localeCompare(b.at) || a.k.localeCompare(b.k) || a.id.localeCompare(b.id));
   const currency = setCurrency ?? sources[0]?.currency ?? null;
   const counted: CountedSource[] = sources.map((s) => ({ kind: s.k, id: s.id }));
-  const guards = [...spanGuards(range, false), ...(lateSpan ? spanGuards(lateSpan, true) : [])];
+  const guards = [
+    ...spanGuards(range, false),
+    `SELECT coalesce(sum(e.amount), 0) * 3 + count(*) FROM ${creditIn(range)}`,
+    ...(lateSpan ? spanGuards(lateSpan, true) : []),
+  ];
 
   const inCurrency = sources.filter((s) => s.currency.toUpperCase() === currency);
   const elsewhere = sources.filter((s) => s.currency.toUpperCase() !== currency);
@@ -543,6 +610,7 @@ export async function moneyBook(
 
     const belongsTo = source.belongsTo;
     for (const p of counted) {
+      if (isGiftCard(p)) continue;
       const item = group(
         items,
         JSON.stringify([belongsTo, p.category, p.line.object_type, p.line.record_id, p.line.title]),
@@ -607,7 +675,7 @@ export async function moneyBook(
           items: [...new Set(counted.map((p) => p.line.title).filter(Boolean))],
           categories: [...new Set(counted.map((p) => p.category))],
           amount: source.amount,
-          method: "provider",
+          method: source.method === "stored_value" ? "stored_value" : "provider",
           tax,
           taxEstimated: counted.some((p) => p.estimated),
           requestedBy: source.requested_by,
@@ -615,6 +683,16 @@ export async function moneyBook(
         },
       });
     }
+  }
+
+  for (const row of currency ? await readCredit(db, range, currency) : []) {
+    const date = localDateAt(Date.parse(row.at) / 1000, range.zone);
+    const key = entryKey("day", { date });
+    const entry = group(entryLines, key, () => ({
+      entry: { key, kind: "day" as const, date, belongsTo: null },
+      lines: new Map(),
+    }));
+    creditLines(entry.lines, row);
   }
 
   const entries: BookEntry[] = [...entryLines.values()]

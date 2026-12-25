@@ -48,6 +48,7 @@ export * from "./adjudicator/agreement.ts";
 export * from "./adjudicator/review.ts";
 export * from "./adjudicator/reviewers.ts";
 export * from "./adjudicator/run.ts";
+export * from "./ages/index.ts";
 export { askAbout, sendAgreementAskMail } from "./agreements/ask.ts";
 export {
   type AgreementDocument,
@@ -64,6 +65,7 @@ export {
   agreementPoints,
   versionHash,
 } from "./agreements/documents.ts";
+export { hostMailWaiting } from "./agreements/host-mail.ts";
 export { runAgreementRetention } from "./agreements/retention.ts";
 export { runAgreementsDue } from "./agreements/schedule.ts";
 export * from "./ai/cache-review.ts";
@@ -177,6 +179,7 @@ export {
 } from "./devices/devices.ts";
 export * from "./diff.ts";
 export * from "./discounts/index.ts";
+export { purgeDoorEvents, remindDoorCodes } from "./door/code.ts";
 export { runDuplicateCron } from "./duplicates/cron.ts";
 export * from "./duplicates/normalise.ts";
 export * from "./duplicates/rules.ts";
@@ -280,6 +283,7 @@ export * from "./notifications/push.ts";
 export * from "./notifications/routes.ts";
 export * from "./notifications/send.ts";
 export * from "./notifications/types.ts";
+export { HOLIDAY_REGIONS, holidaysOf } from "./opening/holidays.ts";
 export * from "./operation.ts";
 export * from "./operations/a2ui.ts";
 export { runAckDue } from "./operations/ack.ts";
@@ -323,6 +327,7 @@ export * from "./operations/notification.ts";
 export * from "./operations/notification-delivery.ts";
 export * from "./operations/organisation.ts";
 export * from "./operations/person.ts";
+export * from "./operations/photo.ts";
 export type { MyPlaces } from "./operations/places.ts";
 export * from "./operations/plan.ts";
 export * from "./operations/policy.ts";
@@ -364,6 +369,7 @@ export {
 export * from "./orders/index.ts";
 export { runOutsideListsDue } from "./outside/notices.ts";
 export { finishOutsideRemoval } from "./outside/remove.ts";
+export { runOwingDue, runOwingHour } from "./owing/sweep.ts";
 export {
   holdRoleLooksAfter,
   type LooksAfter,
@@ -387,6 +393,20 @@ export {
   identifyPerson,
 } from "./people-codes/identify.ts";
 export { type PersonCodeKeys, personCodeKeys } from "./people-codes/keys.ts";
+export { sendPersonStopMail } from "./person-stops/mail.ts";
+export { PHOTO_LINK_TTL_MS, PHOTOS_ROUTE, type PhotoLinks, photoLinks } from "./photos/links.ts";
+export {
+  type MadePicture,
+  type PictureAnswer,
+  type PictureMaker,
+  setPictureMaker,
+} from "./photos/maker.ts";
+export {
+  MEMBER_FILES_MAX_BYTES,
+  MEMBER_FILES_PER_DAY,
+  MEMBER_PICTURE_TRIES_PER_DAY,
+  purgeMemberFiles,
+} from "./photos/store.ts";
 export {
   type AnyInvocationContext,
   type BatchOutcome,
@@ -425,6 +445,7 @@ export { runTrashPurge, type TrashPurgeOptions } from "./purge.ts";
 export * from "./push/devices.ts";
 export * from "./push/send.ts";
 export * from "./rate-limit.ts";
+export * from "./records/anyway.ts";
 export { BATCH_MAX, jsonList, purgeCutoff, restorableUntil } from "./records/common.ts";
 export {
   BLOB_MAX_ATTEMPTS,
@@ -540,6 +561,12 @@ export * from "./stock/counted-as.ts";
 export * from "./stock/index.ts";
 export * from "./stock/low.ts";
 export * from "./stock/moves.ts";
+export {
+  confirmCreditOrders,
+  ordersWorkDue,
+  sendGiftCards,
+} from "./stored-value/mail.ts";
+export { GIFT_CARD_LINE } from "./stored-value/pay.ts";
 export * from "./subscriptions/index.ts";
 export * from "./support.ts";
 export * from "./sync/ingest.ts";

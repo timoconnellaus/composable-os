@@ -110,9 +110,13 @@ describe("a gym with no payment provider", () => {
     planId = (
       await admin.call<Rec>("record.create", {
         object: "memberships.plan",
-        values: { title: "Unlimited", price: 60, status: "on_sale" },
+        values: { title: "Unlimited", status: "on_sale" },
       })
     ).id;
+    await admin.call("record.create", {
+      object: "memberships.price",
+      values: { plan: planId, amount: 60, unit: "month", count: 1 },
+    });
     const item = await admin.call<Rec>("record.create", {
       object: "shop.item",
       values: { name: "Chalk", whereSold: "both", category: "Equipment" },

@@ -104,3 +104,8 @@ keeps the uses it spent, as "*Paused, used up, void*" above says.
 A guardian reads a linked dependant's holders and their uses: the Memberships pack's membership
 and pass declare `customer.guardians: {}` (read only), and `mine` takes the child's `personId`.
 What pays stays the booking's Person's own holder, whoever booked.
+
+## Amended 2026-12-25 (stage 152, [ADR 2122](2122-what-pays-is-told-before-booking.md))
+
+The order in which holders are tried can be read before the spender is made (`allowance.options`),
+and a customer may name another of their own holders. The rules of which may pay are unchanged.

@@ -36,7 +36,7 @@ End a subscription when its current paid period (or trial) ends: nothing more is
 
 ## subscription.change
 
-Move a subscription to another plan of the same kind (a membership from 3 a week to unlimited). A dearer plan is an upgrade: it takes effect now, and the payment provider charges the rest of the current period at once, prorated; the new plan applies only once that charge is paid, so nothing is given that was not paid for. A cheaper (or same-priced) plan is a downgrade: nothing is refunded or prorated, the customer keeps the current plan until its period ends, and the new price is charged from the next period. What the subscription grants (a membership's classes) follows the plan when it takes effect. Only an active subscription not set to end, with no other change waiting. A signed-in customer changes their own, to a plan on sale; staff any, with subscriptions:manage. Asked of the payment provider: the subscription shows the change once the provider confirms it. A person decides, not an AI assistant.
+Move a subscription to another plan of the same kind (a membership from 3 a week to unlimited). A dearer plan is an upgrade: it takes effect now, and the payment provider charges the rest of the current period at once, prorated; the new plan applies only once that charge is paid, so nothing is given that was not paid for. A cheaper (or same-priced) plan, or one paid at another time (monthly instead of every 2 weeks), is a downgrade: nothing is refunded or prorated, the customer keeps the current plan until its period ends, and the new price is charged from the next period. What the subscription grants (a membership's classes) follows the plan when it takes effect. Only an active subscription not set to end, with no other change waiting. A signed-in customer changes their own, to a plan on sale; staff any, with subscriptions:manage. Asked of the payment provider: the subscription shows the change once the provider confirms it. A person decides, not an AI assistant.
 
 |  |  |
 | --- | --- |
@@ -45,6 +45,7 @@ Move a subscription to another plan of the same kind (a membership from 3 a week
 | Audiences | `staff`, `customer` |
 | Actors | `human` |
 | Also | host-internal (`hostInternal`); not offered to MCP clients (`mcp.expose: false`) |
+| Staff-only input | `anyway` |
 
 ### Input
 
@@ -52,7 +53,11 @@ Move a subscription to another plan of the same kind (a membership from 3 a week
 | --- | --- | --- | --- | --- |
 | `id` | string | yes | min length 1, max length 64 | Subscription id (sbs_…) |
 | `planId` | string | yes | min length 1, max length 64 | The plan to move to (a record of the same object) |
+| `priceId` | string |   | min length 1, max length 64 | Which of that plan's prices; needed when it has several |
 | `reason` | string |   | min length 1, max length 500, default `"Changed by the payer"` | Why |
+| `anyway` | object |   |   | Go ahead although a rule says no (their age, no date of birth, on hold, outside what they can book, before booking opens or after it closes, or past a limit on how much one person books: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason. |
+| `anyway.rules` | array of `"ages"`, `"birth_date_needed"`, `"person_on_hold"`, `"person_limited"`, `"not_open"`, `"closed"`, `"overlap"`, `"in_row"`, `"most_in_day"`, `"most_at_once"` | yes | at least 1, at most 10 | The rules you were shown: each refusal's code. Any other rule still refuses |
+| `anyway.reason` | string |   | max length 300 | Why, in your words |
 
 ### Output
 
@@ -63,6 +68,8 @@ Move a subscription to another plan of the same kind (a membership from 3 a week
 | `kind` | `"upgrade"`, `"downgrade"` | yes |   |   |
 | `effectiveAt` | string or null | yes |   | When a downgrade takes effect (the period's end); null for an upgrade: once paid |
 | `amount` | number | yes |   | The new plan's price per period, minor units, tax included |
+| `interval` | `"week"`, `"month"`, `"year"` | yes |   |   |
+| `intervalCount` | number | yes |   |   |
 | `currency` | string | yes |   |   |
 | `asked` | `"sent"`, `"pending"`, `"unknown"`, `"not_needed"` | yes |   | sent: the provider was asked; unknown: it may or may not have been (its next event decides); not_needed: the same price, nothing to ask |
 | `requested` | `true` | yes |   |   |
@@ -250,6 +257,14 @@ Get one subscription: its plan, price per period, state (trial, active, past due
 | `amount` | number | yes |   | The price of one period, in the currency's minor unit, tax included |
 | `currency` | string | yes |   |   |
 | `interval` | `"week"`, `"month"`, `"year"` | yes |   |   |
+| `intervalCount` | number | yes |   | Paid every this many of `interval` (2 with week: 2 weeks) |
+| `priceId` | string or null | yes |   | The plan's price it was agreed at, when it has several |
+| `committedUntil` | string or null | yes |   | The contract's last moment; null with no contract |
+| `movesAt` | string or null | yes |   | When its price moves to `movesTo`, as agreed at joining; null: it does not |
+| `movesTo` | object or null | yes |   | The price it moves to at `movesAt` |
+| `movesTo.amount` | number | yes |   |   |
+| `movesTo.interval` | `"week"`, `"month"`, `"year"` | yes |   |   |
+| `movesTo.intervalCount` | number | yes |   |   |
 | `taxed` | boolean | yes |   |   |
 | `trialEnd` | string or null | yes |   |   |
 | `currentPeriodStart` | string or null | yes |   |   |
@@ -267,11 +282,13 @@ Get one subscription: its plan, price per period, state (trial, active, past due
 | `failingSince` | string or null |   |   |   |
 | `change` | object or null |   |   | A plan change or a pause asked for and not yet over, or the pause it is in |
 | `change.id` | string | yes |   |   |
-| `change.kind` | `"upgrade"`, `"downgrade"`, `"pause"` | yes |   |   |
+| `change.kind` | `"upgrade"`, `"downgrade"`, `"pause"`, `"move"` | yes |   | move: the price agreed at joining to follow a short one, asked for by the host |
 | `change.state` | `"requested"`, `"waiting"`, `"applied"`, `"lapsed"`, `"withdrawn"` | yes |   | requested: asked of the provider (an upgrade waits for its charge to be paid); waiting: a downgrade from the next period, or a pause not yet started; applied: the pause it is in; lapsed: an upgrade whose charge was never paid |
 | `change.toPlanId` | string or null | yes |   |   |
 | `change.toPlanTitle` | string or null | yes |   |   |
 | `change.toAmount` | number or null | yes |   |   |
+| `change.toInterval` | `"week"`, `"month"`, `"year"` or null | yes |   |   |
+| `change.toIntervalCount` | number or null | yes |   |   |
 | `change.pauseFrom` | string or null | yes |   |   |
 | `change.pauseUntil` | string or null | yes |   | When a pause ends and the provider charges again |
 | `change.effectiveAt` | string or null | yes |   | When a downgrade takes effect (its period's end) |
@@ -314,6 +331,14 @@ A page of subscriptions, newest first unless sorted otherwise. Filter on state, 
 | `items[].amount` | number | yes |   | The price of one period, in the currency's minor unit, tax included |
 | `items[].currency` | string | yes |   |   |
 | `items[].interval` | `"week"`, `"month"`, `"year"` | yes |   |   |
+| `items[].intervalCount` | number | yes |   | Paid every this many of `interval` (2 with week: 2 weeks) |
+| `items[].priceId` | string or null | yes |   | The plan's price it was agreed at, when it has several |
+| `items[].committedUntil` | string or null | yes |   | The contract's last moment; null with no contract |
+| `items[].movesAt` | string or null | yes |   | When its price moves to `movesTo`, as agreed at joining; null: it does not |
+| `items[].movesTo` | object or null | yes |   | The price it moves to at `movesAt` |
+| `items[].movesTo.amount` | number | yes |   |   |
+| `items[].movesTo.interval` | `"week"`, `"month"`, `"year"` | yes |   |   |
+| `items[].movesTo.intervalCount` | number | yes |   |   |
 | `items[].taxed` | boolean | yes |   |   |
 | `items[].trialEnd` | string or null | yes |   |   |
 | `items[].currentPeriodStart` | string or null | yes |   |   |
@@ -331,11 +356,13 @@ A page of subscriptions, newest first unless sorted otherwise. Filter on state, 
 | `items[].failingSince` | string or null |   |   |   |
 | `items[].change` | object or null |   |   | A plan change or a pause asked for and not yet over, or the pause it is in |
 | `items[].change.id` | string | yes |   |   |
-| `items[].change.kind` | `"upgrade"`, `"downgrade"`, `"pause"` | yes |   |   |
+| `items[].change.kind` | `"upgrade"`, `"downgrade"`, `"pause"`, `"move"` | yes |   | move: the price agreed at joining to follow a short one, asked for by the host |
 | `items[].change.state` | `"requested"`, `"waiting"`, `"applied"`, `"lapsed"`, `"withdrawn"` | yes |   | requested: asked of the provider (an upgrade waits for its charge to be paid); waiting: a downgrade from the next period, or a pause not yet started; applied: the pause it is in; lapsed: an upgrade whose charge was never paid |
 | `items[].change.toPlanId` | string or null | yes |   |   |
 | `items[].change.toPlanTitle` | string or null | yes |   |   |
 | `items[].change.toAmount` | number or null | yes |   |   |
+| `items[].change.toInterval` | `"week"`, `"month"`, `"year"` or null | yes |   |   |
+| `items[].change.toIntervalCount` | number or null | yes |   |   |
 | `items[].change.pauseFrom` | string or null | yes |   |   |
 | `items[].change.pauseUntil` | string or null | yes |   | When a pause ends and the provider charges again |
 | `items[].change.effectiveAt` | string or null | yes |   | When a downgrade takes effect (its period's end) |
@@ -344,6 +371,28 @@ A page of subscriptions, newest first unless sorted otherwise. Filter on state, 
 | `items[].change.actionUrl` | string or null | yes |   | The provider's page to confirm an upgrade's charge, while it waits |
 | `items[].change.endOutcome` | `"sent"`, `"pending"`, `"unknown"`, `"refused"` or null | yes |   | What came of ending a pause early: refused or unknown, ask again |
 | `nextCursor` | string or null | yes |   |   |
+
+## subscription.moveSweep
+
+The host's minute step for prices that move by themselves: asks the payment provider for the last days of a short price and then for the price agreed to follow it, as each day comes. Bounded; nothing when nothing is due. The host's own cron only.
+
+|  |  |
+| --- | --- |
+| Permission | `subscriptions:manage` |
+| Risk | `write` |
+| Audiences | `staff` |
+| Actors | `automation` |
+| Also | a host step: never queued for review when the host itself calls it (`hostStep`); not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+No fields.
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `asked` | number | yes |   |   |
 
 ## subscription.offer.export
 
@@ -523,7 +572,7 @@ Withdraw a continuation offer that has not been taken, with a reason: it can no 
 
 ## subscription.pause
 
-Pause a subscription for a set time (a membership frozen for an injury or travel): from now or a later moment until a moment, within the plan's shortest and longest pause. While it is paused the payment provider charges nothing, and what the subscription gives stops (no classes, no access); on the end date the provider resumes it and charges a new period, less the unused time of the period it was paused in. Only an active subscription not set to end, on a plan that allows pauses, with no other change waiting. Staff only, with subscriptions:manage; a customer asks staff. Asked of the payment provider: the subscription shows it paused once the provider confirms. A person decides, not an AI assistant.
+Pause a subscription for a set time (a membership frozen for an injury or travel): from now or a later moment until a moment, within the plan's shortest and longest pause. While it is paused the payment provider charges nothing, and what the subscription gives stops (no classes, no access); on the end date the provider resumes it and charges a new period, less the unused time of the period it was paused in. Only an active subscription not set to end, past its first shared payment day when it has one, on a plan that allows pauses, with no other change waiting. Staff only, with subscriptions:manage; a customer asks staff. Asked of the payment provider: the subscription shows it paused once the provider confirms. A person decides, not an AI assistant.
 
 |  |  |
 | --- | --- |
@@ -612,6 +661,59 @@ Open the payment provider's customer portal for the signed-in customer: the card
 | --- | --- | --- | --- | --- |
 | `url` | string | yes |   |   |
 
+## subscription.quote
+
+What a plan costs at one of its prices, before anyone pays: what is taken today, every payment after it in order (the days before a shared payment day, the price, the last days of a short price, the price it moves to), the contract's last day, and, for a plan paid once upfront (`once`), when it ends. The same answer subscription.start keeps to. A signed-in customer's own trial is counted; a guest has none. Read-only.
+
+|  |  |
+| --- | --- |
+| Permission | `records:read` |
+| Risk | `read` |
+| Audiences | `staff`, `customer`, `public` |
+| Also | host-internal (`hostInternal`) |
+| Staff-only input | `personId` |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `plan` | object | yes |   |   |
+| `plan.object` | string | yes | min length 1, max length 80 | The plan's object |
+| `plan.id` | string | yes | min length 1, max length 64 | The plan |
+| `priceId` | string |   | min length 1, max length 64 | Which of the plan's prices; needed when it has several |
+| `once` | boolean |   | default `false` | The price is one paid once, upfront |
+| `personId` | string |   | min length 1, max length 64 | Staff only: who would hold it. Someone already on such a plan pays no joining fee. |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `planId` | string | yes |   |   |
+| `planTitle` | string | yes |   |   |
+| `priceId` | string or null | yes |   |   |
+| `currency` | string | yes |   |   |
+| `amount` | number | yes |   | One payment, in minor units, tax included |
+| `every` | object or null | yes |   | How often it is paid; null: once |
+| `every.interval` | `"week"`, `"month"`, `"year"` | yes |   |   |
+| `every.count` | number | yes |   |   |
+| `today` | number | yes |   | Taken today, joining fees with it, in minor units |
+| `fees` | array of object | yes |   | Joining fees inside `today`, charged once and never again while the person stays |
+| `fees[].id` | string | yes |   | The fee's record |
+| `fees[].name` | string | yes |   |   |
+| `fees[].amount` | number | yes |   | In minor units, tax included |
+| `trialDays` | number or null | yes |   |   |
+| `freeUntil` | string or null | yes |   | Free until then: nothing is taken today |
+| `payments` | array of object | yes |   | Every payment, in the order they are taken |
+| `payments[].amount` | number | yes |   |   |
+| `payments[].from` | string | yes |   | When the first of them is taken |
+| `payments[].every` | object or null | yes |   | How often; null: one payment by itself |
+| `payments[].every.interval` | `"week"`, `"month"`, `"year"` | yes |   |   |
+| `payments[].every.count` | number | yes |   |   |
+| `payments[].times` | number or null | yes |   | How many; null: until the customer leaves |
+| `committedUntil` | string or null | yes |   | The contract's last moment; null with no contract |
+| `movesAt` | string or null | yes |   | When the price moves to the next one |
+| `endsAt` | string or null | yes |   | When a plan paid once ends by itself |
+
 ## subscription.resume
 
 Keep a subscription going that was set to end when its period does, before that happens: the provider charges the next period as usual. A signed-in customer resumes their own; staff any, with the subscriptions:manage permission. An end date set at the provider another way is refused: staff change it there. Asked of the payment provider: the subscription shows it once the provider confirms. A person decides, not an AI assistant.
@@ -639,7 +741,7 @@ Keep a subscription going that was set to end when its period does, before that 
 
 ## subscription.start
 
-Start a subscription to a plan (a record of an object sold every week, month or year), as a signed-in customer, a guest (with an email address) or staff for someone. Opens the payment provider's own page, which takes the card; the provider charges each period on its own schedule, after the plan's free trial when it has one. A trial is one per person per plan, and only for a signed-in customer (or staff with subscriptions:manage starting it for a person): a guest is charged from the start, and `noTrial` says why no trial was given. Starting again while the page you opened with a trial is still open gives that page. A signed-in customer with a continuation offer (moving their subscription from another platform) takes it with `offerId`: free until their paid-up date, then charged, with no trial on top; with under 48 hours left it is charged at once. Nobody starts one without the agreements the business needs for the plan (its terms, a waiver): refused with rule agreements_due and the documents while any is due, a continuation offer included (a guest passes their acceptances in `agreements`; a signed-in customer agrees first; staff send a link or record paper). The host prices it from the plan: no price is sent. Coming back to `returnUrl` changes nothing: the subscription exists once the provider confirms it. Returns the page's address and what will be charged, in minor units.
+Start a subscription to a plan (a record of an object sold every week, month or year), as a signed-in customer, a guest (with an email address) or staff for someone. Opens the payment provider's own page, which takes the card; the provider charges each period on its own schedule, after the plan's free trial when it has one. A trial is one per person per plan, and only for a signed-in customer (or staff with subscriptions:manage starting it for a person): a guest is charged from the start, and `noTrial` says why no trial was given. Starting again while the page you opened with a trial is still open gives that page. A signed-in customer with a continuation offer (moving their subscription from another platform) takes it with `offerId`: free until their paid-up date, then charged, with no trial on top; with under 48 hours left it is charged at once. Nobody starts one without the agreements the business needs for the plan (its terms, a waiver): refused with rule agreements_due and the documents while any is due, a continuation offer included (a guest passes their acceptances in `agreements`; a signed-in customer agrees first; staff send a link or record paper). The host prices it from the plan: no price is sent, only which of the plan's prices (`priceId`) when it has several, kept as it is now whatever happens to the plan later. Coming back to `returnUrl` changes nothing: the subscription exists once the provider confirms it. Returns the page's address and what will be charged, in minor units.
 
 |  |  |
 | --- | --- |
@@ -647,7 +749,7 @@ Start a subscription to a plan (a record of an object sold every week, month or 
 | Risk | `write` |
 | Audiences | `staff`, `customer`, `public` |
 | Also | host-internal (`hostInternal`); not offered to MCP clients (`mcp.expose: false`) |
-| Staff-only input | `holderPersonId` |
+| Staff-only input | `holderPersonId`, `anyway`, `leaveOutFees` |
 
 ### Input
 
@@ -656,6 +758,7 @@ Start a subscription to a plan (a record of an object sold every week, month or 
 | `plan` | object | yes |   |   |
 | `plan.object` | string | yes | min length 1, max length 80 | The plan's object |
 | `plan.id` | string | yes | min length 1, max length 64 | The plan |
+| `priceId` | string |   | min length 1, max length 64 | The plan's price to join on; needed when the plan has several |
 | `returnUrl` | string | yes | min length 1, max length 2000 | Where the payer comes back to |
 | `email` | string |   | max length 320 | The payer's email. Required unless the caller is a signed-in customer. |
 | `offerId` | string |   | min length 1, max length 64 | Take your continuation offer (subscription.offer.mine): free until its date, then charged. A signed-in customer's own offer only. |
@@ -671,6 +774,10 @@ Start a subscription to a plan (a record of an object sold every week, month or 
 | `agreements[].answers[].key` | string | yes | min length 1, max length 40 |   |
 | `agreements[].answers[].yes` | boolean | yes |   |   |
 | `agreements[].answers[].note` | string |   | max length 1000 |   |
+| `anyway` | object |   |   | Go ahead although a rule says no (their age, no date of birth, on hold, outside what they can book, before booking opens or after it closes, or past a limit on how much one person books: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason. |
+| `anyway.rules` | array of `"ages"`, `"birth_date_needed"`, `"person_on_hold"`, `"person_limited"`, `"not_open"`, `"closed"`, `"overlap"`, `"in_row"`, `"most_in_day"`, `"most_at_once"` | yes | at least 1, at most 10 | The rules you were shown: each refusal's code. Any other rule still refuses |
+| `anyway.reason` | string |   | max length 300 | Why, in your words |
+| `leaveOutFees` | array of string |   | at most 10 | Staff only: joining fees not charged to this person, by id |
 
 ### Output
 
@@ -681,6 +788,13 @@ Start a subscription to a plan (a record of an object sold every week, month or 
 | `amount` | number | yes |   |   |
 | `currency` | string | yes |   |   |
 | `interval` | `"week"`, `"month"`, `"year"` | yes |   |   |
+| `intervalCount` | number | yes |   | Paid every this many of `interval` |
+| `today` | number | yes |   | Paid on the provider's page now, joining fees with it, in minor units |
+| `fees` | array of object | yes |   | Joining fees inside `today`, charged once; none for someone already on such a plan |
+| `fees[].id` | string | yes |   | The fee's record |
+| `fees[].name` | string | yes |   |   |
+| `fees[].amount` | number | yes |   | In minor units, tax included |
+| `committedUntil` | string or null | yes |   | The contract's last moment, or null |
 | `trialDays` | number or null | yes |   | The free days given; null: charged from the start |
 | `freeUntil` | string or null | yes |   | Free until this moment (a continuation offer taken), then charged; else null |
 | `noTrial` | `"sign_in"`, `"used"`, `"permission"`, `"held"`, `"unconfirmed"`, `"continuation"` or null | yes |   | Why the plan's trial was not given: sign_in (a guest: only a signed-in customer gets a trial), used (one trial per person per plan, had already), permission (staff without subscriptions:manage), held (another page with the trial is open for this person), unconfirmed (the payment provider could not say whether an earlier page was completed; try again later for the trial), continuation (this person has an open continuation offer on this plan, or a subscription from one still running: no trial on top of it). Null otherwise |

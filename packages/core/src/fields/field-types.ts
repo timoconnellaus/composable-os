@@ -146,6 +146,8 @@ function textType(max: number, widget: WidgetKind, edit: WidgetKind, schema?: z.
   } satisfies FieldTypeSpec;
 }
 
+const WEB_ADDRESS_WORDS = "Use a web address that starts with https:// or http://";
+
 const CLOCK_TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 const CLOCK_TIME_WORDS = "a time of day as HH:MM, from 00:00 to 23:59";
 /** A time of day as a text `timeOfDay` field holds it: `HH:MM`, 00:00 to 23:59 (COS-61). */
@@ -295,7 +297,16 @@ export const FIELD_TYPE_REGISTRY: Record<FieldTypeName, FieldTypeSpec> = {
   longText: textType(100_000, "textarea", "textarea"),
   email: textType(320, "email", "email", z.email().max(320)),
   phone: textType(64, "phone", "phone", z.string().regex(/^[+0-9 ().-]{3,64}$/)),
-  url: textType(2000, "url", "url", z.url().max(2000)),
+  // One people are sent to (`web`, ADR 2141) takes only a web address.
+  url: {
+    ...textType(2000, "url", "url"),
+    schema: (field) =>
+      nullable(
+        field.format === "web"
+          ? z.url({ protocol: /^https?$/, error: WEB_ADDRESS_WORDS }).max(2000)
+          : z.url().max(2000),
+      ),
+  },
   number: numberType("number"),
   currency: numberType("currency"),
   percent: numberType("percent"),
@@ -444,11 +455,18 @@ export const FIELD_TYPE_REGISTRY: Record<FieldTypeName, FieldTypeSpec> = {
     filterType: () => "id",
     multi: () => false,
     sortable: () => false,
-    schema: () =>
+    schema: (field) =>
       nullable(
-        z
-          .string()
-          .regex(/^fil_[A-Za-z0-9]{1,60}$/, "A record file's id (fil_…), from POST /api/files"),
+        field.members
+          ? z
+              .string()
+              .regex(
+                /^mfl_[A-Za-z0-9]{1,60}$/,
+                "A customer's file's id (mfl_…), from POST /api/v1/photos",
+              )
+          : z
+              .string()
+              .regex(/^fil_[A-Za-z0-9]{1,60}$/, "A record file's id (fil_…), from POST /api/files"),
       ),
     toStorage: identity,
     fromStorage: identity,

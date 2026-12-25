@@ -6,18 +6,24 @@ import {
   ACKNOWLEDGE_NOTICE_TITLE_MAX,
   ACKNOWLEDGE_REMINDER_MAX_DAYS,
 } from "../acknowledge.ts";
+import { agesManifestSchema, agesOfManifestSchema } from "../ages.ts";
 import { agreementsManifestSchema, healthNotesManifestSchema } from "../agreements.ts";
 import { allowanceManifestSchema } from "../allowance.ts";
 import { billableManifestSchema } from "../billable.ts";
 import { calendarEntryManifestSchema } from "../calendar-entry.ts";
 import { capacityManifestSchema, claimsManifestSchema } from "../capacity.ts";
 import { checklistsManifestSchema } from "../checklists.ts";
+import { circleManifestSchema } from "../circle.ts";
 import { STAGE_TYPES } from "../contract.ts";
 import { discountManifestSchema } from "../discount.ts";
+import { givesManifestSchema } from "../gives.ts";
 import { intakeManifestSchema } from "../intake.ts";
+import { keepsHoursManifestSchema } from "../keeps-hours.ts";
+import { limitsManifestSchema } from "../limits.ts";
 import { agreeManifestSchema, locatedManifestSchema } from "../located.ts";
 import { occupiesManifestSchema } from "../occupies.ts";
 import { partiesManifestSchema } from "../parties.ts";
+import { personRulesManifestSchema } from "../person-rules.ts";
 import { quotedManifestSchema } from "../quoted.ts";
 import { recurringManifestSchema } from "../recurring.ts";
 import { sellableManifestSchema } from "../sellable.ts";
@@ -38,14 +44,18 @@ const readConditionSchema = z
     field: z.string().max(40).optional(),
     in: z.array(z.string().max(100)).min(1).max(20).optional(),
     is: z.boolean().optional(),
+    setting: z.string().max(64).optional(),
+    visitorsOnly: z.literal(true).optional(),
   })
   .strict();
+
+// One condition, or up to three that must all hold (ADR 0689).
+const whenSchema = z.union([readConditionSchema, z.array(readConditionSchema).min(1).max(3)]);
 
 const readDeclarationSchema = z
   .object({
     read: z.array(z.string().max(40)).min(1).max(100),
-    // One condition, or up to three that must all hold (ADR 0689).
-    when: z.union([readConditionSchema, z.array(readConditionSchema).min(1).max(3)]).optional(),
+    when: whenSchema.optional(),
   })
   .strict();
 
@@ -179,10 +189,14 @@ export const objectManifestSchema = z.object({
   allowance: allowanceManifestSchema.optional(),
   discount: discountManifestSchema.optional(),
   agreements: agreementsManifestSchema.optional(),
+  ages: agesManifestSchema.optional(),
+  agesOf: agesOfManifestSchema.optional(),
   healthNotes: healthNotesManifestSchema.optional(),
+  personRules: personRulesManifestSchema.optional(),
   states: statesManifestSchema.optional(),
   claims: claimsManifestSchema.optional(),
   unique: uniqueManifestSchema.optional(),
+  limits: limitsManifestSchema.optional(),
   recurring: recurringManifestSchema.optional(),
   staffed: staffedManifestSchema.optional(),
   workedOn: workedOnManifestSchema.optional(),
@@ -190,9 +204,12 @@ export const objectManifestSchema = z.object({
   quoted: quotedManifestSchema.optional(),
   team: teamManifestSchema.optional(),
   occupies: occupiesManifestSchema.optional(),
+  keepsHours: keepsHoursManifestSchema.optional(),
   located: locatedManifestSchema.optional(),
   agree: agreeManifestSchema.optional(),
   calendarEntry: calendarEntryManifestSchema.optional(),
+  circle: circleManifestSchema.optional(),
+  gives: givesManifestSchema.optional(),
   intake: intakeManifestSchema.optional(),
   checklists: checklistsManifestSchema.optional(),
   /** The roles parties can have on its records (stage 89 step 5, ADR 1141). */
@@ -207,7 +224,12 @@ export const objectManifestSchema = z.object({
       createOnly: z.array(z.string().max(40)).max(100).optional(),
       delete: z.boolean().optional(),
       guardians: z
-        .object({ write: z.boolean().optional(), madeBy: z.string().max(40).optional() })
+        .object({
+          write: z.boolean().optional(),
+          madeBy: z.string().max(40).optional(),
+          // Which of a dependant's records their guardian reads (ADR 2072).
+          when: whenSchema.optional(),
+        })
         .strict()
         .optional(),
     })

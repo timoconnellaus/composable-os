@@ -13,8 +13,10 @@
 //     only platform code passes `by: "host"`, and no operation takes the mover from its input.
 
 import { type CoreDatabase, type CoreOrderTable, flag } from "@composable-os/db";
+import type { AgeRule } from "@composable-os/sdk";
 import { formatMinor } from "@composable-os/sdk/display";
 import { type Kysely, type Selectable, sql } from "kysely";
+import { enforceAgesPurchase } from "../ages/enforce.ts";
 import {
   enforcePurchase,
   type GuestAcceptance,
@@ -42,7 +44,16 @@ import type { Principal } from "../principals.ts";
 import { viewColumnOf } from "../records/columns.ts";
 import { applyTransition } from "../records/lifecycle.ts";
 import { callerOf, type Mover } from "../records/transitions.ts";
+import { extensionSettingValues } from "../records/windows.ts";
 import { loadGeneralSettings } from "../settings.ts";
+import { FEE_LINE, feesFor, type Joiner } from "../subscriptions/fees.ts";
+import {
+  choosePrice,
+  type PlanPrice,
+  type PriceInterval,
+  type PriceLength,
+} from "../subscriptions/prices.ts";
+import { type PayDay, payDayOf } from "../subscriptions/terms.ts";
 import { addLocalDays, localDateStart, parseLocalDate } from "../time/local.ts";
 import {
   type AnyRow,
@@ -77,6 +88,7 @@ import {
   noOrderCurrency,
   toMinorUnits,
 } from "./settings.ts";
+import { upfrontPeriod } from "./upfront.ts";
 
 export type OrderRow = Selectable<CoreOrderTable>;
 
@@ -142,6 +154,11 @@ export interface LineRequest {
   object: string;
   id: string;
   quantity: number;
+  /**
+   * A plan's price (stage 151, ADR 2110): on an order, one paid once, upfront; when a subscription
+   * is priced, the one it is on. Left out, the plan's only one that fits.
+   */
+  priceId?: string | undefined;
 }
 
 export interface PricedLine {
@@ -159,7 +176,12 @@ export interface PricedLine {
   /** Deposit for one unit and when the balance is due, when the record offers a deposit. */
   deposit: { amount: number; balanceDueAt: string } | null;
   /** A plan's period and trial (ADR 0485): only when priced as a plan. */
-  recurring?: { interval: "week" | "month" | "year"; trialDays: number | null };
+  recurring?: { interval: PriceInterval; count: number; trialDays: number | null };
+  /** The plan's price chosen (ADR 2110), and the day everybody pays, when there is one. */
+  price?: PlanPrice;
+  payDay?: PayDay | null;
+  /** A plan paid once, upfront (ADR 2113): how long the line gives it for. */
+  upfront?: { priceId: string; lasts: PriceLength };
   /** Sold once per Person (ADR 0512): the record's `onePerPerson` field is on. */
   once?: boolean;
   /** Goods (ADR 0682): where the record is sold. */
@@ -214,6 +236,15 @@ export function windowMoment(
   return Number.isNaN(at.getTime()) ? null : at.toISOString();
 }
 
+/** Whether a sale window's two ends let something be sold at `now`, in the business's time zone. */
+export const onSaleAt =
+  (now: string, timeZone: string) =>
+  (from: unknown, until: unknown): boolean => {
+    const opens = windowMoment(from, "start", timeZone);
+    const closes = windowMoment(until, "end", timeZone);
+    return !((opens && now < opens) || (closes && now > closes));
+  };
+
 /**
  * Reads what `lines` cost, from the records, as the host. Refuses a record that is not for sale
  * (its object is not sellable, or it does not exist or is in the Trash: one answer for all
@@ -247,8 +278,11 @@ export async function priceLines(
   currency: string,
   now: string = new Date().toISOString(),
   buyer?: Principal,
-  /** `plans`: price recurring plans (subscription.start, ADR 0485) instead of things to buy. */
-  options: { plans?: boolean } = {},
+  /**
+   * `plans`: price recurring plans (subscription.start, ADR 0485) instead of things to buy;
+   * `change`: for a running subscription, which never changes to a price that moves by itself.
+   */
+  options: { plans?: boolean | "change" } = {},
 ): Promise<PricedLine[]> {
   // The host's own read, org-wide: a guest cannot see a ticket type through the seam, and the
   // price is the host's to read whoever is buying.
@@ -280,8 +314,15 @@ export async function priceLines(
       refuseLine("not_for_sale", index, "This is bought when it is made, not added to an order");
     }
     // A plan is subscribed to (subscription.start), never put on an order (ADR 0485); and only a
-    // plan is subscribed to.
-    if (Boolean(sellable.recurring) !== Boolean(options.plans)) {
+    // plan is subscribed to. The one plan an order does hold is one paid once, upfront, by its
+    // price (ADR 2113).
+    const upfront = Boolean(
+      !options.plans && sellable.recurring?.prices && line.priceId !== undefined,
+    );
+    if (line.priceId !== undefined && !sellable.recurring?.prices) {
+      refuseLine("not_for_sale", index, "This has no prices to choose from");
+    }
+    if (!upfront && Boolean(sellable.recurring) !== Boolean(options.plans)) {
       refuseLine(
         "not_for_sale",
         index,
@@ -309,7 +350,25 @@ export async function priceLines(
         },
       );
     }
-    const unitPrice = toMinorUnits(read(sellable.price), currency);
+    // A plan with prices of its own records is priced by the one chosen, never by its own field.
+    let price: PlanPrice | undefined;
+    if (sellable.recurring?.prices) {
+      const tz = await businessZone();
+      price = await choosePrice(db, object, line.id, {
+        priceId: line.priceId,
+        currency,
+        buyer,
+        purpose: upfront ? "once" : options.plans === "change" ? "change" : "join",
+        onSale: onSaleAt(now, tz),
+      });
+      if (upfront && line.quantity !== 1) {
+        refuseLine("max_per_order", index, "One of a plan on an order", {
+          max: 1,
+          asked: line.quantity,
+        });
+      }
+    }
+    const unitPrice = price ? price.amount : toMinorUnits(read(sellable.price), currency);
     if (unitPrice === null) refuseLine("no_price", index, "This has no price yet");
     // The sale window and the most one order may hold (ADR 0435): the record's own fields.
     if (sellable.saleWindow) {
@@ -370,14 +429,26 @@ export async function priceLines(
     priced.push({
       ...facts,
       ...(onceFlag === 1 || onceFlag === true ? { once: true } : {}),
-      ...(sellable.recurring
+      ...(sellable.recurring && !upfront
         ? {
             recurring: {
-              interval: sellable.recurring.interval,
+              interval: price?.every?.interval ?? sellable.recurring.interval,
+              count: price?.every?.count ?? 1,
               trialDays:
                 typeof trial === "number" && Number.isInteger(trial) && trial > 0 ? trial : null,
             },
+            payDay: sellable.recurring.payDay
+              ? payDayOf(
+                  object,
+                  read,
+                  object.extension ? await extensionSettingValues(db, object.extension) : {},
+                )
+              : null,
           }
+        : {}),
+      ...(price ? { price } : {}),
+      ...(upfront && price?.id && price.length
+        ? { upfront: { priceId: price.id, lasts: price.length } }
         : {}),
       id: newId("orderLine"),
       position: index,
@@ -448,6 +519,8 @@ export async function priceOrder(
     noDeal?: boolean | undefined;
     /** Wrong codes per client address, on a call from outside the org (ADR 0940). */
     guesses?: Guesses | undefined;
+    /** Joining fees staff leave out for this person (ADR 2200). */
+    leaveOutFees?: readonly string[] | undefined;
   } = {},
 ): Promise<PricedOrder> {
   const all = delivery
@@ -455,12 +528,22 @@ export async function priceOrder(
     : [...lines];
   const priced = options.priced
     ? [...options.priced]
-    : await priceLines(db, all, currency, now, buyer);
+    : await withJoiningFees(db, await priceLines(db, all, currency, now, buyer), currency, now, {
+        // A visitor only typed an address: new to the host, whoever it matches (ADR 2200).
+        personId:
+          options.dealBuyer?.placedAs === "public" ? null : (options.dealBuyer?.personId ?? null),
+        leaveOut: options.leaveOutFees,
+      });
   const worked: { deal: Deal | null; code: CodeOutcome } = options.noDeal
     ? { deal: null, code: { given: false } }
     : await workOutDeal(
         db,
-        priced.map((line) => ({ ...line, delivery: Boolean(line.delivery) })),
+        priced.map((line) => ({
+          ...line,
+          delivery: Boolean(line.delivery),
+          // A joining fee is the plan's: money off goods and passes never reaches it.
+          plan: Boolean(line.upfront) || line.object === FEE_LINE,
+        })),
         options.dealBuyer ?? { personId: null, placedAs: "public" },
         options.code,
         now,
@@ -492,6 +575,45 @@ export async function priceOrder(
   };
 }
 
+/** `priced` with the joining fees of each plan paid once on it, each its own line, after them. */
+async function withJoiningFees(
+  db: Kysely<CoreDatabase>,
+  priced: PricedLine[],
+  currency: string,
+  now: string,
+  joiner: Joiner,
+): Promise<PricedLine[]> {
+  const out = [...priced];
+  for (const line of priced) {
+    const plan = line.upfront ? getObject(line.object) : undefined;
+    if (!plan || !line.upfront) continue;
+    const bought = { planId: line.recordId, priceId: line.upfront.priceId, currency, now };
+    for (const fee of await feesFor(db, plan, bought, joiner)) {
+      out.push(feeLine({ recordId: fee.id, title: fee.name, amount: fee.amount }, out.length));
+    }
+  }
+  return out;
+}
+
+/** A line the host prices itself: a joining fee (ADR 2200) or an amount someone owes (ADR 2201). */
+export function feeLine(
+  fee: { recordId: string; title: string; amount: number },
+  position: number,
+): PricedLine {
+  return {
+    id: newId("orderLine"),
+    position,
+    object: FEE_LINE,
+    recordId: fee.recordId,
+    title: fee.title,
+    quantity: 1,
+    unitPrice: fee.amount,
+    total: fee.amount,
+    discount: 0,
+    deposit: null,
+  };
+}
+
 // --- Starting an order -------------------------------------------------------------------------
 
 export interface NewOrder {
@@ -518,6 +640,8 @@ export interface NewOrder {
   participantId?: string | null;
   /** A visitor's acceptances, carried in the buying call (only `placedAs: "public"`). */
   agreements?: readonly GuestAcceptance[] | undefined;
+  /** The age rules a person on the staff let the buyer past (ADR 2041). */
+  agesPast?: readonly AgeRule[] | undefined;
   /**
    * How an order with goods gets to the buyer (ADR 0682): a delivery option and, for post, the
    * address. Priced by the host; the channel follows from it.
@@ -530,6 +654,15 @@ export interface NewOrder {
    * `priced` built from the invoice's. No operation takes it from its input.
    */
   invoice?: InvoiceOrder | undefined;
+  /** Platform code only: no discount or member's price applies (a gift card, ADR 2152). */
+  noDeal?: boolean | undefined;
+  /**
+   * Platform code only (`charge.add`, ADR 2201): the order is owed from now and never expires, as
+   * an invoice's is. Its due date is when it was made.
+   */
+  due?: boolean | undefined;
+  /** Joining fees staff leave out for this person (ADR 2200), by id. */
+  leaveOutFees?: readonly string[] | undefined;
 }
 
 /** An adjustment an invoice brings to its order (ADR 0731): the document's own money off. */
@@ -609,8 +742,9 @@ export async function createOrder(ctx: HandlerContext, input: NewOrder): Promise
       code: input.code,
       dealBuyer,
       priced: input.priced,
-      noDeal: Boolean(input.invoice),
+      noDeal: Boolean(input.invoice) || input.noDeal === true,
       guesses: ctx.guesses,
+      leaveOutFees: input.leaveOutFees,
     },
   );
   const invoice = input.invoice;
@@ -672,7 +806,26 @@ export async function createOrder(ctx: HandlerContext, input: NewOrder): Promise
     }
   }
 
+  // A plan paid upfront gives a membership to a person (ADR 2113), as a subscription does: an
+  // address that belongs to several people names none, so nothing is taken for it.
+  if (!input.personId && lines.some((line) => line.upfront)) {
+    throw new ConflictError(
+      "That address belongs to more than one person here, so a plan cannot be sold to it until " +
+        "staff merge them",
+      { rule: "payer" },
+    );
+  }
+
   const id = input.id ?? newId("order");
+  const participant = input.participantId === undefined ? input.personId : input.participantId;
+  // Nobody buys what is not for their age (stage 144, ADR 2041), before anything they must agree
+  // to. A visitor is nobody the host knows, whoever the address matches: they sign in first.
+  await enforceAgesPurchase(
+    ctx,
+    lines.map((line) => ({ object: line.object, id: line.recordId })),
+    input.placedAs === "public" ? null : participant,
+    input.agesPast,
+  );
   // Nobody pays without the agreements they need (stage 44 step 3, ADR 0644): asked at the points
   // the bought objects declare, before anything is written, with the guard in this batch. A
   // visitor's acceptances in the call are checked now and recorded after the order (below).
@@ -681,7 +834,7 @@ export async function createOrder(ctx: HandlerContext, input: NewOrder): Promise
     pointsOfObjects(lines.map((line) => line.object)),
     {
       guest: input.placedAs === "public",
-      participant: input.participantId === undefined ? input.personId : input.participantId,
+      participant,
       payer: input.personId,
     },
     input.agreements,
@@ -701,8 +854,9 @@ export async function createOrder(ctx: HandlerContext, input: NewOrder): Promise
     pay,
     deposit,
     // An invoice's order is due, not expiring (ADR 0731): its due date is the invoice's.
-    balance_due_at: invoice ? invoice.dueAt : balanceDueAt,
-    expires_at: invoice ? null : new Date(Date.parse(ctx.now) + minutes * 60_000).toISOString(),
+    balance_due_at: invoice ? invoice.dueAt : input.due ? ctx.now : balanceDueAt,
+    expires_at:
+      invoice || input.due ? null : new Date(Date.parse(ctx.now) + minutes * 60_000).toISOString(),
     placed_as: input.placedAs,
     provider: null,
     provider_ref: null,
@@ -763,6 +917,14 @@ export async function createOrder(ctx: HandlerContext, input: NewOrder): Promise
         line_discount: line.discount,
         created_at: ctx.now,
         ...(line.taxAmount ? { tax_amount: line.taxAmount } : {}),
+        // A plan paid upfront names its price: how the host tells such an order from any other.
+        ...(line.upfront
+          ? {
+              price_id: line.upfront.priceId,
+              lasts_unit: line.upfront.lasts.unit === "months" ? "months" : "weeks",
+              lasts: line.upfront.lasts.count,
+            }
+          : {}),
       }),
     ),
     ...outcome.history,
@@ -891,6 +1053,9 @@ export type OrderChange = Partial<
     | "tax_refunded"
     | "tax_country"
     | "credited"
+    // What a plan paid upfront covers (ADR 2113), known once it is paid.
+    | "period_start"
+    | "period_end"
   >
 >;
 
@@ -999,9 +1164,15 @@ async function writeOrderChange(
   options: { invoiceState?: "credited" | "void" } = {},
 ): Promise<OrderRow> {
   const before = orderSnapshot(row);
+  // A plan paid once, upfront, covers from the moment it is paid (ADR 2113).
+  const covers =
+    to === "paid" && row.state !== "paid" && !row.subscription_id && !row.period_start
+      ? await upfrontPeriod(ctx, row.id)
+      : null;
+  const columns = { ...change, ...covers };
   const next: OrderRow = {
     ...row,
-    ...change,
+    ...columns,
     state: to,
     updated_at: ctx.now,
     version: row.version + 1,
@@ -1020,7 +1191,7 @@ async function writeOrderChange(
     ctx.db
       .updateTable("core_order")
       .set({
-        ...change,
+        ...columns,
         state: to,
         updated_at: next.updated_at,
         version: next.version,
