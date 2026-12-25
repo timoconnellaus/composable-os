@@ -1075,18 +1075,29 @@ describe("streams", () => {
     ).toMatchObject({ code: expect.any(String) });
   });
 
-  it("a class is moved alone, or its weekly class from its date; a booked one asks first and keeps its booking", async () => {
-    const move = (
-      input: Record<string, unknown>,
-      ctx: InvocationContext | OutsideInvocationContext = staff(),
-    ) => run<Record<string, unknown>>("x.bookings.classMove", input, ctx);
-    const local = (instant: unknown) => {
-      const at = new Date(String(instant));
-      return {
-        date: at.toISOString().slice(0, 10),
-        time: at.toISOString().slice(11, 16),
-      };
+  // Moving a class: three tests, as one of them took most of a test's time on a slow machine.
+  const move = (
+    input: Record<string, unknown>,
+    ctx: InvocationContext | OutsideInvocationContext = staff(),
+  ) => run<Record<string, unknown>>("x.bookings.classMove", input, ctx);
+  const local = (instant: unknown) => {
+    const at = new Date(String(instant));
+    return {
+      date: at.toISOString().slice(0, 10),
+      time: at.toISOString().slice(11, 16),
     };
+  };
+  const DAYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"] as const;
+  /** The weekly classes below are on this day. */
+  const day = new Date(Date.now() + 4 * DAY);
+  /** Someone with a pass, to book the class that is moved. */
+  const dragged = async () => {
+    const who = await member("Dragged");
+    await pass(who, 5);
+    return who;
+  };
+
+  it("a class is moved alone: a booked one asks first and keeps its booking", async () => {
     // One class, in UTC so the test reads its date and time plainly.
     const once = await create(CLASS, {
       classType,
@@ -1095,8 +1106,7 @@ describe("streams", () => {
       timezone: "UTC",
       places: 10,
     });
-    const who = await member("Dragged");
-    await pass(who, 5);
+    const who = await dragged();
     const booked = await book(who, once);
     expect(booked.result).toBe("booked");
     const target = local(new Date(Date.now() + 6 * DAY));
@@ -1119,16 +1129,18 @@ describe("streams", () => {
     expect(await refusal(move({ ...input, every: true }))).toMatchObject({
       details: { details: { reason: "not_weekly" } },
     });
+    // Not a member's.
+    expect(await refusal(move(input, as(who)))).toMatchObject({ code: expect.any(String) });
+  });
 
-    // A weekly class on one day: every week moves it a day on and an hour later, with its booking.
-    const WEEKDAYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"] as const;
-    const day = new Date(Date.now() + 4 * DAY);
+  it("a weekly class on one day moves every week from its date, a day on and an hour later, with its booking", async () => {
+    const who = await dragged();
     const sunday = day.getUTCDay() === 0;
     // Kept inside one week (Monday first): from a Sunday it goes a day back, not on.
     const step = sunday ? -DAY : DAY;
     const out = await add({
       name: unique("Flow"),
-      times: [{ weekdays: [WEEKDAYS[day.getUTCDay()]], time: "12:00", length: 60 }],
+      times: [{ weekdays: [DAYS[day.getUTCDay()]], time: "12:00", length: 60 }],
     });
     const series = out.seriesIds[0] as string;
     await run(
@@ -1172,14 +1184,16 @@ describe("streams", () => {
     expect(Date.parse(String((await get(CLASS, later.id)).values.startsAt))).toBe(
       Date.parse(String(later.values.startsAt)) + step + HOUR,
     );
-    // A weekly class on two days: one day's time changed every week. That day becomes a weekly
-    // class of its own and its booked class goes with it, the booking kept.
+  });
+
+  it("one day of a weekly class on two is retimed every week: it becomes its own, its booking kept, and can go back", async () => {
+    const who = await dragged();
     const other = new Date(day.getTime() + (day.getUTCDay() === 6 ? -DAY : DAY) * 2);
     const pair = await add({
       name: unique("Pair"),
       times: [
         {
-          weekdays: [WEEKDAYS[day.getUTCDay()], WEEKDAYS[other.getUTCDay()]],
+          weekdays: [DAYS[day.getUTCDay()], DAYS[other.getUTCDay()]],
           time: "12:00",
           length: 60,
         },
@@ -1255,8 +1269,6 @@ describe("streams", () => {
     ).items.map((c) => local(c.values.startsAt).date);
     expect(new Set(ofOwn).size).toBe(ofOwn.length);
     expect(ofOwn).toContain(local(day).date);
-    // Not a member's.
-    expect(await refusal(move(input, as(who)))).toMatchObject({ code: expect.any(String) });
   });
 
   it("the gym is closed for a day: asked first when someone is booked, the class cancelled, the day says so, and it opens again", async () => {
