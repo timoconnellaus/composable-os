@@ -107,6 +107,11 @@ export const ID_PREFIXES = {
   /** A hold on a Person, and one email of it (stage 146, ADR 2060). */
   personStop: "pst",
   personStopMail: "psm",
+  /** A yes on a health form to look at (stage 177, ADR 2370), what was sent, said and emailed. */
+  healthCheck: "hck",
+  healthSent: "hst",
+  healthDecision: "hdn",
+  healthMail: "hml",
   /** A time a Person came in, and what happened at the door (stage 169, ADR 2290). */
   visit: "vis",
   doorEvent: "dre",

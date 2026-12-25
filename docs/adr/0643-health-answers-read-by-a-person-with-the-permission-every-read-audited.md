@@ -107,3 +107,9 @@ them, and staff can show it. That a paper form was for a minor is kept beside it
 (`core_agreement_minor_form`) when it is recorded, when the mark is cleared and when a linked
 guardian is erased, so it holds without the mark or the link. A person who answered for themselves reads their
 own, as before.
+
+## Amended 2026-12-25: a yes can hold (stage 177, [ADR 2370](2370-a-yes-on-a-health-form-opens-a-check.md))
+
+A business chooses, question by question, what a yes does. "Tells staff" is what every question does
+until it is changed, and all of it is off until a person turns it on. `agreement.listHealthNotes` adds
+the one line staff wrote for coaches. Who reads the answers has not changed.

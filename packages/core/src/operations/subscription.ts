@@ -301,6 +301,12 @@ export const subscriptionStart = defineOperation({
           "continuation offer on this plan, or a subscription from one still running: no trial on " +
           "top of it). Null otherwise",
       ),
+    waits: z
+      .boolean()
+      .describe(
+        "Nothing is charged yet: a health answer has to be read, or a doctor's letter, before " +
+          "they can train, and the first payment starts then",
+      ),
     expiresAt: z.string().nullable(),
   }),
   permission: "records:write",

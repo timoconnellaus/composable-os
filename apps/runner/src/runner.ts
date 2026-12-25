@@ -33,6 +33,7 @@ import {
   runChecklistDue,
   runDuplicateCron,
   runFollowUpsDue,
+  runHealthSweep,
   runOutsideListsDue,
   runPayoutsDue,
   runProductSetup,
@@ -49,6 +50,7 @@ import {
   type StartRunInput,
   sendAgreementAskMail,
   sendAgreementCopies,
+  sendHealthMail,
   sendPersonStopMail,
   sendReadyTexts,
   sendScheduledTexts,
@@ -593,6 +595,8 @@ export async function minuteTick(env: Env, at: Date) {
       agreementCopies: null,
       agreementAsks: null,
       personStopMail: null,
+      healthMail: null,
+      healthForms: null,
       quotes: null,
       customerSignup: null,
       deferredRuns: null,
@@ -728,6 +732,17 @@ export async function minuteTick(env: Env, at: Date) {
       { waiting: hostMail?.holds },
     ),
   );
+  // Health forms (stage 177, ADR 2371): the emails that one was read or is due again, one that has
+  // waited more than a day, and reminders two weeks before what was read runs out.
+  const healthMail = await minuteStep("health emails", () =>
+    sendHealthMail(
+      { db: env.DB.query, integrations: integrationRuntime(env), clock: () => at },
+      { waiting: hostMail?.health },
+    ),
+  );
+  const healthForms = await minuteStep("health forms", () =>
+    runHealthSweep(env.DB, { clock: () => at, floor: parseFloor(env.APPROVAL_FLOOR) }),
+  );
   // Quotes (stage 35 step 6, ADR 0736): sent quotes past their valid-until expire. A quiet minute
   // is one indexed read.
   const quotes = await minuteStep("quotes", () =>
@@ -805,6 +820,8 @@ export async function minuteTick(env: Env, at: Date) {
     agreementCopies,
     agreementAsks,
     personStopMail,
+    healthMail,
+    healthForms,
     quotes,
     customerSignup,
 

@@ -302,8 +302,8 @@ async function requireActive(
 }
 
 /** One read of the subscription at the provider, through the gatekeeper (an observation), or null. */
-async function readFromProvider(
-  ctx: HandlerContext,
+export async function readFromProvider(
+  ctx: Pick<HandlerContext, "db" | "integrations">,
   row: SubscriptionRow,
 ): Promise<ProviderSubscription | null> {
   try {

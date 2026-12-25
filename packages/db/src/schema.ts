@@ -1509,6 +1509,95 @@ export interface CorePersonStopTable {
   rev: Defaulted<number>;
 }
 
+/** Migration 2570 (ADR 2370). What a yes does, question by question. */
+export interface CoreHealthQuestionTable {
+  document_id: string;
+  question_key: string;
+  does: "tell" | "read" | "letter" | "days";
+  days: Defaulted<number | null>;
+  only_records: Defaulted<string>;
+  updated_at: string;
+  updated_by: Defaulted<string | null>;
+}
+
+/** Migration 2570 (ADR 2370). One thing to look at about one Person, and what came of it. No answer is in it. */
+export interface CoreHealthCheckTable {
+  id: string;
+  person_id: Defaulted<string | null>;
+  source: "form" | "hurt";
+  document_id: Defaulted<string | null>;
+  acceptance_id: Defaulted<string | null>;
+  need: "read" | "letter" | "form" | "days";
+  only_records: Defaulted<string>;
+  state: "open" | "ok";
+  opened_at: string;
+  opened_by: Defaulted<string | null>;
+  note: Defaulted<string | null>;
+  waiting_since: Defaulted<string | null>;
+  ends_at: Defaulted<string | null>;
+  asked: Defaulted<string | null>;
+  coach_line: Defaulted<string | null>;
+  good_until: Defaulted<string | null>;
+  decided_by: Defaulted<string | null>;
+  decided_at: Defaulted<string | null>;
+  told_at: Defaulted<string | null>;
+  reminded_at: Defaulted<string | null>;
+  erased_at: Defaulted<string | null>;
+  keep_until: Defaulted<string | null>;
+  rev: Defaulted<number>;
+}
+
+/** Migration 2570 (ADR 2370). What the Person sent for it: a letter, or their own words. */
+export interface CoreHealthSentTable {
+  id: string;
+  check_id: string;
+  file_id: Defaulted<string | null>;
+  words: Defaulted<string | null>;
+  sent_at: string;
+  sent_by: Defaulted<string | null>;
+}
+
+/** Migration 2570 (ADR 2370). Each thing staff said about it, kept. */
+export interface CoreHealthDecisionTable {
+  id: string;
+  check_id: string;
+  what: "ok" | "limits" | "more";
+  good_until: Defaulted<string | null>;
+  coach_line: Defaulted<string | null>;
+  asked: Defaulted<string | null>;
+  by_user: string;
+  at: string;
+}
+
+/** Migration 2570 (ADR 2370). The host's own emails about it. */
+export interface CoreHealthMailTable {
+  id: string;
+  check_id: string;
+  person_id: string;
+  what: "read" | "again" | "started";
+  to_address: string;
+  state: "queued" | "sending" | "sent" | "waiting" | "failed" | "cancelled";
+  send_key: string;
+  attempts: Defaulted<number>;
+  next_at: Defaulted<string | null>;
+  claimed_at: Defaulted<string | null>;
+  sent_at: Defaulted<string | null>;
+  pending_action_id: Defaulted<string | null>;
+  error: Defaulted<string | null>;
+  created_at: string;
+}
+
+/** Migration 2570 (ADR 2370). A membership not charged until its holder can train. */
+export interface CoreHealthWaitTable {
+  subscription_id: string;
+  terms: string;
+  state: "waiting" | "started" | "over";
+  created_at: string;
+  asked_at: Defaulted<string | null>;
+  error: Defaulted<string | null>;
+  starts_at: Defaulted<string | null>;
+}
+
 /** Migration 2260 (ADR 2063): what one Person can book, until a moment. */
 export interface CorePersonLimitTable {
   person_id: string;
@@ -6134,6 +6223,12 @@ export interface CoreDatabase {
   core_agreement_hold: CoreAgreementHoldTable;
   core_person_link_guard: CorePersonLinkGuardTable;
   core_person_stop: CorePersonStopTable;
+  core_health_question: CoreHealthQuestionTable;
+  core_health_check: CoreHealthCheckTable;
+  core_health_sent: CoreHealthSentTable;
+  core_health_decision: CoreHealthDecisionTable;
+  core_health_mail: CoreHealthMailTable;
+  core_health_wait: CoreHealthWaitTable;
   core_person_limit: CorePersonLimitTable;
   core_person_stop_mail: CorePersonStopMailTable;
   core_sellable_refund_due: CoreSellableRefundDueTable;

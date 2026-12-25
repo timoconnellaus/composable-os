@@ -3664,6 +3664,100 @@ export interface CorePersonStopTable {
   rev: ColumnType<number, number | undefined, number>;
 }
 
+/** Migration 2570 (ADR 2370). What a yes does, question by question. */
+export interface CoreHealthQuestionTable {
+  document_id: string;
+  question_key: string;
+  does: "tell" | "read" | "letter" | "days";
+  days: ColumnType<number | null, number | null | undefined, number | null>;
+  only_records: ColumnType<JsonValue, JsonInput | undefined, JsonInput>;
+  updated_at: ColumnType<Instant, Instant | Date, Instant | Date>;
+  updated_by: ColumnType<string | null, string | null | undefined, string | null>;
+}
+
+/** Migration 2570 (ADR 2370). One thing to look at about one Person, and what came of it. No answer is in it. */
+export interface CoreHealthCheckTable {
+  id: string;
+  person_id: ColumnType<string | null, string | null | undefined, string | null>;
+  source: "form" | "hurt";
+  document_id: ColumnType<string | null, string | null | undefined, string | null>;
+  acceptance_id: ColumnType<string | null, string | null | undefined, string | null>;
+  need: "read" | "letter" | "form" | "days";
+  only_records: ColumnType<JsonValue, JsonInput | undefined, JsonInput>;
+  state: "open" | "ok";
+  opened_at: ColumnType<Instant, Instant | Date, Instant | Date>;
+  opened_by: ColumnType<string | null, string | null | undefined, string | null>;
+  note: ColumnType<string | null, string | null | undefined, string | null>;
+  waiting_since: ColumnType<
+    Instant | null,
+    Instant | Date | null | undefined,
+    Instant | Date | null
+  >;
+  ends_at: ColumnType<Instant | null, Instant | Date | null | undefined, Instant | Date | null>;
+  asked: ColumnType<string | null, string | null | undefined, string | null>;
+  coach_line: ColumnType<string | null, string | null | undefined, string | null>;
+  good_until: ColumnType<Instant | null, Instant | Date | null | undefined, Instant | Date | null>;
+  decided_by: ColumnType<string | null, string | null | undefined, string | null>;
+  decided_at: ColumnType<Instant | null, Instant | Date | null | undefined, Instant | Date | null>;
+  told_at: ColumnType<Instant | null, Instant | Date | null | undefined, Instant | Date | null>;
+  reminded_at: ColumnType<Instant | null, Instant | Date | null | undefined, Instant | Date | null>;
+  erased_at: ColumnType<Instant | null, Instant | Date | null | undefined, Instant | Date | null>;
+  keep_until: ColumnType<Instant | null, Instant | Date | null | undefined, Instant | Date | null>;
+  rev: Generated<number>;
+}
+
+/** Migration 2570 (ADR 2370). What the Person sent for it: a letter, or their own words. */
+export interface CoreHealthSentTable {
+  id: string;
+  check_id: string;
+  file_id: ColumnType<string | null, string | null | undefined, string | null>;
+  words: ColumnType<string | null, string | null | undefined, string | null>;
+  sent_at: ColumnType<Instant, Instant | Date, Instant | Date>;
+  sent_by: ColumnType<string | null, string | null | undefined, string | null>;
+}
+
+/** Migration 2570 (ADR 2370). Each thing staff said about it, kept. */
+export interface CoreHealthDecisionTable {
+  id: string;
+  check_id: string;
+  what: "ok" | "limits" | "more";
+  good_until: ColumnType<Instant | null, Instant | Date | null | undefined, Instant | Date | null>;
+  coach_line: ColumnType<string | null, string | null | undefined, string | null>;
+  asked: ColumnType<string | null, string | null | undefined, string | null>;
+  by_user: string;
+  at: ColumnType<Instant, Instant | Date, Instant | Date>;
+}
+
+/** Migration 2570 (ADR 2370). The host's own emails about it. */
+export interface CoreHealthMailTable {
+  id: string;
+  check_id: string;
+  person_id: string;
+  what: "read" | "again" | "started";
+  to_address: string;
+  state: "queued" | "sending" | "sent" | "waiting" | "failed" | "cancelled";
+  send_key: string;
+  attempts: Generated<number>;
+  next_at: ColumnType<Instant | null, Instant | Date | null | undefined, Instant | Date | null>;
+  claimed_at: ColumnType<Instant | null, Instant | Date | null | undefined, Instant | Date | null>;
+  sent_at: ColumnType<Instant | null, Instant | Date | null | undefined, Instant | Date | null>;
+  pending_action_id: ColumnType<string | null, string | null | undefined, string | null>;
+  error: ColumnType<string | null, string | null | undefined, string | null>;
+  created_at: ColumnType<Instant, Instant | Date, Instant | Date>;
+}
+
+/** Migration 2570 (ADR 2370). A membership not charged until its holder can train. */
+export interface CoreHealthWaitTable {
+  subscription_id: string;
+  trial_days: ColumnType<number | null, number | null | undefined, number | null>;
+  free_until: ColumnType<Instant | null, Instant | Date | null | undefined, Instant | Date | null>;
+  state: "waiting" | "started" | "over";
+  created_at: ColumnType<Instant, Instant | Date, Instant | Date>;
+  asked_at: ColumnType<Instant | null, Instant | Date | null | undefined, Instant | Date | null>;
+  error: ColumnType<string | null, string | null | undefined, string | null>;
+  starts_at: ColumnType<Instant | null, Instant | Date | null | undefined, Instant | Date | null>;
+}
+
 export interface CorePersonLimitTable {
   person_id: string;
   only_records: ColumnType<JsonValue, JsonInput | undefined, JsonInput>;
@@ -5499,6 +5593,12 @@ export interface PostgresCoreDatabase {
   core_person_link: CorePersonLinkTable;
   core_person_link_guard: CorePersonLinkGuardTable;
   core_person_stop: CorePersonStopTable;
+  core_health_question: CoreHealthQuestionTable;
+  core_health_check: CoreHealthCheckTable;
+  core_health_sent: CoreHealthSentTable;
+  core_health_decision: CoreHealthDecisionTable;
+  core_health_mail: CoreHealthMailTable;
+  core_health_wait: CoreHealthWaitTable;
   core_person_limit: CorePersonLimitTable;
   core_person_stop_mail: CorePersonStopMailTable;
   core_person_phones: CorePersonPhonesTable;

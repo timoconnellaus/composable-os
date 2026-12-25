@@ -1,4 +1,5 @@
 import { sql } from "kysely";
+import { queueEraseHealth, queueMergeHealth } from "../health/people.ts";
 import type { HandlerContext } from "../operation.ts";
 import { jsonList } from "../records/common.ts";
 import { ERASED } from "../records/erase-subject.ts";
@@ -198,7 +199,10 @@ export async function queueEraseAgreements(
         AND m.pending_action_id IS NOT NULL
       -- An email about a hold on them, or to them as a parent of who it is on (ADR 2062).
       UNION SELECT s.pending_action_id FROM core_person_stop_mail s
-      WHERE s.person_id IN ${people} AND s.pending_action_id IS NOT NULL`.execute(ctx.db),
+      WHERE s.person_id IN ${people} AND s.pending_action_id IS NOT NULL
+      -- And one about a health check (ADR 2371).
+      UNION SELECT h.pending_action_id FROM core_health_mail h
+      WHERE h.person_id IN ${people} AND h.pending_action_id IS NOT NULL`.execute(ctx.db),
   ]);
   const guests = await buyerAcceptances(ctx, personIds, addresses);
   // Their dependants (any family link of theirs, live or ended; read before erase deletes the
@@ -328,9 +332,11 @@ export async function queueEraseAgreements(
     );
   }
   // Health answers on every acceptance kept detached, at once (the trigger allows it once the
-  // acceptance is detached).
+  // acceptance is detached), but those staff decided by: kept as long as the decision (ADR 2374).
+  await queueEraseHealth(ctx, personIds, addresses);
   ctx.write(
-    sql`DELETE FROM core_agreement_answer WHERE acceptance_id IN (SELECT id FROM core_agreement_acceptance WHERE person_id IS NULL AND erased_at IS NOT NULL)`.compile(
+    sql`DELETE FROM core_agreement_answer WHERE acceptance_id IN (SELECT id FROM core_agreement_acceptance WHERE person_id IS NULL AND erased_at IS NOT NULL)
+      AND NOT EXISTS (SELECT 1 FROM core_health_check h WHERE h.acceptance_id = core_agreement_answer.acceptance_id AND h.erased_at IS NOT NULL)`.compile(
       ctx.db,
     ),
   );
@@ -348,6 +354,7 @@ export function queueMergeAgreements(
   survivorId: string,
   mergedId: string,
 ): void {
+  queueMergeHealth(ctx, survivorId, mergedId);
   ctx.write(
     ctx.db
       .updateTable("core_agreement_acceptance")

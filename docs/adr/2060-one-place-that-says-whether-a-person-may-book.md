@@ -67,3 +67,8 @@ own: it doesn't stop the parent.
 
 [ADR 2291](2291-may-they-come-in-now.md) asks this question first, for a hold that covers the door,
 then adds the place and the time.
+
+## Note, 2026-12-25: a health check is a reason (stage 177)
+
+[ADR 2371](2371-a-health-check-holds-and-only-the-person-hears-why.md) adds a reason whose words are
+only for the person and the health team, and one that holds some things and not the rest.

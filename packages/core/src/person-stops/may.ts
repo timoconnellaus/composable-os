@@ -7,11 +7,16 @@
 // on its minute with no job. Several may be live: the latest end wins, and one with no end is later
 // than any date.
 //
+// A health check (stage 177, ADR 2371) is a reason too, with two differences: only the person, whoever
+// answers for them and staff who read health answers may be told of it (`private`), and it may hold
+// some things and not the rest (`some`), which stops a booking of those and nothing else.
+//
 // The private note is never read here: not one answer below can carry it.
 import type { CoreDatabase } from "@composable-os/db";
 import { jsonColumn } from "@composable-os/db";
 import { formatDay } from "@composable-os/sdk/display";
 import { type CompiledQuery, type Kysely, sql } from "kysely";
+import { healthStops } from "../health/checks.ts";
 import { inProductWords } from "../product.ts";
 import { jsonList } from "../records/common.ts";
 import { loadTimezone } from "../settings.ts";
@@ -24,8 +29,12 @@ export type StopKind = (typeof STOP_KINDS)[number];
 export const STOP_COVERS = ["bookings", "door", "both"] as const;
 export type StopCovers = (typeof STOP_COVERS)[number];
 
-/** What puts a reason right: `message` the business, `pay` what is owed. */
-export type StopStep = "message" | "pay";
+/**
+ * What puts a reason right: `message` the business, `pay` what is owed. For a health check: send a
+ * `letter`, `tell` us how you are, wait while we `read` it, or `rest` until the day.
+ */
+export const STOP_STEPS = ["message", "pay", "letter", "tell", "read", "rest"] as const;
+export type StopStep = (typeof STOP_STEPS)[number];
 
 export interface StopReason {
   /** The hold's id, or null for a reason the host works out. */
@@ -37,6 +46,10 @@ export interface StopReason {
   /** When it ends by itself; null when something must happen first. */
   until: string | null;
   step: StopStep;
+  /** Health: for the person and staff who read health answers. Anyone else hears "on hold". */
+  private?: true;
+  /** It holds only these; left out, everything. */
+  only?: { object: string; id: string }[];
 }
 
 /** Hours one person may book in, in the zone of what is booked: ISO weekdays, `HH:MM` to `HH:MM`. */
@@ -60,6 +73,8 @@ export interface PersonMay {
   bookFrom: string | null;
   comeInFrom: string | null;
   reasons: StopReason[];
+  /** Reasons that hold only some things: `book` stays true beside them. */
+  some: StopReason[];
   limit: PersonLimit | null;
   /** What this was judged by, for `unchangedGuard`. */
   mark: PersonMark;
@@ -68,6 +83,7 @@ export interface PersonMay {
 export interface PersonMark {
   stops: number;
   limit: number;
+  health: number;
 }
 
 export type ComputedReason = (
@@ -119,7 +135,7 @@ export async function peopleMay(
   const out = new Map<string, PersonMay>();
   if (!ids.length) return out;
   const people = jsonList(ids);
-  const [stops, limits, ...worked] = await Promise.all([
+  const [stops, limits, health, ...worked] = await Promise.all([
     db
       .selectFrom("core_person_stop")
       .select([
@@ -140,6 +156,7 @@ export async function peopleMay(
       .select(["person_id", "only_records", "hours", "ends_at", "ended_at", "rev"])
       .where("person_id", "in", people)
       .execute(),
+    healthStops(db, ids, now),
     ...computed.map((reason) => reason(db, ids, now)),
   ]);
   for (const id of ids) {
@@ -155,6 +172,8 @@ export async function peopleMay(
         step: "message" as const,
       }));
     for (const map of worked) reasons.push(...(map.get(id) ?? []));
+    const checks = health.get(id);
+    reasons.push(...(checks?.reasons.filter((r) => !r.only) ?? []));
     reasons.sort(endsLater);
     const limit = limits.find((l) => l.person_id === id);
     const limited = limit && !limit.ended_at && (!limit.ends_at || limit.ends_at > now);
@@ -166,6 +185,7 @@ export async function peopleMay(
       bookFrom: latestEnd(booking),
       comeInFrom: latestEnd(door),
       reasons,
+      some: checks?.reasons.filter((r) => r.only) ?? [],
       limit: limited
         ? {
             only: jsonColumn<PersonLimit["only"]>(limit.only_records),
@@ -176,6 +196,7 @@ export async function peopleMay(
       mark: {
         stops: rows.length + rows.reduce((n, s) => n + Number(s.rev), 0),
         limit: Number(limit?.rev ?? 0),
+        health: checks?.mark ?? 0,
       },
     });
   }
@@ -187,8 +208,8 @@ export async function personMay(db: Db, personId: string, now: string): Promise<
 }
 
 /**
- * The statement that fails a write's batch at commit when a hold or a limit on this Person was set,
- * changed, ended, merged or moved since `mark` was read (a conflict: look again). As
+ * The statement that fails a write's batch at commit when a hold, a limit or a health check on this
+ * Person was set, changed, ended, merged or moved since `mark` was read (a conflict: look again). As
  * `stillInStateGuard` does, it inserts an `unmoved` guard that can never hold.
  */
 export function unchangedGuard(db: Db, personId: string, mark: PersonMark): CompiledQuery {
@@ -196,9 +217,9 @@ export function unchangedGuard(db: Db, personId: string, mark: PersonMark): Comp
     SELECT 'unmoved', 'person', CAST(${personId} AS text), -1
     WHERE (SELECT count(*) + coalesce(sum(rev), 0) FROM core_person_stop
         WHERE person_id = ${personId}) <> ${mark.stops}
-      OR coalesce((SELECT rev FROM core_person_limit WHERE person_id = ${personId}), 0) <> ${mark.limit}`.compile(
-    db,
-  );
+      OR coalesce((SELECT rev FROM core_person_limit WHERE person_id = ${personId}), 0) <> ${mark.limit}
+      OR (SELECT count(*) + coalesce(sum(rev), 0) FROM core_health_check
+        WHERE person_id = ${personId}) <> ${mark.health}`.compile(db);
 }
 
 // --- The words -----------------------------------------------------------------------------------
@@ -214,15 +235,38 @@ const sentence = (words: string) => (/[.!?]$/.test(words) ? words : `${words}.`)
 const STEP_WORDS: Record<StopStep, string> = {
   message: "Message the {term:business}.",
   pay: "Pay it in your account and you can book again.",
+  letter: "Send it under Your health in your account. Booking opens when we've read it.",
+  tell: "You can do that under Your health in your account. Booking opens when we've read it.",
+  read: "Booking opens when we've read them.",
+  rest: "",
 };
+
+/** Who is being told: `why`, the reasons that are not health; `health`, those that are. */
+export interface Hears {
+  why: boolean;
+  health?: boolean;
+}
+
+/** The reasons someone may be told of. */
+export const toldOf = (reasons: readonly StopReason[], hears: Hears): StopReason[] =>
+  reasons.filter((r) => (r.private ? hears.health === true : hears.why));
+
+/** Each reason's words and the steps that fix them, each said once. */
+function because(reasons: readonly StopReason[]): string[] {
+  const words = reasons.flatMap((r) => (r.words?.trim() ? [sentence(r.words.trim())] : []));
+  const steps = new Set(reasons.map((r) => r.step));
+  // Asked to message the business, nobody is asked to pay in the same breath.
+  if (steps.has("message")) steps.delete("pay");
+  return [...new Set([...words, ...[...steps].map((step) => STEP_WORDS[step])])].filter(Boolean);
+}
 
 /**
  * The one sentence a held person reads wherever they try to book: until when, why, and what to do.
- * `why: false` leaves the reason out, for anyone who may not see it.
+ * `why: false` leaves the reasons out, for anyone who may not see them; health is asked apart.
  */
 export function heldWords(
   may: PersonMay,
-  options: { now: string; zone: string; why: boolean; what?: "bookings" | "door" },
+  options: Hears & { now: string; zone: string; what?: "bookings" | "door" },
 ): string {
   const door = options.what === "door";
   const reasons = may.reasons.filter(door ? coversDoor : coversBookings);
@@ -233,14 +277,23 @@ export function heldWords(
     : door
       ? "You can't come in for now."
       : `${start}.`;
-  if (!options.why) return first;
-  const said = [
-    ...new Set(reasons.flatMap((r) => (r.words?.trim() ? [sentence(r.words.trim())] : []))),
-  ];
-  const steps = new Set(reasons.map((r) => r.step));
-  const step = steps.has("message") || !steps.size ? STEP_WORDS.message : STEP_WORDS.pay;
-  return inProductWords([first, ...said, step].join(" "));
+  const told = toldOf(reasons, options);
+  if (!told.length && !options.why) return first;
+  return inProductWords([first, ...(told.length ? because(told) : [STEP_WORDS.message])].join(" "));
 }
+
+/** What is said of one thing a health check holds, when it holds only some. */
+export const heldThingWords = (reasons: readonly StopReason[], hears: Hears): string =>
+  inProductWords(["You can't book this one yet.", ...because(toldOf(reasons, hears))].join(" "));
+
+/** The reasons in `may.some` that hold any of `what`. */
+export const holdingThese = (
+  may: Pick<PersonMay, "some">,
+  what: readonly { object: string; id: string }[],
+): StopReason[] =>
+  may.some.filter((r) =>
+    r.only?.some((o) => what.some((w) => w.object === o.object && w.id === o.id)),
+  );
 
 /** What a person reads when a limit keeps one thing from them, never which rule did. */
 export const LIMITED_WORDS = "Talk to the desk before you book this one.";
@@ -249,9 +302,9 @@ export async function heldWordsNow(
   db: Db,
   may: PersonMay,
   now: string,
-  why: boolean,
+  hears: Hears,
   what?: "bookings" | "door",
 ): Promise<string> {
   const { timezone } = await loadTimezone(db);
-  return heldWords(may, { now, zone: timezone, why, ...(what ? { what } : {}) });
+  return heldWords(may, { ...hears, now, zone: timezone, ...(what ? { what } : {}) });
 }

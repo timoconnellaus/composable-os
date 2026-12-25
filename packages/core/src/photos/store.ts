@@ -9,6 +9,8 @@
 //             field still holds it and nobody in it has asked for it to be taken down
 //   private   the person it belongs to or their live guardian, while the record is live; and staff
 //             who may read the record and hold the permission the field names
+//   a letter  a private file sent for a health check (stage 177): who sent it, and the staff who
+//             read health answers
 //   profile   the person, their live guardian, and staff who may read the person. Nobody else, until
 //             a person can say what others see of them
 import type { CoreDatabase } from "@composable-os/db";
@@ -18,8 +20,10 @@ import { ForbiddenError, RateLimitedError, ValidationError } from "../errors.ts"
 import { objectTableOf } from "../extensions/schema.ts";
 import { getObject, listObjects } from "../fields/index.ts";
 import type { FieldDefinition, ObjectDefinition } from "../fields/types.ts";
+import { HEALTH_LETTER } from "../health/people.ts";
 import type { HandlerContext } from "../operation.ts";
 import { loadRecord } from "../operations/record-shape.ts";
+import { holdsPermission } from "../principals.ts";
 import { jsonList } from "../records/common.ts";
 import { FILE_PURGE_BATCH, FILE_PURGE_ROUNDS, STAGED_FILE_HOURS } from "../records/files.ts";
 import { isLiveDependant } from "../visibility/guardians.ts";
@@ -110,6 +114,7 @@ export async function mayOpen(
     if (caller.kind === "customer") return actsFor(ctx, row.person_id);
     return (await loadRecord(ctx, person, row.person_id)) !== null;
   }
+  if (row.object_type === HEALTH_LETTER) return mayOpenLetter(ctx, row);
   const at = memberField(row);
   if (!at || !row.record_id) return false;
   const holds = (record: { values: Record<string, unknown> } | null) =>
@@ -130,6 +135,26 @@ export async function mayOpen(
     (ctx.user.role === "admin" || (ctx.permissionGrants ?? []).includes(readers));
   if (!named) return false;
   return holds(await loadRecord(ctx, at.object, row.record_id));
+}
+
+/**
+ * Whether the caller may be shown a doctor's letter (stage 177, ADR 2372): the account that sent it,
+ * while it still acts for its Person, or that Person once grown up; and staff who read health
+ * answers. Another parent, and everyone else on the staff, may not.
+ */
+async function mayOpenLetter(ctx: HandlerContext, row: MemberFileRow): Promise<boolean> {
+  const caller = ctx.principal;
+  if (caller.kind === "customer") {
+    if (!row.person_id || !(await actsFor(ctx, row.person_id))) return false;
+    if (row.customer_id === caller.customerId) return true;
+    if (row.person_id !== caller.personId) return false;
+    return !isMinor(await personFacts(ctx.db, row.person_id, ctx.now));
+  }
+  if (!holdsPermission(ctx.user, ctx.permissionGrants, "agreements:health")) return false;
+  const person = getObject("person");
+  // Kept after an erase: nobody's, and still only for those who read answers.
+  if (!row.person_id) return true;
+  return person !== undefined && (await loadRecord(ctx, person, row.person_id)) !== null;
 }
 
 /** Whether children's accounts may share pictures: off until a human admin turns it on. */
@@ -277,7 +302,9 @@ export async function attachMemberFile(
 export function eraseMemberFiles(ctx: HandlerContext, personIds: readonly string[]): void {
   const people = jsonList(personIds);
   ctx.write(
-    ctx.db.deleteFrom("core_member_file").where("person_id", "in", people),
+    // A doctor's letter staff decided by is kept as long as the decision (health/people.ts).
+    sql`DELETE FROM core_member_file WHERE person_id IN ${people}
+      AND object_type IS DISTINCT FROM ${HEALTH_LETTER}`.compile(ctx.db),
     sql`UPDATE core_member_file SET asked_by = NULL WHERE asked_by IN
       (SELECT id FROM core_customer WHERE person_id IN ${people})`.compile(ctx.db),
   );
@@ -291,6 +318,8 @@ export function eraseMemberFiles(ctx: HandlerContext, personIds: readonly string
 export async function mayDelete(ctx: HandlerContext, row: MemberFileRow): Promise<boolean> {
   const caller = ctx.principal;
   if (caller.kind !== "customer" || !row.customer_id) return false;
+  // Staff decide by a letter, so once sent it is not taken back.
+  if (row.object_type === HEALTH_LETTER) return false;
   if (row.customer_id === caller.customerId) return true;
   if (!row.person_id || !(await actsFor(ctx, row.person_id))) return false;
   const sender = await ctx.db

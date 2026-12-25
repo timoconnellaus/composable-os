@@ -44,12 +44,17 @@ const REPLACED: Record<string, string> = {
  * birth or the signing age moves the agreements revision, and nobody agrees for an adult. Migration
  * 2350 (stage 155): credit and gift cards, whose balance only their ledger moves. Migration 2330
  * (stage 153): how many records one person may hold.
+ * Migration 2570 (stage 177): a yes on a health question opens a check, and one is kept its time.
  * Migration 2300 (stage 150): a member's file, whose limits, keys and place are held.
  */
 const ADDED = {
   functions: [
     "core_agreement_rev_birth_date",
     "core_agreement_rev_signing_age",
+    "core_health_check_no_delete",
+    "core_health_check_on_answer",
+    "core_health_check_on_settle",
+    "core_health_decision_fixed",
     "core_limit_guard_check",
     "core_member_file_ad",
     "core_member_file_fixed",
@@ -68,6 +73,8 @@ const ADDED = {
   views: ["rec_stored_value", "rec_stored_value_entry"],
   codes: [
     "core_agreement_not_a_minor",
+    "core_health_check_kept",
+    "core_health_decision_fixed",
     "core_limit_at_once",
     "core_limit_in_day",
     "core_limit_in_row",

@@ -5697,6 +5697,10 @@
             ],
             "description": "Why the plan's trial was not given: sign_in (a guest: only a signed-in customer gets a trial), used (one trial per person per plan, had already), permission (staff without subscriptions:manage), held (another page with the trial is open for this person), unconfirmed (the payment provider could not say whether an earlier page was completed; try again later for the trial), continuation (this person has an open continuation offer on this plan, or a subscription from one still running: no trial on top of it). Null otherwise"
           },
+          "waits": {
+            "type": "boolean",
+            "description": "Nothing is charged yet: a health answer has to be read, or a doctor's letter, before they can train, and the first payment starts then"
+          },
           "expiresAt": {
             "type": ["string", "null"]
           }
@@ -5713,6 +5717,7 @@
           "trialDays",
           "freeUntil",
           "noTrial",
+          "waits",
           "expiresAt"
         ],
         "additionalProperties": false

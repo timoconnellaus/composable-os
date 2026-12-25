@@ -10,24 +10,18 @@
 // A child is not written to: their parents or guardians are, those linked when it is sent.
 import type { CoreDatabase } from "@composable-os/db";
 import { type Kysely, sql } from "kysely";
-import { emailChannel, guardiansToAsk } from "../agreements/ask.ts";
+import { guardiansToAsk } from "../agreements/ask.ts";
 import {
-  adminNotice,
   businessName,
   type CopyDeps,
   type CopyRun,
   firstNameOf,
-  later,
-  OPEN_STATES,
   paperCopyAddress,
-  STALE_MS,
-  SWEEP,
 } from "../agreements/copy.ts";
 import { isMinor, personFacts } from "../agreements/due.ts";
-import { type HostMailSettled, tryHostMail } from "../agreements/host-mail.ts";
+import { sendDueHostMail } from "../agreements/host-mail-sender.ts";
 import { newId } from "../ids.ts";
 import type { HandlerContext } from "../operation.ts";
-import { sendHostEmail } from "../orders/gateway.ts";
 import { personMay, type StopCovers, untilDay } from "./may.ts";
 
 type Db = Kysely<CoreDatabase>;
@@ -186,75 +180,23 @@ export async function sendPersonStopMail(
   deps: CopyDeps,
   options: { waiting?: boolean | undefined } = {},
 ): Promise<CopyRun> {
-  const run: CopyRun = { sent: 0, waiting: 0, failed: 0, retrying: 0, notSetUp: null };
-  if (options.waiting === false) return run;
-  const db = deps.db;
-  const now = deps.clock?.() ?? new Date();
-  const at = now.toISOString();
-  const due = await db
-    .selectFrom("core_person_stop_mail")
-    .select("id")
-    .where("state", "in", [...OPEN_STATES])
-    .where("next_at", "<=", at)
-    .orderBy("next_at")
-    .limit(SWEEP)
-    .execute();
-  if (!due.length) return run;
-  if (!deps.integrations?.callAsHost) {
-    run.notSetUp = "the integration host is not reachable here";
-    return run;
-  }
-  const channel = await emailChannel(db);
-  if ("problem" in channel) {
-    run.notSetUp = channel.problem;
-    await adminNotice(db, at, {
+  return sendDueHostMail(deps, options, {
+    table: "core_person_stop_mail",
+    key: stopMailKey,
+    unset: {
       title: "Emails about bookings on hold are waiting",
       body:
         "No email channel is set, so emails telling people their bookings are on hold wait. Set " +
         "one in Settings, Notification delivery; they go out once it is set.",
       dedupeKey: "person-stop:no-channel",
-    });
-    return run;
-  }
-  for (const { id } of due) {
-    const claimed = await db
-      .updateTable("core_person_stop_mail")
-      .set((eb) => ({
-        state: "sending",
-        claimed_at: at,
-        next_at: later(now, STALE_MS),
-        attempts: eb("attempts", "+", 1),
-      }))
-      .where("id", "=", id)
-      .where("state", "in", [...OPEN_STATES])
-      .where("next_at", "<=", at)
-      .returning(["stop_id", "person_id", "what", "words", "send_key", "attempts", "to_address"])
-      .executeTakeFirst();
-    if (!claimed) continue;
-    const settle = (set: HostMailSettled) =>
-      db
-        .updateTable("core_person_stop_mail")
-        .set({ claimed_at: null, ...set })
+    },
+    message: async (id, at) => {
+      const mail = await deps.db
+        .selectFrom("core_person_stop_mail")
+        .select(["stop_id", "person_id", "what", "words", "to_address"])
         .where("id", "=", id)
-        .where("state", "=", "sending")
-        .execute();
-    const message = await stopMessage(db, claimed, claimed.to_address, at);
-    if (!message) {
-      await settle({ state: "cancelled", next_at: null });
-      continue;
-    }
-    await settle(
-      await tryHostMail(
-        () =>
-          sendHostEmail(deps.integrations, channel.target, {
-            to: claimed.to_address,
-            subject: message.subject,
-            text: message.text,
-            idempotencyKey: claimed.send_key,
-          }),
-        { attempts: Number(claimed.attempts), now, key: stopMailKey(id), run },
-      ),
-    );
-  }
-  return run;
+        .executeTakeFirst();
+      return mail ? stopMessage(deps.db, mail, mail.to_address, at) : null;
+    },
+  });
 }
