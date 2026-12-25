@@ -1,6 +1,7 @@
 // One subscription (stage 32a): its plan and price as agreed, its state, trial, period and end,
 // who pays and who holds it, and the paid order of each period. Staff with subscriptions:manage
-// cancel it at its period's end or now, with a reason, or keep it going; each asks the payment
+// end it after the notice, when its contract ends, on a day they choose or now, with a reason, and
+// answer somebody who asked to leave (leaving.tsx, stage 161), or keep it going; each asks the payment
 // provider, and the state changes only once the provider confirms (the host refuses the rest).
 // A period's refund is the order's own (order.refund, through approval).
 // Stage 32b (ADRs 0530, 0531): staff move it to another plan (an upgrade now, prorated; a downgrade
@@ -45,6 +46,11 @@ import { toast } from "sonner";
 import { ErrorState } from "#/components/empty-state";
 import { PageLayout } from "#/components/layout/page-layout";
 import { OrderStateBadge } from "#/components/orders/order-state-badge";
+import {
+  EndSubscriptionDialog,
+  LeavingCard,
+  useLeavingOf,
+} from "#/components/subscriptions/leaving";
 import { SubscriptionStateBadge } from "#/components/subscriptions/subscription-state-badge";
 import { formatDate, formatDateTime } from "#/lib/format";
 import { formatMoney, paidEvery } from "#/lib/money";
@@ -137,6 +143,7 @@ function SubscriptionPage() {
             </dl>
           </CardContent>
         </Card>
+        <LeavingCard subscription={s} />
         <CoolingOff subscription={s} />
         <PeriodOrders subscriptionId={s.id} />
       </div>
@@ -388,7 +395,7 @@ function CoolingOff({ subscription: s }: { subscription: SubscriptionData }) {
   );
 }
 
-type Asking = "period_end" | "now" | null;
+type Asking = "end" | "now" | null;
 type Changing = "plan" | "pause" | null;
 
 function SubscriptionActions({ subscription: s }: { subscription: SubscriptionData }) {
@@ -399,7 +406,9 @@ function SubscriptionActions({ subscription: s }: { subscription: SubscriptionDa
   const [asking, setAsking] = useState<Asking>(null);
   const [changing, setChanging] = useState<Changing>(null);
   const [error, setError] = useState<string | null>(null);
-  const ending = s.cancelAtPeriodEnd || s.cancelAt !== null;
+  const { item } = useLeavingOf(s.id, FINAL.has(s.state));
+  const leaving = item?.leaving?.state === "leaving" && item.leaving.how !== "stops";
+  const ending = s.cancelAtPeriodEnd || s.cancelAt !== null || leaving;
   const open = s.change && (s.change.state === "requested" || s.change.state === "waiting");
   const pausing = s.state === "paused" || s.change?.kind === "pause";
 
@@ -427,7 +436,7 @@ function SubscriptionActions({ subscription: s }: { subscription: SubscriptionDa
   return (
     <>
       {error && <FieldError className="w-full sm:w-auto">{error}</FieldError>}
-      {s.cancelAtPeriodEnd && RUNNING.has(s.state) && (
+      {(s.cancelAtPeriodEnd || leaving) && RUNNING.has(s.state) && (
         <Button size="sm" onClick={() => void onResume()} disabled={resume.isPending}>
           Keep it going
         </Button>
@@ -474,9 +483,9 @@ function SubscriptionActions({ subscription: s }: { subscription: SubscriptionDa
           {s.state === "paused" ? "End the pause now" : "Withdraw the pause"}
         </Button>
       )}
-      {RUNNING.has(s.state) && !ending && (
-        <Button size="sm" variant="outline" onClick={() => setAsking("period_end")}>
-          Cancel at period end
+      {(RUNNING.has(s.state) || s.state === "paused") && !ending && !item?.leaving && (
+        <Button size="sm" variant="outline" onClick={() => setAsking("end")}>
+          End it
         </Button>
       )}
       <ChangePlanDialog
@@ -488,33 +497,31 @@ function SubscriptionActions({ subscription: s }: { subscription: SubscriptionDa
       <Button size="sm" variant="outline" onClick={() => setAsking("now")}>
         End now
       </Button>
-      <CancelDialog
+      <EndSubscriptionDialog
         subscription={s}
-        when={asking}
+        open={asking === "end"}
+        onDone={() => setAsking(null)}
+      />
+      <EndNowDialog
+        open={asking === "now"}
         onDone={() => setAsking(null)}
         pending={cancel.isPending}
         onCancel={async (reason) => {
-          await cancel.mutateAsync({ id: s.id, reason, now: asking === "now" });
-          toast.success(
-            asking === "now"
-              ? "Asked the payment provider to end it now"
-              : "Asked the payment provider to end it when the period does",
-          );
+          await cancel.mutateAsync({ id: s.id, reason, now: true });
+          toast.success("Asked the payment provider to end it now");
         }}
       />
     </>
   );
 }
 
-function CancelDialog({
-  subscription: s,
-  when,
+function EndNowDialog({
+  open,
   onDone,
   onCancel,
   pending,
 }: {
-  subscription: SubscriptionData;
-  when: Asking;
+  open: boolean;
   onDone: () => void;
   onCancel: (reason: string) => Promise<void>;
   pending: boolean;
@@ -533,15 +540,14 @@ function CancelDialog({
     }
   }
   return (
-    <Dialog open={when !== null} onOpenChange={(open) => !open && onDone()}>
+    <Dialog open={open} onOpenChange={(next) => !next && onDone()}>
       <DialogContent>
         <Form onSubmit={(e) => void onSubmit(e)} className="grid gap-4">
           <DialogHeader>
-            <DialogTitle>{when === "now" ? "End it now?" : "Cancel at period end?"}</DialogTitle>
+            <DialogTitle>End it now?</DialogTitle>
             <DialogDescription>
-              {when === "now"
-                ? "Nothing more is charged and what it gives stops once the payment provider confirms. Nothing is refunded: refund a period from its order."
-                : `Nothing more is charged; what it gives lasts until ${formatDateTime(s.currentPeriodEnd)}. It can be kept going until then.`}
+              Nothing more is charged, no leaving fee either, and what it gives stops once the
+              payment provider confirms. Nothing is refunded: refund a period from its order.
             </DialogDescription>
           </DialogHeader>
           <Field need="required" missing="Add a reason" className="grid gap-2">
@@ -559,7 +565,7 @@ function CancelDialog({
               Keep it
             </Button>
             <Button type="submit" disabled={pending}>
-              {when === "now" ? "End now" : "Cancel at period end"}
+              End now
             </Button>
           </DialogFooter>
         </Form>

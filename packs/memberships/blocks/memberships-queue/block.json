@@ -2,8 +2,14 @@
   "name": "memberships-queue",
   "pack": "memberships",
   "skin": "web",
-  "operations": ["subscription.list", "person.list"],
-  "files": ["queue-view.tsx", "queue-rows.ts", "LICENSE"],
+  "operations": [
+    "subscription.list",
+    "person.list",
+    "subscription.leavingRequests",
+    "subscription.leavingAnswer",
+    "photo.open"
+  ],
+  "files": ["queue-view.tsx", "leave-requests.tsx", "queue-rows.ts", "LICENSE"],
   "dependsOn": [
     "ui-at-width",
     "ui-button",

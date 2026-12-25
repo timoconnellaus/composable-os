@@ -3,7 +3,7 @@
 import { formatDay, formatMinor } from "@composable-os/client";
 import { t } from "@composable-os/pack-memberships/messages";
 import { PlusIcon } from "lucide-react";
-import type { ComponentProps } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import { AtWidth } from "../ui-at-width/at-width.tsx";
 import { Button } from "../ui-button/button.tsx";
 import { EmptyState } from "../ui-empty-state/empty-state.tsx";
@@ -54,6 +54,8 @@ export interface MembershipsQueueViewOptionCard {
 
 export interface MembershipsQueueViewProps {
   empty?: boolean;
+  /** Drawn above every group: the members waiting for a yes to leave (leave-requests.tsx). */
+  requests?: ReactNode;
   pause?: boolean;
   pauseTooLong?: boolean;
   signUp?: boolean;
@@ -110,6 +112,7 @@ export interface MembershipsQueueViewProps {
 
 export function MembershipsQueueView({
   empty = false,
+  requests,
   pause = false,
   pauseTooLong = false,
   signUp = false,
@@ -275,6 +278,7 @@ export function MembershipsQueueView({
               {t("gym.memberships.cancel")}
             </Button>
           )}
+          {requests}
           {empty && (
             <EmptyState
               className="self-stretch max-md:hidden"
@@ -854,31 +858,52 @@ export function MembershipsQueueView({
 
 // The queue (stage 96 step 9), for the staff who look after them. A payment failing or waiting for
 // the member's bank, a first payment not made, a membership set to end, one paused: the host's
-// subscriptions, grouped. The opened item (a failed payment's sheet) and signing someone up wait
+// subscriptions, grouped, under the members who asked to leave and wait for an answer (stage 161). The opened item (a failed payment's sheet) and signing someone up wait
 // for their design fixes (the spec's Status); the pause sheet is the view's, opened from the item.
 import type { MembershipsHooks } from "@composable-os/pack-memberships/client";
+import { LeaveRequests } from "./leave-requests.tsx";
 import { queueGroups } from "./queue-rows.ts";
 
 /** The queue, from the subscriptions that need someone and their holders' names. */
 export function MembershipsQueue({
   memberships,
 }: {
-  memberships: Pick<MembershipsHooks, "useMembershipsQueue" | "usePeopleNames">;
+  memberships: Pick<
+    MembershipsHooks,
+    | "useMembershipsQueue"
+    | "usePeopleNames"
+    | "useLeavingRequests"
+    | "useLeavingAnswer"
+    | "useProofs"
+  >;
 }) {
   const list = memberships.useMembershipsQueue();
   const subs = list.data?.items ?? [];
   const people = memberships.usePeopleNames(
     subs.flatMap((s) => s.holderPersonId ?? s.payerPersonId ?? []),
   );
+  // Refused to staff who do not manage subscriptions: they see the rest of the queue.
+  const asked = memberships.useLeavingRequests();
+  const requests = asked.data?.items ?? [];
   if (list.isPending) return null;
   if (list.error || !list.data)
     return <FieldError>{t("gym.memberships.queue.notLoaded")}</FieldError>;
   const names = new Map((people.data?.items ?? []).map((p) => [p.id, p.displayName ?? ""]));
   const groups = queueGroups(subs, names);
-  const empty = !Object.values(groups).some((rows) => rows.length);
+  const empty = !requests.length && !Object.values(groups).some((rows) => rows.length);
   return (
     <MembershipsQueueView
       empty={empty}
+      requests={
+        <LeaveRequests
+          memberships={memberships}
+          requests={requests}
+          onAnswered={() => {
+            void asked.refetch?.();
+            void list.refetch?.();
+          }}
+        />
+      }
       // Signing someone up opens its sheet once the plan cards can be chosen (the Status).
       signSomeoneUpPress={{ disabled: true }}
       buttonPress={{ disabled: true, "aria-label": t("gym.memberships.signSomeoneUp") }}

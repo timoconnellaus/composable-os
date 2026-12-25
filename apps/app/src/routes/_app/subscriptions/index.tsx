@@ -40,7 +40,12 @@ const FILTERS: Record<ListView, ListInput["filter"] | undefined> = {
   failing: { field: "state", op: "in", value: ["past_due", "unpaid"] },
   ending: {
     and: [
-      { field: "cancelAtPeriodEnd", op: "eq", value: true },
+      {
+        or: [
+          { field: "cancelAtPeriodEnd", op: "eq", value: true },
+          { field: "cancelAt", op: "is_not_null" },
+        ],
+      },
       { field: "state", op: "in", value: ["trialing", "active", "past_due"] },
     ],
   },
