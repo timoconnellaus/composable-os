@@ -30,7 +30,7 @@ import { ErrorState } from "#/components/empty-state";
 import { useHoldAccess } from "#/components/people/hold-access";
 import { formatMoney, fromMajorInput } from "#/lib/money";
 import { errorMessage, useOp, useOpMutation } from "#/lib/query";
-import { type Debt, howLong, triedWords } from "./words";
+import { type Debt, triedWords } from "./words";
 
 const READS = ["owing.", "order.", "person."];
 
@@ -86,7 +86,7 @@ export function PersonOwingCard({
           <ul className="divide-y" aria-label="What they owe">
             {owed.map((debt) => (
               <li key={debt.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-2">
-                <span className="grid min-w-0 flex-1 gap-0.5">
+                <span className="grid min-w-0 flex-1 gap-0.5 max-sm:basis-full">
                   <span className="font-medium break-words">
                     {debt.kind === "order" ? (
                       <Link to="/orders/$id" params={{ id: debt.id }} className="hover:underline">
@@ -99,14 +99,13 @@ export function PersonOwingCard({
                   <span className="text-xs text-muted-foreground">
                     {[
                       `Owed since ${formatDay(debt.since, { weekday: "short", year: false })}`,
-                      howLong(debt.since),
                       triedWords(debt),
                     ]
                       .filter(Boolean)
                       .join(" · ")}
                   </span>
                 </span>
-                <span className="font-medium tabular-nums">
+                <span className="font-medium tabular-nums max-sm:flex-1">
                   {formatMoney(debt.amount, debt.currency)}
                 </span>
                 {debt.kind === "payment" && !readOnly && (

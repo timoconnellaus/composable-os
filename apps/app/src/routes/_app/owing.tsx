@@ -85,7 +85,7 @@ function OwingRow({ person, onMessage }: { person: Owing; onMessage: () => void 
   const long = howLong(person.since);
   return (
     <Item variant="outline" role="listitem" data-cos="row:owing">
-      <ItemContent className="min-w-0">
+      <ItemContent className="min-w-0 max-sm:basis-full">
         <ItemTitle>
           <Link
             to="/people/$id"

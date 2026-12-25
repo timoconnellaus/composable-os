@@ -20,7 +20,7 @@ export function howLong(since: string, now = Date.now()): string {
 /** "Card tried 3 times, next on Thu 11 Feb". Null when no card has been tried. */
 export function triedWords(debt: Pick<Debt, "attempts" | "nextAttemptAt">): string | null {
   if (!debt.attempts) return null;
-  const times = debt.attempts === 1 ? "once" : `${debt.attempts} times`;
+  const times = ["once", "twice"][debt.attempts - 1] ?? `${debt.attempts} times`;
   const next = debt.nextAttemptAt
     ? `, next on ${formatDay(debt.nextAttemptAt, { weekday: "short", year: false })}`
     : "";

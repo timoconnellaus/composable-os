@@ -665,6 +665,19 @@ export const attention: Out<"me.attention"> = {
   days: 7,
   items: [
     {
+      key: "card_failing:subscription:sub_maya:per_hannah",
+      kind: "card_failing",
+      person: { id: HANNAH, name: "Hannah Okafor", self: true },
+      record: { object: "subscription", id: "sub_maya", title: "Juniors membership, Maya Okafor" },
+      at: at("08:00", "2026-02-20"),
+      amount: 3000,
+      currency: "GBP",
+      usesLeft: null,
+      link: null,
+      payUrl: "https://pay.example.com/invoice",
+      stopsBookings: true,
+    },
+    {
       key: "agree:agreement:agr_waiver:per_leo",
       kind: "agree",
       person: { id: LEO, name: "Leo Okafor", self: false },
@@ -674,6 +687,8 @@ export const attention: Out<"me.attention"> = {
       currency: null,
       usesLeft: null,
       link: null,
+      payUrl: null,
+      stopsBookings: false,
     },
     {
       key: "balance_due:order:ord_camp:per_hannah",
@@ -685,6 +700,8 @@ export const attention: Out<"me.attention"> = {
       currency: "GBP",
       usesLeft: null,
       link: null,
+      payUrl: null,
+      stopsBookings: false,
     },
     {
       key: "pass_expiring:memberships.pass:pas_ten:per_hannah",
@@ -696,6 +713,8 @@ export const attention: Out<"me.attention"> = {
       currency: null,
       usesLeft: 3,
       link: null,
+      payUrl: null,
+      stopsBookings: false,
     },
     {
       key: "trial_ending:subscription:sub_mobility:per_hannah",
@@ -707,6 +726,23 @@ export const attention: Out<"me.attention"> = {
       currency: "GBP",
       usesLeft: null,
       link: null,
+      payUrl: null,
+      stopsBookings: false,
+    },
+  ],
+};
+
+/** What they pay next, with a late cancel on it, and what they owe (stage 160): `owing.get`. */
+export const owing: Out<"owing.get"> = {
+  next: [
+    {
+      subscriptionId: "sub_unlimited",
+      title: "Unlimited membership",
+      at: "2026-03-28T00:00:00.000Z",
+      currency: "GBP",
+      plan: 6500,
+      charges: [{ id: "pch_1", title: "Late cancel (Bouldering, Tue 24 Feb)", amount: 800 }],
+      total: 7300,
     },
   ],
 };
@@ -759,6 +795,7 @@ export function accountHooks(current: "browser" | "device") {
     fakeClient<AccountOperations>(ACCOUNT_HOOKS_CALL, {
       "me.portal": portal,
       "me.attention": attention,
+      "owing.get": owing,
       "me.deleteAccount": deletePreview,
       "me.email.change": { newEmail: "hannah@okafor.example.com", expiresAt: at("09:45") },
       "me.get": me,

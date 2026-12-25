@@ -130,8 +130,8 @@ the sidebar with its settings link, then the places across the business. The own
   read status, check history.
 - **Website**: Website (posts, help pages, forms and their answers) and Screens (the TVs on the
   wall).
-- **Across the business**: People (duplicates, recent activity), Payments (orders and recurring
-  payments; "Credit and gift cards" on Orders says what the gym owes and lists the gift cards),
+- **Across the business**: People (duplicates, recent activity), Payments (orders, recurring
+  payments and "Owes money"; "Credit and gift cards" on Orders says what the gym owes and lists the gift cards),
   Reports (dashboards), Settings.
 
 A slice where something on Today needs attention (a `today.get` item of one of its packs) has a
@@ -161,8 +161,17 @@ put them on hold (a page that shows what it does first, with the email they get)
 can book. An orange line at the top of their page says until when. The desk, a move and the waitlist
 warn staff and offer "Book anyway" with a reason, and class lists say "On hold" beside a name. Every
 later rule that stops a member (health, suspension, missed classes, the door) adds a reason to the
-same answer, never its own refusal. Money owed can stop bookings (Settings → Orders, off to start).
+same answer, never its own refusal. Money owed stops bookings after the days set in Settings → Orders.
 Say "on hold", never blocked, stopped or suspended.
+
+**Joining fees and late payments** (stage 160, ADRs 2200 to 2203): a plan has joining fees
+(`memberships.fee`, in the plan editor under Joining), taken with the first payment and never again on a
+move without a break. Staff add an amount to someone's next payment from their Payments tab; a pack's rule
+does it with `charge.add` and an occasion (a late cancel's fee should come this way), never by asking the
+payment provider itself. "Owes money" (`/owing`, a tab of Payments, for `subscriptions:manage`) lists who
+owes, how long and how often the card was tried. A new gym starts with bookings on hold after 7 days and
+staff told after 14 (`setup.ts`), no fee and children not held; all of it is in Settings → Orders. Not run
+against a real Stripe account yet, and the fee for a failed payment waits for a lawyer.
 
 The members' phone app opens on **Home** and has five tabs along the foot, always these (ADR 2010),
 on the platform's app shell (ADR 1790): **Home** (the next booking, pressed to open it, then the
@@ -253,7 +262,7 @@ The reasons are written elsewhere; read them, do not copy them here.
   several prices, each paid every week, 2 weeks, 4 weeks, month, 3 months or year, or once upfront,
   with a contract or none; what a member agreed stays on their membership; one payment day for all;
   a hidden price reads "Contact us". The plan editor (mock-ups in `.kim/mockups/gym/plan-prices/`)
-  is the only way to make a plan, and it owns the page: ages are in it, and joining fees, notice, pausing
+  is the only way to make a plan, and it owns the page: ages and joining fees are in it, and notice, pausing
   and locations are parts to add. Saving a plan needs `memberships:plans`. Not run against a real Stripe account yet.
 - [ADR 1290](../../docs/adr/1290-class-programs-follow-the-timetable.md): a class program's
   sessions are numbered 1, 2, 3 (no weekday); each class in the timetable runs one of them, set on
@@ -291,7 +300,7 @@ title and employer, an organisation's industry and domains, and calendar connect
 meetings on timelines.
 
 `product.ts` names what the mockups drew that has nothing behind it yet, and leaves it to stage 80:
-**Overdue** in Payments, **Mine** and **Unassigned** in Inbox, and Reports' own pages.
+**Mine** and **Unassigned** in Inbox, and Reports' own pages.
 
 Of the class set-up click-through (`.kim/mockups/gym/classes-changes`), stage 102 built streams, a
 class added inside its stream, the panel beside the page with a class's times changed from a

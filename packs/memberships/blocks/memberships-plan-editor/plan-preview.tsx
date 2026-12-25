@@ -116,10 +116,10 @@ export function PlanPreview({ form, currency }: { form: PlanForm; currency: stri
               {trial > 0
                 ? t("gym.memberships.plans.startTrial", { count: trial })
                 : t("gym.memberships.plans.joinToday", {
-                    amount: formatMajor(
-                      fees.reduce((sum, fee) => sum + fee.amount, first.price.amount),
-                      currency,
-                    ),
+                    // Nothing is saved yet, so there is no total from the host: the parts are shown.
+                    amount: [first.price, ...fees]
+                      .map((part) => formatMajor(part.amount, currency))
+                      .join(" + "),
                   })}
             </div>
           </>
