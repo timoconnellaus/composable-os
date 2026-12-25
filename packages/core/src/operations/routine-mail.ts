@@ -375,7 +375,7 @@ export const routineMailSettingsUpdate = defineOperation({
   name: "routineMail.settings.update",
   description:
     "Turn a pack's routine email on (packs: { bookings: true }: its kinds then send without " +
-    "approval; off, each is an ordinary send the policy decides), turn one kind on or off " +
+    "approval, and by the app beside email where alerts are set up and quietZone is; off, each is an ordinary send the policy decides), turn one kind on or off " +
     "(kinds: { 'bookings.reminder': false }: off sends " +
     "nothing and queues nothing), or set the business's own site, the only place routine email " +
     "links to (siteOrigin, an https origin; null removes the links), the page on it where a " +
@@ -503,6 +503,21 @@ export const routineMailSettingsUpdate = defineOperation({
       }
     }
     const previous = await loadRoutineMailSettings(ctx.db);
+    // A pack turned on starts with the app beside email (ADR 2082), where alerts are set up here
+    // and the admin's zone for quiet hours is known: only for a kind nobody has chosen for.
+    const chosen = input.channels ?? {};
+    const starts: typeof chosen = {};
+    const zoneKnown = input.quietZone === undefined ? previous.quietZone : input.quietZone;
+    if (zoneKnown && (await pushTarget(ctx.db))) {
+      for (const kind of declaredKinds) {
+        if (kind.host || input.packs?.[kind.extensionId] !== true || kind.packOn) continue;
+        const said = chosen[kind.id]?.push ?? previous.channels[kind.id]?.push;
+        if (said === undefined && channelsOf(kind.spec).includes("push")) {
+          starts[kind.id] = { ...chosen[kind.id], push: true };
+        }
+      }
+    }
+    const channels = { ...chosen, ...starts };
     const site = siteOrigin === undefined ? previous.siteOrigin : siteOrigin;
     const typedPage = input.bookingPage?.trim();
     const bookingPage =
@@ -526,9 +541,10 @@ export const routineMailSettingsUpdate = defineOperation({
       receiptDailyCap: input.receiptDailyCap ?? previous.receiptDailyCap,
       retentionMonths: input.retentionMonths ?? previous.retentionMonths,
       channels: Object.fromEntries(
-        [...new Set([...Object.keys(previous.channels), ...Object.keys(input.channels ?? {})])].map(
-          (id) => [id, { ...previous.channels[id], ...input.channels?.[id] }],
-        ),
+        [...new Set([...Object.keys(previous.channels), ...Object.keys(channels)])].map((id) => [
+          id,
+          { ...previous.channels[id], ...channels[id] },
+        ]),
       ),
       textOnlyWithoutApp: input.textOnlyWithoutApp ?? previous.textOnlyWithoutApp,
       quietHours: input.quietHours ?? previous.quietHours,

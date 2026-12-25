@@ -17,7 +17,9 @@ import {
   createAgreementsHooks,
 } from "@composable-os/client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { type ComponentProps, useEffect, useMemo, useState } from "react";
+import { type ComponentProps, useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { Linking } from "react-native";
+import type { PhoneAlerts } from "./alerts.ts";
 import { ACCOUNT_SECTIONS } from "./blocks/account-sections.gen.ts";
 import { type AccountScreen, usePackSections } from "./blocks/native-account/account-screen.tsx";
 import type { HostSession } from "./host.ts";
@@ -28,27 +30,48 @@ const react = { useQuery, useMutation, useState, useEffect };
 /** What the app gives its tabs (App.tsx). */
 export interface AppParts {
   session: HostSession;
+  /** The business's alerts on this phone (src/alerts.ts). */
+  alerts: PhoneAlerts;
   /** The business's website account page (`extra.websiteUrl`, from product.ts by app.config.ts). */
   websiteUrl: string;
   /** A picture of the host's media library, at a width (`mediaUrlFor`). */
   mediaUrl: (id: string, width: number) => string;
 }
 
+/** An app with no alerts: a state that never changes. */
+const NOTHING: Pick<PhoneAlerts, "state" | "subscribe"> = {
+  state: () => "none",
+  subscribe: () => () => undefined,
+};
+
 /** The account's hooks, sections and sign-in, made once: what `AccountScreen` takes. */
 export function useAccount({
   session,
+  alerts,
   websiteUrl,
 }: Pick<AppParts, "websiteUrl"> & {
+  /** Without them Account says nothing of alerts. */
+  alerts?: PhoneAlerts;
   session: Pick<HostSession, "api" | "requestCode" | "signIn" | "signOut">;
 }): Pick<
   ComponentProps<typeof AccountScreen>,
-  "account" | "agreements" | "sections" | "websiteUrl" | "signIn" | "endSession"
+  "account" | "agreements" | "alerts" | "sections" | "websiteUrl" | "signIn" | "endSession"
 > {
   const sections = usePackSections(ACCOUNT_SECTIONS, react, session.api);
+  const state = useSyncExternalStore(
+    alerts?.subscribe ?? NOTHING.subscribe,
+    alerts?.state ?? NOTHING.state,
+    NOTHING.state,
+  );
   return useMemo(() => {
     const signIn: AccountSignIn = {
       requestCode: (email) => session.requestCode(email),
-      confirm: (email, code) => session.signIn(email, code),
+      confirm: async (email, code) => {
+        const done = await session.signIn(email, code);
+        // The new sign-in takes the old one's place on the host, and its alerts with it.
+        if (done) void alerts?.refresh();
+        return done;
+      },
     };
     return {
       // `useQueryClient` lets a deletion forget the cache at once.
@@ -58,6 +81,13 @@ export function useAccount({
       websiteUrl,
       signIn,
       endSession: () => session.signOut(),
+      alerts:
+        alerts && (state === "off" || state === "blocked")
+          ? {
+              blocked: state === "blocked",
+              onTurnOn: () => void (state === "blocked" ? Linking.openSettings() : alerts.turnOn()),
+            }
+          : undefined,
     };
-  }, [session, sections, websiteUrl]);
+  }, [session, alerts, state, sections, websiteUrl]);
 }

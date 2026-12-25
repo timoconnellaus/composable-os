@@ -80,10 +80,9 @@ function RoutineEmailPage() {
 }
 
 const POLICY: Record<"auto" | "review" | "deny", string> = {
-  auto: "Routine email goes out on its own. Everything else a pack or the assistant sends still waits for approval.",
-  review:
-    "Each routine email waits for approval now: your approval policy is Cautious, or this deployment's floor reviews outbound actions.",
-  deny: "No routine email is sent: this deployment's floor refuses outbound actions.",
+  auto: "These go out on their own. Anything unusual in one (a link in a name, words an AI wrote) waits in Approvals instead.",
+  review: "Each of these waits for approval now, because your approval policy is Cautious.",
+  deny: "Nothing is sent: sending is switched off here.",
 };
 
 function KindsCard() {
@@ -287,17 +286,22 @@ function QuietHoursCard() {
 
 function PacksCard() {
   const state = useOp("routineMail.get", {});
+  const settings = useOp("settings.get", {});
   const update = useOpMutation("routineMail.settings.update");
   if (!state.data) return null;
-  const { packs, orgDailyCap, retentionMonths } = state.data;
+  const { packs, orgDailyCap, retentionMonths, quietZone } = state.data;
 
   async function toggle(id: string, label: string, on: boolean) {
     try {
-      await update.mutateAsync({ packs: { [id]: on } });
+      await update.mutateAsync({
+        packs: { [id]: on },
+        // The app starts beside email, and its quiet hours need the business's zone.
+        ...(on && !quietZone && settings.data ? { quietZone: settings.data.timezone } : {}),
+      });
       toast.success(
         on
-          ? `${label}'s routine email now goes out on its own`
-          : `${label}'s emails wait for approval again`,
+          ? `${label}'s messages now go out on their own`
+          : `${label}'s messages wait for approval again`,
       );
     } catch (error) {
       toast.error(errorMessage(error));
@@ -307,13 +311,12 @@ function PacksCard() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Turn routine email on</CardTitle>
+        <CardTitle>Send without approval</CardTitle>
         <CardDescription>
-          Off until you turn it on. When it is on, each kind below is sent without anyone approving
-          it, to the person the record belongs to (and their parents or guardians), or to the
-          address that paid an order. Until then each of these emails waits for approval, as before.
-          At most {orgDailyCap.toLocaleString()} go out on their own in a day; the log is kept for{" "}
-          {retentionMonths} months.
+          While this is off, each message waits in Approvals for someone to send it. While it is on,
+          it goes straight to the person it is about (and a child's parents or guardians), or to the
+          address that paid an order. At most {orgDailyCap.toLocaleString()} emails go out this way
+          in a day, and the list of what was sent is kept for {retentionMonths} months.
         </CardDescription>
       </CardHeader>
       <CardContent className="grid gap-3">
@@ -332,7 +335,7 @@ function PacksCard() {
               checked={pack.on}
               disabled={update.isPending}
               onCheckedChange={(on) => void toggle(pack.id, pack.label, on)}
-              aria-label={`Send ${pack.label}'s routine email without approval`}
+              aria-label={`Send ${pack.label}'s messages without approval`}
             />
           </Field>
         ))}
@@ -354,7 +357,7 @@ function SiteCard() {
     const page = String(form.get("bookingPage") ?? "").trim();
     try {
       await update.mutateAsync({ siteOrigin: value || null, bookingPage: page || null });
-      toast.success(value ? "Saved. Routine email links only there." : "Removed: no links");
+      toast.success(value ? "Saved. Messages link only there." : "Removed: no links");
     } catch (error) {
       toast.error(errorMessage(error));
     }
@@ -365,8 +368,7 @@ function SiteCard() {
       <CardHeader>
         <CardTitle>Your site</CardTitle>
         <CardDescription>
-          The only place routine email links to (a pack's "your bookings" page must be on it).
-          Empty: the emails carry no link and say to sign in.
+          The only place these messages link to. Left empty, they carry no link and say to sign in.
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -421,7 +423,7 @@ function ReplyToCard() {
     const value = String(new FormData(event.currentTarget).get("replyTo") ?? "").trim();
     try {
       await update.mutateAsync({ replyTo: value || null });
-      toast.success(value ? "Saved. Replies to routine email go there." : "Removed: no Reply-To");
+      toast.success(value ? "Saved. Replies go there." : "Removed: no reply address");
     } catch (error) {
       toast.error(errorMessage(error));
     }
@@ -433,7 +435,7 @@ function ReplyToCard() {
         <CardTitle>Replies</CardTitle>
         <CardDescription>
           {say(
-            "Where a {term:customer}'s reply to a routine email goes. Empty: the emails carry no reply address. Sign-in codes never carry one.",
+            "Where a {term:customer}'s reply to one of these emails goes. Empty: the emails carry no reply address. Sign-in codes never carry one.",
           )}
         </CardDescription>
       </CardHeader>

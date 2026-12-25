@@ -301,6 +301,17 @@ const settings = (input: Record<string, unknown>) =>
 const channels = (text: boolean) =>
   Object.fromEntries(Object.keys(AUTOMATIONS).map((k) => [`bookings.${k}`, { text, push: true }]));
 
+const SETTINGS = {
+  siteOrigin: SITE,
+  packs: { bookings: true },
+  senderName: "Example Gym",
+  quietZone: ZONE,
+  channels: channels(true),
+  textSegmentPriceMinor: 10,
+  textLimitMinor: 1_000_000,
+  textCountries: ["AU"],
+};
+
 const printed: string[] = [];
 
 beforeAll(async () => {
@@ -327,16 +338,7 @@ beforeAll(async () => {
   );
   await connect("text", "text://sender");
   pushConnection = await connect("push", "push://app");
-  await settings({
-    siteOrigin: SITE,
-    packs: { bookings: true },
-    senderName: "Example Gym",
-    quietZone: ZONE,
-    channels: channels(true),
-    textSegmentPriceMinor: 10,
-    textLimitMinor: 1_000_000,
-    textCountries: ["AU"],
-  });
+  await settings(SETTINGS);
   await run(
     "extensionSettings.update",
     { extension: "bookings", values: { bookingsUrl: `${SITE}/bookings` } },
@@ -592,6 +594,53 @@ describe("text only without the app (ADR 2081)", { timeout: 60_000 }, () => {
     const { rows } = await prepare("confirmation", await booking(who));
     await settings({ textOnlyWithoutApp: true });
     expect(rows.text).toMatchObject({ status: "ready", after_push_id: null });
+  });
+});
+
+describe("the ways a kind goes (ADR 2082)", { timeout: 60_000 }, () => {
+  type Ways = { kinds: { id: string; channels: { channel: string; on: boolean }[] }[] };
+  const ways = async (kind: string) => {
+    const { kinds } = await run<Ways>("routineMail.get", {}, staff());
+    const found = kinds.find((k) => k.id === `bookings.${kind}`)?.channels ?? [];
+    return found.filter((c) => c.on).map((c) => c.channel);
+  };
+
+  it("a reminder may go without its email, but only to whom the app or a text can reach", async () => {
+    await settings({
+      channels: { "bookings.reminder": { email: false, text: false, push: true } },
+    });
+    expect(await ways("reminder")).toEqual(["push"]);
+    const [withApp, without] = [await member("app"), await member("mail")];
+    await phone(withApp);
+    const app = await prepare("reminder", await booking(withApp));
+    expect(app.rows.push).toMatchObject({ status: "ready" });
+    expect(app.rows.email).toBeUndefined();
+    const mail = await prepare("reminder", await booking(without));
+    expect(mail.rows.push).toMatchObject({ status: "no_channel" });
+    expect(mail.rows.email).toMatchObject({ status: "ready" });
+    await settings({ channels: { "bookings.reminder": { email: true, text: true } } });
+  });
+
+  it("what is about a booking is always emailed while it is on", async () => {
+    await expect(
+      settings({ channels: { "bookings.confirmation": { email: false } } }),
+    ).rejects.toThrow(/always emailed/);
+  });
+
+  it("a pack turned on starts with the app beside email, and keeps what an admin chose", async () => {
+    await rawSql.run("DELETE FROM core_settings WHERE key = 'routine_mail'");
+    // With no zone for quiet hours, email only.
+    await settings({ packs: { bookings: true } });
+    expect(await ways("confirmation")).toEqual(["email"]);
+    await settings({ packs: { bookings: false } });
+    await settings({
+      packs: { bookings: true },
+      quietZone: ZONE,
+      channels: { "bookings.reminder": { push: false } },
+    });
+    expect((await ways("confirmation")).sort()).toEqual(["email", "push"]);
+    expect(await ways("reminder")).toEqual(["email"]);
+    await settings(SETTINGS);
   });
 });
 

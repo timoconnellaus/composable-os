@@ -1,7 +1,22 @@
 // What the client template's phone app does before and around its screens
-// (templates/client/apps/mobile/src): where a link into it goes, and which of its two looks it wears.
+// (templates/client/apps/mobile/src): where a link into it and a pressed alert go, when it asks to
+// show alerts, and which of its two looks it wears.
 import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+  alertLink,
+  openOf,
+  type Permission,
+  phoneAlerts,
+  tookAPlace,
+} from "../../templates/client/apps/mobile/src/alerts.ts";
 import { linkOf } from "../../templates/client/apps/mobile/src/link.ts";
+
+// The phone's own parts, which src/phone.ts passes in: these tests have a phone of their own.
+vi.mock("../../templates/client/apps/mobile/src/phone.ts", () => ({
+  phone: null,
+  firstPressed: () => null,
+  onPressed: () => () => undefined,
+}));
 
 const kept = new Map<string, string>();
 let locked = false;
@@ -38,6 +53,157 @@ describe("a link into the app", () => {
     ]) {
       expect(linkOf(url, tabs), url).toBeNull();
     }
+  });
+});
+
+describe("alerts on this phone", () => {
+  /** A phone whose owner answers `answer` when asked, and a host that knows what it was told. */
+  function aPhone(options: { answer?: Permission; permission?: Permission; available?: boolean }) {
+    const at = {
+      permission: options.permission ?? ("unasked" as Permission),
+      asked: 0,
+      token: "token-1",
+      forgotten: 0,
+      signedIn: true,
+      offline: false,
+      registered: null as string | null,
+      calls: [] as string[],
+    };
+    let newToken = () => {};
+    const alerts = phoneAlerts({
+      appVersion: "1.2.0",
+      session: {
+        signedIn: async () => at.signedIn,
+        api: {
+          call: async (name: string, input: { token?: string }) => {
+            if (at.offline) throw new Error("offline");
+            at.calls.push(name);
+            if (name === "me.phone.register") at.registered = input.token ?? null;
+            if (name === "me.phone.remove") at.registered = null;
+            return { available: options.available ?? true, registered: at.registered !== null };
+          },
+        },
+      } as never,
+      phone: {
+        permission: async () => at.permission,
+        ask: async () => {
+          at.asked += 1;
+          at.permission = options.answer ?? "granted";
+          return at.permission;
+        },
+        token: async () => ({ platform: "ios", token: at.token }),
+        onNewToken: (changed) => {
+          newToken = changed;
+          return () => undefined;
+        },
+        forget: async () => {
+          at.forgotten += 1;
+        },
+      },
+    });
+    return { at, alerts, newToken: () => newToken() };
+  }
+
+  it("asks nothing as the app opens, and asks once a place is taken", async () => {
+    const { at, alerts } = aPhone({});
+    await alerts.refresh();
+    expect([at.asked, at.registered, alerts.state()]).toEqual([0, null, "off"]);
+    await Promise.all([alerts.placeTaken(), alerts.placeTaken()]);
+    expect([at.asked, at.registered, alerts.state()]).toEqual([1, "token-1", "on"]);
+  });
+
+  it("remembers a no: it never asks again, and Account sends them to the phone's settings", async () => {
+    const { at, alerts } = aPhone({ answer: "denied" });
+    await alerts.placeTaken();
+    await alerts.placeTaken();
+    await alerts.turnOn();
+    expect([at.asked, at.registered, alerts.state()]).toEqual([1, null, "blocked"]);
+    // Allowed in the phone's settings since: on, with no question.
+    at.permission = "granted";
+    await alerts.refresh();
+    expect([at.asked, at.registered, alerts.state()]).toEqual([1, "token-1", "on"]);
+    // And turned off there again: the host is told to stop.
+    at.permission = "denied";
+    await alerts.refresh();
+    expect([at.registered, alerts.state()]).toEqual([null, "blocked"]);
+  });
+
+  it("asks nobody for a business that sends no alerts, or while signed out", async () => {
+    const none = aPhone({ available: false });
+    await none.alerts.placeTaken();
+    expect([none.at.asked, none.alerts.state()]).toEqual([0, "none"]);
+    const out = aPhone({});
+    out.at.signedIn = false;
+    await out.alerts.placeTaken();
+    expect([out.at.asked, out.at.calls]).toEqual([0, []]);
+  });
+
+  it("tells the host a token once, and again when it changes or a new sign-in needs it", async () => {
+    const { at, alerts, newToken } = aPhone({ permission: "granted" });
+    const told = () => at.calls.filter((c) => c === "me.phone.register").length;
+    await alerts.refresh();
+    await alerts.refresh();
+    expect(told()).toBe(1);
+    at.token = "token-2";
+    newToken();
+    await alerts.refresh();
+    expect([told(), at.registered]).toEqual([2, "token-2"]);
+    // Signing in again in place ended the sign-in the phone was tied to.
+    at.registered = null;
+    await alerts.refresh();
+    expect(told()).toBe(3);
+  });
+
+  it("signing out gives the token up on the phone too, with or without a signal", async () => {
+    const { at, alerts } = aPhone({ permission: "granted" });
+    await alerts.refresh();
+    at.offline = true;
+    await alerts.refresh();
+    expect(alerts.state()).toBe("on");
+    await alerts.signedOut();
+    expect([at.forgotten, alerts.state()]).toEqual([1, "none"]);
+  });
+
+  it("a place taken is what a booking operation answers", () => {
+    expect(tookAPlace({ result: "booked", bookingId: "bk_1" })).toBe(true);
+    expect(tookAPlace({ result: "waiting", position: 2 })).toBe(true);
+    for (const answer of [{ result: "refused" }, { result: "cancelled" }, null, undefined, "ok"]) {
+      expect(tookAPlace(answer)).toBe(false);
+    }
+  });
+});
+
+describe("a pressed alert", () => {
+  const tabs = ["home", "calendar", "account"] as const;
+  const open = { screen: "timetable", object: "bookings.booking", id: "bk_9f-2" };
+  const pressed = (request: object) => ({ notification: { request } });
+
+  it("opens the booking it is about, wherever the platform keeps it", () => {
+    for (const request of [
+      // Expo's own place for it, on either platform.
+      { content: { data: { open } } },
+      // Apple's payload as it came.
+      { content: { data: null }, trigger: { type: "push", payload: { aps: {}, open } } },
+      { trigger: { payload: { aps: {}, body: { open } } } },
+      // Google's data, whose values are strings.
+      { trigger: { remoteMessage: { data: { title: "…", body: JSON.stringify({ open }) } } } },
+    ]) {
+      expect(alertLink(openOf(pressed(request)), tabs)).toEqual({ tab: "calendar", at: "bk_9f-2" });
+    }
+  });
+
+  it("opens the app and no more for anything else", () => {
+    for (const request of [
+      {},
+      { content: { data: { body: "not JSON" } } },
+      { content: { data: { open: { ...open, id: "../settings" } } } },
+      { content: { data: { open: { ...open, object: "rooms.booking" } } } },
+    ]) {
+      expect(alertLink(openOf(pressed(request)), tabs)).toBeNull();
+    }
+    expect(alertLink(openOf(null), tabs)).toBeNull();
+    // An app without that tab.
+    expect(alertLink(open, ["home", "account"] as const)).toBeNull();
   });
 });
 
