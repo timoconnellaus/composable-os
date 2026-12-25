@@ -33,7 +33,7 @@
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "db3925fd5f109df7"
+    "fingerprint": "e9441580a7314eda"
   },
   "bookings-native-check-in": {
     "skin": "native",
@@ -105,7 +105,7 @@
     "skin": "web",
     "width": 1100,
     "height": 1647,
-    "fingerprint": "b185ae8dfb4bb44b"
+    "fingerprint": "33480dd9eaad22c4"
   },
   "bookings-staff-timetable": {
     "skin": "web",
@@ -117,7 +117,7 @@
     "skin": "web",
     "width": 1280,
     "height": 830,
-    "fingerprint": "550077f048afef88"
+    "fingerprint": "50377045710f6065"
   },
   "bookings-today": {
     "skin": "web",

@@ -379,16 +379,20 @@ function Repeats({
             className="flex flex-wrap gap-x-5 gap-y-1 pb-1"
           >
             {plans.map((plan) => (
-              <div key={plan.id} className="flex min-h-9 items-center gap-2 max-md:min-h-11">
+              <Field
+                key={plan.id}
+                orientation="horizontal"
+                className="min-h-9 w-auto max-md:min-h-11"
+              >
                 <Checkbox
                   id={`${id}-${plan.id}`}
                   checked={plan.repeatsClasses}
                   onCheckedChange={(on) => savePlan(plan, { repeatsClasses: on === true })}
                 />
-                <label htmlFor={`${id}-${plan.id}`} className="text-sm">
+                <FieldLabel htmlFor={`${id}-${plan.id}`} className="font-normal">
                   {plan.title}
-                </label>
-              </div>
+                </FieldLabel>
+              </Field>
             ))}
           </fieldset>
         ) : (

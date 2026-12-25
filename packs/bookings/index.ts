@@ -2983,7 +2983,7 @@ export default defineExtension({
       export: "PersonWeekly",
       width: "narrow",
       opens: ["repeatsFor", "repeatStopFor"],
-      record: { object: "person", as: "personId", tab: "overview" },
+      record: { object: "person", as: "personId", tab: "bookings" },
     },
     // Today's classes on Today (stage 96 step 7): still to run and done, from the day view. Placed
     // in no menu: it leads Today's page (ADR 1410) for whoever reads the day.

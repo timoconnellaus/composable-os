@@ -16,7 +16,7 @@ Drawn with dummy data.
 | Pack | [bookings](/packs/bookings/screens/) |
 | Add it | `cos add bookings-native-calendar` |
 | Files | `calendar-tab.tsx`, `booking-page.tsx`, `change-page.tsx`, `week-page.tsx`, `LICENSE` |
-| Depends on | [bookings-native-timetable](/reference/blocks/bookings-native-timetable/), [native-calendar](/reference/blocks/native-calendar/) |
+| Depends on | [bookings-native-timetable](/reference/blocks/bookings-native-timetable/), [native-base](/reference/blocks/native-base/), [native-calendar](/reference/blocks/native-calendar/) |
 | Packages | `@composable-os/client`, `@composable-os/pack-bookings` |
 
 ## Operations it calls

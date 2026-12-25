@@ -18,7 +18,7 @@
     "x.bookings.change"
   ],
   "files": ["calendar-tab.tsx", "booking-page.tsx", "change-page.tsx", "week-page.tsx", "LICENSE"],
-  "dependsOn": ["bookings-native-timetable", "native-calendar"],
+  "dependsOn": ["bookings-native-timetable", "native-base", "native-calendar"],
   "packages": {
     "@composable-os/client": "*",
     "@composable-os/pack-bookings": "*"

@@ -29,7 +29,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "../ui-dialog/dialog.tsx";
-import { FieldError } from "../ui-field/field.tsx";
+import { Field, FieldError, FieldLabel } from "../ui-field/field.tsx";
 import { QueueGroup, RowAction, WorkRow } from "../ui-queue/queue.tsx";
 import { Switch } from "../ui-switch/switch.tsx";
 
@@ -233,15 +233,13 @@ export function ChangeDialog({
         </DialogHeader>
         {steps.problem ? <FieldError>{steps.problem}</FieldError> : null}
         {found && (found.may || found.repeatId) ? (
-          <div className="flex min-h-11 items-center justify-between gap-3">
-            <div className="grid">
-              <label htmlFor={id} className="text-sm font-medium">
-                {everyDay(found)}
-              </label>
-              <span className="text-[13px] text-muted-foreground">
+          <Field orientation="horizontal" className="min-h-11 justify-between">
+            <FieldLabel htmlFor={id} className="flex-1 flex-col items-start gap-0">
+              {everyDay(found)}
+              <span className="text-[13px] font-normal text-muted-foreground">
                 {t("gym.repeat.booksItself")}
               </span>
-            </div>
+            </FieldLabel>
             <Switch
               id={id}
               checked={Boolean(found.repeatId)}
@@ -256,7 +254,7 @@ export function ChangeDialog({
                 else if (booking.classId) void steps.set(booking.classId, name, booking.timeZone);
               }}
             />
-          </div>
+          </Field>
         ) : null}
         {booking.changeBy ? (
           <section className="grid gap-2" aria-label={t("gym.repeat.changeTime")}>
