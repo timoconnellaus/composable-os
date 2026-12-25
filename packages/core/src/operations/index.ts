@@ -54,6 +54,7 @@ import { deviceOperations } from "./device.ts";
 import { deviceSessionOperations } from "./device-session.ts";
 import { discountOperations } from "./discount.ts";
 import { documentLinkOperations } from "./document-link.ts";
+import { doorOperations } from "./door.ts";
 import { duplicateOperations } from "./duplicate.ts";
 import { eraseRequestOperations } from "./erase-request.ts";
 import { erasureOperations } from "./erasure.ts";
@@ -107,6 +108,7 @@ import { personCodeOperations } from "./person-code.ts";
 import { personHoldOperations } from "./person-hold.ts";
 import { personLinkOperations } from "./person-link.ts";
 import { personWithRecordOperations } from "./person-with-record.ts";
+import { photoOperations } from "./photo.ts";
 import { placeOperations } from "./places.ts";
 import { planOperations } from "./plan.ts";
 import { policyOperations } from "./policy.ts";
@@ -268,10 +270,12 @@ export const coreOperations = [
   ...personLinkOperations,
   ...owingOperations,
   ...personHoldOperations,
+  ...doorOperations,
   ...noteOperations,
   ...partyOperations,
   ...noteKindOperations,
   ...fileOperations,
+  ...photoOperations,
   ...carerOperations,
   ...personCodeOperations,
   ...orderOperations,

@@ -4,7 +4,7 @@
 // (.kim/mockups/gym/five-tabs/, screen "home"). The booking is the host's answer
 // (x.bookings.mine, soonest first); nothing is worked out here but which one to show.
 import type { BookingsHooks, MyBooking } from "@composable-os/pack-bookings/client";
-import { startsLabel } from "@composable-os/pack-bookings/client";
+import { hasPlace, startsLabel } from "@composable-os/pack-bookings/client";
 import { t } from "@composable-os/pack-bookings/messages";
 import { StyleSheet, View } from "react-native";
 import { Button } from "../native-base/button.tsx";
@@ -16,7 +16,7 @@ import { theme } from "../native-base/theme.ts";
 
 /** The booking to show: the soonest with a place held, in a class that still runs. */
 export function nextBooking(bookings: readonly MyBooking[]): MyBooking | undefined {
-  return bookings.find((b) => b.state === "booked" && b.classState !== "cancelled");
+  return bookings.find((b) => hasPlace(b) && b.classState !== "cancelled");
 }
 
 /** "Today 5:30 pm · Tess Walker". */
@@ -31,10 +31,13 @@ export function HomeScreen({
   bookings,
   onOpenBooking,
   onBook,
+  bookLabel = t("gym.app.home.bookAClass"),
 }: {
   bookings: Pick<BookingsHooks, "useMyBookings">;
   onOpenBooking: (bookingId: string) => void;
   onBook: () => void;
+  /** What "Nothing booked" offers. */
+  bookLabel?: string;
 }) {
   const mine = bookings.useMyBookings({});
   const next = nextBooking(mine.data?.bookings ?? []);
@@ -52,7 +55,7 @@ export function HomeScreen({
           <Text size="body" weight="semibold">
             {t("gym.bookings.nothingBooked")}
           </Text>
-          <Button label={t("gym.app.home.bookAClass")} onPress={onBook} />
+          <Button label={bookLabel} onPress={onBook} />
         </View>
       ) : mine.error ? (
         <View style={styles.none}>

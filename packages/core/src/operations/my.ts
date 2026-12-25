@@ -89,4 +89,31 @@ export const myGet = defineOperation({
   },
 });
 
-export const myOperations = [myList, myGet] as const;
+export const myGiven = defineOperation({
+  name: "my.given",
+  description:
+    "What you are given for one of your own records (a booked class's online link), as a " +
+    "signed-in customer: the value from the moment it opens until it closes, by the host's clock, " +
+    "and both moments; the value is null before, after and when the business has filled in none. " +
+    "Not found for a record that is not yours or no longer gives it (a cancelled booking). " +
+    "Read-only.",
+  input: z.object({
+    object: objectName,
+    id: z.string().min(1).max(64),
+    key: z.string().min(1).max(40).describe("What is given, as the object declares it"),
+  }),
+  output: z.object({
+    value: z.string().nullable(),
+    opensAt: z.string().nullable(),
+    closesAt: z.string().nullable(),
+  }),
+  permission: "records:read",
+  risk: "read",
+  audiences: ["customer"],
+  mcp: { expose: false },
+  async handler(input, ctx) {
+    return ctx.records.given(input.object, input.id, input.key, ctx.now);
+  },
+});
+
+export const myOperations = [myList, myGet, myGiven] as const;

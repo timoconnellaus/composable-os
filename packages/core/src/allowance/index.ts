@@ -95,7 +95,7 @@ export function termsSyncStatements(
       [orgZone, now, ...(target === "all" ? [] : [target.id])],
     ),
     CompiledQuery.raw(
-      `UPDATE core_allowance_period SET uses = (SELECT a.uses FROM core_allowance a WHERE a.object_type = core_allowance_period.object_type AND a.record_id = core_allowance_period.record_id), updated_at = ? WHERE object_type = ? AND ends_at > ?${target === "all" ? "" : " AND record_id = ?"}`,
+      `UPDATE core_allowance_period SET uses = (SELECT a.uses FROM core_allowance a WHERE a.object_type = core_allowance_period.object_type AND a.record_id = core_allowance_period.record_id), updated_at = ? WHERE object_type = ? AND strpos(period, '@') = 0 AND ends_at > ?${target === "all" ? "" : " AND record_id = ?"}`,
       [now, storage.object, now, ...(target === "all" ? [] : [target.id])],
     ),
   ];
@@ -130,6 +130,8 @@ export interface SpendRequest {
   by: Mover;
   /** How many uses it spends (ADR 2120): one unless its declaration says more. */
   units?: number | undefined;
+  /** The period's limit when these are counted on their own (ADR 2182): null is unlimited. */
+  apart?: { uses: number | null } | undefined;
   /** The use this one takes over (a moved or re-spent spender's). */
   movedFrom?: string | null;
   /** The use's id (default a new alu_ id). */
@@ -142,6 +144,31 @@ function periodInsert(holder: RecordRef, period: AllowancePeriod, zone: string, 
   return CompiledQuery.raw(
     `INSERT INTO core_allowance_period (object_type, record_id, period, per, zone, starts_at, ends_at, uses, used, updated_at) SELECT a.object_type, a.record_id, ?, ?, ?, ${at}, ${at}, a.uses, 0, ${at} FROM core_allowance a WHERE a.object_type = ? AND a.record_id = ? ON CONFLICT (object_type, record_id, period, zone) DO NOTHING`,
     [period.key, period.per, zone, period.startsAt, period.endsAt, now, holder.object, holder.id],
+  );
+}
+
+/** The same, with a limit of its own as it is now (ADR 2182), not the holder's. */
+function apartInsert(
+  holder: RecordRef,
+  period: AllowancePeriod,
+  zone: string,
+  uses: number | null,
+  now: string,
+) {
+  const at = "CAST(? AS timestamptz)";
+  return CompiledQuery.raw(
+    `INSERT INTO core_allowance_period (object_type, record_id, period, per, zone, starts_at, ends_at, uses, used, updated_at) SELECT a.object_type, a.record_id, ?, ?, ?, ${at}, ${at}, CAST(? AS bigint), 0, ${at} FROM core_allowance a WHERE a.object_type = ? AND a.record_id = ? ON CONFLICT (object_type, record_id, period, zone) DO UPDATE SET uses = excluded.uses`,
+    [
+      period.key,
+      period.per,
+      zone,
+      period.startsAt,
+      period.endsAt,
+      uses,
+      now,
+      holder.object,
+      holder.id,
+    ],
   );
 }
 
@@ -158,7 +185,9 @@ export function spendStatements(
   return {
     id,
     statements: [
-      periodInsert(holder, period, zone, now),
+      request.apart
+        ? apartInsert(holder, period, zone, request.apart.uses, now)
+        : periodInsert(holder, period, zone, now),
       CompiledQuery.raw(
         "UPDATE core_allowance_period SET used = used + CAST(? AS bigint), updated_at = ? WHERE object_type = ? AND record_id = ? AND period = ? AND zone = ?",
         [units, now, holder.object, holder.id, period.key, zone],

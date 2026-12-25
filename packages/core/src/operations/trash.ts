@@ -5,6 +5,7 @@ import { type SqlBool, sql } from "kysely";
 import { z } from "zod";
 import { queueEraseAgreements } from "../agreements/people.ts";
 import { queueEraseAllowances } from "../allowance/people.ts";
+import { queueEraseVisits } from "../door/people.ts";
 import { ValidationError } from "../errors.ts";
 import { mediaObject } from "../fields/media.ts";
 import { conversationsOf, eraseConversationStatements } from "../inbox/index.ts";
@@ -296,6 +297,11 @@ export const trashPurge = defineOperation({
     );
     // And what they owed (stage 160, ADR 2202).
     queueEraseOwing(
+      ctx,
+      purged.filter((r) => r.object === "person").map((r) => r.id),
+    );
+    // And their visits (stage 169, ADR 2290).
+    queueEraseVisits(
       ctx,
       purged.filter((r) => r.object === "person").map((r) => r.id),
     );

@@ -71,6 +71,7 @@ import { Route as AppSettingsDevicesRouteImport } from './routes/_app/settings/d
 import { Route as AppSettingsDuplicatesRouteImport } from './routes/_app/settings/duplicates'
 import { Route as AppSettingsExtensionsRouteImport } from './routes/_app/settings/extensions'
 import { Route as AppSettingsGeneralRouteImport } from './routes/_app/settings/general'
+import { Route as AppSettingsGettingInRouteImport } from './routes/_app/settings/getting-in'
 import { Route as AppSettingsInboxRouteImport } from './routes/_app/settings/inbox'
 import { Route as AppSettingsIntegrationsRouteImport } from './routes/_app/settings/integrations'
 import { Route as AppSettingsNotesRouteImport } from './routes/_app/settings/notes'
@@ -423,6 +424,11 @@ const AppSettingsGeneralRoute = AppSettingsGeneralRouteImport.update({
   path: '/settings/general',
   getParentRoute: () => AppRoute,
 } as any)
+const AppSettingsGettingInRoute = AppSettingsGettingInRouteImport.update({
+  id: '/settings/getting-in',
+  path: '/settings/getting-in',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppSettingsInboxRoute = AppSettingsInboxRouteImport.update({
   id: '/settings/inbox',
   path: '/settings/inbox',
@@ -676,6 +682,7 @@ export interface FileRoutesByFullPath {
   '/settings/duplicates': typeof AppSettingsDuplicatesRoute
   '/settings/extensions': typeof AppSettingsExtensionsRoute
   '/settings/general': typeof AppSettingsGeneralRoute
+  '/settings/getting-in': typeof AppSettingsGettingInRoute
   '/settings/inbox': typeof AppSettingsInboxRoute
   '/settings/integrations': typeof AppSettingsIntegrationsRoute
   '/settings/notes': typeof AppSettingsNotesRoute
@@ -776,6 +783,7 @@ export interface FileRoutesByTo {
   '/settings/duplicates': typeof AppSettingsDuplicatesRoute
   '/settings/extensions': typeof AppSettingsExtensionsRoute
   '/settings/general': typeof AppSettingsGeneralRoute
+  '/settings/getting-in': typeof AppSettingsGettingInRoute
   '/settings/inbox': typeof AppSettingsInboxRoute
   '/settings/integrations': typeof AppSettingsIntegrationsRoute
   '/settings/notes': typeof AppSettingsNotesRoute
@@ -878,6 +886,7 @@ export interface FileRoutesById {
   '/_app/settings/duplicates': typeof AppSettingsDuplicatesRoute
   '/_app/settings/extensions': typeof AppSettingsExtensionsRoute
   '/_app/settings/general': typeof AppSettingsGeneralRoute
+  '/_app/settings/getting-in': typeof AppSettingsGettingInRoute
   '/_app/settings/inbox': typeof AppSettingsInboxRoute
   '/_app/settings/integrations': typeof AppSettingsIntegrationsRoute
   '/_app/settings/notes': typeof AppSettingsNotesRoute
@@ -980,6 +989,7 @@ export interface FileRouteTypes {
     | '/settings/duplicates'
     | '/settings/extensions'
     | '/settings/general'
+    | '/settings/getting-in'
     | '/settings/inbox'
     | '/settings/integrations'
     | '/settings/notes'
@@ -1080,6 +1090,7 @@ export interface FileRouteTypes {
     | '/settings/duplicates'
     | '/settings/extensions'
     | '/settings/general'
+    | '/settings/getting-in'
     | '/settings/inbox'
     | '/settings/integrations'
     | '/settings/notes'
@@ -1181,6 +1192,7 @@ export interface FileRouteTypes {
     | '/_app/settings/duplicates'
     | '/_app/settings/extensions'
     | '/_app/settings/general'
+    | '/_app/settings/getting-in'
     | '/_app/settings/inbox'
     | '/_app/settings/integrations'
     | '/_app/settings/notes'
@@ -1686,6 +1698,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppSettingsGeneralRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/settings/getting-in': {
+      id: '/_app/settings/getting-in'
+      path: '/settings/getting-in'
+      fullPath: '/settings/getting-in'
+      preLoaderRoute: typeof AppSettingsGettingInRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/settings/inbox': {
       id: '/_app/settings/inbox'
       path: '/settings/inbox'
@@ -1989,6 +2008,7 @@ interface AppRouteChildren {
   AppSettingsDuplicatesRoute: typeof AppSettingsDuplicatesRoute
   AppSettingsExtensionsRoute: typeof AppSettingsExtensionsRoute
   AppSettingsGeneralRoute: typeof AppSettingsGeneralRoute
+  AppSettingsGettingInRoute: typeof AppSettingsGettingInRoute
   AppSettingsInboxRoute: typeof AppSettingsInboxRoute
   AppSettingsIntegrationsRoute: typeof AppSettingsIntegrationsRoute
   AppSettingsNotesRoute: typeof AppSettingsNotesRoute
@@ -2067,6 +2087,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppSettingsDuplicatesRoute: AppSettingsDuplicatesRoute,
   AppSettingsExtensionsRoute: AppSettingsExtensionsRoute,
   AppSettingsGeneralRoute: AppSettingsGeneralRoute,
+  AppSettingsGettingInRoute: AppSettingsGettingInRoute,
   AppSettingsInboxRoute: AppSettingsInboxRoute,
   AppSettingsIntegrationsRoute: AppSettingsIntegrationsRoute,
   AppSettingsNotesRoute: AppSettingsNotesRoute,

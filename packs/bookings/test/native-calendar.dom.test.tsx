@@ -17,6 +17,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { familyBookings, familyCalendar } from "../../../apps/screens/previews/data/calendar.ts";
 import { type Answers, fakeClient, NOW, react } from "../../../apps/screens/src/fake.ts";
 import { wearWords } from "../../../apps/screens/src/words.ts";
+import { opened as links } from "../../../blocks/test/react-native-shim.tsx";
 import { calendarTab } from "../blocks/bookings-native-calendar/calendar-tab.tsx";
 import {
   BOOKINGS_HOOKS_CALL,
@@ -173,6 +174,61 @@ describe("the member's calendar", () => {
       expect.objectContaining({ forPersonId: "per_leo", waitlist: false }),
     ]);
     expect(words()).toContain("Booked: Junior Movers, Sat 7 Mar, 9:00 am");
+  });
+
+  /** The family's bookings, with something changed on the child's class. */
+  const juniorWith =
+    (change: Record<string, unknown>) =>
+    (input: Parameters<typeof familyBookings>[0]): ReturnType<typeof familyBookings> => ({
+      bookings: familyBookings(input).bookings.map((b) =>
+        b.id === "bk_junior" ? { ...b, ...change } : b,
+      ),
+    });
+
+  it("gives an online class's link once it is open, and Undo joins online again", async () => {
+    const online = {
+      joining: true,
+      opensAt: new Date(Date.now() - 60_000).toISOString(),
+      closesAt: new Date(Date.now() + 3_600_000).toISOString(),
+    };
+    const link = "https://video.example/junior";
+    await open({
+      bookings: {
+        "x.bookings.mine": juniorWith({ online }),
+        "x.bookings.joinLink": { result: "open", link, ...online },
+        "x.bookings.cancel": ((input: { confirm?: boolean }) => ({
+          result: input.confirm ? "cancelled" : "preview",
+          state: "cancelled",
+          message: "Cancelled. The class is back on your membership or pass.",
+        })) as never,
+        "x.bookings.book": noting("book", () => ({ result: "booked" })) as never,
+      },
+    });
+    await press(starting("9:00 am · Junior Movers"));
+    expect(words()).toContain("Joining online");
+    expect(words()).not.toContain("Studio 1");
+    await press(button("Open the class link"));
+    expect(links.at(-1)).toBe(link);
+    await press(button("Cancel booking"));
+    await press(button("Cancel booking"));
+    await press(button("Undo"));
+    expect(asked.filter((a) => a.name === "book").map((a) => a.input)).toEqual([
+      expect.objectContaining({ online: true }),
+    ]);
+  });
+
+  it("says what the business wrote of a class it cancelled, with nothing to press", async () => {
+    await open({
+      bookings: {
+        "x.bookings.mine": juniorWith({
+          classState: "cancelled",
+          cancelledReason: "Mei is away today.",
+        }),
+      },
+    });
+    await press(starting("9:00 am · Junior Movers"));
+    expect(words()).toContain("Mei is away today.");
+    expect(words()).not.toContain("Cancel booking");
   });
 
   it("does not offer Undo for a late cancel, and says what it cost", async () => {

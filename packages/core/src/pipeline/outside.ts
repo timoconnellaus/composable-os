@@ -81,6 +81,7 @@ import {
   defaultSummary,
   errorForAudit,
   laterOf,
+  mergeReadAudit,
   readCountHour,
   redactInput,
 } from "./audit.ts";
@@ -304,11 +305,24 @@ function outsideError(error: unknown): OperationError {
   ) {
     return typed;
   }
-  // The time a customer booked, taken a moment before (migrations 0811, 1092 and 1095, ADR 0763):
+  // A member's own day or space for photos, used up by another of their uploads at the same moment
+  // (migration 2300, ADR 2100): told so, as the check before it would have. The business's own
+  // storage full: only that none can be added now.
+  const reason = (typed.details as { reason?: unknown })?.reason;
+  if (
+    typed.code === "invalid_input" &&
+    (typed.details as { rule?: unknown })?.rule === "member_file"
+  ) {
+    return typed;
+  }
+  if (typed.code === "invalid_input" && reason === "storage_full") {
+    return new ValidationError("Photos can't be added right now. Let the staff know.", { reason });
+  }
+  // The time a customer booked, taken a moment before (migrations 0811, 1092, 1095 and 2380, ADR 0763):
   // the one answer a time that is not free gets, never whether it was the person or the room.
   if (
     typed.code === "conflict" &&
-    ["double_booked", "room_taken", "not_free_time"].includes(
+    ["double_booked", "room_taken", "room_full", "not_free_time"].includes(
       String((typed.details as { rule?: unknown })?.rule),
     )
   ) {
@@ -676,6 +690,7 @@ export async function invokeOutside<O extends AnyOperation>(
   // What the host itself writes with, on the caller's behalf: the real database and write queue.
   // It is given to the seam's write helpers and to `hostInternal` operations, and to nothing else.
   const checkedBySeam = new Set<RecordChange>();
+  let readAudit: Record<string, unknown> | null = null;
   const host: HandlerContext = {
     operation: op.name,
     get actor() {
@@ -782,6 +797,22 @@ export async function invokeOutside<O extends AnyOperation>(
         principal.kind === "device" &&
         ctx.media
           ? { media: ctx.media }
+          : {}),
+        // Members' photos (ADR 2100): where they are kept, the bytes sent and what signs an
+        // address, for their own operations only; and the row that says a private one was opened.
+        ...(op.name.startsWith("photo.")
+          ? {
+              ...(ctx.media ? { media: ctx.media } : {}),
+              ...(ctx.upload ? { upload: ctx.upload } : {}),
+              ...(ctx.photoLinks ? { photoLinks: ctx.photoLinks } : {}),
+              ...(isRead
+                ? {
+                    auditRead: (summary: Record<string, unknown>) => {
+                      readAudit = mergeReadAudit(readAudit, summary);
+                    },
+                  }
+                : {}),
+            }
           : {}),
         // The pack tool whose run made this call (ADR 0414), from the runner.
         ...(ctx.tool ? { callingTool: { ...ctx.tool } } : {}),
@@ -934,6 +965,13 @@ export async function invokeOutside<O extends AnyOperation>(
     statements.push(
       outsideAuditInsert(ctx.db, { ...base, gate: "auto", outcome: "ok", result: summary ?? null }),
       ...auditChangeInserts(ctx.db, auditId, now, changeRows),
+    );
+  }
+
+  if (readAudit) {
+    // A private file opened by the person it belongs to (ADR 2100): its own row, ids only.
+    statements.push(
+      outsideAuditInsert(ctx.db, { ...base, gate: "auto", outcome: "ok", result: readAudit }),
     );
   }
 

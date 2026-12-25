@@ -8,6 +8,7 @@ import {
   CheckSquareIcon,
   ClockIcon,
   CopyIcon,
+  DoorOpenIcon,
   HandCoinsIcon,
   HomeIcon,
   InboxIcon,
@@ -64,6 +65,7 @@ export interface NavItem {
     | "/settings/ai"
     | "/settings/duplicates"
     | "/settings/opening-hours"
+    | "/settings/getting-in"
     | "/settings/orders"
     | "/settings/inbox"
     | "/status";
@@ -241,6 +243,12 @@ export const SETTINGS_NAV: NavItem[] = [
     label: "Opening hours",
     icon: ClockIcon,
     keywords: ["staffed", "public holidays", "special days", "closed", "rooms", "settings"],
+  },
+  {
+    to: "/settings/getting-in",
+    label: "Getting in",
+    icon: DoorOpenIcon,
+    keywords: ["door", "door code", "access", "after hours", "check in", "off-peak", "settings"],
   },
   {
     to: "/settings/orders",

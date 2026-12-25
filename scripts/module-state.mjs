@@ -158,6 +158,22 @@ export const MODULE_STATE = {
     "independent",
     "tests only: the engines' clock and step wrapper; empty in a deployment",
   ],
+  "apps/runner/src/executor/in-host.ts#releaseHashes": [
+    "independent",
+    "the content hash of each of the release's own packs, by id",
+  ],
+  "apps/runner/src/executor/in-host.ts#versionHashes": [
+    "client",
+    "the content hash of each installed version, keyed by the client's database",
+  ],
+  "apps/runner/src/executor/in-host.ts#packRun": [
+    "call",
+    "which pack a run's code belongs to (an AsyncLocalStorage)",
+  ],
+  "apps/runner/src/executor/in-host.ts#listening": [
+    "independent",
+    "whether the process listens for a pack's unhandled failures: once",
+  ],
   "apps/runner/src/extensions/shipped-list.ts#orgCache": [
     "client",
     "a client's own extensions, by client environment then content hash",
@@ -288,6 +304,14 @@ export const MODULE_STATE = {
   ],
   "packages/core/src/operations/screens.ts#unreadable": ["independent", LOG],
   "packages/core/src/orders/moves.ts#movingNow": ["client", PER_CALL],
+  "packages/core/src/photos/links.ts#keys": [
+    "client",
+    "keyed by the client's staff auth secret the photo address key is derived from",
+  ],
+  "packages/core/src/photos/maker.ts#maker": [
+    "independent",
+    "the process's one picture thread, given at start: it holds nothing of a client's between pictures",
+  ],
   "packages/core/src/person-stops/may.ts#computed": ["independent", CODE],
   "packages/core/src/public-limits.ts#loggedAt": ["independent", LOG],
   "packages/core/src/rate-limit.ts#warned": ["independent", LOG],

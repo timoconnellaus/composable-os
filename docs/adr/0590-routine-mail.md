@@ -474,3 +474,8 @@ kind naming its relation, since Forms' `form` and Ticketing's `event` and `ticke
 A booked shift's end that is its start and the kind's length, and a customer's start that the host
 offered as a free time, stand as the length does. A confirmation naming them is routine. An end that is
 not that length is whoever wrote it's, and an AI's stays an AI's.
+
+## Amended 2026-12-25: rooms, and up to 20 kinds (stage 158, [ADR 2183](2183-rooms-members-book-in-bookings.md))
+
+A pack may declare up to 20 kinds of routine mail, up from 12. Bookings adds two: a room booked or
+moved, and one cancelled by the business. The minutes kept free after a booking are never in the email.

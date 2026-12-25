@@ -22,7 +22,16 @@ import {
 } from "@composable-os/client";
 import type { z } from "@composable-os/sdk";
 import type { buyPlan, plans, savePlan, staffPlans } from "../plan-tools.ts";
-import type { buy, givePass, holdings, mine, passTypes, voidPass } from "../tools.ts";
+import type {
+  buy,
+  givePass,
+  holdings,
+  mine,
+  passTypes,
+  roomPlans,
+  roomPlansSave,
+  voidPass,
+} from "../tools.ts";
 import { chargedWords, type SubscriptionEvery, type SubscriptionPrice } from "./plan-prices.ts";
 import { membershipsQueueFilter } from "./queue-filter.ts";
 
@@ -251,6 +260,8 @@ export type MembershipsOperations = {
   "x.memberships.holdings": { kind: "query" } & Io<typeof holdings>;
   "x.memberships.givePass": { kind: "mutation" } & Io<typeof givePass>;
   "x.memberships.voidPass": { kind: "mutation" } & Io<typeof voidPass>;
+  "x.memberships.roomPlans": { kind: "query" } & Io<typeof roomPlans>;
+  "x.memberships.roomPlansSave": { kind: "mutation" } & Io<typeof roomPlansSave>;
   // Whom a member acts for (ADR 0540): the children whose memberships and passes they may see.
   "me.family": {
     kind: "query";
@@ -692,6 +703,9 @@ export const MEMBERSHIPS_HOOKS_CALL = {
   useHoldings: ["x.memberships.holdings"],
   useGivePass: ["x.memberships.givePass"],
   useVoidPass: ["x.memberships.voidPass"],
+  // Which plans include a room (stage 158): asked by Bookings' Rooms set-up screen.
+  useRoomPlans: ["x.memberships.roomPlans"],
+  useRoomPlansSave: ["x.memberships.roomPlansSave"],
   useStaffPassTypes: ["record.list"],
   useGiveBirthDate: ["me.birthDate.set"],
   useAddBirthDate: ["person.birthDate.set"],
@@ -839,6 +853,14 @@ function allMembershipsHooks(
     /** Staff (a person): void a pass given by hand, with a reason. */
     useVoidPass() {
       return useMutation(api.mutation("x.memberships.voidPass"));
+    },
+    /** Staff: each plan with the rooms it includes, and how many room bookings a week it gives. */
+    useRoomPlans() {
+      return useQuery(api.query("x.memberships.roomPlans", {}));
+    },
+    /** Staff: say which plans include a room. */
+    useRoomPlansSave() {
+      return useMutation(api.mutation("x.memberships.roomPlansSave"));
     },
     /** Start a membership: the host opens the provider's page (web only); the trial is the host's. */
     useSubscribe() {

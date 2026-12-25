@@ -2557,6 +2557,60 @@ export interface CoreLocationTable {
   updated_by: ColumnType<string | null, string | null | undefined, string | null>;
 }
 
+export interface CoreVisitTable {
+  id: string;
+  person_id: string;
+  location_id: string;
+  at: ColumnType<Instant, Instant | Date, Instant | Date>;
+  how: "tablet" | "code" | "staff" | "door" | "class";
+  by_user: ColumnType<string | null, string | null | undefined, string | null>;
+  device_id: ColumnType<string | null, string | null | undefined, string | null>;
+  object_type: ColumnType<string | null, string | null | undefined, string | null>;
+  record_id: ColumnType<string | null, string | null | undefined, string | null>;
+  passed: ColumnType<JsonValue, JsonInput | undefined, JsonInput>;
+  reason: ColumnType<string | null, string | null | undefined, string | null>;
+  created_at: ColumnType<Instant, Instant | Date, Instant | Date>;
+}
+
+export interface CoreDoorTable {
+  location_id: string;
+  way: ColumnType<"staff" | "code", "staff" | "code" | undefined, "staff" | "code">;
+  code_enc: ColumnType<string | null, string | null | undefined, string | null>;
+  code_set_at: ColumnType<Instant | null, Instant | Date | null | undefined, Instant | Date | null>;
+  code_set_by: ColumnType<string | null, string | null | undefined, string | null>;
+  remind_weeks: ColumnType<number | null, number | null | undefined, number | null>;
+  opens_before: ColumnType<number, number | undefined, number>;
+  alone_age: ColumnType<number | null, number | null | undefined, number | null>;
+  owing_days: ColumnType<number | null, number | null | undefined, number | null>;
+  help_phone: ColumnType<string | null, string | null | undefined, string | null>;
+  defibrillator: ColumnType<string | null, string | null | undefined, string | null>;
+  first_aid: ColumnType<string | null, string | null | undefined, string | null>;
+  updated_at: ColumnType<Instant, Instant | Date, Instant | Date>;
+  updated_by: ColumnType<string | null, string | null | undefined, string | null>;
+}
+
+export interface CoreDoorPlanTable {
+  location_id: string;
+  object_type: string;
+  record_id: string;
+  gets_in: "open" | "staffed" | "hours" | "bookings" | "never";
+  hours: ColumnType<JsonValue | null, JsonInput | null | undefined, JsonInput | null>;
+  alone: ColumnType<boolean, boolean | undefined, boolean>;
+  updated_at: ColumnType<Instant, Instant | Date, Instant | Date>;
+  updated_by: ColumnType<string | null, string | null | undefined, string | null>;
+}
+
+export interface CoreDoorEventTable {
+  id: string;
+  location_id: string;
+  person_id: ColumnType<string | null, string | null | undefined, string | null>;
+  device_id: ColumnType<string | null, string | null | undefined, string | null>;
+  what: "shown" | "stopped" | "came_in" | "not_found" | "locked";
+  reason: ColumnType<string | null, string | null | undefined, string | null>;
+  at: ColumnType<Instant, Instant | Date, Instant | Date>;
+  last_at: ColumnType<Instant, Instant | Date, Instant | Date>;
+}
+
 export interface CoreLocationHoursTable {
   location_id: string;
   open: ColumnType<JsonValue | null, JsonInput | null | undefined, JsonInput | null>;
@@ -2635,6 +2689,49 @@ export interface CoreMediaCaptionTable {
   state: "processing" | "ready" | "failed";
   created_at: ColumnType<Instant, Instant | Date, Instant | Date>;
   created_by: ColumnType<string | null, string | null | undefined, string | null>;
+}
+
+export interface CoreMemberFileTable {
+  id: string;
+  use: "shared" | "private" | "profile";
+  person_id: ColumnType<string | null, string | null | undefined, string | null>;
+  customer_id: ColumnType<string | null, string | null | undefined, string | null>;
+  user_id: ColumnType<string | null, string | null | undefined, string | null>;
+  type: "image/jpeg" | "application/pdf";
+  key: string;
+  bytes: number;
+  width: ColumnType<number | null, number | null | undefined, number | null>;
+  height: ColumnType<number | null, number | null | undefined, number | null>;
+  small_key: ColumnType<string | null, string | null | undefined, string | null>;
+  small_bytes: Generated<number>;
+  object_type: ColumnType<string | null, string | null | undefined, string | null>;
+  record_id: ColumnType<string | null, string | null | undefined, string | null>;
+  field: ColumnType<string | null, string | null | undefined, string | null>;
+  attached_at: ColumnType<Instant | null, Instant | Date | null | undefined, Instant | Date | null>;
+  hidden_at: ColumnType<Instant | null, Instant | Date | null | undefined, Instant | Date | null>;
+  asked_at: ColumnType<Instant | null, Instant | Date | null | undefined, Instant | Date | null>;
+  asked_by: ColumnType<string | null, string | null | undefined, string | null>;
+  reviewed_at: ColumnType<Instant | null, Instant | Date | null | undefined, Instant | Date | null>;
+  created_at: ColumnType<Instant, Instant | Date, Instant | Date>;
+}
+
+export interface CoreMemberFileDayTable {
+  customer_id: string;
+  day: string;
+  files: number;
+}
+
+export interface CoreMemberFileGuardTable {
+  rule: string;
+  ok: boolean;
+}
+
+export interface CoreMemberFileTurnTable {
+  account: string;
+  day: string;
+  tries: number;
+  tried_at: string;
+  making_at: ColumnType<string | null, string | null | undefined, string | null>;
 }
 
 export interface CoreMemoryTable {
@@ -5026,6 +5123,18 @@ export interface CoreTextSpendTable {
   updated_at: ColumnType<Instant, Instant | Date, Instant | Date>;
 }
 
+/** A thing taken by the place (ADR 2180): how many people a record brings, of how many places. */
+export interface CoreThingShareTable {
+  object_type: string;
+  record_id: string;
+  thing_object: string;
+  thing_record: string;
+  starts: number;
+  ends: number;
+  people: number;
+  places: number;
+}
+
 export interface CoreThingTimeTable {
   object_type: string;
   record_id: string;
@@ -5405,6 +5514,10 @@ export interface PostgresCoreDatabase {
   core_location_hours: CoreLocationHoursTable;
   core_own_hours: CoreOwnHoursTable;
   core_special_day: CoreSpecialDayTable;
+  core_visit: CoreVisitTable;
+  core_door: CoreDoorTable;
+  core_door_plan: CoreDoorPlanTable;
+  core_door_event: CoreDoorEventTable;
   core_media: CoreMediaTable;
   core_media_caption: CoreMediaCaptionTable;
   core_memory: CoreMemoryTable;
@@ -5492,6 +5605,10 @@ export interface PostgresCoreDatabase {
   core_record_acceptance: CoreRecordAcceptanceTable;
   core_record_copy: CoreRecordCopyTable;
   core_note_share_seen: CoreNoteShareSeenTable;
+  core_member_file: CoreMemberFileTable;
+  core_member_file_day: CoreMemberFileDayTable;
+  core_member_file_guard: CoreMemberFileGuardTable;
+  core_member_file_turn: CoreMemberFileTurnTable;
   core_record_file: CoreRecordFileTable;
   core_record_file_guard: CoreRecordFileGuardTable;
   core_record_handover: CoreRecordHandoverTable;
@@ -5559,6 +5676,7 @@ export interface PostgresCoreDatabase {
   core_follow_up_plan: CoreFollowUpPlanTable;
   core_text_message: CoreTextMessageTable;
   core_text_spend: CoreTextSpendTable;
+  core_thing_share: CoreThingShareTable;
   core_thing_time: CoreThingTimeTable;
   core_time_entry: CoreTimeEntryTable;
   core_transition_history: CoreTransitionHistoryTable;

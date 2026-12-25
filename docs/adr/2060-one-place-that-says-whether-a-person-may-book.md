@@ -67,3 +67,8 @@ own: it doesn't stop the parent.
 Money owed is now read from the failed payments and owed orders the host keeps, so the refusal says the
 amount. A child is held for a plan of their own that was not paid for only when the business holds
 children too.
+
+## Note, 2026-12-25: the door asks (stage 169)
+
+[ADR 2291](2291-may-they-come-in-now.md) asks this question first, for a hold that covers the door,
+then adds the place and the time.

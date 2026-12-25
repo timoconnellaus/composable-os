@@ -700,6 +700,15 @@ const REFUSALS: Refusal[] = [
         rule: "room_taken",
       }),
   },
+  // A thing taken by the place with no places left for this many at some moment of it (migration
+  // 2380, ADR 2180).
+  {
+    rules: ["core_thing_full"],
+    refuse: () =>
+      new ConflictError("There is no room left for that many then, so nothing was changed.", {
+        rule: "room_full",
+      }),
+  },
   // One client's booked shift over another of theirs that a batch committed meanwhile (migration
   // 1092, ADR 0763): the read before the write saw it free.
   {
@@ -730,6 +739,13 @@ const REFUSALS: Refusal[] = [
     refuse: () =>
       new ConflictError("They have the most allowed in a day, so nothing was changed.", {
         rule: "limit_in_day",
+      }),
+  },
+  {
+    rules: ["core_limit_in_week"],
+    refuse: () =>
+      new ConflictError("They have the most allowed in a week, so nothing was changed.", {
+        rule: "limit_in_week",
       }),
   },
   {
@@ -812,6 +828,28 @@ const REFUSALS: Refusal[] = [
         "A file to attach was attached or deleted a moment before, so nothing was saved. Try again.",
         { rule: "file_changed" },
       ),
+  },
+  // A member's daily pictures and their storage (migration 2300, ADR 2100), held at commit.
+  {
+    rules: ["core_member_file_day_full"],
+    refuse: () =>
+      new ValidationError("You've added 30 photos today. You can add more tomorrow.", {
+        rule: "member_file",
+        reason: "day_full",
+      }),
+  },
+  {
+    rules: ["core_member_file_person_full"],
+    refuse: () =>
+      new ValidationError("Your photos are using all their space. Delete some to add more.", {
+        rule: "member_file",
+        reason: "person_full",
+      }),
+  },
+  {
+    rules: ["core_member_file_fixed"],
+    refuse: () =>
+      new ConflictError("A file stays with the record it was added to", { rule: "file_fixed" }),
   },
   {
     rules: ["core_record_file_fixed"],

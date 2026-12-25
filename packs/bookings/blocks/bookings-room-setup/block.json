@@ -1,0 +1,33 @@
+{
+  "name": "bookings-room-setup",
+  "pack": "bookings",
+  "skin": "web",
+  "operations": [
+    "x.bookings.roomSetup",
+    "x.bookings.roomSave",
+    "openingHours.get",
+    "openingHours.set"
+  ],
+  "files": ["setup.tsx", "edit.tsx", "prices.tsx", "draft.ts", "preview.tsx", "LICENSE"],
+  "dependsOn": [
+    "bookings-one-to-one-parts",
+    "ui-ages-pick",
+    "ui-button",
+    "ui-empty-state",
+    "ui-field",
+    "ui-input",
+    "ui-item",
+    "ui-page-layout",
+    "ui-picker",
+    "ui-select",
+    "ui-setting-sentence",
+    "ui-textarea",
+    "ui-toggle-group",
+    "ui-weekly-times"
+  ],
+  "packages": {
+    "@composable-os/client": "*",
+    "@composable-os/pack-bookings": "*",
+    "lucide-react": "1.67.0"
+  }
+}

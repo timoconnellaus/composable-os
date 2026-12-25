@@ -2,12 +2,17 @@
 // where, until when it is free to change, "Add to phone calendar", and Cancel booking along the
 // foot. Written by hand from the shared phone parts, to match the drawing the owner agreed
 // (.kim/mockups/gym/one-calendar/). Whether a cancel is in time, and whether a cancelled place can
-// be had back, is the host's answer.
+// be had back, is the host's answer. A class joined online has its link here once it is open, and
+// one the business cancelled what it wrote for its members (stage 154).
 import { CALENDAR_SAYS, type CalendarEntry, entryState, entryWhen } from "@composable-os/client";
 import {
   type BookingsHooks,
+  cancelledWords,
   classTime,
+  coachOf,
   freeToChangeLabel,
+  hasPlace,
+  linkLine,
   type MyBooking,
   refusalMessage,
   startsLabel,
@@ -16,24 +21,38 @@ import {
 import { t } from "@composable-os/pack-bookings/messages";
 import { useEffect } from "react";
 import { useBookingCancel } from "../bookings-native-timetable/cancel-booking.ts";
+import { useClassLink, useClock, withLink } from "../bookings-native-timetable/class-link.tsx";
 import { type OpenedEntry, useAddToPhone } from "../native-calendar/calendar-screen.tsx";
 import { type EntryFact, EntryPage } from "../native-calendar/entry-page.tsx";
 
 export type BookingPageHooks = Pick<
   BookingsHooks,
-  "useMyBookings" | "useBook" | "useCancel" | "useLeaveWaitlist"
+  "useMyBookings" | "useBook" | "useCancel" | "useLeaveWaitlist" | "useJoinLink"
 >;
 
 /** What the page says of a booking: whose it is, who coaches it and where, and what is left to do. */
-function factsOf(entry: CalendarEntry | null, booking: MyBooking | undefined): EntryFact[] {
+function factsOf(
+  entry: CalendarEntry | null,
+  booking: MyBooking | undefined,
+  now: number,
+): EntryFact[] {
   const waiting = booking?.state === "waiting";
+  const joining = booking?.online?.joining;
   const facts: { label: string; value: string | null | undefined }[] = [
     { label: CALENDAR_SAYS.whose, value: entry && (entry.person.name ?? CALENDAR_SAYS.you) },
-    { label: t("gym.bookings.coach"), value: booking?.staffMember ?? entry?.who },
-    { label: t("gym.bookings.where"), value: booking?.room ?? entry?.place },
+    { label: t("gym.bookings.coach"), value: (booking && coachOf(booking, true)) || entry?.who },
+    { label: t("gym.bookings.where"), value: joining ? null : (booking?.room ?? entry?.place) },
     {
       label: t("gym.bookings.yourPlace"),
-      value: waiting ? waitlistPlace(booking.position) : null,
+      value: waiting
+        ? waitlistPlace(booking.position)
+        : joining
+          ? t("gym.classes.joiningOnline")
+          : null,
+    },
+    {
+      label: t("gym.classes.online"),
+      value: booking?.online && linkLine(booking.online, booking.timeZone, now),
     },
     { label: t("gym.app.booking.freeToChange"), value: booking && freeToChangeLabel(booking) },
     // "Came", "Missed", "Cancelled": what the waitlist's place has not said already.
@@ -58,6 +77,9 @@ export function BookingPage({
   const book = bookings.useBook();
   const phone = useAddToPhone(entry, addToPhone);
   const booking = mine.data?.bookings.find((b) => b.id === id);
+  const now = useClock();
+  const link = useClassLink(bookings, booking && hasPlace(booking) ? booking : null, now);
+  const cancelledClass = booking?.classState === "cancelled";
   const cancelling = useBookingCancel({
     bookings,
     onRefused: () => void mine.refetch?.(),
@@ -85,6 +107,7 @@ export function BookingPage({
         classId,
         ...(child ? { forPersonId: child } : {}),
         ...(was.holderId ? { holderId: was.holderId } : {}),
+        ...(was.online?.joining ? { online: true } : {}),
         waitlist: false,
       });
       say({
@@ -115,11 +138,13 @@ export function BookingPage({
       onBack={onBack}
       title={booking?.title ?? entry?.title ?? "Class"}
       when={entry ? entryWhen(entry) : booking ? classTime(booking) : ""}
-      facts={factsOf(entry, booking)}
+      facts={factsOf(entry, booking, now)}
       rows={phone.rows}
       toast={phone.said}
-      problem={booking ? cancelling.problemOf(booking) : null}
-      {...(booking && booking.classState !== "cancelled" ? cancelling.footOf(booking) : {})}
+      problem={
+        booking ? (cancelledClass ? cancelledWords(booking) : cancelling.problemOf(booking)) : null
+      }
+      {...(booking && !cancelledClass ? withLink(cancelling.footOf(booking), link) : {})}
     />
   );
 }

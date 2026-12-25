@@ -4,6 +4,7 @@
 //
 // It stops the Person who owes, and whoever the plan that was not paid for is for. Their children
 // are stopped only when the business says so, also from a plan of the child's own.
+// A location's own rule at the door (stage 169) asks the same of the same debts, with its own days.
 import type { CoreDatabase } from "@composable-os/db";
 import { formatMinor } from "@composable-os/sdk/display";
 import type { Kysely } from "kysely";
@@ -13,14 +14,21 @@ import { jsonList } from "../records/common.ts";
 import { GUARDIAN_LINK } from "../visibility/guardians.ts";
 import { addComputedReason, type StopReason } from "./may.ts";
 
-async function owing(
+/** What someone who is stopped owes themselves, by currency; empty when someone else pays for them. */
+export type Owed = ReturnType<typeof totals>;
+
+/**
+ * Who of `personIds` is stopped by money owed for more than `days` days (0: at once), and what they
+ * owe in all. `children`: whether a parent's debt stops their children too.
+ */
+export async function overdueOf(
   db: Kysely<CoreDatabase>,
   personIds: readonly string[],
   now: string,
-): Promise<Map<string, StopReason[]>> {
-  const out = new Map<string, StopReason[]>();
-  const { owingDays: days, owingChildren, owingEntry } = await loadOwingHold(db);
-  if (days === null) return out;
+  days: number,
+  children: boolean,
+): Promise<Map<string, Owed>> {
+  const out = new Map<string, Owed>();
   const asked = jsonList(personIds);
   // Whose debts can stop them: their own, their parents', and whoever pays for their plan.
   const [parents, paidFor] = await Promise.all([
@@ -47,29 +55,43 @@ async function owing(
   if (!owed.length) return out;
   const before = new Date(Date.parse(now) - days * 86_400_000).toISOString();
   const late = owed.filter((debt) => (days === 0 ? debt.since <= now : debt.since < before));
-  const covers = owingEntry ? ("both" as const) : ("bookings" as const);
-  // Someone else pays: there is nothing in their own account to pay, and how much is not theirs.
-  const theirs: StopReason = {
-    id: null,
-    kind: "owing",
-    covers,
-    words: "A payment is overdue.",
-    until: null,
-    step: "message",
-  };
   for (const id of new Set(personIds)) {
     if (late.some((debt) => debt.personId === id)) {
-      const amounts = totals(owed.filter((debt) => debt.personId === id));
-      const words = amounts.map((t) => formatMinor(t.amount, t.currency)).join(" and ");
-      const verb = amounts.length > 1 ? "are" : "is";
-      out.set(id, [{ ...theirs, words: `${words} ${verb} owed.`, step: "pay" }]);
+      out.set(id, totals(owed.filter((debt) => debt.personId === id)));
       continue;
     }
     const guardians = parents.filter((p) => p.dependant_id === id).map((p) => p.guardian_id);
     const stopped = late.some((debt) =>
-      guardians.includes(debt.personId) ? owingChildren : debt.holderId === id,
+      guardians.includes(debt.personId) ? children : debt.holderId === id,
     );
-    if (stopped) out.set(id, [theirs]);
+    if (stopped) out.set(id, []);
+  }
+  return out;
+}
+
+async function owing(
+  db: Kysely<CoreDatabase>,
+  personIds: readonly string[],
+  now: string,
+): Promise<Map<string, StopReason[]>> {
+  const out = new Map<string, StopReason[]>();
+  const { owingDays: days, owingChildren, owingEntry } = await loadOwingHold(db);
+  if (days === null) return out;
+  // Someone else pays: there is nothing in their own account to pay, and how much is not theirs.
+  const theirs: StopReason = {
+    id: null,
+    kind: "owing",
+    covers: owingEntry ? "both" : "bookings",
+    words: "A payment is overdue.",
+    until: null,
+    step: "message",
+  };
+  for (const [id, amounts] of await overdueOf(db, personIds, now, days, owingChildren)) {
+    const words = amounts.map((t) => formatMinor(t.amount, t.currency)).join(" and ");
+    const verb = amounts.length > 1 ? "are" : "is";
+    out.set(id, [
+      amounts.length ? { ...theirs, words: `${words} ${verb} owed.`, step: "pay" } : theirs,
+    ]);
   }
   return out;
 }

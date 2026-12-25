@@ -37,6 +37,7 @@ import {
   useRecordRuns,
 } from "#/components/automations/record-automations";
 import { PersonCreditCard } from "#/components/credit/person-credit-card";
+import { PersonGettingIn } from "#/components/door/person-getting-in";
 import { EmptyState } from "#/components/empty-state";
 import { ExtensionFieldsCards } from "#/components/fields/fields-card";
 import { useInboxAccess } from "#/components/inbox/access";
@@ -295,6 +296,10 @@ function PersonRecord({
       holds && !deleted && canBook.data?.choices.length
         ? { content: <BookingRules personId={person.id} name={firstName} /> }
         : null,
+    // Not on a page in the Trash: the host answers for nobody there.
+    "getting-in": deleted
+      ? null
+      : { content: <PersonGettingIn personId={person.id} name={firstName} /> },
     timeline: { content: timelinePanel() },
     // The inbox's section, for an account that reads the inbox.
     conversations: inbox.reads ? { content: <PersonConversations personId={person.id} /> } : null,

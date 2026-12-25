@@ -98,3 +98,10 @@ The owner decided visitors see only what they can book. So:
 - Not changed: a scheduled class of a staff-only class type is still on the public timetable
   under its own title, with no stream, and booking it answers "This class is booked by the gym.
   Ask at the desk." Hiding those classes is the owner's to decide.
+
+## Amendment, 2026-12-25 (stage 154)
+Beside its stream a class has **labels**, the gym's own words that members filter by
+([ADR 2145](2145-the-timetable-is-filtered-by-the-host.md)). A class is in one stream and has any
+number of labels. A class type may also be left off the public website, which hides its classes from
+visitors and not from members ([ADR 2140](2140-what-the-public-reads-can-follow-a-setting.md)). That is
+apart from "booked by staff only", which decision 4 and its amendment above still govern.

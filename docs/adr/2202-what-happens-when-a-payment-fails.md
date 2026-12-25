@@ -48,3 +48,9 @@ worked out from a failed payment, without the invoice, the amount or a way to pa
 
 Ending a membership by itself when it stays unpaid, a different fee for each try, sending a debt to
 somebody else to collect, and the message as a text or on the phone: it is an email.
+
+## Note, 2026-12-25: the door reads the same debts
+
+A location's own rule for money owed ([ADR 2291](2291-may-they-come-in-now.md)) reads what is owed from the
+same place, with its own number of days. It follows "Hold their children too": a child is not turned
+away for what a parent owes unless the business holds children.

@@ -292,8 +292,161 @@ const oneToOneMail = {
   },
 } satisfies Record<string, RoutineMailSpec>;
 
+/** What a message about a booked room says of it. */
+const ROOM_SLOTS = {
+  room: { field: "room.name" },
+  when: { field: "startsAt", format: "datetime", zone: "timezone" },
+  day: { field: "startsAt", format: "date", zone: "timezone" },
+  time: { field: "startsAt", format: "time", zone: "timezone" },
+  link: { link: "bookingsUrl" },
+  // A text or a push names the room shortly.
+  short: { field: "room.name", max: 40 },
+} satisfies Record<string, RoutineSlotSpec>;
+
+/** A booked room on the member's calendar. */
+const ROOM_CALENDAR = {
+  start: "startsAt",
+  end: "endsAt",
+  title: "room.name",
+  link: "link",
+} as const;
+
+/** The messages about rooms {term:customers} book (stage 158): booked or moved, and cancelled. */
+const roomMail = {
+  roomConfirmation: {
+    label: "Room booking confirmations",
+    description:
+      "When a room is booked or moved, by the {term:customer}, a parent or staff. To the " +
+      "{term:customer} and their parents or guardians, with an add-to-calendar file.",
+    about: "roombooking",
+    ...ONE_TO_ONE_PHONE,
+    slots: {
+      ...ROOM_SLOTS,
+      oldWhen: {
+        field: "movedFrom.startsAt",
+        format: "datetime",
+        zone: "movedFrom.timezone",
+        optional: true,
+      },
+    },
+    messages: {
+      booked: {
+        subject: "Booked: {room}",
+        text: [
+          "You have booked {room} on {when}.",
+          "",
+          "The attached file adds it to your calendar.",
+          SIGN_IN,
+        ].join("\n"),
+        textMessage: "Booked: {room}, {day} at {time}.",
+        push: { title: "Booked for {day}", body: "{room} at {time}." },
+        guardian: {
+          subject: "Booked: {room} ({member})",
+          text: [
+            "{room} is booked for {member} on {when}.",
+            "",
+            "The attached file adds it to your calendar.",
+            SIGN_IN,
+          ].join("\n"),
+          textMessage: "Booked for {member}: {short}, {day} at {time}.",
+          push: { title: "Booked for {day}", body: "{member}: {short} at {time}." },
+        },
+        calendar: ROOM_CALENDAR,
+      },
+      moved: {
+        subject: "Moved: {room}",
+        text: [
+          "Your booking of {room} has moved[ from {oldWhen}] to {when}.",
+          "",
+          "The attached files take the old time off your calendar and add the new one.",
+          SIGN_IN,
+        ].join("\n"),
+        textMessage: "{room} has moved to {day} at {time}.",
+        push: { title: "Moved to {day}", body: "{room} at {time}." },
+        guardian: {
+          subject: "Moved: {room} ({member})",
+          text: [
+            "{member}'s booking of {room} has moved[ from {oldWhen}] to {when}.",
+            "",
+            "The attached files take the old time off your calendar and add the new one.",
+            SIGN_IN,
+          ].join("\n"),
+          textMessage: "{member}'s booking of {short} has moved to {day} at {time}.",
+          push: { title: "Moved to {day}", body: "{member}: {short} at {time}." },
+        },
+        calendar: [
+          {
+            uid: "movedFrom",
+            start: "movedFrom.startsAt",
+            end: "movedFrom.endsAt",
+            title: "movedFrom.room.name",
+            cancelled: true,
+            update: true,
+          },
+          { ...ROOM_CALENDAR, update: true },
+        ],
+      },
+    },
+  },
+
+  roomCancellation: {
+    label: "Room booking cancellations",
+    description:
+      "When the {term:business} cancels a room someone booked. To the {term:customer} and their " +
+      "parents or guardians, saying what they get back, with a file that takes it off their " +
+      "calendar.",
+    about: "roombooking",
+    // One cancelled close to its time may go during quiet hours, as a class's does (ADR 0676).
+    urgent: true,
+    ...ONE_TO_ONE_PHONE,
+    slots: {
+      ...ROOM_SLOTS,
+      money: {
+        choice: {
+          returned: "It does not count towards what your plan includes.",
+          unpaid: "You have nothing to pay.",
+          paid: "You have already paid for it. The {term:business} will be in touch about the money.",
+        },
+        guardian: { returned: "It does not count towards what their plan includes." },
+      },
+    },
+    messages: {
+      cancelled: {
+        subject: "Cancelled by the {term:business}: {room}",
+        text: [
+          "The {term:business} has cancelled your booking of {room} on {when}.",
+          "{money}",
+          "You can book another time when you sign in.",
+          "",
+          "The attached file takes it off your calendar.",
+          SIGN_IN,
+        ].join("\n"),
+        textMessage:
+          "Cancelled by the {term:business}: {room}, {day} at {time}. The email has the details.",
+        push: { title: "Your booking is cancelled", body: "{short}, {day} at {time}." },
+        guardian: {
+          subject: "Cancelled by the {term:business}: {room} ({member})",
+          text: [
+            "The {term:business} has cancelled {member}'s booking of {room} on {when}.",
+            "{money}",
+            "You can book another time when you sign in.",
+            "",
+            "The attached file takes it off your calendar.",
+            SIGN_IN,
+          ].join("\n"),
+          textMessage:
+            "Cancelled by the {term:business}: {member}'s booking of {short}, {day} at {time}.",
+          push: { title: "Cancelled for {day}", body: "{member}: {short} at {time}." },
+        },
+        calendar: { ...ROOM_CALENDAR, cancelled: true, update: true },
+      },
+    },
+  },
+} satisfies Record<string, RoutineMailSpec>;
+
 export const bookingsRoutineMail = {
   ...oneToOneMail,
+  ...roomMail,
 
   confirmation: {
     label: "Booking confirmations",
@@ -496,8 +649,8 @@ export const bookingsRoutineMail = {
   change: {
     label: "Class changes",
     description:
-      "When staff change a scheduled class's time, day, end or room (a {term:staffmember} swap sends " +
-      "nothing). To everyone booked or waiting and their parents or guardians, with an updated " +
+      "When staff change a scheduled class's time, day, end or room (a {term:staffmember} swap is " +
+      "its own kind, below). To everyone booked or waiting and their parents or guardians, with an updated " +
       "add-to-calendar file for those booked.",
     about: "booking",
     ...PHONE,
@@ -551,6 +704,43 @@ export const bookingsRoutineMail = {
     },
   },
 
+  // Somebody else takes the class (stage 154, amending stage 31's decision 16): only where the
+  // business chose to tell people (the pack's setting `tellCoachChange`, off to begin with).
+  coachChange: {
+    label: "{Term:staffmember} changes",
+    description:
+      "When somebody else takes a scheduled class, and the {term:business} chose to tell people booked " +
+      "(Classes settings). To everyone booked and their parents or guardians.",
+    about: "booking",
+    essential: false,
+    ...PHONE,
+    slots: { ...CLASS_SLOTS, taker: { field: "class.staffMember.name", max: 40 } },
+    messages: {
+      changed: {
+        subject: "{taker} is taking {class}",
+        text: [
+          "{taker} is now taking {class} on {when}[, in {room}].",
+          "Your booking stays as it is. If the change does not suit, cancel it when you sign in.",
+          "",
+          SIGN_IN,
+        ].join("\n"),
+        textMessage: "{taker} is now taking {short}, {day} at {time}. Your booking stays as it is.",
+        push: { title: "Who is taking your class", body: "{taker}: {short} at {time}." },
+        guardian: {
+          subject: "{taker} is taking {class} ({member})",
+          text: [
+            "{taker} is now taking {class} on {when}[, in {room}], which {member} is booked into.",
+            "The booking stays as it is. If the change does not suit, cancel it when you sign in.",
+            "",
+            SIGN_IN,
+          ].join("\n"),
+          textMessage: "{taker} is now taking {member}'s class, {short}, {day} at {time}.",
+          push: { title: "Who is taking the class", body: "{taker}: {short} at {time}." },
+        },
+      },
+    },
+  },
+
   cancellation: {
     label: "Class cancellations",
     description:
@@ -564,7 +754,8 @@ export const bookingsRoutineMail = {
     ...PHONE,
     slots: {
       ...CLASS_SLOTS,
-      reason: { field: "class.cancelledReason", max: 200, optional: true },
+      // What staff wrote for members, never their own reason beside it (stage 154).
+      reason: { field: "class.membersReason", max: 200, optional: true },
       money: {
         choice: {
           refund:

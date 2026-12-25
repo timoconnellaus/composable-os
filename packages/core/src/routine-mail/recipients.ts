@@ -4,6 +4,7 @@ import { mailboxKey } from "../customers/limits.ts";
 import { getObject } from "../fields/index.ts";
 import { linkAnswerOf } from "../intake/links.ts";
 import { guardianAnswersFor } from "../visibility/guardians.ts";
+import { opensToGuardians } from "../visibility/index.ts";
 import { type Db, type Records, text, type Values } from "./records.ts";
 
 export interface Recipient {
@@ -70,8 +71,8 @@ export async function recipientsOf(
   const person = await livePerson(db, personId);
   if (!person) return { recipients: out, memberName: null, personId };
   add(person.email, { rule: "person", personId, self: true });
-  // The family link (ADR 0540): each live guardian, where the object opens to guardians.
-  if (definition?.customer?.guardians) {
+  // The family link (ADR 0540): each live guardian, where they may read this record (ADR 2072).
+  if (definition && (await opensToGuardians(db, definition, text(record.id) ?? ""))) {
     const links = await db
       .selectFrom("core_person_link")
       .select("guardian_id")

@@ -13,6 +13,7 @@ import { jobs } from "./jobs.ts";
 import type { Journey } from "./journey.ts";
 import { knowledge } from "./knowledge.ts";
 import { leads } from "./leads.ts";
+import { levels } from "./levels.ts";
 import { lifecycle } from "./lifecycle.ts";
 import { memberships } from "./memberships.ts";
 import { offers } from "./offers.ts";
@@ -37,6 +38,7 @@ export const JOURNEYS: Readonly<Record<string, Journey>> = Object.freeze({
   jobs,
   knowledge,
   leads,
+  levels,
   lifecycle,
   memberships,
   offers,

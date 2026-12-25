@@ -119,3 +119,8 @@ The owner decided that stock leaves Shop as a general `stock` pack (ADR
 purchase orders and suppliers. Shop keeps the catalogue, the storefront, orders and shipping. Its
 variant is counted at Stock's places when Stock is installed, and in one place otherwise. The
 `stockroom` role and stage 37 step 6's objects become Stock's.
+
+## Amended 2026-12-25: a tick box through a relation (stage 158, [ADR 2183](2183-rooms-members-book-in-bookings.md))
+
+A record read through another (`via`) may be tested by a tick box of that other record, as well as by its
+state.

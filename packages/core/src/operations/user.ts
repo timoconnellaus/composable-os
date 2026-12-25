@@ -415,6 +415,7 @@ export async function grantable(
     "practitioners:manage": "Invite outside practitioners and end their accounts",
     "screens:upload": "Upload and seal versions of the screens, and see them (publishing is apart)",
     "screens:control": "Put a view on the business's screens (the TVs on the wall)",
+    "photos:check": "Check photos someone asked to be taken down, and put back or remove them",
     "agreements:manage": "Write agreement documents, and publish, attach and retire them",
     "agreements:paper": "Record that someone signed an agreement on paper",
     "agreements:health": "Read {term:customers}' health form answers (every read is logged)",

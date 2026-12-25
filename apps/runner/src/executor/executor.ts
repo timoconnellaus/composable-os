@@ -6,6 +6,9 @@
 // + runtime; manifest evaluation keys on extension + source hash + runtime; the checker keys on the
 // compiler and its declarations. Only Code Mode scripts, new code every time, use `SANDBOX.load()`.
 //
+// A pack the deployment runs in the host process (in-host.ts, ADR 2600) is called there instead,
+// with the same request, the same per-run host object and the same deadline.
+//
 // Each call passes the run's context as arguments: the request and a per-run host object
 // (src/executor/host.ts) that carries the principal, the deadline and the run's logs, reached from
 // the sandbox through the process's door. Each run of a client's code starts in a new process
@@ -59,6 +62,7 @@ import {
   type RunOperation,
   type RunState,
 } from "./host.ts";
+import { type InHostEnv, inHostWorker } from "./in-host.ts";
 import { extensionWorkerCode, manifestWorkerId, moduleSet, toolWorkerId } from "./worker-code.ts";
 
 /** Consecutive failed runs that quarantine an extension (ADR 0025). */
@@ -83,7 +87,7 @@ export const CALLER_ERRORS: ReadonlySet<string> = new Set([
   "rate_limited",
 ]);
 
-export interface ExecutorEnv extends HostEnv, BuildEnv {
+export interface ExecutorEnv extends HostEnv, BuildEnv, InHostEnv {
   SANDBOX: Sandbox;
 }
 
@@ -345,17 +349,24 @@ export class Executor {
     let buildIssues: SourceIssue[] | null = null;
     // The callback runs only when no isolate with this id is warm: then the build comes from the
     // cache (or is built once) and the code is the same for this id every time.
-    const worker = this.#loader.get(workerId, async () => {
-      const prepared = await prepare(this.#env, this.#loader, {
-        id: input.id,
-        commit: input.commit,
+    const inHost = await inHostWorker(
+      this.#env,
+      { id: input.id, source: row.source, commit: input.commit },
+      modules,
+    );
+    const sandboxed = () =>
+      this.#loader.get(workerId, async () => {
+        const prepared = await prepare(this.#env, this.#loader, {
+          id: input.id,
+          commit: input.commit,
+        });
+        if (!prepared.build.ok) {
+          buildIssues = prepared.build.issues;
+          throw new Error("The extension does not build");
+        }
+        return extensionWorkerCode(prepared.build.modules, modules);
       });
-      if (!prepared.build.ok) {
-        buildIssues = prepared.build.issues;
-        throw new Error("The extension does not build");
-      }
-      return extensionWorkerCode(prepared.build.modules, modules);
-    });
+    const worker = inHost ?? sandboxed();
     const runId = newId("extensionRun");
     const deadline = Date.now() + this.#toolTimeoutMs;
     const run: RunState = {
@@ -632,17 +643,25 @@ export class Executor {
       }),
     );
     let buildIssues: SourceIssue[] | null = null;
-    const worker = this.#loader.get(workerId, async () => {
-      const prepared = await prepare(this.#env, this.#loader, {
-        id: input.extensionId,
-        commit: input.commit,
+    // A draft's source is "runtime", so what is being written always runs in the sandbox.
+    const inHost = await inHostWorker(
+      this.#env,
+      { id: input.extensionId, source: row.source, commit: input.commit },
+      modules,
+    );
+    const sandboxed = () =>
+      this.#loader.get(workerId, async () => {
+        const prepared = await prepare(this.#env, this.#loader, {
+          id: input.extensionId,
+          commit: input.commit,
+        });
+        if (!prepared.build.ok) {
+          buildIssues = prepared.build.issues;
+          throw new Error("The extension does not build");
+        }
+        return extensionWorkerCode(prepared.build.modules, modules);
       });
-      if (!prepared.build.ok) {
-        buildIssues = prepared.build.issues;
-        throw new Error("The extension does not build");
-      }
-      return extensionWorkerCode(prepared.build.modules, modules);
-    });
+    const worker = inHost ?? sandboxed();
     const run: RunState = {
       runId: input.automation.runId,
       extensionId: input.extensionId,

@@ -1602,6 +1602,53 @@ export interface CoreRecordFileTable {
 }
 
 /**
+ * Migration 2300 (stage 150, ADR 2100): a picture or a private file a member added, or a picture
+ * staff added to what members read.
+ */
+export interface CoreMemberFileTable {
+  id: string;
+  use: "shared" | "private" | "profile";
+  person_id: Defaulted<string | null>;
+  customer_id: Defaulted<string | null>;
+  user_id: Defaulted<string | null>;
+  type: "image/jpeg" | "application/pdf";
+  key: string;
+  bytes: number;
+  width: Defaulted<number | null>;
+  height: Defaulted<number | null>;
+  small_key: Defaulted<string | null>;
+  small_bytes: Defaulted<number>;
+  object_type: Defaulted<string | null>;
+  record_id: Defaulted<string | null>;
+  field: Defaulted<string | null>;
+  attached_at: Defaulted<string | null>;
+  hidden_at: Defaulted<string | null>;
+  asked_at: Defaulted<string | null>;
+  asked_by: Defaulted<string | null>;
+  reviewed_at: Defaulted<string | null>;
+  created_at: string;
+}
+
+export interface CoreMemberFileDayTable {
+  customer_id: string;
+  day: string;
+  files: number;
+}
+
+export interface CoreMemberFileGuardTable {
+  rule: string;
+  ok: boolean;
+}
+
+export interface CoreMemberFileTurnTable {
+  account: string;
+  day: string;
+  tries: number;
+  tried_at: string;
+  making_at: string | null;
+}
+
+/**
  * Migration 1830 (stage 89 step 5, ADR 1141): a person or an organisation on a record, in a role
  * the record's object declares (`parties: { roles }`).
  */
@@ -2729,6 +2776,19 @@ export interface CoreStaffTimeTable {
   /** Migration 1091 (ADR 0760): seconds the claim was widened by before and after the shift. */
   margin_before: Generated<number>;
   margin_after: Generated<number>;
+}
+
+/** A thing taken by the place (ADR 2180): how many people a record brings, of how many places. */
+export interface CoreThingShareTable {
+  object_type: string;
+  record_id: string;
+  thing_object: string;
+  thing_record: string;
+  /** Unix seconds with the margins, half-open. */
+  starts: number;
+  ends: number;
+  people: number;
+  places: number;
 }
 
 /**
@@ -5651,6 +5711,64 @@ export interface CoreOwnHoursTable {
   updated_by: string | null;
 }
 
+/** `core_visit` (migration 2490, ADR 2290): one time a Person came in, and what let them in. */
+export interface CoreVisitTable {
+  id: string;
+  person_id: string;
+  location_id: string;
+  at: string;
+  how: "tablet" | "code" | "staff" | "door" | "class";
+  by_user: string | null;
+  device_id: string | null;
+  object_type: string | null;
+  record_id: string | null;
+  passed: Defaulted<string>;
+  reason: string | null;
+  created_at: string;
+}
+
+/** `core_door` (migration 2490, ADRs 2291 and 2292): how people get in at one location. */
+export interface CoreDoorTable {
+  location_id: string;
+  way: Defaulted<"staff" | "code">;
+  code_enc: string | null;
+  code_set_at: string | null;
+  code_set_by: string | null;
+  remind_weeks: number | null;
+  opens_before: Defaulted<number>;
+  alone_age: Defaulted<number | null>;
+  owing_days: Defaulted<number | null>;
+  help_phone: string | null;
+  defibrillator: string | null;
+  first_aid: string | null;
+  updated_at: string;
+  updated_by: string | null;
+}
+
+/** `core_door_plan` (migration 2490, ADR 2291): when one plan or pass gets in at one location. */
+export interface CoreDoorPlanTable {
+  location_id: string;
+  object_type: string;
+  record_id: string;
+  gets_in: "open" | "staffed" | "hours" | "bookings" | "never";
+  hours: string | null;
+  alone: Defaulted<number>;
+  updated_at: string;
+  updated_by: string | null;
+}
+
+/** `core_door_event` (migration 2490, ADR 2292): what happened at the door, for 90 days. */
+export interface CoreDoorEventTable {
+  id: string;
+  location_id: string;
+  person_id: string;
+  device_id: string | null;
+  what: "shown" | "stopped";
+  reason: string | null;
+  at: string;
+  last_at: string;
+}
+
 /** `rec_location` (migration 1390): every location, with `listed` for the public (ADR 0916). */
 export type RecLocationView = CoreLocationTable & { listed: "yes" | "no" };
 
@@ -6055,6 +6173,10 @@ export interface CoreDatabase {
   core_person_carer: CorePersonCarerTable;
   core_note_kind: CoreNoteKindTable;
   core_note_share_seen: CoreNoteShareSeenTable;
+  core_member_file: CoreMemberFileTable;
+  core_member_file_day: CoreMemberFileDayTable;
+  core_member_file_guard: CoreMemberFileGuardTable;
+  core_member_file_turn: CoreMemberFileTurnTable;
   core_record_file: CoreRecordFileTable;
   core_record_file_guard: { rule: string; ok: number };
   core_party: CorePartyTable;
@@ -6111,6 +6233,7 @@ export interface CoreDatabase {
   core_recurrence_exception: CoreRecurrenceExceptionTable;
   core_recurrence_guard: CoreRecurrenceGuardTable;
   core_staff_time: CoreStaffTimeTable;
+  core_thing_share: CoreThingShareTable;
   core_thing_time: CoreThingTimeTable;
   core_staff_qualification: CoreStaffQualificationTable;
   core_staff_away: CoreStaffAwayTable;
@@ -6179,6 +6302,10 @@ export interface CoreDatabase {
   core_location_hours: CoreLocationHoursTable;
   core_own_hours: CoreOwnHoursTable;
   core_special_day: CoreSpecialDayTable;
+  core_visit: CoreVisitTable;
+  core_door: CoreDoorTable;
+  core_door_plan: CoreDoorPlanTable;
+  core_door_event: CoreDoorEventTable;
   core_published_media: CorePublishedMediaTable;
   core_media_caption: CoreMediaCaptionTable;
   core_import_key: CoreImportKeyTable;
