@@ -537,6 +537,27 @@ export async function settleRoutineMail(
 }
 
 /**
+ * Whether any text or push may need the minute step now: one whose quiet hours ended, a push ready
+ * or cut off, a text waiting to hear of its push, one ready, not yet put to a person or cut off. One
+ * read of the partial indexes the steps themselves use, so a quiet minute asks nothing more.
+ */
+export async function phoneMessagesDue(db: Db, now = new Date().toISOString()): Promise<boolean> {
+  const { rows } = await sql<{ due: unknown }>`SELECT (
+      EXISTS (SELECT 1 FROM core_routine_mail
+               WHERE status = 'waiting' AND wait_until IS NOT NULL AND wait_until <= ${now})
+      OR EXISTS (SELECT 1 FROM core_routine_mail
+               WHERE channel = 'push' AND status IN ('ready', 'sending'))
+      OR EXISTS (SELECT 1 FROM core_routine_mail
+               WHERE after_push_id IS NOT NULL AND status = 'waiting')
+      OR EXISTS (SELECT 1 FROM core_routine_mail
+               WHERE channel = 'text' AND status IN ('ready', 'held') AND pending_action_id IS NULL)
+      OR EXISTS (SELECT 1 FROM core_routine_mail
+               WHERE channel = 'text' AND status = 'sending')
+    ) AS due`.execute(db);
+  return Boolean(rows[0]?.due);
+}
+
+/**
  * The end of quiet hours (ADR 0676): texts and pushes that waited for it are `ready` to go again,
  * or `expired` when their moment (`until_at`) passed while they waited (their emails went when
  * they were prepared). Each is decided again first, as an email is when it is claimed (F2): its
