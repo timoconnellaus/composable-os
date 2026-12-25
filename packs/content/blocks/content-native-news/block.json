@@ -1,0 +1,11 @@
+{
+  "name": "content-native-news",
+  "pack": "content",
+  "skin": "native",
+  "operations": ["content.get", "content.list", "x.content.categories"],
+  "files": ["news-part.tsx", "LICENSE"],
+  "dependsOn": ["content-native-post", "native-base"],
+  "packages": {
+    "@composable-os/pack-content": "*"
+  }
+}

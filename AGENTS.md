@@ -92,5 +92,7 @@ screen pictures up to date in the same PR: [`apps/docs/README.md`](apps/docs/REA
   picture, a real phone's drawing, dark for the phone parts, and what the screen says.
 - E2E: CI on a pull request runs none (the nightly full suite does, ADR 1170); locally run your area's specs (`pnpm --filter @composable-os/app exec playwright test
   <spec>`); one test per user journey (CONTRIBUTING.md, End-to-end tests).
+- Every piece of work has an issue (ADR 1950): label it `building` when you start, and put "Closes #N"
+  (or "Part of #N") in the PR's description. The repo is public: no customer names or unfixed weaknesses in either.
 - Branch, open a PR against `main`, keep commits focused. Never commit account IDs, secrets or
   `.dev.vars`.

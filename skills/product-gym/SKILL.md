@@ -143,12 +143,16 @@ procedures they must read). My shifts and To read are in no owner's menu.
 A member's page has six tabs: **Overview**, **Bookings**, **Training**, **Payments**, **Messages**,
 **Paperwork**. A supplier's page has its own five.
 
-The members' phone app has four tabs along the foot, on the platform's app shell (ADR 1790):
-**Training** (today's session, then the session, History and Progress over it), **Classes**,
-**Bookings** (with a way to Classes when nothing is booked) and **Account** (the shared account,
-with **Check-in code**, its PIN, and Sign out). The tabs are the Bookings pack's
-`bookings-native-member-app` with the Programs pack's `programs-native-training` passed in by the
-app. A class or a session takes the whole phone, with its own button along the foot. Each gym
+The members' phone app opens on **Home** and has five tabs along the foot, always these (ADR 2010),
+on the platform's app shell (ADR 1790): **Home** (the next booking, pressed to open it, then the
+three newest posts in the News category; "Nothing booked" with "Book a class" when there is none),
+**Book** (the timetable; a switch to One to ones and Rooms shows once an app has them),
+**Calendar** (the member's bookings), **Training** (today's session, then the session, History and
+Progress over it) and **Account** (the shared account, with **Check-in code**, its PIN, and Sign
+out). The tabs are the Bookings pack's `bookings-native-member-app`. Another pack adds a card or a
+screen to a tab by the slots `home`, `book`, `calendar`, `training` and `trainingParts`, which the
+app fills (stage 141 lists them); never edit the shell for one. `cos add bookings-native-member-app`
+writes the app's `src/tabs.tsx` when Programs and Content are in the product. A class or a session takes the whole phone, with its own button along the foot. Each gym
 publishes its own branded app; the exercise video and the buzz after a rest or a timed set are
 that app's to give. What a member must agree to before a class is asked for on the way from
 "Book class", one document at a time, and the last button books; it is also in Account. A member
@@ -173,6 +177,10 @@ a gym sets Rostering on Settings, under Team. Rostering's Hours screen (usual ho
 out too: a gym fills shifts on the Roster.
 
 ## Theme
+
+The members' app is light or dark as the gym picks, in Settings, General: "The member app is [dark]"
+(ADR 2011). A new gym starts dark; one already running keeps the look its app was built with. A change
+shows the second time the app is opened.
 
 The staff app wears the `Gym` brand, on the web and the phone: `theme: "Gym"` in `product.ts`
 (the navy frame, the lime main action, round buttons, bold capital headings; light and dark, as

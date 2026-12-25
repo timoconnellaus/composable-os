@@ -3,17 +3,22 @@
   "pack": "bookings",
   "skin": "native",
   "operations": [],
-  "files": ["member-app.tsx", "LICENSE"],
+  "files": ["member-app.tsx", "home-screen.tsx", "book-tab.tsx", "LICENSE"],
   "dependsOn": [
     "bookings-native-check-in",
     "bookings-native-parts",
     "bookings-native-timetable",
     "native-account",
-    "native-app"
+    "native-app",
+    "native-base"
   ],
   "packages": {
     "@composable-os/pack-bookings": "*",
     "lucide-react-native": "*"
+  },
+  "appTabs": {
+    "file": "tabs.members.tsx",
+    "with": ["programs-native-training", "content-native-news"]
   },
   "noPurchase": true
 }
