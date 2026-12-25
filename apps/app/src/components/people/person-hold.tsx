@@ -41,18 +41,32 @@ export function PersonHoldBanner({ personId, name }: { personId: string; name: s
   return holds ? (
     <HoldsWithWhy personId={personId} name={name} />
   ) : (
-    <PersonOnHoldLine personId={personId} />
+    <HeldUntil personId={personId} />
   );
 }
 
-/** Until when and nothing more: for staff who may not see why, and a coach. */
-export function PersonOnHoldLine({ personId }: { personId: string }) {
+/** For staff who may not see why. */
+function HeldUntil({ personId }: { personId: string }) {
   const may = useOp("person.may", { personIds: [personId] });
   const zone = useBusinessZone();
   const answer = may.data?.items[0];
   if (!answer || (answer.book && answer.comeIn)) return null;
   const until = answer.book ? answer.comeInFrom : answer.bookFrom;
-  const start = answer.book ? "Can't come in" : "On hold";
+  return <PersonOnHoldLine book={answer.book} until={until} zone={zone} />;
+}
+
+/** Until when and nothing more: for staff who may not see why, and a coach. */
+export function PersonOnHoldLine({
+  book,
+  until,
+  zone,
+}: {
+  /** They may still book: only the door is closed to them. */
+  book: boolean;
+  until: string | null;
+  zone: string | undefined;
+}) {
+  const start = book ? "Can't come in" : "On hold";
   return (
     <Alert variant="warning" role="status" {...named("part", "person-on-hold")}>
       <CirclePauseIcon aria-hidden />

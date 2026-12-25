@@ -153,7 +153,13 @@ export function CoachPersonBasics({ id }: { id: string }) {
         </div>
       </header>
 
-      <PersonOnHoldLine personId={id} />
+      {person.onHold ? (
+        <PersonOnHoldLine
+          book={person.onHold.book}
+          until={person.onHold.until}
+          zone={person.onHold.timezone}
+        />
+      ) : null}
 
       <section className="grid gap-2" aria-labelledby="basics-holds">
         <h2 id="basics-holds" className="text-sm font-medium text-muted-foreground">

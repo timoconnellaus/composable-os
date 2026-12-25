@@ -84616,7 +84616,7 @@
     },
     {
       "name": "person.basics",
-      "description": "One person's basics, as the staff who look after customers see them: their name, email and primary phone, what they hold (each pass or membership with its state and the uses left, never a price), and their bookings coming up and in the last month. Notes about them come only for the people the caller looks after (null otherwise), never a sensitive one. Never their other phones, address, payments, orders, agreements or history. Read-only.",
+      "description": "One person's basics, as the staff who look after customers see them: their name, email and primary phone, what they hold (each pass or membership with its state and the uses left, never a price), whether they are on hold and until when (never why), and their bookings coming up and in the last month. Notes about them come only for the people the caller looks after (null otherwise), never a sensitive one. Never their other phones, address, payments, orders, agreements or history. Read-only.",
       "risk": "read",
       "audiences": [
         "staff"
@@ -84658,6 +84658,40 @@
               "string",
               "null"
             ]
+          },
+          "onHold": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "book": {
+                    "type": "boolean",
+                    "description": "They may still book: only the door is closed to them"
+                  },
+                  "until": {
+                    "description": "When it ends, when a date is known",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "timezone": {
+                    "type": "string",
+                    "description": "The business's zone, which until is a day in"
+                  }
+                },
+                "required": [
+                  "book",
+                  "until",
+                  "timezone"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Staff put them on hold, or the host did (money owed); null when they are not"
           },
           "holds": {
             "type": "array",
@@ -84803,6 +84837,7 @@
           "name",
           "email",
           "phone",
+          "onHold",
           "holds",
           "bookings",
           "looksAfter",

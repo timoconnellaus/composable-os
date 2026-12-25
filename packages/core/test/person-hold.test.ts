@@ -345,6 +345,14 @@ describe("a person on hold", () => {
       book(who, k, { ctx: context(member, { clock: () => new Date(NOW) }) }),
     );
     expect(other.message).toBe(HELD);
+    // A coach's page of them (`person.basics`) says so too, never why.
+    const basics = await run<Record<string, unknown>>(
+      "person.basics",
+      { id: who.principal.personId },
+      staff(),
+    );
+    expect(basics.onHold).toEqual({ book: false, until: ENDS, timezone: "UTC" });
+    expect(JSON.stringify(basics)).not.toContain(WHY);
 
     // An AI reads that alone, and cannot book them anyway.
     const ai = staff({ actor: "mcp", origin: { surface: "mcp" } });
