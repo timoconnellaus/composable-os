@@ -97,10 +97,7 @@ export function checkFileFields(
           contract(`${at}.${key}`, message),
         );
       } else if (field.readers !== undefined) {
-        contract(
-          `${at}.readers`,
-          "Only a private file a customer adds names its readers",
-        );
+        contract(`${at}.readers`, "Only a private file a customer adds names its readers");
       }
       if (object.customer?.write.includes(name) && field.members === undefined) {
         contract(
