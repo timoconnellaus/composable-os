@@ -333,6 +333,18 @@
       "hostInternal": true
     },
     {
+      "name": "me.birthDate.get",
+      "audiences": ["customer"],
+      "risk": "read",
+      "hostInternal": true
+    },
+    {
+      "name": "me.birthDate.set",
+      "audiences": ["customer"],
+      "risk": "write",
+      "hostInternal": true
+    },
+    {
       "name": "me.birthday.get",
       "audiences": ["customer"],
       "risk": "read",
@@ -633,6 +645,12 @@
       "perAddress": {
         "tier": "read"
       }
+    },
+    {
+      "name": "person.agesFit",
+      "audiences": ["staff", "customer"],
+      "risk": "read",
+      "hostInternal": true
     },
     {
       "name": "practitioner.me",

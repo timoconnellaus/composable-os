@@ -8,7 +8,8 @@
     "order.checkout",
     "me.agreements.due",
     "me.agreements.accept",
-    "agreement.guestVersions"
+    "agreement.guestVersions",
+    "me.birthDate.set"
   ],
   "files": ["passes.tsx", "LICENSE"],
   "dependsOn": [
@@ -18,7 +19,8 @@
     "web-agree",
     "ui-hooks",
     "ui-field",
-    "ui-empty-state"
+    "ui-empty-state",
+    "web-birth-date"
   ],
   "packages": {
     "@composable-os/client": "*",

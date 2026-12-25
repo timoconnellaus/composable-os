@@ -48,3 +48,16 @@ export function isRetryable(error: unknown): boolean {
   }
   return false;
 }
+
+const record = (value: unknown): Record<string, unknown> | null =>
+  value !== null && typeof value === "object" ? (value as Record<string, unknown>) : null;
+
+/** The host's details of an error: its own, or a pack tool's that carries the host's inside. */
+export function hostDetails(error: unknown): Record<string, unknown> | null {
+  const details = record(record(error)?.details);
+  if (!details) return null;
+  if (typeof details.rule === "string") return details;
+  // A pack tool's refusal (`extension_error`) carries the host's code and details inside.
+  const inner = record(details.details);
+  return inner && typeof inner.rule === "string" ? inner : null;
+}

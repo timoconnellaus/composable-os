@@ -55,6 +55,7 @@ import { Route as AppPeopleIdRouteImport } from './routes/_app/people/$id'
 import { Route as AppSettingsIndexRouteImport } from './routes/_app/settings/index'
 import { Route as AppSettingsAdjudicatorRouteImport } from './routes/_app/settings/adjudicator'
 import { Route as AppSettingsAgentsRouteImport } from './routes/_app/settings/agents'
+import { Route as AppSettingsAgesRouteImport } from './routes/_app/settings/ages'
 import { Route as AppSettingsAiRouteImport } from './routes/_app/settings/ai'
 import { Route as AppSettingsApprovalPolicyRouteImport } from './routes/_app/settings/approval-policy'
 import { Route as AppSettingsAssignmentRulesRouteImport } from './routes/_app/settings/assignment-rules'
@@ -332,6 +333,11 @@ const AppSettingsAdjudicatorRoute = AppSettingsAdjudicatorRouteImport.update({
 const AppSettingsAgentsRoute = AppSettingsAgentsRouteImport.update({
   id: '/settings/agents',
   path: '/settings/agents',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppSettingsAgesRoute = AppSettingsAgesRouteImport.update({
+  id: '/settings/ages',
+  path: '/settings/ages',
   getParentRoute: () => AppRoute,
 } as any)
 const AppSettingsAiRoute = AppSettingsAiRouteImport.update({
@@ -636,6 +642,7 @@ export interface FileRoutesByFullPath {
   '/people/$id': typeof AppPeopleIdRoute
   '/settings/adjudicator': typeof AppSettingsAdjudicatorRoute
   '/settings/agents': typeof AppSettingsAgentsRoute
+  '/settings/ages': typeof AppSettingsAgesRoute
   '/settings/ai': typeof AppSettingsAiRoute
   '/settings/approval-policy': typeof AppSettingsApprovalPolicyRoute
   '/settings/assignment-rules': typeof AppSettingsAssignmentRulesRoute
@@ -732,6 +739,7 @@ export interface FileRoutesByTo {
   '/people/$id': typeof AppPeopleIdRoute
   '/settings/adjudicator': typeof AppSettingsAdjudicatorRoute
   '/settings/agents': typeof AppSettingsAgentsRoute
+  '/settings/ages': typeof AppSettingsAgesRoute
   '/settings/ai': typeof AppSettingsAiRoute
   '/settings/approval-policy': typeof AppSettingsApprovalPolicyRoute
   '/settings/assignment-rules': typeof AppSettingsAssignmentRulesRoute
@@ -830,6 +838,7 @@ export interface FileRoutesById {
   '/_app/people/$id': typeof AppPeopleIdRoute
   '/_app/settings/adjudicator': typeof AppSettingsAdjudicatorRoute
   '/_app/settings/agents': typeof AppSettingsAgentsRoute
+  '/_app/settings/ages': typeof AppSettingsAgesRoute
   '/_app/settings/ai': typeof AppSettingsAiRoute
   '/_app/settings/approval-policy': typeof AppSettingsApprovalPolicyRoute
   '/_app/settings/assignment-rules': typeof AppSettingsAssignmentRulesRoute
@@ -928,6 +937,7 @@ export interface FileRouteTypes {
     | '/people/$id'
     | '/settings/adjudicator'
     | '/settings/agents'
+    | '/settings/ages'
     | '/settings/ai'
     | '/settings/approval-policy'
     | '/settings/assignment-rules'
@@ -1024,6 +1034,7 @@ export interface FileRouteTypes {
     | '/people/$id'
     | '/settings/adjudicator'
     | '/settings/agents'
+    | '/settings/ages'
     | '/settings/ai'
     | '/settings/approval-policy'
     | '/settings/assignment-rules'
@@ -1121,6 +1132,7 @@ export interface FileRouteTypes {
     | '/_app/people/$id'
     | '/_app/settings/adjudicator'
     | '/_app/settings/agents'
+    | '/_app/settings/ages'
     | '/_app/settings/ai'
     | '/_app/settings/approval-policy'
     | '/_app/settings/assignment-rules'
@@ -1526,6 +1538,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppSettingsAgentsRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/settings/ages': {
+      id: '/_app/settings/ages'
+      path: '/settings/ages'
+      fullPath: '/settings/ages'
+      preLoaderRoute: typeof AppSettingsAgesRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/settings/ai': {
       id: '/_app/settings/ai'
       path: '/settings/ai'
@@ -1897,6 +1916,7 @@ interface AppRouteChildren {
   AppPeopleIdRoute: typeof AppPeopleIdRoute
   AppSettingsAdjudicatorRoute: typeof AppSettingsAdjudicatorRoute
   AppSettingsAgentsRoute: typeof AppSettingsAgentsRoute
+  AppSettingsAgesRoute: typeof AppSettingsAgesRoute
   AppSettingsAiRoute: typeof AppSettingsAiRoute
   AppSettingsApprovalPolicyRoute: typeof AppSettingsApprovalPolicyRoute
   AppSettingsAssignmentRulesRoute: typeof AppSettingsAssignmentRulesRoute
@@ -1971,6 +1991,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppPeopleIdRoute: AppPeopleIdRoute,
   AppSettingsAdjudicatorRoute: AppSettingsAdjudicatorRoute,
   AppSettingsAgentsRoute: AppSettingsAgentsRoute,
+  AppSettingsAgesRoute: AppSettingsAgesRoute,
   AppSettingsAiRoute: AppSettingsAiRoute,
   AppSettingsApprovalPolicyRoute: AppSettingsApprovalPolicyRoute,
   AppSettingsAssignmentRulesRoute: AppSettingsAssignmentRulesRoute,

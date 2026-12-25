@@ -126,17 +126,17 @@ describe("streams (test host)", () => {
       type: "relation",
       to: "bookings.stream",
     });
-    // Members and the public read the name and stream of a class type they can book, and nothing
+    // Members and the public read the name, stream and ages of a class type they can book, and nothing
     // of its rules; one booked by staff only is read by the member booked into it.
     expect(h.manifest.objects.classtype?.signedIn).toBeUndefined();
     expect(h.manifest.objects.classtype?.public).toEqual({
-      read: ["name", "order", "stream"],
+      read: ["name", "order", "stream", "agesFrom", "agesTo", "agesIn"],
       when: { field: "staffOnly", is: false },
     });
     expect(h.manifest.objects.classtype?.customerVia).toEqual({
       from: "bookings.booking",
       field: "classType",
-      read: ["name", "order", "stream"],
+      read: ["name", "order", "stream", "agesFrom", "agesTo", "agesIn"],
     });
   });
 
@@ -254,6 +254,7 @@ describe("streams (test host)", () => {
       {
         id: "ct_hips",
         name: "Morning Mobility",
+        ages: null,
         // Earliest first, the days in the week's order; an ended weekly class is not listed.
         times: [
           {

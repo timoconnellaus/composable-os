@@ -13,6 +13,7 @@ import { addressOperations } from "./address.ts";
 import { adjudicatorOperations } from "./adjudicator.ts";
 import { affiliationOperations } from "./affiliation.ts";
 import { agentOperations } from "./agent.ts";
+import { agesOperations } from "./ages.ts";
 import { agreementOperations } from "./agreement.ts";
 import { agreementAcceptanceOperations } from "./agreement-acceptance.ts";
 import { agreementAskOperations } from "./agreement-ask.ts";
@@ -258,6 +259,7 @@ export const coreOperations = [
   ...meAttentionOperations,
   ...meDocumentsOperations,
   ...mePortalOperations,
+  ...agesOperations,
   ...personLinkOperations,
   ...noteOperations,
   ...partyOperations,

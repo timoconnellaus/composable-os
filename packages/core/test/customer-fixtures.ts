@@ -868,6 +868,10 @@ export async function snapshot(customer: Customer): Promise<string> {
   for (const id of customer.dependants) {
     rows.push(await rawSql.first("SELECT * FROM core_person WHERE id = ?", id));
   }
+  // Their dates of birth (stage 144): given once by them or their parent, by nobody else.
+  for (const id of [customer.principal.personId, ...customer.dependants]) {
+    rows.push(await rawSql.first("SELECT * FROM core_person_birth_date WHERE person_id = ?", id));
+  }
   rows.push(
     await rawSql.all(
       "SELECT * FROM core_person_link WHERE guardian_id = ? OR dependant_id = ? ORDER BY id",

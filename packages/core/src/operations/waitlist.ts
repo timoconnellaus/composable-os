@@ -13,6 +13,7 @@
 // never on MCP, never a customer's. Nothing a person, an assistant or a pack sends reaches them
 // with another record than one the cron read as waiting.
 import type { CrmDb } from "@composable-os/db";
+import { AGE_RULES } from "@composable-os/sdk";
 import { z } from "zod";
 import type { EventSink } from "../automations/types.ts";
 import {
@@ -390,6 +391,11 @@ export async function runWaitlistDue(
         if (r.rule === "allowance") {
           // Nothing they hold can pay for it now: passed over, still waiting (decision 7).
           await passOver(id, r.reason ?? "no_holder");
+          continue;
+        }
+        if (AGE_RULES.some((rule) => rule === r.rule)) {
+          // Their age was asked when they joined the list; a date or a rule changed since.
+          await passOver(id, r.rule ?? "ages");
           continue;
         }
         if (r.rule === "capacity" && (await holdsOn(db.query, t, on)) === 0) {

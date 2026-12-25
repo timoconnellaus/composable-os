@@ -119,6 +119,7 @@ export const CORE_SETTINGS: Readonly<
   openingHours: { label: "Opening hours", route: "/settings/opening-hours", suggests: null },
   routineEmail: { label: "Routine email", route: "/settings/routine-email", suggests: null },
   agreements: { label: "Agreements", route: "/settings/agreements", suggests: "people" },
+  ages: { label: "Ages and families", route: "/settings/ages", suggests: "people" },
   notes: { label: "Notes", route: "/settings/notes", suggests: "people" },
   duplicates: { label: "Duplicate settings", route: "/settings/duplicates", suggests: "people" },
   checklists: { label: "Checklists", route: "/settings/checklists", suggests: "team" },

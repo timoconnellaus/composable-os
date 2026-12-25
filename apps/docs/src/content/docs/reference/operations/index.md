@@ -18,6 +18,7 @@ Every operation in the core registry, grouped by the first part of its name. Any
 - [`affiliation`](/reference/operations/affiliation/)
 - [`agent`](/reference/operations/agent/)
 - [`agentProfile`](/reference/operations/agentprofile/)
+- [`ages`](/reference/operations/ages/)
 - [`agreement`](/reference/operations/agreement/)
 - [`ai`](/reference/operations/ai/)
 - [`allowance`](/reference/operations/allowance/)

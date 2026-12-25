@@ -259,6 +259,21 @@ describe("places.mine with the fixture's menu and packs", () => {
         .map((e) => e.ref);
     expect(core("payments")).toEqual(["orders"]);
     expect(core("inbox")).toEqual(["inbox"]);
+    expect(core("people")).toContain("ages");
+  });
+
+  it("shows Ages and families only where something installed can have ages (ADR 2041)", async () => {
+    const pages = async () =>
+      (await placesOf(await account("admin"))).settings.flatMap((s) => s.entries.map((e) => e.ref));
+    expect(await pages()).toContain("ages");
+    // A trades business: jobs, crews and quotes, with no classes and no plans.
+    await rawSql.run("DELETE FROM core_extensions WHERE id IN ('bookings', 'memberships')");
+    try {
+      expect(await pages()).not.toContain("ages");
+    } finally {
+      await install(manifestOf("bookings"));
+      await install(manifestOf("memberships"));
+    }
   });
 
   it("gives a member the product's places cut down to what a member may open", async () => {

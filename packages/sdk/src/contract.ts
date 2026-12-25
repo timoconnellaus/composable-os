@@ -3,6 +3,7 @@
 // can turn it into a JSON manifest, validate it, diff it and reconcile it to tables.
 import type { z } from "zod";
 import type { AcknowledgeSpec } from "./acknowledge.ts";
+import type { AgesOfSpec, AgesSpec } from "./ages.ts";
 import type { AgreementsSpec, HealthNotesSpec } from "./agreements.ts";
 import type { AllowanceSpec } from "./allowance.ts";
 import type { AutomationSpec } from "./automation.ts";
@@ -418,6 +419,16 @@ export interface ObjectSpec {
    * what they were shown, which is then held.
    */
   agreements?: AgreementsSpec;
+  /**
+   * Who it is for by age (see AgesSpec, ADR 2041): the fields that hold its youngest and oldest
+   * age. Checked when someone buys it, and on the records that name it with `agesOf`.
+   */
+  ages?: AgesSpec;
+  /**
+   * A record checked against the ages of what it is for (see AgesOfSpec, ADR 2041): a booking
+   * against its class's type, on the day of the class. The host refuses it for every caller.
+   */
+  agesOf?: AgesOfSpec;
   /**
    * A health-note list (see HealthNotesSpec, ADR 0643): this object's records make a list staff
    * read (a class's bookings), on which the host may mark a yes on someone's health form.

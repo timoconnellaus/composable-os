@@ -1,0 +1,16 @@
+{
+  "name": "ui-birth-date",
+  "pack": null,
+  "skin": "web",
+  "operations": [],
+  "files": [
+    "birth-date.tsx",
+    "LICENSE"
+  ],
+  "dependsOn": [
+    "ui-field",
+    "ui-select",
+    "ui-utils"
+  ],
+  "packages": {}
+}

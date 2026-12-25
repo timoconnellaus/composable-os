@@ -15,7 +15,18 @@
 // Not designed yet (stage 96 step 7's Status): booking someone into a class with places (the desk
 // does it, as before), who came to a done class ("13 of 14 came"), the gym's closed weeks.
 import type { ScreenLinks } from "@composable-os/client";
-import { addDays, clockIn, formatDay, plural, say, todayIn, weekOf } from "@composable-os/client";
+import {
+  addDays,
+  ageRefusal,
+  asksBirthDate,
+  birthDateErrorWords,
+  clockIn,
+  formatDay,
+  plural,
+  say,
+  todayIn,
+  weekOf,
+} from "@composable-os/client";
 import type { BookingsHooks } from "@composable-os/pack-bookings/client";
 import {
   classTime,
@@ -27,6 +38,7 @@ import {
 import { t } from "@composable-os/pack-bookings/messages";
 import { type ReactNode, useEffect, useState } from "react";
 import { Button } from "../ui-button/button.tsx";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "../ui-dialog/dialog.tsx";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -35,6 +47,7 @@ import {
 } from "../ui-dropdown-menu/dropdown-menu.tsx";
 import { FieldError } from "../ui-field/field.tsx";
 import { useIsMobile } from "../ui-hooks/use-mobile.ts";
+import { LetPast } from "../ui-let-past/let-past.tsx";
 import {
   Select,
   SelectContent,
@@ -319,7 +332,9 @@ export function sheetProps(
     cancelClass: dialog === "cancelClass",
     title: name,
     className: name,
-    description: [classTime(klass), klass.staffMember, klass.room].filter(Boolean).join(" · "),
+    description: [classTime(klass), klass.staffMember, klass.room, klass.ages]
+      .filter(Boolean)
+      .join(" · "),
     // When check-in opens is the host's to say; it does not yet (stage 96 step 7's Status).
     when: "",
     when2: klass.startsAt ?? "",
@@ -448,8 +463,25 @@ const NO_SHEET: Pick<StaffTimetableViewProps, SheetKey> = {
 
 type SheetHooks = Pick<
   BookingsHooks,
-  "useClassList" | "useCancelFor" | "useMove" | "useBookFor" | "useFindPeople" | "useCancelClass"
+  | "useClassList"
+  | "useCancelFor"
+  | "useMove"
+  | "useBookFor"
+  | "useFindPeople"
+  | "useCancelClass"
+  | "useAddBirthDate"
 >;
+
+/** A move or a place on the waitlist the host refused for someone's age (stage 144). */
+interface Aged {
+  title: string;
+  message: string;
+  /** Whose date of birth is missing; null when it is held. */
+  personId: string | null;
+  name: string | null;
+  action: string;
+  again: (anyway?: { reason?: string }) => void;
+}
 
 /** The week with a class's sheet open over it (the desk): the class's list, read from the host. */
 function WeekWithSheet({
@@ -493,6 +525,10 @@ function WeekWithSheet({
   const [member, setMember] = useState<string | null>(null);
   const [moveTo, setMoveTo] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  // Refused for their age, or for want of a date of birth: staff add it, or let them past.
+  const [aged, setAged] = useState<Aged | null>(null);
+  const [ageProblem, setAgeProblem] = useState<string | null>(null);
+  const addBirthDate = bookings.useAddBirthDate();
   const found = bookings.useFindPeople({ query });
   const refused = Boolean(list.error) && Boolean(onRefused);
   useEffect(() => {
@@ -512,15 +548,65 @@ function WeekWithSheet({
     setSheet(next);
   };
   // What the host said, then the list as it is now.
-  const done = async (answer: Promise<{ result: string; message?: string }>, said: string) => {
+  const done = async (
+    answer: Promise<{ result: string; message?: string }>,
+    said: string,
+    /** For what staff may do anyway: the dialog's title and button, and the call again. */
+    past?: Pick<Aged, "title" | "action" | "again">,
+  ) => {
+    setAgeProblem(null);
     try {
       const out = await answer;
+      const refusal = ageRefusal(out);
+      if (refusal && past) {
+        const { message, personId, name } = refusal;
+        setSheet({ dialog: null });
+        setAged({
+          ...past,
+          message,
+          personId: asksBirthDate(refusal) ? personId : null,
+          name,
+        });
+        return;
+      }
+      setAged(null);
       setMessage("message" in out && out.message ? out.message : said);
       setSheet({ dialog: null });
     } catch {
       setMessage("That did not work. Try again.");
     }
     await list.refetch?.();
+  };
+  const moveIt = (b: Booking, toClassId: string, anyway?: { reason?: string }): void =>
+    void done(
+      move.mutateAsync({ bookingId: b.id, toClassId, ...(anyway ? { anyway } : {}) }),
+      `${nameOf(b)} is moved.`,
+      {
+        title: `Move ${nameOf(b)}`,
+        action: "Move anyway",
+        again: (past) => moveIt(b, toClassId, past),
+      },
+    );
+  const addToWaitlist = (personId: string, anyway?: { reason?: string }): void =>
+    void done(
+      bookFor.mutateAsync({ classId, personId, waitlist: true, ...(anyway ? { anyway } : {}) }),
+      "On the waitlist.",
+      {
+        title: "Add to the waitlist",
+        action: "Add anyway",
+        again: (past) => addToWaitlist(personId, past),
+      },
+    );
+  const addDate = async (who: Aged, date: string) => {
+    if (!who.personId) return;
+    setAgeProblem(null);
+    try {
+      await addBirthDate.mutateAsync({ personId: who.personId, birthDate: date });
+    } catch (error) {
+      setAgeProblem(birthDateErrorWords(error));
+      return;
+    }
+    who.again();
   };
   const busy = cancelFor.isPending || move.isPending || bookFor.isPending || cancelClass.isPending;
   const others = classesThisWeek.filter(
@@ -537,18 +623,8 @@ function WeekWithSheet({
       ...(onDesk ? { bookSomeoneIn: onDesk } : {}),
       cancelPlace: (b) =>
         void done(cancelFor.mutateAsync({ bookingId: b.id }), `${nameOf(b)}'s place is cancelled.`),
-      move: (b) =>
-        moveTo &&
-        void done(
-          move.mutateAsync({ bookingId: b.id, toClassId: moveTo }),
-          `${nameOf(b)} is moved.`,
-        ),
-      book: () =>
-        member &&
-        void done(
-          bookFor.mutateAsync({ classId, personId: member, waitlist: true }),
-          "On the waitlist.",
-        ),
+      move: (b) => moveTo && moveIt(b, moveTo),
+      book: () => member && addToWaitlist(member),
       cancelClass: () =>
         void done(
           cancelClass.mutateAsync({ classId, reason: reason.trim() }),
@@ -593,6 +669,32 @@ function WeekWithSheet({
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
+      ) : null}
+      {aged ? (
+        <Dialog open onOpenChange={(open) => (open ? null : setAged(null))}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>{aged.title}</DialogTitle>
+            </DialogHeader>
+            <LetPast
+              key={aged.message}
+              message={aged.message}
+              action={aged.action}
+              birthDate={
+                aged.personId
+                  ? {
+                      name: aged.name,
+                      action: "Add and try again",
+                      onAdd: (date) => void addDate(aged, date),
+                    }
+                  : null
+              }
+              problem={ageProblem}
+              busy={busy || addBirthDate.isPending}
+              onLetPast={(reason) => aged.again(reason ? { reason } : {})}
+            />
+          </DialogContent>
+        </Dialog>
       ) : null}
       {/* Not designed yet: the host's answer (the design's undo toast waits for an undo). */}
       {message ? (

@@ -4790,9 +4790,11 @@
                   "waitlist_closed",
                   "no_drop_in",
                   "ask_desk",
-                  "try_later"
+                  "try_later",
+                  "ages",
+                  "birth_date_needed"
                 ],
-                "description": "no_drop_in: the class cannot be paid for online (no drop-in price). ask_desk: the address given cannot be used. try_later: too many places are held for payment just now. waitlist_closed: the class is full and it is too close to the start to wait for a place (nobody is moved in from the waitlist then). not_open: booking has not opened yet (see opensAt). closed: booking has closed. not_running: the class was cancelled or is over. person_exists: someone on file has that email (see people). possible_duplicates: people on file may be this person (see people; book one of them, or ask again with confirmNew). staff_only: this class is booked by the business. no_use: nothing the customer holds can pay for it (see detail). already_booked: they already have a place. full: no places left. too_late: the class has started, so it cannot be cancelled. not_found: no such class or booking of theirs. changed: it changed meanwhile; try again."
+                "description": "ages: the class is for other ages (see ages, and message says how old they are). birth_date_needed: the class has ages and no date of birth is held (see ages): the customer gives it once, staff add it to the person, then try again. no_drop_in: the class cannot be paid for online (no drop-in price). ask_desk: the address given cannot be used. try_later: too many places are held for payment just now. waitlist_closed: the class is full and it is too close to the start to wait for a place (nobody is moved in from the waitlist then). not_open: booking has not opened yet (see opensAt). closed: booking has closed. not_running: the class was cancelled or is over. person_exists: someone on file has that email (see people). possible_duplicates: people on file may be this person (see people; book one of them, or ask again with confirmNew). staff_only: this class is booked by the business. no_use: nothing the customer holds can pay for it (see detail). already_booked: they already have a place. full: no places left. too_late: the class has started, so it cannot be cancelled. not_found: no such class or booking of theirs. changed: it changed meanwhile; try again."
               },
               "message": {
                 "type": "string"
@@ -4829,6 +4831,37 @@
                   "additionalProperties": false
                 },
                 "description": "For person_exists and possible_duplicates: who is already on file"
+              },
+              "ages": {
+                "type": "object",
+                "properties": {
+                  "personId": {
+                    "description": "Who; null for a visitor with no account",
+                    "type": ["string", "null"]
+                  },
+                  "name": {
+                    "type": ["string", "null"]
+                  },
+                  "self": {
+                    "type": "boolean",
+                    "description": "They are the one asking"
+                  },
+                  "title": {
+                    "type": "string",
+                    "description": "What it is: the class type, plan or pass"
+                  },
+                  "words": {
+                    "type": "string",
+                    "description": "Its ages: \"Ages 6 to 12\", \"16 and over\""
+                  },
+                  "signIn": {
+                    "type": "boolean",
+                    "description": "A visitor must sign in, to be asked their date of birth"
+                  }
+                },
+                "required": ["personId", "name", "self", "title", "words", "signIn"],
+                "additionalProperties": false,
+                "description": "For ages and birth_date_needed: who it is about, and the ages"
               }
             },
             "required": ["result", "reason", "message", "detail", "opensAt", "closesAt"],
@@ -5020,6 +5053,10 @@
                 ],
                 "description": "The class's waitlist, as the host tells anyone; null when the host gave none"
               },
+              "ages": {
+                "description": "Who it is for by age: \"Ages 6 to 12\", \"16 and over\"; null when for everyone",
+                "type": ["string", "null"]
+              },
               "cancelBy": {
                 "description": "Until when a place booked now may be cancelled in time, giving the class back (ISO 8601, as the host works it out); null when not known. Later a cancel is late.",
                 "type": ["string", "null"]
@@ -5038,6 +5075,7 @@
               "notes",
               "places",
               "waitlist",
+              "ages",
               "cancelBy"
             ],
             "additionalProperties": false
@@ -5266,6 +5304,10 @@
                   ],
                   "description": "The class's waitlist, as the host tells anyone; null when the host gave none"
                 },
+                "ages": {
+                  "description": "Who it is for by age: \"Ages 6 to 12\", \"16 and over\"; null when for everyone",
+                  "type": ["string", "null"]
+                },
                 "cancelBy": {
                   "description": "Until when a place booked now may be cancelled in time, giving the class back (ISO 8601, as the host works it out); null when not known. Later a cancel is late.",
                   "type": ["string", "null"]
@@ -5284,6 +5326,7 @@
                 "notes",
                 "places",
                 "waitlist",
+                "ages",
                 "cancelBy"
               ],
               "additionalProperties": false
@@ -6218,13 +6261,20 @@
     },
     {
       "name": "x.memberships.passTypes",
-      "description": "The passes on sale, bought once: class packs, drop-ins and intro offers. Each one's title, a line on what it gives, description, price (in the major unit of `currency`), its classes, how many days it is valid for from the day it is bought (null: it does not expire), the class types, days and times it allows, and whether it is an intro offer (one per person, bought signed in; the host refuses a second). Read-only. (Extension tool from Memberships 0.1.0.)",
+      "description": "The passes on sale, bought once: class packs, drop-ins and intro offers. Each one's title, a line on what it gives, description, price (in the major unit of `currency`), its classes, how many days it is valid for from the day it is bought (null: it does not expire), the class types, days and times it allows, and whether it is an intro offer (one per person, bought signed in; the host refuses a second). Each says who it is for by age, and whether it is for the signed-in customer, or the child of theirs named by personId. Read-only. (Extension tool from Memberships 0.1.0.)",
       "risk": "read",
       "audiences": ["public"],
       "kind": "query",
       "input": {
         "type": "object",
-        "properties": {},
+        "properties": {
+          "personId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "Whose ages to go by: a child linked to them; left out, the signed-in customer's own"
+          }
+        },
         "additionalProperties": {}
       },
       "output": {
@@ -6280,6 +6330,14 @@
                 },
                 "onePerPerson": {
                   "type": "boolean"
+                },
+                "ages": {
+                  "description": "Who it is for by age: \"Ages 6 to 12\", \"18 and over\"; null when for everyone",
+                  "type": ["string", "null"]
+                },
+                "fits": {
+                  "description": "Whether it is for the person asked about; null when that is not known",
+                  "type": ["boolean", "null"]
                 }
               },
               "required": [
@@ -6294,17 +6352,47 @@
                 "price",
                 "uses",
                 "validDays",
-                "onePerPerson"
+                "onePerPerson",
+                "ages",
+                "fits"
               ],
               "additionalProperties": false
             }
+          },
+          "for": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "personId": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "self": {
+                    "type": "boolean"
+                  },
+                  "age": {
+                    "description": "Today, in whole years; null: no date of birth held",
+                    "type": ["number", "null"]
+                  }
+                },
+                "required": ["personId", "name", "self", "age"],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who `fits` is about; null for a visitor"
           },
           "currency": {
             "description": "The currency prices are in (ISO 4217), the deployment's one; null until it is set",
             "type": ["string", "null"]
           }
         },
-        "required": ["passTypes", "currency"],
+        "required": ["passTypes", "for", "currency"],
         "additionalProperties": false
       },
       "invalidates": [],
@@ -6312,13 +6400,20 @@
     },
     {
       "name": "x.memberships.plans",
-      "description": "The membership plans on sale: each plan's title, a line on what it gives, description, price per month (in the major unit of `currency`), classes per week or month (null: unlimited), the class types, days and times it allows, and the days of its free trial. Whether a person gets the trial is the host's, when they subscribe (subscription.start): one per person, signed in. Read-only. (Extension tool from Memberships 0.1.0.)",
+      "description": "The membership plans on sale: each plan's title, a line on what it gives, description, price per month (in the major unit of `currency`), classes per week or month (null: unlimited), the class types, days and times it allows, and the days of its free trial. Whether a person gets the trial is the host's, when they subscribe (subscription.start): one per person, signed in. Each says who it is for by age, and whether it is for the signed-in customer, or the child of theirs named by personId. Read-only. (Extension tool from Memberships 0.1.0.)",
       "risk": "read",
       "audiences": ["public"],
       "kind": "query",
       "input": {
         "type": "object",
-        "properties": {},
+        "properties": {
+          "personId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "Whose ages to go by: a child linked to them; left out, the signed-in customer's own"
+          }
+        },
         "additionalProperties": {}
       },
       "output": {
@@ -6384,6 +6479,14 @@
                 },
                 "trialDays": {
                   "type": ["number", "null"]
+                },
+                "ages": {
+                  "description": "Who it is for by age: \"Ages 6 to 12\", \"18 and over\"; null when for everyone",
+                  "type": ["string", "null"]
+                },
+                "fits": {
+                  "description": "Whether it is for the person asked about; null when that is not known",
+                  "type": ["boolean", "null"]
                 }
               },
               "required": [
@@ -6398,17 +6501,47 @@
                 "price",
                 "uses",
                 "per",
-                "trialDays"
+                "trialDays",
+                "ages",
+                "fits"
               ],
               "additionalProperties": false
             }
+          },
+          "for": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "personId": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "self": {
+                    "type": "boolean"
+                  },
+                  "age": {
+                    "description": "Today, in whole years; null: no date of birth held",
+                    "type": ["number", "null"]
+                  }
+                },
+                "required": ["personId", "name", "self", "age"],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who `fits` is about; null for a visitor"
           },
           "currency": {
             "description": "The currency prices are in (ISO 4217), the deployment's one; null until it is set",
             "type": ["string", "null"]
           }
         },
-        "required": ["plans", "currency"],
+        "required": ["plans", "for", "currency"],
         "additionalProperties": false
       },
       "invalidates": [],

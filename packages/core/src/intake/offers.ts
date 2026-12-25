@@ -25,7 +25,7 @@ import { mailboxKey } from "../customers/limits.ts";
 import { followUpsOnNo, followUpsOnYes } from "../follow-ups/index.ts";
 import type { HandlerContext } from "../operation.ts";
 import { peopleHoldingMobile } from "../texts/history.ts";
-import { hasLiveGuardian, peopleAtAddresses } from "../visibility/guardians.ts";
+import { isChild, peopleAtAddresses } from "../visibility/guardians.ts";
 import type { PersonAnswers, Submitter } from "./person.ts";
 
 /** The answer to the form's offers question, with the words the person was shown. */
@@ -63,15 +63,15 @@ export function yesToMarketing(questions: Questions, answers: Answers): boolean 
 /**
  * What a form's answers say about marketing, for the line on the record it makes: the offers
  * question's yes or no, else a `marketing` consent line's, or null where neither was answered.
- * Where no yes is kept (a child's link, `guarded`), only a no is said, to either of them.
+ * Where no yes is kept (a child's link, `child`), only a no is said, to either of them.
  */
 export function marketingAnswer(
   questions: Questions,
   answers: Answers,
-  guarded = false,
+  child = false,
 ): boolean | null {
   const offers = offersAnswered(questions, answers);
-  if (guarded) return offers?.yes === false || noToMarketing(questions, answers) ? false : null;
+  if (child) return offers?.yes === false || noToMarketing(questions, answers) ? false : null;
   if (offers) return offers.yes;
   if (noToMarketing(questions, answers)) return false;
   return yesToMarketing(questions, answers) ? true : null;
@@ -88,7 +88,7 @@ export interface OffersFromForm {
   title: string | null;
   asker: "public" | "customer" | "staff";
   /** Answered for a child, by someone else. */
-  guarded: boolean;
+  child: boolean;
   /** Over the mailbox's daily limit: only a no counts. */
   spam: boolean;
 }
@@ -152,9 +152,9 @@ export async function offersFromForm(ctx: HandlerContext, form: OffersFromForm):
     }
   }
 
-  if (!offers?.yes || form.spam || form.guarded || !submitter.personId) return;
+  if (!offers?.yes || form.spam || form.child || !submitter.personId) return;
   if (unconfirmed && onFile.size) return;
-  if (!submitter.created && (await hasLiveGuardian(ctx.db, submitter.personId))) return;
+  if (!submitter.created && (await isChild(ctx.db, submitter.personId))) return;
   if (form.asker === "staff") {
     const now = (await choicesInForce(ctx.db, [submitter.personId]))
       .get(submitter.personId)
