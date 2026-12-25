@@ -6,6 +6,12 @@
 import type { SetupEntry } from "../src/setup.ts";
 
 export const setup = [
+  // The members' app starts dark, as the gym's design draws it (stage 141, ADR 2011). The gym changes
+  // it in Settings, General. A gym already running has none chosen, and its app stays as it was built.
+  {
+    key: "core:member-app",
+    settings: { pack: "core", values: { memberApp: "dark" } },
+  },
   // Knowledge: the sections staff procedures are filed under.
   {
     key: "knowledge:section:safety",
