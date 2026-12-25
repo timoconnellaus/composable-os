@@ -491,6 +491,12 @@
     "height": 844,
     "fingerprint": "380f8d17ef09851c"
   },
+  "native-family": {
+    "skin": "native",
+    "width": 390,
+    "height": 844,
+    "fingerprint": "7608273142beac1a"
+  },
   "native-my-agreements": {
     "skin": "native",
     "width": 390,
@@ -1450,6 +1456,12 @@
     "width": 560,
     "height": 688,
     "fingerprint": "41c8c1894d7a92f7"
+  },
+  "web-family": {
+    "skin": "web",
+    "width": 720,
+    "height": 439,
+    "fingerprint": "4b1bac660a2672ac"
   },
   "web-gift-card": {
     "skin": "web",
