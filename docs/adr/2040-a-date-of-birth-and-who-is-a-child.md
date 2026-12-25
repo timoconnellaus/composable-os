@@ -23,6 +23,11 @@ A business now needs ages, and most of the dates it will hold are children's.
    act for. `person.ages` gives staff whole years, for today only: an age on any day asked for would
    let the date be searched out a day at a time. An AI, an automation, extension code and an import are
    refused all five. The audit log says a date was set, changed or removed, never what it is.
+   An AI is given no age by `person.agesFit` either, only which things fit. What it is still told is a
+   refusal's own sentence ("Zoe is 15. Barbell Basics is for 16 and over."): the business wants the
+   reason said whoever books. With the birthday's day and month (ADR 0803), an AI that is refused for
+   someone can work out their year. That is accepted: it needs a booking refused for that person, it
+   is only for staff who may see them, and every try is in the audit log.
 3. **A customer gives it once.** After that the business changes it. Someone a parent acts for
    cannot give their own: they could make themselves an adult.
 4. **The birthday follows the date.** Setting the date sets the day and month (ADR 0803), and while a
@@ -39,6 +44,10 @@ A business now needs ages, and most of the dates it will hold are children's.
    them and read their bookings: ending that is the family's choice (piece 23).
 8. **A merge keeps the survivor's date**, or the duplicate's when the survivor has none. An AI may
    not merge two people when a date would change or be lost.
+
+9. **A guardian answers only for a child who has one.** A form's link and its receipt go to the
+   guardian for a child with a live parent linked. Someone under the signing age with nobody linked
+   gets their own, and their answers are theirs. News and offers go to no child either way.
 
 ## Consequences
 

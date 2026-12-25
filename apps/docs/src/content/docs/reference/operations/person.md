@@ -59,7 +59,7 @@ Which of some records with ages (plans, passes, class types) fit a person today.
 | `person.id` | string | yes |   |   |
 | `person.name` | string | yes |   |   |
 | `person.self` | boolean | yes |   |   |
-| `person.age` | integer or null | yes |   | Today, in whole years |
+| `person.age` | integer or null | yes |   | Today, in whole years; null unless a person asks |
 | `items` | array of object | yes |   |   |
 | `items[].id` | string | yes |   |   |
 | `items[].words` | string or null | yes |   |   |

@@ -901,3 +901,41 @@ describe("booking is not rostering (ADR 0764, amending ADR 0626)", () => {
     ).toMatchObject({ result: "booked", staffMemberId: a.staffMember });
   });
 });
+
+describe("a one to one's ages (stage 144, ADR 2041)", () => {
+  it("lets one client past for that day, never the next client or another day", async () => {
+    const service = await newService({ title: unique("Lifting "), agesFrom: 16 });
+    const coach = await newCoach([service]);
+    const born = async (label: string, age: number) => {
+      const personId = await client(label);
+      const birthDate = `${new Date().getUTCFullYear() - age - 1}-01-01`;
+      await run("person.birthDate.set", { personId, birthDate }, staff());
+      return personId;
+    };
+    const teen = await born("teen", 13);
+    const input = {
+      serviceId: service,
+      startsAt: iso(at(5)),
+      personId: teen,
+      staffMemberId: coach.staffMember,
+      paidAtDesk: true,
+    };
+    expect(await tool("bookAppointment", input)).toMatchObject({ reason: "ages" });
+    const made = await tool("bookAppointment", { ...input, anyway: { reason: "With a parent" } });
+    const id = made.appointmentId as string;
+    expect(await get(APPT, id)).toMatchObject({ anywayRules: ["ages"] });
+    const change = (values: Record<string, unknown>) =>
+      run("record.update", { object: APPT, id, values }, staff()).then(
+        () => "changed",
+        (error: Error) => error.message,
+      );
+    expect(await change({ person: await born("other", 12) })).toContain("is for 16 and over");
+    expect(await change({ startsAt: iso(at(6)), endsAt: iso(at(6, 1)) })).toContain(
+      "is for 16 and over",
+    );
+    expect(await change({ note: "Bring shoes" })).toBe("changed");
+    expect(await get(APPT, id)).toMatchObject({ person: teen, anywayRules: ["ages"] });
+    expect(await change({ person: await born("grown", 30) })).toBe("changed");
+    expect((await get(APPT, id)).anywayRules ?? []).toEqual([]);
+  });
+});

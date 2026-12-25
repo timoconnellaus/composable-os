@@ -31,7 +31,7 @@ import { staffPrincipal } from "../principals.ts";
 import { inProductWords } from "../product.ts";
 import { viewColumnOf } from "../records/columns.ts";
 import { isTimezone } from "../settings.ts";
-import { isChild } from "../visibility/guardians.ts";
+import { guardianAnswersFor } from "../visibility/guardians.ts";
 import { visibleSource } from "../visibility/index.ts";
 import { channelSwitches } from "./kinds.ts";
 import {
@@ -143,7 +143,7 @@ export async function prepareRows(db: Db, p: Prepare): Promise<PreparedRoutineMa
   const [linkSlot] = formLinkSlotsOf(spec);
   if (linkSlot) {
     recipients = recipients.filter((r) => r.rule !== "order" && r.personId);
-    if (aboutPersonId && (await isChild(db, aboutPersonId))) {
+    if (aboutPersonId && (await guardianAnswersFor(db, aboutPersonId))) {
       recipients = recipients.filter((r) => !r.self);
     }
   }

@@ -255,6 +255,23 @@ export async function isChild(db: Kysely<CoreDatabase>, personId: string): Promi
   return Boolean(rows[0]?.child);
 }
 
+/**
+ * Whether a guardian answers in `personId`'s place: they are a child now (`isChild`) and someone
+ * live acts for them. A child with no parent linked still answers for themselves: a form link and
+ * a receipt would otherwise reach nobody. One statement.
+ */
+export async function guardianAnswersFor(
+  db: Kysely<CoreDatabase>,
+  personId: string,
+): Promise<boolean> {
+  const { rows } = await sql<{
+    answers: boolean | number;
+  }>`SELECT core_person_child(${personId}, now()) AND EXISTS (SELECT 1 FROM core_person_link l JOIN core_person g ON g.id = l.guardian_id AND g.deleted_at IS NULL WHERE l.dependant_id = ${personId} AND l.kind = ${GUARDIAN_LINK} AND l.ended_at IS NULL) AS answers`.execute(
+    db,
+  );
+  return Boolean(rows[0]?.answers);
+}
+
 /** Addresses per statement in `peopleAtAddresses`: at most 100 bound values. */
 const ADDRESSES_PER_STATEMENT = 90;
 

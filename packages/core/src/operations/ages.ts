@@ -28,6 +28,7 @@ import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from ".
 import { getObject, listObjects } from "../fields/index.ts";
 import { birthdayOf } from "../journeys/birthday.ts";
 import { defineOperation, type HandlerContext, recordHostChange } from "../operation.ts";
+import { isStaffPersonsCall } from "../records/anyway.ts";
 import { rowUserId } from "../users.ts";
 import { isChild, isLiveDependant } from "../visibility/guardians.ts";
 import { visibleSource } from "../visibility/index.ts";
@@ -187,7 +188,7 @@ export const personAgesFit = defineOperation({
       id: z.string(),
       name: z.string(),
       self: z.boolean(),
-      age: z.number().int().nullable().describe("Today, in whole years"),
+      age: z.number().int().nullable().describe("Today, in whole years; null unless a person asks"),
     }),
     items: z.array(
       z.object({ id: z.string(), words: z.string().nullable(), fits: z.boolean().nullable() }),
@@ -227,7 +228,8 @@ export const personAgesFit = defineOperation({
         id: who.personId,
         name: names?.given_name?.trim() || names?.display_name || "",
         self: who.self,
-        age: ageIn("years"),
+        // An age and a birthday's day and month are a date of birth: an AI is given no age here.
+        age: customer || isStaffPersonsCall(ctx) ? ageIn("years") : null,
       },
       items: [...new Set(input.ids)].flatMap((id) => {
         const item = found.get(id);

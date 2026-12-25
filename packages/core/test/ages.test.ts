@@ -459,6 +459,13 @@ describe("person.agesFit", () => {
       { fits: true },
     ]);
     expect((await refusal(ask(unknown, { personId: dependant }))).code).toBe("not_found");
+    // Staff are told the age; an AI which of them fit, and no age.
+    const input = { object: KLASS, ids: [kids, adults], personId: dependant };
+    expect(await staff("person.agesFit", input)).toMatchObject({ person: { age: 9 } });
+    expect(await invoke("person.agesFit", input, at(NOW, { actor: "assistant" }))).toMatchObject({
+      person: { age: null },
+      items: [{ fits: true }, { fits: false }],
+    });
   });
 });
 

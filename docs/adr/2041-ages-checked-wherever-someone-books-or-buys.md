@@ -32,6 +32,9 @@ seams).
    `anyway: { reason? }`. It is refused to an AI, an automation and a member. The record keeps which
    rules were passed (`agesOf.anyway`, a read-only field) and the reason, and the audit log keeps the
    call. The same shape is for every later rule staff may let someone past.
+   It holds for that person, that thing and that day: when any of them changes on the record, what was
+   kept is taken off and the ages are asked again. A walk-in who is not saved yet has nobody to add a
+   date to, so staff go ahead anyway or add the person first.
 8. **A visitor with no account signs in first** for something with ages: there is no record to keep
    their date on.
 

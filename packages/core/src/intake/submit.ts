@@ -22,7 +22,7 @@ import { notifyStatements } from "../notifications/send.ts";
 import { type HandlerContext, type RecordChange, recordHostChange } from "../operation.ts";
 import { createRecord } from "../operations/record.ts";
 import { extensionSettingValues } from "../records/windows.ts";
-import { isChild, isLiveDependant } from "../visibility/guardians.ts";
+import { guardianAnswersFor, isChild, isLiveDependant } from "../visibility/guardians.ts";
 import { orgReader } from "../visibility/index.ts";
 import { type Asker, type OpenForm, openForm } from "./forms.ts";
 import {
@@ -434,9 +434,10 @@ export async function submitIntake(
   // no Person and fills nothing: it is kept with the caller's own Person or none. A personal
   // link's answers are its Person's, sent once: no mailbox to count.
   const view = hostView(ctx, form.anonymous);
-  // A link for a child (a Person with a live guardian) is answered by someone else: what they
-  // type fills none of the child's fields, and no "keep me updated" yes is kept for the child.
-  const guarded = link ? await isChild(ctx.db, link.personId) : false;
+  // A link for a child with a live guardian is answered by someone else: what they type fills none
+  // of the child's fields. No "keep me updated" yes is kept for any child, a parent linked or not.
+  const child = link ? await isChild(ctx.db, link.personId) : false;
+  const guarded = child && link ? await guardianAnswersFor(ctx.db, link.personId) : false;
   const given = form.anonymous ? {} : personAnswers(form.questions, answers);
   const typed =
     given.email && asker !== "customer" && !link ? await usableAddress(ctx, given.email) : null;
@@ -468,7 +469,7 @@ export async function submitIntake(
     ...(declared.via && via ? { [declared.via]: via } : {}),
     ...(declared.rating ? { [declared.rating]: firstRating(answers) } : {}),
     ...(declared.marketing
-      ? { [declared.marketing]: !guarded && yesToMarketing(form.questions, answers) }
+      ? { [declared.marketing]: !child && yesToMarketing(form.questions, answers) }
       : {}),
     ...(spam && states ? { [states.field]: declared.spam } : {}),
     // What the link was about (a booking): the answers are tied to it (ADR 0723).
@@ -508,7 +509,7 @@ export async function submitIntake(
       submitter,
       title: typeof formTitle === "string" ? formTitle : null,
       asker,
-      guarded,
+      child,
       spam,
     });
   }
@@ -573,7 +574,7 @@ export async function submitIntake(
     // Where the record came from, on its own timeline, with what they said about marketing.
     // Answers staff typed in came from staff. A child's link keeps no yes, so none is said.
     if (target.intake.history && asker !== "staff") {
-      const marketing = marketingAnswer(form.questions, answers, guarded);
+      const marketing = marketingAnswer(form.questions, answers, child);
       ctx.postActivity({
         subject:
           marketing === null

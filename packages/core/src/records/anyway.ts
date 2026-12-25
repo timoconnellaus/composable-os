@@ -9,16 +9,19 @@ import type { HandlerContext } from "../operation.ts";
 const personOnly = () =>
   new ForbiddenError("Only a person on the staff may go ahead anyway", { rule: "anyway_person" });
 
+/** Whether a person on the staff made this call themselves, or made it to the pack's tool. */
+export function isStaffPersonsCall(ctx: HandlerContext): boolean {
+  if (ctx.principal.kind !== "staff") return false;
+  return ctx.extension ? ctx.extension.tool?.calledBy?.actor === "human" : ctx.actor === "human";
+}
+
 /**
  * Refuses a record that says someone was let past a rule unless a person on the staff said so: by
  * their own call, or by one they made to the pack's tool. An assistant's, an automation's, a
  * member's, and an assistant's that a person approved, are refused.
  */
 export function assertPersonLetsPast(ctx: HandlerContext): void {
-  const person = ctx.extension
-    ? ctx.extension.tool?.calledBy?.actor === "human"
-    : ctx.actor === "human";
-  if (ctx.principal.kind !== "staff" || !person) throw personOnly();
+  if (!isStaffPersonsCall(ctx)) throw personOnly();
 }
 
 /** The rules `anyway` lets past here: `rules` for a person on the staff, none when it is not given. */

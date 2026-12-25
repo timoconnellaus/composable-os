@@ -151,7 +151,7 @@ export async function applyTransition(
 ): Promise<TransitionOutcome> {
   const run = async <P extends Placement>(lifecycle: Lifecycle<P>) => {
     assertClaimRelationKept(object, before, written);
-    const outcome = await runTransition(
+    const placed = await runTransition(
       lifecycle,
       ctx,
       object,
@@ -161,18 +161,19 @@ export async function applyTransition(
       options.by,
       options.withdraws,
     );
-    assertGuestHeld(object, { ...(before ?? {}), ...written, ...outcome.values });
+    assertGuestHeld(object, { ...(before ?? {}), ...written, ...placed.values });
     // Nobody is booked into what is not for their age (ADR 2041): for every actor, a place held
     // while it is paid for and the next on a waitlist included. Before the agreements: someone
     // too young is told so, not asked to sign.
-    await enforceAgesEntry(
+    const aged = await enforceAgesEntry(
       ctx,
       object,
       before,
-      { ...(before ?? {}), ...written, ...outcome.values },
+      { ...(before ?? {}), ...written, ...placed.values },
       options.by,
-      options.imported === true,
+      { written, imported: options.imported === true },
     );
+    const outcome = { ...placed, values: { ...placed.values, ...aged } };
     // Nobody books without the agreements they need (stage 44 step 3, ADR 0644): a caller's
     // record entering a state its agreement point lists, for every actor on every path; never
     // the host's own moves. The guard rides in this batch.

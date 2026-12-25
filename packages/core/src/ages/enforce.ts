@@ -76,12 +76,18 @@ export function agesInForce(
 
 /** A person's first name for a sentence about them: given, else the name they are shown by. */
 async function shortName(db: Db, personId: string): Promise<string> {
+  return (await savedName(db, personId)) ?? "This person";
+}
+
+/** The same; null for someone not saved yet: a walk-in made in this very write. */
+async function savedName(db: Db, personId: string): Promise<string | null> {
   const row = await db
     .selectFrom("core_person")
     .select(["given_name", "display_name"])
     .where("id", "=", personId)
     .executeTakeFirst();
-  return row?.given_name?.trim() || row?.display_name?.trim() || "This person";
+  if (!row) return null;
+  return row.given_name?.trim() || row.display_name?.trim() || "This person";
 }
 
 /** Whether the caller is the person asked about: they are told "you", not their name. */
@@ -111,8 +117,23 @@ async function judge(ctx: HandlerContext, asked: Asked): Promise<void> {
   const held = await birthDateOf(ctx.db, personId);
   if (!held) {
     if (asked.past.has("birth_date_needed")) return;
-    const name = await shortName(ctx.db, personId);
+    const name = await savedName(ctx.db, personId);
     const staff = callerOf(ctx).kind === "staff";
+    if (name === null) {
+      // Nobody to add a date to yet, so nobody is named: they are let in, or added first.
+      throw new ValidationError(
+        `${forWhom} We don't have their date of birth: add them as a person first, or go ahead anyway.`,
+        {
+          rule: "birth_date_needed",
+          personId: null,
+          name: null,
+          self,
+          signIn: false,
+          ...details,
+          words: ageWords(range),
+        },
+      );
+    }
     throw new ValidationError(
       staff
         ? `${name} has no date of birth. ${forWhom}`
@@ -183,6 +204,16 @@ const idIn = (value: unknown): string | null => {
 const textIn = (value: unknown): string | null =>
   typeof value === "string" && value.trim() ? value.trim() : null;
 
+const NOTHING_SET: Record<string, unknown> = {};
+
+/** The two fields of `anywayFields` (SDK), emptied: the rules let past and the reason. */
+const anywayCleared = (object: ObjectDefinition, rules: string | undefined) =>
+  Object.fromEntries(
+    [rules, "anywayReason"]
+      .filter((name) => name && object.fields.some((f) => f.name === name))
+      .map((name) => [name, null]),
+  );
+
 /**
  * Checks a record that declares `agesOf` as it enters a state it lists, for every actor:
  *
@@ -194,6 +225,9 @@ const textIn = (value: unknown): string | null =>
  *   What a paid order books or grants was asked when the order started, and is never refused after.
  *
  * A record the import makes is someone moving over, and is not asked.
+ *
+ * Returns the values the host sets with the write: what someone was let past, emptied once the
+ * record is for someone or something else.
  */
 export async function enforceAgesEntry(
   ctx: HandlerContext,
@@ -201,15 +235,26 @@ export async function enforceAgesEntry(
   before: Record<string, unknown> | null,
   after: Record<string, unknown>,
   by: Mover,
-  imported = false,
-): Promise<void> {
+  options: { written: Record<string, unknown>; imported?: boolean },
+): Promise<Record<string, unknown>> {
   const spec = object.agesOf;
   const states = object.states;
-  if (!spec || !states || (imported && before === null)) return;
+  if (!spec || !states || (options.imported && before === null)) return NOTHING_SET;
+  // Someone let past was let past for one thing on one day. When who it is for, what it is for or
+  // its day changes, what was kept no longer counts and is taken off the record, unless this very
+  // write is a person letting them past again.
+  const moved =
+    before !== null &&
+    [spec.person, spec.of.split(".")[0], spec.on?.split(".")[0]].some(
+      (name) => name && String(idIn(before[name]) ?? "") !== String(idIn(after[name]) ?? ""),
+    );
+  const again = rulesIn(spec.anyway ? options.written[spec.anyway] : null).size > 0;
+  const stale = moved && !again;
+  const cleared = stale ? anywayCleared(object, spec.anyway) : NOTHING_SET;
   const field = states.field;
   const to = textIn(after[field]);
   const from = textIn(before?.[field]);
-  if (to === null) return;
+  if (to === null) return cleared;
   const held = object.sellable?.moves?.held;
   const waiting = object.claims?.waitlist?.state;
   const counts = (state: string | null) =>
@@ -217,28 +262,25 @@ export async function enforceAgesEntry(
     (spec.enter.includes(state) ||
       object.claims?.held.includes(state) === true ||
       object.claims?.confirmed.includes(state) === true);
-  if (!counts(to)) return;
+  if (!counts(to)) return cleared;
   const created = before === null;
-  const past = rulesIn(spec.anyway ? after[spec.anyway] : null);
+  const past = rulesIn(spec.anyway && !stale ? after[spec.anyway] : null);
   // Who was let past, and by whom, is a person's word: checked whenever the record says so anew.
   const had = rulesIn(spec.anyway ? before?.[spec.anyway] : null);
-  if ([...past].some((rule) => !had.has(rule))) assertPersonLetsPast(ctx);
+  if ((moved && again) || [...past].some((rule) => !had.has(rule))) assertPersonLetsPast(ctx);
   if (by === "host") {
     const paying = created && to === held;
     const promoted = !created && from !== null && from === waiting && to !== from;
-    if (!paying && !promoted) return;
+    if (!paying && !promoted) return cleared;
   } else if (!created) {
     // Between two states that both hold the place it is the same booking, unless who it is for,
     // what it is for or its day moved.
-    const moved = [spec.person, spec.of.split(".")[0], spec.on?.split(".")[0]].some(
-      (name) => name && String(idIn(before[name]) ?? "") !== String(idIn(after[name]) ?? ""),
-    );
     const entered = from !== to && spec.enter.includes(to) && (!counts(from) || from === waiting);
-    if (!entered && !moved) return;
+    if (!entered && !moved) return cleared;
   }
   const reader = pathReader(ctx, object, after);
   const target = targetOf(object, spec.of);
-  if (!target?.ages) return;
+  if (!target?.ages) return cleared;
   const { ages } = target;
   // A class type in the Trash reads as no ages: its classes are closed to members already, and
   // staff see the class says so.
@@ -254,7 +296,7 @@ export async function enforceAgesEntry(
   ];
   const personId = idIn(after[spec.person]);
   // Only a visitor's held place has nobody yet; anything else with no person is refused elsewhere.
-  if (!personId && to !== held) return;
+  if (!personId && to !== held) return cleared;
   await judge(ctx, {
     personId,
     title: textIn(title) ?? target.label,
@@ -267,6 +309,7 @@ export async function enforceAgesEntry(
       return businessDayAt(ctx.db, at ?? ctx.now, zone && isTimezone(zone) ? zone : null);
     },
   });
+  return cleared;
 }
 
 /** The object a path of one or two relations ends at. */

@@ -7612,7 +7612,7 @@
                     "type": "null"
                   }
                 ],
-                "description": "Today, in whole years"
+                "description": "Today, in whole years; null unless a person asks"
               }
             },
             "required": ["id", "name", "self", "age"],

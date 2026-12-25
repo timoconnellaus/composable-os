@@ -264,6 +264,60 @@ describe("the desk", () => {
     expect(kept.anywayReason ?? null).toBeNull();
   });
 
+  it("lets one person past, never the next one the booking is given to", async () => {
+    const [zoe, kit, ana] = [
+      await person("Zoe", bornFor(15)),
+      await person("Kit", bornFor(14)),
+      await person("Ana", bornFor(30)),
+    ];
+    const booked = await bookFor({
+      classId: await klass(barbell),
+      personId: zoe,
+      paidAtDesk: true,
+      anyway: { reason: "Her coach is there" },
+    });
+    const id = booked.bookingId as string;
+    const give = (personId: string, over = {}) =>
+      run("record.update", { object: BOOKING, id, values: { person: personId } }, staff(over));
+    const assistant = { actor: "assistant", origin: { surface: "assistant" } as never };
+    for (const over of [{}, assistant]) {
+      expect((await failure(give(kit, over))).message).toBe(
+        "Kit is 14. Barbell Basics is for 16 and over.",
+      );
+    }
+    expect((await values(BOOKING, id)).anywayReason).toBe("Her coach is there");
+    // Someone the class is for takes it, and nothing says they were let past.
+    await give(ana);
+    const now = await values(BOOKING, id);
+    expect(now.anywayRules ?? []).toEqual([]);
+    expect(now.anywayReason ?? null).toBeNull();
+    expect((await failure(give(zoe))).message).toBe(
+      "Zoe is 15. Barbell Basics is for 16 and over.",
+    );
+  });
+
+  it("asks a walk-in's date of nobody, as they are not saved yet, and may book them anyway", async () => {
+    const walkIn = {
+      classId: await klass(barbell),
+      newPerson: { givenName: unique("Walk-in") },
+      paidAtDesk: true,
+    };
+    const refused = await bookFor(walkIn);
+    expect(refused).toMatchObject({
+      reason: "birth_date_needed",
+      message:
+        "Barbell Basics is for 16 and over. We don't have their date of birth: add them as a " +
+        "person first, or go ahead anyway.",
+      ages: { personId: null, name: null },
+    });
+    const booked = await bookFor({ ...walkIn, anyway: { reason: "Shown ID" } });
+    expect(booked).toMatchObject({ result: "booked" });
+    expect(await values(BOOKING, booked.bookingId as string)).toMatchObject({
+      anywayRules: ["birth_date_needed"],
+      anywayReason: "Shown ID",
+    });
+  });
+
   it("does not take it from an assistant, which is told the age like anyone", async () => {
     const zoe = await person("Zoe", bornFor(15));
     const input = { classId: await klass(barbell), personId: zoe, paidAtDesk: true };
