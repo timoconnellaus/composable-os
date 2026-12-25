@@ -5,7 +5,6 @@
   "operations": [],
   "files": ["member-app.tsx", "home-screen.tsx", "book-tab.tsx", "LICENSE"],
   "dependsOn": [
-    "bookings-native-calendar",
     "bookings-native-check-in",
     "bookings-native-parts",
     "bookings-native-timetable",
@@ -19,7 +18,7 @@
   },
   "appTabs": {
     "file": "tabs.members.tsx",
-    "with": ["programs-native-training", "content-native-news"]
+    "with": ["bookings-native-calendar", "programs-native-training", "content-native-news"]
   },
   "noPurchase": true
 }

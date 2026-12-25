@@ -21,6 +21,7 @@ import {
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "../ui-button/button.tsx";
 import { FieldError } from "../ui-field/field.tsx";
+import { Toggle } from "../ui-toggle/toggle.tsx";
 import { cn } from "../ui-utils/utils.ts";
 
 export interface CalendarViewProps {
@@ -183,17 +184,17 @@ export function CalendarView({
 
 function DayButton({ cell, onPress }: { cell: CalendarCell; onPress: () => void }) {
   return (
-    <button
-      type="button"
+    <Toggle
+      size="touch"
       aria-label={cell.said}
-      aria-pressed={cell.picked}
-      onClick={onPress}
+      pressed={cell.picked}
+      onPressedChange={onPress}
       className={cn(
-        "hover:bg-accent focus-visible:border-ring focus-visible:ring-ring/50 flex h-11 flex-col items-center justify-center gap-0.5 rounded-md border-2 border-transparent text-sm tabular-nums outline-none focus-visible:ring-[3px]",
+        "min-w-0 flex-col gap-0.5 border-2 border-transparent px-0 font-normal tabular-nums",
         cell.past && "text-muted-foreground",
         cell.today && "border-muted-foreground font-semibold",
         cell.picked &&
-          "border-primary bg-primary text-primary-foreground hover:bg-primary/90 font-semibold",
+          "border-primary font-semibold data-[state=on]:bg-primary data-[state=on]:text-primary-foreground",
       )}
     >
       {cell.number}
@@ -215,7 +216,7 @@ function DayButton({ cell, onPress }: { cell: CalendarCell; onPress: () => void 
           />
         ) : null}
       </span>
-    </button>
+    </Toggle>
   );
 }
 

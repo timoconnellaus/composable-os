@@ -128,6 +128,8 @@ Some phone roles have a value of their own, each for a reason:
   not for Tradies.
 - `dangerText`, `dangerSurface`, `successSurface`, `info`, `warning`: the web has no role for these.
   They are the same in every brand.
+- `child`: what is a child's in a parent's calendar: a dot and their name. Gym's dark one is lavender.
+  The web's is `kind-violet`.
 - `scrim`: behind a phone sheet, 30% in light and 60% in dark. The web's `overlay` is 50%.
 
 What a customer's theme cannot change: the map's colours apart from the route, the status colours

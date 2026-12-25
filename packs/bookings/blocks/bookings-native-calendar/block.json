@@ -11,7 +11,7 @@
     "x.bookings.leaveWaitlist"
   ],
   "files": ["calendar-tab.tsx", "booking-page.tsx", "LICENSE"],
-  "dependsOn": ["bookings-native-timetable", "native-base", "native-calendar"],
+  "dependsOn": ["bookings-native-timetable", "native-calendar"],
   "packages": {
     "@composable-os/client": "*",
     "@composable-os/pack-bookings": "*"
