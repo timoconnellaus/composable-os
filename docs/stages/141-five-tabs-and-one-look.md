@@ -90,8 +90,12 @@ notifications. No migration.
 
 ## Status
 
-- **Step 1** — in progress — branch `claude/project-thread-i05t0r` — The five tabs and their slots
+- **Step 1** — built — PR #1296 — The five tabs and their slots: the shell opens on Home, a pack adds
+  a part to a tab (ADR 2010), and Content gains the `content-native-news` block
 
-- **Step 2** — not built — needs: step 1 — Light or dark
+- **Step 2** — built — PR #1296 — Light or dark: the setting, `settings.memberApp` and the app wearing
+  it (ADR 2011). No migration. Left: seeing the status bar, the keyboard and the look kept between
+  openings on a real phone
 
-- **Step 3** — not built — needs: step 1 — The template
+- **Step 3** — built — PR #1296 — The template: a new client app starts on the shared shell, and
+  `cos add bookings-native-member-app` writes a gym's five tabs
