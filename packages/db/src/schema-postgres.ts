@@ -3534,6 +3534,52 @@ export interface CorePersonEmailsTable {
   created_at: ColumnType<Instant, Instant | Date, Instant | Date>;
 }
 
+export interface CorePersonStopTable {
+  id: string;
+  person_id: string;
+  kind: "staff" | "health" | "suspended" | "missed" | "owing" | "other";
+  covers: "bookings" | "door" | "both";
+  words: ColumnType<string | null, string | null | undefined, string | null>;
+  note: ColumnType<string | null, string | null | undefined, string | null>;
+  starts_at: ColumnType<Instant, Instant | Date, Instant | Date>;
+  ends_at: ColumnType<Instant | null, Instant | Date | null | undefined, Instant | Date | null>;
+  set_by: ColumnType<string | null, string | null | undefined, string | null>;
+  set_at: ColumnType<Instant, Instant | Date, Instant | Date>;
+  ended_at: ColumnType<Instant | null, Instant | Date | null | undefined, Instant | Date | null>;
+  ended_by: ColumnType<string | null, string | null | undefined, string | null>;
+  rev: ColumnType<number, number | undefined, number>;
+}
+
+export interface CorePersonLimitTable {
+  person_id: string;
+  only_records: ColumnType<JsonValue, JsonInput | undefined, JsonInput>;
+  hours: ColumnType<JsonValue, JsonInput | undefined, JsonInput>;
+  ends_at: ColumnType<Instant | null, Instant | Date | null | undefined, Instant | Date | null>;
+  set_by: ColumnType<string | null, string | null | undefined, string | null>;
+  set_at: ColumnType<Instant, Instant | Date, Instant | Date>;
+  ended_at: ColumnType<Instant | null, Instant | Date | null | undefined, Instant | Date | null>;
+  ended_by: ColumnType<string | null, string | null | undefined, string | null>;
+  rev: ColumnType<number, number | undefined, number>;
+}
+
+export interface CorePersonStopMailTable {
+  id: string;
+  stop_id: string;
+  person_id: string;
+  what: "started" | "over";
+  to_address: string;
+  words: ColumnType<string | null, string | null | undefined, string | null>;
+  state: "queued" | "sending" | "sent" | "waiting" | "failed" | "cancelled";
+  send_key: string;
+  attempts: ColumnType<number, number | undefined, number>;
+  next_at: ColumnType<Instant | null, Instant | Date | null | undefined, Instant | Date | null>;
+  claimed_at: ColumnType<Instant | null, Instant | Date | null | undefined, Instant | Date | null>;
+  sent_at: ColumnType<Instant | null, Instant | Date | null | undefined, Instant | Date | null>;
+  pending_action_id: ColumnType<string | null, string | null | undefined, string | null>;
+  error: ColumnType<string | null, string | null | undefined, string | null>;
+  created_at: ColumnType<Instant, Instant | Date, Instant | Date>;
+}
+
 export interface CorePersonLinkTable {
   id: string;
   kind: ColumnType<"guardian", "guardian" | undefined, "guardian">;
@@ -5263,6 +5309,9 @@ export interface PostgresCoreDatabase {
   core_person_emails: CorePersonEmailsTable;
   core_person_link: CorePersonLinkTable;
   core_person_link_guard: CorePersonLinkGuardTable;
+  core_person_stop: CorePersonStopTable;
+  core_person_limit: CorePersonLimitTable;
+  core_person_stop_mail: CorePersonStopMailTable;
   core_person_phones: CorePersonPhonesTable;
   core_person_pin: CorePersonPinTable;
   core_person_signal: CorePersonSignalTable;

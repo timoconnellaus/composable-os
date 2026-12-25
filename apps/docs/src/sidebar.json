@@ -920,6 +920,30 @@
         ]
       },
       {
+        "label": "On hold",
+        "collapsed": true,
+        "items": [
+          {
+            "slug": "capabilities/on-hold"
+          },
+          {
+            "slug": "capabilities/on-hold/operations"
+          },
+          {
+            "slug": "capabilities/on-hold/permissions"
+          },
+          {
+            "slug": "capabilities/on-hold/behaviours"
+          },
+          {
+            "slug": "capabilities/on-hold/screens"
+          },
+          {
+            "slug": "capabilities/on-hold/decisions"
+          }
+        ]
+      },
+      {
         "label": "Screen versions",
         "collapsed": true,
         "items": [

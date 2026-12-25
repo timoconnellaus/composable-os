@@ -100,6 +100,12 @@ the host's operations and add no rules of their own.
   on the class's own day, whoever books, onto the waitlist and off it too. Someone with no date of
   birth is asked for it once. A person on the staff may let one person past ("Book anyway"), which
   the booking keeps with the reason; the assistant cannot.
+- A booking and an appointment declare
+  [`personRules`](/reference/behaviours/#personrules): the host refuses someone who is on hold, or
+  whom staff limited to other class types or hours, with one sentence wherever they are booked. The
+  front desk, a move and the waitlist show staff the same sentence in orange, and "Book anyway" books
+  them with a reason kept on the booking. Class lists say "On hold" beside a name, never why. A
+  waiter on hold when a place comes free is passed over and stays on the list.
 - A class declares [`staffed`](/reference/behaviours/#staffed) (its coach's shift, shared with
   [Rostering](/packs/rostering/)) and [`occupies`](/reference/behaviours/#occupies) (a room that
   takes one class at a time is never double booked).

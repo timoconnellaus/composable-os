@@ -4,7 +4,7 @@ description: "\"Book anyway\" (stage 144, ADR 2041; agreed mock-up: .kim/mockups
 editUrl: false
 ---
 
-"Book anyway" (stage 144, ADR 2041; agreed mock-up: .kim/mockups/gym/ages/gym.html, "Book someone in"): the host said no to someone, and a person on the staff may let them past it. The host's own words in orange, why they are let in (optional), and the button. With no date of birth, it is added here and the booking goes on. The host keeps who was let past, what and why.
+"Book anyway" (stage 144, ADR 2041; agreed mock-up: .kim/mockups/gym/ages/gym.html, "Book someone in"): the host said no to someone, and a person on the staff may let them past it. The host's own words in orange, why they are let in, and the button. The reason is optional, but for someone on hold or limited in what they can book (stage 146). With no date of birth, it is added here and the booking goes on. The host keeps who was let past, what and why.
 
 <img class="cos-screen" src="/screens/ui-let-past.png" alt="ui-let-past, drawn with dummy data" width="420" height="215" loading="lazy" decoding="async" />
 

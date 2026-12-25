@@ -9,6 +9,7 @@ import type {
   ArchetypeMark,
   CalendarWord,
   DocumentRuleSpec,
+  PersonRulesManifest,
 } from "@composable-os/sdk";
 
 export type FieldType =
@@ -271,6 +272,8 @@ export interface ObjectDefinition {
    */
   /** Extension objects: a health-note list (stage 44, ADR 0643), local field names. */
   healthNotes?: { list: string; person: string };
+  /** Extension objects of a shipped pack: records that book a Person (stage 146, ADR 2060). */
+  personRules?: PersonRulesManifest;
   /**
    * Extension objects: restricted fields (stage 54 step 2, ADR 0811). Never in `fields`: their
    * values are kept in core_restricted_value, in no view, list, filter, search or export. The

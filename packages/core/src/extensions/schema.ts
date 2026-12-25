@@ -28,6 +28,7 @@ import {
   type KeepsHoursManifest,
   type LocatedManifest,
   type OccupiesManifest,
+  type PersonRulesManifest,
   type QuotedManifest,
   RECURRING_HORIZON_DAYS,
   type RecurringScheduleManifest,
@@ -124,6 +125,8 @@ export interface ObjectDefinitionJson {
   agesOf?: AgesOfManifest;
   /** A health-note list (stage 44, ADR 0643), as declared. */
   healthNotes?: { list: string; person: string };
+  /** Records that book a Person (stage 146, ADR 2060), as declared. */
+  personRules?: PersonRulesManifest;
   states?: StatesManifest;
   /** The journey signals declared on it (stage 53, ADR 0802), resolved. */
   signals?: ObjectSignal[];
@@ -1719,6 +1722,7 @@ export function buildRegistry(state: SchemaState): Map<string, ObjectDefinition>
       ...(object.definition.ages ? { ages: object.definition.ages } : {}),
       ...(object.definition.agesOf ? { agesOf: object.definition.agesOf } : {}),
       ...(object.definition.healthNotes ? { healthNotes: object.definition.healthNotes } : {}),
+      ...(object.definition.personRules ? { personRules: object.definition.personRules } : {}),
       ...(restricted.length ? { restricted } : {}),
       ...(object.definition.states ? { states: object.definition.states } : {}),
       ...(object.definition.signals?.length ? { signals: object.definition.signals } : {}),

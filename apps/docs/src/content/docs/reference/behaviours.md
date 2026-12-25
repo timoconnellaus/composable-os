@@ -72,6 +72,12 @@ A health-note list (see HealthNotesSpec, ADR 0643): this object's records make a
 
 Declared as `healthNotes: HealthNotesSpec` on an object. Declared by: [`bookings.booking`](/packs/bookings/data-model/).
 
+## personRules
+
+Records that book a Person (see PersonRulesSpec, ADR 2060): the host asks whether they may book now (on hold, or limited) before one is made, whoever makes it. Shipped extensions only.
+
+Declared as `personRules: PersonRulesSpec` on an object. Declared by: [`bookings.booking`](/packs/bookings/data-model/), [`bookings.appointment`](/packs/bookings/data-model/).
+
 ## states
 
 A fixed state machine (see StatesSpec, ADR 0425). An object has stages or states, not both.

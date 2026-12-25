@@ -2006,6 +2006,7 @@
         "me.documents.list",
         "me.family",
         "me.get",
+        "me.may",
         "me.portal",
         "me.sessions.list",
         "my.get",
@@ -2201,6 +2202,7 @@
         "me.documents.list",
         "me.family",
         "me.get",
+        "me.may",
         "me.portal",
         "me.sessions.list",
         "my.get",
@@ -2365,6 +2367,7 @@
         "me.documents.list",
         "me.family",
         "me.get",
+        "me.may",
         "me.portal",
         "me.sessions.list",
         "my.get",
@@ -3399,6 +3402,7 @@
         "me.documents.list",
         "me.family",
         "me.get",
+        "me.may",
         "me.portal",
         "me.sessions.list",
         "my.get",
@@ -3545,6 +3549,7 @@
         "me.documents.list",
         "me.family",
         "me.get",
+        "me.may",
         "me.portal",
         "me.sessions.list",
         "my.get",
@@ -3734,6 +3739,7 @@
         "me.documents.list",
         "me.family",
         "me.get",
+        "me.may",
         "me.portal",
         "me.sessions.list",
         "my.get",
@@ -3780,6 +3786,7 @@
         "me.documents.list",
         "me.family",
         "me.get",
+        "me.may",
         "me.portal",
         "me.sessions.list",
         "my.get",
@@ -3893,6 +3900,7 @@
         "me.documents.list",
         "me.family",
         "me.get",
+        "me.may",
         "me.portal",
         "me.sessions.list",
         "my.get",
@@ -4087,6 +4095,7 @@
         "me.documents.list",
         "me.family",
         "me.get",
+        "me.may",
         "me.portal",
         "me.sessions.list",
         "my.get",
@@ -4368,6 +4377,7 @@
         "me.documents.list",
         "me.family",
         "me.get",
+        "me.may",
         "me.portal",
         "me.sessions.list",
         "my.get",
@@ -4706,6 +4716,7 @@
         "me.documents.list",
         "me.family",
         "me.get",
+        "me.may",
         "me.portal",
         "me.sessions.list",
         "my.get",
@@ -4762,6 +4773,7 @@
         "me.documents.list",
         "me.family",
         "me.get",
+        "me.may",
         "me.portal",
         "me.sessions.list",
         "my.get",
@@ -4887,6 +4899,81 @@
       "invalidates": []
     },
     {
+      "name": "me.may",
+      "description": "Whether you may book and come in right now, as a signed-in customer, or a child linked to you may (forPersonId): when your bookings are on hold, until when, why and what to do. Your account, what you owe and your messages stay open either way. Read-only.",
+      "risk": "read",
+      "audiences": ["customer"],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "forPersonId": {
+            "description": "A child linked to you; left out: yourself",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        }
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "book": {
+            "type": "boolean",
+            "description": "They may book now"
+          },
+          "comeIn": {
+            "type": "boolean",
+            "description": "They may come in now"
+          },
+          "bookFrom": {
+            "description": "When they may book again, when a date is known",
+            "type": ["string", "null"]
+          },
+          "comeInFrom": {
+            "type": ["string", "null"]
+          },
+          "limited": {
+            "type": "boolean",
+            "description": "They can book only some things, or only at some hours"
+          },
+          "message": {
+            "description": "What stops them from booking, in a sentence; null when nothing does",
+            "type": ["string", "null"]
+          },
+          "doorMessage": {
+            "description": "What stops them from coming in, in a sentence",
+            "type": ["string", "null"]
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": ["message", "pay"]
+            },
+            "description": "What to do about it"
+          },
+          "limitMessage": {
+            "description": "Said of what a limit keeps from them",
+            "type": ["string", "null"]
+          }
+        },
+        "required": [
+          "book",
+          "comeIn",
+          "bookFrom",
+          "comeInFrom",
+          "limited",
+          "message",
+          "doorMessage",
+          "steps",
+          "limitMessage"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
       "name": "me.phone.check",
       "description": "Checks the code a text sent to one of your own numbers (me.phone.startCheck). A match marks the number as checked: your routine texts may go to it.",
       "risk": "write",
@@ -4935,6 +5022,7 @@
         "me.documents.list",
         "me.family",
         "me.get",
+        "me.may",
         "me.portal",
         "me.sessions.list",
         "my.get",
@@ -4997,6 +5085,7 @@
         "me.documents.list",
         "me.family",
         "me.get",
+        "me.may",
         "me.portal",
         "me.sessions.list",
         "my.get",
@@ -5040,6 +5129,7 @@
         "me.documents.list",
         "me.family",
         "me.get",
+        "me.may",
         "me.portal",
         "me.sessions.list",
         "my.get",
@@ -5091,6 +5181,7 @@
         "me.documents.list",
         "me.family",
         "me.get",
+        "me.may",
         "me.portal",
         "me.sessions.list",
         "my.get",
@@ -5294,6 +5385,7 @@
         "me.documents.list",
         "me.family",
         "me.get",
+        "me.may",
         "me.portal",
         "me.sessions.list",
         "my.get",
@@ -5336,6 +5428,7 @@
         "me.documents.list",
         "me.family",
         "me.get",
+        "me.may",
         "me.portal",
         "me.sessions.list",
         "my.get",
@@ -5440,6 +5533,7 @@
         "me.documents.list",
         "me.family",
         "me.get",
+        "me.may",
         "me.portal",
         "me.sessions.list",
         "my.get",
@@ -11483,9 +11577,11 @@
                   "ask_desk",
                   "try_later",
                   "ages",
-                  "birth_date_needed"
+                  "birth_date_needed",
+                  "on_hold",
+                  "limited"
                 ],
-                "description": "ages: the class is for other ages (see ages, and message says how old they are). birth_date_needed: the class has ages and no date of birth is held (see ages): the customer gives it once, staff add it to the person, then try again. no_drop_in: the class cannot be paid for online (no drop-in price). ask_desk: the address given cannot be used. try_later: too many places are held for payment just now. waitlist_closed: the class is full and it is too close to the start to wait for a place (nobody is moved in from the waitlist then). not_open: booking has not opened yet (see opensAt). closed: booking has closed. not_running: the class was cancelled or is over. person_exists: someone on file has that email (see people). possible_duplicates: people on file may be this person (see people; book one of them, or ask again with confirmNew). staff_only: this class is booked by the business. no_use: nothing the customer holds can pay for it (see detail). already_booked: they already have a place. full: no places left. too_late: the class has started, so it cannot be cancelled. not_found: no such class or booking of theirs. changed: it changed meanwhile; try again."
+                "description": "ages: the class is for other ages (see ages, and message says how old they are). birth_date_needed: the class has ages and no date of birth is held (see ages): the customer gives it once, staff add it to the person, then try again. on_hold: the person's bookings are on hold (until when, in message). limited: it is outside what this one person can book. Staff may book them anyway when anyway names a code. no_drop_in: the class cannot be paid for online (no drop-in price). ask_desk: the address given cannot be used. try_later: too many places are held for payment just now. waitlist_closed: the class is full and it is too close to the start to wait for a place (nobody is moved in from the waitlist then). not_open: booking has not opened yet (see opensAt). closed: booking has closed. not_running: the class was cancelled or is over. person_exists: someone on file has that email (see people). possible_duplicates: people on file may be this person (see people; book one of them, or ask again with confirmNew). staff_only: this class is booked by the business. no_use: nothing the customer holds can pay for it (see detail). already_booked: they already have a place. full: no places left. too_late: the class has started, so it cannot be cancelled. not_found: no such class or booking of theirs. changed: it changed meanwhile; try again."
               },
               "message": {
                 "type": "string"
@@ -11499,6 +11595,22 @@
               },
               "closesAt": {
                 "type": ["string", "null"]
+              },
+              "until": {
+                "description": "For on_hold and limited: until when, if known",
+                "type": ["string", "null"]
+              },
+              "anyway": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": ["person_on_hold", "person_limited"]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "For on_hold and limited: the code to name in anyway.rules to ask again, with a reason; null when the caller may not"
               },
               "people": {
                 "type": "array",
@@ -11576,6 +11688,7 @@
         "me.documents.list",
         "me.family",
         "me.get",
+        "me.may",
         "me.portal",
         "me.sessions.list",
         "my.get",
@@ -11701,9 +11814,11 @@
                   "ask_desk",
                   "try_later",
                   "ages",
-                  "birth_date_needed"
+                  "birth_date_needed",
+                  "on_hold",
+                  "limited"
                 ],
-                "description": "ages: the class is for other ages (see ages, and message says how old they are). birth_date_needed: the class has ages and no date of birth is held (see ages): the customer gives it once, staff add it to the person, then try again. no_drop_in: the class cannot be paid for online (no drop-in price). ask_desk: the address given cannot be used. try_later: too many places are held for payment just now. waitlist_closed: the class is full and it is too close to the start to wait for a place (nobody is moved in from the waitlist then). not_open: booking has not opened yet (see opensAt). closed: booking has closed. not_running: the class was cancelled or is over. person_exists: someone on file has that email (see people). possible_duplicates: people on file may be this person (see people; book one of them, or ask again with confirmNew). staff_only: this class is booked by the business. no_use: nothing the customer holds can pay for it (see detail). already_booked: they already have a place. full: no places left. too_late: the class has started, so it cannot be cancelled. not_found: no such class or booking of theirs. changed: it changed meanwhile; try again."
+                "description": "ages: the class is for other ages (see ages, and message says how old they are). birth_date_needed: the class has ages and no date of birth is held (see ages): the customer gives it once, staff add it to the person, then try again. on_hold: the person's bookings are on hold (until when, in message). limited: it is outside what this one person can book. Staff may book them anyway when anyway names a code. no_drop_in: the class cannot be paid for online (no drop-in price). ask_desk: the address given cannot be used. try_later: too many places are held for payment just now. waitlist_closed: the class is full and it is too close to the start to wait for a place (nobody is moved in from the waitlist then). not_open: booking has not opened yet (see opensAt). closed: booking has closed. not_running: the class was cancelled or is over. person_exists: someone on file has that email (see people). possible_duplicates: people on file may be this person (see people; book one of them, or ask again with confirmNew). staff_only: this class is booked by the business. no_use: nothing the customer holds can pay for it (see detail). already_booked: they already have a place. full: no places left. too_late: the class has started, so it cannot be cancelled. not_found: no such class or booking of theirs. changed: it changed meanwhile; try again."
               },
               "message": {
                 "type": "string"
@@ -11717,6 +11832,22 @@
               },
               "closesAt": {
                 "type": ["string", "null"]
+              },
+              "until": {
+                "description": "For on_hold and limited: until when, if known",
+                "type": ["string", "null"]
+              },
+              "anyway": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": ["person_on_hold", "person_limited"]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "For on_hold and limited: the code to name in anyway.rules to ask again, with a reason; null when the caller may not"
               },
               "people": {
                 "type": "array",
@@ -11794,6 +11925,7 @@
         "me.documents.list",
         "me.family",
         "me.get",
+        "me.may",
         "me.portal",
         "me.sessions.list",
         "my.get",
@@ -11887,9 +12019,11 @@
                   "ask_desk",
                   "try_later",
                   "ages",
-                  "birth_date_needed"
+                  "birth_date_needed",
+                  "on_hold",
+                  "limited"
                 ],
-                "description": "ages: the class is for other ages (see ages, and message says how old they are). birth_date_needed: the class has ages and no date of birth is held (see ages): the customer gives it once, staff add it to the person, then try again. no_drop_in: the class cannot be paid for online (no drop-in price). ask_desk: the address given cannot be used. try_later: too many places are held for payment just now. waitlist_closed: the class is full and it is too close to the start to wait for a place (nobody is moved in from the waitlist then). not_open: booking has not opened yet (see opensAt). closed: booking has closed. not_running: the class was cancelled or is over. person_exists: someone on file has that email (see people). possible_duplicates: people on file may be this person (see people; book one of them, or ask again with confirmNew). staff_only: this class is booked by the business. no_use: nothing the customer holds can pay for it (see detail). already_booked: they already have a place. full: no places left. too_late: the class has started, so it cannot be cancelled. not_found: no such class or booking of theirs. changed: it changed meanwhile; try again."
+                "description": "ages: the class is for other ages (see ages, and message says how old they are). birth_date_needed: the class has ages and no date of birth is held (see ages): the customer gives it once, staff add it to the person, then try again. on_hold: the person's bookings are on hold (until when, in message). limited: it is outside what this one person can book. Staff may book them anyway when anyway names a code. no_drop_in: the class cannot be paid for online (no drop-in price). ask_desk: the address given cannot be used. try_later: too many places are held for payment just now. waitlist_closed: the class is full and it is too close to the start to wait for a place (nobody is moved in from the waitlist then). not_open: booking has not opened yet (see opensAt). closed: booking has closed. not_running: the class was cancelled or is over. person_exists: someone on file has that email (see people). possible_duplicates: people on file may be this person (see people; book one of them, or ask again with confirmNew). staff_only: this class is booked by the business. no_use: nothing the customer holds can pay for it (see detail). already_booked: they already have a place. full: no places left. too_late: the class has started, so it cannot be cancelled. not_found: no such class or booking of theirs. changed: it changed meanwhile; try again."
               },
               "message": {
                 "type": "string"
@@ -11903,6 +12037,22 @@
               },
               "closesAt": {
                 "type": ["string", "null"]
+              },
+              "until": {
+                "description": "For on_hold and limited: until when, if known",
+                "type": ["string", "null"]
+              },
+              "anyway": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": ["person_on_hold", "person_limited"]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "For on_hold and limited: the code to name in anyway.rules to ask again, with a reason; null when the caller may not"
               },
               "people": {
                 "type": "array",
@@ -11980,6 +12130,7 @@
         "me.documents.list",
         "me.family",
         "me.get",
+        "me.may",
         "me.portal",
         "me.sessions.list",
         "my.get",
@@ -12307,9 +12458,11 @@
                   "ask_desk",
                   "try_later",
                   "ages",
-                  "birth_date_needed"
+                  "birth_date_needed",
+                  "on_hold",
+                  "limited"
                 ],
-                "description": "ages: the class is for other ages (see ages, and message says how old they are). birth_date_needed: the class has ages and no date of birth is held (see ages): the customer gives it once, staff add it to the person, then try again. no_drop_in: the class cannot be paid for online (no drop-in price). ask_desk: the address given cannot be used. try_later: too many places are held for payment just now. waitlist_closed: the class is full and it is too close to the start to wait for a place (nobody is moved in from the waitlist then). not_open: booking has not opened yet (see opensAt). closed: booking has closed. not_running: the class was cancelled or is over. person_exists: someone on file has that email (see people). possible_duplicates: people on file may be this person (see people; book one of them, or ask again with confirmNew). staff_only: this class is booked by the business. no_use: nothing the customer holds can pay for it (see detail). already_booked: they already have a place. full: no places left. too_late: the class has started, so it cannot be cancelled. not_found: no such class or booking of theirs. changed: it changed meanwhile; try again."
+                "description": "ages: the class is for other ages (see ages, and message says how old they are). birth_date_needed: the class has ages and no date of birth is held (see ages): the customer gives it once, staff add it to the person, then try again. on_hold: the person's bookings are on hold (until when, in message). limited: it is outside what this one person can book. Staff may book them anyway when anyway names a code. no_drop_in: the class cannot be paid for online (no drop-in price). ask_desk: the address given cannot be used. try_later: too many places are held for payment just now. waitlist_closed: the class is full and it is too close to the start to wait for a place (nobody is moved in from the waitlist then). not_open: booking has not opened yet (see opensAt). closed: booking has closed. not_running: the class was cancelled or is over. person_exists: someone on file has that email (see people). possible_duplicates: people on file may be this person (see people; book one of them, or ask again with confirmNew). staff_only: this class is booked by the business. no_use: nothing the customer holds can pay for it (see detail). already_booked: they already have a place. full: no places left. too_late: the class has started, so it cannot be cancelled. not_found: no such class or booking of theirs. changed: it changed meanwhile; try again."
               },
               "message": {
                 "type": "string"
@@ -12323,6 +12476,22 @@
               },
               "closesAt": {
                 "type": ["string", "null"]
+              },
+              "until": {
+                "description": "For on_hold and limited: until when, if known",
+                "type": ["string", "null"]
+              },
+              "anyway": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": ["person_on_hold", "person_limited"]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "For on_hold and limited: the code to name in anyway.rules to ask again, with a reason; null when the caller may not"
               },
               "people": {
                 "type": "array",
@@ -12400,6 +12569,7 @@
         "me.documents.list",
         "me.family",
         "me.get",
+        "me.may",
         "me.portal",
         "me.sessions.list",
         "my.get",
@@ -12944,6 +13114,7 @@
         "me.documents.list",
         "me.family",
         "me.get",
+        "me.may",
         "me.portal",
         "me.sessions.list",
         "my.get",
@@ -13833,6 +14004,7 @@
         "me.documents.list",
         "me.family",
         "me.get",
+        "me.may",
         "me.portal",
         "me.sessions.list",
         "my.get",
@@ -13910,6 +14082,7 @@
         "me.documents.list",
         "me.family",
         "me.get",
+        "me.may",
         "me.portal",
         "me.sessions.list",
         "my.get",
@@ -14105,6 +14278,7 @@
         "me.documents.list",
         "me.family",
         "me.get",
+        "me.may",
         "me.portal",
         "me.sessions.list",
         "my.get",
@@ -14372,6 +14546,7 @@
         "me.documents.list",
         "me.family",
         "me.get",
+        "me.may",
         "me.portal",
         "me.sessions.list",
         "my.get",
@@ -14455,6 +14630,7 @@
         "me.documents.list",
         "me.family",
         "me.get",
+        "me.may",
         "me.portal",
         "me.sessions.list",
         "my.get",
@@ -14592,6 +14768,7 @@
         "me.documents.list",
         "me.family",
         "me.get",
+        "me.may",
         "me.portal",
         "me.sessions.list",
         "my.get",
@@ -15487,6 +15664,7 @@
         "me.documents.list",
         "me.family",
         "me.get",
+        "me.may",
         "me.portal",
         "me.sessions.list",
         "my.get",
@@ -15583,6 +15761,7 @@
         "me.documents.list",
         "me.family",
         "me.get",
+        "me.may",
         "me.portal",
         "me.sessions.list",
         "my.get",
@@ -15680,6 +15859,7 @@
         "me.documents.list",
         "me.family",
         "me.get",
+        "me.may",
         "me.portal",
         "me.sessions.list",
         "my.get",
@@ -16012,6 +16192,7 @@
         "me.documents.list",
         "me.family",
         "me.get",
+        "me.may",
         "me.portal",
         "me.sessions.list",
         "my.get",
@@ -16104,6 +16285,7 @@
         "me.documents.list",
         "me.family",
         "me.get",
+        "me.may",
         "me.portal",
         "me.sessions.list",
         "my.get",
@@ -16284,6 +16466,7 @@
         "me.documents.list",
         "me.family",
         "me.get",
+        "me.may",
         "me.portal",
         "me.sessions.list",
         "my.get",
@@ -16563,6 +16746,7 @@
         "me.documents.list",
         "me.family",
         "me.get",
+        "me.may",
         "me.portal",
         "me.sessions.list",
         "my.get",
@@ -17262,6 +17446,7 @@
         "me.documents.list",
         "me.family",
         "me.get",
+        "me.may",
         "me.portal",
         "me.sessions.list",
         "my.get",
@@ -18000,6 +18185,7 @@
         "me.documents.list",
         "me.family",
         "me.get",
+        "me.may",
         "me.portal",
         "me.sessions.list",
         "my.get",

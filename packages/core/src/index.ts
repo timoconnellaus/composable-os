@@ -65,6 +65,7 @@ export {
   agreementPoints,
   versionHash,
 } from "./agreements/documents.ts";
+export { hostMailWaiting } from "./agreements/host-mail.ts";
 export { runAgreementRetention } from "./agreements/retention.ts";
 export { runAgreementsDue } from "./agreements/schedule.ts";
 export * from "./ai/cache-review.ts";
@@ -388,6 +389,7 @@ export {
   identifyPerson,
 } from "./people-codes/identify.ts";
 export { type PersonCodeKeys, personCodeKeys } from "./people-codes/keys.ts";
+export { sendPersonStopMail } from "./person-stops/mail.ts";
 export {
   type AnyInvocationContext,
   type BatchOutcome,

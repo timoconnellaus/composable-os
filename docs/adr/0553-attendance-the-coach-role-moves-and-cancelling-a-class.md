@@ -178,3 +178,8 @@ not a list of ids. See [ADR 0755](0755-the-mine-reach-for-pack-roles.md).
   (`day`, `roster`, its health-note list) and booking someone into it are open; a tick, an untick
   or a no-show on another day's class is refused, and the tools answer `not_today`. Tested in
   `apps/runner/test/bookings-attendance.test.ts` and `bookings-coach-desk.test.ts`.
+
+## Amended 2026-12-25: one person's bookings cancelled by the business (stage 146)
+
+`cancelled_by_us` is also where a booking goes when its Person is put on hold and staff choose to
+cancel what they had ([ADR 2061](2061-a-hold-cancels-only-what-was-shown.md)). The class runs.

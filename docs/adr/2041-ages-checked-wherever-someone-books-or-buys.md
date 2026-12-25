@@ -1,6 +1,10 @@
 # ADR 2041: Ages, checked wherever someone books or buys
 
 Status: accepted, 2026-12-25 ([stage 144](../stages/144-ages.md), piece 04 of the gym app plan).
+Amended 2026-12-25 (stage 146): `anyway` is `{ rules, reason? }`. `rules` names the refusals staff
+were shown; any other rule in the way still refuses, so nobody is let past a rule unseen.
+On hold and what one person can book ([ADR
+2060](2060-one-place-that-says-whether-a-person-may-book.md)) use the same shape and need a reason.
 Builds on ADRs [2040](2040-a-date-of-birth-and-who-is-a-child.md) (the date),
 [0404](0404-behaviours-are-the-vocabulary.md) (rules live in the host),
 [0505](0505-window-numbers-through-two-relations-and-settings.md) (paths to a class's

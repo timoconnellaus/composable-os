@@ -11,6 +11,7 @@
   "files": ["class-list.tsx", "class-list-view.tsx", "LICENSE"],
   "dependsOn": [
     "ui-button",
+    "ui-badge",
     "ui-field",
     "ui-empty-state",
     "ui-checkbox",

@@ -81047,14 +81047,32 @@
           "anyway": {
             "type": "object",
             "properties": {
+              "rules": {
+                "minItems": 1,
+                "maxItems": 4,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "ages",
+                    "birth_date_needed",
+                    "person_on_hold",
+                    "person_limited"
+                  ]
+                },
+                "description": "The rules you were shown: each refusal's code. Any other rule still refuses"
+              },
               "reason": {
                 "description": "Why, in your words",
                 "type": "string",
                 "maxLength": 300
               }
             },
+            "required": [
+              "rules"
+            ],
             "additionalProperties": false,
-            "description": "Go ahead although a rule says no (their age, no date of birth). Only a person on the staff, after being shown the refusal; kept with the reason."
+            "description": "Go ahead although a rule says no (their age, no date of birth, on hold, or outside what they can book: the last two need a reason). Only a person on the staff, after being shown the refusal; kept with the reason."
           },
           "code": {
             "type": "string",
@@ -87125,7 +87143,7 @@
     },
     {
       "name": "person.basics",
-      "description": "One person's basics, as the staff who look after customers see them: their name, email and primary phone, what they hold (each pass or membership with its state and the uses left, never a price), and their bookings coming up and in the last month. Notes about them come only for the people the caller looks after (null otherwise), never a sensitive one. Never their other phones, address, payments, orders, agreements or history. Read-only.",
+      "description": "One person's basics, as the staff who look after customers see them: their name, email and primary phone, what they hold (each pass or membership with its state and the uses left, never a price), whether they are on hold and until when (never why), and their bookings coming up and in the last month. Notes about them come only for the people the caller looks after (null otherwise), never a sensitive one. Never their other phones, address, payments, orders, agreements or history. Read-only.",
       "risk": "read",
       "audiences": [
         "staff"
@@ -87167,6 +87185,40 @@
               "string",
               "null"
             ]
+          },
+          "onHold": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "book": {
+                    "type": "boolean",
+                    "description": "They may still book: only the door is closed to them"
+                  },
+                  "until": {
+                    "description": "When it ends, when a date is known",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "timezone": {
+                    "type": "string",
+                    "description": "The business's zone, which until is a day in"
+                  }
+                },
+                "required": [
+                  "book",
+                  "until",
+                  "timezone"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Staff put them on hold, or the host did (money owed); null when they are not"
           },
           "holds": {
             "type": "array",
@@ -87312,6 +87364,7 @@
           "name",
           "email",
           "phone",
+          "onHold",
           "holds",
           "bookings",
           "looksAfter",
@@ -87488,9 +87541,14 @@
         "person.birthDate.get",
         "person.find",
         "person.get",
+        "person.hold.list",
+        "person.hold.preview",
+        "person.hold.settings.get",
+        "person.limit.get",
         "person.link.list",
         "person.link.mergePlan",
-        "person.list"
+        "person.list",
+        "person.may"
       ]
     },
     {
@@ -88007,9 +88065,14 @@
         "person.birthDate.get",
         "person.find",
         "person.get",
+        "person.hold.list",
+        "person.hold.preview",
+        "person.hold.settings.get",
+        "person.limit.get",
         "person.link.list",
         "person.link.mergePlan",
-        "person.list"
+        "person.list",
+        "person.may"
       ]
     },
     {
@@ -88117,9 +88180,14 @@
         "person.birthDate.get",
         "person.find",
         "person.get",
+        "person.hold.list",
+        "person.hold.preview",
+        "person.hold.settings.get",
+        "person.limit.get",
         "person.link.list",
         "person.link.mergePlan",
-        "person.list"
+        "person.list",
+        "person.may"
       ]
     },
     {
@@ -88642,9 +88710,14 @@
         "person.birthDate.get",
         "person.find",
         "person.get",
+        "person.hold.list",
+        "person.hold.preview",
+        "person.hold.settings.get",
+        "person.limit.get",
         "person.link.list",
         "person.link.mergePlan",
-        "person.list"
+        "person.list",
+        "person.may"
       ]
     },
     {
@@ -88910,9 +88983,14 @@
         "person.birthDate.get",
         "person.find",
         "person.get",
+        "person.hold.list",
+        "person.hold.preview",
+        "person.hold.settings.get",
+        "person.limit.get",
         "person.link.list",
         "person.link.mergePlan",
-        "person.list"
+        "person.list",
+        "person.may"
       ]
     },
     {
@@ -88965,9 +89043,14 @@
         "person.birthDate.get",
         "person.find",
         "person.get",
+        "person.hold.list",
+        "person.hold.preview",
+        "person.hold.settings.get",
+        "person.limit.get",
         "person.link.list",
         "person.link.mergePlan",
-        "person.list"
+        "person.list",
+        "person.may"
       ]
     },
     {
@@ -89033,9 +89116,14 @@
         "person.birthDate.get",
         "person.find",
         "person.get",
+        "person.hold.list",
+        "person.hold.preview",
+        "person.hold.settings.get",
+        "person.limit.get",
         "person.link.list",
         "person.link.mergePlan",
-        "person.list"
+        "person.list",
+        "person.may"
       ]
     },
     {
@@ -89260,9 +89348,14 @@
         "person.birthDate.get",
         "person.find",
         "person.get",
+        "person.hold.list",
+        "person.hold.preview",
+        "person.hold.settings.get",
+        "person.limit.get",
         "person.link.list",
         "person.link.mergePlan",
-        "person.list"
+        "person.list",
+        "person.may"
       ]
     },
     {
@@ -89617,6 +89710,581 @@
       "invalidates": []
     },
     {
+      "name": "person.hold.end",
+      "description": "End a hold on a person now: they can book and come in again, unless something else stops them. If they were told of it, they are told it is over. Bookings it cancelled stay cancelled. Only a person on the staff with people:hold can do this. Audited.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The hold's id (pst_…)"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "endedAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "endedAt"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "person.ages",
+        "person.agesFit",
+        "person.basics",
+        "person.birthDate.get",
+        "person.find",
+        "person.get",
+        "person.hold.list",
+        "person.hold.preview",
+        "person.hold.settings.get",
+        "person.limit.get",
+        "person.link.list",
+        "person.link.mergePlan",
+        "person.list",
+        "person.may"
+      ]
+    },
+    {
+      "name": "person.hold.list",
+      "description": "A person's holds, the live ones first, with what they read, the private note, who set each and until when, and (with ended) those that are over. For a person on the staff with people:hold only. Read-only.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "personId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The person (per_…)"
+          },
+          "ended": {
+            "default": false,
+            "description": "Include holds that are over",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "personId"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "personId": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "staff",
+                    "health",
+                    "suspended",
+                    "missed",
+                    "owing",
+                    "other"
+                  ]
+                },
+                "covers": {
+                  "type": "string",
+                  "enum": [
+                    "bookings",
+                    "door",
+                    "both"
+                  ]
+                },
+                "words": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "note": {
+                  "description": "Private: for staff with people:hold only",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "startsAt": {
+                  "type": "string"
+                },
+                "until": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "setBy": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "setAt": {
+                  "type": "string"
+                },
+                "endedAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "live": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "id",
+                "personId",
+                "kind",
+                "covers",
+                "words",
+                "note",
+                "startsAt",
+                "until",
+                "setBy",
+                "setAt",
+                "endedAt",
+                "live"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "may": {
+            "type": "object",
+            "properties": {
+              "personId": {
+                "type": "string"
+              },
+              "book": {
+                "type": "boolean",
+                "description": "They may book now"
+              },
+              "comeIn": {
+                "type": "boolean",
+                "description": "They may come in now"
+              },
+              "bookFrom": {
+                "description": "When they may book again, when a date is known",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "comeInFrom": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "limited": {
+                "type": "boolean",
+                "description": "They can book only some things, or only at some hours"
+              },
+              "message": {
+                "description": "What stops them from booking, in a sentence; null when nothing does",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "personId",
+              "book",
+              "comeIn",
+              "bookFrom",
+              "comeInFrom",
+              "limited",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "items",
+          "may"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
+      "name": "person.hold.preview",
+      "description": "What putting this person on hold would do, before it does: the bookings they have in that time, who would be told, and the message, which may be changed. Changes nothing.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "personId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The person (per_…)"
+          },
+          "covers": {
+            "default": "both",
+            "description": "What it stops",
+            "type": "string",
+            "enum": [
+              "bookings",
+              "door",
+              "both"
+            ]
+          },
+          "until": {
+            "description": "Left out: until staff end it",
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "words": {
+            "description": "Why, as the person reads it wherever they try to book",
+            "type": "string",
+            "maxLength": 300
+          },
+          "cancel": {
+            "default": false,
+            "description": "The bookings listed are cancelled",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "personId"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "until": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "bookings": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "object": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "startsAt": {
+                  "type": "string"
+                },
+                "zone": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "object",
+                "id",
+                "title",
+                "startsAt",
+                "zone"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "child": {
+            "type": "boolean",
+            "description": "The person is a child: their parents or guardians are told"
+          },
+          "tells": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Who gets the message; empty when no address is held"
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "until",
+          "bookings",
+          "child",
+          "tells",
+          "message"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
+      "name": "person.hold.settings.get",
+      "description": "Whether money owed stops bookings, and after how many days. Read-only.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "owingDays": {
+            "description": "Money owed for more than this many days stops bookings; null: it never does",
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "owingDays"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
+      "name": "person.hold.settings.update",
+      "description": "Set how many days money may be owed before it stops bookings, or null for never. It stops whoever owes it, from the moment it is asked, and is over as soon as it is paid. Bookings already made stay. Admins only, and only a human can call it.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "owingDays": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 365
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "owingDays"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "owingDays": {
+            "description": "Money owed for more than this many days stops bookings; null: it never does",
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "owingDays"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "person.ages",
+        "person.agesFit",
+        "person.basics",
+        "person.birthDate.get",
+        "person.find",
+        "person.get",
+        "person.hold.list",
+        "person.hold.preview",
+        "person.hold.settings.get",
+        "person.limit.get",
+        "person.link.list",
+        "person.link.mergePlan",
+        "person.list",
+        "person.may"
+      ]
+    },
+    {
+      "name": "person.hold.start",
+      "description": "Put a person on hold from now: they cannot book, or come in, or both, until a day or until staff end it. They can still open their account, pay and read messages. With cancelBookings, the bookings the preview listed are cancelled as the business's, what they used given back. With message, they (a child's parents or guardians) are emailed it, and told when it is over. Only a person on the staff with people:hold can do this. Audited, without the words or note.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "personId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The person (per_…)"
+          },
+          "covers": {
+            "default": "both",
+            "description": "What it stops",
+            "type": "string",
+            "enum": [
+              "bookings",
+              "door",
+              "both"
+            ]
+          },
+          "until": {
+            "description": "Left out: until staff end it",
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "words": {
+            "description": "Why, as the person reads it wherever they try to book",
+            "type": "string",
+            "maxLength": 300
+          },
+          "kind": {
+            "default": "staff",
+            "type": "string",
+            "enum": [
+              "staff",
+              "health",
+              "suspended",
+              "missed",
+              "owing",
+              "other"
+            ]
+          },
+          "note": {
+            "description": "Private: staff with people:hold only",
+            "type": "string",
+            "maxLength": 2000
+          },
+          "cancelBookings": {
+            "description": "The ids of every booking the preview listed; left out: they keep them",
+            "maxItems": 200,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
+          },
+          "message": {
+            "description": "What to email them now; left out: nobody is told, now or when it is over",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          }
+        },
+        "required": [
+          "personId"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "until": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "cancelled": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "until",
+          "cancelled"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "person.ages",
+        "person.agesFit",
+        "person.basics",
+        "person.birthDate.get",
+        "person.find",
+        "person.get",
+        "person.hold.list",
+        "person.hold.preview",
+        "person.hold.settings.get",
+        "person.limit.get",
+        "person.link.list",
+        "person.link.mergePlan",
+        "person.list",
+        "person.may"
+      ]
+    },
+    {
       "name": "person.import",
       "description": "Import up to 25 people from an outside source, each with a key the source gives them (their id there). A key seen before updates the fields the source changed; a field someone changed here since the import wrote it is a conflict and the row is left alone. A new key is checked against who is on file: the same email is that person (on_file: the key is recorded, nothing of theirs changes), any other likeness is answered possible_duplicate with ids and nothing is written until the row's sameAs says new or names the one on file. Nobody is merged, invited or sent anything. dryRun says what would happen and writes nothing. A person's door: cos jobs import runs it.",
       "risk": "bulk-write",
@@ -89820,9 +90488,352 @@
         "person.birthDate.get",
         "person.find",
         "person.get",
+        "person.hold.list",
+        "person.hold.preview",
+        "person.hold.settings.get",
+        "person.limit.get",
         "person.link.list",
         "person.link.mergePlan",
-        "person.list"
+        "person.list",
+        "person.may"
+      ]
+    },
+    {
+      "name": "person.limit.clear",
+      "description": "Clear the limit on what one person can book: they can book anything again. Only a person on the staff with people:hold can do this. Audited.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "personId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The person (per_…)"
+          }
+        },
+        "required": [
+          "personId"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "personId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "personId"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "person.ages",
+        "person.agesFit",
+        "person.basics",
+        "person.birthDate.get",
+        "person.find",
+        "person.get",
+        "person.hold.list",
+        "person.hold.preview",
+        "person.hold.settings.get",
+        "person.limit.get",
+        "person.link.list",
+        "person.link.mergePlan",
+        "person.list",
+        "person.may"
+      ]
+    },
+    {
+      "name": "person.limit.get",
+      "description": "What this one person can book, when it is limited: only some things, only some hours, until when, and what there is to choose from. For a person on the staff with people:hold. Read-only.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "personId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The person (per_…)"
+          }
+        },
+        "required": [
+          "personId"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "only": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "object": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 81,
+                          "description": "The kind of thing (bookings.classtype)"
+                        },
+                        "id": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 64
+                        }
+                      },
+                      "required": [
+                        "object",
+                        "id"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "hours": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "days": {
+                          "minItems": 1,
+                          "maxItems": 7,
+                          "type": "array",
+                          "items": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 7
+                          },
+                          "description": "1 Monday to 7 Sunday"
+                        },
+                        "from": {
+                          "type": "string",
+                          "pattern": "^(\\d{2}:\\d{2})$",
+                          "description": "HH:MM"
+                        },
+                        "to": {
+                          "type": "string",
+                          "pattern": "^(\\d{2}:\\d{2})$",
+                          "description": "HH:MM, 24:00 for the end of the day; what starts before it is allowed"
+                        }
+                      },
+                      "required": [
+                        "days",
+                        "from",
+                        "to"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "until": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "only",
+                  "hours",
+                  "until"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "choices": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "object": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "title": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "title"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "object",
+                "label",
+                "items"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "message": {
+            "type": "string",
+            "description": "What they read when they try to book anything else"
+          }
+        },
+        "required": [
+          "limit",
+          "choices",
+          "message"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
+      "name": "person.limit.set",
+      "description": "Limit what one person can book, without changing their membership or what they pay: only the things listed, or only at some hours, until a day or until staff clear it. Bookings they already have stay. Replaces the limit they had. Staff may still book them anyway, with a reason. Only a person on the staff with people:hold can do this. Audited.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "personId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The person (per_…)"
+          },
+          "only": {
+            "default": [],
+            "description": "Only these; empty: anything",
+            "maxItems": 50,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "object": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 81,
+                  "description": "The kind of thing (bookings.classtype)"
+                },
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                }
+              },
+              "required": [
+                "object",
+                "id"
+              ]
+            }
+          },
+          "hours": {
+            "default": [],
+            "description": "Only then; empty: any time",
+            "maxItems": 14,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "days": {
+                  "minItems": 1,
+                  "maxItems": 7,
+                  "type": "array",
+                  "items": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 7
+                  },
+                  "description": "1 Monday to 7 Sunday"
+                },
+                "from": {
+                  "type": "string",
+                  "pattern": "^(\\d{2}:\\d{2})$",
+                  "description": "HH:MM"
+                },
+                "to": {
+                  "type": "string",
+                  "pattern": "^(\\d{2}:\\d{2})$",
+                  "description": "HH:MM, 24:00 for the end of the day; what starts before it is allowed"
+                }
+              },
+              "required": [
+                "days",
+                "from",
+                "to"
+              ]
+            }
+          },
+          "until": {
+            "description": "Left out: until staff clear it",
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          }
+        },
+        "required": [
+          "personId"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "personId": {
+            "type": "string"
+          },
+          "until": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "personId",
+          "until"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "person.ages",
+        "person.agesFit",
+        "person.basics",
+        "person.birthDate.get",
+        "person.find",
+        "person.get",
+        "person.hold.list",
+        "person.hold.preview",
+        "person.hold.settings.get",
+        "person.limit.get",
+        "person.link.list",
+        "person.link.mergePlan",
+        "person.list",
+        "person.may"
       ]
     },
     {
@@ -89967,9 +90978,14 @@
         "person.birthDate.get",
         "person.find",
         "person.get",
+        "person.hold.list",
+        "person.hold.preview",
+        "person.hold.settings.get",
+        "person.limit.get",
         "person.link.list",
         "person.link.mergePlan",
-        "person.list"
+        "person.list",
+        "person.may"
       ]
     },
     {
@@ -90131,9 +91147,14 @@
         "person.birthDate.get",
         "person.find",
         "person.get",
+        "person.hold.list",
+        "person.hold.preview",
+        "person.hold.settings.get",
+        "person.limit.get",
         "person.link.list",
         "person.link.mergePlan",
-        "person.list"
+        "person.list",
+        "person.may"
       ]
     },
     {
@@ -90599,6 +91620,97 @@
       "invalidates": []
     },
     {
+      "name": "person.may",
+      "description": "Whether these people may book, and come in, right now: a hold staff set, or a reason the host works out (money owed), stops them until it ends. Says that someone is on hold and until when. Why is said only to a person on the staff with people:hold, never to an AI, and nobody is given the private note here. Read-only.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "personIds": {
+            "minItems": 1,
+            "maxItems": 200,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "description": "The person (per_…)"
+            }
+          }
+        },
+        "required": [
+          "personIds"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "personId": {
+                  "type": "string"
+                },
+                "book": {
+                  "type": "boolean",
+                  "description": "They may book now"
+                },
+                "comeIn": {
+                  "type": "boolean",
+                  "description": "They may come in now"
+                },
+                "bookFrom": {
+                  "description": "When they may book again, when a date is known",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "comeInFrom": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "limited": {
+                  "type": "boolean",
+                  "description": "They can book only some things, or only at some hours"
+                },
+                "message": {
+                  "description": "What stops them from booking, in a sentence; null when nothing does",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "personId",
+                "book",
+                "comeIn",
+                "bookFrom",
+                "comeInFrom",
+                "limited",
+                "message"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
       "name": "person.merge",
       "description": "Merge a duplicate person (mergedId) into another (survivorId). The survivor keeps its own values unless fields says to take the duplicate's (per field: 'survivor' or 'merged'); empty survivor fields are filled from the duplicate (the birthday too: the survivor's is kept unless it has none). Emails, phones, social profiles and tags are combined, and the duplicate's affiliations, activity links and task links move to the survivor (the survivor keeps its primary affiliation if it has one). The duplicate goes to Trash pointing at the survivor, and can be restored from there (without what moved). Links to the booking system's copy move to the survivor. A customer account moves to the survivor; when both people have one, the merge is refused until staff disable one (the disabled one is then deleted). Returns the survivor.",
       "risk": "destructive",
@@ -90971,9 +92083,14 @@
         "person.birthDate.get",
         "person.find",
         "person.get",
+        "person.hold.list",
+        "person.hold.preview",
+        "person.hold.settings.get",
+        "person.limit.get",
         "person.link.list",
         "person.link.mergePlan",
-        "person.list"
+        "person.list",
+        "person.may"
       ]
     },
     {
@@ -91266,9 +92383,14 @@
         "person.birthDate.get",
         "person.find",
         "person.get",
+        "person.hold.list",
+        "person.hold.preview",
+        "person.hold.settings.get",
+        "person.limit.get",
         "person.link.list",
         "person.link.mergePlan",
-        "person.list"
+        "person.list",
+        "person.may"
       ]
     },
     {
@@ -91593,9 +92715,14 @@
         "person.birthDate.get",
         "person.find",
         "person.get",
+        "person.hold.list",
+        "person.hold.preview",
+        "person.hold.settings.get",
+        "person.limit.get",
         "person.link.list",
         "person.link.mergePlan",
-        "person.list"
+        "person.list",
+        "person.may"
       ]
     },
     {
@@ -92083,9 +93210,14 @@
         "person.birthDate.get",
         "person.find",
         "person.get",
+        "person.hold.list",
+        "person.hold.preview",
+        "person.hold.settings.get",
+        "person.limit.get",
         "person.link.list",
         "person.link.mergePlan",
-        "person.list"
+        "person.list",
+        "person.may"
       ]
     },
     {
@@ -92204,9 +93336,14 @@
         "person.birthDate.get",
         "person.find",
         "person.get",
+        "person.hold.list",
+        "person.hold.preview",
+        "person.hold.settings.get",
+        "person.limit.get",
         "person.link.list",
         "person.link.mergePlan",
-        "person.list"
+        "person.list",
+        "person.may"
       ]
     },
     {
@@ -113544,14 +114681,32 @@
           "anyway": {
             "type": "object",
             "properties": {
+              "rules": {
+                "minItems": 1,
+                "maxItems": 4,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "ages",
+                    "birth_date_needed",
+                    "person_on_hold",
+                    "person_limited"
+                  ]
+                },
+                "description": "The rules you were shown: each refusal's code. Any other rule still refuses"
+              },
               "reason": {
                 "description": "Why, in your words",
                 "type": "string",
                 "maxLength": 300
               }
             },
+            "required": [
+              "rules"
+            ],
             "additionalProperties": false,
-            "description": "Go ahead although a rule says no (their age, no date of birth). Only a person on the staff, after being shown the refusal; kept with the reason."
+            "description": "Go ahead although a rule says no (their age, no date of birth, on hold, or outside what they can book: the last two need a reason). Only a person on the staff, after being shown the refusal; kept with the reason."
           }
         },
         "required": [
@@ -115820,14 +116975,32 @@
           "anyway": {
             "type": "object",
             "properties": {
+              "rules": {
+                "minItems": 1,
+                "maxItems": 4,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "ages",
+                    "birth_date_needed",
+                    "person_on_hold",
+                    "person_limited"
+                  ]
+                },
+                "description": "The rules you were shown: each refusal's code. Any other rule still refuses"
+              },
               "reason": {
                 "description": "Why, in your words",
                 "type": "string",
                 "maxLength": 300
               }
             },
+            "required": [
+              "rules"
+            ],
             "additionalProperties": false,
-            "description": "Go ahead although a rule says no (their age, no date of birth). Only a person on the staff, after being shown the refusal; kept with the reason."
+            "description": "Go ahead although a rule says no (their age, no date of birth, on hold, or outside what they can book: the last two need a reason). Only a person on the staff, after being shown the refusal; kept with the reason."
           }
         },
         "required": [
@@ -132311,14 +133484,32 @@
           "anyway": {
             "type": "object",
             "properties": {
+              "rules": {
+                "minItems": 1,
+                "maxItems": 4,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "ages",
+                    "birth_date_needed",
+                    "person_on_hold",
+                    "person_limited"
+                  ]
+                },
+                "description": "The rules you were shown: each refusal's code. Any other rule still refuses"
+              },
               "reason": {
                 "type": "string",
                 "maxLength": 300,
                 "description": "Why, in your words"
               }
             },
+            "required": [
+              "rules"
+            ],
             "additionalProperties": false,
-            "description": "Go ahead although a rule says no (their age, no date of birth). Only a person on the staff, after being shown the refusal; kept with the reason."
+            "description": "Go ahead although a rule says no (their age, no date of birth, on hold, or outside what they can book: the last two need a reason). Only a person on the staff, after being shown the refusal; kept with the reason."
           }
         },
         "required": [
@@ -132434,9 +133625,11 @@
                   "same_time",
                   "changed",
                   "ages",
-                  "birth_date_needed"
+                  "birth_date_needed",
+                  "on_hold",
+                  "limited"
                 ],
-                "description": "ages: the service is for other ages (see ages). birth_date_needed: the service has ages and no date of birth is held (see ages): add it to the person. double_booked: the staff member is on something else then (a class, a duty or another session, buffers included; see message). room_taken: no room the service may use is free then. no_account: the staff member has no staff account, so cannot be booked. no_staff_member_free: nobody qualified is free at that time (any staff member). no_use: nothing the client holds pays for this service (see detail): book it paid at the desk. not_offered: the service is no longer offered. not_booked: it is not booked (see state). too_late: it has started. started: it has started, so it cannot be moved. not_started: it can be marked once it has started. same_time: it is already at that time with that staff member. changed: it changed meanwhile."
+                "description": "ages: the service is for other ages (see ages). birth_date_needed: the service has ages and no date of birth is held (see ages): add it to the person. on_hold: the client's bookings are on hold. limited: it is outside what this one client can book. double_booked: the staff member is on something else then (a class, a duty or another session, buffers included; see message). room_taken: no room the service may use is free then. no_account: the staff member has no staff account, so cannot be booked. no_staff_member_free: nobody qualified is free at that time (any staff member). no_use: nothing the client holds pays for this service (see detail): book it paid at the desk. not_offered: the service is no longer offered. not_booked: it is not booked (see state). too_late: it has started. started: it has started, so it cannot be moved. not_started: it can be marked once it has started. same_time: it is already at that time with that staff member. changed: it changed meanwhile."
               },
               "message": {
                 "type": "string"
@@ -132454,6 +133647,28 @@
                   "string",
                   "null"
                 ]
+              },
+              "until": {
+                "description": "For on_hold and limited: until when, if known",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "anyway": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "person_on_hold",
+                      "person_limited"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "For on_hold and limited: the code to name in anyway.rules to ask again, with a reason; null when the caller may not"
               },
               "ages": {
                 "type": "object",
@@ -132599,14 +133814,32 @@
           "anyway": {
             "type": "object",
             "properties": {
+              "rules": {
+                "minItems": 1,
+                "maxItems": 4,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "ages",
+                    "birth_date_needed",
+                    "person_on_hold",
+                    "person_limited"
+                  ]
+                },
+                "description": "The rules you were shown: each refusal's code. Any other rule still refuses"
+              },
               "reason": {
                 "type": "string",
                 "maxLength": 300,
                 "description": "Why, in your words"
               }
             },
+            "required": [
+              "rules"
+            ],
             "additionalProperties": false,
-            "description": "Go ahead although a rule says no (their age, no date of birth). Only a person on the staff, after being shown the refusal; kept with the reason."
+            "description": "Go ahead although a rule says no (their age, no date of birth, on hold, or outside what they can book: the last two need a reason). Only a person on the staff, after being shown the refusal; kept with the reason."
           }
         },
         "required": [
@@ -132721,9 +133954,11 @@
                   "ask_desk",
                   "try_later",
                   "ages",
-                  "birth_date_needed"
+                  "birth_date_needed",
+                  "on_hold",
+                  "limited"
                 ],
-                "description": "ages: the class is for other ages (see ages, and message says how old they are). birth_date_needed: the class has ages and no date of birth is held (see ages): the customer gives it once, staff add it to the person, then try again. no_drop_in: the class cannot be paid for online (no drop-in price). ask_desk: the address given cannot be used. try_later: too many places are held for payment just now. waitlist_closed: the class is full and it is too close to the start to wait for a place (nobody is moved in from the waitlist then). not_open: booking has not opened yet (see opensAt). closed: booking has closed. not_running: the class was cancelled or is over. person_exists: someone on file has that email (see people). possible_duplicates: people on file may be this person (see people; book one of them, or ask again with confirmNew). staff_only: this class is booked by the business. no_use: nothing the customer holds can pay for it (see detail). already_booked: they already have a place. full: no places left. too_late: the class has started, so it cannot be cancelled. not_found: no such class or booking of theirs. changed: it changed meanwhile; try again."
+                "description": "ages: the class is for other ages (see ages, and message says how old they are). birth_date_needed: the class has ages and no date of birth is held (see ages): the customer gives it once, staff add it to the person, then try again. on_hold: the person's bookings are on hold (until when, in message). limited: it is outside what this one person can book. Staff may book them anyway when anyway names a code. no_drop_in: the class cannot be paid for online (no drop-in price). ask_desk: the address given cannot be used. try_later: too many places are held for payment just now. waitlist_closed: the class is full and it is too close to the start to wait for a place (nobody is moved in from the waitlist then). not_open: booking has not opened yet (see opensAt). closed: booking has closed. not_running: the class was cancelled or is over. person_exists: someone on file has that email (see people). possible_duplicates: people on file may be this person (see people; book one of them, or ask again with confirmNew). staff_only: this class is booked by the business. no_use: nothing the customer holds can pay for it (see detail). already_booked: they already have a place. full: no places left. too_late: the class has started, so it cannot be cancelled. not_found: no such class or booking of theirs. changed: it changed meanwhile; try again."
               },
               "message": {
                 "type": "string"
@@ -132746,6 +133981,28 @@
                   "string",
                   "null"
                 ]
+              },
+              "until": {
+                "description": "For on_hold and limited: until when, if known",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "anyway": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "person_on_hold",
+                      "person_limited"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "For on_hold and limited: the code to name in anyway.rules to ask again, with a reason; null when the caller may not"
               },
               "people": {
                 "type": "array",
@@ -132935,9 +134192,11 @@
                   "same_time",
                   "changed",
                   "ages",
-                  "birth_date_needed"
+                  "birth_date_needed",
+                  "on_hold",
+                  "limited"
                 ],
-                "description": "ages: the service is for other ages (see ages). birth_date_needed: the service has ages and no date of birth is held (see ages): add it to the person. double_booked: the staff member is on something else then (a class, a duty or another session, buffers included; see message). room_taken: no room the service may use is free then. no_account: the staff member has no staff account, so cannot be booked. no_staff_member_free: nobody qualified is free at that time (any staff member). no_use: nothing the client holds pays for this service (see detail): book it paid at the desk. not_offered: the service is no longer offered. not_booked: it is not booked (see state). too_late: it has started. started: it has started, so it cannot be moved. not_started: it can be marked once it has started. same_time: it is already at that time with that staff member. changed: it changed meanwhile."
+                "description": "ages: the service is for other ages (see ages). birth_date_needed: the service has ages and no date of birth is held (see ages): add it to the person. on_hold: the client's bookings are on hold. limited: it is outside what this one client can book. double_booked: the staff member is on something else then (a class, a duty or another session, buffers included; see message). room_taken: no room the service may use is free then. no_account: the staff member has no staff account, so cannot be booked. no_staff_member_free: nobody qualified is free at that time (any staff member). no_use: nothing the client holds pays for this service (see detail): book it paid at the desk. not_offered: the service is no longer offered. not_booked: it is not booked (see state). too_late: it has started. started: it has started, so it cannot be moved. not_started: it can be marked once it has started. same_time: it is already at that time with that staff member. changed: it changed meanwhile."
               },
               "message": {
                 "type": "string"
@@ -132955,6 +134214,28 @@
                   "string",
                   "null"
                 ]
+              },
+              "until": {
+                "description": "For on_hold and limited: until when, if known",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "anyway": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "person_on_hold",
+                      "person_limited"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "For on_hold and limited: the code to name in anyway.rules to ask again, with a reason; null when the caller may not"
               },
               "ages": {
                 "type": "object",
@@ -133221,9 +134502,11 @@
                   "ask_desk",
                   "try_later",
                   "ages",
-                  "birth_date_needed"
+                  "birth_date_needed",
+                  "on_hold",
+                  "limited"
                 ],
-                "description": "ages: the class is for other ages (see ages, and message says how old they are). birth_date_needed: the class has ages and no date of birth is held (see ages): the customer gives it once, staff add it to the person, then try again. no_drop_in: the class cannot be paid for online (no drop-in price). ask_desk: the address given cannot be used. try_later: too many places are held for payment just now. waitlist_closed: the class is full and it is too close to the start to wait for a place (nobody is moved in from the waitlist then). not_open: booking has not opened yet (see opensAt). closed: booking has closed. not_running: the class was cancelled or is over. person_exists: someone on file has that email (see people). possible_duplicates: people on file may be this person (see people; book one of them, or ask again with confirmNew). staff_only: this class is booked by the business. no_use: nothing the customer holds can pay for it (see detail). already_booked: they already have a place. full: no places left. too_late: the class has started, so it cannot be cancelled. not_found: no such class or booking of theirs. changed: it changed meanwhile; try again."
+                "description": "ages: the class is for other ages (see ages, and message says how old they are). birth_date_needed: the class has ages and no date of birth is held (see ages): the customer gives it once, staff add it to the person, then try again. on_hold: the person's bookings are on hold (until when, in message). limited: it is outside what this one person can book. Staff may book them anyway when anyway names a code. no_drop_in: the class cannot be paid for online (no drop-in price). ask_desk: the address given cannot be used. try_later: too many places are held for payment just now. waitlist_closed: the class is full and it is too close to the start to wait for a place (nobody is moved in from the waitlist then). not_open: booking has not opened yet (see opensAt). closed: booking has closed. not_running: the class was cancelled or is over. person_exists: someone on file has that email (see people). possible_duplicates: people on file may be this person (see people; book one of them, or ask again with confirmNew). staff_only: this class is booked by the business. no_use: nothing the customer holds can pay for it (see detail). already_booked: they already have a place. full: no places left. too_late: the class has started, so it cannot be cancelled. not_found: no such class or booking of theirs. changed: it changed meanwhile; try again."
               },
               "message": {
                 "type": "string"
@@ -133246,6 +134529,28 @@
                   "string",
                   "null"
                 ]
+              },
+              "until": {
+                "description": "For on_hold and limited: until when, if known",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "anyway": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "person_on_hold",
+                      "person_limited"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "For on_hold and limited: the code to name in anyway.rules to ask again, with a reason; null when the caller may not"
               },
               "people": {
                 "type": "array",
@@ -133794,6 +135099,13 @@
                     "null"
                   ]
                 },
+                "onHold": {
+                  "description": "They are on hold: a mark only, never why. Null when not shown.",
+                  "type": [
+                    "boolean",
+                    "null"
+                  ]
+                },
                 "passedOver": {
                   "description": "While waiting: why a free place could not be theirs (what they hold)",
                   "type": [
@@ -133812,6 +135124,7 @@
                 "promotedAt",
                 "cancelBy",
                 "healthNote",
+                "onHold",
                 "passedOver"
               ],
               "additionalProperties": false
@@ -134774,9 +136087,11 @@
                   "same_time",
                   "changed",
                   "ages",
-                  "birth_date_needed"
+                  "birth_date_needed",
+                  "on_hold",
+                  "limited"
                 ],
-                "description": "ages: the service is for other ages (see ages). birth_date_needed: the service has ages and no date of birth is held (see ages): add it to the person. double_booked: the staff member is on something else then (a class, a duty or another session, buffers included; see message). room_taken: no room the service may use is free then. no_account: the staff member has no staff account, so cannot be booked. no_staff_member_free: nobody qualified is free at that time (any staff member). no_use: nothing the client holds pays for this service (see detail): book it paid at the desk. not_offered: the service is no longer offered. not_booked: it is not booked (see state). too_late: it has started. started: it has started, so it cannot be moved. not_started: it can be marked once it has started. same_time: it is already at that time with that staff member. changed: it changed meanwhile."
+                "description": "ages: the service is for other ages (see ages). birth_date_needed: the service has ages and no date of birth is held (see ages): add it to the person. on_hold: the client's bookings are on hold. limited: it is outside what this one client can book. double_booked: the staff member is on something else then (a class, a duty or another session, buffers included; see message). room_taken: no room the service may use is free then. no_account: the staff member has no staff account, so cannot be booked. no_staff_member_free: nobody qualified is free at that time (any staff member). no_use: nothing the client holds pays for this service (see detail): book it paid at the desk. not_offered: the service is no longer offered. not_booked: it is not booked (see state). too_late: it has started. started: it has started, so it cannot be moved. not_started: it can be marked once it has started. same_time: it is already at that time with that staff member. changed: it changed meanwhile."
               },
               "message": {
                 "type": "string"
@@ -134794,6 +136109,28 @@
                   "string",
                   "null"
                 ]
+              },
+              "until": {
+                "description": "For on_hold and limited: until when, if known",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "anyway": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "person_on_hold",
+                      "person_limited"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "For on_hold and limited: the code to name in anyway.rules to ask again, with a reason; null when the caller may not"
               },
               "ages": {
                 "type": "object",
@@ -135115,9 +136452,11 @@
                   "same_time",
                   "changed",
                   "ages",
-                  "birth_date_needed"
+                  "birth_date_needed",
+                  "on_hold",
+                  "limited"
                 ],
-                "description": "ages: the service is for other ages (see ages). birth_date_needed: the service has ages and no date of birth is held (see ages): add it to the person. double_booked: the staff member is on something else then (a class, a duty or another session, buffers included; see message). room_taken: no room the service may use is free then. no_account: the staff member has no staff account, so cannot be booked. no_staff_member_free: nobody qualified is free at that time (any staff member). no_use: nothing the client holds pays for this service (see detail): book it paid at the desk. not_offered: the service is no longer offered. not_booked: it is not booked (see state). too_late: it has started. started: it has started, so it cannot be moved. not_started: it can be marked once it has started. same_time: it is already at that time with that staff member. changed: it changed meanwhile."
+                "description": "ages: the service is for other ages (see ages). birth_date_needed: the service has ages and no date of birth is held (see ages): add it to the person. on_hold: the client's bookings are on hold. limited: it is outside what this one client can book. double_booked: the staff member is on something else then (a class, a duty or another session, buffers included; see message). room_taken: no room the service may use is free then. no_account: the staff member has no staff account, so cannot be booked. no_staff_member_free: nobody qualified is free at that time (any staff member). no_use: nothing the client holds pays for this service (see detail): book it paid at the desk. not_offered: the service is no longer offered. not_booked: it is not booked (see state). too_late: it has started. started: it has started, so it cannot be moved. not_started: it can be marked once it has started. same_time: it is already at that time with that staff member. changed: it changed meanwhile."
               },
               "message": {
                 "type": "string"
@@ -135135,6 +136474,28 @@
                   "string",
                   "null"
                 ]
+              },
+              "until": {
+                "description": "For on_hold and limited: until when, if known",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "anyway": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "person_on_hold",
+                      "person_limited"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "For on_hold and limited: the code to name in anyway.rules to ask again, with a reason; null when the caller may not"
               },
               "ages": {
                 "type": "object",
@@ -135526,14 +136887,32 @@
           "anyway": {
             "type": "object",
             "properties": {
+              "rules": {
+                "minItems": 1,
+                "maxItems": 4,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "ages",
+                    "birth_date_needed",
+                    "person_on_hold",
+                    "person_limited"
+                  ]
+                },
+                "description": "The rules you were shown: each refusal's code. Any other rule still refuses"
+              },
               "reason": {
                 "type": "string",
                 "maxLength": 300,
                 "description": "Why, in your words"
               }
             },
+            "required": [
+              "rules"
+            ],
             "additionalProperties": false,
-            "description": "Go ahead although a rule says no (their age, no date of birth). Only a person on the staff, after being shown the refusal; kept with the reason."
+            "description": "Go ahead although a rule says no (their age, no date of birth, on hold, or outside what they can book: the last two need a reason). Only a person on the staff, after being shown the refusal; kept with the reason."
           }
         },
         "required": [
@@ -135605,9 +136984,11 @@
                   "ask_desk",
                   "try_later",
                   "ages",
-                  "birth_date_needed"
+                  "birth_date_needed",
+                  "on_hold",
+                  "limited"
                 ],
-                "description": "ages: the class is for other ages (see ages, and message says how old they are). birth_date_needed: the class has ages and no date of birth is held (see ages): the customer gives it once, staff add it to the person, then try again. no_drop_in: the class cannot be paid for online (no drop-in price). ask_desk: the address given cannot be used. try_later: too many places are held for payment just now. waitlist_closed: the class is full and it is too close to the start to wait for a place (nobody is moved in from the waitlist then). not_open: booking has not opened yet (see opensAt). closed: booking has closed. not_running: the class was cancelled or is over. person_exists: someone on file has that email (see people). possible_duplicates: people on file may be this person (see people; book one of them, or ask again with confirmNew). staff_only: this class is booked by the business. no_use: nothing the customer holds can pay for it (see detail). already_booked: they already have a place. full: no places left. too_late: the class has started, so it cannot be cancelled. not_found: no such class or booking of theirs. changed: it changed meanwhile; try again."
+                "description": "ages: the class is for other ages (see ages, and message says how old they are). birth_date_needed: the class has ages and no date of birth is held (see ages): the customer gives it once, staff add it to the person, then try again. on_hold: the person's bookings are on hold (until when, in message). limited: it is outside what this one person can book. Staff may book them anyway when anyway names a code. no_drop_in: the class cannot be paid for online (no drop-in price). ask_desk: the address given cannot be used. try_later: too many places are held for payment just now. waitlist_closed: the class is full and it is too close to the start to wait for a place (nobody is moved in from the waitlist then). not_open: booking has not opened yet (see opensAt). closed: booking has closed. not_running: the class was cancelled or is over. person_exists: someone on file has that email (see people). possible_duplicates: people on file may be this person (see people; book one of them, or ask again with confirmNew). staff_only: this class is booked by the business. no_use: nothing the customer holds can pay for it (see detail). already_booked: they already have a place. full: no places left. too_late: the class has started, so it cannot be cancelled. not_found: no such class or booking of theirs. changed: it changed meanwhile; try again."
               },
               "message": {
                 "type": "string"
@@ -135630,6 +137011,28 @@
                   "string",
                   "null"
                 ]
+              },
+              "until": {
+                "description": "For on_hold and limited: until when, if known",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "anyway": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "person_on_hold",
+                      "person_limited"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "For on_hold and limited: the code to name in anyway.rules to ask again, with a reason; null when the caller may not"
               },
               "people": {
                 "type": "array",
@@ -135750,6 +137153,28 @@
                   "string",
                   "null"
                 ]
+              },
+              "until": {
+                "description": "For on_hold and limited: until when, if known",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "anyway": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "person_on_hold",
+                      "person_limited"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "For on_hold and limited: the code to name in anyway.rules to ask again, with a reason; null when the caller may not"
               },
               "people": {
                 "type": "array",
@@ -135886,14 +137311,32 @@
           "anyway": {
             "type": "object",
             "properties": {
+              "rules": {
+                "minItems": 1,
+                "maxItems": 4,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "ages",
+                    "birth_date_needed",
+                    "person_on_hold",
+                    "person_limited"
+                  ]
+                },
+                "description": "The rules you were shown: each refusal's code. Any other rule still refuses"
+              },
               "reason": {
                 "type": "string",
                 "maxLength": 300,
                 "description": "Why, in your words"
               }
             },
+            "required": [
+              "rules"
+            ],
             "additionalProperties": false,
-            "description": "Go ahead although a rule says no (their age, no date of birth). Only a person on the staff, after being shown the refusal; kept with the reason."
+            "description": "Go ahead although a rule says no (their age, no date of birth, on hold, or outside what they can book: the last two need a reason). Only a person on the staff, after being shown the refusal; kept with the reason."
           }
         },
         "required": [
@@ -136012,9 +137455,11 @@
                   "same_time",
                   "changed",
                   "ages",
-                  "birth_date_needed"
+                  "birth_date_needed",
+                  "on_hold",
+                  "limited"
                 ],
-                "description": "ages: the service is for other ages (see ages). birth_date_needed: the service has ages and no date of birth is held (see ages): add it to the person. double_booked: the staff member is on something else then (a class, a duty or another session, buffers included; see message). room_taken: no room the service may use is free then. no_account: the staff member has no staff account, so cannot be booked. no_staff_member_free: nobody qualified is free at that time (any staff member). no_use: nothing the client holds pays for this service (see detail): book it paid at the desk. not_offered: the service is no longer offered. not_booked: it is not booked (see state). too_late: it has started. started: it has started, so it cannot be moved. not_started: it can be marked once it has started. same_time: it is already at that time with that staff member. changed: it changed meanwhile."
+                "description": "ages: the service is for other ages (see ages). birth_date_needed: the service has ages and no date of birth is held (see ages): add it to the person. on_hold: the client's bookings are on hold. limited: it is outside what this one client can book. double_booked: the staff member is on something else then (a class, a duty or another session, buffers included; see message). room_taken: no room the service may use is free then. no_account: the staff member has no staff account, so cannot be booked. no_staff_member_free: nobody qualified is free at that time (any staff member). no_use: nothing the client holds pays for this service (see detail): book it paid at the desk. not_offered: the service is no longer offered. not_booked: it is not booked (see state). too_late: it has started. started: it has started, so it cannot be moved. not_started: it can be marked once it has started. same_time: it is already at that time with that staff member. changed: it changed meanwhile."
               },
               "message": {
                 "type": "string"
@@ -136032,6 +137477,28 @@
                   "string",
                   "null"
                 ]
+              },
+              "until": {
+                "description": "For on_hold and limited: until when, if known",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "anyway": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "person_on_hold",
+                      "person_limited"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "For on_hold and limited: the code to name in anyway.rules to ask again, with a reason; null when the caller may not"
               },
               "ages": {
                 "type": "object",
@@ -136301,9 +137768,11 @@
                   "same_time",
                   "changed",
                   "ages",
-                  "birth_date_needed"
+                  "birth_date_needed",
+                  "on_hold",
+                  "limited"
                 ],
-                "description": "ages: the service is for other ages (see ages). birth_date_needed: the service has ages and no date of birth is held (see ages): add it to the person. double_booked: the staff member is on something else then (a class, a duty or another session, buffers included; see message). room_taken: no room the service may use is free then. no_account: the staff member has no staff account, so cannot be booked. no_staff_member_free: nobody qualified is free at that time (any staff member). no_use: nothing the client holds pays for this service (see detail): book it paid at the desk. not_offered: the service is no longer offered. not_booked: it is not booked (see state). too_late: it has started. started: it has started, so it cannot be moved. not_started: it can be marked once it has started. same_time: it is already at that time with that staff member. changed: it changed meanwhile."
+                "description": "ages: the service is for other ages (see ages). birth_date_needed: the service has ages and no date of birth is held (see ages): add it to the person. on_hold: the client's bookings are on hold. limited: it is outside what this one client can book. double_booked: the staff member is on something else then (a class, a duty or another session, buffers included; see message). room_taken: no room the service may use is free then. no_account: the staff member has no staff account, so cannot be booked. no_staff_member_free: nobody qualified is free at that time (any staff member). no_use: nothing the client holds pays for this service (see detail): book it paid at the desk. not_offered: the service is no longer offered. not_booked: it is not booked (see state). too_late: it has started. started: it has started, so it cannot be moved. not_started: it can be marked once it has started. same_time: it is already at that time with that staff member. changed: it changed meanwhile."
               },
               "message": {
                 "type": "string"
@@ -136321,6 +137790,28 @@
                   "string",
                   "null"
                 ]
+              },
+              "until": {
+                "description": "For on_hold and limited: until when, if known",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "anyway": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "person_on_hold",
+                      "person_limited"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "For on_hold and limited: the code to name in anyway.rules to ask again, with a reason; null when the caller may not"
               },
               "ages": {
                 "type": "object",
@@ -136467,9 +137958,11 @@
                   "ask_desk",
                   "try_later",
                   "ages",
-                  "birth_date_needed"
+                  "birth_date_needed",
+                  "on_hold",
+                  "limited"
                 ],
-                "description": "ages: the class is for other ages (see ages, and message says how old they are). birth_date_needed: the class has ages and no date of birth is held (see ages): the customer gives it once, staff add it to the person, then try again. no_drop_in: the class cannot be paid for online (no drop-in price). ask_desk: the address given cannot be used. try_later: too many places are held for payment just now. waitlist_closed: the class is full and it is too close to the start to wait for a place (nobody is moved in from the waitlist then). not_open: booking has not opened yet (see opensAt). closed: booking has closed. not_running: the class was cancelled or is over. person_exists: someone on file has that email (see people). possible_duplicates: people on file may be this person (see people; book one of them, or ask again with confirmNew). staff_only: this class is booked by the business. no_use: nothing the customer holds can pay for it (see detail). already_booked: they already have a place. full: no places left. too_late: the class has started, so it cannot be cancelled. not_found: no such class or booking of theirs. changed: it changed meanwhile; try again."
+                "description": "ages: the class is for other ages (see ages, and message says how old they are). birth_date_needed: the class has ages and no date of birth is held (see ages): the customer gives it once, staff add it to the person, then try again. on_hold: the person's bookings are on hold (until when, in message). limited: it is outside what this one person can book. Staff may book them anyway when anyway names a code. no_drop_in: the class cannot be paid for online (no drop-in price). ask_desk: the address given cannot be used. try_later: too many places are held for payment just now. waitlist_closed: the class is full and it is too close to the start to wait for a place (nobody is moved in from the waitlist then). not_open: booking has not opened yet (see opensAt). closed: booking has closed. not_running: the class was cancelled or is over. person_exists: someone on file has that email (see people). possible_duplicates: people on file may be this person (see people; book one of them, or ask again with confirmNew). staff_only: this class is booked by the business. no_use: nothing the customer holds can pay for it (see detail). already_booked: they already have a place. full: no places left. too_late: the class has started, so it cannot be cancelled. not_found: no such class or booking of theirs. changed: it changed meanwhile; try again."
               },
               "message": {
                 "type": "string"
@@ -136492,6 +137985,28 @@
                   "string",
                   "null"
                 ]
+              },
+              "until": {
+                "description": "For on_hold and limited: until when, if known",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "anyway": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "person_on_hold",
+                      "person_limited"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "For on_hold and limited: the code to name in anyway.rules to ask again, with a reason; null when the caller may not"
               },
               "people": {
                 "type": "array",
@@ -136860,6 +138375,13 @@
                     "boolean",
                     "null"
                   ]
+                },
+                "onHold": {
+                  "description": "They are on hold: a mark only, never why. Null when not shown.",
+                  "type": [
+                    "boolean",
+                    "null"
+                  ]
                 }
               },
               "required": [
@@ -136869,7 +138391,8 @@
                 "markedAt",
                 "markedBy",
                 "promotedAt",
-                "healthNote"
+                "healthNote",
+                "onHold"
               ],
               "additionalProperties": false
             }
@@ -152243,14 +153766,32 @@
           "anyway": {
             "type": "object",
             "properties": {
+              "rules": {
+                "minItems": 1,
+                "maxItems": 4,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "ages",
+                    "birth_date_needed",
+                    "person_on_hold",
+                    "person_limited"
+                  ]
+                },
+                "description": "The rules you were shown: each refusal's code. Any other rule still refuses"
+              },
               "reason": {
                 "type": "string",
                 "maxLength": 300,
                 "description": "Why, in your words"
               }
             },
+            "required": [
+              "rules"
+            ],
             "additionalProperties": false,
-            "description": "Go ahead although a rule says no (their age, no date of birth). Only a person on the staff, after being shown the refusal; kept with the reason."
+            "description": "Go ahead although a rule says no (their age, no date of birth, on hold, or outside what they can book: the last two need a reason). Only a person on the staff, after being shown the refusal; kept with the reason."
           }
         },
         "required": [

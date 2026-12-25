@@ -47,7 +47,13 @@ import {
 } from "../ui-dropdown-menu/dropdown-menu.tsx";
 import { FieldError } from "../ui-field/field.tsx";
 import { useIsMobile } from "../ui-hooks/use-mobile.ts";
-import { LetPast } from "../ui-let-past/let-past.tsx";
+import {
+  type AnywayCall,
+  type AnywayRule,
+  anywayNeedsReason,
+  LetPast,
+  passAlso,
+} from "../ui-let-past/let-past.tsx";
 import {
   Select,
   SelectContent,
@@ -306,6 +312,7 @@ export function sheetProps(
     fact1,
     // When they booked is not on the host's list yet (stage 96 step 7's Status).
     fact2: "",
+    onHold: b.onHold === true,
     divider: i > 0,
     ...(BOOKED.has(b.state ?? "") && press(b) ? { workRowPress: press(b) } : {}),
   });
@@ -472,15 +479,21 @@ type SheetHooks = Pick<
   | "useAddBirthDate"
 >;
 
-/** A move or a place on the waitlist the host refused for someone's age (stage 144). */
+/**
+ * A move or a place on the waitlist the host refused someone for their age (stage 144), or because
+ * they are on hold or limited in what they can book (stage 146).
+ */
 interface Aged {
   title: string;
   message: string;
   /** Whose date of birth is missing; null when it is held. */
   personId: string | null;
   name: string | null;
+  /** The rule in the way now, and the call it refused: with the rules staff already passed. */
+  rule: AnywayRule;
+  tried: AnywayCall | undefined;
   action: string;
-  again: (anyway?: { reason?: string }) => void;
+  again: (anyway?: AnywayCall) => void;
 }
 
 /** The week with a class's sheet open over it (the desk): the class's list, read from the host. */
@@ -552,23 +565,24 @@ function WeekWithSheet({
   };
   // What the host said, then the list as it is now.
   const done = async (
-    answer: Promise<{ result: string; message?: string }>,
+    answer: Promise<{ result: string; message?: string; anyway?: AnywayRule | null }>,
     said: string,
     /** For what staff may do anyway: the dialog's title and button, and the call again. */
-    past?: Pick<Aged, "title" | "action" | "again">,
+    past?: Pick<Aged, "title" | "action" | "again" | "tried">,
   ) => {
     setAgeProblem(null);
     try {
       const out = await answer;
       const refusal = ageRefusal(out);
-      if (refusal && past) {
-        const { message, personId, name } = refusal;
+      const rule = refusal?.rule ?? out.anyway;
+      if (rule && past) {
         setSheet({ dialog: null });
         setAged({
           ...past,
-          message,
-          personId: asksBirthDate(refusal) ? personId : null,
-          name,
+          message: refusal?.message ?? out.message ?? "",
+          personId: refusal && asksBirthDate(refusal) ? refusal.personId : null,
+          name: refusal?.name ?? null,
+          rule,
         });
         return;
       }
@@ -580,23 +594,25 @@ function WeekWithSheet({
     }
     await list.refetch?.();
   };
-  const moveIt = (b: Booking, toClassId: string, anyway?: { reason?: string }): void =>
+  const moveIt = (b: Booking, toClassId: string, anyway?: AnywayCall): void =>
     void done(
       move.mutateAsync({ bookingId: b.id, toClassId, ...(anyway ? { anyway } : {}) }),
       `${nameOf(b)} is moved.`,
       {
         title: `Move ${nameOf(b)}`,
         action: "Move anyway",
+        tried: anyway,
         again: (past) => moveIt(b, toClassId, past),
       },
     );
-  const addToWaitlist = (personId: string, anyway?: { reason?: string }): void =>
+  const addToWaitlist = (personId: string, anyway?: AnywayCall): void =>
     void done(
       bookFor.mutateAsync({ classId, personId, waitlist: true, ...(anyway ? { anyway } : {}) }),
       "On the waitlist.",
       {
         title: "Add to the waitlist",
         action: "Add anyway",
+        tried: anyway,
         again: (past) => addToWaitlist(personId, past),
       },
     );
@@ -609,7 +625,7 @@ function WeekWithSheet({
       setAgeProblem(birthDateErrorWords(error));
       return;
     }
-    who.again();
+    who.again(who.tried);
   };
   const busy = cancelFor.isPending || move.isPending || bookFor.isPending || cancelClass.isPending;
   const others = classesThisWeek.filter(
@@ -680,7 +696,6 @@ function WeekWithSheet({
               <DialogTitle>{aged.title}</DialogTitle>
             </DialogHeader>
             <LetPast
-              key={aged.message}
               message={aged.message}
               action={aged.action}
               birthDate={
@@ -692,9 +707,10 @@ function WeekWithSheet({
                     }
                   : null
               }
+              reasonNeeded={anywayNeedsReason(aged.tried, aged.rule)}
               problem={ageProblem}
               busy={busy || addBirthDate.isPending}
-              onLetPast={(reason) => aged.again(reason ? { reason } : {})}
+              onLetPast={(reason) => aged.again(passAlso(aged.tried, aged.rule, reason))}
             />
           </DialogContent>
         </Dialog>

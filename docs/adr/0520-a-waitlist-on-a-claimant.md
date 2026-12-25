@@ -199,3 +199,9 @@ Where this ADR says D1, read the client's Postgres schema, which the host reache
 Hyperdrive; the decision stands. Writes of one client still run one at a time: every write batch
 takes the client's advisory lock first, at `READ COMMITTED` (stage 67, "Writes, guards and the
 lock").
+
+## Amended 2026-12-25: a waiter on hold is passed over (stage 146)
+
+A waiter who is on hold, or limited to other things, when their turn comes is passed over with the
+reason `on_hold` or `limited`, stays on the waiting list, and the next is tried
+([ADR 2060](2060-one-place-that-says-whether-a-person-may-book.md)).

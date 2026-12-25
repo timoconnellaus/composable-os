@@ -229,7 +229,10 @@ describe("the desk", () => {
       message: "Zoe is 15. Barbell Basics is for 16 and over.",
       ages: { personId: zoe, name: "Zoe", self: false },
     });
-    const booked = await bookFor({ ...input, anyway: { reason: "Her coach is there" } });
+    const booked = await bookFor({
+      ...input,
+      anyway: { rules: ["ages"], reason: "Her coach is there" },
+    });
     expect(booked).toMatchObject({ result: "booked" });
     expect(await values(BOOKING, booked.bookingId as string)).toMatchObject({
       anywayRules: ["ages"],
@@ -238,7 +241,11 @@ describe("the desk", () => {
     // Moved to another class for 16 and over, they are warned again.
     const to = { bookingId: booked.bookingId, toClassId: await klass(barbell, 2) };
     expect(await run<Out>("x.bookings.move", to, staff())).toMatchObject({ reason: "ages" });
-    const moved = await run<Out>("x.bookings.move", { ...to, anyway: {} }, staff());
+    const moved = await run<Out>(
+      "x.bookings.move",
+      { ...to, anyway: { rules: ["ages"] } },
+      staff(),
+    );
     expect(moved).toMatchObject({ result: "moved" });
   });
 
@@ -248,7 +255,7 @@ describe("the desk", () => {
       classId,
       personId: await person("Kit"),
       paidAtDesk: true,
-      anyway: {},
+      anyway: { rules: ["ages", "birth_date_needed"] },
     });
     expect((await values(BOOKING, noDate.bookingId as string)).anywayRules).toEqual([
       "birth_date_needed",
@@ -257,7 +264,7 @@ describe("the desk", () => {
       classId,
       personId: await person("Ana", bornFor(30)),
       paidAtDesk: true,
-      anyway: { reason: "Not needed" },
+      anyway: { rules: ["ages"], reason: "Not needed" },
     });
     const kept = await values(BOOKING, fine.bookingId as string);
     expect(kept.anywayRules ?? []).toEqual([]);
@@ -274,7 +281,7 @@ describe("the desk", () => {
       classId: await klass(barbell),
       personId: zoe,
       paidAtDesk: true,
-      anyway: { reason: "Her coach is there" },
+      anyway: { rules: ["ages"], reason: "Her coach is there" },
     });
     const id = booked.bookingId as string;
     const give = (personId: string, over = {}) =>
@@ -310,7 +317,10 @@ describe("the desk", () => {
         "person first, or go ahead anyway.",
       ages: { personId: null, name: null },
     });
-    const booked = await bookFor({ ...walkIn, anyway: { reason: "Shown ID" } });
+    const booked = await bookFor({
+      ...walkIn,
+      anyway: { rules: ["birth_date_needed"], reason: "Shown ID" },
+    });
     expect(booked).toMatchObject({ result: "booked" });
     expect(await values(BOOKING, booked.bookingId as string)).toMatchObject({
       anywayRules: ["birth_date_needed"],
@@ -326,7 +336,9 @@ describe("the desk", () => {
       reason: "ages",
       message: "Zoe is 15. Barbell Basics is for 16 and over.",
     });
-    const tried = await failure(bookFor({ ...input, anyway: { reason: "Asked to" } }, assistant));
+    const tried = await failure(
+      bookFor({ ...input, anyway: { rules: ["ages"], reason: "Asked to" } }, assistant),
+    );
     expect(tried.message).toBe("Only a person on the staff may go ahead anyway");
     const { items } = await run<{ items: unknown[] }>(
       "record.list",
@@ -411,7 +423,9 @@ describe("plans and passes", () => {
     expect(bought.message).toContain("Senior pass is for 60 and over.");
     const given = await failure(give(young.personId, senior));
     expect(given.message).toContain("Senior pass is for 60 and over.");
-    const { passId } = await give(young.personId, senior, { anyway: { reason: "Family rate" } });
+    const { passId } = await give(young.personId, senior, {
+      anyway: { rules: ["ages"], reason: "Family rate" },
+    });
     expect(await values("memberships.pass", passId)).toMatchObject({
       anywayRules: ["ages"],
       anywayReason: "Family rate",

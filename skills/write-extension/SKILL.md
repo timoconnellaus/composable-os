@@ -302,7 +302,8 @@ extension declares it; it never implements it. Each behaviour the platform has i
   to the first and `on` the moment whose day the age is counted on. The host refuses someone outside
   them, or with no date of birth held, for every caller. Never read or keep a date of birth in an
   extension: none is given to one. To let a person on the staff past, spread `anywayFields()`, name
-  `anyway: "anywayRules"`, and take `anyway: anywaySchema` in your staff tool. See
+  `anyway: "anywayRules"`, and take `anyway: anywaySchema` in your staff tool
+  (it names the rules staff were shown; any other rule still refuses). See
   `packages/sdk/src/ages.ts` and `packages/sdk/src/anyway.ts`.
 - **`stock`** on a sellable object: its records are things counted on a shelf (a variant of an
   item), and the host keeps how many there are from a ledger nobody edits. Declare

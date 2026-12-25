@@ -65,6 +65,8 @@ describe("core registry", () => {
         // Outside practitioners' accounts are listed with practitioners:manage (stage 43, ADR 0581).
         // Screen versions are read with screens:upload (stage 75 step 3, ADR 0961).
         // The screens on the wall are listed with screens:control (stage 83 step 4, ADR 1032).
+        // A person's holds, with why and the private note, and what one person can book, with
+        // people:hold (stage 146, ADR 2060).
         const readsByName: Record<string, string> = {
           "savedReply.list": "inbox:work",
           "savedReply.fill": "inbox:work",
@@ -76,6 +78,7 @@ describe("core registry", () => {
           expect(op.permission).toBe(readsByName[op.name]);
         } else if (op.risk === "read") {
           expect([
+            "people:hold",
             "practitioners:manage",
             "screens:upload",
             "screens:control",

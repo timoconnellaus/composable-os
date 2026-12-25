@@ -38,7 +38,12 @@ export interface PageLayoutProps extends Omit<PartProps, "back" | "bodyRef" | "w
    */
   width?: PageWidth;
   /** A back link above the title. */
-  back?: { to: LinkProps["to"]; label: string; search?: LinkProps["search"] };
+  back?: {
+    to: LinkProps["to"];
+    label: string;
+    search?: LinkProps["search"];
+    params?: LinkProps["params"];
+  };
   /** Scroll memory region name (positions are kept per history entry; see useScrollMemory). */
   scrollId?: string;
 }
@@ -62,7 +67,7 @@ export function PageLayout({ back, scrollId = "page", width, ...props }: PageLay
       back={
         back && (
           <PageBack asChild>
-            <Link to={back.to} search={back.search}>
+            <Link to={back.to} search={back.search} params={back.params}>
               <PageBackMark />
               {back.label}
             </Link>

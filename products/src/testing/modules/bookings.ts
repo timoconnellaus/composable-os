@@ -2,7 +2,8 @@ import { expect } from "vitest";
 import { create, dateOf, get, HOUR, holding, type Journey, MINUTE, ZONE } from "./journey.ts";
 
 /**
- * A session goes on the timetable, a customer books it and pays at the desk, and is ticked in.
+ * A session goes on the timetable, a customer books it and pays at the desk, and is ticked in. Then
+ * their bookings go on hold: refused at the desk, booked anyway with a reason, and free again.
  * Then a room is open only while someone is on, and a day the business is closed cancels that
  * day's session once the person has been told how many are booked on it (stage 145).
  */
@@ -36,6 +37,39 @@ export const bookings: Journey = async (host) => {
   );
   const after = await get(host.admin, "bookings.booking", booked.bookingId);
   expect(after.values.state).toBe("attended");
+
+  // On hold (stage 146, ADR 2060): one rule for whatever the business books.
+  const next = await create(host.admin, "bookings.class", {
+    classType: type.id,
+    startsAt: new Date(startsAt.getTime() + 24 * HOUR).toISOString(),
+    endsAt: new Date(startsAt.getTime() + 25 * HOUR).toISOString(),
+    timezone: ZONE,
+    places: 6,
+  });
+  const bookNext = (more: object = {}) =>
+    host.staff.call<{ result: string; reason?: string; message?: string }>("x.bookings.bookFor", {
+      classId: next.id,
+      personId: customer.personId,
+      paidAtDesk: true,
+      ...more,
+    });
+  const hold = await host.admin.call<{ id: string }>("person.hold.start", {
+    personId: customer.personId,
+    covers: "bookings",
+    note: "Spoke on the phone",
+  });
+  const refused = await bookNext();
+  expect(refused).toMatchObject({ result: "refused", reason: "on_hold" });
+  expect(JSON.stringify(refused)).not.toContain("Spoke on the phone");
+  const passed = await bookNext({
+    anyway: { rules: ["person_on_hold"], reason: "Agreed with the manager" },
+  });
+  expect(passed.result).toBe("booked");
+  await host.admin.call("person.hold.end", { id: hold.id });
+  const may = await host.staff.call<{ items: { book: boolean }[] }>("person.may", {
+    personIds: [customer.personId],
+  });
+  expect(may.items[0]?.book).toBe(true);
 
   // --- Opening hours, a room's hours and a day the business is closed ---
   const room = await create(host.admin, "bookings.room", { name: "Back room" });
