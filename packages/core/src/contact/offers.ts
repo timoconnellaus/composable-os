@@ -8,7 +8,7 @@
 // only while that setting is on (`offersYesCounts`), so switching the setting off withdraws it.
 import type { CoreDatabase } from "@composable-os/db";
 import type { Kysely } from "kysely";
-import { hasLiveGuardian } from "../visibility/guardians.ts";
+import { isChild } from "../visibility/guardians.ts";
 import {
   appendChoice,
   type ChoiceHow,
@@ -128,7 +128,7 @@ export async function recordFromTerms(
   const line = terms.line.trim();
   if (!terms.termsCount || !line || line.length > 1000) return null;
   if (await offersChoice(db, terms.personId)) return null;
-  if (await hasLiveGuardian(db, terms.personId)) return null;
+  if (await isChild(db, terms.personId)) return null;
   return appendChoice(db, {
     personId: terms.personId,
     channel: "text",

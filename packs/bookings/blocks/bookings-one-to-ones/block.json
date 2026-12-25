@@ -10,6 +10,7 @@
     "x.bookings.myOneToOnes",
     "x.bookings.cancelOneToOne",
     "x.bookings.moveOneToOne",
+    "me.birthDate.set",
     "me.family",
     "me.agreements.due",
     "me.agreements.accept"
@@ -23,7 +24,8 @@
     "ui-field",
     "ui-item",
     "ui-toggle-group",
-    "web-agree"
+    "web-agree",
+    "web-birth-date"
   ],
   "packages": {
     "@composable-os/client": "*",

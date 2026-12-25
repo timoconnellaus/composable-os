@@ -13,6 +13,7 @@
 // the sign-in address (`emailChangeProblem`) and deleting the account (`deleteConfirmInput`,
 // `deletePreviewWords`), and `sensitive`, which makes the host's `sign_in_again` its own outcome
 // so a block signs the customer in again in place and carries on (ADR 0715).
+import { say } from "@composable-os/sdk/messages";
 import type { QueryName } from "./client.ts";
 import { formatDay, formatDayTime, formatMinor, monthName } from "./display.ts";
 import type { ClientHolding, PackClient, UseMutation, UseQuery } from "./hooks.ts";
@@ -46,6 +47,14 @@ export interface AccountDetailsInput {
 export interface AccountBirthday {
   day: number;
   month: number;
+}
+
+/** A date of birth, the caller's or a dependant's (`me.birthDate.get`, stage 144). */
+export interface AccountBirthDate {
+  /** YYYY-MM-DD; null when none is held. */
+  birthDate: string | null;
+  /** Age today, in whole years. */
+  age: number | null;
 }
 
 /** One place the customer is signed in (`me.sessions.list`). */
@@ -264,6 +273,8 @@ export interface DeletePreview {
     }[];
     dependantsWithoutGuardian: number;
   };
+  /** What they have to spend with the business, gone once their data is erased. */
+  credit?: { amount: number; currency: string } | null;
   /** By when the business erases their data, or says why some must be kept. */
   eraseDueAt: string;
   /** The preview's fingerprint, sent back to confirm exactly this. */
@@ -314,6 +325,16 @@ export type AccountOperations = {
     kind: "mutation";
     input: { birthday: AccountBirthday | null };
     output: { birthday: AccountBirthday | null };
+  };
+  "me.birthDate.get": {
+    kind: "query";
+    input: { personId?: string | undefined };
+    output: AccountBirthDate;
+  };
+  "me.birthDate.set": {
+    kind: "mutation";
+    input: { birthDate: string; personId?: string | undefined };
+    output: AccountBirthDate;
   };
   "me.sessions.list": {
     kind: "query";
@@ -517,6 +538,8 @@ export interface AccountSectionEntry<Component = unknown> {
 export const BASE_SECTIONS = [
   { key: "calendar", label: "Calendar", order: 0 },
   { key: "orders", label: "Orders", order: 60 },
+  // In the product's words from the host ("Gym credit"); shown only once the host lists it.
+  { key: "credit", label: "Credit", order: 65 },
   { key: "agreements", label: "Agreements", order: 70 },
   { key: "family", label: "Family", order: 80 },
   { key: "payment", label: "Payment method", order: 85 },
@@ -529,9 +552,10 @@ export const BASE_SECTIONS = [
 
 /**
  * The base sections not every customer has: nothing shows one before the host lists it
- * (`me.portal`). The calendar's two are for a business whose packs have things to book.
+ * (`me.portal`). Credit is for someone who has some, or where there are gift cards; the calendar's
+ * two are for a business whose packs have things to book.
  */
-const WHEN_LISTED = ["payment", "calendar", "calendarLink"];
+const WHEN_LISTED = ["payment", "credit", "calendar", "calendarLink"];
 
 export type BaseSectionKey = (typeof BASE_SECTIONS)[number]["key"];
 
@@ -578,7 +602,7 @@ export function portalSections(
 export function hiddenSections(
   subscriptions: readonly AccountSubscription[] | undefined,
 ): string[] {
-  // A shell that asks this way has no `me.portal` answer, so it is told of no calendar either.
+  // A shell that asks this way has no `me.portal` answer, so it is told of no credit or calendar either.
   return WHEN_LISTED.filter((key) => key !== "payment" || !showsPayment(subscriptions));
 }
 
@@ -1179,6 +1203,16 @@ export function deletePreviewWords(
         return `${what} ends with the cooling off you asked for, and its refund.`;
     }
   });
+  if (preview.credit) {
+    ends.push(
+      say(
+        "The {amount} you have to spend with the {term:business} goes when your data is erased.",
+        {
+          amount: money(preview.credit.amount, preview.credit.currency),
+        },
+      ),
+    );
+  }
   const cancelled = preview.orders.map(
     (order) =>
       `Your unpaid order of ${accountDay(order.createdAt, locale)} (${order.lines.join(", ") || "an order"}, ${money(order.total, order.currency)}) is cancelled. You were not charged for it.`,

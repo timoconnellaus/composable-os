@@ -62,7 +62,7 @@ async function settings(ctx: ExtensionContext): Promise<Record<string, unknown>>
 /** Which declared words say why the host passed a waiter over (ADR 0520's reasons). */
 export function passedOverChoice(
   reason: string | null,
-): "noUsesLeft" | "notLive" | "notCovered" | "other" {
+): "noUsesLeft" | "notLive" | "notCovered" | "onHold" | "limited" | "other" {
   switch (reason) {
     case "no_uses_left":
       return "noUsesLeft";
@@ -71,6 +71,10 @@ export function passedOverChoice(
       return "notLive";
     case "not_covered":
       return "notCovered";
+    case "on_hold":
+      return "onHold";
+    case "limited":
+      return "limited";
     default:
       return "other";
   }

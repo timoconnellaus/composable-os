@@ -16,7 +16,11 @@ import { Page } from "./page.tsx";
 
 export type OneToOneEntryHooks = Pick<
   BookingsHooks,
-  "useMyOneToOnes" | "useOneToOneTimes" | "useCancelOneToOne" | "useMoveOneToOne"
+  | "useMyOneToOnes"
+  | "useOneToOneTimes"
+  | "useCancelOneToOne"
+  | "useMoveOneToOne"
+  | "useGiveBirthDate"
 >;
 
 /** The calendar's page for a one to one, by the object it is a record of. */

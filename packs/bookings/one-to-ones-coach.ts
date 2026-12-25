@@ -388,6 +388,9 @@ export const coachTimes = defineTool({
   },
 });
 
+/** What stops the person rather than the time, and the desk may see to. */
+const DESK_ONLY = new Set(["on_hold", "limited", "ages", "birth_date_needed"]);
+
 export const coachBookNext = defineTool({
   description:
     "The signed-in {term:staffmember} books the same client's next one to one like one of their own: the " +
@@ -456,8 +459,12 @@ export const coachBookNext = defineTool({
       }
     } catch (error) {
       const refusal = refusalOf(error, "book");
-      return refusal.reason === "taken"
-        ? { ...refusal, message: "You are on something else then. Pick another time." }
+      if (refusal.reason === "taken") {
+        return { ...refusal, message: "You are on something else then. Pick another time." };
+      }
+      // Only the desk books someone anyway, or adds their date of birth.
+      return DESK_ONLY.has(refusal.reason)
+        ? { ...refusal, message: `${refusal.message} Ask the desk to book it.` }
         : refusal;
     }
   },

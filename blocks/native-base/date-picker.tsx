@@ -56,6 +56,8 @@ export type WheelOptions = {
   minuteStep?: number;
   /** The years a date offers; a hundred back to ten ahead of this year by default. */
   years?: { from: number; to: number };
+  /** Where a date's wheels start with none held, YYYY-MM-DD; today by default. */
+  startAt?: string;
 };
 
 const NOT_SET = "Not set";
@@ -234,7 +236,8 @@ export type DatePickerFieldProps = FieldCommon &
 export function DatePickerField(props: DatePickerFieldProps) {
   const { mode, label, caption, title, busy, testID } = props;
   const zone = props.mode === "time" || props.mode === "datetime" ? props.zone : undefined;
-  const start = () => pickerStart(mode, props.value, { zone, minuteStep: props.minuteStep });
+  const start = () =>
+    pickerStart(mode, props.value ?? props.startAt, { zone, minuteStep: props.minuteStep });
   const [parts, setParts] = useState<PickerParts | null>(() => (props.startOpen ? start() : null));
   const words = pickerWords(mode, props.value, zone);
   const wheels = parts ? pickerWheels(mode, parts, props) : [];

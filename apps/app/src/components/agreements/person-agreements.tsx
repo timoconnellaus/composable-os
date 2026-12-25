@@ -226,7 +226,13 @@ function MinorCard({
   canSet,
 }: {
   personId: string;
-  minor: { marked: boolean; dependant: boolean; markedBy: string | null; markedAt: string | null };
+  minor: {
+    marked: boolean;
+    dependant: boolean;
+    child: boolean;
+    markedBy: string | null;
+    markedAt: string | null;
+  };
   canSet: boolean;
 }) {
   const set = useOpMutation("agreement.setMinor", { invalidates: ["agreement.person"] });
@@ -249,11 +255,13 @@ function MinorCard({
         />
         <FieldLabel htmlFor="minor-mark">A minor: a parent or guardian agrees for them</FieldLabel>
         <span className="text-muted-foreground w-full text-sm" data-testid="minor-state">
-          {minor.dependant
+          {minor.child && minor.dependant
             ? "A child of a family link: only a parent or guardian, or a paper form, counts."
             : minor.marked
               ? `Marked by ${minor.markedBy ?? "staff"} on ${formatDate(minor.markedAt)}. Until a parent or guardian is linked, or paper is recorded, nothing can be bought or booked for them.`
-              : "Treated as an adult. The host holds no date of birth."}
+              : minor.child
+                ? "A child by their date of birth. Until a parent or guardian is linked, or paper is recorded, nothing can be bought or booked for them."
+                : "Treated as an adult."}
         </span>
       </CardContent>
     </Card>

@@ -102,6 +102,22 @@ export function isolationSuite(how: string, call: CallFn): void {
     // Each with a child staff linked to them (stage 31a step 6, ADR 0540).
     a = await createCustomer(admin, "A", { family: true });
     b = await createCustomer(admin, "B", { family: true });
+    // Each and each one's child with a date of birth, given by staff (stage 144, ADR 2040): B's is a
+    // secret like any other value of theirs.
+    for (const [customer, dates] of [
+      [a, ["1968-04-12", "2015-06-30"]],
+      [b, ["1971-08-23", "2016-11-05"]],
+    ] as const) {
+      const people = [customer.principal.personId, customer.dependants[0] as string];
+      for (const [i, personId] of people.entries()) {
+        await invoke(
+          "person.birthDate.set",
+          { personId, birthDate: dates[i] as string },
+          context(admin),
+        );
+      }
+    }
+    b.secrets.push("1971-08-23", "2016-11-05");
     supplier = await createSupplier(admin);
     // Stage 27 (ADR 0438): what the public may read, and what it may not.
     shows = await createShows(admin);

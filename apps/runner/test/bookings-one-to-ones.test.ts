@@ -122,6 +122,8 @@ interface Answer {
   freeUntil?: string | null;
   startsAt?: string;
   endsAt?: string;
+  code?: string | null;
+  anyway?: string | null;
 }
 const call = <T = Answer>(
   name: string,
@@ -573,6 +575,129 @@ describe("whose it is (criterion 4)", () => {
     expect(asked.result).toBe("refused");
     expect(await left(pass)).toBe(9);
     expect((await get(APPT, booked.appointmentId as string)).state).toBe("booked");
+  });
+});
+
+describe("someone who may not book just now (stages 144 and 146)", () => {
+  /** Someone with one booked, the coach who gives it, and another time to move it to. */
+  async function booked(label: string) {
+    const coach = await newCoach();
+    const { serviceId } = await newOneToOne([coach]);
+    const who = await member(label);
+    const t = at(4);
+    const one = await call(
+      "bookOneToOne",
+      { serviceId, startsAt: iso(t), payThere: true },
+      as(who),
+    );
+    expect(one.result).toBe("booked");
+    const id = one.appointmentId as string;
+    return {
+      who,
+      serviceId,
+      id,
+      book: () =>
+        call("bookOneToOne", { serviceId, startsAt: iso(t + 2 * HOUR), payThere: true }, as(who)),
+      move: () => call("moveOneToOne", { appointmentId: id, startsAt: iso(t + 3 * HOUR) }, as(who)),
+      next: () =>
+        call(
+          "coachBookNext",
+          { appointmentId: id, startsAt: iso(t + 7 * DAY) },
+          staff({ user: coach.user }),
+        ),
+      desk: (extra = {}) =>
+        call(
+          "moveAppointment",
+          { appointmentId: id, startsAt: iso(t + 3 * HOUR), ...extra },
+          staff(),
+        ),
+    };
+  }
+
+  it("on hold: neither books nor moves, and what is booked stays", async () => {
+    const one = await booked("held");
+    const words = "Your last two payments failed";
+    await run(
+      "person.hold.start",
+      { personId: one.who.personId, until: iso(at(20)).slice(0, 10), words, note: "Private 7f3" },
+      staff(),
+    );
+    const refused = { result: "refused", reason: "on_hold", code: "person_on_hold" };
+    const told = await one.book();
+    expect(told).toMatchObject(refused);
+    expect(told.message).toContain(words);
+    const move = await one.move();
+    expect(move).toMatchObject(refused);
+    expect(move.message).toContain(words);
+    expect(move.message).toContain("This booking stays as it is.");
+    // The coach is told they are on hold and who can help, never why.
+    const next = await one.next();
+    expect(next).toMatchObject(refused);
+    expect(next.message).toContain("Ask the desk to book it.");
+    expect(JSON.stringify([told, move, next])).not.toContain("Private 7f3");
+    expect(JSON.stringify(next)).not.toContain(words);
+    expect((await get(APPT, one.id)).state).toBe("booked");
+    // The desk is stopped the same way, and may go ahead with a reason.
+    expect(await one.desk()).toMatchObject({ reason: "on_hold", anyway: "person_on_hold" });
+    const moved = await one.desk({
+      anyway: { rules: ["person_on_hold"], reason: "Agreed at the desk" },
+    });
+    expect(moved.result).toBe("booked");
+  });
+
+  it("outside what they can book: told to talk to the desk", async () => {
+    const one = await booked("limited");
+    await run(
+      "person.limit.set",
+      {
+        personId: one.who.personId,
+        only: [{ object: "bookings.service", id: (await newOneToOne([])).serviceId }],
+      },
+      staff(),
+    );
+    const refused = { result: "refused", reason: "limited", code: "person_limited" };
+    expect(await one.book()).toMatchObject(refused);
+    expect((await one.move()).message).toContain("This booking stays as it is.");
+    expect(await one.next()).toMatchObject(refused);
+  });
+
+  it("an age: asks for a date of birth, then goes by it", async () => {
+    const one = await booked("ages");
+    await run(
+      "record.update",
+      { object: "bookings.service", id: one.serviceId, values: { agesFrom: 16 } },
+      staff(),
+    );
+    const { personId } = one.who;
+    const needed = { result: "refused", reason: "birth_date_needed" };
+    const asked = await one.book();
+    expect(asked).toMatchObject({
+      ...needed,
+      ages: { personId, self: true, words: "16 and over" },
+    });
+    expect(await one.move()).toMatchObject({ ...needed, ages: { personId, self: true } });
+    const next = await one.next();
+    expect(next).toMatchObject(needed);
+    expect(next.message).toContain("Ask the desk to book it.");
+    const born = (age: number) =>
+      run(
+        "person.birthDate.set",
+        { personId, birthDate: `${new Date().getUTCFullYear() - age - 1}-01-01` },
+        staff(),
+      );
+    await born(13);
+    const refused = { result: "refused", reason: "ages" };
+    const young = await one.book();
+    expect(young).toMatchObject(refused);
+    expect(young.message).toContain("is for 16 and over");
+    const move = await one.move();
+    expect(move).toMatchObject(refused);
+    expect(move.message).toContain("This booking stays as it is.");
+    expect(await one.next()).toMatchObject(refused);
+    expect((await get(APPT, one.id)).state).toBe("booked");
+    await born(30);
+    expect((await one.move()).result).toBe("booked");
+    expect((await one.book()).result).toBe("booked");
   });
 });
 

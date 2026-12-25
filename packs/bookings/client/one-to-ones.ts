@@ -3,7 +3,10 @@
 // share. As the rest of this entry it holds no rule: what is offered, when, what pays, what it
 // costs and until when it is free are the host's answers, shown as they come.
 import {
+  type AgeRefusal,
   type AgreementsOutcome,
+  ageRefusal,
+  asksBirthDate,
   formatClock,
   formatDay,
   formatMajor,
@@ -187,6 +190,9 @@ export type OneToOneStep = "pick" | "time" | "check";
 export type OneToOnePay = string;
 export type OneToOneBooked = Extract<Out<"x.bookings.bookOneToOne">, { result: "booked" }>;
 
+/** A refusal that a date of birth settles, and whose it is. */
+type BirthDateAsked = AgeRefusal & { personId: string };
+
 /**
  * Booking one, step by step: who for, how long and with whom (`pick`), a time (`time`), and what
  * pays (`check`). What is chosen is kept going back and forth; a time someone else took meanwhile
@@ -209,6 +215,7 @@ export function useOneToOneBooking(
   const [payWith, setPayWith] = useState<OneToOnePay | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [due, setDue] = useState<RefusedDocument[] | null>(null);
+  const [birth, setBirth] = useState<BirthDateAsked | null>(null);
 
   const child = people.find((p) => p.personId === personId && !p.self) ?? null;
   const length = service.lengths.find((l) => l.id === lengthId) ?? service.lengths[0];
@@ -266,9 +273,12 @@ export function useOneToOneBooking(
       );
     } catch (error) {
       setDue(null);
+      setBirth(null);
       setProblem(noAnswer(error));
       return;
     }
+    // Whatever the answer, a date of birth given a moment ago is behind them.
+    setBirth(null);
     if (outcome.kind === "due") {
       setDue(outcome.documents);
       return;
@@ -281,6 +291,11 @@ export function useOneToOneBooking(
     const answer = outcome.value;
     if (answer.result === "booked") {
       onBooked(answer, child?.name ?? null);
+      return;
+    }
+    const age = ageRefusal(answer);
+    if (asksBirthDate(age)) {
+      setBirth(age);
       return;
     }
     if (answer.reason === "taken" || answer.reason === "nobody_free") {
@@ -308,6 +323,8 @@ export function useOneToOneBooking(
     problem,
     /** What must be agreed to first (stage 44): the app's own step, then `confirm` again. */
     due,
+    /** Whose date of birth it needs first (stage 144): asked in place, then `confirm` again. */
+    birth,
     booking: book.isPending,
     /** Why the time picked cannot be booked: the host's words, with the times left that day. */
     refused: check.data?.result === "refused" ? check.data : null,
@@ -343,7 +360,10 @@ export function useOneToOneBooking(
     },
     payWith: setPayWith,
     confirm,
-    notNow: () => setDue(null),
+    notNow() {
+      setDue(null);
+      setBirth(null);
+    },
     back() {
       setProblem(null);
       if (step === "check") void times.refetch?.();
@@ -380,6 +400,7 @@ export function useOneToOneChange(
   const [asked, setAsked] = useState<OneToOneCancel | null>(null);
   const [moving, setMoving] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  const [birth, setBirth] = useState<(BirthDateAsked & { startsAt: string }) | null>(null);
   const times = bookings.useOneToOneTimes(
     moving && one.serviceId
       ? {
@@ -413,6 +434,9 @@ export function useOneToOneChange(
     moving,
     problem,
     times,
+    /** Whose date of birth a move needs first: asked in place, then `moveTo` its time again. */
+    birth,
+    notNow: () => setBirth(null),
     busy: cancel.isPending || move.isPending,
     askCancel,
     keep: () => setAsked(null),
@@ -449,7 +473,14 @@ export function useOneToOneChange(
       setProblem(null);
       try {
         const answer = await move.mutateAsync({ appointmentId: one.id, startsAt });
+        // Whatever the answer, a date of birth given a moment ago is behind them.
+        setBirth(null);
         if (answer.result === "refused") {
+          const age = ageRefusal(answer);
+          if (asksBirthDate(age)) {
+            setBirth({ ...age, startsAt });
+            return;
+          }
           setProblem(answer.message);
           await times.refetch?.();
           return;
@@ -459,6 +490,7 @@ export function useOneToOneChange(
           t("gym.oneToOne.movedTo", { time: dayAndTime(answer.startsAt, answer.timeZone) }),
         );
       } catch (error) {
+        setBirth(null);
         setProblem(noAnswer(error));
       }
     },

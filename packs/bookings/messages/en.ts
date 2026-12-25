@@ -52,6 +52,7 @@ export const WORDS: Record<string, string> = {
   "gym.app.home.notLoaded": "We could not load your bookings.",
   "gym.app.home.tryAgain": "Try again",
   "gym.app.newCodeIn": "New code in {seconds} seconds",
+  "gym.app.openingHours": "Opening hours",
   "gym.app.tab.account": "Account",
   "gym.app.tab.book": "Book",
   "gym.app.tab.calendar": "Calendar",
@@ -66,6 +67,7 @@ export const WORDS: Record<string, string> = {
   "gym.app.undo": "Undo",
   "gym.bookings.aPlaceThatComesFreeBefore":
     "A place that comes free before {time} is booked for you, and you get an email.",
+  "gym.bookings.ages": "Ages",
   "gym.bookings.addToWaitlist": "Add {name} to the waitlist",
   "gym.bookings.bookSomeoneIn": "Book someone in",
   "gym.bookings.bookSomeoneInto": "Book someone into {className}",
@@ -73,6 +75,7 @@ export const WORDS: Record<string, string> = {
   "gym.bookings.bookedNamed": "Booked: {className}, {when}",
   "gym.bookings.bookedWith": "Booked with {membershipName}.",
   "gym.bookings.cancelClass": "Cancel class",
+  "gym.bookings.onHold": "On hold",
   "gym.bookings.cancelForFree": "Cancel for free",
   "gym.bookings.cancelFreeUntil": "Cancel for free until {time}",
   "gym.bookings.cancelNamed": "Cancel {className}, {when}?",

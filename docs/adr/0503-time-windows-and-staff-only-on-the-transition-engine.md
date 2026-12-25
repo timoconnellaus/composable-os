@@ -90,3 +90,10 @@ keeps its own answer (`not_free_time`, [ADR 0763](0763-the-customers-check-on-a-
 
 A move may declare a window for customers alone (`customerWindow`), in place of the shared one. A
 booking's client may move it until a late cancel would begin, and staff until it starts.
+
+## Amended 2026-12-25: a rule about the person comes before the windows (stage 146)
+
+An object with `personRules` is asked about its Person first
+([ADR 2060](2060-one-place-that-says-whether-a-person-may-book.md)). Staff are not bound by the
+windows, as before, but are refused for someone on hold until they give a reason
+(`anyway: { reason }`), kept on the record.

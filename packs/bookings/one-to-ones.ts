@@ -5,10 +5,17 @@
 // cancel or a move is free and who may owe are all the host's (index.ts). A tool asks, and reports
 // what the host answered.
 //
-// A refusal the host makes that these do not know (an age, a membership on hold, a rule a later
-// stage adds) goes back with the host's own code and sentence.
-import { defineTool, type ExtensionContext, OpsCallError, z } from "@composable-os/sdk";
-import { byIds, detailsOf, familyOf, flag, num, text } from "./tools.ts";
+// A refusal the host makes that these do not know (a rule a later stage adds) goes back with the host's own code and sentence.
+import {
+  AGE_RULES,
+  agesRefusal,
+  agesRefusalOf,
+  defineTool,
+  type ExtensionContext,
+  OpsCallError,
+  z,
+} from "@composable-os/sdk";
+import { byIds, detailsOf, familyOf, flag, num, personRuleOf, text } from "./tools.ts";
 
 export const APPOINTMENT = "bookings.appointment";
 export const SERVICE = "bookings.service";
@@ -297,6 +304,9 @@ export const refused = z.object({
       "not_started",
       "not_today",
       "changed",
+      ...AGE_RULES,
+      "on_hold",
+      "limited",
       "other",
     ])
     .describe(
@@ -304,13 +314,17 @@ export const refused = z.object({
         "nobody who gives it is free then. not_open, closed: outside when it may be booked. " +
         "nothing_pays: nothing they hold covers it (detail says why). price_changed: it costs " +
         "something else now. too_late: past when it is free to cancel or move, or started. " +
-        "late_now: a cancel they were told was free is late now. other: another of the " +
+        "late_now: a cancel they were told was free is late now. ages: it is for other ages. " +
+        "birth_date_needed: it has ages and no date of birth is held; the customer gives it once " +
+        "(see ages), then tries again. on_hold: their bookings are on hold, until when in " +
+        "message. limited: outside what this one person can book. other: another of the " +
         "business's rules, in `code` and `message` as the host gave them.",
     ),
   message: z.string().describe("What to do next, in words the person can be shown"),
   code: z.string().nullable().describe("The host's own code for the rule"),
   detail: z.string().nullable(),
   times: z.array(timeOut).describe("With taken: the times left that day"),
+  ages: agesRefusal.optional(),
 });
 export type Refused = z.infer<typeof refused>;
 
@@ -337,6 +351,13 @@ export function refusalOf(error: unknown, what: "book" | "move" | "cancel" | "ma
   const code = typeof details.rule === "string" ? details.rule : null;
   // What must be agreed first goes back as it is, for the app to show (stage 44, ADR 0644).
   if (code === "agreements_due" || code === "agreements_changed") throw error;
+  // About the person, not the time: on hold, outside what they can book, or their age. A booking
+  // being moved is not touched by it, and they are told so.
+  const stays = what === "move" ? " This booking stays as it is." : "";
+  const person = personRuleOf(error);
+  if (person) return no(person.reason, `${person.message}${stays}`, { code });
+  const aged = agesRefusalOf(error);
+  if (aged) return { ...no(aged.reason, `${aged.message}${stays}`, { code }), ages: aged.ages };
   if (error.code === "not_found") {
     return details.object === "person"
       ? no("not_found", "You cannot book for that person.", { code })

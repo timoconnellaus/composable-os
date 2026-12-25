@@ -35,13 +35,14 @@ import { Button } from "../ui-button/button.tsx";
 import { FieldError } from "../ui-field/field.tsx";
 import { ToggleGroup, ToggleGroupItem } from "../ui-toggle-group/toggle-group.tsx";
 import { MemberAgreementStep } from "../web-agree/agreement-step.tsx";
+import { BirthDateStep } from "../web-birth-date/birth-date-step.tsx";
 
 /** How many days the strip shows: as far as the host is asked for times. */
 const STRIP_DAYS = 28;
 
 export type BookOneToOneHooks = Pick<
   BookingsHooks,
-  "useFamily" | "useOneToOneTimes" | "useOneToOneCheck" | "useBookOneToOne"
+  "useFamily" | "useOneToOneTimes" | "useOneToOneCheck" | "useBookOneToOne" | "useGiveBirthDate"
 >;
 export type OneToOneAgreements = Pick<AgreementsHooks, "useDue" | "useAccept">;
 
@@ -80,6 +81,24 @@ export function BookOneToOne({
         title={service.title}
         problem={t("gym.oneToOne.agreeFirst", { titles: run.due.map((d) => d.title).join(", ") })}
       />
+    );
+  }
+  if (run.birth) {
+    return (
+      <Page
+        key="birth"
+        back={t("gym.oneToOne.checkAndBook")}
+        onBack={run.notNow}
+        title={service.title}
+      >
+        <BirthDateStep
+          asked={run.birth}
+          hooks={bookings}
+          continueLabel={t("gym.oneToOne.book")}
+          onGiven={() => void run.confirm()}
+          onCancel={run.notNow}
+        />
+      </Page>
     );
   }
   if (run.step === "time") return <PickTime key="time" run={run} service={service} />;

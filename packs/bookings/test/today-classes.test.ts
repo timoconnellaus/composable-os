@@ -20,6 +20,7 @@ const klass = (id: string, start: string, end: string, extra: Record<string, unk
   available: 5,
   state: "scheduled",
   staffOnly: false,
+  ages: null,
   weekly: false,
   ...extra,
 });

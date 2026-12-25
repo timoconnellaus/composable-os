@@ -23,6 +23,7 @@ import { Notice } from "../native-base/notice.tsx";
 import { Sheet } from "../native-base/sheet.tsx";
 import { Text } from "../native-base/text.tsx";
 import { theme } from "../native-base/theme.ts";
+import { BirthDateStep } from "../native-birth-date/birth-date-step.tsx";
 import { CouldNotLoad, Loading, Times } from "./book-one-to-one.tsx";
 import { Page } from "./page.tsx";
 
@@ -39,7 +40,10 @@ export function MyOneToOnePage({
   toPhone,
   said,
 }: {
-  bookings: Pick<BookingsHooks, "useOneToOneTimes" | "useCancelOneToOne" | "useMoveOneToOne">;
+  bookings: Pick<
+    BookingsHooks,
+    "useOneToOneTimes" | "useCancelOneToOne" | "useMoveOneToOne" | "useGiveBirthDate"
+  >;
   one: MyOneToOne;
   /** The child it is for; nothing for the member's own. */
   forName?: string | null;
@@ -62,6 +66,19 @@ export function MyOneToOnePage({
     stale: onStale,
   });
   const title = one.title ?? t("gym.oneToOne.one");
+  const { birth } = run;
+  if (birth) {
+    return (
+      <BirthDateStep
+        asked={birth}
+        hooks={bookings}
+        back={t("gym.oneToOne.moveTo")}
+        onBack={run.notNow}
+        submitLabel={t("gym.oneToOne.move")}
+        onGiven={() => run.moveTo(birth.startsAt)}
+      />
+    );
+  }
   if (run.moving) {
     const days = run.times.data?.days ?? [];
     return (

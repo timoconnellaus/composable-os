@@ -61,7 +61,14 @@
 // a class changed or cancelled by the gym, the reminder before a class (a date-relative trigger
 // in minutes, ADR 0570) with an add-to-calendar file (ADR 0571), a drop-in's refund made; and
 // tell staff of a class whose list was not taken. They write nothing.
-import { adopt, archetypes, defineExtension } from "@composable-os/sdk";
+import {
+  AGES,
+  adopt,
+  ageFields,
+  anywayFields,
+  archetypes,
+  defineExtension,
+} from "@composable-os/sdk";
 import { bookingsAutomations } from "./automations.ts";
 import { bookingsDashboards } from "./dashboards.ts";
 import { memberOneToOneTools } from "./one-to-ones.ts";
@@ -107,6 +114,9 @@ import {
   timetable,
   undoAttended,
 } from "./tools.ts";
+
+/** A class type's ages, which whoever may book it reads (ADR 2041). */
+const AGE_READS = [AGES.from, AGES.to, AGES.in];
 
 /** Weekday values a series' `weekdays` uses (ADR 0500). */
 const WEEKDAYS = [
@@ -321,6 +331,7 @@ export default defineExtension({
     // agreement.listHealthNotes: the "health note" mark beside a name on a class list (stage 44,
     // decision 18), a yes or no per Person on the class's bookings (the host reads them) and
     // nothing of the form; the host gives it only when a person called the tool themselves.
+    // person.may: the "on hold" mark beside a name on a class list (stage 146), never why.
     // outside.classes: the day's classes in the booking system's loaded timetable, for the classes
     // view on a screen (stage 83 step 5, decision 17): times, names and coaches' first names only.
     operations: [
@@ -336,6 +347,7 @@ export default defineExtension({
       "extensionSettings.list",
       "notification.send",
       "agreement.listHealthNotes",
+      "person.may",
       "staffing.free",
       "staffing.week",
       // One to ones (stage 152): what a client holds that could pay, before they book; and, on the
@@ -346,6 +358,8 @@ export default defineExtension({
       "staffing.hours.list",
       // A wall screen's classes: the booking system's timetable file (stage 83 step 5).
       "outside.classes",
+      // A special day (stage 145): whether that date has hours of its own.
+      "openingHours.day.get",
     ],
     modules: ["ops", "routine-mail", "email-send", "storage"],
   },
@@ -371,12 +385,16 @@ export default defineExtension({
       // 1350; the owner, 2026-12-22): the public timetable shows the stream a class is in. One
       // booked by staff only is not theirs to read; a member staff booked in reads it through
       // their booking. Its rules are read through the class by the host.
-      public: { read: ["name", "order", "stream"], when: { field: "staffOnly", is: false } },
+      public: {
+        read: ["name", "order", "stream", ...AGE_READS],
+        when: { field: "staffOnly", is: false },
+      },
       customerVia: {
         from: "bookings.booking",
         field: "classType",
-        read: ["name", "order", "stream"],
+        read: ["name", "order", "stream", ...AGE_READS],
       },
+      ages: AGES,
       fields: {
         name: { type: "text", label: "Name", required: true },
         order: { type: "number", label: "Order" },
@@ -440,6 +458,8 @@ export default defineExtension({
           description: "{Term:customers} cannot book its classes themselves; staff book them in.",
           personApproves: true,
         },
+        // Who may book its classes, by age on the day of the class (stage 144, ADR 2041).
+        ...ageFields(),
         // Preparation and pack-down (stage 45 decision 19, ADR 0627): minutes added to the coach's
         // pay hours for each class of this type. Pay only: they never make two classes clash.
         rosterBeforeMinutes: {
@@ -497,7 +517,7 @@ export default defineExtension({
       icon: "door-open",
       titleField: "name",
       // Made by hand in the admin (ADR 1050): the New button's words and what it asks.
-      byHand: { label: "New room", fields: ["name", "places", "exclusive"] },
+      byHand: { label: "New room", fields: ["name", "places", "exclusive", "hours"] },
       description: "Where classes are held.",
       navigation: "settings",
       place: { key: "bookings" },
@@ -520,9 +540,23 @@ export default defineExtension({
             "refused while two classes still to come overlap in it.",
           default: false,
         },
+        // When it is open (stage 145, ADR 2051): the host answers from this and the business's
+        // hours. Hours of its own are set on Settings, Opening hours. Empty reads as the first.
+        hours: {
+          type: "select",
+          label: "Open",
+          description:
+            "When people can use the room. Set hours of its own on Settings, Opening hours.",
+          options: [
+            { value: "business", label: "Same as the {term:business}" },
+            { value: "staffed", label: "Only when staffed" },
+            { value: "own", label: "Its own hours" },
+          ],
+        },
         notes: { type: "longText", label: "Notes" },
       },
-      public: { read: ["name"] },
+      keepsHours: { field: "hours" },
+      public: { read: ["name", "hours"] },
     },
     staffmember: {
       // Was `coach` (stage 78 step 3, ADR 1130): renamed in place where a host holds it.
@@ -957,6 +991,8 @@ export default defineExtension({
           description: "The booking this one replaced when staff moved it to this class.",
         },
         note: { type: "longText", label: "Staff note" },
+        // "Book anyway" (stage 144, ADR 2041): what staff let them past, written by the desk's tools.
+        ...anywayFields(),
         // Who ticked the name (or marked a no-show), and when (step 7): the coach who was first.
         markedAt: {
           type: "datetime",
@@ -997,7 +1033,7 @@ export default defineExtension({
           format: "reason",
           readOnly: true,
           description:
-            "The host's reason (no_uses_left, ended, not_live, not_covered…), shown in words.",
+            "The host's reason (no_uses_left, ended, not_live, not_covered, on_hold…), shown in words.",
         },
       },
       states: {
@@ -1106,6 +1142,15 @@ export default defineExtension({
       // A class's bookings are the list its coach reads (stage 44, ADR 0643): the host may mark a
       // health note beside each Person on it, asked for by the class's id only.
       healthNotes: { list: "class", person: "person" },
+      // The class type's ages (stage 144, ADR 2041): how old they are on the day of the class.
+      agesOf: {
+        person: "person",
+        of: "class.classType",
+        on: "class.startsAt",
+        zone: "class.timezone",
+        enter: ["booked", "waiting"],
+        anyway: "anywayRules",
+      },
       // Before a booking (stage 44, ADRs 0641 and 0644): checked when a caller makes one booked
       // or waiting, or a waiter takes a free place, for the booking's Person; a drop-in at its
       // order. The host's own moves (promotion, a paid drop-in) are not.
@@ -1117,6 +1162,18 @@ export default defineExtension({
         person: "person",
         // The timetable and drop-in blocks show what is due and let a person agree (step 5).
         inlineStep: true,
+      },
+      // Someone on hold, or outside what they can book, is refused by the host before a booking of
+      // theirs is made, waited for or moved in from the waitlist (stage 146, ADR 2060). Hours are
+      // the class's own.
+      personRules: {
+        person: "person",
+        enter: ["pending", "waiting", "booked"],
+        at: "class.startsAt",
+        zone: "class.timezone",
+        what: ["class.classType"],
+        cancel: "cancelled_by_us",
+        anyway: "anywayRules",
       },
       // A place on the class while held, booked, attended or a no-show (ADR 0501).
       // Its waitlist (ADR 0520): a place given back before the class type's "waitlist stops"
@@ -1262,6 +1319,7 @@ export default defineExtension({
         "their own (stage 152).",
       navigation: "settings",
       place: { key: "bookings" },
+      ages: AGES,
       fields: {
         title: { type: "text", label: "Title", required: true },
         description: { type: "longText", label: "Description" },
@@ -1340,6 +1398,8 @@ export default defineExtension({
           "A cancel this close to the start or closer is late and keeps the session it used. " +
             "Empty: the organisation's setting.",
         ),
+        // Who may book it, by age on the day (stage 144, ADR 2041).
+        ...ageFields(),
         whoBooks: {
           type: "select",
           label: "Who books it",
@@ -1665,6 +1725,8 @@ export default defineExtension({
           description: "The appointment this one replaced when it was moved to another time.",
         },
         note: { type: "longText", label: "Staff note" },
+        // "Book anyway" (stage 144, ADR 2041): what staff let them past, written by the desk's tools.
+        ...anywayFields(),
         markedAt: {
           type: "datetime",
           label: "Attendance marked",
@@ -1876,6 +1938,25 @@ export default defineExtension({
           released: "cancelled_by_us",
         },
       },
+      // The same question before a one-to-one session (stage 146, ADR 2060).
+      personRules: {
+        person: "person",
+        enter: ["pending", "unpaid", "booked"],
+        at: "startsAt",
+        zone: "timezone",
+        what: ["service"],
+        cancel: "cancelled_by_us",
+        anyway: "anywayRules",
+      },
+      // The service's ages (stage 144, ADR 2041), on the day of the appointment.
+      agesOf: {
+        person: "person",
+        of: "service",
+        on: "startsAt",
+        zone: "timezone",
+        enter: ["booked"],
+        anyway: "anywayRules",
+      },
       // Booked by its client (stage 49 step 6, stage 152): their own, and a parent or guardian
       // staff linked to a child the child's too (ADR 0540); never anyone else's. The host picks
       // the room; the price, what is owed and a move are the pack's tools' alone to set.
@@ -1965,6 +2046,8 @@ export default defineExtension({
         "madeBy",
         "movedFrom",
         "note",
+        "anywayRules",
+        "anywayReason",
         "markedAt",
         "markedBy",
         "markedByName",

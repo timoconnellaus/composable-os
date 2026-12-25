@@ -442,6 +442,29 @@ const REFUSALS: Refusal[] = [
         { rule: "checkout_open" },
       ),
   },
+  // Credit and gift cards (migration 2350, ADR 2150): spent somewhere else a moment before, or
+  // given a moment before by the same person.
+  {
+    rules: ["core_stored_value_short"],
+    refuse: () =>
+      new ConflictError("There is not that much left: some of it was just used. Look again.", {
+        rule: "credit_short",
+      }),
+  },
+  {
+    rules: ["core_stored_value_ledger", "core_stored_value_kept", "core_stored_value_fixed"],
+    refuse: () =>
+      new ConflictError("This credit changed a moment ago, so nothing was done. Look again.", {
+        rule: "credit_changed",
+      }),
+  },
+  {
+    rules: ["core_stored_value_given"],
+    refuse: () =>
+      new ConflictError("You gave other credit a moment ago, so this was not given. Try again.", {
+        rule: "credit_limit",
+      }),
+  },
   {
     rules: ["core_order_checkout_stale"],
     refuse: () =>
@@ -1299,6 +1322,14 @@ const REFUSALS: Refusal[] = [
     rules: ["core_agreement_minor_self"],
     refuse: () =>
       new ForbiddenError("A parent or guardian agrees for you.", { rule: "agreement_minor" }),
+  },
+  // A parent agreeing for a dependant whose date of birth says they are grown (migration 2240).
+  {
+    rules: ["core_agreement_not_a_minor"],
+    refuse: () =>
+      new ForbiddenError("They are old enough to agree for themselves.", {
+        rule: "agreement_not_a_minor",
+      }),
   },
   // An agreement's copy (migration 0854, ADR 0645): where it goes is the host's records', and
   // never changes once written. The message names the rule, never the address.

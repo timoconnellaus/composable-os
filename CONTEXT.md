@@ -1342,6 +1342,20 @@ price, and `open` or `closed` (a person closes one; the last open one never). Ne
 public reads a public open location's name, short name, address and zone (ADR 0916).
 _Avoid_: site (a site is a client app), branch (except in trades), the location hint
 
+**Opening hours** (stage 145, ADR 2050)
+When a location is open: the weekly times people may be there. **Staffed hours** are the weekly
+times someone is on. Both are kept for each location and answered by the host
+(`openingHours.now`), with when each next changes. Not set says nothing; an empty list is never.
+_Avoid_: open hours (when one member of staff takes appointments), usual hours (Rostering's word),
+business hours
+
+**Special day** (stage 145, ADRs 2050 and 2053)
+A date on which a location's opening hours or staffed hours differ: other hours, closed, or the
+usual ones. The next 12 months' public holidays are listed as special days on the usual hours. One
+that stops the day's classes is the same thing as a **closure** on the timetable: making either
+shows in both.
+_Avoid_: exception (a person's day in Rostering), holiday (say public holiday)
+
 **Area** (stage 99, planned)
 A part of a location where things happen or stand: a gym's floor or studio room, a depot's yard. A
 base record (`area`) inside one location, with a name and a capacity that is only a guide. Bookings'
@@ -2447,9 +2461,27 @@ _Avoid_: profile field, persona
 **Birthday**
 A Person's day and month of birth, never a year: optional, given by the member in My account or
 recorded by staff, and the day a birthday journey starts on, in the business's time zone. It says
-nothing of age; a minor is still what the family link or the Minor mark says. In no view or export,
+nothing of age: that is the **date of birth**, which the birthday follows while one is held. In no view or export,
 gone with an erase; a merge keeps the survivor's unless it has none (stage 53, ADR 0803).
-_Avoid_: date of birth, DOB, age
+_Avoid_: DOB, age
+
+**Date of birth** (stage 144, ADR 2040)
+A Person's full date of birth, optional, kept apart from the Person: read by them, someone they are
+linked to as a child, and a person on the staff; never in a list, search, export, dashboard or an
+assistant's answer. Everything else is told an **age**, worked out on a day in the business's time
+zone. It decides who is a **child**: under the business's signing age (18, or 16).
+_Avoid_: DOB, birthday (the day and month only)
+
+**Ages** (stage 144, ADR 2041)
+Who a class type, a one to one, a plan or a pass is for by age: a youngest, an oldest or both, in
+years, or months for little ones; empty for everyone. The host checks them wherever someone books
+or buys. Shown as "Ages 6 to 12", "16 and over".
+_Avoid_: age restriction, age gate
+
+**Book anyway** (stage 144, ADR 2041)
+A person on the staff letting one person past a rule that refused them, with a reason or none, kept
+on the booking with the rules passed. Never an assistant's.
+_Avoid_: override, force
 
 **Headless entry**
 A pack's functions and hooks over the typed client, with no markup (`<package>/headless`); the
@@ -2696,6 +2728,19 @@ link stops it at once; a merge re-points links, an erase deletes them. Decided a
 seam alone.
 _Avoid_: parent account, family account, sub-account, linked member
 
+**On hold** (stage 146)
+A person who can't book, or can't come in, or neither, until a day or until staff end it. A **hold**
+(`core_person_stop`, ADR 2060) has the words the person reads, a private note only staff with
+`people:hold` read, what it covers, and who set and ended it. Several can be live, and the latest end
+wins. Money owed is the same thing worked out by the host, with no row. A held person can still open
+their account, pay and read messages. Staff may **book anyway**, with a reason kept on the booking.
+_Avoid_: blocked, banned, stopped, suspended, frozen (a membership is paused, which is about money)
+
+**Booking limit** (stage 146)
+What one person can book, when it is not everything their membership covers: only some things, only
+some hours, until a day (`core_person_limit`, ADR 2063). Set on their page as "What they can book".
+_Avoid_: restriction (a practitioner's, below), quota, cap
+
 **Practitioner** (stage 43, proposed)
 An outside person the business invited (a physiotherapist, a dietitian), with a **discipline** (a
 label) and a **practice** (the outside business they work for). A fourth kind of caller beside
@@ -2857,8 +2902,8 @@ the host's answers.
 _Avoid_: checkout gate, consent screen
 
 **Minor** (for agreements; stage 44, built in step 2)
-A Person who is a dependant of a live family link, or whom staff have marked as a minor (the host
-holds no date of birth; `agreement.setMinor`, a person with `people:link`). Only a guardian's
+A Person who is a **child** (by their date of birth where one is held, ADR 2040; else a dependant of
+a live family link), or whom staff have marked as a minor (`agreement.setMinor`, a person with `people:link`). Only a guardian's
 acceptance or a paper form counts for them, never their own, and the database refuses their own.
 
 **Ask** (a parent or guardian to agree; stage 44, ADR 1900)
@@ -3618,7 +3663,20 @@ Money sent back to the buyer on one of an order's payments, the way it came. On 
 payment: staff with the refund permission ask; a person approves it in the Approvals inbox (never
 an AI); the order shows it once the provider confirms (ADR 0429). On a recorded payment: a person
 with the refund permission pays it back and records how (`order.recordRefund`); nothing is sent
-(ADR 0694).
+(ADR 0694). What credit or a gift card paid goes back onto it at once, and money a card paid can go
+back as credit instead when the buyer agreed (ADR 2153).
+
+**Credit**
+Money a person has with the business and can spend there: from a refund, a gift, a prize or a gift
+card. One balance for each person and currency, used first at any checkout that is not a plan. It
+cannot be swapped for cash. The Gym product says "Gym credit" (the glossary's word for the business,
+then "credit"). Its entries are the ledger `core_stored_value_entry` (stage 155, ADR 2150).
+_Avoid_: wallet, account balance (what someone owes), points, credits (a pass's uses)
+
+**Gift card**
+An amount bought for someone and emailed to them with a code on a chosen day. The code adds the money
+to a person's credit, or pays towards one order (stage 155, ADR 2152).
+_Avoid_: voucher (a promise of a named thing, stage 34 step 7), promo code (a discount)
 
 **Event** (Ticketing)
 Something tickets are sold for: a camp, a workshop, a night, with its times, its own time zone,

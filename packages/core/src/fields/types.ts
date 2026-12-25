@@ -9,6 +9,7 @@ import type {
   ArchetypeMark,
   CalendarWord,
   DocumentRuleSpec,
+  PersonRulesManifest,
 } from "@composable-os/sdk";
 
 export type FieldType =
@@ -254,12 +255,25 @@ export interface ObjectDefinition {
   allowance?: AllowanceDefinition;
   /** Extension objects: records that are discounts, priced by the host (stage 34, ADR 0693). */
   discount?: DiscountDefinition;
+  /** Extension objects: who it is for by age (stage 144, ADR 2041), local field names. */
+  ages?: { from: string; to: string; in: string };
+  /** Extension objects: what a record is checked against by age (ADR 2041), as declared. */
+  agesOf?: {
+    person: string;
+    of: string;
+    on?: string;
+    zone?: string;
+    enter: readonly string[];
+    anyway?: string;
+  };
   /**
    * Extension objects: an agreement point (stage 44, ADR 0641), as declared (it names no field the
    * registry renames; `person` and `enter` are local names, read only from step 3 on).
    */
   /** Extension objects: a health-note list (stage 44, ADR 0643), local field names. */
   healthNotes?: { list: string; person: string };
+  /** Extension objects of a shipped pack: records that book a Person (stage 146, ADR 2060). */
+  personRules?: PersonRulesManifest;
   /**
    * Extension objects: restricted fields (stage 54 step 2, ADR 0811). Never in `fields`: their
    * values are kept in core_restricted_value, in no view, list, filter, search or export. The
@@ -316,6 +330,8 @@ export interface ObjectDefinition {
   quoted?: import("@composable-os/sdk").QuotedSpec;
   /** Extension objects: a claim on a thing (a room) for the record's time (stage 49, ADR 0765). */
   occupies?: OccupiesDefinition;
+  /** Extension objects: the select field saying when a record is open (stage 145, ADR 2051). */
+  keepsHours?: { field: string };
   /**
    * Extension objects: which location each record is at (stage 64, ADR 0911): a relation field of
    * the record to one location, or (`via`) that field of the record a relation names.

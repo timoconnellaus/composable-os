@@ -109,6 +109,7 @@ export const portal: AccountPortal = {
       native: { block: "memberships-native-mine", export: "MyMembershipsScreen" },
     },
     { key: "orders", pack: null, label: "Orders", order: 60, web: null, native: null },
+    { key: "credit", pack: null, label: "Gym credit", order: 65, web: null, native: null },
     { key: "agreements", pack: null, label: "Agreements", order: 70, web: null, native: null },
     { key: "family", pack: null, label: "Family", order: 80, web: null, native: null },
     { key: "payment", pack: null, label: "Payment method", order: 85, web: null, native: null },
@@ -574,6 +575,7 @@ export const memberships: {
   },
   plans: {
     currency: "GBP",
+    for: { personId: "p_10", name: "Rachel Moore", self: true, age: null },
     plans: [
       {
         id: "pln_offpeak",
@@ -582,6 +584,8 @@ export const memberships: {
         description: null,
         price: 45,
         uses: null,
+        ages: null,
+        fits: true,
         per: null,
         trialDays: 7,
         classTypes: [],
@@ -596,6 +600,8 @@ export const memberships: {
         description: null,
         price: 65,
         uses: null,
+        ages: null,
+        fits: true,
         per: null,
         trialDays: 7,
         classTypes: [],

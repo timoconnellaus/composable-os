@@ -46,6 +46,7 @@ The same for the app, the website, the desk and the assistant:
 | A longer one uses more than one session, and gives back as many | `allowance.spends.units` (ADR 2120) |
 | Paid at the gym only where the service allows it | `allowance.spends.owed` (ADR 2120) |
 | Only for themselves or a child staff linked to them, from what that person holds | `customer`, the allowance (ADRs 0540, 0494) |
+| On hold, outside what they can book, or the wrong age: neither booked nor moved, and what is booked stays. No date of birth held: asked for in place. A coach is told to ask the desk, which may go ahead | `personRules`, `agesOf` (ADRs 2060, 2041) |
 | How far ahead, how late, and until when a cancel or a move is free | `states` windows (ADRs 0503, 2121) |
 
 ## Settings

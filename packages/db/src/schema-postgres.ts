@@ -29,6 +29,7 @@ import type {
   CustomerEmailChangeEnd,
   CustomerLinkState,
   CustomerStatus,
+  DayAs,
   EraseRequestStatus,
   ExtensionSchemaStatus,
   ExtensionSource,
@@ -2547,6 +2548,38 @@ export interface CoreLocationTable {
   updated_by: ColumnType<string | null, string | null | undefined, string | null>;
 }
 
+export interface CoreLocationHoursTable {
+  location_id: string;
+  open: ColumnType<JsonValue | null, JsonInput | null | undefined, JsonInput | null>;
+  staffed: ColumnType<JsonValue | null, JsonInput | null | undefined, JsonInput | null>;
+  region: ColumnType<string | null, string | null | undefined, string | null>;
+  updated_at: ColumnType<Instant, Instant | Date, Instant | Date>;
+  updated_by: ColumnType<string | null, string | null | undefined, string | null>;
+}
+
+export interface CoreSpecialDayTable {
+  id: string;
+  location_id: string;
+  day: CalendarDate;
+  name: string;
+  open_as: DayAs;
+  open_hours: ColumnType<JsonValue | null, JsonInput | null | undefined, JsonInput | null>;
+  staffed_as: DayAs;
+  staffed_hours: ColumnType<JsonValue | null, JsonInput | null | undefined, JsonInput | null>;
+  things: ColumnType<JsonValue, JsonInput | undefined, JsonInput>;
+  closures: ColumnType<JsonValue, JsonInput | undefined, JsonInput>;
+  updated_at: ColumnType<Instant, Instant | Date, Instant | Date>;
+  updated_by: ColumnType<string | null, string | null | undefined, string | null>;
+}
+
+export interface CoreOwnHoursTable {
+  object_type: string;
+  record_id: string;
+  hours: ColumnType<JsonValue, JsonInput, JsonInput>;
+  updated_at: ColumnType<Instant, Instant | Date, Instant | Date>;
+  updated_by: ColumnType<string | null, string | null | undefined, string | null>;
+}
+
 export interface CoreMediaTable {
   id: string;
   kind: ColumnType<
@@ -2796,6 +2829,80 @@ export interface CoreOrderAdjustmentTable {
   removed_by: ColumnType<string | null, string | null | undefined, string | null>;
 }
 
+export interface CoreStoredValueTable {
+  id: string;
+  kind: "credit" | "gift_card";
+  person_id: ColumnType<string | null, string | null | undefined, string | null>;
+  currency: string;
+  balance: ColumnType<number, number | undefined, number>;
+  main: ColumnType<boolean, boolean | undefined, boolean>;
+  created_at: ColumnType<Instant, Instant | Date, Instant | Date>;
+  updated_at: ColumnType<Instant, Instant | Date, Instant | Date>;
+}
+
+export interface CoreStoredValueLotTable {
+  id: string;
+  stored_value_id: string;
+  remaining: number;
+  expires_at: ColumnType<Instant | null, Instant | Date | null | undefined, Instant | Date | null>;
+  created_at: ColumnType<Instant, Instant | Date, Instant | Date>;
+}
+
+export interface CoreStoredValueEntryTable {
+  id: string;
+  stored_value_id: string;
+  lot_id: string;
+  kind: "issue" | "hold" | "spend" | "release" | "refund" | "expire" | "void";
+  amount: number;
+  rule: "staff" | "refund" | "order" | "gift_card" | "bought" | "expired" | "erased" | "reward";
+  order_id: ColumnType<string | null, string | null | undefined, string | null>;
+  payment_id: ColumnType<string | null, string | null | undefined, string | null>;
+  refund_id: ColumnType<string | null, string | null | undefined, string | null>;
+  from_id: ColumnType<string | null, string | null | undefined, string | null>;
+  expires_at: ColumnType<Instant | null, Instant | Date | null | undefined, Instant | Date | null>;
+  by_user: ColumnType<string | null, string | null | undefined, string | null>;
+  approval: ColumnType<string | null, string | null | undefined, string | null>;
+  why: ColumnType<string | null, string | null | undefined, string | null>;
+  created_at: ColumnType<Instant, Instant | Date, Instant | Date>;
+}
+
+export interface CoreGiftCardTable {
+  id: string;
+  order_id: string;
+  amount: number;
+  state: "unpaid" | "live" | "void";
+  buyer_person_id: ColumnType<string | null, string | null | undefined, string | null>;
+  from_name: ColumnType<string | null, string | null | undefined, string | null>;
+  to_name: ColumnType<string | null, string | null | undefined, string | null>;
+  to_email: ColumnType<string | null, string | null | undefined, string | null>;
+  message: ColumnType<string | null, string | null | undefined, string | null>;
+  send_on: CalendarDate;
+  mail: "none" | "queued" | "sending" | "sent" | "failed" | "cancelled";
+  mail_key: ColumnType<string | null, string | null | undefined, string | null>;
+  mail_attempts: ColumnType<number, number | undefined, number>;
+  mail_next_at: ColumnType<
+    Instant | null,
+    Instant | Date | null | undefined,
+    Instant | Date | null
+  >;
+  mail_claimed_at: ColumnType<
+    Instant | null,
+    Instant | Date | null | undefined,
+    Instant | Date | null
+  >;
+  mail_error: ColumnType<string | null, string | null | undefined, string | null>;
+  sent_at: ColumnType<Instant | null, Instant | Date | null | undefined, Instant | Date | null>;
+  created_at: ColumnType<Instant, Instant | Date, Instant | Date>;
+  updated_at: ColumnType<Instant, Instant | Date, Instant | Date>;
+}
+
+export interface CoreGiftCardCodeTable {
+  code_hash: string;
+  gift_card_id: string;
+  created_at: ColumnType<Instant, Instant | Date, Instant | Date>;
+  stopped_at: ColumnType<Instant | null, Instant | Date | null | undefined, Instant | Date | null>;
+}
+
 export interface CoreOrderCheckoutTable {
   provider: string;
   ref: string;
@@ -2805,6 +2912,7 @@ export interface CoreOrderCheckoutTable {
   kind: "full" | "deposit" | "balance" | "part";
   created_at: ColumnType<Instant, Instant | Date, Instant | Date>;
   tax_lines: ColumnType<JsonValue | null, JsonInput | null | undefined, JsonInput | null>;
+  credit: ColumnType<number, number | undefined, number>;
 }
 
 export interface CoreOrderDeliveryTable {
@@ -3376,6 +3484,14 @@ export interface CorePersonAnswerTable {
   at: ColumnType<Instant, Instant | Date, Instant | Date>;
 }
 
+export interface CorePersonBirthDateTable {
+  person_id: string;
+  birth_date: ColumnType<CalendarDate, CalendarDate, CalendarDate>;
+  given_by: "person" | "guardian" | "staff";
+  set_by: string | null;
+  set_at: ColumnType<Instant, Instant | Date, Instant | Date>;
+}
+
 export interface CorePersonCarerTable {
   id: string;
   person_id: string;
@@ -3415,6 +3531,52 @@ export interface CorePersonEmailsTable {
   is_primary: ColumnType<boolean, boolean | undefined, boolean>;
   position: ColumnType<number, number | undefined, number>;
   live: ColumnType<boolean, boolean | undefined, boolean>;
+  created_at: ColumnType<Instant, Instant | Date, Instant | Date>;
+}
+
+export interface CorePersonStopTable {
+  id: string;
+  person_id: string;
+  kind: "staff" | "health" | "suspended" | "missed" | "owing" | "other";
+  covers: "bookings" | "door" | "both";
+  words: ColumnType<string | null, string | null | undefined, string | null>;
+  note: ColumnType<string | null, string | null | undefined, string | null>;
+  starts_at: ColumnType<Instant, Instant | Date, Instant | Date>;
+  ends_at: ColumnType<Instant | null, Instant | Date | null | undefined, Instant | Date | null>;
+  set_by: ColumnType<string | null, string | null | undefined, string | null>;
+  set_at: ColumnType<Instant, Instant | Date, Instant | Date>;
+  ended_at: ColumnType<Instant | null, Instant | Date | null | undefined, Instant | Date | null>;
+  ended_by: ColumnType<string | null, string | null | undefined, string | null>;
+  rev: ColumnType<number, number | undefined, number>;
+}
+
+export interface CorePersonLimitTable {
+  person_id: string;
+  only_records: ColumnType<JsonValue, JsonInput | undefined, JsonInput>;
+  hours: ColumnType<JsonValue, JsonInput | undefined, JsonInput>;
+  ends_at: ColumnType<Instant | null, Instant | Date | null | undefined, Instant | Date | null>;
+  set_by: ColumnType<string | null, string | null | undefined, string | null>;
+  set_at: ColumnType<Instant, Instant | Date, Instant | Date>;
+  ended_at: ColumnType<Instant | null, Instant | Date | null | undefined, Instant | Date | null>;
+  ended_by: ColumnType<string | null, string | null | undefined, string | null>;
+  rev: ColumnType<number, number | undefined, number>;
+}
+
+export interface CorePersonStopMailTable {
+  id: string;
+  stop_id: string;
+  person_id: string;
+  what: "started" | "over";
+  to_address: string;
+  words: ColumnType<string | null, string | null | undefined, string | null>;
+  state: "queued" | "sending" | "sent" | "waiting" | "failed" | "cancelled";
+  send_key: string;
+  attempts: ColumnType<number, number | undefined, number>;
+  next_at: ColumnType<Instant | null, Instant | Date | null | undefined, Instant | Date | null>;
+  claimed_at: ColumnType<Instant | null, Instant | Date | null | undefined, Instant | Date | null>;
+  sent_at: ColumnType<Instant | null, Instant | Date | null | undefined, Instant | Date | null>;
+  pending_action_id: ColumnType<string | null, string | null | undefined, string | null>;
+  error: ColumnType<string | null, string | null | undefined, string | null>;
   created_at: ColumnType<Instant, Instant | Date, Instant | Date>;
 }
 
@@ -5082,6 +5244,9 @@ export interface PostgresCoreDatabase {
   core_leave_type: CoreLeaveTypeTable;
   core_load_guard: CoreLoadGuardTable;
   core_location: CoreLocationTable;
+  core_location_hours: CoreLocationHoursTable;
+  core_own_hours: CoreOwnHoursTable;
+  core_special_day: CoreSpecialDayTable;
   core_media: CoreMediaTable;
   core_media_caption: CoreMediaCaptionTable;
   core_memory: CoreMemoryTable;
@@ -5097,6 +5262,11 @@ export interface PostgresCoreDatabase {
   core_notifications: CoreNotificationsTable;
   core_order: CoreOrderTable;
   core_order_adjustment: CoreOrderAdjustmentTable;
+  core_gift_card: CoreGiftCardTable;
+  core_gift_card_code: CoreGiftCardCodeTable;
+  core_stored_value: CoreStoredValueTable;
+  core_stored_value_entry: CoreStoredValueEntryTable;
+  core_stored_value_lot: CoreStoredValueLotTable;
   core_order_checkout: CoreOrderCheckoutTable;
   core_order_delivery: CoreOrderDeliveryTable;
   core_order_grant: CoreOrderGrantTable;
@@ -5133,11 +5303,15 @@ export interface PostgresCoreDatabase {
   core_pending_action_records: CorePendingActionRecordsTable;
   core_person: CorePersonTable;
   core_person_answer: CorePersonAnswerTable;
+  core_person_birth_date: CorePersonBirthDateTable;
   core_person_carer: CorePersonCarerTable;
   core_person_code: CorePersonCodeTable;
   core_person_emails: CorePersonEmailsTable;
   core_person_link: CorePersonLinkTable;
   core_person_link_guard: CorePersonLinkGuardTable;
+  core_person_stop: CorePersonStopTable;
+  core_person_limit: CorePersonLimitTable;
+  core_person_stop_mail: CorePersonStopMailTable;
   core_person_phones: CorePersonPhonesTable;
   core_person_pin: CorePersonPinTable;
   core_person_signal: CorePersonSignalTable;

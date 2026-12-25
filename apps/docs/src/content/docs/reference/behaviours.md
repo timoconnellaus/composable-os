@@ -54,11 +54,29 @@ An agreement point (see AgreementsSpec, ADR 0641): where a business may need a p
 
 Declared as `agreements: AgreementsSpec` on an object. Declared by: [`bookings.booking`](/packs/bookings/data-model/), [`bookings.appointment`](/packs/bookings/data-model/), [`courses.course`](/packs/courses/data-model/), [`courses.bundle`](/packs/courses/data-model/), [`courses.plan`](/packs/courses/data-model/), [`courses.enrolment`](/packs/courses/data-model/), [`jobs.job`](/packs/jobs/data-model/), [`jobs.variation`](/packs/jobs/data-model/), [`memberships.plan`](/packs/memberships/data-model/), [`memberships.passtype`](/packs/memberships/data-model/), [`memberships.pass`](/packs/memberships/data-model/), [`shop.variant`](/packs/shop/data-model/), [`ticketing.tickettype`](/packs/ticketing/data-model/), [`ticketing.ticket`](/packs/ticketing/data-model/).
 
+## ages
+
+Who it is for by age (see AgesSpec, ADR 2041): the fields that hold its youngest and oldest age. Checked when someone buys it, and on the records that name it with `agesOf`.
+
+Declared as `ages: AgesSpec` on an object. Declared by: [`bookings.classtype`](/packs/bookings/data-model/), [`bookings.service`](/packs/bookings/data-model/), [`memberships.plan`](/packs/memberships/data-model/), [`memberships.passtype`](/packs/memberships/data-model/).
+
+## agesOf
+
+A record checked against the ages of what it is for (see AgesOfSpec, ADR 2041): a booking against its class's type, on the day of the class. The host refuses it for every caller.
+
+Declared as `agesOf: AgesOfSpec` on an object. Declared by: [`bookings.booking`](/packs/bookings/data-model/), [`bookings.appointment`](/packs/bookings/data-model/), [`memberships.pass`](/packs/memberships/data-model/).
+
 ## healthNotes
 
 A health-note list (see HealthNotesSpec, ADR 0643): this object's records make a list staff read (a class's bookings), on which the host may mark a yes on someone's health form.
 
 Declared as `healthNotes: HealthNotesSpec` on an object. Declared by: [`bookings.booking`](/packs/bookings/data-model/).
+
+## personRules
+
+Records that book a Person (see PersonRulesSpec, ADR 2060): the host asks whether they may book now (on hold, or limited) before one is made, whoever makes it. Shipped extensions only.
+
+Declared as `personRules: PersonRulesSpec` on an object. Declared by: [`bookings.booking`](/packs/bookings/data-model/), [`bookings.appointment`](/packs/bookings/data-model/).
 
 ## states
 
@@ -119,6 +137,12 @@ Declared as `team: TeamSpec` on an object. Declared by: [`programs.assignment`](
 A claim on a thing (see OccupiesSpec, ADR 0765): while live, the record takes the room (or chair, or hall) it names for its time. The host refuses, in the database, a second live record on the same thing at an overlapping time, whatever object it is.
 
 Declared as `occupies: OccupiesSpec` on an object. Declared by: [`bookings.class`](/packs/bookings/data-model/), [`bookings.appointment`](/packs/bookings/data-model/).
+
+## keepsHours
+
+When a record is open (see KeepsHoursSpec, ADR 2051): a select field saying whether a room keeps the business's hours, only its staffed hours, or its own. The host answers whether it is open now (`openingHours.now`).
+
+Declared as `keepsHours: KeepsHoursSpec` on an object. Declared by: [`bookings.room`](/packs/bookings/data-model/).
 
 ## located
 

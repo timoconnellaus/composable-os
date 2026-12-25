@@ -16,7 +16,7 @@ Drawn with dummy data.
 | Pack | [memberships](/packs/memberships/screens/) |
 | Add it | `cos add memberships-mine` |
 | Files | `mine.tsx`, `LICENSE` |
-| Depends on | [ui-button](/reference/blocks/ui-button/), [ui-card](/reference/blocks/ui-card/), [web-account-subscriptions](/reference/blocks/web-account-subscriptions/), [ui-select](/reference/blocks/ui-select/), [ui-field](/reference/blocks/ui-field/) |
+| Depends on | [ui-button](/reference/blocks/ui-button/), [ui-card](/reference/blocks/ui-card/), [web-account-subscriptions](/reference/blocks/web-account-subscriptions/), [ui-select](/reference/blocks/ui-select/), [ui-field](/reference/blocks/ui-field/), [web-birth-date](/reference/blocks/web-birth-date/) |
 | Packages | `@composable-os/client`, `@composable-os/pack-memberships` |
 
 ## Operations it calls
@@ -32,5 +32,6 @@ Through its hooks; the host decides what each caller may do.
 - [`subscription.change`](/reference/operations/subscription/#subscriptionchange)
 - [`subscription.coolingOff`](/reference/operations/subscription/#subscriptioncoolingoff)
 - [`subscription.coolOff`](/reference/operations/subscription/#subscriptioncooloff)
+- [`me.birthDate.set`](/reference/operations/me/#mebirthdateset)
 
 Source: [packs/memberships/blocks/memberships-mine](https://github.com/timoconnellaus/composable-os/tree/main/packs/memberships/blocks/memberships-mine).

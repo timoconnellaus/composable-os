@@ -5,7 +5,6 @@
 import type { ExtensionManifest, FieldManifest } from "@composable-os/sdk";
 import {
   CORE_PAGES,
-  CORE_RECORD_SECTIONS,
   CORE_ROLE_KEYS,
   CORE_SCREEN_KEYS,
   coreRecordSections,
@@ -225,7 +224,10 @@ export function coreTabsOf(
 ): readonly string[] {
   return (
     packs[object.split(".")[0] ?? ""]?.coreTabs?.[object] ??
-    coreRecordSections(object).map((section) => section.tab)
+    // A section that needs something a pack brings is in the pack's own tab, so it adds none.
+    coreRecordSections(object)
+      .filter((section) => !section.needs)
+      .map((section) => section.tab)
   );
 }
 
@@ -249,7 +251,7 @@ export function catalogOf(
     recordTabKeys[object] = keys;
   };
   for (const object of ["person", "organisation"] as const) {
-    for (const section of CORE_RECORD_SECTIONS[object]) add(object, section.tab);
+    for (const tab of coreTabsOf({}, object)) add(object, tab);
   }
   for (const facts of Object.values(packs)) {
     for (const [object, keys] of Object.entries(facts.recordTabs)) {

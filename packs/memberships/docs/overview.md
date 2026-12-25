@@ -3,7 +3,7 @@ title: Memberships
 summary: What a gym sells its members, membership plans paid every month and passes bought once, and the classes and one-to-one sessions each pays for.
 stage: 32
 spec: docs/stages/32-memberships.md
-adrs: [0485, 0487, 0489, 0493, 0494, 0510, 0511, 0512, 0513, 0530, 0531, 0532, 0647, 0764, 0980]
+adrs: [0485, 0487, 0489, 0493, 0494, 0510, 0511, 0512, 0513, 0530, 0531, 0532, 0647, 0764, 0980, 2040, 2041]
 ---
 
 ## What it is for
@@ -32,6 +32,9 @@ Bookings'. It needs no Programs.
   types and the services it covers (empty: every one); the days and times of day it allows. Each
   is copied from the plan or pass type onto what it grants, and nobody but the host changes it.
 
+- **Ages**: a plan or a pass type may be for some ages (6 to 12, 18 and over). It goes by the age of
+  the person who will hold it, never of who pays.
+
 ## How the pieces fit
 
 - Plans and pass types declare [`sellable`](/reference/behaviours/#sellable): a plan with
@@ -42,6 +45,9 @@ Bookings'. It needs no Programs.
   Bookings booking spends a use when it is booked, and an appointment does when the holder pays
   for sessions and covers its service. The database refuses a spend past the limit, for every
   actor.
+- Plans and pass types declare [`ages`](/reference/behaviours/#ages): the host refuses starting a
+  plan, changing to one, buying a pass or giving one to someone outside them, and says the age. A
+  person on the staff may give a pass anyway, which the pass keeps with the reason.
 - Buying asks the agreement point `membership` ([Agreements](/capabilities/agreements/)).
 
 - What a business's rules read (stage 82, ADR 1020): the pack's measures are the state of a
@@ -57,7 +63,8 @@ too. Where they sit is the client's preset's (the gym's Members), each place a f
 ## Main flows
 
 1. **Sell a plan or a pass.** A member buys on the web (`plans`, `passTypes`, `buy`); a verified
-   payment grants the membership or the pass.
+   payment grants the membership or the pass. Where one has ages, a parent sees the plans that fit
+   each child, and someone told a plan is not for them sees the ones that are.
 2. **Spend it.** Booking a class, or staff booking a one-to-one session for a client, spends a
    use from the holder whose use would lapse first; a cancel in time gives it back.
 3. **See what is left.** A member reads their own and a linked child's (`mine`); staff read a

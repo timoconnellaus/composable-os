@@ -237,6 +237,15 @@ const BEFORE: Record<string, Record<string, unknown>> = {
     titleField: "title",
   },
   "bookings.appointment": {
+    // Since stage 144: the ages of its service, and what staff let someone past.
+    agesOf: {
+      anyway: "anywayRules",
+      enter: ["booked"],
+      of: "service",
+      on: "startsAt",
+      person: "person",
+      zone: "timezone",
+    },
     agreements: {
       enter: ["booked"],
       inlineStep: true,
@@ -420,7 +429,21 @@ const BEFORE: Record<string, Record<string, unknown>> = {
         to: "bookings.appointment",
         type: "relation",
       },
-      note: { label: "Staff note", type: "longText" },
+      note: {
+        label: "Staff note",
+        type: "longText",
+      },
+      anywayRules: {
+        options: [
+          { value: "ages", label: "Outside the ages" },
+          { value: "birth_date_needed", label: "No date of birth" },
+          { value: "person_on_hold", label: "On hold" },
+          { value: "person_limited", label: "Outside what they can book" },
+        ],
+        readOnly: true,
+        type: "multiSelect",
+      },
+      anywayReason: { readOnly: true, type: "text" },
       markedAt: {
         description: "When it was marked attended or not come.",
         label: "Attendance marked",
@@ -466,7 +489,20 @@ const BEFORE: Record<string, Record<string, unknown>> = {
       starts: "startsAt",
       thing: "room",
     },
-    place: { key: "bookings", order: 33 },
+    // Whether the person may book at all (stage 146, ADR 2060).
+    personRules: {
+      anyway: "anywayRules",
+      at: "startsAt",
+      cancel: "cancelled_by_us",
+      enter: ["pending", "unpaid", "booked"],
+      person: "person",
+      what: ["service"],
+      zone: "timezone",
+    },
+    place: {
+      key: "bookings",
+      order: 33,
+    },
     plural: "Appointments",
     staffed: {
       account: "required",

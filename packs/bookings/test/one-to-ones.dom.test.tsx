@@ -133,6 +133,21 @@ const fromCalendar = (
     }),
   );
 };
+/** The host's answer when it holds no date of birth for the one asking. */
+const ages = {
+  personId: "per_priya",
+  name: "Priya",
+  self: true,
+  title: "Personal training",
+  words: "16 and over",
+  signIn: false,
+};
+const birthDateNeeded = {
+  result: "refused",
+  reason: "birth_date_needed",
+  message: "Personal training is for 16 and over. Add your date of birth to carry on.",
+  ages,
+} as never;
 const phoneOne = (whose: "mine" | "Leo", answers: Answers<BookingsOperations>) =>
   fromCalendar(whose === "mine" ? ENTRY : { ...ENTRY, ...LEOS }, answers);
 const webOne = async (whose: "mine" | "Leo", answers: Answers<BookingsOperations>) => {
@@ -321,6 +336,42 @@ describe.each([
     says("That time has just gone.");
   });
 
+  it("no date of birth held: asked for in place, with nothing booked or moved", async () => {
+    await open({ "x.bookings.bookOneToOne": () => birthDateNeeded });
+    await press("Personal training30");
+    await press("See times");
+    await press("6:30");
+    await press("Book");
+    says("Your date of birth");
+    says("Personal training is for 16 and over. We only ask once.");
+    await press("Check and book");
+    says("10 pack");
+    act(() => root.render(null));
+    await openOne("Leo", {
+      "x.bookings.oneToOneTimes": freeTimes,
+      "x.bookings.moveOneToOne": () => birthDateNeeded,
+    });
+    await press("Move");
+    await press("4:00");
+    says("Your date of birth");
+    await press("Move to");
+    says("4:00");
+  });
+
+  it("on hold: the host's words, on the page where they pressed Book", async () => {
+    const message = "Your bookings are on hold until 1 March. Message the gym.";
+    await open({
+      "x.bookings.bookOneToOne": () =>
+        ({ result: "refused", reason: "on_hold", message, times: [] }) as never,
+    });
+    await press("Personal training30");
+    await press("See times");
+    await press("6:30");
+    await press("Book");
+    says(message);
+    says("10 pack");
+  });
+
   it("offers nothing: says so", async () => {
     await open({
       "x.bookings.oneToOnes": { ...offered, services: [] },
@@ -329,6 +380,54 @@ describe.each([
     says("No one to ones to book");
     saysNo("Coming up");
   });
+});
+
+it("a date of birth given on the phone goes on to book, then to move", async () => {
+  const given: unknown[] = [];
+  const booked: unknown[] = [];
+  const answers: Answers<BookingsOperations> = {
+    "me.birthDate.set": ((input: unknown) => {
+      given.push(input);
+      return {};
+    }) as never,
+    "x.bookings.bookOneToOne": (input) => {
+      if (!given.length) return birthDateNeeded;
+      booked.push(input.startsAt);
+      return booking(input);
+    },
+    "x.bookings.oneToOneTimes": freeTimes,
+    "x.bookings.moveOneToOne": ((input: { startsAt: string }) => {
+      if (!given.length) return birthDateNeeded;
+      booked.push(input.startsAt);
+      return { result: "refused", reason: "ages", message: "You are 15.", ages };
+    }) as never,
+  };
+  const give = async (then: string) => {
+    says("Your date of birth");
+    await press("Not set");
+    await press("Save");
+    await press(then);
+  };
+  await phone(answers);
+  await press("Personal training30");
+  await press("See times");
+  await press("6:30");
+  await press("Book");
+  await give("Book");
+  expect(given).toEqual([{ birthDate: "1996-01-01" }]);
+  expect(booked).toEqual([at("06:30", dayAfter(1))]);
+  says("Booked with Tess");
+  given.length = 0;
+  booked.length = 0;
+  act(() => root.render(null));
+  await phoneOne("Leo", answers);
+  await press("Move");
+  await press("4:00");
+  await give("Move");
+  expect(booked).toEqual([at("16:00", dayAfter(2))]);
+  // Too young after all: said over the times, with the booking as it was.
+  says("You are 15.");
+  saysNo("Your date of birth");
 });
 
 describe("one opened from the phone's calendar", () => {

@@ -180,9 +180,9 @@ async function subscription(payer: Buyer, state: string): Promise<string> {
   return id;
 }
 
-/** The base sections every customer has: Payment method and the calendar's wait for a reason. */
+/** The base sections every customer has: Payment method, credit and the calendar's wait for a reason. */
 const BASE = BASE_PORTAL_SECTIONS.map((s) => s.key as string).filter(
-  (key) => !["payment", "calendar", "calendarLink"].includes(key),
+  (key) => !["payment", "credit", "calendar", "calendarLink"].includes(key),
 );
 
 beforeAll(async () => {

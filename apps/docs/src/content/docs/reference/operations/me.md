@@ -399,6 +399,57 @@ No fields.
 | `items[].usesLeft` | number or null | yes |   | A pass's uses left; null for other kinds |
 | `items[].link` | string or null | yes |   | form_to_fill: the personal link's id, sent back as linkId to open and answer the form (signed in only); null for other kinds |
 
+## me.birthDate.get
+
+Your own date of birth as the business has it, or that of someone you act for, as a signed-in customer. Null when none is held. Read-only.
+
+|  |  |
+| --- | --- |
+| Permission | `records:read` |
+| Risk | `read` |
+| Audiences | `customer` |
+| Actors | `human` |
+| Also | host-internal (`hostInternal`); not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `personId` | string |   | min length 1, max length 64 | Someone you act for (per_…); leave out for yourself |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `birthDate` | string or null | yes |   | YYYY-MM-DD; null when none is held |
+| `age` | integer or null | yes |   | Age today, in whole years |
+
+## me.birthDate.set
+
+Give your date of birth, or that of someone you act for, as a signed-in customer. Given once: the business changes it after that. Your birthday's day and month follow it.
+
+|  |  |
+| --- | --- |
+| Permission | `records:write` |
+| Risk | `write` |
+| Audiences | `customer` |
+| Actors | `human` |
+| Also | host-internal (`hostInternal`); not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `birthDate` | string | yes |   | A date of birth, YYYY-MM-DD |
+| `personId` | string |   | min length 1, max length 64 | Someone you act for (per_…); leave out for yourself |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `birthDate` | string or null | yes |   | YYYY-MM-DD; null when none is held |
+| `age` | integer or null | yes |   | Age today, in whole years |
+
 ## me.birthday.get
 
 Your birthday as the business has it, as a signed-in customer: day and month only, or null when none is recorded. Read-only.
@@ -865,6 +916,37 @@ No fields.
 | `primaryPhone` | string or null | yes |   |   |
 | `signInEmail` | string | yes |   | The address you sign in with: the one the emailed code verified, lower-cased. Not the Person's contact email (primaryEmail), which staff can change. The only address to trust when linking records kept elsewhere to this customer. |
 | `signInEmailVerified` | boolean | yes |   | Whether signInEmail was verified by an emailed code. True for every signed-in customer. |
+
+## me.may
+
+Whether you may book and come in right now, as a signed-in customer, or a child linked to you may (forPersonId): when your bookings are on hold, until when, why and what to do. Your account, what you owe and your messages stay open either way. Read-only.
+
+|  |  |
+| --- | --- |
+| Permission | `records:read` |
+| Risk | `read` |
+| Audiences | `customer` |
+| Also | host-internal (`hostInternal`); not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `forPersonId` | string |   | min length 1, max length 64 | A child linked to you; left out: yourself |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `book` | boolean | yes |   | They may book now |
+| `comeIn` | boolean | yes |   | They may come in now |
+| `bookFrom` | string or null | yes |   | When they may book again, when a date is known |
+| `comeInFrom` | string or null | yes |   |   |
+| `limited` | boolean | yes |   | They can book only some things, or only at some hours |
+| `message` | string or null | yes |   | What stops them from booking, in a sentence; null when nothing does |
+| `doorMessage` | string or null | yes |   | What stops them from coming in, in a sentence |
+| `steps` | array of `"message"`, `"pay"` | yes |   | What to do about it |
+| `limitMessage` | string or null | yes |   | Said of what a limit keeps from them |
 
 ## me.phone.check
 

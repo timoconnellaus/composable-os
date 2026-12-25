@@ -108,3 +108,8 @@ entry carries `break_minutes`, the unpaid break inside its hours; free times do 
 
 Free times take a length of the kind, and may answer until when each could still be cancelled for
 free, judged as the host would judge the cancel.
+
+## Note (2026-12-25, stage 145, ADR 2050): not the business's opening hours
+
+Open hours here are when one member of staff takes appointments. When the business is open, and when
+anyone is on, are a location's opening hours and staffed hours (ADR 2050). Neither reads the other.

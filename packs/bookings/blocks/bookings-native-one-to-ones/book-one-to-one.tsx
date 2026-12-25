@@ -38,6 +38,7 @@ import { OptionRow } from "../native-base/option-row.tsx";
 import { Row } from "../native-base/row.tsx";
 import { Text } from "../native-base/text.tsx";
 import { theme } from "../native-base/theme.ts";
+import { BirthDateStep } from "../native-birth-date/birth-date-step.tsx";
 import { Choices, DayStrip } from "./choices.tsx";
 import { Page } from "./page.tsx";
 
@@ -46,7 +47,7 @@ const STRIP_DAYS = 28;
 
 export type BookOneToOneHooks = Pick<
   BookingsHooks,
-  "useFamily" | "useOneToOneTimes" | "useOneToOneCheck" | "useBookOneToOne"
+  "useFamily" | "useOneToOneTimes" | "useOneToOneCheck" | "useBookOneToOne" | "useGiveBirthDate"
 >;
 export type OneToOneAgreements = Pick<AgreementsHooks, "useDue" | "useAccept"> & Partial<AskHooks>;
 
@@ -92,6 +93,18 @@ export function BookOneToOne({
         problem={t("gym.oneToOne.agreeFirst", {
           titles: run.due.map((d) => d.title).join(", "),
         })}
+      />
+    );
+  }
+  if (run.birth) {
+    return (
+      <BirthDateStep
+        asked={run.birth}
+        hooks={bookings}
+        back={t("gym.oneToOne.checkAndBook")}
+        onBack={run.notNow}
+        submitLabel={t("gym.oneToOne.book")}
+        onGiven={() => run.confirm()}
       />
     );
   }

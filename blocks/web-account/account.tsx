@@ -1,6 +1,7 @@
 // My account (stage 48), for the web: the signed-in customer's own area, one page of sections.
 // The base sections come with it: Calendar (everything booked, with `calendar` given) and Phone
-// calendar (its link for a calendar app, with `hostUrl` given too), Orders, Agreements, Family, Payment method (only for someone who
+// calendar (its link for a calendar app, with `hostUrl` given too), Orders, credit (only for someone
+// who has some, or where there are gift cards), Agreements, Family, Payment method (only for someone who
 // pays a subscription), Your details, Contact preferences (stage 30) and Sign-in and devices. The
 // packs' sections are passed in `sections`, each the pack's own block, and take their place by
 // `order` (a pack's come first).
@@ -33,6 +34,7 @@ import {
 import { type ComponentType, createElement, type ReactNode, useMemo } from "react";
 import { NeedsAttention } from "../web-account-attention/attention.tsx";
 import { ContactPreferences } from "../web-account-contact/contact.tsx";
+import { YourCredit, type YourCreditHooks } from "../web-account-credit/credit.tsx";
 import { DeleteAccount } from "../web-account-delete/delete.tsx";
 import { YourDetails } from "../web-account-details/details.tsx";
 import { SignInAndDevices } from "../web-account-devices/devices.tsx";
@@ -42,6 +44,7 @@ import { PaymentMethod } from "../web-account-payment/payment.tsx";
 import { YourCalendar } from "../web-calendar/calendar.tsx";
 import { CalendarLink } from "../web-calendar/calendar-link.tsx";
 import { MyAgreements } from "../web-my-agreements/my-agreements.tsx";
+import type { PayHooks } from "../web-pay/pay.tsx";
 
 /** A pack's section: its key, label and order, and what it draws (the pack's block). */
 export interface PackSection extends AccountSection {
@@ -103,6 +106,7 @@ type Hooks = Pick<
 export function MyAccount({
   account,
   agreements,
+  credit,
   calendar,
   hostUrl,
   book,
@@ -115,6 +119,11 @@ export function MyAccount({
 }: {
   account: Hooks;
   agreements: Pick<AgreementsHooks, "useDue" | "useMine" | "useAcceptance" | "useAccept">;
+  /**
+   * The credit hooks (`createCreditHooks`): their credit, gift cards, and credit used on an order.
+   * Without them the section is not shown and an order is paid on the provider's page alone.
+   */
+  credit?: YourCreditHooks & PayHooks;
   /** The customer's calendar (`createCalendarHooks`). Left out, the page has no Calendar. */
   calendar?: CalendarHooks;
   /** The host's own address, which the link for a calendar app starts with. */
@@ -155,7 +164,8 @@ export function MyAccount({
     ...(calendar && hostUrl
       ? { calendarLink: () => <CalendarLink calendar={calendar} hostUrl={hostUrl} /> }
       : {}),
-    orders: () => <YourOrders account={account} returnUrl={returnUrl} />,
+    orders: () => <YourOrders account={account} credit={credit} returnUrl={returnUrl} />,
+    ...(credit ? { credit: () => <YourCredit credit={credit} /> } : {}),
     agreements: () => <MyAgreements agreements={agreements} />,
     family: () => <YourFamily account={account} />,
     payment: () => <PaymentMethod account={account} returnUrl={returnUrl} />,
