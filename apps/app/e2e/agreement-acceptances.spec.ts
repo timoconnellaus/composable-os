@@ -1,7 +1,8 @@
 // Agreements, step 2 (stage 44, ADRs 0642 and 0643), one test per journey: a member agrees to a
 // document; a parent agrees for their child; staff record a paper form; staff email a copy of a
 // child's paper form to the parent they pick (ADR 0648); and a health "yes" is
-// read by staff with the health permission while a coach sees only the mark. Members call the
+// read by staff with the health permission while a coach sees only the mark; and a "yes" that holds
+// (stage 177), from Settings to the doctor's letter to the day they can train. Members call the
 // host's HTTP surface as a client app would (the Agree block is step 5); the staff side is the
 // Person page's Agreements tab. Documents attach to a fixture extension's agreement point (the
 // packs declare theirs in step 3). All text is fixture text, not wording anyone should use.
@@ -367,4 +368,78 @@ test("staff with the health permission read a health yes; a coach sees only the 
   );
   expect(refused.code).toBe("forbidden");
   await coach.close();
+});
+
+const LETTER = "%PDF-1.4\n1 0 obj\n<< /Type /Catalog >>\nendobj\ntrailer\n<< >>\n%%EOF\n";
+
+test("a yes holds a member until staff read their doctor's letter (stage 177)", async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  test.setTimeout(240_000);
+  const question = `Fixture heart ${unique()}?`;
+  const note = `Fixture note ${unique()}`;
+  const doc = await document(page, "health", {
+    questions: [{ key: "heart", text: question, noteOnYes: true }],
+  });
+  const member = await newMember(page, "letter");
+
+  // Off to start, under the warning; an admin turns it on and says what a yes does.
+  await open(page, "/settings/health");
+  await expect(page.getByTestId("health-lawyer")).toContainText("Have a lawyer look");
+  await page.getByRole("button", { name: "Turn on" }).click();
+  await expect(page.getByRole("button", { name: "Turn off" })).toBeVisible();
+  await page.getByRole("combobox", { name: `If they say yes to: ${question}` }).click();
+  await page.getByRole("option", { name: "stop them for a doctor's letter" }).click();
+  await expect(page.getByText("Saved. It counts for answers from now on.").first()).toBeVisible();
+
+  const client = await signIn(page, browser, baseURL ?? "", member.email);
+  await op(client.request, "me.agreements.accept", {
+    versionId: doc.versionId,
+    typedName: "Fixture Letter",
+    answers: [{ key: "heart", yes: true, note }],
+  });
+  // The person reads why; staff hear only that they are on hold.
+  const mine = async () =>
+    op<{ people: { personId: string; checks: { id: string; wants: string | null }[] }[] }>(
+      client.request,
+      "me.health",
+      {},
+    );
+  const [check] = (await mine()).people.find((p) => p.personId === member.id)?.checks ?? [];
+  expect(check?.wants).toBe("letter");
+  const may = () =>
+    op<{ items: { book: boolean; comeIn: boolean }[] }>(page.request, "person.may", {
+      personIds: [member.id],
+    });
+  expect((await may()).items[0]).toMatchObject({ book: false, comeIn: false });
+
+  const sent = await client.request.post("/api/v1/photos?use=private", {
+    data: Buffer.from(LETTER),
+    headers: { "content-type": "application/pdf", origin: new URL(baseURL ?? "").origin },
+  });
+  expect(sent.ok(), await sent.text()).toBe(true);
+  const { data: file } = (await sent.json()) as { data: { id: string } };
+  await op(client.request, "me.health.send", { checkId: check?.id, file: file.id });
+
+  // Today says there is a letter to read, and nothing of it; its page has the letter and answers.
+  await open(page, "/");
+  const row = page.getByTestId("health-waiting").locator("li", { hasText: member.given });
+  await expect(row).toContainText("sent a doctor's letter");
+  await expect(row).not.toContainText(note);
+  await row.getByRole("link").click();
+  await expect(page.getByRole("link", { name: "Open the letter" })).toBeVisible();
+  await expect(page.getByText(note)).toBeVisible();
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("Choose yes or not yet")).toBeVisible();
+  await page.getByRole("radio", { name: "Yes" }).click();
+  await page.getByLabel("For the coaches").fill("No jumping until 1 May");
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText(/can book now/).first()).toBeVisible();
+
+  expect((await may()).items[0]).toMatchObject({ book: true, comeIn: true });
+  await open(page, `/people/${member.id}?tab=agreements`);
+  await expect(page.getByTestId("person-health")).toContainText("No jumping until 1 May");
+  await client.close();
 });

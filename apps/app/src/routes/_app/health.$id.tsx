@@ -371,7 +371,7 @@ function DecisionForm({
         <>
           <div className="grid gap-1">
             <UntilSentence
-              before="until"
+              before="OK to train until"
               day={draft.until}
               onDayChange={(until) => change({ until })}
               first={nextDay(zone)}

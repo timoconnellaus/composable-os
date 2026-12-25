@@ -2808,6 +2808,19 @@ only to someone who may come in now, and to an admin who asks. Never in a messag
 answer. The button that shows it is **Get in**.
 _Avoid_: PIN (a Person's own), access code, tonight's code
 
+**Health check** (stage 177)
+What a yes on a health question opens when the business chose that it holds (`core_health_check`, ADR
+2370): somebody on the staff has to read it, or a **doctor's letter**, before the person can book or come
+in; or it holds for a number of days. Staff also start one for somebody hurt there. It ends with a
+**decision**: OK to train, OK with limits, or ask for more. While it is open the person is on hold, and
+only they read why. Off until a human admin turns it on.
+_Avoid_: medical clearance, screening, review (the pack), health flag
+
+**Health note** (stages 44 and 177)
+What a coach is told of somebody's health: a mark beside the name on a class list, and the **line for
+coaches** the people who read health answers wrote, such as "No jumping until 1 May". Never an answer.
+_Avoid_: medical note, condition
+
 **Booking limit** (stage 146)
 What one person can book, when it is not everything their membership covers: only some things, only
 some hours, until a day (`core_person_limit`, ADR 2063). Set on their page as "What they can book".

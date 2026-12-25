@@ -308,7 +308,7 @@ beforeAll(async () => {
 }, 60_000);
 
 describe("switched off, as every business starts", () => {
-  it("holds nobody, and only an admin who says a lawyer has looked turns it on", async () => {
+  it("holds nobody, and only an admin turns it on", async () => {
     await does("heart", "letter");
     const who = await buyer();
     await answer(who, ["heart"]);
@@ -323,17 +323,10 @@ describe("switched off, as every business starts", () => {
       keepYears: 7,
       childrenUntil: 25,
     });
-    expect(await refusal(run("health.settings.set", { on: true }, staff()))).toMatchObject({
-      details: { rule: "health_lawyer" },
-    });
     expect(
-      (
-        await refusal(
-          run("health.settings.set", { on: true, lawyerLooked: true }, staff(NOW, {}, coach)),
-        )
-      ).code,
+      (await refusal(run("health.settings.set", { on: true }, staff(NOW, {}, coach)))).code,
     ).toBe("forbidden");
-    await run("health.settings.set", { on: true, lawyerLooked: true }, staff());
+    await run("health.settings.set", { on: true }, staff());
 
     // Turned on, and what a question does set: an answer given before holds nobody.
     await does("sore", "read");

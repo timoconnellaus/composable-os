@@ -305,6 +305,10 @@ const REMAINING: Record<string, [reads: number, why: Why]> = {
   "operations/invoice.ts": [2, WHY.invoices],
   "operations/erasure.ts": [2, WHY.write],
   "operations/import.ts": [8, WHY.write],
+  // Health answers that hold (stage 177, ADR 2371): the names of the People whose checks a reader of
+  // health answers was given, and the name on the form a person takes to their doctor.
+  "operations/health.ts": [1, WHY.agreements],
+  "operations/me-health.ts": [1, WHY.agreements],
   "operations/inbox.ts": [2, WHY.inbox],
   "operations/text.ts": [4, WHY.texts],
   "texts/history.ts": [3, WHY.texts],

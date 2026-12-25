@@ -82,6 +82,15 @@ describe("Your health", () => {
     expect(el.textContent).not.toContain("Book a class");
   });
 
+  it("can be left for later, until the letter is sent", async () => {
+    const onBack = vi.fn();
+    const el = await draw(<HealthScreen {...parts(needsLetter)} back="Account" onBack={onBack} />);
+    await press(el, "I'll do it later");
+    expect(onBack).toHaveBeenCalledOnce();
+    unmount();
+    expect((await screen(letterSent)).textContent).not.toContain("I'll do it later");
+  });
+
   it("sends a photo of the letter as a private file, to the check it is for", async () => {
     const upload = vi.fn(async () => ({ id: "mfl_9" }) as SentPhoto);
     const el = await screen(needsLetter, { upload });

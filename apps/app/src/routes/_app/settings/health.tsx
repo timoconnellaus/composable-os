@@ -27,7 +27,6 @@ import {
   CardHeader,
   CardTitle,
 } from "@composable-os/ui/components/card";
-import { Checkbox } from "@composable-os/ui/components/checkbox";
 import { Field, FieldError, FieldLabel, Form } from "@composable-os/ui/components/field";
 import { SelectItem } from "@composable-os/ui/components/select";
 import { SettingSentence } from "@composable-os/ui/components/setting-sentence";
@@ -129,8 +128,6 @@ interface PartProps {
 
 /** On or off, under the warning that a lawyer looks first. */
 function OnOff({ settings, change, locked, isAdmin }: PartProps & { isAdmin: boolean }) {
-  const [looked, setLooked] = useState(false);
-  const [missed, setMissed] = useState(false);
   return (
     <Card>
       <CardHeader>
@@ -187,33 +184,13 @@ function OnOff({ settings, change, locked, isAdmin }: PartProps & { isAdmin: boo
             </AlertDialogContent>
           </AlertDialog>
         ) : (
-          <Form
-            className="flex flex-col gap-3"
-            onSubmit={(event) => {
-              event.preventDefault();
-              if (!looked) return setMissed(true);
-              void change({ on: true, lawyerLooked: true }, "Turned on");
-            }}
+          <Button
+            className="w-fit max-md:h-11"
+            disabled={locked}
+            onClick={() => void change({ on: true }, "Turned on")}
           >
-            <FieldLabel
-              htmlFor="health-lawyer-looked"
-              className="flex min-h-11 items-center gap-2 text-sm font-normal"
-            >
-              <Checkbox
-                id="health-lawyer-looked"
-                checked={looked}
-                aria-invalid={missed && !looked}
-                onCheckedChange={(checked) => setLooked(checked === true)}
-              />
-              A lawyer has looked at our questions and what they do
-            </FieldLabel>
-            {missed && !looked ? (
-              <FieldError>Have a lawyer look first, then tick this</FieldError>
-            ) : null}
-            <Button type="submit" className="w-fit max-md:h-11" disabled={locked}>
-              Turn on
-            </Button>
-          </Form>
+            Turn on
+          </Button>
         )}
       </CardContent>
     </Card>
@@ -223,7 +200,7 @@ function OnOff({ settings, change, locked, isAdmin }: PartProps & { isAdmin: boo
 const DOES: Record<Does, string> = {
   tell: "tell the people who read these",
   read: "stop them until we've read it",
-  letter: "stop them until we've read a doctor's letter",
+  letter: "stop them for a doctor's letter",
   days: "stop them for some days",
 };
 const DAYS = [3, 7, 14, 21, 28];

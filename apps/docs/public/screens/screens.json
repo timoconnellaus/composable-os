@@ -8,8 +8,8 @@
   "bookings-class-list": {
     "skin": "web",
     "width": 390,
-    "height": 551,
-    "fingerprint": "607193aa6f3b9948"
+    "height": 539,
+    "fingerprint": "eb971e75648e1016"
   },
   "bookings-coach-day": {
     "skin": "web",
@@ -483,7 +483,7 @@
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "72d971c7ea4f89aa"
+    "fingerprint": "41181e7da19068f3"
   },
   "native-account-attention": {
     "skin": "native",
@@ -592,6 +592,12 @@
     "width": 390,
     "height": 844,
     "fingerprint": "9ded3288a3b8654c"
+  },
+  "native-health": {
+    "skin": "native",
+    "width": 390,
+    "height": 844,
+    "fingerprint": "b2fa939704257c87"
   },
   "native-my-agreements": {
     "skin": "native",

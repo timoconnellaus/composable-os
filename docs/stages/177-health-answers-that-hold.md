@@ -16,7 +16,8 @@ by this spec, open to override".
 
 **It ships switched off and stays off for a real business until a lawyer has looked** (issue #1155):
 what a business may refuse someone for, what it must offer instead, and how long answers are kept.
-The settings page says so, and the host refuses to turn it on until a person says a lawyer has.
+The settings page says so at the top, and only a human admin turns it on. There is no box to tick that
+a lawyer has looked: the owner asked for no sign-off steps (correction of 2026-12-24).
 
 ## Goal
 

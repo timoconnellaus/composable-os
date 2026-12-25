@@ -59,6 +59,9 @@ export function HealthScreen({
   const { data, refetch } = asked;
   const people = healthPeople(data);
   const checks = people.flatMap((p) => p.checks);
+  const letterAsked = people.some(
+    (p) => !p.parentAnswers && p.checks.some((c) => c.wants === "letter" && !c.sentAt),
+  );
   const clear = checks.length > 0 && checks.every((c) => !c.held);
   return (
     <Screen>
@@ -87,6 +90,7 @@ export function HealthScreen({
             />
           ))}
           {clear && book ? <Button size="large" {...book} /> : null}
+          {letterAsked ? <Button quiet label="I'll do it later" onPress={onBack} /> : null}
         </>
       ) : (
         <EmptyState
@@ -310,7 +314,7 @@ function LetterForm({ onOpen }: { onOpen: () => Promise<void> }) {
   };
   return (
     <>
-      <Button quiet label="Get what to ask your doctor" busy={busy} onPress={() => void open()} />
+      <Button quiet label="Get a form for your doctor" busy={busy} onPress={() => void open()} />
       {failed ? (
         <Text tone="danger" accessibilityRole="alert">
           We couldn't get the form. Check your signal and try again.

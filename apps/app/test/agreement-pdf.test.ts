@@ -211,6 +211,28 @@ describe("a customer's own signed PDF", () => {
   });
 });
 
+describe("the form for a doctor (stage 177)", () => {
+  it("is drawn for the person whose letter is waited for, and not found for anyone else", async () => {
+    const id = `hck_${unique("pdf")}`;
+    await rawSql.run(
+      "INSERT INTO core_health_check (id, person_id, source, need, only_records, state, opened_at) VALUES (?, ?, 'hurt', 'letter', '[]', 'open', ?)",
+      id,
+      ada.personId,
+      new Date().toISOString(),
+    );
+    await rawSql.run(
+      "INSERT INTO core_settings (key, value, updated_at) VALUES ('health_holds', '{\"on\":true}', ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value",
+      new Date().toISOString(),
+    );
+    const path = `/api/v1/health/letter-form/${id}.pdf`;
+    await expectPdf(await bound(path, { method: "GET", headers: { cookie: ada.cookie } }));
+    await expectPdf(await onHost(path, ada.cookie));
+    for (const cookie of [bea.cookie, undefined]) {
+      expect((await onHost(path, cookie)).status).toBe(404);
+    }
+  });
+});
+
 describe("staff", () => {
   it("a person on the staff downloads any acceptance's PDF and a version's blank form", async () => {
     await expectPdf(await onHost(`/api/agreements/acceptances/${acceptanceId}.pdf`, admin.cookie));

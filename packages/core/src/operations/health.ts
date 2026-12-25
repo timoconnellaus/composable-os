@@ -1,7 +1,7 @@
 // Health answers that hold (stage 177, ADRs 2370 to 2374): what staff and the host do.
 //
 //   health.settings.get    staff              on or off, and how long things are good for and kept
-//   health.settings.set    a human admin      change it; turning it on says a lawyer has looked
+//   health.settings.set    a human admin      change it; it is off until one turns it on
 //   health.questions.get   staff              each health form's questions, and what a yes does
 //   health.questions.set   a human admin      what a yes on one question does, and what it holds
 //   health.waiting         agreements:health  what waits to be read, the oldest first
@@ -111,30 +111,20 @@ export const healthSettingsGet = defineOperation({
 export const healthSettingsSet = defineOperation({
   name: "health.settings.set",
   description:
-    "Change the health settings; what is left out stays. Turning it on needs `lawyerLooked`: what " +
+    "Change the health settings; what is left out stays. Ask a lawyer before turning it on: what " +
     "a business may turn someone away for, what it must offer instead and how long answers are " +
     "kept is the law's to say. Turned off, nobody is held by a health answer. How long things are " +
     "kept applies to whoever is erased from now on. Admins only, and only a human can call it.",
-  input: healthSettingsSchema
-    .partial()
-    .extend({ lawyerLooked: z.boolean().optional().describe("A lawyer has looked at it") })
-    .strict(),
+  input: healthSettingsSchema.partial().strict(),
   output: settingsOut,
   permission: "settings:manage",
   risk: "write",
   ...HUMAN,
   async handler(input, ctx) {
-    const { lawyerLooked, ...changed } = input;
     const before = await loadHealthSettings(ctx.db);
-    if (changed.on && !before.on && !lawyerLooked) {
-      throw new ValidationError("Have a lawyer look before you turn this on, and say they have.", {
-        field: "lawyerLooked",
-        rule: "health_lawyer",
-      });
-    }
     const after = healthSettingsSchema.parse({
       ...before,
-      ...Object.fromEntries(Object.entries(changed).filter(([, v]) => v !== undefined)),
+      ...Object.fromEntries(Object.entries(input).filter(([, v]) => v !== undefined)),
     });
     const value = JSON.stringify(after);
     ctx.write(

@@ -85,6 +85,10 @@ const OPENED = [
   // Getting in (stage 169, ADRs 2291 and 2292): may the caller come in now, and the door code.
   "me.getIn",
   "me.getIn.code",
+  // Your health (stage 177, ADRs 2370 to 2373): what is waited for, a letter sent, the doctor's form.
+  "me.health",
+  "me.health.letterForm",
+  "me.health.send",
   // Whether the caller may book and come in (stage 146, ADR 2060).
   "me.may",
   // Stage 30 step 3 (ADR 0673): checking one of the caller's own numbers by code.
@@ -149,6 +153,9 @@ describe("what this step opens", () => {
           "me.email.confirm",
           "me.getIn",
           "me.getIn.code",
+          "me.health",
+          "me.health.letterForm",
+          "me.health.send",
           "me.may",
           "me.phone.check",
           "me.phone.startCheck",

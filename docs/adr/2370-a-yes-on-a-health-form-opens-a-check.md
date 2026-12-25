@@ -22,7 +22,7 @@ business changes its mind about one question without asking everybody to agree a
    and everything either holds. Days off stand beside it, because they end by themselves.
 5. **A no does not close it.** Staff do, with a decision that is kept as it was said.
 6. **All of it hangs on one switch**, off. Off, no check is opened and none holds. Only a human admin
-   turns it on, and must say that a lawyer has looked.
+   turns it on, under a warning to have a lawyer look first.
 
 ## Consequences
 
