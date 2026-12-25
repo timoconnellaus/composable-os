@@ -81,7 +81,7 @@ function OwnWorkout({
   if (!detail.data) return <FieldError>{t("gym.own.notLoaded")}</FieldError>;
   const { exercises, logged } = detail.data;
   return (
-    <ul className="grid gap-1 text-sm" data-testid="own-workout">
+    <ul className="grid gap-1 text-sm">
       {exercises.map((e) => {
         const sets = logged.filter((l) => l.exercise === e.id).map((l) => l.actual);
         return (

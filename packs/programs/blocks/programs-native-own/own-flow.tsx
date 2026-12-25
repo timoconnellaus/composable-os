@@ -107,8 +107,8 @@ export function OwnWorkoutScreen({
   };
   useBack(back);
 
-  const left = draft.rest ? Math.ceil((draft.rest.ends - now) / 1000) : null;
-  const over = left !== null && left <= 0;
+  const restSeconds = draft.rest ? Math.ceil((draft.rest.ends - now) / 1000) : null;
+  const over = restSeconds !== null && restSeconds <= 0;
   useEffect(() => {
     if (!over) return;
     store.act({ type: "restOver" });
@@ -270,10 +270,10 @@ export function OwnWorkoutScreen({
         onMove={(id, to) => store.act({ type: "move", item: id, to })}
         onAdd={() => setAt("pick")}
         rest={
-          live && draft.rest && left !== null && left > 0
+          live && draft.rest && restSeconds !== null && restSeconds > 0
             ? {
-                clock: clockOf(left),
-                share: restShare(left, draft.rest.seconds),
+                clock: clockOf(restSeconds),
+                share: restShare(restSeconds, draft.rest.seconds),
                 actions: [
                   {
                     label: t("gym.own.lessRest"),

@@ -56,7 +56,7 @@ export function checkPrivateRecords(
     }
     if (kept === true || kept === "alone") {
       if (object.signedIn) {
-        contract(at, "Every record is private: signedIn would show them to every member");
+        contract(at, "Every record is private: signedIn would show them to every customer");
       }
       continue;
     }

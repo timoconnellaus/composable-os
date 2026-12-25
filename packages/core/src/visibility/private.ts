@@ -151,7 +151,7 @@ export function assertPrivateWriter(
     return;
   }
   throw new ForbiddenError(
-    `This ${object.label.toLowerCase()} is the member's own: only they can add or change it`,
+    `This ${object.label.toLowerCase()} is their own: only they can add or change it`,
     { rule: "private_record", object: object.name },
   );
 }

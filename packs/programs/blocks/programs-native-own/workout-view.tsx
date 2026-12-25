@@ -204,12 +204,12 @@ function useDragOrder(cards: readonly { id: string }[], onMove: (id: string, to:
   const place = (id: string, by: number) => {
     const at = cards.findIndex((c) => c.id === id);
     const step = by < 0 ? -1 : 1;
-    let left = Math.abs(by);
+    let way = Math.abs(by);
     let to = at;
     for (let next = at + step; cards[next]; next += step) {
       const height = (heights.current.get(cards[next]?.id ?? "") ?? 0) + theme.space.md;
-      if (left < height / 2) break;
-      left -= height;
+      if (way < height / 2) break;
+      way -= height;
       to = next;
     }
     return to;

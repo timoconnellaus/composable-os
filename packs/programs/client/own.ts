@@ -445,11 +445,8 @@ export function minutesOf(draft: OwnDraft, now: number): number | null {
 
 /** "Tuesday workout": the name of one nobody has named. */
 export function ownDayName(date: string): string {
-  const day = new Date(`${date}T12:00:00Z`).toLocaleDateString("en-AU", {
-    weekday: "long",
-    timeZone: "UTC",
-  });
-  return `${day} workout`;
+  const [day] = (formatDay(date, { weekday: "long", year: false }) ?? "").split(/[ ,]/);
+  return day ? `${day} workout` : "Workout";
 }
 
 /** A day beside a workout: "Today", "Tomorrow", "Sat 30 Jan". */
