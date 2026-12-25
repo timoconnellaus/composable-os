@@ -299,6 +299,16 @@ function placesPart(klass: TimetableClass): string {
 export const onlinePart = (klass: Pick<TimetableClass, "online">): string =>
   klass.online ? t(klass.online.only ? "gym.classes.onlineOnly" : "gym.classes.hereOrOnline") : "";
 
+/** "Here only", "Here or online", "Online only": where a class is taken, as staff choose it. */
+export const onlineWords = (mode: "in_person" | "also" | "only"): string =>
+  t(
+    mode === "also"
+      ? "gym.setup.whereAlso"
+      : mode === "only"
+        ? "gym.setup.whereOnly"
+        : "gym.setup.whereHere",
+  );
+
 /**
  * The line under a class's name: "Jonah Reyes · 4 places left", "Sam for Mia · full", "Sam Okafor ·
  * 9 places left · here or online". Of a cancelled one, what the business wrote, else who takes it.

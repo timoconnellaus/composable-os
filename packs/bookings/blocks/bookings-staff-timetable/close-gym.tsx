@@ -4,6 +4,7 @@
 // cancelled and who is told are the host's (closeGym, openGym).
 import { formatDay, say } from "@composable-os/client";
 import type { BookingsHooks } from "@composable-os/pack-bookings/client";
+import { t } from "@composable-os/pack-bookings/messages";
 import { type ReactNode, useId, useState } from "react";
 import { Button } from "../ui-button/button.tsx";
 import {
@@ -78,6 +79,8 @@ export function CloseGym({
   const [from, setFrom] = useState(date < today ? today : date);
   const [until, setUntil] = useState(date < today ? today : date);
   const [reason, setReason] = useState("");
+  // What the people booked read: never the reason above it, which is for staff (stage 154).
+  const [membersReason, setMembersReason] = useState("");
   const [ask, setAsk] = useState<{
     classes: number;
     cancelled: { classes: number; bookings: number };
@@ -96,6 +99,7 @@ export function CloseGym({
         until,
         today,
         ...(reason.trim() ? { reason: reason.trim() } : {}),
+        ...(membersReason.trim() ? { membersReason: membersReason.trim() } : {}),
         ...(confirm ? { confirm } : {}),
       });
       if (out.result === "confirm") return setAsk(out);
@@ -201,12 +205,20 @@ export function CloseGym({
                   />
                 </Labelled>
               </div>
-              <Labelled id={`${id}-reason`} label="Reason" need="optional">
+              <Labelled id={`${id}-reason`} label={t("gym.class.reason")} need="optional">
                 <Input
                   id={`${id}-reason`}
                   maxLength={120}
                   value={reason}
                   onChange={(e) => setReason(e.target.value)}
+                />
+              </Labelled>
+              <Labelled id={`${id}-members`} label={t("gym.class.membersReason")} need="optional">
+                <Input
+                  id={`${id}-members`}
+                  maxLength={200}
+                  value={membersReason}
+                  onChange={(e) => setMembersReason(e.target.value)}
                 />
               </Labelled>
               {problem ? <FieldError>{problem}</FieldError> : null}

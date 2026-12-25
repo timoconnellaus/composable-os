@@ -8,11 +8,13 @@ import type { BookingsHooks, StreamsView } from "@composable-os/pack-bookings/cl
 import {
   clockLine,
   daysLine,
+  onlineWords,
   STREAM_COLOURS,
   STREAM_ICONS,
   streamHex,
   streamInk,
 } from "@composable-os/pack-bookings/client";
+import { t } from "@composable-os/pack-bookings/messages";
 import {
   ActivityIcon,
   BicepsFlexedIcon,
@@ -79,6 +81,9 @@ import {
   weeklyTimesProblem,
 } from "../ui-weekly-times/weekly-times.tsx";
 
+import { LabelsField, OnlineFields, WebsiteField } from "./class-details.tsx";
+import { OneOffForm } from "./one-off.tsx";
+
 export type SetupHooks = Pick<
   BookingsHooks,
   | "useStreams"
@@ -87,6 +92,9 @@ export type SetupHooks = Pick<
   | "useRemoveStream"
   | "useChangeClass"
   | "useChangeTimes"
+  | "useAddOneOff"
+  | "useAddLabel"
+  | "useCoaches"
 >;
 
 type Stream = StreamsView["streams"][number];
@@ -146,6 +154,17 @@ export const timesLine = (klass: StreamClass): string =>
   klass.times
     .map((time) => [daysLine(time.weekdays), clockLine(time.time)].filter(Boolean).join(" "))
     .join(", ");
+
+/** When a class is on, then what is different about it: "Mon 6:00 am · Here or online · Beginner". */
+const classWords = (klass: StreamClass, labels: StreamsView["labels"]): string =>
+  [
+    timesLine(klass) || "No times",
+    klass.online === "in_person" ? "" : onlineWords(klass.online),
+    ...klass.labels.map((id) => labels.find((label) => label.id === id)?.name ?? ""),
+    klass.offWebsite ? t("gym.setup.offWebsite") : "",
+  ]
+    .filter(Boolean)
+    .join(" · ");
 
 /** What the host said when it refused, as a person reads it. */
 const said = (error: unknown, otherwise: string): string =>
@@ -414,6 +433,7 @@ function NewClassPanel({
   bookings,
   stream,
   rooms,
+  classes,
   taken,
   today,
   slot,
@@ -426,6 +446,8 @@ function NewClassPanel({
   /** The stream it is added in; none for a gym with no streams. */
   stream: Stream | null;
   rooms: StreamsView["rooms"];
+  /** Every class there is: one more of any can be added on a date. */
+  classes: StreamClass[];
   /** The names classes that are on have. */
   taken: string[];
   today: string;
@@ -433,7 +455,11 @@ function NewClassPanel({
   onClose: () => void;
 }) {
   const add = bookings.useAddClass();
+  const once = bookings.useAddOneOff();
   const id = useId();
+  // Every week, or one date alone (stage 154).
+  const [weekly, setWeekly] = useState(true);
+  const [onceName, setOnceName] = useState("");
   const [name, setName] = useState("");
   const [rows, setRows] = useState<WeeklyTime[]>([
     { id: `${id}-row`, days: [], starts: "", length: "60" },
@@ -473,7 +499,7 @@ function NewClassPanel({
       title={
         <span className="flex items-center gap-2">
           {stream ? <StreamMark colour={stream.colour} icon={stream.icon} /> : null}
-          {name.trim() || "New class"}
+          {(weekly ? name : onceName).trim() || "New class"}
         </span>
       }
       {...(stream?.name ? { line: stream.name } : {})}
@@ -481,85 +507,120 @@ function NewClassPanel({
       focus={`${id}-name`}
       onClose={onClose}
       footer={
-        <Button type="submit" form={`${id}-form`} disabled={add.isPending}>
+        <Button type="submit" form={`${id}-form`} disabled={add.isPending || once.isPending}>
           Add class
         </Button>
       }
     >
-      <PanelForm id={`${id}-form`} onSend={() => void save()}>
-        <Labelled
-          id={`${id}-name`}
-          label="Name"
-          need="required"
-          missing="Add a name"
-          error={clash ? "Another class has this name" : problem}
-        >
-          <Input
-            id={`${id}-name`}
-            value={name}
-            maxLength={80}
-            autoComplete="off"
-            onChange={(e) => setName(e.target.value)}
-          />
-        </Labelled>
-        <Field
-          className="grid gap-1.5"
-          need="required"
-          missing={weeklyTimesProblem(rows) ?? "Choose the days and times"}
-          empty={times === null}
-        >
-          <FieldLabel>Days and times</FieldLabel>
-          <WeeklyTimes value={rows} onChange={setRows} />
-        </Field>
-        <div className="grid grid-cols-2 gap-3">
-          <Labelled id={`${id}-room`} label="Location" need="optional">
-            <Select value={room} onValueChange={setRoom}>
-              <SelectTrigger id={`${id}-room`} className="w-full">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value={NONE}>None</SelectItem>
-                {rooms.map((r) => (
-                  <SelectItem key={r.id} value={r.id}>
-                    {r.name ?? "No name"}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </Labelled>
+      <ToggleGroup
+        type="single"
+        variant="outline"
+        size="sm"
+        aria-label={t("gym.setup.repeats")}
+        value={weekly ? "weekly" : "once"}
+        onValueChange={(next: string) => {
+          if (next) setWeekly(next === "weekly");
+        }}
+      >
+        <ToggleGroupItem value="weekly" className="max-md:min-h-11">
+          {t("gym.setup.everyWeek")}
+        </ToggleGroupItem>
+        <ToggleGroupItem value="once" className="max-md:min-h-11">
+          {t("gym.setup.oneDay")}
+        </ToggleGroupItem>
+      </ToggleGroup>
+      {weekly ? null : (
+        <OneOffForm
+          // A time pressed on the calendar while it is open is the class's new time.
+          key={slot?.n ?? 0}
+          id={`${id}-form`}
+          bookings={bookings}
+          add={once}
+          streamId={stream?.id ?? null}
+          classes={classes}
+          rooms={rooms}
+          today={today}
+          slot={slot}
+          onName={setOnceName}
+          onDone={onDone}
+        />
+      )}
+      {weekly ? (
+        <PanelForm id={`${id}-form`} onSend={() => void save()}>
           <Labelled
-            id={`${id}-capacity`}
-            label="Class capacity"
+            id={`${id}-name`}
+            label="Name"
             need="required"
-            missing="Enter the class capacity"
-            empty={!capacity.trim()}
-            error={capacity.trim() && size === null ? "Enter a whole number" : null}
+            missing="Add a name"
+            error={clash ? "Another class has this name" : problem}
           >
             <Input
-              id={`${id}-capacity`}
-              type="number"
-              inputMode="numeric"
-              min={0}
-              step={1}
-              value={capacity}
-              onChange={(e) => setCapacity(e.target.value)}
+              id={`${id}-name`}
+              value={name}
+              maxLength={80}
+              autoComplete="off"
+              onChange={(e) => setName(e.target.value)}
             />
           </Labelled>
-        </div>
-        <Labelled
-          id={`${id}-first`}
-          label="First date"
-          need="required"
-          missing="Choose the first date"
-        >
-          <Input
+          <Field
+            className="grid gap-1.5"
+            need="required"
+            missing={weeklyTimesProblem(rows) ?? "Choose the days and times"}
+            empty={times === null}
+          >
+            <FieldLabel>Days and times</FieldLabel>
+            <WeeklyTimes value={rows} onChange={setRows} />
+          </Field>
+          <div className="grid grid-cols-2 gap-3">
+            <Labelled id={`${id}-room`} label="Location" need="optional">
+              <Select value={room} onValueChange={setRoom}>
+                <SelectTrigger id={`${id}-room`} className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={NONE}>None</SelectItem>
+                  {rooms.map((r) => (
+                    <SelectItem key={r.id} value={r.id}>
+                      {r.name ?? "No name"}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </Labelled>
+            <Labelled
+              id={`${id}-capacity`}
+              label="Class capacity"
+              need="required"
+              missing="Enter the class capacity"
+              empty={!capacity.trim()}
+              error={capacity.trim() && size === null ? "Enter a whole number" : null}
+            >
+              <Input
+                id={`${id}-capacity`}
+                type="number"
+                inputMode="numeric"
+                min={0}
+                step={1}
+                value={capacity}
+                onChange={(e) => setCapacity(e.target.value)}
+              />
+            </Labelled>
+          </div>
+          <Labelled
             id={`${id}-first`}
-            type="date"
-            value={first}
-            onChange={(e) => setFirst(e.target.value)}
-          />
-        </Labelled>
-      </PanelForm>
+            label="First date"
+            need="required"
+            missing="Choose the first date"
+          >
+            <Input
+              id={`${id}-first`}
+              type="date"
+              value={first}
+              onChange={(e) => setFirst(e.target.value)}
+            />
+          </Labelled>
+        </PanelForm>
+      ) : null}
     </DockPanel>
   );
 }
@@ -608,6 +669,7 @@ function ClassPanel({
   klass,
   streams,
   rooms,
+  labels,
   taken,
   today,
   onDone,
@@ -617,6 +679,8 @@ function ClassPanel({
   klass: StreamClass;
   streams: Stream[];
   rooms: StreamsView["rooms"];
+  /** Every label the gym has. */
+  labels: StreamsView["labels"];
   /** The names other classes have. */
   taken: string[];
   today: string;
@@ -653,7 +717,28 @@ function ClassPanel({
   const retimed =
     JSON.stringify([rows, room, capacity]) !==
     JSON.stringify([was, first?.roomId ?? NONE, capacityWas]);
-  const renamed = name.trim() !== (klass.name ?? "") || stream !== (mine?.id ?? NONE);
+  // What members read of it, beside its name and stream (stage 154).
+  const [tags, setTags] = useState(klass.labels);
+  const [online, setOnline] = useState(klass.online);
+  const [link, setLink] = useState(klass.onlineLink ?? "");
+  const [onWebsite, setOnWebsite] = useState(!klass.offWebsite);
+  const asWas = {
+    name: klass.name,
+    stream: mine?.id ?? null,
+    labels: klass.labels,
+    online: klass.online,
+    onlineLink: klass.onlineLink,
+    offWebsite: klass.offWebsite,
+  };
+  const wanted = {
+    name: name.trim(),
+    stream: stream === NONE ? null : stream,
+    labels: tags,
+    online,
+    onlineLink: link.trim() || null,
+    offWebsite: !onWebsite,
+  };
+  const renamed = JSON.stringify(wanted) !== JSON.stringify({ ...asWas, name: klass.name ?? "" });
   const busy = change.isPending || retime.isPending;
   // Not sent for a reason that is not a missing field: a taken name, a date that has passed, or
   // a capacity that is not a whole number. Each says so at its field.
@@ -669,7 +754,7 @@ function ClassPanel({
         await change.mutateAsync({
           object: "bookings.classtype",
           id: klass.id,
-          values: { name: name.trim(), stream: stream === NONE ? null : stream },
+          values: wanted,
         });
       }
       if (ends || retimed) {
@@ -701,7 +786,7 @@ function ClassPanel({
           await change.mutateAsync({
             object: "bookings.classtype",
             id: klass.id,
-            values: { name: klass.name, stream: mine?.id ?? null },
+            values: asWas,
           });
         }
         if (!retimed) return;
@@ -787,6 +872,14 @@ function ClassPanel({
             </SelectContent>
           </Select>
         </Labelled>
+        <LabelsField bookings={bookings} labels={labels} value={tags} onChange={setTags} />
+        <OnlineFields
+          mode={online}
+          link={link}
+          onMode={(next) => setOnline(next ?? "in_person")}
+          onLink={setLink}
+        />
+        <WebsiteField shown={onWebsite} onChange={setOnWebsite} />
         <Field
           className="grid gap-1.5"
           need="required"
@@ -877,8 +970,15 @@ function ClassPanel({
   );
 }
 
-function ClassRow({ klass, onOpen }: { klass: StreamClass; onOpen: () => void }) {
-  const line = timesLine(klass);
+function ClassRow({
+  klass,
+  labels,
+  onOpen,
+}: {
+  klass: StreamClass;
+  labels: StreamsView["labels"];
+  onOpen: () => void;
+}) {
   return (
     <li>
       <Button
@@ -887,7 +987,9 @@ function ClassRow({ klass, onOpen }: { klass: StreamClass; onOpen: () => void })
         onClick={onOpen}
       >
         <span className="font-medium">{klass.name ?? "No name"}</span>
-        <span className="text-sm font-normal text-muted-foreground">{line || "No times"}</span>
+        <span className="text-sm font-normal text-muted-foreground">
+          {classWords(klass, labels)}
+        </span>
       </Button>
     </li>
   );
@@ -920,7 +1022,7 @@ export function ClassesSetup({
   }, [undo]);
   if (read.isPending) return <p aria-busy="true">Loading the classes…</p>;
   if (read.error || !read.data) return <FieldError>We could not load the classes.</FieldError>;
-  const { streams, unstreamed, rooms } = read.data;
+  const { streams, unstreamed, rooms, labels } = read.data;
   const classes = [...streams.flatMap((s) => s.classes), ...unstreamed];
   const done = (said: string, back?: () => Promise<void>) => {
     setMessage(said);
@@ -1033,6 +1135,7 @@ export function ClassesSetup({
                     <ClassRow
                       key={klass.id}
                       klass={klass}
+                      labels={labels}
                       onOpen={() => begin({ panel: "class", id: klass.id })}
                     />
                   ))}
@@ -1047,6 +1150,7 @@ export function ClassesSetup({
                   <ClassRow
                     key={klass.id}
                     klass={klass}
+                    labels={labels}
                     onOpen={() => begin({ panel: "class", id: klass.id })}
                   />
                 ))}
@@ -1096,6 +1200,7 @@ export function ClassesSetup({
           bookings={bookings}
           stream={streams.find((s) => s.id === open.streamId) ?? null}
           rooms={rooms}
+          classes={classes}
           taken={namesBut(on)}
           today={today}
           onDone={done}
@@ -1109,6 +1214,7 @@ export function ClassesSetup({
           klass={opened}
           streams={streams}
           rooms={rooms}
+          labels={labels}
           taken={namesBut(classes, opened.id)}
           today={today}
           onDone={done}
@@ -1171,15 +1277,15 @@ export function AddAtSlot({
       </DropdownMenu>
     );
   }
-  const on = [...streams.flatMap((s) => s.classes), ...unstreamed].filter(
-    (c) => c.times.length > 0,
-  );
+  const classes = [...streams.flatMap((s) => s.classes), ...unstreamed];
+  const on = classes.filter((c) => c.times.length > 0);
   return (
     <NewClassPanel
       key={`slot-class-${only ?? "none"}`}
       bookings={bookings}
       stream={streams.find((s) => s.id === only) ?? null}
       rooms={rooms}
+      classes={classes}
       taken={on.flatMap((c) => (c.name ? [c.name] : []))}
       today={today}
       slot={slot}

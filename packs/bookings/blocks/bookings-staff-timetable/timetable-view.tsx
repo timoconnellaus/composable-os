@@ -21,7 +21,7 @@ import {
   DialogTitle,
 } from "../ui-dialog/dialog.tsx";
 import { EmptyState } from "../ui-empty-state/empty-state.tsx";
-import { Field, FieldLabel } from "../ui-field/field.tsx";
+import { Field, FieldDescription, FieldLabel } from "../ui-field/field.tsx";
 import { Input } from "../ui-input/input.tsx";
 import { ItemSheet } from "../ui-item-sheet/item-sheet.tsx";
 import { PageHeader } from "../ui-page-layout/page-layout.tsx";
@@ -179,6 +179,8 @@ export interface StaffTimetableViewProps {
   title18: string;
   reason: string;
   reasonInput?: Partial<ComponentProps<typeof Input>>;
+  /** What members read of why the class is cancelled. */
+  membersReasonInput?: Partial<ComponentProps<typeof Input>>;
   keepClassPress?: Partial<ComponentProps<typeof Button>>;
   count9: number;
   cancelAndTellPress?: Partial<ComponentProps<typeof Button>>;
@@ -237,6 +239,7 @@ export function StaffTimetableView({
   title18,
   reason,
   reasonInput,
+  membersReasonInput,
   keepClassPress,
   count9,
   cancelAndTellPress,
@@ -848,20 +851,15 @@ export function StaffTimetableView({
                     </DialogTitle>
                     <DialogDescription>{summary}</DialogDescription>
                   </DialogHeader>
-                  {
-                    <Field className="self-stretch" orientation="vertical">
-                      {
-                        <>
-                          <FieldLabel>{t("gym.class.reason")}</FieldLabel>
-                          <Input
-                            className="h-9 self-stretch"
-                            defaultValue={reason}
-                            {...reasonInput}
-                          />
-                        </>
-                      }
-                    </Field>
-                  }
+                  <Field className="self-stretch" orientation="vertical" need="optional">
+                    <FieldLabel>{t("gym.class.membersReason")}</FieldLabel>
+                    <Input className="h-9 self-stretch" maxLength={200} {...membersReasonInput} />
+                    <FieldDescription>{t("gym.class.membersReasonLine")}</FieldDescription>
+                  </Field>
+                  <Field className="self-stretch" orientation="vertical">
+                    <FieldLabel>{t("gym.class.reason")}</FieldLabel>
+                    <Input className="h-9 self-stretch" defaultValue={reason} {...reasonInput} />
+                  </Field>
                   <DialogFooter>
                     {
                       <>

@@ -556,6 +556,9 @@ export const streams: Out<"x.bookings.streams"> = {
           id: "ct_hips",
           name: "Morning Mobility",
           ...HERE_ONLY,
+          labels: [label("Beginner").id, label("Low impact").id],
+          online: "also",
+          onlineLink: "https://video.example.com/mobility",
           times: [
             {
               id: "ser_2",

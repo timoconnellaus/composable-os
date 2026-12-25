@@ -19,15 +19,18 @@
     "x.bookings.closeGym",
     "x.bookings.openGym",
     "record.create",
-    "record.delete"
+    "record.delete",
+    "x.bookings.classOnce"
   ],
   "files": [
     "class-card.tsx",
+    "class-details.tsx",
     "classes.tsx",
     "close-gym.tsx",
     "hour-calendar.tsx",
-    "timetable.tsx",
+    "one-off.tsx",
     "timetable-view.tsx",
+    "timetable.tsx",
     "week-calendar.tsx",
     "LICENSE"
   ],
@@ -43,6 +46,7 @@
     "ui-input",
     "ui-item-sheet",
     "ui-page-layout",
+    "ui-picker",
     "ui-popover",
     "ui-pressable",
     "ui-queue",
@@ -52,6 +56,8 @@
     "ui-select",
     "ui-separator",
     "ui-side-dock",
+    "ui-switch",
+    "ui-textarea",
     "ui-toggle-group",
     "ui-utils",
     "ui-week",

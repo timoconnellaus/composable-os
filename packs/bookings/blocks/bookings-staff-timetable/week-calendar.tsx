@@ -147,7 +147,11 @@ function ClassBlock({
         />
       ) : null}
       <span
-        className={cn("font-medium break-words", height < 76 ? "line-clamp-1" : "line-clamp-2")}
+        className={cn(
+          "font-medium break-words",
+          height < 76 ? "line-clamp-1" : "line-clamp-2",
+          off && "line-through",
+        )}
       >
         {name}
       </span>
