@@ -6,6 +6,8 @@
 // injected.
 import { anywayFields } from "@composable-os/sdk";
 import { beforeAll, describe, expect, it } from "vitest";
+import { questionsSchema } from "../src/agreements/documents.ts";
+import { READY_QUESTIONS } from "../src/health/ready.ts";
 import {
   type ActingUser,
   coreRegistry,
@@ -359,6 +361,12 @@ describe("switched off, as every business starts", () => {
       expect(op.mcp?.expose === false || op.risk === "read", op.name).toBe(true);
     }
   });
+});
+
+it("each question to start from can go on a form as it is", () => {
+  expect(questionsSchema.safeParse(READY_QUESTIONS.map(({ suggests: _, ...q }) => q)).success).toBe(
+    true,
+  );
 });
 
 describe("a yes that needs a doctor's letter", () => {

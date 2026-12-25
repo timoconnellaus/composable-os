@@ -800,6 +800,9 @@ async function removeOne(
       { id, name: list.name, steps: list.steps, active: false, schedule: null },
       nested,
     );
+  } else if (object === "agreementDocument") {
+    // Retired, not deleted, as staff retire one.
+    await ctx.pipeline.invoke("agreement.retire", { documentId: id }, nested);
   } else if (object.includes("."))
     await ctx.pipeline.invoke("record.delete", { object, id }, nested);
   else throw new ValidationError(`No way to remove a demo's ${object}`);
@@ -969,6 +972,14 @@ async function stillThere(ctx: HandlerContext, object: string, id: string): Prom
       .where("id", "=", id)
       .executeTakeFirst();
     return Boolean(row) && row?.state !== "ended" && !row?.cancel_at_period_end;
+  }
+  if (object === "agreementDocument") {
+    const row = await ctx.db
+      .selectFrom("core_agreement_document")
+      .select("state")
+      .where("id", "=", id)
+      .executeTakeFirst();
+    return Boolean(row) && row?.state !== "retired";
   }
   const table =
     object === "person"

@@ -49,14 +49,14 @@ export const READY_QUESTIONS: readonly ReadyQuestion[] = [
     suggests: { does: "read" },
   },
   {
-    key: "head-knock",
+    key: "head_knock",
     text: "Have you had a head knock in the last two weeks?",
     childText: "Has {name} had a head knock in the last two weeks?",
     noteOnYes: true,
     suggests: { does: "days", days: 14 },
   },
   {
-    key: "anything-else",
+    key: "anything_else",
     text: "Is there anything else about your health we should know?",
     childText: "Is there anything else about {name}'s health we should know?",
     noteOnYes: true,

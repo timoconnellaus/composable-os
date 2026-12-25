@@ -23,6 +23,7 @@ import {
 } from "./business.ts";
 import { doorSteps } from "./door.ts";
 import { familySteps } from "./family.ts";
+import { healthSteps } from "./health.ts";
 import { levelSteps } from "./levels.ts";
 import { holdSteps, memberSteps, members } from "./members.ts";
 import { paymentSteps } from "./payments.ts";
@@ -59,6 +60,7 @@ function steps(o: DemoOptions): DemoStep[] {
     ...familySteps(o, classes),
     ...roomSteps(o, random(o.seed + 2), people),
     ...levelSteps(o),
+    ...healthSteps(),
     ...duplicateSteps(o),
     ...waitingSteps(),
     ...paymentSteps(random(o.seed + 1), people),
