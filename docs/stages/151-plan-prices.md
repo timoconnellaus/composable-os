@@ -104,4 +104,21 @@ mode.
 
 ## Status
 
-- **Step 1** — in progress — branch `claude/project-thread-nvf058` — The prices, in the host, the gatekeeper, the pack and its screens
+- **Step 1** — in progress — branch `claude/project-thread-nvf058` — Plan prices, in the host, the
+  payments gatekeeper, the Memberships pack and its screens (issue #1166). Migration 2310, ADRs 2110
+  to 2113. Criteria 1, 2, 4 and 5 are tests in `apps/runner/test/plan-prices.test.ts` (the real
+  gatekeeper on the fake provider), 3 in `packages/core/test/plan-prices-upgrade.test.ts`, 6 and 7 in
+  core's plan price tests, and Stripe's shapes in
+  `packages/gatekeeper-payments/test/subscription-prices.test.ts`.
+
+What the build settled or left:
+
+- **Criterion 5, the finance report.** An upfront plan's order carries the period it is for and the
+  plan declares its money as earned over it. The platform has no report that spreads an amount over a
+  period yet, so nothing shows a year earned month by month. The recurring revenue numbers count
+  subscriptions only.
+- A shared payment day is at least 49 hours ahead, since the provider refuses less. Someone joining
+  closer to it than that pays for the days until the one after.
+- The phone app's plans screen (`memberships-native-plans`) is built and drawn, and no app route opens
+  it yet: the member app's Account tab places it.
+- The runbook's part 9 has not been run. No business sells these prices until it has.
