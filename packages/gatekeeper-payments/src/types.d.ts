@@ -139,11 +139,22 @@ export type PaymentsInterval = "week" | "month" | "year";
 export interface PaymentsSubscriptionCheckoutInput {
   /** The host's id for the subscription (`sbs_…`), carried on the provider's subscription. */
   subscriptionId: string;
-  /** The price of one period, a positive safe integer of minor units, tax included. */
+  /** The price of one period, a safe integer of minor units from 0 up, tax included. */
   amount: number;
   /** ISO 4217, three letters. */
   currency: string;
   interval: PaymentsInterval;
+  /** Charged every this many intervals, 1 to 52 (2 with `week`: every 2 weeks). Left out: 1. */
+  intervalCount?: number;
+  /**
+   * What is paid on the page when it is not one full period: the days until `until`, when the first
+   * full period is charged and the schedule starts (a payment day everybody shares; stage 151). The
+   * amount is the host's, minor units from 0 up. `until` is at least 48 hours ahead (Stripe's rule
+   * for Checkout). Not with `trialDays` or `trialEnd`.
+   */
+  firstPart?: { amount: number; until: string; description: string };
+  /** The price is 0 now and more later, so the card is taken all the same. */
+  laterPaid?: boolean;
   /** The plan's title, 1 to 200 characters, shown on the provider's page and invoices. */
   description: string;
   /** As for a checkout: https, or http on localhost. */
@@ -193,6 +204,8 @@ export interface PaymentsSubscription {
   amount: number;
   currency: string;
   interval: PaymentsInterval | null;
+  /** Charged every this many intervals (3 with `month`: every 3 months). */
+  intervalCount: number;
   /** Whether it is set to end when the current period ends (`cancel_at_period_end`). */
   cancelAtPeriodEnd: boolean;
   /**
@@ -264,17 +277,25 @@ export interface PaymentsResumeSubscriptionInput {
 
 /**
  * What `changeSubscription()` takes (stage 32b, ADR 0530): a new price for the subscription's one
- * item, from the plan the host priced. The interval and currency stay the subscription's.
+ * item, from the plan the host priced. The currency stays the subscription's.
  */
 export interface PaymentsChangeSubscriptionInput {
   subscriptionId: string;
   subscriptionRef: string;
   /** The host's id for this change (`sbc_…`): one change is sent once, whatever retries. */
   changeId: string;
-  /** The new price of one period, a positive safe integer of minor units, tax included. */
+  /** The new price of one period, a safe integer of minor units from 0 up, tax included. */
   amount: number;
   currency: string;
   interval: PaymentsInterval;
+  /** Charged every this many intervals, 1 to 52. Left out: 1. */
+  intervalCount?: number;
+  /**
+   * With `next_period` only: the moment the new price is first charged and its own schedule starts,
+   * when that is not the end of the current period or the new price is paid at another time (stage
+   * 151). Nothing is charged before it, and nothing is refunded. Ahead of now.
+   */
+  startsAt?: string;
   /** The new plan's title, 1 to 200 characters, for the approver. */
   description: string;
   /**

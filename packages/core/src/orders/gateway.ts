@@ -88,6 +88,8 @@ export interface ProviderSubscription {
   amount: number;
   currency: string;
   interval: "week" | "month" | "year" | null;
+  /** Charged every this many intervals (stage 151). */
+  intervalCount: number;
   cancelAtPeriodEnd: boolean;
   /** A date it ends on set at the provider another way (its dashboard); resume does not undo it. */
   cancelAt: string | null;
@@ -136,6 +138,12 @@ export interface SubscriptionCheckoutRequest {
   amount: number;
   currency: string;
   interval: "week" | "month" | "year";
+  /** Charged every this many intervals (stage 151). */
+  intervalCount: number;
+  /** What is paid at the start when it is not one full period (a shared payment day). */
+  firstPart?: { amount: number; until: string; description: string };
+  /** The price is 0 now and more later: the card is taken all the same. */
+  laterPaid?: boolean;
   description: string;
   returnUrl: string;
   customerEmail?: string;

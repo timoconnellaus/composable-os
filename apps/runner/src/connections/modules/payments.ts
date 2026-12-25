@@ -91,7 +91,7 @@ import type {
   Store,
 } from "../gatekeeper.ts";
 import { stateStore } from "../store.ts";
-import { ACTIONS, type ActionName, type StoredAction } from "./payments-actions.ts";
+import { ACTIONS, type ActionName, every, type StoredAction } from "./payments-actions.ts";
 
 /** The names the client's Stripe keys are sealed under. */
 const STRIPE_SECRET_KEY = "stripe:secret-key";
@@ -473,10 +473,10 @@ function paymentsSession(context: SessionContext): Session {
       await ready();
       const amount = formatMinor(parsed.amount, parsed.currency);
       await observe(queue, {
-        title: sanitizeTitle(`Open a subscription checkout of ${amount} a ${parsed.interval}`),
+        title: sanitizeTitle(`Open a subscription checkout of ${amount} every ${every(parsed)}`),
         description:
           `Opened ${title}'s hosted page to start subscription ` +
-          `${parsed.subscriptionId} at ${amount} every ${parsed.interval}. Nothing is charged ` +
+          `${parsed.subscriptionId} at ${amount} every ${every(parsed)}. Nothing is charged ` +
           "until the payer submits that page, and then only on the provider's own schedule." +
           (parsed.trialDays || parsed.trialEnd
             ? " The first period is free; the card is taken."
@@ -484,6 +484,15 @@ function paymentsSession(context: SessionContext): Session {
         fields: [
           { label: "Subscription", kind: "inline", value: parsed.subscriptionId },
           { label: "Price", kind: "inline", value: `${amount} (${parsed.amount} minor units)` },
+          ...(parsed.firstPart
+            ? [
+                {
+                  label: "Paid at the start",
+                  kind: "inline" as const,
+                  value: `${formatMinor(parsed.firstPart.amount, parsed.currency)} until ${parsed.firstPart.until}`,
+                },
+              ]
+            : []),
           ...(parsed.trialEnd
             ? [{ label: "Free until", kind: "inline" as const, value: parsed.trialEnd }]
             : parsed.trialDays

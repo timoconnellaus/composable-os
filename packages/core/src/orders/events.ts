@@ -80,6 +80,8 @@ const subscriptionRead = z.object({
   amount: minor,
   currency,
   interval: z.enum(["week", "month", "year"]).nullable(),
+  // An event stored before stage 151 says nothing of it: every one interval.
+  intervalCount: z.number().int().positive().default(1),
   cancelAtPeriodEnd: z.boolean(),
   cancelAt: moment.nullable().default(null),
   trialEnd: moment.nullable(),
