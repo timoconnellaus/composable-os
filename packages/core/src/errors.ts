@@ -691,6 +691,15 @@ const REFUSALS: Refusal[] = [
         rule: "room_taken",
       }),
   },
+  // A thing taken by the place with no places left for this many at some moment of it (migration
+  // 2380, ADR 2180).
+  {
+    rules: ["core_thing_full"],
+    refuse: () =>
+      new ConflictError("There is no room left for that many then, so nothing was changed.", {
+        rule: "room_full",
+      }),
+  },
   // One client's booked shift over another of theirs that a batch committed meanwhile (migration
   // 1092, ADR 0763): the read before the write saw it free.
   {
@@ -721,6 +730,13 @@ const REFUSALS: Refusal[] = [
     refuse: () =>
       new ConflictError("They have the most allowed in a day, so nothing was changed.", {
         rule: "limit_in_day",
+      }),
+  },
+  {
+    rules: ["core_limit_in_week"],
+    refuse: () =>
+      new ConflictError("They have the most allowed in a week, so nothing was changed.", {
+        rule: "limit_in_week",
       }),
   },
   {

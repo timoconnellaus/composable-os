@@ -427,6 +427,7 @@ describe("the app's tabs (stage 141)", () => {
     expect(read("blocks.lock.json")).toContain('"content-native-news"');
     expect(read("blocks.lock.json")).toContain('"levels-native-mine"');
     expect(read("blocks.lock.json")).toContain('"bookings-native-one-to-ones"');
+    expect(read("blocks.lock.json")).toContain('"bookings-native-rooms"');
     expect((await cos(["client", "generate"])).code).toBe(0);
     expect(typeErrors()).toEqual([]);
   }, 120_000);

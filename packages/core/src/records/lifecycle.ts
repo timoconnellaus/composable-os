@@ -9,6 +9,7 @@ import { assertClaimRelationKept, claimantMove } from "../capacity/claimants.ts"
 import { waitlistMove } from "../capacity/waitlist.ts";
 import { ForbiddenError, ValidationError } from "../errors.ts";
 import type { ObjectDefinition } from "../fields/types.ts";
+import { assertThingBookable } from "../occupies/open.ts";
 import type { HandlerContext } from "../operation.ts";
 import { enforceHold, enforceLimit } from "../person-stops/enforce.ts";
 import { watchLow } from "../stock/low.ts";
@@ -208,6 +209,15 @@ export async function applyTransition(
         check,
         written,
       ),
+    );
+    // A room fits so many, and customers book its free times (ADRs 2180 and 2181).
+    await assertThingBookable(
+      ctx,
+      object,
+      id,
+      before,
+      { ...(before ?? {}), ...written, ...outcome.values },
+      options.by,
     );
     // The gear it needs (ADR 2390): a customer answers for what they must have; the host writes
     // which way each thing, and what it costs.

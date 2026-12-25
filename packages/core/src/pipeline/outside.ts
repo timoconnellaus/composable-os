@@ -304,11 +304,11 @@ function outsideError(error: unknown): OperationError {
   ) {
     return typed;
   }
-  // The time a customer booked, taken a moment before (migrations 0811, 1092 and 1095, ADR 0763):
+  // The time a customer booked, taken a moment before (migrations 0811, 1092, 1095 and 2380, ADR 0763):
   // the one answer a time that is not free gets, never whether it was the person or the room.
   if (
     typed.code === "conflict" &&
-    ["double_booked", "room_taken", "not_free_time"].includes(
+    ["double_booked", "room_taken", "room_full", "not_free_time"].includes(
       String((typed.details as { rule?: unknown })?.rule),
     )
   ) {

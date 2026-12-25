@@ -17,8 +17,8 @@ somebody books, and the answer has a price, so it cannot be a screen's job.
 1. **Three declarations.** An object is a thing people need (`gear`), or it says what to bring to it
    (`bring`: a relation to gear and a "Good to know" field), or it keeps what somebody said
    (`bringOf`: whose it is, the paths to what it is for, and the fields the answers go in). Bookings
-   declares them on its gear, on class types, one to ones and rooms, and on bookings and
-   appointments. Another pack may declare them on its own objects.
+   declares them on its gear, on class types, one to ones and rooms, and on bookings,
+   appointments and rooms booked for themselves. Another pack may declare them on its own objects.
 2. **The host asks.** `bring.options` answers, for one person, what is needed, each way to have it
    (their own, borrow, buy, or go without what is only nice to have), what each costs them, and what
    they said last time. It is for a pack's tool, never a direct call. A record the caller may not

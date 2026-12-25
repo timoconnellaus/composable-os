@@ -94,7 +94,7 @@ test("staff swap the coach on one class, then move the series: the class moves a
   // The coach swapped for that one date, on the class's page.
   await open(page, `/x/bookings.class/${swapped.id}`);
   await editDetails(page, async (form) => {
-    await form.getByRole("combobox", { name: "Staff member" }).click();
+    await form.getByRole("combobox", { name: "Staff member", exact: true }).click();
     await page.getByRole("option", { name: standIn, exact: true }).click();
   });
   const own = await op<{ detached: boolean; fields: { field: string }[] }>(

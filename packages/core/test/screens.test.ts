@@ -79,6 +79,8 @@ async function mine(
   return out.screens.map((s) => `${s.pack}/${s.key}`).sort();
 }
 
+// Who has a room, each day, and what is to pay (stage 158): the desk's, not a coach's.
+const ROOM_DAY = "bookings/roomDay";
 // Today's classes (stage 96 step 7) is for whoever reads the day.
 /** What Bookings gives whoever works its classes; and with them, whoever sets the classes up. */
 const CLASSES = [
@@ -86,6 +88,7 @@ const CLASSES = [
   "bookings/desk",
   // A coach's own one to ones (stage 152).
   "bookings/oneToOnes",
+  ROOM_DAY,
   "bookings/timetable",
   "bookings/today",
 ];
@@ -95,6 +98,10 @@ const BOOKINGS = [...CLASSES, "bookings/classTypeRules", "bookings/settings"].so
 const ONE_TO_ONE_SETUP = "bookings/oneToOneSetup";
 // House rules, gear and good to know (stage 179): the same people.
 const BRING_SETUP = "bookings/bringSetup";
+// The rooms members book, their hours and prices (stage 158): the same people.
+const ROOM_SETUP = "bookings/roomSetup";
+// A coach has the classes, without the desk's day of rooms.
+const COACHED = CLASSES.filter((screen) => screen !== ROOM_DAY);
 const TEAM = [
   "rostering/myCalendar",
   "rostering/myShifts",
@@ -119,6 +126,7 @@ const MEMBER_ELSE = [
   "core/door",
   ONE_TO_ONE_SETUP,
   BRING_SETUP,
+  ROOM_SETUP,
   "courses/builder",
   "memberships/holdings",
   // The plan editor (stage 151): whoever may write a plan's record, as before it.
@@ -245,7 +253,7 @@ describe("screens.mine (ADR 0660)", () => {
   // list, the desk (booking someone in, stage 79 step 12), the client tab and their own shifts,
   // whichever pack's spelling the account holds.
   const COACH = [
-    ...CLASSES,
+    ...COACHED,
     "programs/client",
     // The bank (adding to it) and the builder (their own clients' programs), ADR 1001.
     "programs/bank",
@@ -257,7 +265,8 @@ describe("screens.mine (ADR 0660)", () => {
     const coach = await account("viewer", "bookings.staffmember");
     expect(await mine(coach)).toEqual(COACH);
     const desk = await account("viewer", "bookings.staffmember", ["bookings:desk"]);
-    expect(await mine(desk)).toEqual(COACH);
+    // The desk grant adds the day of the rooms, where money is taken and bookings are cancelled.
+    expect(await mine(desk)).toEqual([...COACH, ROOM_DAY].sort());
     // The grant removed: gone on the next ask.
     await rawSql.run("UPDATE core_user SET granted_permissions = NULL WHERE id = ?", desk.id);
     expect(await mine(desk)).toEqual(COACH);
@@ -296,7 +305,7 @@ describe("screens.mine (ADR 0660)", () => {
     await install("programs", "disabled");
     try {
       // Without Programs: the class list and the desk, their shifts, nothing of Programs.
-      expect(await mine(coach)).toEqual([...CLASSES, ...TEAM].sort());
+      expect(await mine(coach)).toEqual([...COACHED, ...TEAM].sort());
     } finally {
       await install("programs");
     }
@@ -351,8 +360,24 @@ describe("screens.mine (ADR 0660)", () => {
     expect((await mine(admin)).filter((s) => s.startsWith("bookings/"))).toEqual([]);
     await install("bookings");
     expect((await mine(admin)).filter((s) => s.startsWith("bookings/"))).toEqual(
-      [...BOOKINGS, ONE_TO_ONE_SETUP, BRING_SETUP].sort(),
+      [...BOOKINGS, ONE_TO_ONE_SETUP, BRING_SETUP, ROOM_SETUP].sort(),
     );
+  });
+
+  it("says which of the packs a screen can do without are installed (ADR 1385, stage 158)", async () => {
+    const admin = await createUser("admin");
+    const given = async () => {
+      const { screens } = await invoke("screens.mine", {}, context(admin, { actor: "human" }));
+      return screens.filter((s) => s.with).map((s) => [`${s.pack}/${s.key}`, s.with]);
+    };
+    expect(await given()).toEqual([[ROOM_SETUP, ["memberships"]]]);
+    await install("memberships", "disabled");
+    try {
+      // Listed without it all the same: the screen leaves out what it would show of plans.
+      expect(await given()).toEqual([[ROOM_SETUP, []]]);
+    } finally {
+      await install("memberships");
+    }
   });
 
   it("reads two statements, whatever is installed (criterion 13)", async () => {
@@ -367,7 +392,7 @@ describe("screens.mine (ADR 0660)", () => {
     meter.reset();
     const out = (await screensMine.handler({}, ctx as never)) as { screens: { key: string }[] };
     expect(out.screens.map((s) => s.key).sort()).toEqual(
-      COACH.map((ref) => ref.split("/")[1]).sort(),
+      [...COACH, ROOM_DAY].map((ref) => ref.split("/")[1]).sort(),
     );
     expect(meter.statements).toBe(2);
   });

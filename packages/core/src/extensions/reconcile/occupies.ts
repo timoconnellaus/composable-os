@@ -1,6 +1,7 @@
 // The schema reconciler's (`../reconciler.ts`) part for `occupies`: the tables a declaration
 // names and the plan that builds its triggers and claims.
 
+import { onlyOf } from "@composable-os/sdk";
 import type { CompiledQuery } from "kysely";
 import {
   createOccupiesTriggers,
@@ -40,8 +41,16 @@ export function occupiesTables(
   const ends = field(object, declared.ends)?.columnName;
   const stateColumn = field(object, states.field)?.columnName;
   if (!thing?.columnName || !holder || !starts || !ends || !stateColumn) return null;
-  const only = declared.only ? field(holder, declared.only)?.columnName : undefined;
-  if (declared.only && !only) return null;
+  const only = onlyOf(declared.only).map((f) => field(holder, f)?.columnName);
+  if (only.some((column) => !column)) return null;
+  const people = declared.people
+    ? {
+        column: field(object, declared.people.field)?.columnName,
+        most: field(holder, declared.people.most)?.columnName,
+        shared: field(holder, declared.people.shared)?.columnName,
+      }
+    : undefined;
+  if (people && !(people.column && people.most && people.shared)) return null;
   const margin = (m: { field: string } | undefined): OccupiesTables["before"] | null => {
     if (!m) return undefined;
     const [first, second] = m.field.split(".") as [string, string | undefined];
@@ -61,7 +70,12 @@ export function occupiesTables(
     table: object.tableName,
     thing: thing.columnName,
     many: thing.definition.many === true,
-    holder: { object: holder.name, table: holder.tableName, ...(only ? { only } : {}) },
+    holder: {
+      object: holder.name,
+      table: holder.tableName,
+      ...(only.length ? { only: only as string[] } : {}),
+    },
+    ...(people ? { people: people as NonNullable<OccupiesTables["people"]> } : {}),
     starts,
     ends,
     state: stateColumn,
@@ -88,7 +102,11 @@ export function occupiesColumnsExist(current: SchemaState, t: OccupiesTables): b
   ) as [string, string][];
   return (
     [t.thing, t.starts, t.ends, t.state].every((c) => has(t.table, c)) &&
-    (!t.holder.only || has(t.holder.table, t.holder.only)) &&
+    (t.holder.only ?? []).every((c) => has(t.holder.table, c)) &&
+    (!t.people ||
+      (has(t.table, t.people.column) &&
+        has(t.holder.table, t.people.most) &&
+        has(t.holder.table, t.people.shared))) &&
     margins.every(([table, column]) => has(table, column))
   );
 }
@@ -124,7 +142,7 @@ export function occupiesPlan(
     statements.push(...resyncThingClaims(t, Math.floor(Date.parse(at) / 1000)));
   }
   for (const object of was) {
-    if (!now.has(object.name)) statements.push(dropThingClaims(object.name));
+    if (!now.has(object.name)) statements.push(...dropThingClaims(object.name));
   }
   return { drops, creates, statements };
 }

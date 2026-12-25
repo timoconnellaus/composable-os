@@ -56,6 +56,8 @@ const ADDED = {
     "core_stored_value_entry_apply",
     "core_stored_value_entry_fixed",
     "core_stored_value_kept",
+    "core_thing_share_check",
+    "core_thing_time_shared",
   ],
   /** Triggers that share a function above: credit and its entries are both kept by one. */
   sharing: ["core_stored_value_entry_kept"],
@@ -65,6 +67,7 @@ const ADDED = {
     "core_limit_at_once",
     "core_limit_in_day",
     "core_limit_in_row",
+    "core_limit_in_week",
     "core_limit_overlap",
     "core_stock_level_derived",
     "core_stock_place_short",
@@ -73,6 +76,7 @@ const ADDED = {
     "core_stored_value_kept",
     "core_stored_value_ledger",
     "core_stored_value_short",
+    "core_thing_full",
   ],
 };
 
@@ -214,7 +218,7 @@ describe("the write guards", () => {
   it("core_limit_guard refuses at the most, naming the limit, and keeps no row", async () => {
     const insert = (rule: string, others: number) =>
       `INSERT INTO core_limit_guard (object_type, record_id, rule, most, others) VALUES ('b', 'r', '${rule}', 2, ${others})`;
-    for (const rule of ["overlap", "in_row", "in_day", "at_once"]) {
+    for (const rule of ["overlap", "in_row", "in_day", "in_week", "at_once"]) {
       await run(insert(rule, 1));
       await raises(`core_limit_${rule}`, insert(rule, 2));
     }
@@ -468,6 +472,35 @@ describe("a sample of each area's rules", () => {
       "core_screen_pairing_used",
       "UPDATE core_screen_pairing SET device_id = 'dv2' WHERE id = 'sp1'",
     );
+  });
+
+  it("shared things: places are counted at each moment, and never beside a claim on the whole", async () => {
+    // Offsets are hours from now, so none of it is history yet.
+    const share = (id: string, from: number, to: number, people: number, thing = "r1") =>
+      `INSERT INTO core_thing_share (object_type, record_id, thing_object, thing_record, starts, ends, people, places)
+        VALUES ('b', '${id}', 'room', '${thing}', extract(epoch FROM now())::bigint + ${from * 3600},
+          extract(epoch FROM now())::bigint + ${to * 3600}, ${people}, 4)`;
+    const whole = (id: string, from: number, to: number, thing = "r1") =>
+      `INSERT INTO core_thing_time (object_type, record_id, thing_object, thing_record, starts, ends)
+        VALUES ('k', '${id}', 'room', '${thing}', extract(epoch FROM now())::bigint + ${from * 3600},
+          extract(epoch FROM now())::bigint + ${to * 3600})`;
+    await run(share("a", 10, 12, 2), share("b", 11, 13, 1), share("c", 12, 14, 3));
+    // Two from 10 and one from 11 to 13: one place is left from 11 to 12, none from 12 to 13.
+    await raises("core_thing_full", share("d", 11, 12, 2));
+    await raises("core_thing_full", share("d", 9, 15, 1));
+    await run(share("d", 11, 12, 1), share("d2", 9, 11, 2), share("d3", 13, 14, 1));
+    await raises(
+      "core_thing_full",
+      "UPDATE core_thing_share SET people = 3 WHERE record_id = 'd2'",
+    );
+    await run("UPDATE core_thing_share SET people = 1 WHERE record_id = 'd2'");
+    await raises("core_thing_double_booked", whole("k", 13.5, 15));
+    await run(whole("k", 14, 15), whole("other", 10, 14, "r2"));
+    await raises("core_thing_double_booked", share("e", 14.5, 16, 1));
+    await raises("core_thing_double_booked", share("e", 9, 10.5, 1, "r2"));
+    await run(share("e", 15, 16, 4));
+    // What has ended refuses nothing.
+    await run(share("p", -3, -1, 4), share("p2", -3, -1, 4), whole("pk", -3, -1));
   });
 
   it("audit: entries are append-only but for a redaction's erasing", async () => {

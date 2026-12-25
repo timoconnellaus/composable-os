@@ -58,3 +58,8 @@ same second would both pass.
 - A visitor who pays with no account cannot be counted: they are nobody until they pay.
 - One-to-ones have their own object and are not counted against classes.
 - Migration 2330 adds a table, a function and a trigger. A release before it runs on the schema.
+
+## Amended 2026-12-25: a week, and a room's own limits (stage 158, [ADR 2181](2181-a-customer-books-a-rooms-free-time.md))
+
+The guard counts a week as well as a day (`in_week`, migration 2380). A room carries its own limits for
+room bookings, counted apart from the limits on classes.

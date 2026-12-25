@@ -29,14 +29,16 @@ and `gym-screens.html#gear`; `.kim/mockups/gym/classes/index.html#class`.
 2. **Good to know** on a class type, a one to one, a room or an event: short lines, some with a time
    ("No shaving in the 12 hours before", "Arrive 10 minutes early"). Shown on the page, on the booking
    and in the reminder.
-3. **Gear** on a class type, a one to one or a room: a thing that is a must-have or nice to have, that
+3. **Gear** on a class type, a one to one or a room (for what is held in it, and for whoever books it
+   for themselves): a thing that is a must-have or nice to have, that
    people can borrow (free or at a price) or buy (something from the shop), free with the plans the
    gym picks.
 4. **The question while booking**: "Got grip socks?" with I have some, Borrow $3.00, Buy $15.00.
    What was said last time is picked, marked "Same as last time". It is added to the payment, or owed
    at the desk. A must-have with nothing picked stops the booking: Book always works, and goes to what
    was missed. Answered for a child, the question names them: "Has Leo got grip socks?"
-5. **The class list** says who needs what: "3 to borrow, 1 to buy". The desk marks what is paid.
+5. **The class list** says who needs what: "3 to borrow, 1 to buy". The desk marks what is paid, and
+   does the same on its day of rooms.
 6. **Written once**: `{free cancel time}` in a rule, a line or a paper is the setting's number. Signed
    papers keep the words they were signed with, and staff are told a paper needs a new version.
 7. **The order on a page**: gear, then good to know, then house rules. What a class needs of a person

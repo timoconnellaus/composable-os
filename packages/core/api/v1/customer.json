@@ -12700,9 +12700,13 @@
         "x.bookings.joinLink",
         "x.bookings.mine",
         "x.bookings.myOneToOnes",
+        "x.bookings.myRooms",
         "x.bookings.oneToOneCheck",
         "x.bookings.oneToOneTimes",
         "x.bookings.oneToOnes",
+        "x.bookings.roomCheck",
+        "x.bookings.roomTimes",
+        "x.bookings.rooms",
         "x.bookings.timetable",
         "x.bookings.whatToBring"
       ],
@@ -12994,9 +12998,312 @@
         "x.bookings.joinLink",
         "x.bookings.mine",
         "x.bookings.myOneToOnes",
+        "x.bookings.myRooms",
         "x.bookings.oneToOneCheck",
         "x.bookings.oneToOneTimes",
         "x.bookings.oneToOnes",
+        "x.bookings.roomCheck",
+        "x.bookings.roomTimes",
+        "x.bookings.rooms",
+        "x.bookings.timetable",
+        "x.bookings.whatToBring"
+      ],
+      "pack": "bookings"
+    },
+    {
+      "name": "x.bookings.bookRoom",
+      "description": "Book a room for the signed-in {term:customer}, or a child the business linked to them (personId): which, how long, when and for how many. A membership of theirs whose plan includes it covers the first person (holderId, or the one the host picks), and any extra people are paid for at the business; or, with payThere, all of it is, where the business allows that. The host refuses a time that is taken or outside the room's hours, more people than fit, too far ahead, too many in a day or a week, and an age it is not for, and says what is left that day. Of two people booking the last place at once one gets it. No money moves here. (Extension tool from Bookings 0.1.0.)",
+      "risk": "write",
+      "audiences": ["customer"],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "roomId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "lengthId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "Left out, its shortest"
+          },
+          "startsAt": {
+            "type": "string",
+            "allOf": [
+              {
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+              },
+              {
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+              }
+            ]
+          },
+          "people": {
+            "default": 1,
+            "description": "How many come, them included",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000
+          },
+          "personId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "A child of theirs (see family); left out, themselves"
+          },
+          "holderId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "A membership of theirs (roomCheck's holders)"
+          },
+          "payThere": {
+            "default": false,
+            "description": "Pay for all of it at the business",
+            "type": "boolean"
+          },
+          "amount": {
+            "type": "number",
+            "minimum": 0,
+            "description": "What they were told there is to pay; refused when it has changed"
+          },
+          "gear": {
+            "maxItems": 20,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "item": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64,
+                  "description": "The thing's id (see whatToBring)"
+                },
+                "way": {
+                  "type": "string",
+                  "enum": ["own", "borrow", "buy", "none"],
+                  "description": "own (they have some), borrow, buy, or none (go without, only for nice to have)"
+                }
+              },
+              "required": ["item", "way"],
+              "additionalProperties": {}
+            },
+            "description": "How they have each thing it needs (see whatToBring). Nobody books themselves without saying so for each must-have; `own` is always enough."
+          }
+        },
+        "required": ["roomId", "startsAt"],
+        "additionalProperties": {}
+      },
+      "output": {
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "result": {
+                "type": "string",
+                "const": "booked"
+              },
+              "roomBookingId": {
+                "type": "string"
+              },
+              "room": {
+                "type": ["string", "null"]
+              },
+              "startsAt": {
+                "type": "string"
+              },
+              "endsAt": {
+                "type": "string"
+              },
+              "timeZone": {
+                "type": ["string", "null"]
+              },
+              "people": {
+                "type": "number"
+              },
+              "owes": {
+                "description": "What there is to pay at the business; null for nothing",
+                "type": ["number", "null"]
+              },
+              "freeUntil": {
+                "description": "Until when it can be cancelled or moved",
+                "type": ["string", "null"]
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "result",
+              "roomBookingId",
+              "room",
+              "startsAt",
+              "endsAt",
+              "timeZone",
+              "people",
+              "owes",
+              "freeUntil",
+              "message"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "result": {
+                "type": "string",
+                "const": "refused"
+              },
+              "reason": {
+                "type": "string",
+                "enum": [
+                  "taken",
+                  "too_many_people",
+                  "too_far_ahead",
+                  "overlap",
+                  "in_row",
+                  "in_day",
+                  "in_week",
+                  "ages",
+                  "birth_date_needed",
+                  "on_hold",
+                  "limited",
+                  "gear",
+                  "nothing_pays",
+                  "price_changed",
+                  "too_late",
+                  "not_booked",
+                  "same_time",
+                  "not_found",
+                  "changed",
+                  "other"
+                ],
+                "description": "gear: the room needs something they have not said how they have (see whatToBring): ask again with gear. taken: the room is not free then, `times` are what is left that day. overlap, in_row, in_day, in_week: a limit of the room's on one person. ages: they are too young or too old for it. birth_date_needed: it has ages and no date of birth is held; the customer gives it once (see ages), then tries again. on_hold, limited: their bookings are on hold, or it is outside what they can book, as `message` says; staff may let them past these and the ages by naming `code` in anyway.rules. nothing_pays: no plan of theirs includes it then and it cannot be paid for (detail says why). too_late: past when it can be cancelled or moved. other: another of the business's rules, in `code` and `message` as the host gave them."
+              },
+              "message": {
+                "type": "string",
+                "description": "What to do next, in words the person can be shown"
+              },
+              "code": {
+                "description": "The host's own code for the rule",
+                "type": ["string", "null"]
+              },
+              "detail": {
+                "type": ["string", "null"]
+              },
+              "times": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "startsAt": {
+                      "type": "string"
+                    },
+                    "endsAt": {
+                      "type": "string"
+                    },
+                    "left": {
+                      "description": "Places left then, when it is shared by the place",
+                      "type": ["number", "null"]
+                    },
+                    "price": {
+                      "description": "What it costs them paid for on its own then; null: not sold to them",
+                      "type": ["number", "null"]
+                    },
+                    "passes": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": ["overlap", "in_row", "in_day", "in_week"]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The limit they would pass, so it cannot be booked: they have a room at that time already (overlap), two in a row, or the most in a day or a week"
+                    }
+                  },
+                  "required": ["startsAt", "endsAt", "left", "price", "passes"],
+                  "additionalProperties": false
+                },
+                "description": "With taken: the times left that day"
+              },
+              "ages": {
+                "type": "object",
+                "properties": {
+                  "personId": {
+                    "description": "Who; null for a visitor with no account",
+                    "type": ["string", "null"]
+                  },
+                  "name": {
+                    "type": ["string", "null"]
+                  },
+                  "self": {
+                    "type": "boolean",
+                    "description": "They are the one asking"
+                  },
+                  "title": {
+                    "type": "string",
+                    "description": "What it is: the class type, plan or pass"
+                  },
+                  "words": {
+                    "type": "string",
+                    "description": "Its ages: \"Ages 6 to 12\", \"16 and over\""
+                  },
+                  "signIn": {
+                    "type": "boolean",
+                    "description": "A visitor must sign in, to be asked their date of birth"
+                  }
+                },
+                "required": ["personId", "name", "self", "title", "words", "signIn"],
+                "additionalProperties": false,
+                "description": "For ages and birth_date_needed: who it is about, and the ages"
+              }
+            },
+            "required": ["result", "reason", "message", "code", "detail", "times"],
+            "additionalProperties": false
+          }
+        ]
+      },
+      "invalidates": [
+        "me.agreements.asked",
+        "me.agreements.due",
+        "me.agreements.get",
+        "me.agreements.list",
+        "me.agreements.pdf",
+        "me.attention",
+        "me.birthDate.get",
+        "me.birthday.get",
+        "me.calendar",
+        "me.calendarFeed.status",
+        "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
+        "me.family",
+        "me.get",
+        "me.getIn",
+        "me.may",
+        "me.portal",
+        "me.sessions.list",
+        "my.get",
+        "my.given",
+        "my.list",
+        "x.bookings.classGet",
+        "x.bookings.family",
+        "x.bookings.houseRules",
+        "x.bookings.joinLink",
+        "x.bookings.mine",
+        "x.bookings.myOneToOnes",
+        "x.bookings.myRooms",
+        "x.bookings.oneToOneCheck",
+        "x.bookings.oneToOneTimes",
+        "x.bookings.oneToOnes",
+        "x.bookings.roomCheck",
+        "x.bookings.roomTimes",
+        "x.bookings.rooms",
         "x.bookings.timetable",
         "x.bookings.whatToBring"
       ],
@@ -13289,9 +13596,13 @@
         "x.bookings.joinLink",
         "x.bookings.mine",
         "x.bookings.myOneToOnes",
+        "x.bookings.myRooms",
         "x.bookings.oneToOneCheck",
         "x.bookings.oneToOneTimes",
         "x.bookings.oneToOnes",
+        "x.bookings.roomCheck",
+        "x.bookings.roomTimes",
+        "x.bookings.rooms",
         "x.bookings.timetable",
         "x.bookings.whatToBring"
       ],
@@ -13524,9 +13835,13 @@
         "x.bookings.joinLink",
         "x.bookings.mine",
         "x.bookings.myOneToOnes",
+        "x.bookings.myRooms",
         "x.bookings.oneToOneCheck",
         "x.bookings.oneToOneTimes",
         "x.bookings.oneToOnes",
+        "x.bookings.roomCheck",
+        "x.bookings.roomTimes",
+        "x.bookings.rooms",
         "x.bookings.timetable",
         "x.bookings.whatToBring"
       ],
@@ -13725,9 +14040,209 @@
         "x.bookings.joinLink",
         "x.bookings.mine",
         "x.bookings.myOneToOnes",
+        "x.bookings.myRooms",
         "x.bookings.oneToOneCheck",
         "x.bookings.oneToOneTimes",
         "x.bookings.oneToOnes",
+        "x.bookings.roomCheck",
+        "x.bookings.roomTimes",
+        "x.bookings.rooms",
+        "x.bookings.timetable",
+        "x.bookings.whatToBring"
+      ],
+      "pack": "bookings"
+    },
+    {
+      "name": "x.bookings.cancelRoom",
+      "description": "Cancel one of the signed-in {term:customer}'s own room bookings, or a child's of theirs, while it is free to (myRooms' freeUntil): the time is open again, a plan's booking goes back, and there is nothing to pay. After that it is refused, and they can still come. (Extension tool from Bookings 0.1.0.)",
+      "risk": "write",
+      "audiences": ["customer"],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "roomBookingId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": ["roomBookingId"],
+        "additionalProperties": {}
+      },
+      "output": {
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "result": {
+                "type": "string",
+                "const": "cancelled"
+              },
+              "roomBookingId": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": ["result", "roomBookingId", "message"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "result": {
+                "type": "string",
+                "const": "refused"
+              },
+              "reason": {
+                "type": "string",
+                "enum": [
+                  "taken",
+                  "too_many_people",
+                  "too_far_ahead",
+                  "overlap",
+                  "in_row",
+                  "in_day",
+                  "in_week",
+                  "ages",
+                  "birth_date_needed",
+                  "on_hold",
+                  "limited",
+                  "gear",
+                  "nothing_pays",
+                  "price_changed",
+                  "too_late",
+                  "not_booked",
+                  "same_time",
+                  "not_found",
+                  "changed",
+                  "other"
+                ],
+                "description": "gear: the room needs something they have not said how they have (see whatToBring): ask again with gear. taken: the room is not free then, `times` are what is left that day. overlap, in_row, in_day, in_week: a limit of the room's on one person. ages: they are too young or too old for it. birth_date_needed: it has ages and no date of birth is held; the customer gives it once (see ages), then tries again. on_hold, limited: their bookings are on hold, or it is outside what they can book, as `message` says; staff may let them past these and the ages by naming `code` in anyway.rules. nothing_pays: no plan of theirs includes it then and it cannot be paid for (detail says why). too_late: past when it can be cancelled or moved. other: another of the business's rules, in `code` and `message` as the host gave them."
+              },
+              "message": {
+                "type": "string",
+                "description": "What to do next, in words the person can be shown"
+              },
+              "code": {
+                "description": "The host's own code for the rule",
+                "type": ["string", "null"]
+              },
+              "detail": {
+                "type": ["string", "null"]
+              },
+              "times": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "startsAt": {
+                      "type": "string"
+                    },
+                    "endsAt": {
+                      "type": "string"
+                    },
+                    "left": {
+                      "description": "Places left then, when it is shared by the place",
+                      "type": ["number", "null"]
+                    },
+                    "price": {
+                      "description": "What it costs them paid for on its own then; null: not sold to them",
+                      "type": ["number", "null"]
+                    },
+                    "passes": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": ["overlap", "in_row", "in_day", "in_week"]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The limit they would pass, so it cannot be booked: they have a room at that time already (overlap), two in a row, or the most in a day or a week"
+                    }
+                  },
+                  "required": ["startsAt", "endsAt", "left", "price", "passes"],
+                  "additionalProperties": false
+                },
+                "description": "With taken: the times left that day"
+              },
+              "ages": {
+                "type": "object",
+                "properties": {
+                  "personId": {
+                    "description": "Who; null for a visitor with no account",
+                    "type": ["string", "null"]
+                  },
+                  "name": {
+                    "type": ["string", "null"]
+                  },
+                  "self": {
+                    "type": "boolean",
+                    "description": "They are the one asking"
+                  },
+                  "title": {
+                    "type": "string",
+                    "description": "What it is: the class type, plan or pass"
+                  },
+                  "words": {
+                    "type": "string",
+                    "description": "Its ages: \"Ages 6 to 12\", \"16 and over\""
+                  },
+                  "signIn": {
+                    "type": "boolean",
+                    "description": "A visitor must sign in, to be asked their date of birth"
+                  }
+                },
+                "required": ["personId", "name", "self", "title", "words", "signIn"],
+                "additionalProperties": false,
+                "description": "For ages and birth_date_needed: who it is about, and the ages"
+              }
+            },
+            "required": ["result", "reason", "message", "code", "detail", "times"],
+            "additionalProperties": false
+          }
+        ]
+      },
+      "invalidates": [
+        "me.agreements.asked",
+        "me.agreements.due",
+        "me.agreements.get",
+        "me.agreements.list",
+        "me.agreements.pdf",
+        "me.attention",
+        "me.birthDate.get",
+        "me.birthday.get",
+        "me.calendar",
+        "me.calendarFeed.status",
+        "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
+        "me.family",
+        "me.get",
+        "me.getIn",
+        "me.may",
+        "me.portal",
+        "me.sessions.list",
+        "my.get",
+        "my.given",
+        "my.list",
+        "x.bookings.classGet",
+        "x.bookings.family",
+        "x.bookings.houseRules",
+        "x.bookings.joinLink",
+        "x.bookings.mine",
+        "x.bookings.myOneToOnes",
+        "x.bookings.myRooms",
+        "x.bookings.oneToOneCheck",
+        "x.bookings.oneToOneTimes",
+        "x.bookings.oneToOnes",
+        "x.bookings.roomCheck",
+        "x.bookings.roomTimes",
+        "x.bookings.rooms",
         "x.bookings.timetable",
         "x.bookings.whatToBring"
       ],
@@ -13753,6 +14268,12 @@
             "minLength": 1,
             "maxLength": 64,
             "description": "Or a one to one"
+          },
+          "roomBookingId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "Or a room booked for itself"
           },
           "gear": {
             "maxItems": 20,
@@ -13858,9 +14379,13 @@
         "x.bookings.joinLink",
         "x.bookings.mine",
         "x.bookings.myOneToOnes",
+        "x.bookings.myRooms",
         "x.bookings.oneToOneCheck",
         "x.bookings.oneToOneTimes",
         "x.bookings.oneToOnes",
+        "x.bookings.roomCheck",
+        "x.bookings.roomTimes",
+        "x.bookings.rooms",
         "x.bookings.timetable",
         "x.bookings.whatToBring"
       ],
@@ -14702,9 +15227,13 @@
         "x.bookings.joinLink",
         "x.bookings.mine",
         "x.bookings.myOneToOnes",
+        "x.bookings.myRooms",
         "x.bookings.oneToOneCheck",
         "x.bookings.oneToOneTimes",
         "x.bookings.oneToOnes",
+        "x.bookings.roomCheck",
+        "x.bookings.roomTimes",
+        "x.bookings.rooms",
         "x.bookings.timetable",
         "x.bookings.whatToBring"
       ],
@@ -15141,9 +15670,263 @@
         "x.bookings.joinLink",
         "x.bookings.mine",
         "x.bookings.myOneToOnes",
+        "x.bookings.myRooms",
         "x.bookings.oneToOneCheck",
         "x.bookings.oneToOneTimes",
         "x.bookings.oneToOnes",
+        "x.bookings.roomCheck",
+        "x.bookings.roomTimes",
+        "x.bookings.rooms",
+        "x.bookings.timetable",
+        "x.bookings.whatToBring"
+      ],
+      "pack": "bookings"
+    },
+    {
+      "name": "x.bookings.moveRoom",
+      "description": "Move one of the signed-in {term:customer}'s own room bookings, or a child's of theirs, to another free time of the same room, as long and for as many people as it is, while it is free to (myRooms' freeUntil). What paid moves with it; what is still to pay is what the new time costs. All in one step: refused whole, the booking as it was, when the time is taken or it is too late. (Extension tool from Bookings 0.1.0.)",
+      "risk": "write",
+      "audiences": ["customer"],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "roomBookingId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "startsAt": {
+            "type": "string",
+            "allOf": [
+              {
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+              },
+              {
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+              }
+            ]
+          },
+          "amount": {
+            "type": "number",
+            "minimum": 0,
+            "description": "What they were told there is to pay then; refused when it has changed"
+          }
+        },
+        "required": ["roomBookingId", "startsAt"],
+        "additionalProperties": {}
+      },
+      "output": {
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "result": {
+                "type": "string",
+                "const": "booked"
+              },
+              "roomBookingId": {
+                "type": "string"
+              },
+              "room": {
+                "type": ["string", "null"]
+              },
+              "startsAt": {
+                "type": "string"
+              },
+              "endsAt": {
+                "type": "string"
+              },
+              "timeZone": {
+                "type": ["string", "null"]
+              },
+              "people": {
+                "type": "number"
+              },
+              "owes": {
+                "description": "What there is to pay at the business; null for nothing",
+                "type": ["number", "null"]
+              },
+              "freeUntil": {
+                "description": "Until when it can be cancelled or moved",
+                "type": ["string", "null"]
+              },
+              "message": {
+                "type": "string"
+              },
+              "fromRoomBookingId": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "result",
+              "roomBookingId",
+              "room",
+              "startsAt",
+              "endsAt",
+              "timeZone",
+              "people",
+              "owes",
+              "freeUntil",
+              "message",
+              "fromRoomBookingId"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "result": {
+                "type": "string",
+                "const": "refused"
+              },
+              "reason": {
+                "type": "string",
+                "enum": [
+                  "taken",
+                  "too_many_people",
+                  "too_far_ahead",
+                  "overlap",
+                  "in_row",
+                  "in_day",
+                  "in_week",
+                  "ages",
+                  "birth_date_needed",
+                  "on_hold",
+                  "limited",
+                  "gear",
+                  "nothing_pays",
+                  "price_changed",
+                  "too_late",
+                  "not_booked",
+                  "same_time",
+                  "not_found",
+                  "changed",
+                  "other"
+                ],
+                "description": "gear: the room needs something they have not said how they have (see whatToBring): ask again with gear. taken: the room is not free then, `times` are what is left that day. overlap, in_row, in_day, in_week: a limit of the room's on one person. ages: they are too young or too old for it. birth_date_needed: it has ages and no date of birth is held; the customer gives it once (see ages), then tries again. on_hold, limited: their bookings are on hold, or it is outside what they can book, as `message` says; staff may let them past these and the ages by naming `code` in anyway.rules. nothing_pays: no plan of theirs includes it then and it cannot be paid for (detail says why). too_late: past when it can be cancelled or moved. other: another of the business's rules, in `code` and `message` as the host gave them."
+              },
+              "message": {
+                "type": "string",
+                "description": "What to do next, in words the person can be shown"
+              },
+              "code": {
+                "description": "The host's own code for the rule",
+                "type": ["string", "null"]
+              },
+              "detail": {
+                "type": ["string", "null"]
+              },
+              "times": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "startsAt": {
+                      "type": "string"
+                    },
+                    "endsAt": {
+                      "type": "string"
+                    },
+                    "left": {
+                      "description": "Places left then, when it is shared by the place",
+                      "type": ["number", "null"]
+                    },
+                    "price": {
+                      "description": "What it costs them paid for on its own then; null: not sold to them",
+                      "type": ["number", "null"]
+                    },
+                    "passes": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": ["overlap", "in_row", "in_day", "in_week"]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The limit they would pass, so it cannot be booked: they have a room at that time already (overlap), two in a row, or the most in a day or a week"
+                    }
+                  },
+                  "required": ["startsAt", "endsAt", "left", "price", "passes"],
+                  "additionalProperties": false
+                },
+                "description": "With taken: the times left that day"
+              },
+              "ages": {
+                "type": "object",
+                "properties": {
+                  "personId": {
+                    "description": "Who; null for a visitor with no account",
+                    "type": ["string", "null"]
+                  },
+                  "name": {
+                    "type": ["string", "null"]
+                  },
+                  "self": {
+                    "type": "boolean",
+                    "description": "They are the one asking"
+                  },
+                  "title": {
+                    "type": "string",
+                    "description": "What it is: the class type, plan or pass"
+                  },
+                  "words": {
+                    "type": "string",
+                    "description": "Its ages: \"Ages 6 to 12\", \"16 and over\""
+                  },
+                  "signIn": {
+                    "type": "boolean",
+                    "description": "A visitor must sign in, to be asked their date of birth"
+                  }
+                },
+                "required": ["personId", "name", "self", "title", "words", "signIn"],
+                "additionalProperties": false,
+                "description": "For ages and birth_date_needed: who it is about, and the ages"
+              }
+            },
+            "required": ["result", "reason", "message", "code", "detail", "times"],
+            "additionalProperties": false
+          }
+        ]
+      },
+      "invalidates": [
+        "me.agreements.asked",
+        "me.agreements.due",
+        "me.agreements.get",
+        "me.agreements.list",
+        "me.agreements.pdf",
+        "me.attention",
+        "me.birthDate.get",
+        "me.birthday.get",
+        "me.calendar",
+        "me.calendarFeed.status",
+        "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
+        "me.family",
+        "me.get",
+        "me.getIn",
+        "me.may",
+        "me.portal",
+        "me.sessions.list",
+        "my.get",
+        "my.given",
+        "my.list",
+        "x.bookings.classGet",
+        "x.bookings.family",
+        "x.bookings.houseRules",
+        "x.bookings.joinLink",
+        "x.bookings.mine",
+        "x.bookings.myOneToOnes",
+        "x.bookings.myRooms",
+        "x.bookings.oneToOneCheck",
+        "x.bookings.oneToOneTimes",
+        "x.bookings.oneToOnes",
+        "x.bookings.roomCheck",
+        "x.bookings.roomTimes",
+        "x.bookings.rooms",
         "x.bookings.timetable",
         "x.bookings.whatToBring"
       ],
@@ -15321,6 +16104,170 @@
           }
         },
         "required": ["currency", "oneToOnes"],
+        "additionalProperties": false
+      },
+      "invalidates": [],
+      "pack": "bookings"
+    },
+    {
+      "name": "x.bookings.myRooms",
+      "description": "The signed-in {term:customer}'s own room bookings, soonest first (or, with upcoming false, the latest first): which room, when, for how many, what is still to pay and until when it can be cancelled or moved. With personId, a child's the business linked to them; with everyone, theirs and their children's together. Nobody else's exist here. Read-only. (Extension tool from Bookings 0.1.0.)",
+      "risk": "read",
+      "audiences": ["customer"],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "personId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "A child of theirs (see family); left out, themselves"
+          },
+          "everyone": {
+            "default": false,
+            "description": "Theirs and their children's, in one list",
+            "type": "boolean"
+          },
+          "roomBookingId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "Only this one"
+          },
+          "upcoming": {
+            "default": true,
+            "description": "Only those booked and not over yet",
+            "type": "boolean"
+          },
+          "limit": {
+            "default": 30,
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50
+          }
+        },
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "currency": {
+            "description": "The currency prices are in (ISO 4217); null until the business has set it",
+            "type": ["string", "null"]
+          },
+          "rooms": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "personId": {
+                  "type": ["string", "null"]
+                },
+                "state": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": ["booked", "attended", "cancelled", "cancelled_by_us", "moved"]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "roomId": {
+                  "type": ["string", "null"]
+                },
+                "room": {
+                  "type": ["string", "null"]
+                },
+                "about": {
+                  "type": ["string", "null"]
+                },
+                "photo": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "media": {
+                          "type": "string"
+                        }
+                      },
+                      "required": ["media"],
+                      "additionalProperties": {}
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Its photo, as the host gives it"
+                },
+                "lengthId": {
+                  "type": ["string", "null"]
+                },
+                "minutes": {
+                  "type": "number"
+                },
+                "startsAt": {
+                  "type": "string"
+                },
+                "endsAt": {
+                  "type": "string"
+                },
+                "timeZone": {
+                  "type": ["string", "null"]
+                },
+                "people": {
+                  "type": "number"
+                },
+                "byPlace": {
+                  "type": "boolean"
+                },
+                "included": {
+                  "type": "boolean",
+                  "description": "A plan of theirs includes it"
+                },
+                "owes": {
+                  "description": "Still to pay at the business; null for nothing",
+                  "type": ["number", "null"]
+                },
+                "freeUntil": {
+                  "description": "While booked: until when it can be cancelled or moved; null once it cannot be",
+                  "type": ["string", "null"]
+                },
+                "open": {
+                  "type": "boolean",
+                  "description": "The room is still booked by {term:customers}, so it can be moved"
+                }
+              },
+              "required": [
+                "id",
+                "personId",
+                "state",
+                "roomId",
+                "room",
+                "about",
+                "photo",
+                "lengthId",
+                "minutes",
+                "startsAt",
+                "endsAt",
+                "timeZone",
+                "people",
+                "byPlace",
+                "included",
+                "owes",
+                "freeUntil",
+                "open"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": ["currency", "rooms"],
         "additionalProperties": false
       },
       "invalidates": [],
@@ -15846,6 +16793,622 @@
           }
         },
         "required": ["currency", "services"],
+        "additionalProperties": false
+      },
+      "invalidates": [],
+      "pack": "bookings"
+    },
+    {
+      "name": "x.bookings.roomCheck",
+      "description": "What a {term:customer} is shown before they book a room: which membership of theirs includes it, with how many room bookings are left on it that week now and after, what the extra people add, or what it costs paid for on its own and whether that can be at the business, and until when it can be cancelled or moved. Nothing is held: another person may still take the time. Read-only. (Extension tool from Bookings 0.1.0.)",
+      "risk": "read",
+      "audiences": ["customer"],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "roomId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "lengthId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "Left out, its shortest"
+          },
+          "startsAt": {
+            "type": "string",
+            "allOf": [
+              {
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+              },
+              {
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+              }
+            ]
+          },
+          "people": {
+            "default": 1,
+            "description": "How many come, them included",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000
+          },
+          "personId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "A child of theirs (see family); left out, themselves"
+          }
+        },
+        "required": ["roomId", "startsAt"],
+        "additionalProperties": {}
+      },
+      "output": {
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "result": {
+                "type": "string",
+                "const": "check"
+              },
+              "startsAt": {
+                "type": "string"
+              },
+              "endsAt": {
+                "type": "string"
+              },
+              "timeZone": {
+                "type": "string"
+              },
+              "holders": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "description": "Pass it as holderId"
+                    },
+                    "title": {
+                      "type": ["string", "null"]
+                    },
+                    "left": {
+                      "description": "Room bookings left that week; null is unlimited",
+                      "type": ["number", "null"]
+                    },
+                    "after": {
+                      "description": "Left once this is booked",
+                      "type": ["number", "null"]
+                    }
+                  },
+                  "required": ["id", "title", "left", "after"],
+                  "additionalProperties": false
+                }
+              },
+              "usedUp": {
+                "description": "A membership that includes it and has none left that week",
+                "type": ["string", "null"]
+              },
+              "extras": {
+                "type": "number",
+                "description": "With a membership: what the extra people add, paid there"
+              },
+              "alone": {
+                "description": "Paid for on its own, everyone included; null: not sold to them",
+                "type": ["number", "null"]
+              },
+              "payThere": {
+                "type": "boolean",
+                "description": "What there is to pay can be paid at the business"
+              },
+              "currency": {
+                "description": "The currency prices are in (ISO 4217); null until the business has set it",
+                "type": ["string", "null"]
+              },
+              "freeUntil": {
+                "description": "Until when it can be cancelled or moved; null: not at all",
+                "type": ["string", "null"]
+              }
+            },
+            "required": [
+              "result",
+              "startsAt",
+              "endsAt",
+              "timeZone",
+              "holders",
+              "usedUp",
+              "extras",
+              "alone",
+              "payThere",
+              "currency",
+              "freeUntil"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "result": {
+                "type": "string",
+                "const": "refused"
+              },
+              "reason": {
+                "type": "string",
+                "enum": [
+                  "taken",
+                  "too_many_people",
+                  "too_far_ahead",
+                  "overlap",
+                  "in_row",
+                  "in_day",
+                  "in_week",
+                  "ages",
+                  "birth_date_needed",
+                  "on_hold",
+                  "limited",
+                  "gear",
+                  "nothing_pays",
+                  "price_changed",
+                  "too_late",
+                  "not_booked",
+                  "same_time",
+                  "not_found",
+                  "changed",
+                  "other"
+                ],
+                "description": "gear: the room needs something they have not said how they have (see whatToBring): ask again with gear. taken: the room is not free then, `times` are what is left that day. overlap, in_row, in_day, in_week: a limit of the room's on one person. ages: they are too young or too old for it. birth_date_needed: it has ages and no date of birth is held; the customer gives it once (see ages), then tries again. on_hold, limited: their bookings are on hold, or it is outside what they can book, as `message` says; staff may let them past these and the ages by naming `code` in anyway.rules. nothing_pays: no plan of theirs includes it then and it cannot be paid for (detail says why). too_late: past when it can be cancelled or moved. other: another of the business's rules, in `code` and `message` as the host gave them."
+              },
+              "message": {
+                "type": "string",
+                "description": "What to do next, in words the person can be shown"
+              },
+              "code": {
+                "description": "The host's own code for the rule",
+                "type": ["string", "null"]
+              },
+              "detail": {
+                "type": ["string", "null"]
+              },
+              "times": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "startsAt": {
+                      "type": "string"
+                    },
+                    "endsAt": {
+                      "type": "string"
+                    },
+                    "left": {
+                      "description": "Places left then, when it is shared by the place",
+                      "type": ["number", "null"]
+                    },
+                    "price": {
+                      "description": "What it costs them paid for on its own then; null: not sold to them",
+                      "type": ["number", "null"]
+                    },
+                    "passes": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": ["overlap", "in_row", "in_day", "in_week"]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The limit they would pass, so it cannot be booked: they have a room at that time already (overlap), two in a row, or the most in a day or a week"
+                    }
+                  },
+                  "required": ["startsAt", "endsAt", "left", "price", "passes"],
+                  "additionalProperties": false
+                },
+                "description": "With taken: the times left that day"
+              },
+              "ages": {
+                "type": "object",
+                "properties": {
+                  "personId": {
+                    "description": "Who; null for a visitor with no account",
+                    "type": ["string", "null"]
+                  },
+                  "name": {
+                    "type": ["string", "null"]
+                  },
+                  "self": {
+                    "type": "boolean",
+                    "description": "They are the one asking"
+                  },
+                  "title": {
+                    "type": "string",
+                    "description": "What it is: the class type, plan or pass"
+                  },
+                  "words": {
+                    "type": "string",
+                    "description": "Its ages: \"Ages 6 to 12\", \"16 and over\""
+                  },
+                  "signIn": {
+                    "type": "boolean",
+                    "description": "A visitor must sign in, to be asked their date of birth"
+                  }
+                },
+                "required": ["personId", "name", "self", "title", "words", "signIn"],
+                "additionalProperties": false,
+                "description": "For ages and birth_date_needed: who it is about, and the ages"
+              }
+            },
+            "required": ["result", "reason", "message", "code", "detail", "times"],
+            "additionalProperties": false
+          }
+        ]
+      },
+      "invalidates": [],
+      "pack": "bookings"
+    },
+    {
+      "name": "x.bookings.roomTimes",
+      "description": "When a room can be booked: its free start times for the next 28 days (or from a time), by day in the business's time zone, for a length and so many people, each with what it costs and, when it is shared, the places left. The host works them out from the room's hours, closed days and everything else in it, the minutes kept free after a booking included. A time that would pass one of the room's limits is given with passes, so they can be told why. Days without a time are left out. Read-only. (Extension tool from Bookings 0.1.0.)",
+      "risk": "read",
+      "audiences": ["customer"],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "roomId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "lengthId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "One of the room's lengths; left out, its shortest"
+          },
+          "people": {
+            "default": 1,
+            "description": "How many come, them included",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000
+          },
+          "from": {
+            "type": "string",
+            "allOf": [
+              {
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+              },
+              {
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+              }
+            ],
+            "description": "From this time (ISO 8601). Default: now"
+          },
+          "personId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "A child of theirs (see family); left out, themselves"
+          },
+          "roomBookingId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "One of theirs being moved: times as long as it is, for the people it is for"
+          }
+        },
+        "required": ["roomId"],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "timeZone": {
+            "type": "string"
+          },
+          "currency": {
+            "description": "The currency prices are in (ISO 4217); null until the business has set it",
+            "type": ["string", "null"]
+          },
+          "room": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "about": {
+                "type": ["string", "null"]
+              },
+              "photo": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "media": {
+                        "type": "string"
+                      }
+                    },
+                    "required": ["media"],
+                    "additionalProperties": {}
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Its photo, as the host gives it"
+              },
+              "byPlace": {
+                "type": "boolean",
+                "description": "Shared with others, by the place; false: theirs alone"
+              },
+              "most": {
+                "description": "The most people: in it at once, or in one booking",
+                "type": ["number", "null"]
+              },
+              "ages": {
+                "type": "object",
+                "properties": {
+                  "from": {
+                    "type": ["number", "null"]
+                  },
+                  "to": {
+                    "type": ["number", "null"]
+                  },
+                  "in": {
+                    "type": "string",
+                    "enum": ["years", "months"]
+                  }
+                },
+                "required": ["from", "to", "in"],
+                "additionalProperties": false
+              },
+              "included": {
+                "type": "boolean",
+                "description": "A plan of theirs includes it"
+              },
+              "lengths": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "description": "Pass it as lengthId"
+                    },
+                    "minutes": {
+                      "type": "number"
+                    },
+                    "extra": {
+                      "description": "What each person after the first adds; null for nothing said",
+                      "type": ["number", "null"]
+                    }
+                  },
+                  "required": ["id", "minutes", "extra"],
+                  "additionalProperties": false
+                }
+              },
+              "payThere": {
+                "type": "boolean",
+                "description": "Can be booked now and paid for at the business"
+              },
+              "changeMinutes": {
+                "type": "number",
+                "description": "Free to cancel or move until this long before"
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "about",
+              "photo",
+              "byPlace",
+              "most",
+              "ages",
+              "included",
+              "lengths",
+              "payThere",
+              "changeMinutes"
+            ],
+            "additionalProperties": false
+          },
+          "days": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "date": {
+                  "type": "string"
+                },
+                "times": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "startsAt": {
+                        "type": "string"
+                      },
+                      "endsAt": {
+                        "type": "string"
+                      },
+                      "left": {
+                        "description": "Places left then, when it is shared by the place",
+                        "type": ["number", "null"]
+                      },
+                      "price": {
+                        "description": "What it costs them paid for on its own then; null: not sold to them",
+                        "type": ["number", "null"]
+                      },
+                      "passes": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "enum": ["overlap", "in_row", "in_day", "in_week"]
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "The limit they would pass, so it cannot be booked: they have a room at that time already (overlap), two in a row, or the most in a day or a week"
+                      }
+                    },
+                    "required": ["startsAt", "endsAt", "left", "price", "passes"],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": ["date", "times"],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": ["timeZone", "currency", "room", "days"],
+        "additionalProperties": false
+      },
+      "invalidates": [],
+      "pack": "bookings"
+    },
+    {
+      "name": "x.bookings.rooms",
+      "description": "The rooms a {term:customer} can book for themselves (a sauna, a recovery room, a studio, a court): each with its words, photo, how many it fits, whether it is theirs alone or shared by the place, its lengths, whether a plan of theirs includes it, else what it costs from, and the next time it is free. Only those a person has opened to {term:customers}. Every free time is roomTimes. Read-only. (Extension tool from Bookings 0.1.0.)",
+      "risk": "read",
+      "audiences": ["customer"],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "personId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "A child of theirs (see family); left out, themselves"
+          }
+        },
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "currency": {
+            "description": "The currency prices are in (ISO 4217); null until the business has set it",
+            "type": ["string", "null"]
+          },
+          "timeZone": {
+            "type": ["string", "null"]
+          },
+          "rooms": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "about": {
+                  "type": ["string", "null"]
+                },
+                "photo": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "media": {
+                          "type": "string"
+                        }
+                      },
+                      "required": ["media"],
+                      "additionalProperties": {}
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Its photo, as the host gives it"
+                },
+                "byPlace": {
+                  "type": "boolean",
+                  "description": "Shared with others, by the place; false: theirs alone"
+                },
+                "most": {
+                  "description": "The most people: in it at once, or in one booking",
+                  "type": ["number", "null"]
+                },
+                "ages": {
+                  "type": "object",
+                  "properties": {
+                    "from": {
+                      "type": ["number", "null"]
+                    },
+                    "to": {
+                      "type": ["number", "null"]
+                    },
+                    "in": {
+                      "type": "string",
+                      "enum": ["years", "months"]
+                    }
+                  },
+                  "required": ["from", "to", "in"],
+                  "additionalProperties": false
+                },
+                "lengths": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "description": "Pass it as lengthId"
+                      },
+                      "minutes": {
+                        "type": "number"
+                      }
+                    },
+                    "required": ["id", "minutes"],
+                    "additionalProperties": false
+                  },
+                  "description": "Shortest first"
+                },
+                "included": {
+                  "type": "boolean",
+                  "description": "A plan of theirs includes it"
+                },
+                "from": {
+                  "description": "The lowest it costs them for one person; null: not sold to them",
+                  "type": ["number", "null"]
+                },
+                "next": {
+                  "description": "The next time they can start; null: none soon",
+                  "type": ["string", "null"]
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "about",
+                "photo",
+                "byPlace",
+                "most",
+                "ages",
+                "lengths",
+                "included",
+                "from",
+                "next"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": ["currency", "timeZone", "rooms"],
         "additionalProperties": false
       },
       "invalidates": [],
@@ -16397,7 +17960,7 @@
     },
     {
       "name": "x.bookings.whatToBring",
-      "description": "What a class or a one to one needs, before it is booked (classId or serviceId) or once it is (bookingId or appointmentId): the gear, must-haves first, each with the ways to have it (their own, borrow, buy), what each costs this person, free with a plan they hold included, and what they said, or said last time; what is good to know; and the house rules for that room or class type. Prices are in the major unit of `currency`. A customer asks for themselves or a child the business linked to them (forPersonId). Read-only. (Extension tool from Bookings 0.1.0.)",
+      "description": "What a class, a one to one or a room booked for itself needs, before it is booked (classId, serviceId or roomId) or once it is (bookingId, appointmentId or roomBookingId): the gear, must-haves first, each with the ways to have it (their own, borrow, buy), what each costs this person, free with a plan they hold included, and what they said, or said last time; what is good to know; and the house rules for that room or class type. Prices are in the major unit of `currency`. A customer asks for themselves or a child the business linked to them (forPersonId). Read-only. (Extension tool from Bookings 0.1.0.)",
       "risk": "read",
       "audiences": ["customer"],
       "kind": "query",
@@ -16414,12 +17977,22 @@
             "minLength": 1,
             "maxLength": 64
           },
+          "roomId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
           "bookingId": {
             "type": "string",
             "minLength": 1,
             "maxLength": 64
           },
           "appointmentId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "roomBookingId": {
             "type": "string",
             "minLength": 1,
             "maxLength": 64

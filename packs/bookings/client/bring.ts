@@ -153,7 +153,14 @@ export function useBring(
   const [stopped, setStopped] = useState<{ key: string; presses: number }>({ key, presses: 0 });
   const presses = stopped.key === key ? stopped.presses : 0;
   const picks = picked.key === key ? picked.picks : {};
-  const booked = Boolean(of?.bookingId ?? of?.appointmentId);
+  const booking = of?.bookingId
+    ? { bookingId: of.bookingId }
+    : of?.appointmentId
+      ? { appointmentId: of.appointmentId }
+      : of?.roomBookingId
+        ? { roomBookingId: of.roomBookingId }
+        : null;
+  const booked = booking !== null;
   const data = of ? read.data : undefined;
   const gear = data?.gear ?? [];
   const wayOf = (one: Gear) => (booked ? (picks[one.id] ?? one.said) : pickedOf(one, picks));
@@ -169,7 +176,7 @@ export function useBring(
   const open = gear.filter((one) => one.must && !wayOf(one));
 
   async function save(id: string, way: GearWay) {
-    if (!of || change.isPending) return;
+    if (!booking || change.isPending) return;
     const before = picks;
     setProblem(null);
     setPicked({ key, picks: { ...picks, [id]: way } });
@@ -179,7 +186,7 @@ export function useBring(
     });
     try {
       const answer = await change.mutateAsync({
-        ...(of.bookingId ? { bookingId: of.bookingId } : { appointmentId: of.appointmentId }),
+        ...booking,
         gear: next,
       });
       if (answer.result === "refused") {

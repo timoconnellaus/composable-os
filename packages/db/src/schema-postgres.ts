@@ -4998,6 +4998,18 @@ export interface CoreTextSpendTable {
   updated_at: ColumnType<Instant, Instant | Date, Instant | Date>;
 }
 
+/** A thing taken by the place (ADR 2180): how many people a record brings, of how many places. */
+export interface CoreThingShareTable {
+  object_type: string;
+  record_id: string;
+  thing_object: string;
+  thing_record: string;
+  starts: number;
+  ends: number;
+  people: number;
+  places: number;
+}
+
 export interface CoreThingTimeTable {
   object_type: string;
   record_id: string;
@@ -5532,6 +5544,7 @@ export interface PostgresCoreDatabase {
   core_follow_up_plan: CoreFollowUpPlanTable;
   core_text_message: CoreTextMessageTable;
   core_text_spend: CoreTextSpendTable;
+  core_thing_share: CoreThingShareTable;
   core_thing_time: CoreThingTimeTable;
   core_time_entry: CoreTimeEntryTable;
   core_transition_history: CoreTransitionHistoryTable;

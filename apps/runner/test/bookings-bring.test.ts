@@ -313,6 +313,55 @@ describe("booking with gear", { timeout: 60_000 }, () => {
     expect((await list()).gearLine).toBe("1 to borrow");
   });
 
+  it("a room booked for itself asks too, and what was said moves with it", async () => {
+    const { roomId } = await run<{ roomId: string }>(
+      "x.bookings.roomSave",
+      {
+        name: unique("Sauna "),
+        bookable: true,
+        payThere: true,
+        most: 2,
+        mostDay: null,
+        backToBack: true,
+        lengths: [{ minutes: 60, price: 20, otherPrice: 20 }],
+      },
+      staff(),
+    );
+    await run(
+      "x.bookings.bringSave",
+      { kind: "room", id: roomId, gearIds: [socks], know: { lines: [] } },
+      staff(),
+    );
+    const who = await member("sauna");
+    const at = (hour: number) =>
+      new Date(Math.floor(Date.now() / DAY) * DAY + 3 * DAY + hour * HOUR).toISOString();
+    expect((await bring({ roomId }, as(who))).gear).toMatchObject([{ id: socks, must: true }]);
+    const room = (more: Record<string, unknown> = {}) =>
+      run<{ result: string; reason?: string; roomBookingId: string }>(
+        "x.bookings.bookRoom",
+        { roomId, startsAt: at(9), payThere: true, ...more },
+        as(who),
+      );
+    expect(await room()).toMatchObject({ result: "refused", reason: "gear" });
+    const mine = await room({ gear: [{ item: socks, way: "borrow" }] });
+    expect(mine.result).toBe("booked");
+    const moved = await run<{ result: string; roomBookingId: string }>(
+      "x.bookings.moveRoom",
+      { roomBookingId: mine.roomBookingId, startsAt: at(11) },
+      as(who),
+    );
+    expect(moved.result).toBe("booked");
+    const of = { roomBookingId: moved.roomBookingId };
+    expect(await bring(of, as(who))).toMatchObject({ due: 3.5, paid: null });
+    expect(await run("x.bookings.gearPaid", of, staff())).toMatchObject({ paid: "at_desk" });
+    const day = await run<{ rooms: { items: Record<string, unknown>[] }[] }>(
+      "x.bookings.roomDay",
+      { roomId, date: at(11).slice(0, 10) },
+      staff(),
+    );
+    expect(day.rooms[0]?.items).toMatchObject([{ gearDue: 3.5, gearPaid: "at_desk", owes: 20 }]);
+  });
+
   it("nobody reads or changes somebody else's", async () => {
     const who = await paying("whose");
     const other = await member("other");

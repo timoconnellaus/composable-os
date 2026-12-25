@@ -119,3 +119,9 @@ Two display-only keys: `provisional` (live states the room calendar marks provis
 (what it shows: a text or select field of the record, or of one of the extension's own records a
 relation names; the object's label otherwise). Neither changes a trigger or a claim. The claims
 are read back by the tool-only `rooms.week` and `rooms.check` ([ADR 0844](0844-the-room-calendar-and-provisional-and-title-on-occupies.md)).
+
+## Amended 2026-12-25: a room shared by the place, and more than one box (stage 158, [ADR 2180](2180-a-room-shared-by-the-place.md))
+
+A record may bring people to a thing that is taken by the place, and then takes a share of it, not
+the whole. `only` may name several boxes; the thing is claimed while one of them is on. A share and a
+whole claim still never overlap.

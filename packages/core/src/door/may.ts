@@ -6,6 +6,9 @@
 //   is open · when their plan gets in · nobody on: the plan, their age, the extra documents · the
 //   documents for getting in · money owed
 //
+// A booking with money still to pay opens nothing by itself (`personRules.came.paid`): where nothing
+// else lets them in, paying for it is what they are asked to do.
+//
 // What a business has not said stops nobody, with one exception: a code opens an empty building, so
 // for the code a location that has not said when staff are on is taken to have nobody on.
 import { flag } from "@composable-os/db";
@@ -261,7 +264,19 @@ async function* reasonsFor(
   const staffFrom = here.staffed.now ? null : here.staffed.changesAt;
   const staffLine = staffFrom ? ` Staff are here ${from(staffFrom)}.` : "";
   // What they are booked into lets them in by itself, a little before it starts until it ends.
-  if (!booked.length) yield* planReasons();
+  if (!booked.some((b) => !b.unpaid)) {
+    const toPay = booked[0];
+    for await (const reason of planReasons()) {
+      if (!toPay) {
+        yield reason;
+        continue;
+      }
+      yield says("owing", "message", `Pay for ${toPay.title} at the desk to get in.${staffLine}`, {
+        from: staffFrom,
+      });
+      break;
+    }
+  }
 
   if (alone && here.door.aloneAge !== null) {
     const age = await personAgeOn(ctx.db, personId, await businessDayAt(ctx.db, now, zone));
@@ -345,6 +360,14 @@ async function* reasonsFor(
     if (plan.getsIn === "bookings") {
       const next = upcoming[0];
       const at = next ? later(next.startsAt, -here.door.opensBefore * 60_000) : null;
+      if (next?.unpaid && at) {
+        return says(
+          "bookings_only",
+          "message",
+          `Pay for ${next.title} at the desk. The door then opens for you ${from(at)}.`,
+          { from: at },
+        );
+      }
       return next && at
         ? says(
             "bookings_only",

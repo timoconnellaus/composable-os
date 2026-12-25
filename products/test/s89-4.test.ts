@@ -215,7 +215,7 @@ const BEFORE: Record<string, Record<string, unknown>> = {
     occupies: {
       ends: "endsAt",
       live: ["scheduled", "done"],
-      only: "exclusive",
+      only: ["exclusive", "bookable"],
       starts: "startsAt",
       thing: "room",
       title: "title",
@@ -570,7 +570,7 @@ const BEFORE: Record<string, Record<string, unknown>> = {
       before: { field: "service.bufferBefore" },
       ends: "endsAt",
       live: ["pending", "unpaid", "booked", "attended", "no_show"],
-      only: "exclusive",
+      only: ["exclusive", "bookable"],
       starts: "startsAt",
       thing: "room",
     },

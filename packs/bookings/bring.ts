@@ -20,6 +20,7 @@ import { detailsOf, flag, num, text } from "./tools.ts";
 
 const BOOKING = "bookings.booking";
 const APPOINTMENT = "bookings.appointment";
+const ROOM_BOOKING = "bookings.roombooking";
 const CLASS = "bookings.class";
 const CLASS_TYPE = "bookings.classtype";
 const SERVICE = "bookings.service";
@@ -108,8 +109,8 @@ interface HostOptions {
 
 export const whatToBring = defineTool({
   description:
-    "What a class or a one to one needs, before it is booked (classId or serviceId) or once it is " +
-    "(bookingId or appointmentId): the gear, must-haves first, each with the ways to have it " +
+    "What a class, a one to one or a room booked for itself needs, before it is booked (classId, " +
+    "serviceId or roomId) or once it is (bookingId, appointmentId or roomBookingId): the gear, must-haves first, each with the ways to have it " +
     "(their own, borrow, buy), what each costs this person, free with a plan they hold included, " +
     "and what they said, or said last time; what is good to know; and the house rules for that " +
     "room or class type. Prices are in the major unit of `currency`. A customer asks for " +
@@ -117,8 +118,10 @@ export const whatToBring = defineTool({
   input: z.object({
     classId: id.optional(),
     serviceId: id.optional(),
+    roomId: id.optional(),
     bookingId: id.optional(),
     appointmentId: id.optional(),
+    roomBookingId: id.optional(),
     forPersonId: id.optional().describe("A child of theirs (see family); left out, themselves"),
   }),
   output: z.object({
@@ -145,24 +148,24 @@ export const whatToBring = defineTool({
   // The desk's grant opens it with no coach limit, as it opens the rest of the desk.
   grantLiftsRoleLimits: true,
   async handler(input, ctx) {
-    const named = [input.classId, input.serviceId, input.bookingId, input.appointmentId];
-    if (named.filter(Boolean).length !== 1) {
-      throw new OpsCallError(
-        "invalid_input",
-        "Give one of classId, serviceId, bookingId and appointmentId",
-      );
+    // Each kind: something to book by what it is of, or a booking there is.
+    const kinds = [
+      { object: BOOKING, field: "class", of: input.classId, booked: input.bookingId },
+      { object: APPOINTMENT, field: "service", of: input.serviceId, booked: input.appointmentId },
+      { object: ROOM_BOOKING, field: "room", of: input.roomId, booked: input.roomBookingId },
+    ];
+    const [kind, ...others] = kinds.flatMap((k) => [k.of, k.booked].filter(Boolean).map(() => k));
+    if (!kind || others.length) {
+      throw new OpsCallError("invalid_input", "Give one thing to book, or one booking");
     }
-    const booked = input.bookingId ?? input.appointmentId;
-    const object = input.classId || input.bookingId ? BOOKING : APPOINTMENT;
+    const { object, booked } = kind;
     const options = await ctx.ops.call<HostOptions>("bring.options", {
       object,
-      ...(booked
-        ? { id: booked }
-        : { values: input.classId ? { class: input.classId } : { service: input.serviceId } }),
+      ...(booked ? { id: booked } : { values: { [kind.field]: kind.of } }),
       ...(input.forPersonId && !booked ? { personId: input.forPersonId } : {}),
     });
     const own = booked ? await readAs(ctx, object, booked) : null;
-    let roomId = text(own?.room);
+    let roomId = input.roomId ?? text(own?.room);
     let classTypeId: string | null = null;
     let notes: string | null = null;
     const classId = input.classId ?? text(own?.class);
@@ -277,13 +280,18 @@ async function saveGear(ctx: Ctx, input: { object: string; id: string }, values:
 const one = {
   bookingId: id.optional().describe("A booking of a class"),
   appointmentId: id.optional().describe("Or a one to one"),
+  roomBookingId: id.optional().describe("Or a room booked for itself"),
 };
-const which = (input: { bookingId?: string | undefined; appointmentId?: string | undefined }) => {
-  const found = input.bookingId ?? input.appointmentId;
-  if (!found || (input.bookingId && input.appointmentId)) {
-    throw new OpsCallError("invalid_input", "Give bookingId or appointmentId");
+const which = (input: { [K in keyof typeof one]?: string | undefined }) => {
+  const [found, ...others] = [
+    { object: BOOKING, id: input.bookingId },
+    { object: APPOINTMENT, id: input.appointmentId },
+    { object: ROOM_BOOKING, id: input.roomBookingId },
+  ].flatMap((o) => (o.id ? [{ object: o.object, id: o.id }] : []));
+  if (!found || others.length) {
+    throw new OpsCallError("invalid_input", "Give one of bookingId, appointmentId, roomBookingId");
   }
-  return { object: input.bookingId ? BOOKING : APPOINTMENT, id: found };
+  return found;
 };
 
 export const changeGear = defineTool({

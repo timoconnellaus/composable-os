@@ -97,12 +97,17 @@ describe("the screens registry (ADR 0660)", () => {
   it("is read from the shipped packs' declarations, and every screen resolves", async () => {
     const screens = await resolveScreens(ROOT);
     expect(screens.map((s) => `${s.pack}/${s.key}`)).toEqual([
+      // House rules, gear and good to know (stage 179).
+      "bookings/bringSetup",
       "bookings/classList",
       "bookings/classTypeRules",
       "bookings/desk",
       // A coach's own one to ones, and what there is to book (stage 152).
       "bookings/oneToOnes",
       "bookings/oneToOneSetup",
+      // Rooms members book: the desk's day and their set-up (stage 158).
+      "bookings/roomDay",
+      "bookings/roomSetup",
       "bookings/settings",
       "bookings/timetable",
       "bookings/today",
@@ -177,6 +182,10 @@ describe("the screens registry (ADR 0660)", () => {
     ]);
     expect(source).toContain(
       'uses: { "rostering": { createHooks: used[0]["createRosteringHooks"], calls: used[0]["ROSTERING_HOOKS_CALL"] } }',
+    );
+    // Room settings shows plans where Memberships is installed (`usesIfInstalled`, stage 158).
+    expect(source).toContain(
+      'uses: { "memberships": { createHooks: used[0]["createMembershipsHooks"], calls: used[0]["MEMBERSHIPS_HOOKS_CALL"], ifInstalled: true } }',
     );
     expect(source).not.toMatch(/^import /m);
     // Each screen's block folder, which names the screen's root (`block:<block>`, ADR 1331).

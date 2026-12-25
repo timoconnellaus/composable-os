@@ -315,6 +315,7 @@ export const screenManifestSchema = z
     writes: z.array(z.string().max(81)).max(10).optional(),
     // Other packs whose hooks the screen is given (ADR 1385).
     uses: z.array(z.string().max(30)).max(5).optional(),
+    usesIfInstalled: z.array(z.string().max(30)).max(5).optional(),
     record: z
       .object({
         object: z.string().min(1).max(81),

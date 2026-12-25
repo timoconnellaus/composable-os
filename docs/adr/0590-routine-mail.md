@@ -480,3 +480,8 @@ not that length is whoever wrote it's, and an AI's stays an AI's.
 A slot may be `{ bring }`, which the host words from what the record's person said they have ([ADR
 2391](2391-a-reminder-says-what-is-still-needed.md)). A document a person gave a tool as one value is
 marked as one, and documents are compared with their keys in one order.
+
+## Amended 2026-12-25: rooms, and up to 20 kinds (stage 158, [ADR 2183](2183-rooms-members-book-in-bookings.md))
+
+A pack may declare up to 20 kinds of routine mail, up from 12. Bookings adds two: a room booked or
+moved, and one cancelled by the business. The minutes kept free after a booking are never in the email.

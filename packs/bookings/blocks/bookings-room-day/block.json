@@ -1,0 +1,39 @@
+{
+  "name": "bookings-room-day",
+  "pack": "bookings",
+  "skin": "web",
+  "operations": [
+    "x.bookings.roomDay",
+    "x.bookings.roomSlots",
+    "x.bookings.roomFor",
+    "x.bookings.roomMoveFor",
+    "x.bookings.roomCancelFor",
+    "x.bookings.roomPaid",
+    "x.bookings.gearPaid",
+    "x.bookings.roomBlock",
+    "x.bookings.roomUnblock",
+    "x.bookings.findPeople"
+  ],
+  "files": ["room-day.tsx", "book-in.tsx", "block-time.tsx", "one-on-day.tsx", "LICENSE"],
+  "dependsOn": [
+    "bookings-one-to-one-parts",
+    "bookings-staff-timetable",
+    "ui-alert",
+    "ui-button",
+    "ui-empty-state",
+    "ui-field",
+    "ui-input",
+    "ui-let-past",
+    "ui-page-layout",
+    "ui-pressable",
+    "ui-search-select",
+    "ui-select",
+    "ui-side-dock",
+    "ui-utils"
+  ],
+  "packages": {
+    "@composable-os/client": "*",
+    "@composable-os/pack-bookings": "*",
+    "lucide-react": "1.67.0"
+  }
+}

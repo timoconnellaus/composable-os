@@ -1,13 +1,13 @@
 ---
 title: "Bookings"
-description: "A gym's or studio's timetable and the bookings members make on it, with places, waitlists, spending a membership's uses, attendance and drop-ins; and one to ones, which members or staff book."
+description: "A gym's or studio's timetable and the bookings members make on it, with places, waitlists, spending a membership's uses, attendance and drop-ins; one to ones and rooms, which members or staff book."
 sidebar:
   label: "Overview"
   order: 0
 editUrl: false
 ---
 
-A gym's or studio's timetable and the bookings members make on it, with places, waitlists, spending a membership's uses, attendance and drop-ins; and one to ones, which members or staff book.
+A gym's or studio's timetable and the bookings members make on it, with places, waitlists, spending a membership's uses, attendance and drop-ins; one to ones and rooms, which members or staff book.
 
 
 ## What it is for
@@ -25,6 +25,10 @@ personal training session, a first assessment, a massage), booked by staff for a
 member themselves on the phone app or the website, with one of its coaches, paid from a pass or
 membership that covers sessions or at the desk. A coach is never booked into a session over a class, a duty
 or another session, and a private room is never taken twice.
+
+And it lets members book a room for themselves (a sauna, a recovery room, a studio, a court), whole or
+by the place, for so long and so many people, inside the room's hours and its own limits. Their
+membership's plan includes it, or they pay its price at the business.
 
 It requires no other pack: its class types are its own. It spends the uses that
 [Memberships](/packs/memberships/) holds, when that pack is installed. The Programs pack, a gym's
@@ -95,6 +99,17 @@ training, requires Bookings and assigns its class programs to Bookings' class ty
   Staff book one from its list with "Book an appointment", which calls `bookAppointment`: the
   coach and room must be free, and it spends a session of what the client holds unless they paid
   at the desk.
+
+- **What a room says of being booked**: off until a person opens it to members (`bookable`). Whole or by
+  the place, the most people, its photo and words, when it is open, minutes between starts and kept free
+  after, how far ahead, the most one person has in a day and a week, two in a row or not, until when a
+  booking is free to change, and its ages.
+- **Room length** and **room price** (`bookings.roomlength`, `bookings.roomprice`): the minutes a room is
+  booked for, with a price for members, for everyone else and for each extra person; and another price for
+  starts on some days between two times. Where two cover a start, the lower is charged.
+- **Room booking** (`bookings.roombooking`): a room one person has for a time: who for, how many, what paid
+  and what is owed. Booked, cancelled, moved, or cancelled by the business.
+- **Blocked time** (`bookings.roomblock`): a time staff keep a room for something else.
 
 ## How the pieces fit
 
@@ -246,10 +261,20 @@ are booked, from the day view. It is placed in no menu: the screen says it leads
    they change them until it starts (`changeGear`). What they borrow or buy is paid with a drop-in,
    or at the desk (`gearPaid`). The class list says "3 to borrow, 1 to buy", and the reminder says
    what this person still needs and what is good to know.
-15. **Tell people.** The host emails confirmations, waitlist news, changes, cancellations, a
+15. **Book a room.** A member sees the rooms open to them (`rooms`), the free times with the price of each
+   (`roomTimes`), what pays and until when it can be changed (`roomCheck`), then books (`bookRoom`), for
+   themselves or a linked child. They read theirs (`myRooms`), move one (`moveRoom`) or cancel it
+   (`cancelRoom`) while it is free to change; after that neither, and they are told they can still come.
+16. **The rooms at the desk.** Staff see a day of the rooms (`roomDay`), pick a time for someone
+   (`roomSlots`) and book it (`roomFor`), told first what it passes; move, cancel or mark one paid
+   (`roomMoveFor`, `roomCancelFor`, `roomPaid`). Blocking a time (`roomBlock`, `roomUnblock`) shows who is in
+   the way, and cancels them only when asked again.
+17. **Set a room up.** Rooms in the settings reads and saves a room whole (`roomSetup`, `roomSave`, a person
+   only). With Memberships installed, the plans that include it are set there too.
+18. **Tell people.** The host emails confirmations, waitlist news, changes, cancellations, a
    reminder before the class with an add-to-calendar file, and drop-in refunds; staff are told of
    a class whose list was not taken.
-16. **Ask for feedback.** Choose a Forms form in the settings; members ticked as come are asked
+19. **Ask for feedback.** Choose a Forms form in the settings; members ticked as come are asked
    by email (`feedbackAfterClass`) and in the app, and answer once by their personal link.
 
 ## What is built
@@ -276,6 +301,9 @@ Stage 31a's steps 3 to 9, as the code has them:
   sessions, paying at the business where it is allowed, the phone, website and My account screens, a
   coach's own day, the set-up screen, and the confirmation, change and reminder emails, each with a
   calendar file and also a text where the business turns texts on;
+- rooms members book (stage 158): whole or by the place, prices by length and time of day, plans that
+  include one, the phone, website and My account screens, the desk's day of rooms with blocked times, the
+  set-up screen, and the booked and cancelled emails;
 - the member's Calendar tab (stage 142): everything booked for them and their children, by any pack, with
   a class booking's own page to change or cancel it (`bookings-native-calendar`);
 - feedback after a class by a personal link to a Forms form (stage 29's step 5);
@@ -308,7 +336,7 @@ Stage 31a's steps 3 to 9, as the code has them:
   class's list show a booking made anywhere else within a couple of seconds, with no reload.
 
 Not in the code: `cos bookings import` (31a's step 10), and outside practitioners, paying by card
-for a session and standing appointments ([stage 49](/planned/)'s later steps).
+for a session or a room and standing appointments ([stage 49](/planned/)'s later steps).
 
 
 ## Reference

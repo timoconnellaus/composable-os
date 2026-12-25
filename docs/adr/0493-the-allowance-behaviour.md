@@ -206,3 +206,8 @@ field allows it.
 A holder may give numbers to a window of what it pays for (`allowance.holds.windows`): a plan that
 books 14 days ahead. A refusal for uses gone carries the number and the period, so it can be said
 in words. See [ADR 2130](2130-a-window-reads-a-clock-time-and-the-plan-someone-holds.md).
+
+## Amended 2026-12-25: some records counted apart (stage 158, [ADR 2182](2182-a-plan-counts-room-bookings-apart.md))
+
+A holder may count some of what it pays for on its own, by the week or the month, against a number of
+its own or of its plan's (`apart`). A clause may read a list through a relation (`plan.rooms`).

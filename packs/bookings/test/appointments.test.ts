@@ -72,7 +72,7 @@ describe("the appointment (manifest)", () => {
     // Its room, when the room takes one booking at a time, with the buffer.
     expect(appointment?.occupies).toMatchObject({
       thing: "room",
-      only: "exclusive",
+      only: ["exclusive", "bookable"],
       before: { field: "service.bufferBefore" },
     });
     // A spender of Memberships' holders by its service; paid at the desk spends nothing.
