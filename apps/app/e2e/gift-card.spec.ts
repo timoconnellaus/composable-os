@@ -68,7 +68,6 @@ test("a gift card is bought, emailed and spent, and staff give and use credit", 
   await staffOp(page, "notification.updateDeliverySettings", {
     email: await mail.getAttribute("data-connection"),
   });
-  await staffOp(page, "outbound.setAutoApprove", { tag: "fake.signin", enabled: true });
 
   // The admin starts selling them.
   await open(page, "/settings/orders");
