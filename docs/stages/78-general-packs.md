@@ -523,7 +523,7 @@ build step changes its own line here (CONTRIBUTING.md, Working in parallel).
   name no industry (ADR 1940): a note's level `coaches` is `carers` and an ask to agree made to the
   `gym` is made to the `business` (`me.agreements.askBusiness`). Migration 2100 rewrites them and is
   marked breaking. No screen changes
-- **Step 22** — in progress — branch `timoconnellaus/reuse-core-words` — The platform's own words:
+- **Step 22** — built — PR #1149 — The platform's own words:
   core's operation descriptions say customer, staff member and business, what a person reads is
   filled with the product's word, and the word check covers core and every connection with none left
   to clear but the two themes' names. No migration; no screen changes
