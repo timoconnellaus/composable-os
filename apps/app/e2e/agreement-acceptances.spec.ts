@@ -435,7 +435,7 @@ test("a yes holds a member until staff read their doctor's letter (stage 177)", 
   await page.getByRole("button", { name: "Save" }).click();
   await expect(page.getByText("Choose yes or not yet")).toBeVisible();
   await page.getByRole("radio", { name: "Yes" }).click();
-  await page.getByLabel("For the coaches").fill("No jumping until 1 May");
+  await page.getByLabel("For the staff members").fill("No jumping until 1 May");
   await page.getByRole("button", { name: "Save" }).click();
   await expect(page.getByText(/can book now/).first()).toBeVisible();
 

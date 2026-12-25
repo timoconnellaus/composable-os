@@ -137,7 +137,7 @@ describe("Your health", () => {
     const el = await screen(cleared);
     expect(el.textContent).toContain("You're OK to train");
     expect(el.textContent).toMatch(/Until 2 Aug(ust)? 2026\. We'll remind you two weeks before\./);
-    expect(el.textContent).toContain("What we told your coaches");
+    expect(el.textContent).toContain("What we told your staff members");
     expect(el.textContent).toContain("Start light. Talk to Sam before heavy lifts.");
     expect(el.textContent).toContain("Book a class");
   });

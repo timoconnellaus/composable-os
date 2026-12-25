@@ -389,7 +389,7 @@ export type Operations = {
     output: { code: (string) | (null); showFor: (number) | (null); warning: (string) | (null); reason: ({ code: ("on_hold") | ("paused") | ("no_plan") | ("not_here") | ("closed") | ("plan_hours") | ("bookings_only") | ("staffed_only") | ("birth_date_needed") | ("too_young") | ("sign_alone") | ("sign") | ("owing"); words: string; step: ("message") | ("pay") | ("sign") | ("birth_date") | ("book") | ("plans") | ("wait") | ("health"); from: (string) | (null); documentIds: string[] }) | (null) };
   };
   /**
-   * Your health, as a signed-in customer, and each child's linked to you: what staff need before they can train (a doctor's letter, how they are now, or only time), what was sent, who reads it, and once it is read, until when they are OK to train and the one line coaches see. Also whether a first payment waits until they can train. Read-only.
+   * Your health, as a signed-in customer, and each child's linked to you: what staff need before they can train (a doctor's letter, how they are now, or only time), what was sent, who reads it, and once it is read, until when they are OK to train and the one line other staff see. Also whether a first payment waits until they can train. Read-only.
    */
   "me.health": {
     kind: "query";

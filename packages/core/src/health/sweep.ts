@@ -22,7 +22,7 @@ const host = (db: CrmDb, { floor, clock }: CronOptions) => ({
 
 const nowOf = (options: CronOptions) => (options.clock?.() ?? new Date()).toISOString();
 
-/** The minute step: what has waited more than a day, and who is due a reminder. */
+/** Each quarter of an hour: what has waited more than a day, and who is due a reminder. */
 export async function runHealthSweep(
   db: CrmDb,
   options: CronOptions = {},

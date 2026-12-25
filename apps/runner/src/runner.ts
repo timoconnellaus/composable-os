@@ -740,9 +740,13 @@ export async function minuteTick(env: Env, at: Date) {
       { waiting: hostMail?.health },
     ),
   );
-  const healthForms = await minuteStep("health forms", () =>
-    runHealthSweep(env.DB, { clock: () => at, floor: parseFloor(env.APPROVAL_FLOOR) }),
-  );
+  // Days and weeks are what the forms are counted in, so each quarter of an hour is often enough.
+  const healthForms =
+    at.getUTCMinutes() % 15 === 0
+      ? await minuteStep("health forms", () =>
+          runHealthSweep(env.DB, { clock: () => at, floor: parseFloor(env.APPROVAL_FLOOR) }),
+        )
+      : null;
   // Quotes (stage 35 step 6, ADR 0736): sent quotes past their valid-until expire. A quiet minute
   // is one indexed read.
   const quotes = await minuteStep("quotes", () =>
