@@ -12,7 +12,7 @@ Each tool is called as `x.bookings.<tool>`. Its description is the one a model r
 
 ### timetable
 
-The business's timetable: its scheduled classes between two times (default: the next 7 days), soonest first, each with its name, class type, start and end in its own time zone, staff member, room, notes for customers, how many places are left of how many, how many wait and until when its waitlist moves people in, and until when a place booked now is cancelled in time. Filter by class type or staff member. Only what the public may read: never who is booked. Booking rules (when booking opens, whether the business books it) are the host's: book answers with them. Read-only.
+The business's timetable: its classes between two times (default: the next 7 days), soonest first, each with its name, class type, start and end in its own time zone, staff member, room, notes for customers, how many places are left of how many, how many wait and until when its waitlist moves people in, and until when a place booked now is cancelled in time. A class that is over is left out; one on now stays until it ends (running). A cancelled one stays too (state cancelled), with what the business wrote for customers and the next of its kind. A stand-in names who usually takes it (standsInFor). Filter by class type, staff member, part of the day, label or online: a filter is of every class in the window, total says how many match, and choices what there is to filter by. Only what the public may read: never who is booked, nor an online class's link (joinLink). Booking rules (when booking opens, whether the business books it) are the host's: book answers with them. Read-only.
 
 |  |  |
 | --- | --- |
@@ -28,6 +28,14 @@ The business's timetable: its scheduled classes between two times (default: the 
 | `classType` | string |   | min length 1, max length 64 |   |
 | `staffMember` | string |   | min length 1, max length 64 |   |
 | `limit` | integer |   | ≥ 1, ≤ 100, default `50` |   |
+| `classTypes` | array of string |   | at most 50 | Any of these class types |
+| `staffMembers` | array of string |   | at most 50 | Taken by any of these staff members |
+| `times` | array of `"morning"`, `"midday"`, `"evening"` |   | at most 3 | Any of these parts of the day: morning before 11 am, midday until 4 pm, evening |
+| `labels` | array of string |   | at most 50 | With any of these labels, its own or its class type's |
+| `online` | boolean |   |   | True: only classes joined online, too or only |
+| `skip` | integer |   | ≥ 0, ≤ 2000, default `0` | Matching classes to pass over: the last answer's next, for the rest |
+| `day` | string (date) |   | pattern `^(?:(?:\d\d[2468][048]\|\d\d[13579][26]\|\d\d0[48]\|[02468][048]00\|[13579][26]00)-02-29\|\d{4}-(?:(?:0[13578]\|1[02])-(?:0[1-9]\|[12]\d\|3[01])\|(?:0[469]\|11)-(?:0[1-9]\|[12]\d\|30)\|(?:02)-(?:0[1-9]\|1\d\|2[0-8])))$` | From this date (YYYY-MM-DD) by each class's own clock, in place of from and to |
+| `days` | integer |   | ≥ 1, ≤ 62 | With day: how many days. Default 1 |
 
 #### Output
 
@@ -58,10 +66,45 @@ The business's timetable: its scheduled classes between two times (default: the 
 | `classes[].waitlist.waiting` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 | How many wait for a place (never who) |
 | `classes[].waitlist.closesAt` | string or null | yes |   | When the waitlist stops moving people in (ISO 8601); null when not known |
 | `classes[].cancelBy` | string or null | yes |   | Until when a place booked now may be cancelled in time, giving the class back (ISO 8601, as the host works it out); null when not known. Later a cancel is late. |
+| `classes[].state` | `"scheduled"`, `"cancelled"` | yes |   | Cancelled: it is off, and is not booked |
+| `classes[].running` | boolean | yes |   | It has started and not ended: it can no longer be booked |
+| `classes[].cancelled` | object or null | yes |   | Only of a cancelled class |
+| `classes[].cancelled.reason` | string or null | yes |   | What the business wrote for customers |
+| `classes[].cancelled.next` | object or null | yes |   | The next class of its kind after it; null when none is on the timetable |
+| `classes[].cancelled.next.id` | string | yes |   |   |
+| `classes[].cancelled.next.startsAt` | string | yes |   |   |
+| `classes[].cancelled.next.timeZone` | string or null | yes |   | The class's IANA time zone: show its times in this zone. |
+| `classes[].standsInFor` | object or null | yes |   | Who usually takes it, when its staff member is standing in |
+| `classes[].standsInFor.id` | string | yes |   |   |
+| `classes[].standsInFor.name` | string or null | yes |   |   |
+| `classes[].labels` | array of object | yes |   | The business's words |
+| `classes[].labels[].id` | string | yes |   |   |
+| `classes[].labels[].name` | string | yes |   |   |
+| `classes[].online` | object or null | yes |   | Joined online; the link itself is joinLink's, for whoever is booked |
+| `classes[].online.only` | boolean | yes |   | Online only; otherwise in the room or online |
+| `classes[].online.opensAt` | string or null | yes |   | From when whoever is booked is given the link |
+| `classes[].online.closesAt` | string or null | yes |   |   |
+| `classes[].wetPlace` | string or null | yes |   | Where it moves in wet weather |
+| `total` | number | yes |   | Classes in the window that match, cancelled ones too |
+| `next` | number or null | yes |   | Pass back as skip for the rest; null: that is all |
+| `dates` | array of object | yes |   | Each date (YYYY-MM-DD) in the window with a class that matches, and how many |
+| `dates[].date` | string | yes |   |   |
+| `dates[].classes` | number | yes |   |   |
+| `choices` | object | yes |   | What the window's classes can be filtered by, whatever the filter now |
+| `choices.classTypes` | array of object | yes |   |   |
+| `choices.classTypes[].id` | string | yes |   |   |
+| `choices.classTypes[].name` | string | yes |   |   |
+| `choices.staffMembers` | array of object | yes |   |   |
+| `choices.staffMembers[].id` | string | yes |   |   |
+| `choices.staffMembers[].name` | string | yes |   |   |
+| `choices.labels` | array of object | yes |   |   |
+| `choices.labels[].id` | string | yes |   |   |
+| `choices.labels[].name` | string | yes |   |   |
+| `choices.online` | boolean | yes |   | Some class is joined online |
 
 ### classGet
 
-One scheduled class of the timetable: its name, class type, start and end in its own time zone, staff member, room, notes for customers, how many places are left of how many, how many wait and until when its waitlist moves people in, and until when a place booked now is cancelled in time. Not found once it is not scheduled. Never who is booked. Read-only.
+One class of the timetable: its name, class type, start and end in its own time zone, staff member, room, notes for customers, how many places are left of how many, how many wait and until when its waitlist moves people in, and until when a place booked now is cancelled in time; whether it is cancelled, with what the business wrote for customers and the next of its kind; who it is standing in for; its labels; whether it is joined online and from when; and where it moves in the wet. Never who is booked, nor the online link (joinLink). Read-only.
 
 |  |  |
 | --- | --- |
@@ -103,10 +146,29 @@ One scheduled class of the timetable: its name, class type, start and end in its
 | `class.waitlist.waiting` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 | How many wait for a place (never who) |
 | `class.waitlist.closesAt` | string or null | yes |   | When the waitlist stops moving people in (ISO 8601); null when not known |
 | `class.cancelBy` | string or null | yes |   | Until when a place booked now may be cancelled in time, giving the class back (ISO 8601, as the host works it out); null when not known. Later a cancel is late. |
+| `class.state` | `"scheduled"`, `"cancelled"` | yes |   | Cancelled: it is off, and is not booked |
+| `class.running` | boolean | yes |   | It has started and not ended: it can no longer be booked |
+| `class.cancelled` | object or null | yes |   | Only of a cancelled class |
+| `class.cancelled.reason` | string or null | yes |   | What the business wrote for customers |
+| `class.cancelled.next` | object or null | yes |   | The next class of its kind after it; null when none is on the timetable |
+| `class.cancelled.next.id` | string | yes |   |   |
+| `class.cancelled.next.startsAt` | string | yes |   |   |
+| `class.cancelled.next.timeZone` | string or null | yes |   | The class's IANA time zone: show its times in this zone. |
+| `class.standsInFor` | object or null | yes |   | Who usually takes it, when its staff member is standing in |
+| `class.standsInFor.id` | string | yes |   |   |
+| `class.standsInFor.name` | string or null | yes |   |   |
+| `class.labels` | array of object | yes |   | The business's words |
+| `class.labels[].id` | string | yes |   |   |
+| `class.labels[].name` | string | yes |   |   |
+| `class.online` | object or null | yes |   | Joined online; the link itself is joinLink's, for whoever is booked |
+| `class.online.only` | boolean | yes |   | Online only; otherwise in the room or online |
+| `class.online.opensAt` | string or null | yes |   | From when whoever is booked is given the link |
+| `class.online.closesAt` | string or null | yes |   |   |
+| `class.wetPlace` | string or null | yes |   | Where it moves in wet weather |
 
 ### streams
 
-Staff's set-up view of classes: every stream in its order with its colour and icon and the classes (class types) in it, each with the weekly times it is on (days, start, minutes, room, class capacity); then the classes in no stream; and the rooms a new class can be put in. A class whose stream was deleted is among those in no stream. A weekly time whose last date has passed is left out. Read-only.
+Staff's set-up view of classes: every stream in its order with its colour and icon and the classes (class types) in it, each with the weekly times it is on (days, start, minutes, room, class capacity), its labels, whether it is joined online and with what link, and whether the website hides it; then the classes in no stream; the rooms a new class can be put in; and every label. A class whose stream was deleted is among those in no stream. A weekly time whose last date has passed is left out. Read-only.
 
 |  |  |
 | --- | --- |
@@ -139,6 +201,10 @@ No fields.
 | `streams[].classes[].times[].roomId` | string or null | yes |   | Where it is on (the room) |
 | `streams[].classes[].times[].places` | number or null | yes |   | Its class capacity |
 | `streams[].classes[].times[].until` | string or null | yes |   | The last date it is on, when it is ending |
+| `streams[].classes[].labels` | array of string | yes |   | Its labels, by id |
+| `streams[].classes[].online` | `"in_person"`, `"also"`, `"only"` | yes |   | Whether its classes are joined online |
+| `streams[].classes[].onlineLink` | string or null | yes |   | The link they are joined with |
+| `streams[].classes[].offWebsite` | boolean | yes |   | Visitors to the website do not see its classes |
 | `unstreamed` | array of object | yes |   | The classes in no stream |
 | `unstreamed[].id` | string | yes |   | The class type |
 | `unstreamed[].name` | string or null | yes |   |   |
@@ -151,9 +217,16 @@ No fields.
 | `unstreamed[].times[].roomId` | string or null | yes |   | Where it is on (the room) |
 | `unstreamed[].times[].places` | number or null | yes |   | Its class capacity |
 | `unstreamed[].times[].until` | string or null | yes |   | The last date it is on, when it is ending |
+| `unstreamed[].labels` | array of string | yes |   | Its labels, by id |
+| `unstreamed[].online` | `"in_person"`, `"also"`, `"only"` | yes |   | Whether its classes are joined online |
+| `unstreamed[].onlineLink` | string or null | yes |   | The link they are joined with |
+| `unstreamed[].offWebsite` | boolean | yes |   | Visitors to the website do not see its classes |
 | `rooms` | array of object | yes |   |   |
 | `rooms[].id` | string | yes |   |   |
 | `rooms[].name` | string or null | yes |   |   |
+| `labels` | array of object | yes |   |   |
+| `labels[].id` | string | yes |   |   |
+| `labels[].name` | string or null | yes |   |   |
 
 ### classAdd
 
@@ -186,6 +259,41 @@ Add a class to the timetable: makes the class (a class type of this name, in the
 | `result` | `"added"` | yes |   |   |
 | `classTypeId` | string | yes |   |   |
 | `seriesIds` | array of string | yes |   |   |
+
+### classOnce
+
+Add one dated class outside the weekly timetable: of a class type there is, or of a new one by its name (in the stream given, or in none). Its date and start are local times of the time zone given. Refused, with nothing made, when that time has passed (past), or when a new class's name is one there is already (name_taken: give its classTypeId).
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff` |
+| Permission | `bookings:timetable` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `classTypeId` | string |   | min length 1, max length 64 | The class it is one of |
+| `name` | string |   | min length 1, max length 80 | Or a new class's name |
+| `streamId` | string |   | min length 1, max length 64 | The stream a new class is in |
+| `date` | string | yes | pattern `^\d{4}-\d{2}-\d{2}$` | The local date it is on, YYYY-MM-DD |
+| `time` | string | yes | pattern `^([01]\d\|2[0-3]):[0-5]\d$` | When it starts, HH:MM local time |
+| `length` | integer | yes | ≥ 5, ≤ 1440 | In minutes |
+| `timeZone` | string | yes | min length 1, max length 64 | The zone its times are in: Australia/Sydney |
+| `places` | integer | yes | ≥ 0, ≤ 10000 | Its class capacity |
+| `roomId` | string |   | min length 1, max length 64 | Where it is on |
+| `staffMemberId` | string |   | min length 1, max length 64 | Who takes it |
+| `notes` | string |   | max length 2000 | A note customers read |
+| `wetPlace` | string |   | max length 200 | Where it moves in wet weather |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `result` | `"added"` | yes |   |   |
+| `classId` | string | yes |   |   |
+| `classTypeId` | string | yes |   |   |
 
 ### classMove
 
@@ -261,6 +369,7 @@ Close the business for a day or a run of days (a holiday): no class is held or m
 | `from` | string | yes | pattern `^\d{4}-\d{2}-\d{2}$` | The first day closed, YYYY-MM-DD |
 | `until` | string | yes | pattern `^\d{4}-\d{2}-\d{2}$` | The last day closed, YYYY-MM-DD; the same as from for one day |
 | `reason` | string |   | max length 120 | Why, as staff read it |
+| `membersReason` | string |   | max length 200 | Why, as customers read it: on each class it cancels, and in their email |
 | `today` | string | yes | pattern `^\d{4}-\d{2}-\d{2}$` | Today's local date, YYYY-MM-DD |
 | `confirm` | integer |   | ≥ 1, ≤ 9007199254740991 | The classes count a confirm answered |
 
@@ -306,6 +415,7 @@ Book the signed-in customer into a class with what they already hold (a membersh
 | `forPersonId` | string |   | min length 1, max length 64 | A child of theirs to book for instead (a dependant the business linked to them; see family). The child's own membership or pass pays, never the parent's. |
 | `holderId` | string |   | min length 1, max length 64 | A membership or pass of theirs to spend, when they hold several |
 | `waitlist` | boolean |   | default `true` | When the class is full, join its waitlist (default) rather than be refused |
+| `online` | boolean |   | default `false` | Join online, taking no place in the room: only for a class that is here or online (its online, not only). Everyone in an online-only class joins online without it. |
 
 #### Output
 
@@ -328,6 +438,7 @@ Pay for one class (a drop-in), on the website: for a visitor, or a customer with
 | `forPersonId` | string |   | min length 1, max length 64 | A child of theirs to book for instead (a dependant the business linked to them; see family). The child's own membership or pass pays, never the parent's. |
 | `email` | string |   | max length 320 | A guest's email address |
 | `agreements` | array of map of any |   | at most 20 | A guest only: their acceptances of what is due, passed on to the host as they are (each { versionId, typedName, signature?, answers? }); the host checks and records them. A signed-in customer agrees first. |
+| `online` | boolean |   | default `false` | Join online, taking no place in the room: only for a class that is here or online (its online, not only). Everyone in an online-only class joins online without it. |
 
 #### Output
 
@@ -388,7 +499,7 @@ The signed-in customer's own bookings, soonest class first: each with its state 
 | --- | --- | --- | --- | --- |
 | `personId` | string |   | min length 1, max length 64 | A child of theirs (see family); left out, their own |
 | `state` | `"booked"`, `"pending"`, `"waiting"`, `"cancelled"`, `"late_cancelled"`, `"left"` |   |   |   |
-| `upcoming` | boolean |   | default `true` | Only classes that have not started |
+| `upcoming` | boolean |   | default `true` | Only classes that have not started, and one joined online until it ends |
 | `limit` | integer |   | ≥ 1, ≤ 100, default `50` |   |
 
 #### Output
@@ -417,6 +528,31 @@ The signed-in customer's own bookings, soonest class first: each with its state 
 | `bookings[].stream.name` | string or null | yes |   |   |
 | `bookings[].stream.colour` | string or null | yes |   | The stream's colour, by its key (teal, orange) |
 | `bookings[].stream.icon` | string or null | yes |   | The stream's icon, by its key (dumbbell, flame) |
+| `bookings[].cancelledReason` | string or null | yes |   | What the business wrote for customers when it cancelled the class |
+| `bookings[].standsInFor` | string or null | yes |   | Who usually takes it, when the staff member is standing in |
+| `bookings[].online` | object or null | yes |   | While booked into a class that is joined online, too or only |
+| `bookings[].online.joining` | boolean | yes |   | They join online; otherwise they have a place in the room |
+| `bookings[].online.opensAt` | string or null | yes |   | From when joinLink gives them the link |
+| `bookings[].online.closesAt` | string or null | yes |   |   |
+
+### joinLink
+
+The online link of a class the signed-in customer (or a child linked to them) is booked into: `open` with the link, from the business's minutes before it starts (15 to begin with) until it ends; `wait` with when it opens; `no_link` when it is open and the business has not added one; `over` once the class has ended. Refused for a booking that is not theirs, is cancelled, or is of a class that is not joined online. Nobody else is ever given the link. Read-only.
+
+|  |  |
+| --- | --- |
+| Risk | `read` |
+| Audiences | `customer` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `bookingId` | string | yes | min length 1, max length 64 |   |
+
+#### Output
+
+No fields.
 
 ### findPeople
 
@@ -468,6 +604,7 @@ Staff book a person into a class: someone on file (`personId`; look them up with
 | `paidAtDesk` | boolean |   | default `false` |   |
 | `waitlist` | boolean |   | default `false` | A person on file, a full class: put them on its waitlist instead |
 | `note` | string |   | max length 2000 |   |
+| `online` | boolean |   | default `false` | Join online, taking no place in the room: only for a class that is here or online (its online, not only). Everyone in an online-only class joins online without it. |
 
 #### Output
 
@@ -563,6 +700,15 @@ Staff's day view: every class on one local date (scheduled, cancelled or done), 
 | `classes[].state` | string or null | yes |   |   |
 | `classes[].staffOnly` | boolean | yes |   | Its class type is booked by staff only |
 | `classes[].weekly` | boolean | yes |   | Made by a weekly class: it can be moved for every week |
+| `classes[].standsInFor` | string or null | yes |   | Who usually takes it, when its staff member is standing in |
+| `classes[].membersReason` | string or null | yes |   | What customers read of why it was cancelled |
+| `classes[].notes` | string or null | yes |   | The note customers read |
+| `classes[].wetPlace` | string or null | yes |   | Where it moves in wet weather |
+| `classes[].labels` | array of string | yes |   | This class's own labels, by id |
+| `classes[].online` | object | yes |   | Whether it is joined online |
+| `classes[].online.own` | `"in_person"`, `"also"`, `"only"` or null | yes |   | Null: as its class type |
+| `classes[].online.mode` | `"in_person"`, `"also"`, `"only"` | yes |   | What it comes to |
+| `classes[].online.link` | string or null | yes |   | This class's own link; null: its class type's |
 | `closed` | object or null | yes |   | The closure the date is in, when the business is closed that day |
 | `closed.id` | string | yes |   | The closure |
 | `closed.reason` | string or null | yes |   |   |
@@ -613,6 +759,15 @@ A class's list for staff: the class (as on the day view) and every booking of it
 | `class.state` | string or null | yes |   |   |
 | `class.staffOnly` | boolean | yes |   | Its class type is booked by staff only |
 | `class.weekly` | boolean | yes |   | Made by a weekly class: it can be moved for every week |
+| `class.standsInFor` | string or null | yes |   | Who usually takes it, when its staff member is standing in |
+| `class.membersReason` | string or null | yes |   | What customers read of why it was cancelled |
+| `class.notes` | string or null | yes |   | The note customers read |
+| `class.wetPlace` | string or null | yes |   | Where it moves in wet weather |
+| `class.labels` | array of string | yes |   | This class's own labels, by id |
+| `class.online` | object | yes |   | Whether it is joined online |
+| `class.online.own` | `"in_person"`, `"also"`, `"only"` or null | yes |   | Null: as its class type |
+| `class.online.mode` | `"in_person"`, `"also"`, `"only"` | yes |   | What it comes to |
+| `class.online.link` | string or null | yes |   | This class's own link; null: its class type's |
 | `bookings` | array of object | yes |   |   |
 | `bookings[].id` | string | yes |   |   |
 | `bookings[].person` | object or null | yes |   |   |
@@ -626,6 +781,7 @@ A class's list for staff: the class (as on the day view) and every booking of it
 | `bookings[].cancelBy` | string or null | yes |   | While booked: until when a cancel is in time and gives the use back (ISO 8601), as the host says (as on mine); null once a cancel would be late, or when not booked |
 | `bookings[].healthNote` | boolean or null | yes |   | A yes on their current health form: a mark only (staff who may read health answers open it from the Person page). Null when not shown. |
 | `bookings[].passedOver` | string or null | yes |   | While waiting: why a free place could not be theirs (what they hold) |
+| `bookings[].online` | boolean | yes |   | They join online, and take no place in the room |
 
 ### roster
 
@@ -671,6 +827,15 @@ A class's list for its staff member: the class (as on the day view) and every bo
 | `class.state` | string or null | yes |   |   |
 | `class.staffOnly` | boolean | yes |   | Its class type is booked by staff only |
 | `class.weekly` | boolean | yes |   | Made by a weekly class: it can be moved for every week |
+| `class.standsInFor` | string or null | yes |   | Who usually takes it, when its staff member is standing in |
+| `class.membersReason` | string or null | yes |   | What customers read of why it was cancelled |
+| `class.notes` | string or null | yes |   | The note customers read |
+| `class.wetPlace` | string or null | yes |   | Where it moves in wet weather |
+| `class.labels` | array of string | yes |   | This class's own labels, by id |
+| `class.online` | object | yes |   | Whether it is joined online |
+| `class.online.own` | `"in_person"`, `"also"`, `"only"` or null | yes |   | Null: as its class type |
+| `class.online.mode` | `"in_person"`, `"also"`, `"only"` | yes |   | What it comes to |
+| `class.online.link` | string or null | yes |   | This class's own link; null: its class type's |
 | `bookings` | array of object | yes |   |   |
 | `bookings[].id` | string | yes |   |   |
 | `bookings[].person` | object or null | yes |   |   |
@@ -681,6 +846,7 @@ A class's list for its staff member: the class (as on the day view) and every bo
 | `bookings[].markedBy` | string or null | yes |   | The name of who marked it |
 | `bookings[].promotedAt` | string or null | yes |   | When they were moved in from the waitlist |
 | `bookings[].healthNote` | boolean or null | yes |   | A yes on their current health form: a mark only (staff who may read health answers open it from the Person page). Null when not shown. |
+| `bookings[].online` | boolean | yes |   | They join online, and take no place in the room |
 
 ### markAttended
 
@@ -786,7 +952,7 @@ No fields.
 
 ### cancelClass
 
-Cancel a scheduled class that has not ended, with a reason: in the same batch every booking of it holding a place or a use (booked, waiting, held while paying, ticked as come, marked not come, cancelled late) is cancelled by the business, each place given back and each use returned once. A person's act: the assistant, MCP clients and automations may ask, and it waits for a person to approve it. When it cannot be done (no such class, not scheduled, already ended, or it changed twice while being done) it fails with the reason, so an approved request shows it did not apply. (Emails to the customers, and refunds of paid drop-ins, come in a later release.)
+Cancel a scheduled class that has not ended, with a reason for staff and one for customers, who still find it on the timetable, crossed out: in the same batch every booking of it holding a place or a use (booked, waiting, held while paying, ticked as come, marked not come, cancelled late) is cancelled by the business, each place given back and each use returned once. A person's act: the assistant, MCP clients and automations may ask, and it waits for a person to approve it. When it cannot be done (no such class, not scheduled, already ended, or it changed twice while being done) it fails with the reason, so an approved request shows it did not apply. (Emails to the customers, and refunds of paid drop-ins, come in a later release.)
 
 |  |  |
 | --- | --- |
@@ -800,7 +966,8 @@ Cancel a scheduled class that has not ended, with a reason: in the same batch ev
 | Field | Type | Required | Limits | Description |
 | --- | --- | --- | --- | --- |
 | `classId` | string | yes | min length 1, max length 64 |   |
-| `reason` | string | yes | min length 3, max length 2000 |   |
+| `reason` | string | yes | min length 3, max length 2000 | Why, as staff read it: never shown |
+| `membersReason` | string |   | max length 200 | Why, as customers read it, on the timetable and in the email: Mia is away today. Left out, they read only that it is cancelled. |
 
 #### Output
 
@@ -1098,12 +1265,22 @@ No fields.
 
 ### classChanged
 
-**Class time or room changed.** When staff change a scheduled class's time, day, end or room (one class, or a series from a date), emails everyone booked or waiting what it is now, with an updated add-to-calendar file; several changes within two minutes make one email. A change of staff member sends nothing. Routine email: Class changes.
+**Class time or room changed.** When staff change a scheduled class's time, day, end or room (one class, or a series from a date), emails everyone booked or waiting what it is now, with an updated add-to-calendar file; several changes within two minutes make one email. A change of staff member is told by its own automation, when the business chose to. Routine email: Class changes.
 
 |  |  |
 | --- | --- |
 | Trigger | record on bookings.class (updated) |
 | Steps | `note` Note what changed; `settle` ; `compose` Read who is booked or waiting; `send` Email each customer (and their guardians); `release` Give up the class's turn |
+| Gatekeepers | `email-send` |
+
+### coachChanged
+
+**Staff member of a class changed.** When somebody else takes a scheduled class, emails everyone booked who takes it now, only when the business chose to tell them (Tell people booked when the staff member changes: off to begin with). Several changes within two minutes make one email, and one changed back makes none. Routine email: Staff member changes.
+
+|  |  |
+| --- | --- |
+| Trigger | record on bookings.class (updated) |
+| Steps | `note` Note who took it before, if people are told; `settle` ; `compose` Read who is booked; `send` Email each customer (and their guardians); `release` Give up the class's turn |
 | Gatekeepers | `email-send` |
 
 ### classCancelled

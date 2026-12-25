@@ -15,8 +15,8 @@ Drawn with dummy data.
 | Skin | web |
 | Pack | [bookings](/packs/bookings/screens/) |
 | Add it | `cos add bookings-staff-timetable` |
-| Files | `class-card.tsx`, `classes.tsx`, `close-gym.tsx`, `hour-calendar.tsx`, `timetable.tsx`, `timetable-view.tsx`, `week-calendar.tsx`, `LICENSE` |
-| Depends on | [ui-alert-dialog](/reference/blocks/ui-alert-dialog/), [ui-at-width](/reference/blocks/ui-at-width/), [ui-button](/reference/blocks/ui-button/), [ui-dialog](/reference/blocks/ui-dialog/), [ui-dropdown-menu](/reference/blocks/ui-dropdown-menu/), [ui-empty-state](/reference/blocks/ui-empty-state/), [ui-field](/reference/blocks/ui-field/), [ui-hooks](/reference/blocks/ui-hooks/), [ui-input](/reference/blocks/ui-input/), [ui-item-sheet](/reference/blocks/ui-item-sheet/), [ui-page-layout](/reference/blocks/ui-page-layout/), [ui-popover](/reference/blocks/ui-popover/), [ui-pressable](/reference/blocks/ui-pressable/), [ui-queue](/reference/blocks/ui-queue/), [ui-record](/reference/blocks/ui-record/), [ui-schedule](/reference/blocks/ui-schedule/), [ui-search-select](/reference/blocks/ui-search-select/), [ui-select](/reference/blocks/ui-select/), [ui-separator](/reference/blocks/ui-separator/), [ui-side-dock](/reference/blocks/ui-side-dock/), [ui-toggle-group](/reference/blocks/ui-toggle-group/), [ui-utils](/reference/blocks/ui-utils/), [ui-week](/reference/blocks/ui-week/), [ui-weekly-times](/reference/blocks/ui-weekly-times/) |
+| Files | `class-card.tsx`, `class-details.tsx`, `classes.tsx`, `close-gym.tsx`, `hour-calendar.tsx`, `one-off.tsx`, `timetable-view.tsx`, `timetable.tsx`, `week-calendar.tsx`, `LICENSE` |
+| Depends on | [ui-alert-dialog](/reference/blocks/ui-alert-dialog/), [ui-at-width](/reference/blocks/ui-at-width/), [ui-button](/reference/blocks/ui-button/), [ui-dialog](/reference/blocks/ui-dialog/), [ui-dropdown-menu](/reference/blocks/ui-dropdown-menu/), [ui-empty-state](/reference/blocks/ui-empty-state/), [ui-field](/reference/blocks/ui-field/), [ui-hooks](/reference/blocks/ui-hooks/), [ui-input](/reference/blocks/ui-input/), [ui-item-sheet](/reference/blocks/ui-item-sheet/), [ui-page-layout](/reference/blocks/ui-page-layout/), [ui-picker](/reference/blocks/ui-picker/), [ui-popover](/reference/blocks/ui-popover/), [ui-pressable](/reference/blocks/ui-pressable/), [ui-queue](/reference/blocks/ui-queue/), [ui-record](/reference/blocks/ui-record/), [ui-schedule](/reference/blocks/ui-schedule/), [ui-search-select](/reference/blocks/ui-search-select/), [ui-select](/reference/blocks/ui-select/), [ui-separator](/reference/blocks/ui-separator/), [ui-side-dock](/reference/blocks/ui-side-dock/), [ui-switch](/reference/blocks/ui-switch/), [ui-textarea](/reference/blocks/ui-textarea/), [ui-toggle-group](/reference/blocks/ui-toggle-group/), [ui-utils](/reference/blocks/ui-utils/), [ui-week](/reference/blocks/ui-week/), [ui-weekly-times](/reference/blocks/ui-weekly-times/) |
 | Packages | `@composable-os/client`, `@composable-os/pack-bookings`, `lucide-react` |
 
 ## Operations it calls
@@ -40,5 +40,6 @@ Through its hooks; the host decides what each caller may do.
 - [`x.bookings.openGym`](/packs/bookings/tools/#opengym)
 - [`record.create`](/reference/operations/record/#recordcreate)
 - [`record.delete`](/reference/operations/record/#recorddelete)
+- [`x.bookings.classOnce`](/packs/bookings/tools/#classonce)
 
 Source: [packs/bookings/blocks/bookings-staff-timetable](https://github.com/timoconnellaus/composable-os/tree/main/packs/bookings/blocks/bookings-staff-timetable).

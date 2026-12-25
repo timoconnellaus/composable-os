@@ -3109,6 +3109,38 @@ a colour and an icon its classes show in. A class type is in one stream at most,
 set classes up inside their stream on the timetable's Classes view, and members see the stream's
 name with a class. A stream deleted leaves its classes on, in no stream (stage 102, ADR 1350).
 
+### Label
+
+(Bookings)
+
+The business's own word on a class (Beginner, Low impact, Women only, Silent): `bookings.label`, on a
+class type, on one date of it, or both. Members filter the timetable by labels. A label stops nobody
+booking, and none ship with the pack (stage 154, ADR 2145).
+_Avoid_: tag, category (a stream groups classes)
+
+### Stand-in
+
+(Bookings)
+
+Whoever takes one class in place of its usual staff member, shown to members as "Sam for Mia". The
+usual one is copied from the weekly class; a one-off has none (stage 154, ADR 2144).
+_Avoid_: substitute, cover, relief (words a business may use of its own)
+
+### Joined online
+
+(Bookings)
+
+A booking for the class's video call, which holds no place in the room. Its person is given the
+**online link** from some minutes before the class (15 to begin with) until it ends, and nobody else
+is ever given it (stage 154, ADRs 2141 and 2142).
+
+### Members' reason
+
+(Bookings)
+
+What members read about a cancelled class or a closed day, apart from the reason staff keep for
+themselves (stage 154, ADR 2143).
+
 ### Class type
 
 (Bookings)
