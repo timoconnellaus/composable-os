@@ -86,6 +86,8 @@ export async function linkOfCall(
   ctx: HandlerContext,
   input: { link?: string | undefined; linkId?: string | undefined },
   object: string,
+  /** A declared intake's link (ADR 1721) names no form record; a form's always names one. */
+  noForm = false,
 ): Promise<LiveLink | null> {
   if (input.link === undefined && input.linkId === undefined) return null;
   const asker = askerOf(ctx);
@@ -105,7 +107,8 @@ export async function linkOfCall(
         (await isLiveDependant(ctx.db, caller.personId, link.personId)));
     if (!theirs) link = null;
   }
-  if (!link || link.formObject !== object || !link.formId) throw linkRefused();
+  if (!link || link.formObject !== object) throw linkRefused();
+  if (noForm ? link.formId !== null : !link.formId) throw linkRefused();
   return link;
 }
 
@@ -304,7 +307,7 @@ function firstRating(answers: Answers): number | null {
  * for, and every change recorded as the host's (ADR 0428). An anonymous submission's records
  * name no account (ADR 0725).
  */
-function hostView(ctx: HandlerContext, anonymous: boolean): HandlerContext {
+export function hostView(ctx: HandlerContext, anonymous: boolean): HandlerContext {
   if (ctx.principal.kind === "staff") return ctx;
   const caller = ctx.principal;
   return Object.create(ctx, {

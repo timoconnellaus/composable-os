@@ -1149,6 +1149,11 @@ function intakeDefinition(
 ): Pick<ObjectDefinition, "intake"> {
   const declared = object.definition.intake;
   if (!declared) return {};
+  if (declared.role === "declared") {
+    // The object of the record a personal link is about (a review's ask), by its registry name.
+    const aboutObject = own.find((f) => f.localName === declared.about)?.definition.to ?? "";
+    return { intake: { ...declared, aboutObject } };
+  }
   if (declared.role !== "submission") return { intake: declared };
   const formObject = own.find((f) => f.localName === declared.form)?.definition.to ?? "";
   return { intake: { ...declared, formObject } };

@@ -1322,4 +1322,5 @@ export interface AccessDeclaration {
 export type IntakeDefinition =
   | import("@composable-os/sdk").IntakeFormSpec
   | (import("@composable-os/sdk").IntakeSubmissionSpec & { formObject: string })
-  | import("@composable-os/sdk").IntakeDestinationSpec;
+  | import("@composable-os/sdk").IntakeDestinationSpec
+  | (import("@composable-os/sdk").IntakeDeclaredSpec & { aboutObject: string });

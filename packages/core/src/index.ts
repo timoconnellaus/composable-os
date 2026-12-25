@@ -224,6 +224,7 @@ export {
   type SenderCheck,
 } from "./inbox/email-in.ts";
 export { messageStatements, newConversationStatement } from "./inbox/index.ts";
+export * from "./intake/answer.ts";
 export * from "./intake/links.ts";
 export * from "./intake/runtime.ts";
 export * from "./integrations/catalogue.ts";

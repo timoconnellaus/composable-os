@@ -12,6 +12,7 @@
 import { INTAKE_VIAS } from "@composable-os/sdk";
 import { z } from "zod";
 import { ConflictError, NotFoundError } from "../errors.ts";
+import { answerDeclared } from "../intake/answer.ts";
 import { formIdBySlug, openForm } from "../intake/forms.ts";
 import { NO_INTAKE_RUNTIME } from "../intake/runtime.ts";
 import {
@@ -184,4 +185,38 @@ export const intakeSubmit = defineOperation({
   },
 });
 
-export const intakeOperations = [intakeOpen, intakeSubmit] as const;
+export const intakeAnswer = defineOperation({
+  name: "intake.answer",
+  description:
+    "From a pack's tool: send one invited Person's answer to one of its declared intakes (a " +
+    "review, ADR 1721), by their personal link (`link`, or `linkId` for a signed-in customer). " +
+    "The host keeps one record with only the fields the object declares, as the link's Person's, " +
+    "moves the record the link is about to answered, and uses the link up, in one batch. A " +
+    "used, expired, unknown or wrong link, or one about a record that can no longer be " +
+    "answered, is one refusal; of two answers at once by one link the database keeps one.",
+  input: z.object({
+    object: objectName,
+    values: z
+      .record(z.string().max(40), z.unknown())
+      .describe("The answer's fields by name: only those the object declares"),
+    honeypot: z.string().max(1000).optional().describe("The hidden field a person leaves empty"),
+    link: linkToken.optional().describe("A personal link's token (ADR 0723)"),
+    linkId: linkId.optional().describe("A signed-in customer's own personal link, by its id"),
+  }),
+  output: z.object({ received: z.literal(true) }),
+  permission: "records:write",
+  risk: "write",
+  audiences: ["customer", "public"],
+  publicLimit: { tier: "write", perCaller: { by: "link" }, group: "intake.submit" },
+  toolOnly: true,
+  hostInternal: true,
+  mcp: { expose: false },
+  // What a person answered never reaches the audit row's input; the token is redacted by name.
+  redact: ["values", "honeypot", "link"],
+  auditSummary: (_output, input) => ({ object: input.object, keys: Object.keys(input.values) }),
+  async handler(input, ctx) {
+    return answerDeclared(ctx, input) as Promise<typeof RECEIVED>;
+  },
+});
+
+export const intakeOperations = [intakeOpen, intakeSubmit, intakeAnswer] as const;

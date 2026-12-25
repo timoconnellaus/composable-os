@@ -620,6 +620,9 @@ describe("the closed handler context (ADR 0413)", () => {
       "handover.show",
       // Stage 29 step 2 (ADR 0720): the door reads a form past the caller's scope and makes the
       // submission, the Person and a destination as the host's own change.
+      // Stage 54 (ADR 1721, proposed): the same door for a declared intake: the host moves the
+      // asked record and makes the answer as its own change.
+      "intake.answer",
       "intake.open",
       "intake.submit",
       // Stage 35 step 8 (ADR 1640): an invoice read and paid by its link (or its quote's).

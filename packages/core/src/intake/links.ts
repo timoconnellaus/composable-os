@@ -101,7 +101,8 @@ export async function liveLinkById(db: Db, id: string, now: string) {
 export interface LinkFor {
   personId: string;
   formObject: string;
-  formId: string;
+  /** The form record, or null for a declared intake (ADR 1721), which has none. */
+  formId: string | null;
   recordObject: string;
   recordId: string;
   /** What asked for it: a routine email's kind and the run its chain began with. */
@@ -131,7 +132,7 @@ export async function ensureLink(db: Db, want: LinkFor): Promise<EnsuredLink> {
       .selectFrom("core_intake_link")
       .select(["id", "made_for", "expires_at", "used_at"])
       .where("form_object", "=", want.formObject)
-      .where("form_id", "=", want.formId)
+      .where("form_id", want.formId === null ? "is" : "=", want.formId)
       .where("person_id", "=", want.personId)
       .where("record_object", "=", want.recordObject)
       .where("record_id", "=", want.recordId)
@@ -197,7 +198,7 @@ export async function withdrawLink(
   await db
     .deleteFrom("core_intake_link")
     .where("form_object", "=", want.formObject)
-    .where("form_id", "=", want.formId)
+    .where("form_id", want.formId === null ? "is" : "=", want.formId)
     .where("person_id", "=", want.personId)
     .where("record_object", "=", want.recordObject)
     .where("record_id", "=", want.recordId)
@@ -221,7 +222,7 @@ export async function linkedSince(
     .where("person_id", "=", want.personId)
     .where("created_at", ">", since)
     .where("form_object", "=", want.formObject)
-    .where("form_id", "=", want.formId)
+    .where("form_id", want.formId === null ? "is" : "=", want.formId)
     .where((eb) =>
       eb.or([
         eb("record_object", "is", null),

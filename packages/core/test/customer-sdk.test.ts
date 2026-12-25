@@ -210,6 +210,8 @@ describe("the generic writes are for tools only", () => {
       "circle.replies",
       "circle.standing",
       // Stage 29 step 2 (ADR 0720): the public-write door, a pack's form opened and answered.
+      // Stage 54 (ADR 1721, proposed): the same door for a declared intake, by a personal link.
+      "intake.answer",
       "intake.open",
       "intake.submit",
       "my.create",
