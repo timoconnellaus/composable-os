@@ -19,6 +19,8 @@ const INTER = [
   [500, "500Medium/Inter_500Medium.ttf"],
   [600, "600SemiBold/Inter_600SemiBold.ttf"],
   [700, "700Bold/Inter_700Bold.ttf"],
+  // The Gym brand's headings.
+  [800, "800ExtraBold/Inter_800ExtraBold.ttf"],
 ] as const;
 const interPath = (file: string) => `./node_modules/@expo-google-fonts/inter/${file}`;
 
@@ -43,6 +45,8 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     scheme: build.scheme,
     version: build.version,
     orientation: "portrait",
+    // The app says light or dark itself as it opens (App.tsx), whatever the phone is set to.
+    userInterfaceStyle: "automatic",
     // Every screen is drawn in Inter, the family "Inter" (theme.font.family in
     // src/blocks/native-base/theme.ts), with fontWeight choosing among these files. A company's own
     // font replaces both.
@@ -62,6 +66,8 @@ export default ({ config }: ConfigContext): ExpoConfig => {
           },
         },
       ],
+      // The phone's own alerts, only in an app product.ts says takes them (`mobile.app.alerts`).
+      ...(store?.alerts ? ["expo-notifications"] : []),
     ],
     ...(store
       ? {
@@ -83,6 +89,9 @@ export default ({ config }: ConfigContext): ExpoConfig => {
           android: {
             package: store.ids.android,
             versionCode: number,
+            ...(store.alerts?.firebase
+              ? { googleServicesFile: fromApp(store.alerts.firebase) }
+              : {}),
             adaptiveIcon: {
               foregroundImage: fromApp(store.icon),
               backgroundColor: store.colours.background,
@@ -94,6 +103,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
       ...config.extra,
       environment: build.environment,
       build: number,
+      alerts: Boolean(store?.alerts),
       hostUrl: process.env.COS_HOST_URL || build.hostUrl || "",
       websiteUrl: build.websiteUrl ?? "",
     },

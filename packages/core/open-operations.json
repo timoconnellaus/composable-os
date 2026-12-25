@@ -730,6 +730,12 @@
       "hostInternal": true
     },
     {
+      "name": "settings.memberApp",
+      "audiences": ["staff", "customer"],
+      "risk": "read",
+      "hostInternal": true
+    },
+    {
       "name": "settings.timezone",
       "audiences": ["staff", "customer"],
       "risk": "read",

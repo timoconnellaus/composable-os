@@ -365,6 +365,18 @@ export interface MobileApp {
   splash: { image: string; background: string };
   /** The app's brand (`#rrggbb`): the text colour must be readable on the background. */
   colours: { primary: string; background: string; text: string };
+  /**
+   * Whether the app is light or dark until the business chooses (Settings, General), for a product
+   * with a `theme`, whose brand has both looks. Left out: light. `colours` alone have one look.
+   */
+  mode?: "light" | "dark";
+  /**
+   * The app can take the business's alerts (stage 148, ADR 2080): built with the phone's own
+   * notifications, which the iPhone app's id needs switched on at Apple. `firebase` is the path
+   * from the root to the Android app's `google-services.json`; without it alerts reach iPhones
+   * only. Left out: no alerts, and the app never asks.
+   */
+  alerts?: { firebase?: string };
   /** The store listing's folder: one folder per locale (`en-AU/`), see `cos app check`. */
   listing: string;
   /** What the app sells: nothing (decision 8, ADR 0490). The only value accepted. */
@@ -573,6 +585,7 @@ export function appBuild(product: ClientProductDefinition, environment?: string)
           colours: app.colours,
           listing: own?.listing ?? app.listing,
           purchases: app.purchases,
+          alerts: app.alerts ?? null,
         }
       : null,
   };
@@ -599,6 +612,12 @@ function mobileAppProblem(definition: ClientProductDefinition): string | null {
     if (!HEX_COLOUR.test(app.colours?.[key] ?? "")) {
       return `mobile.app.colours.${key} must be a colour as #rrggbb`;
     }
+  }
+  if (app.mode !== undefined && app.mode !== "light" && app.mode !== "dark") {
+    return 'mobile.app.mode must be "light" or "dark"';
+  }
+  if (app.mode !== undefined && !definition.theme) {
+    return "mobile.app.mode chooses between a theme's two looks, and product.ts names no theme";
   }
   const ratio = contrastRatio(app.colours.text, app.colours.background);
   if (ratio < MIN_TEXT_CONTRAST) {
