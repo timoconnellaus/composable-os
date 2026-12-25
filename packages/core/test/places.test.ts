@@ -717,4 +717,33 @@ describe("the caller's places grouped into slices (stage 86 Part B, buildSlices)
       ["payments", "Payments", ["orders"]],
     ]);
   });
+
+  it("files a set-up screen under the settings the product names, before the lists beside it", () => {
+    // ADR 2123: a screen a business sets something up on is a page of its settings, in no menu.
+    const entry = (kind: "list" | "screen", ref: string): SettingsOffer => ({
+      entry: { kind, ref, label: ref, route: `/x/${ref}`, mayChange: true },
+      pack: "bookings",
+      suggests: null,
+    });
+    const menu = {
+      ...gym.menu,
+      settings: {
+        ...gym.menu.settings,
+        classes: { lists: ["bookings.room"], screens: ["bookings/oneToOneSetup"] },
+      },
+    };
+    const groups = buildSettings(menu, [
+      entry("list", "bookings.room"),
+      entry("screen", "bookings/oneToOneSetup"),
+    ]);
+    expect(groups.map((g) => [g.place, g.entries.map((e) => [e.kind, e.ref])])).toEqual([
+      [
+        "classes",
+        [
+          ["screen", "bookings/oneToOneSetup"],
+          ["list", "bookings.room"],
+        ],
+      ],
+    ]);
+  });
 });

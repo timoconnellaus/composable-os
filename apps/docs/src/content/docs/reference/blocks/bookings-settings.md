@@ -6,7 +6,7 @@ editUrl: false
 
 "Different at a location" under a rule's sentence (stage 168, ADR 2280): the same choices, for one location. Saved as they are picked, like the rules themselves. The host keeps the values and reads them wherever the rule is asked; with one location nothing is drawn or read.
 
-<img class="cos-screen" src="/screens/bookings-settings.png" alt="bookings-settings, drawn with dummy data" width="1100" height="1471" loading="lazy" decoding="async" />
+<img class="cos-screen" src="/screens/bookings-settings.png" alt="bookings-settings, drawn with dummy data" width="1100" height="1515" loading="lazy" decoding="async" />
 
 Drawn with dummy data.
 

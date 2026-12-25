@@ -24,6 +24,11 @@
         "today.get",
         "today.rows",
         "x.bookings.bookFor",
+        "x.bookings.coachBookNext",
+        "x.bookings.coachMark",
+        "x.bookings.coachOneToOne",
+        "x.bookings.coachOneToOnes",
+        "x.bookings.coachTimes",
         "x.bookings.day",
         "x.bookings.dayLocations",
         "x.bookings.findPeople",
@@ -434,6 +439,9 @@
         "x.bookings.excuseAppointment",
         "x.bookings.markAppointment",
         "x.bookings.moveAppointment",
+        "x.bookings.oneToOnePaid",
+        "x.bookings.oneToOneSave",
+        "x.bookings.oneToOneSetup",
         "x.bookings.reassignAppointment",
         "x.bookings.staffMemberDay"
       ]
@@ -456,6 +464,7 @@
         "x.bookings.markAppointment",
         "x.bookings.move",
         "x.bookings.moveAppointment",
+        "x.bookings.oneToOnePaid",
         "x.bookings.returnUse",
         "x.bookings.staffMemberDay"
       ]
@@ -802,6 +811,14 @@
           "native": {
             "block": "bookings-native-timetable",
             "export": "TimetableScreen"
+          }
+        },
+        "oneToOnes": {
+          "label": "One to ones",
+          "order": 11,
+          "web": {
+            "block": "bookings-one-to-ones",
+            "export": "OneToOnes"
           }
         }
       }

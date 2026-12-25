@@ -573,6 +573,9 @@ describe("the closed handler context (ADR 0413)", () => {
       "allowance.get",
       // Stage 32b review (ADR 0513): allowance.get for up to 50 of a customer's own holders at once.
       "allowance.list",
+      // Stage 152 (ADR 2122): the counters of what a person holds, before a booking is made; the
+      // person is the caller or their child, and the seam decides which holders are shown.
+      "allowance.options",
       // Stage 30 step 5 (ADR 0675): the consent register is a core table, written for the Person
       // the token names only.
       "contact.stop",

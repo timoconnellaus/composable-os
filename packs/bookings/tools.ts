@@ -54,12 +54,12 @@ interface ListShape {
 
 type Ctx = ExtensionContext;
 
-const text = (value: unknown): string | null =>
+export const text = (value: unknown): string | null =>
   value === null || value === undefined || value === "" ? null : String(value);
-const num = (value: unknown): number | null =>
+export const num = (value: unknown): number | null =>
   typeof value === "number" ? value : value == null || value === "" ? null : Number(value);
 const texts = (value: unknown): string[] => (Array.isArray(value) ? value.map(String) : []);
-const flag = (value: unknown): boolean => value === true || value === 1 || value === "1";
+export const flag = (value: unknown): boolean => value === true || value === 1 || value === "1";
 
 /** A class's own time zone: its times are this zone's (ADR 0460). */
 const timeZone = z
@@ -147,7 +147,7 @@ const classOutput = z.object({
 type ClassOut = z.infer<typeof classOutput>;
 
 /** Records of `object` by id, through a read operation the caller may use (public, my or staff's). */
-async function byIds(
+export async function byIds(
   ctx: Ctx,
   operation: "public.list" | "my.list" | "record.list",
   object: string,
@@ -226,7 +226,7 @@ async function placesOf(
  * The locations' names by id, as the caller is told them. Empty while the business has one: it is
  * never said then (stage 168).
  */
-async function locationsOf(
+export async function locationsOf(
   ctx: Ctx,
   operation: "public.list" | "location.list",
   classes: RecordShape[],
@@ -244,8 +244,8 @@ async function locationsOf(
   return new Map(items.length > 1 ? items.map((l) => [l.id, text(l.values.name) ?? ""]) : []);
 }
 
-/** Where a class is, as it is said; null when it is not. */
-const placeIn = (found: Map<string, string>, value: unknown) => {
+/** Where something is, as it is said; null when it is not. */
+export const placeIn = (found: Map<string, string>, value: unknown) => {
   const id = text(value);
   return id && found.size ? { id, name: found.get(id) ?? null } : null;
 };
@@ -404,7 +404,7 @@ const refused = z.object({
 type Refused = z.infer<typeof refused>;
 
 /** What a host refusal says of itself (its rule, reason…); nothing for any other error. */
-function detailsOf(error: unknown): Record<string, unknown> {
+export function detailsOf(error: unknown): Record<string, unknown> {
   if (!(error instanceof OpsCallError)) return {};
   const { details } = error;
   return typeof details === "object" && details !== null
@@ -413,7 +413,7 @@ function detailsOf(error: unknown): Record<string, unknown> {
 }
 
 /** A rule about the person that refused, with the host's own sentence; null for any other. */
-function personRuleOf(error: OpsCallError) {
+export function personRuleOf(error: OpsCallError) {
   const details = detailsOf(error);
   const rule = PERSON_RULES.find((one) => one === details.rule);
   return (
@@ -684,7 +684,7 @@ interface FamilyShape {
 }
 
 /** The member and the children staff linked to them, as the host says (ADR 0540). */
-const familyOf = (ctx: Ctx) => ctx.ops.call<FamilyShape>("me.family", {});
+export const familyOf = (ctx: Ctx) => ctx.ops.call<FamilyShape>("me.family", {});
 
 export const family = defineTool({
   description:
@@ -3476,6 +3476,7 @@ export const cancelClass = defineTool({
 
 const APPOINTMENT = "bookings.appointment";
 const SERVICE = "bookings.service";
+const SERVICE_LENGTH = "bookings.servicelength";
 const MINUTE = 60_000;
 
 const appointmentRefusal = z
@@ -3512,7 +3513,7 @@ const appointmentRefusal = z
       "same_time: it is already at that time with that staff member. changed: it changed meanwhile.",
   );
 
-const appointmentRefused = z.object({
+export const appointmentRefused = z.object({
   result: z.literal("refused"),
   reason: appointmentRefusal,
   message: z.string(),
@@ -3532,7 +3533,7 @@ const appointmentRefused = z.object({
     ),
   ages: agesRefusal.optional(),
 });
-type AppointmentRefused = z.infer<typeof appointmentRefused>;
+export type AppointmentRefused = z.infer<typeof appointmentRefused>;
 
 const noAppointment = (
   reason: AppointmentRefused["reason"],
@@ -3542,7 +3543,7 @@ const noAppointment = (
 ): AppointmentRefused => ({ result: "refused", reason, message, detail, state });
 
 /** A host refusal of an appointment write, as staff can be told it; any other error is thrown. */
-function appointmentRefusalOf(
+export function appointmentRefusalOf(
   error: unknown,
   what: "book" | "cancel" | "mark",
 ): AppointmentRefused {
@@ -3644,10 +3645,16 @@ function bookedAnswer(made: RecordShape & { warnings?: unknown }) {
   };
 }
 
-/** A service, as staff may read it, with its length in minutes (or a refusal). */
-async function serviceOf(ctx: Ctx, id: string) {
-  const service = await ctx.ops.call<RecordShape>("record.get", { object: SERVICE, id });
-  return { service, length: num(service.values.length) ?? 0 };
+/**
+ * How long a session is, in minutes: the service's own length, or the other length of it chosen
+ * (stage 152). The host judges that the two belong together.
+ */
+async function minutesFor(ctx: Ctx, serviceId: string, lengthId: string | null | undefined) {
+  const found = await ctx.ops.call<RecordShape>(
+    "record.get",
+    lengthId ? { object: SERVICE_LENGTH, id: lengthId } : { object: SERVICE, id: serviceId },
+  );
+  return num(lengthId ? found.values.minutes : found.values.length) ?? 0;
 }
 
 /**
@@ -3659,13 +3666,15 @@ async function firstFreeStaffMember(
   serviceId: string,
   startsAt: number,
   personId: string,
-  location?: string,
+  location: string | undefined,
+  lengthId: string | undefined,
 ): Promise<string | null> {
   const free = await ctx.ops.call<{ times: { startsAt: string; providers: string[] }[] }>(
     "staffing.free",
     {
       object: APPOINTMENT,
       kind: serviceId,
+      ...(lengthId ? { length: lengthId } : {}),
       from: new Date(startsAt).toISOString(),
       to: new Date(startsAt + MINUTE).toISOString(),
       client: personId,
@@ -3677,13 +3686,13 @@ async function firstFreeStaffMember(
 }
 
 /** The staff member calling (never from the input). */
-const staffCaller = (ctx: Ctx) => (ctx.caller?.kind === "staff" ? ctx.caller : null);
+export const staffCaller = (ctx: Ctx) => (ctx.caller?.kind === "staff" ? ctx.caller : null);
 
 export const bookAppointment = defineTool({
   description:
     "Staff book a one-to-one session (an appointment) for a client: a service, a start time, " +
     "a staff member (or none: the first qualified staff member free then), and the client (personId; look " +
-    "them up with findPeople). It ends after the service's length. The host refuses it when the " +
+    "them up with findPeople). It ends after the service's length, or the length lengthId names. The host refuses it when the " +
     "staff member is on anything else then (a class, a duty or another session, the service's buffer " +
     "included), when no room the service needs is free, when the staff member has no staff account, " +
     "or when nothing the client holds pays for the service; staff may book any time, outside " +
@@ -3693,6 +3702,12 @@ export const bookAppointment = defineTool({
     "the first of the service's rooms free then unless roomId names one. Audited.",
   input: z.object({
     serviceId: z.string().min(1).max(64),
+    lengthId: z
+      .string()
+      .min(1)
+      .max(64)
+      .optional()
+      .describe("One of the service's other lengths (oneToOneSetup); left out, its own"),
     startsAt: z.string().datetime().describe("When it starts (ISO 8601)"),
     personId: z.string().min(1).max(64).describe("The client"),
     staffMemberId: z
@@ -3719,11 +3734,18 @@ export const bookAppointment = defineTool({
   permission: ["bookings:desk", "bookings:appointments"],
   async handler(input, ctx) {
     try {
-      const { length } = await serviceOf(ctx, input.serviceId);
+      const length = await minutesFor(ctx, input.serviceId, input.lengthId);
       const starts = Date.parse(input.startsAt);
       const staffMember =
         input.staffMemberId ??
-        (await firstFreeStaffMember(ctx, input.serviceId, starts, input.personId, input.location));
+        (await firstFreeStaffMember(
+          ctx,
+          input.serviceId,
+          starts,
+          input.personId,
+          input.location,
+          input.lengthId,
+        ));
       if (!staffMember) {
         return noAppointment(
           "no_staff_member_free",
@@ -3736,6 +3758,7 @@ export const bookAppointment = defineTool({
           object: APPOINTMENT,
           values: {
             service: input.serviceId,
+            ...(input.lengthId ? { lengthOption: input.lengthId } : {}),
             person: input.personId,
             staffMember,
             startsAt: new Date(starts).toISOString(),
@@ -3784,14 +3807,15 @@ const APPOINTMENT_WORDS: Record<string, string> = {
   moved: "moved",
   expired: "expired",
 };
-const appointmentWords = (state: string | null) =>
+export const appointmentWords = (state: string | null) =>
   APPOINTMENT_WORDS[state ?? ""] ?? state ?? "unknown";
 
 export const moveAppointment = defineTool({
   description:
     "Staff move a booked appointment to another start time, or another staff member, or both, in one " +
     "batch: a new appointment is made at the new time and the old one is moved, the session it " +
-    "spent moving with it (a session paid at the desk stays paid). The host refuses it whole, " +
+    "spent moving with it (a session paid at the desk stays paid). It stays as long, and uses as " +
+    "many sessions, as when it was booked, though the service has changed since. The host refuses it whole, " +
     "nothing changed, when the staff member is on anything else then, no room is free, or it has " +
     "started. Same warnings as booking. Only a booked appointment, before it starts.",
   input: z.object({
@@ -3830,13 +3854,25 @@ export const moveAppointment = defineTool({
     }
     const staff = staffCaller(ctx);
     try {
-      const { length } = await serviceOf(ctx, serviceId);
+      // As long as it was booked for, and using as many sessions (the host's, ADR 2120), though the
+      // service's lengths have changed since. One taken away is no longer named.
+      const lengthId = text(old.values.lengthOption);
+      const lengthStays =
+        lengthId && (await byIds(ctx, "record.list", SERVICE_LENGTH, [lengthId])).has(lengthId);
+      const lasts =
+        Date.parse(text(old.values.endsAt) ?? "") - Date.parse(text(old.values.startsAt) ?? "");
+      const amount = num(old.values.amount);
+      const paidAt = text(old.values.paidAt);
       const values = {
         service: serviceId,
+        ...(lengthStays ? { lengthOption: lengthId } : {}),
+        // What they were told it costs, and that they have paid it, move with it (stage 152).
+        ...(amount !== null ? { amount } : {}),
+        ...(paidAt ? { paidAt } : {}),
         person: text(old.values.person),
         staffMember,
         startsAt: new Date(starts).toISOString(),
-        endsAt: new Date(starts + length * MINUTE).toISOString(),
+        endsAt: new Date(starts + lasts).toISOString(),
         movedFrom: old.id,
         ...(staff?.userId ? { bookedBy: staff.userId } : {}),
         ...(input.note ? { note: input.note } : {}),
@@ -3935,7 +3971,7 @@ export const cancelAppointmentByUs = defineTool({
     "it spent is given back, whatever the time, with the reason kept. A person's act: the " +
     "assistant, MCP clients and automations may ask, and it waits for a person to approve it. " +
     "Fails with the reason when it cannot be done, so an approved request shows it did not " +
-    "apply. (The client's email comes in a later release.)",
+    "apply. The client is emailed when the {term:business}'s One to one emails are on.",
   input: z.object({
     appointmentId: z.string().min(1).max(64),
     reason: z.string().trim().min(3).max(2000),

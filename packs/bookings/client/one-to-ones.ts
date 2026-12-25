@@ -1,0 +1,503 @@
+// One to ones (stage 152) for a screen: the words that say one, and the two runs of steps a member
+// goes through (booking one, and cancelling or moving their own), which the phone and the website
+// share. As the rest of this entry it holds no rule: what is offered, when, what pays, what it
+// costs and until when it is free are the host's answers, shown as they come.
+import {
+  type AgeRefusal,
+  type AgreementsOutcome,
+  ageRefusal,
+  asksBirthDate,
+  formatClock,
+  formatDay,
+  formatMajor,
+  purchaseErrorWords,
+  type RefusedDocument,
+  withAgreements,
+} from "@composable-os/client";
+import { t } from "../messages/en.ts";
+import type { BookingsHooks, BookingsOperations } from "./index.ts";
+import { cancelByLabel, classTime, dayHeading, nearDay } from "./index.ts";
+
+type Out<N extends keyof BookingsOperations> = BookingsOperations[N]["output"];
+type In<N extends keyof BookingsOperations> = BookingsOperations[N]["input"];
+
+export type OneToOneService = Out<"x.bookings.oneToOnes">["services"][number];
+export type OneToOneLength = OneToOneService["lengths"][number];
+export type OneToOneTimes = Out<"x.bookings.oneToOneTimes">;
+export type OneToOneStaff = OneToOneTimes["staffMembers"][number];
+export type OneToOneTime = OneToOneTimes["days"][number]["times"][number];
+export type OneToOneCheck = Extract<Out<"x.bookings.oneToOneCheck">, { result: "check" }>;
+export type MyOneToOne = Out<"x.bookings.myOneToOnes">["oneToOnes"][number];
+export type CoachSession = Out<"x.bookings.coachOneToOnes">["sessions"][number];
+export type CoachSessionPage = Extract<Out<"x.bookings.coachOneToOne">, { result: "found" }>;
+export type OneToOneSetup = Out<"x.bookings.oneToOneSetup">;
+export type OneToOneSetupService = OneToOneSetup["services"][number];
+export type OneToOneSave = In<"x.bookings.oneToOneSave">;
+
+// --- Words -----------------------------------------------------------------------------------------
+
+/** "$50", "$47.50": a price as a tile says it, without cents it does not have. */
+export function shortPrice(amount: number | null, currency: string | null | undefined): string {
+  return formatMajor(amount, currency, Number.isInteger(amount) ? { digits: 0 } : {});
+}
+
+/** "30, 45 or 60 min · from $50": the lengths of one, and what the cheapest costs on its own. */
+export function lengthsAndPrice(
+  service: Pick<OneToOneService, "lengths" | "video">,
+  currency: string | null,
+): string {
+  const minutes = service.lengths.map((l) => String(l.minutes));
+  const last = minutes.pop();
+  const long = minutes.length ? `${minutes.join(", ")} or ${last} min` : `${last} min`;
+  const prices = service.lengths.flatMap((l) => (l.price === null ? [] : [l.price]));
+  const least = prices.length ? shortPrice(Math.min(...prices), currency) : "";
+  const price =
+    least && new Set(prices).size > 1 ? t("gym.oneToOne.from", { price: least }) : least;
+  return [long, price, service.video ? t("gym.oneToOne.byVideo") : ""].filter(Boolean).join(" · ");
+}
+
+/** "$10 more": what one costs with this person over the others; empty for nothing more. */
+export function extraLabel(extra: number, currency: string | null | undefined): string {
+  return extra > 0 ? t("gym.oneToOne.more", { price: shortPrice(extra, currency) }) : "";
+}
+
+/** "6 left, 5 after this": what a pass has, and will have. "No limit" for a plan without one. */
+export function leftAfter(holder: { left: number | null; after: number | null }): string {
+  if (holder.left === null) return t("gym.oneToOne.noLimit");
+  return t("gym.oneToOne.leftAfter", { left: holder.left, after: holder.after ?? 0 });
+}
+
+/** "Uses 2 sessions": said only where one uses more than one. */
+export function usesLine(uses: number): string {
+  return uses > 1 ? t("gym.oneToOne.uses", { count: uses }) : "";
+}
+
+/** "Thu 4 Feb, 6:30 am": a moment on its own in its zone. */
+export function dayAndTime(at: string, zone: string | null, locale?: string): string {
+  const day = formatDay(at, { zone, weekday: "short", year: false, locale });
+  return `${day}, ${formatClock(at, zone)}`;
+}
+
+/**
+ * What cancelling costs, said before the member books: "Cancel for free until Wed 3 Feb, 6:30 am.
+ * After that it uses the session." When nothing is free any more, only what it costs.
+ */
+export function cancelTerms(
+  check: Pick<OneToOneCheck, "freeUntil" | "timeZone">,
+  pays: { uses: number } | { there: true },
+  locale?: string,
+): string {
+  const there = "there" in pays;
+  const count = there ? 0 : pays.uses;
+  if (!check.freeUntil) {
+    return there ? t("gym.oneToOne.nowOwes") : t("gym.oneToOne.nowUses", { count });
+  }
+  const after = there ? t("gym.oneToOne.lateOwes") : t("gym.oneToOne.lateUses", { count });
+  const until = dayAndTime(check.freeUntil, check.timeZone, locale);
+  return `${t("gym.oneToOne.freeUntil", { time: until })} ${after}`;
+}
+
+/** "Booked with Tess, Thu 4 Feb". */
+export function bookedWith(
+  made: { staffMember: { name: string | null } | null; startsAt: string; timeZone: string | null },
+  forName?: string | null,
+  locale?: string,
+): string {
+  const near = nearDay(made.startsAt, made.timeZone, locale);
+  const day = near === "Today" || near === "Tomorrow" ? near.toLowerCase() : near;
+  const name = made.staffMember?.name?.trim().split(/\s+/)[0];
+  const when = forName ? `${day}, ${t("gym.oneToOne.forName", { name: forName })}` : day;
+  return name
+    ? t("gym.oneToOne.bookedWith", { name, day: when })
+    : t("gym.oneToOne.bookedFor", { day: when });
+}
+
+/** "Thu 4 Feb, 6:30 am–7:30 am". */
+export const oneToOneTime = classTime;
+
+/** "45 min with Tess Walker", "45 min with anyone free". */
+export function minutesWith(minutes: number, name: string | null | undefined): string {
+  return t("gym.oneToOne.minutesWith", {
+    minutes,
+    name: name ?? t("gym.oneToOne.anyoneFreeLower"),
+  });
+}
+
+/** What is paid, or how, on a booked one: "Uses 1 session of your pass", "$70 to pay when you come". */
+export function paidLine(one: MyOneToOne, currency: string | null): string {
+  if (one.owes !== null) return t("gym.oneToOne.toPay", { price: shortPrice(one.owes, currency) });
+  if (one.uses === null) return t("gym.oneToOne.paid");
+  return t("gym.oneToOne.usesOfPass", { count: one.uses });
+}
+
+/** What a coach is told of what pays: "10 pack, 6 left, use by Fri 30 Apr". */
+export function coachPaidLine(page: CoachSessionPage): string {
+  const { pays } = page;
+  if (pays.title) {
+    const until = pays.until
+      ? formatDay(pays.until, { zone: page.timeZone, weekday: "short", year: false })
+      : "";
+    return [
+      pays.title,
+      pays.left === null
+        ? t("gym.oneToOne.noLimit").toLowerCase()
+        : t("gym.coachDay.left", { count: pays.left }),
+      until ? t("gym.coachDay.useBy", { day: until }) : "",
+    ]
+      .filter(Boolean)
+      .join(", ");
+  }
+  if (pays.there) return t(pays.paid ? "gym.oneToOne.paid" : "gym.coachDay.toPay");
+  return "";
+}
+
+/** "Until 6:30 am tomorrow": when cancelling and moving one stop being free. */
+export const freeUntilLabel = (one: MyOneToOne): string =>
+  cancelByLabel({ state: one.state, cancelBy: one.freeUntil, timeZone: one.timeZone });
+
+/** The days of the strip: from the first asked for, `count` in a row, each with its times or none. */
+export function dayStrip(
+  times: Pick<OneToOneTimes, "days"> | undefined,
+  from: string,
+  count: number,
+): { date: string; weekday: string; day: string; label: string; free: boolean }[] {
+  const free = new Set(times?.days.map((d) => d.date));
+  return Array.from({ length: count }, (_, i) => {
+    const at = new Date(`${from}T12:00:00Z`);
+    at.setUTCDate(at.getUTCDate() + i);
+    const date = at.toISOString().slice(0, 10);
+    const said = formatDay(date, { weekday: "short", year: false });
+    const [weekday = "", day = ""] = said.split(" ");
+    return { date, weekday, day, label: dayHeading(date, null), free: free.has(date) };
+  });
+}
+
+/** Under a page over the internet: what to say when a call got no answer at all. */
+const noAnswer = (error: unknown): string => purchaseErrorWords(error) ?? t("gym.oneToOne.offline");
+
+// --- Booking one ------------------------------------------------------------------------------------
+
+/** The app's `useState` (React's own): the runs below keep where the member is up to. */
+export type UseState = <T>(initial: T | (() => T)) => [T, (next: T | ((was: T) => T)) => void];
+
+type BookHooks = Pick<
+  BookingsHooks,
+  "useFamily" | "useOneToOneTimes" | "useOneToOneCheck" | "useBookOneToOne"
+>;
+
+export type OneToOneStep = "pick" | "time" | "check";
+/** A pass or membership's id, or "there": paid for at the business. */
+export type OneToOnePay = string;
+export type OneToOneBooked = Extract<Out<"x.bookings.bookOneToOne">, { result: "booked" }>;
+
+/** A refusal that a date of birth settles, and whose it is. */
+type BirthDateAsked = AgeRefusal & { personId: string };
+
+/**
+ * Booking one, step by step: who for, how long and with whom (`pick`), a time (`time`), and what
+ * pays (`check`). What is chosen is kept going back and forth; a time someone else took meanwhile
+ * takes the member back to what is left, and says so.
+ */
+export function useOneToOneBooking(
+  { useState }: { useState: UseState },
+  bookings: BookHooks,
+  service: OneToOneService,
+  onBooked: (made: OneToOneBooked, forName: string | null) => void,
+  /** Where it would be (stage 168); null while the business has one location. */
+  location: string | null = null,
+) {
+  const family = bookings.useFamily();
+  const people = family.data?.people ?? [];
+  const [step, setStep] = useState<OneToOneStep>("pick");
+  const [personId, setPersonId] = useState<string | null>(null);
+  const [lengthId, setLengthId] = useState<string | null>(service.lengths[0]?.id ?? null);
+  const [staffMemberId, setStaffMemberId] = useState<string | null>(null);
+  const [date, setDate] = useState<string | null>(null);
+  const [startsAt, setStartsAt] = useState<string | null>(null);
+  const [payWith, setPayWith] = useState<OneToOnePay | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [due, setDue] = useState<RefusedDocument[] | null>(null);
+  const [birth, setBirth] = useState<BirthDateAsked | null>(null);
+
+  const child = people.find((p) => p.personId === personId && !p.self) ?? null;
+  const length = service.lengths.find((l) => l.id === lengthId) ?? service.lengths[0];
+  const asked = {
+    serviceId: service.id,
+    ...(length?.id ? { lengthId: length.id } : {}),
+    ...(location ? { location } : {}),
+    ...(child ? { personId: child.personId } : {}),
+  };
+  // Everyone's times: who gives it is read from them, and one person's are picked out here, so
+  // choosing somebody never waits for the host.
+  const times = bookings.useOneToOneTimes(asked);
+  const staff = times.data?.staffMembers ?? [];
+  const chosen = staff.find((s) => s.id === staffMemberId) ?? null;
+  const days = (times.data?.days ?? [])
+    .map((d) => ({
+      ...d,
+      times: chosen ? d.times.filter((s) => s.staffMemberIds.includes(chosen.id)) : d.times,
+    }))
+    .filter((d) => d.times.length > 0);
+  const day = days.find((d) => d.date === date) ?? null;
+  const check = bookings.useOneToOneCheck(
+    step === "check" && startsAt
+      ? { ...asked, startsAt, ...(chosen ? { staffMemberId: chosen.id } : {}) }
+      : null,
+  );
+  const told = check.data?.result === "check" ? check.data : null;
+  const ways: OneToOnePay[] = told
+    ? [...told.holders.map((h) => h.id), ...(told.there ? ["there"] : [])]
+    : [];
+  const pay = payWith && ways.includes(payWith) ? payWith : (ways[0] ?? null);
+  const book = bookings.useBookOneToOne();
+
+  /** Back to the times as they are now, with what happened said over them. */
+  async function takenBack(words: string) {
+    setStartsAt(null);
+    setStep("time");
+    setProblem(words);
+    await times.refetch?.();
+  }
+
+  async function confirm(): Promise<void> {
+    if (!told || !pay || !startsAt || book.isPending) return;
+    setProblem(null);
+    const there = pay === "there" ? told.there : null;
+    let outcome: AgreementsOutcome<Out<"x.bookings.bookOneToOne">>;
+    try {
+      outcome = await withAgreements(() =>
+        book.mutateAsync({
+          ...asked,
+          startsAt,
+          // Who they were told, not whoever is free first by now.
+          ...(told.staffMember ? { staffMemberId: told.staffMember.id } : {}),
+          ...(there ? { payThere: true, amount: there.amount } : { holderId: pay }),
+        }),
+      );
+    } catch (error) {
+      setDue(null);
+      setBirth(null);
+      setProblem(noAnswer(error));
+      return;
+    }
+    // Whatever the answer, a date of birth given a moment ago is behind them.
+    setBirth(null);
+    if (outcome.kind === "due") {
+      setDue(outcome.documents);
+      return;
+    }
+    setDue(null);
+    if (outcome.kind === "minor_payer") {
+      setProblem(outcome.message);
+      return;
+    }
+    const answer = outcome.value;
+    if (answer.result === "booked") {
+      onBooked(answer, child?.name ?? null);
+      return;
+    }
+    const age = ageRefusal(answer);
+    if (asksBirthDate(age)) {
+      setBirth(age);
+      return;
+    }
+    if (answer.reason === "taken" || answer.reason === "nobody_free") {
+      await takenBack(answer.message);
+      return;
+    }
+    setProblem(answer.message);
+    await check.refetch?.();
+  }
+
+  return {
+    step,
+    people,
+    child,
+    length,
+    staff,
+    chosen,
+    times,
+    days,
+    day,
+    date,
+    check,
+    told,
+    pay,
+    problem,
+    /** What must be agreed to first (stage 44): the app's own step, then `confirm` again. */
+    due,
+    /** Whose date of birth it needs first (stage 144): asked in place, then `confirm` again. */
+    birth,
+    booking: book.isPending,
+    /** Why the time picked cannot be booked: the host's words, with the times left that day. */
+    refused: check.data?.result === "refused" ? check.data : null,
+    who(id: string | null) {
+      setPersonId(id);
+      setStaffMemberId(null);
+      setDate(null);
+      setProblem(null);
+    },
+    howLong(id: string | null) {
+      setLengthId(id);
+      setDate(null);
+      setProblem(null);
+    },
+    withStaff(id: string | null) {
+      setStaffMemberId(id);
+      setDate(null);
+      setProblem(null);
+    },
+    seeTimes() {
+      setProblem(null);
+      setDate((was) => was ?? days[0]?.date ?? null);
+      setStep("time");
+    },
+    onDay(next: string) {
+      setProblem(null);
+      setDate(next);
+    },
+    at(time: string) {
+      setProblem(null);
+      setStartsAt(time);
+      setStep("check");
+    },
+    payWith: setPayWith,
+    confirm,
+    notNow() {
+      setDue(null);
+      setBirth(null);
+    },
+    back() {
+      setProblem(null);
+      if (step === "check") void times.refetch?.();
+      setStep(step === "check" ? "time" : "pick");
+    },
+  };
+}
+
+export type OneToOneBooking = ReturnType<typeof useOneToOneBooking>;
+
+// --- Cancelling or moving their own -------------------------------------------------------------------
+
+type ChangeHooks = Pick<
+  BookingsHooks,
+  "useOneToOneTimes" | "useCancelOneToOne" | "useMoveOneToOne"
+>;
+export type OneToOneCancel = Extract<
+  Out<"x.bookings.cancelOneToOne">,
+  { result: "preview" | "cancelled" }
+>;
+
+/**
+ * Cancelling one of their own, or moving it. A cancel is asked about first, with the host's answer
+ * to what it costs now; one that has turned late meanwhile is asked about again, never taken.
+ */
+export function useOneToOneChange(
+  { useState }: { useState: UseState },
+  bookings: ChangeHooks,
+  one: MyOneToOne,
+  on: { changed: (said: string) => void; stale: () => void },
+) {
+  const cancel = bookings.useCancelOneToOne();
+  const move = bookings.useMoveOneToOne();
+  const [asked, setAsked] = useState<OneToOneCancel | null>(null);
+  const [moving, setMoving] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [birth, setBirth] = useState<(BirthDateAsked & { startsAt: string }) | null>(null);
+  const times = bookings.useOneToOneTimes(
+    moving && one.serviceId
+      ? {
+          serviceId: one.serviceId,
+          appointmentId: one.id,
+          ...(one.staffMember ? { staffMemberId: one.staffMember.id } : {}),
+          ...(one.personId ? { personId: one.personId } : {}),
+        }
+      : null,
+  );
+
+  const refuse = (words: string) => {
+    setAsked(null);
+    setProblem(words);
+    on.stale();
+  };
+
+  async function askCancel() {
+    setProblem(null);
+    try {
+      const answer = await cancel.mutateAsync({ appointmentId: one.id });
+      if (answer.result === "refused") refuse(answer.message);
+      else setAsked(answer);
+    } catch (error) {
+      setProblem(noAnswer(error));
+    }
+  }
+
+  return {
+    asked,
+    moving,
+    problem,
+    times,
+    /** Whose date of birth a move needs first: asked in place, then `moveTo` its time again. */
+    birth,
+    notNow: () => setBirth(null),
+    busy: cancel.isPending || move.isPending,
+    askCancel,
+    keep: () => setAsked(null),
+    async confirmCancel() {
+      if (!asked || cancel.isPending) return;
+      setProblem(null);
+      try {
+        const answer = await cancel.mutateAsync({
+          appointmentId: one.id,
+          confirm: true,
+          expect: asked.late ? "late" : "free",
+        });
+        if (answer.result !== "refused") {
+          setAsked(null);
+          on.changed(answer.message);
+        } else if (answer.reason === "late_now" || answer.reason === "changed") {
+          await askCancel();
+        } else refuse(answer.message);
+      } catch (error) {
+        setProblem(noAnswer(error));
+      }
+    },
+    startMove() {
+      setAsked(null);
+      setProblem(null);
+      setMoving(true);
+    },
+    stopMove() {
+      setProblem(null);
+      setMoving(false);
+    },
+    async moveTo(startsAt: string) {
+      if (move.isPending) return;
+      setProblem(null);
+      try {
+        const answer = await move.mutateAsync({ appointmentId: one.id, startsAt });
+        // Whatever the answer, a date of birth given a moment ago is behind them.
+        setBirth(null);
+        if (answer.result === "refused") {
+          const age = ageRefusal(answer);
+          if (asksBirthDate(age)) {
+            setBirth({ ...age, startsAt });
+            return;
+          }
+          setProblem(answer.message);
+          await times.refetch?.();
+          return;
+        }
+        setMoving(false);
+        on.changed(
+          t("gym.oneToOne.movedTo", { time: dayAndTime(answer.startsAt, answer.timeZone) }),
+        );
+      } catch (error) {
+        setBirth(null);
+        setProblem(noAnswer(error));
+      }
+    },
+  };
+}
+
+export type OneToOneChange = ReturnType<typeof useOneToOneChange>;

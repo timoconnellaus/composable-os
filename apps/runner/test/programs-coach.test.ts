@@ -445,6 +445,12 @@ describe("the coach role (ADR 0889)", () => {
     expect([...BOOKINGS_PART].filter((n) => n.startsWith("x.bookings.")).sort()).toEqual([
       // Booking someone in (stage 79 step 12).
       "x.bookings.bookFor",
+      // Their own one to ones: the list, one of them, marking it and booking the next (stage 152).
+      "x.bookings.coachBookNext",
+      "x.bookings.coachMark",
+      "x.bookings.coachOneToOne",
+      "x.bookings.coachOneToOnes",
+      "x.bookings.coachTimes",
       "x.bookings.day",
       // The day's locations, to choose one (stage 168).
       "x.bookings.dayLocations",

@@ -22,6 +22,8 @@ const MADE_BY_HAND: Record<string, string | { none: string }> = {
   "bookings.series":
     "New weekly class | classType, weekdays, time, length, firstDate, location, room, staffMember, places",
   "bookings.service": "New service | title, length, price",
+  "bookings.serviceextra": { none: "set with its service in One to one set-up (oneToOneSave)" },
+  "bookings.servicelength": { none: "set with its service in One to one set-up (oneToOneSave)" },
   "bookings.stream": "New stream | name, colour, icon",
   "content.category": "New category | name",
   "content.post": "New post | title, category",

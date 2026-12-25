@@ -200,6 +200,13 @@ A condition may be `worksAt: true`: the spender's field is a location, and the h
 `worksAt` says whether it works there (every location, its Person's home, or chosen ones). It is
 asked where `in`, `atLeast` and `below` are, and refuses with `not_at_location`.
 
+## Amended 2026-12-25 (stage 152, [ADR 2120](2120-lengths-uses-and-paying-at-the-business.md))
+
+A spender may spend more than one use (`units`), read by the host when the record is made and kept on
+it. All are counted in one write, which the database still refuses past the limit, and a give-back returns
+as many. A spender may also be `owed`: to be paid on the day, spending nothing, where the business's own
+field allows it.
+
 ## Amended 2026-12-25 (stage 153, ADR 2130)
 
 A holder may give numbers to a window of what it pays for (`allowance.holds.windows`): a plan that

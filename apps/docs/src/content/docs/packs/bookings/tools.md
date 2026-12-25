@@ -914,7 +914,7 @@ No fields.
 
 ### bookAppointment
 
-Staff book a one-to-one session (an appointment) for a client: a service, a start time, a staff member (or none: the first qualified staff member free then), and the client (personId; look them up with findPeople). It ends after the service's length. The host refuses it when the staff member is on anything else then (a class, a duty or another session, the service's buffer included), when no room the service needs is free, when the staff member has no staff account, or when nothing the client holds pays for the service; staff may book any time, outside the booking windows and the staff member's open hours, and are told what it was made with (warnings: the staff member away, not qualified, outside open hours, the client busy). It spends one session of a pass or membership covering the service, unless paidAtDesk. The room is the first of the service's rooms free then unless roomId names one. Audited.
+Staff book a one-to-one session (an appointment) for a client: a service, a start time, a staff member (or none: the first qualified staff member free then), and the client (personId; look them up with findPeople). It ends after the service's length, or the length lengthId names. The host refuses it when the staff member is on anything else then (a class, a duty or another session, the service's buffer included), when no room the service needs is free, when the staff member has no staff account, or when nothing the client holds pays for the service; staff may book any time, outside the booking windows and the staff member's open hours, and are told what it was made with (warnings: the staff member away, not qualified, outside open hours, the client busy). It spends one session of a pass or membership covering the service, unless paidAtDesk. The room is the first of the service's rooms free then unless roomId names one. Audited.
 
 |  |  |
 | --- | --- |
@@ -927,6 +927,7 @@ Staff book a one-to-one session (an appointment) for a client: a service, a star
 | Field | Type | Required | Limits | Description |
 | --- | --- | --- | --- | --- |
 | `serviceId` | string | yes | min length 1, max length 64 |   |
+| `lengthId` | string |   | min length 1, max length 64 | One of the service's other lengths (oneToOneSetup); left out, its own |
 | `startsAt` | string (date-time) | yes | pattern `^(?:(?:\d\d[2468][048]\|\d\d[13579][26]\|\d\d0[48]\|[02468][048]00\|[13579][26]00)-02-29\|\d{4}-(?:(?:0[13578]\|1[02])-(?:0[1-9]\|[12]\d\|3[01])\|(?:0[469]\|11)-(?:0[1-9]\|[12]\d\|30)\|(?:02)-(?:0[1-9]\|1\d\|2[0-8])))T(?:(?:[01]\d\|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$` | When it starts (ISO 8601) |
 | `personId` | string | yes | min length 1, max length 64 | The client |
 | `staffMemberId` | string |   | min length 1, max length 64 | Left out: any staff member free then |
@@ -945,7 +946,7 @@ No fields.
 
 ### moveAppointment
 
-Staff move a booked appointment to another start time, or another staff member, or both, in one batch: a new appointment is made at the new time and the old one is moved, the session it spent moving with it (a session paid at the desk stays paid). The host refuses it whole, nothing changed, when the staff member is on anything else then, no room is free, or it has started. Same warnings as booking. Only a booked appointment, before it starts.
+Staff move a booked appointment to another start time, or another staff member, or both, in one batch: a new appointment is made at the new time and the old one is moved, the session it spent moving with it (a session paid at the desk stays paid). It stays as long, and uses as many sessions, as when it was booked, though the service has changed since. The host refuses it whole, nothing changed, when the staff member is on anything else then, no room is free, or it has started. Same warnings as booking. Only a booked appointment, before it starts.
 
 |  |  |
 | --- | --- |
@@ -994,7 +995,7 @@ No fields.
 
 ### cancelAppointmentByUs
 
-The business cancels an appointment that is booked, held while paying or not paid yet (the staff member is ill, the room is closed): it is cancelled by the business and the session it spent is given back, whatever the time, with the reason kept. A person's act: the assistant, MCP clients and automations may ask, and it waits for a person to approve it. Fails with the reason when it cannot be done, so an approved request shows it did not apply. (The client's email comes in a later release.)
+The business cancels an appointment that is booked, held while paying or not paid yet (the staff member is ill, the room is closed): it is cancelled by the business and the session it spent is given back, whatever the time, with the reason kept. A person's act: the assistant, MCP clients and automations may ask, and it waits for a person to approve it. Fails with the reason when it cannot be done, so an approved request shows it did not apply. The client is emailed when the business's One to one emails are on.
 
 |  |  |
 | --- | --- |
@@ -1122,6 +1123,461 @@ Each staff member's day, for the desk: for each staff member (or one, with staff
 | `staffMembers[].items[].client.id` | string | yes |   |   |
 | `staffMembers[].items[].client.name` | string or null | yes |   |   |
 
+### oneToOnes
+
+The one to ones a customer can book themselves (personal training, an assessment, a massage): each with its words, photo, lengths and prices, whether it is by video and whether it can be paid for at the business. Only those a person has opened to customers, at the location asked about, with what they cost there. Who gives one, and when, is oneToOneTimes. Read-only.
+
+|  |  |
+| --- | --- |
+| Risk | `read` |
+| Audiences | `customer`, `public` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `location` | string |   | min length 1, max length 64 | The location it is at; left out, the customer's own, else the main one |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `currency` | string or null | yes |   | The currency prices are in (ISO 4217); null until the business has set it |
+| `services` | array of object | yes |   |   |
+| `services[].id` | string | yes |   |   |
+| `services[].title` | string | yes |   |   |
+| `services[].description` | string or null | yes |   |   |
+| `services[].photo` | map of any or null | yes |   | Its photo, as the host gives it |
+| `services[].photo.media` | string | yes |   |   |
+| `services[].video` | boolean | yes |   | Held over a video call |
+| `services[].membersOnly` | boolean | yes |   | Only a pass or membership that covers it pays |
+| `services[].payThere` | boolean | yes |   | Can be booked now and paid for at the business |
+| `services[].lengths` | array of object | yes |   | Shortest first |
+| `services[].lengths[].id` | string or null | yes |   | Pass it as lengthId; null is the first length |
+| `services[].lengths[].minutes` | number | yes |   |   |
+| `services[].lengths[].price` | number or null | yes |   | Paid on its own, in the major unit of `currency`; null: not sold alone |
+| `services[].lengths[].uses` | number | yes |   | How many sessions of a pass or membership it uses |
+
+### oneToOneTimes
+
+When a one to one can be booked: its free start times for the next 28 days (or from a time), by day in the business's time zone, each with who is free, and who gives it with what they cost on top. The host works them out from open hours, time off, everything else each person is on, rooms and closures, for the length chosen; nothing outside the booking window and nothing over the customer's own. Days without a time are left out, so the first day after one asked for is the next that has one. Read-only.
+
+|  |  |
+| --- | --- |
+| Risk | `read` |
+| Audiences | `customer`, `public` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `serviceId` | string | yes | min length 1, max length 64 |   |
+| `lengthId` | string |   | min length 1, max length 64 | Which of its other lengths (lengths[].id); left out, its first length |
+| `staffMemberId` | string |   | min length 1, max length 64 | Only this person's; left out, anyone's |
+| `from` | string (date-time) |   | pattern `^(?:(?:\d\d[2468][048]\|\d\d[13579][26]\|\d\d0[48]\|[02468][048]00\|[13579][26]00)-02-29\|\d{4}-(?:(?:0[13578]\|1[02])-(?:0[1-9]\|[12]\d\|3[01])\|(?:0[469]\|11)-(?:0[1-9]\|[12]\d\|30)\|(?:02)-(?:0[1-9]\|1\d\|2[0-8])))T(?:(?:[01]\d\|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$` | From this time (ISO 8601). Default: now |
+| `personId` | string |   | min length 1, max length 64 | A child of theirs (see family); left out, themselves |
+| `appointmentId` | string |   | min length 1, max length 64 | One of theirs being moved: times as long as it was booked for, at its own location (lengthId and location are not read) |
+| `location` | string |   | min length 1, max length 64 | The location it is at; left out, the customer's own, else the main one |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `timeZone` | string | yes |   |   |
+| `staffMembers` | array of object | yes |   | Who has a time, by name |
+| `staffMembers[].id` | string | yes |   |   |
+| `staffMembers[].name` | string or null | yes |   |   |
+| `staffMembers[].photo` | string or null | yes |   |   |
+| `staffMembers[].extra` | number | yes |   | On top of the price with them, in the major unit; 0 for none |
+| `days` | array of object | yes |   |   |
+| `days[].date` | string | yes |   |   |
+| `days[].times` | array of object | yes |   |   |
+| `days[].times[].startsAt` | string | yes |   |   |
+| `days[].times[].endsAt` | string | yes |   |   |
+| `days[].times[].staffMemberIds` | array of string | yes |   | Who is free then |
+
+### oneToOneCheck
+
+What a customer is shown before they book a one to one: what they hold that pays for it (each pass or membership with how many sessions are left now and after), whether it can be paid for at the business and how much, how many sessions it uses, and until when it can be cancelled or moved for free. The first way to pay is the one the host would use. Nothing is held: another person may still take the time. Read-only.
+
+|  |  |
+| --- | --- |
+| Risk | `read` |
+| Audiences | `customer` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `serviceId` | string | yes | min length 1, max length 64 |   |
+| `lengthId` | string |   | min length 1, max length 64 | Which of its other lengths (lengths[].id); left out, its first length |
+| `startsAt` | string (date-time) | yes | pattern `^(?:(?:\d\d[2468][048]\|\d\d[13579][26]\|\d\d0[48]\|[02468][048]00\|[13579][26]00)-02-29\|\d{4}-(?:(?:0[13578]\|1[02])-(?:0[1-9]\|[12]\d\|3[01])\|(?:0[469]\|11)-(?:0[1-9]\|[12]\d\|30)\|(?:02)-(?:0[1-9]\|1\d\|2[0-8])))T(?:(?:[01]\d\|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$` |   |
+| `staffMemberId` | string |   | min length 1, max length 64 | Left out: anyone free then |
+| `personId` | string |   | min length 1, max length 64 | A child of theirs (see family); left out, themselves |
+| `location` | string |   | min length 1, max length 64 | The location it is at; left out, the customer's own, else the main one |
+
+#### Output
+
+No fields.
+
+### bookOneToOne
+
+Book a one to one for the signed-in customer, or a child the business linked to them (personId): what it is, how long, when, and who with (left out: someone free then). It is paid for by a pass or membership they hold that covers it (holderId, or the one whose session would end first), or, with payThere, at the business when they come, where the business allows that. The host refuses a time that is taken, off shift, away or outside the booking window, and says what is left that day. Of two people booking the same time at once one gets it. No money moves here.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `customer` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `serviceId` | string | yes | min length 1, max length 64 |   |
+| `lengthId` | string |   | min length 1, max length 64 | Which of its other lengths (lengths[].id); left out, its first length |
+| `startsAt` | string (date-time) | yes | pattern `^(?:(?:\d\d[2468][048]\|\d\d[13579][26]\|\d\d0[48]\|[02468][048]00\|[13579][26]00)-02-29\|\d{4}-(?:(?:0[13578]\|1[02])-(?:0[1-9]\|[12]\d\|3[01])\|(?:0[469]\|11)-(?:0[1-9]\|[12]\d\|30)\|(?:02)-(?:0[1-9]\|1\d\|2[0-8])))T(?:(?:[01]\d\|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$` |   |
+| `staffMemberId` | string |   | min length 1, max length 64 | Left out: anyone free then |
+| `personId` | string |   | min length 1, max length 64 | A child of theirs (see family); left out, themselves |
+| `location` | string |   | min length 1, max length 64 | The location it is at; left out, the customer's own, else the main one |
+| `holderId` | string |   | min length 1, max length 64 | A pass or membership of theirs (oneToOneCheck's holders) |
+| `payThere` | boolean |   | default `false` | Pay at the business when they come |
+| `amount` | number |   | ≥ 0 | With payThere: what they were told it costs; refused when it has changed |
+
+#### Output
+
+No fields.
+
+### myOneToOnes
+
+The signed-in customer's own one to ones, soonest first (or, with upcoming false, the latest first): what, when, who with, the room, what it used or what is still to pay, until when it can be cancelled or moved for free, and where to meet when it is by video. With personId, a child's the business linked to them; with everyone, theirs and their children's together. Nobody else's exist here. Read-only.
+
+|  |  |
+| --- | --- |
+| Risk | `read` |
+| Audiences | `customer` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `personId` | string |   | min length 1, max length 64 | A child of theirs (see family); left out, themselves |
+| `everyone` | boolean |   | default `false` | Theirs and their children's, in one list |
+| `appointmentId` | string |   | min length 1, max length 64 | Only this one |
+| `upcoming` | boolean |   | default `true` | Only those booked and not over yet |
+| `limit` | integer |   | ≥ 1, ≤ 50, default `30` |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `currency` | string or null | yes |   | The currency prices are in (ISO 4217); null until the business has set it |
+| `oneToOnes` | array of object | yes |   |   |
+| `oneToOnes[].id` | string | yes |   |   |
+| `oneToOnes[].personId` | string or null | yes |   |   |
+| `oneToOnes[].state` | `"booked"`, `"pending"`, `"unpaid"`, `"cancelled"`, `"late_cancelled"`, `"excused"`, `"attended"`, `"no_show"`, `"cancelled_by_us"`, `"moved"`, `"expired"` or null | yes |   |   |
+| `oneToOnes[].serviceId` | string or null | yes |   |   |
+| `oneToOnes[].lengthId` | string or null | yes |   |   |
+| `oneToOnes[].title` | string or null | yes |   |   |
+| `oneToOnes[].minutes` | number | yes |   |   |
+| `oneToOnes[].startsAt` | string | yes |   |   |
+| `oneToOnes[].endsAt` | string | yes |   |   |
+| `oneToOnes[].timeZone` | string or null | yes |   |   |
+| `oneToOnes[].staffMember` | object or null | yes |   |   |
+| `oneToOnes[].staffMember.id` | string | yes |   |   |
+| `oneToOnes[].staffMember.name` | string or null | yes |   |   |
+| `oneToOnes[].staffMember.photo` | string or null | yes |   |   |
+| `oneToOnes[].room` | string or null | yes |   |   |
+| `oneToOnes[].location` | object or null | yes |   | The location it is at; null when the business has one |
+| `oneToOnes[].location.id` | string | yes |   |   |
+| `oneToOnes[].location.name` | string or null | yes |   |   |
+| `oneToOnes[].uses` | number or null | yes |   | Sessions of a pass or membership it used; null: none |
+| `oneToOnes[].owes` | number or null | yes |   | Still to pay at the business; null for nothing |
+| `oneToOnes[].freeUntil` | string or null | yes |   | While booked: until when cancelling or moving it is free; null once it is not |
+| `oneToOnes[].video` | boolean | yes |   |   |
+| `oneToOnes[].videoLink` | string or null | yes |   | Where to meet, for one by video that is booked |
+
+### cancelOneToOne
+
+Cancel one of the signed-in customer's own one to ones, or a child's of theirs. First without `confirm`: the host says whether a cancel now is free (the sessions go back, nothing to pay) or late (they stay used, or the price is still to pay). Then with `confirm: true` and `expect` set to that answer: cancelled as said, or refused when it has become late meanwhile, so nobody loses a session they were told they would keep. Once it has started it cannot be cancelled.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `customer` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `appointmentId` | string | yes | min length 1, max length 64 |   |
+| `confirm` | boolean |   | default `false` |   |
+| `expect` | `"free"`, `"late"` |   |   | What the preview said |
+
+#### Output
+
+No fields.
+
+### moveOneToOne
+
+Move one of the signed-in customer's own one to ones, or a child's of theirs, to another free time, as long as it was booked for though the business has changed its lengths since, with the same person or another who is free (staffMemberId). Free until the moment a cancel stops being free, and refused after it. What paid, and how many sessions it uses, move with it, it stays at the same location, and when it stops being free to cancel stays counted from the first time it was booked for. All in one step: refused whole, the booking as it was, when the time is taken.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `customer` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `appointmentId` | string | yes | min length 1, max length 64 |   |
+| `startsAt` | string (date-time) | yes | pattern `^(?:(?:\d\d[2468][048]\|\d\d[13579][26]\|\d\d0[48]\|[02468][048]00\|[13579][26]00)-02-29\|\d{4}-(?:(?:0[13578]\|1[02])-(?:0[1-9]\|[12]\d\|3[01])\|(?:0[469]\|11)-(?:0[1-9]\|[12]\d\|30)\|(?:02)-(?:0[1-9]\|1\d\|2[0-8])))T(?:(?:[01]\d\|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$` |   |
+| `staffMemberId` | string |   | min length 1, max length 64 | Left out: the same person |
+
+#### Output
+
+No fields.
+
+### coachOneToOnes
+
+The signed-in staff member's own one to ones on one local date (default today): who, what, when and where, with those marked done or not come. Never another's. Read-only.
+
+|  |  |
+| --- | --- |
+| Risk | `read` |
+| Audiences | `staff` |
+| Permission | `bookings:staffmember` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `date` | string |   | pattern `^\d{4}-\d{2}-\d{2}$` | The local date, YYYY-MM-DD; left out, today |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `date` | string | yes |   |   |
+| `timeZone` | string | yes |   |   |
+| `profile` | boolean | yes |   | Whether their staff account is set up to give one to ones and classes |
+| `sessions` | array of object | yes |   |   |
+| `sessions[].id` | string | yes |   |   |
+| `sessions[].startsAt` | string | yes |   |   |
+| `sessions[].endsAt` | string | yes |   |   |
+| `sessions[].minutes` | number | yes |   |   |
+| `sessions[].state` | `"booked"`, `"pending"`, `"unpaid"`, `"cancelled"`, `"late_cancelled"`, `"excused"`, `"attended"`, `"no_show"`, `"cancelled_by_us"`, `"moved"`, `"expired"` or null | yes |   |   |
+| `sessions[].title` | string or null | yes |   |   |
+| `sessions[].client` | object or null | yes |   |   |
+| `sessions[].client.id` | string | yes |   |   |
+| `sessions[].client.name` | string or null | yes |   |   |
+| `sessions[].room` | string or null | yes |   |   |
+| `sessions[].video` | boolean | yes |   |   |
+
+### coachOneToOne
+
+One of the signed-in staff member's own one to ones: who it is for, when and where, the staff note, what pays for it with how many sessions are left, and when they last came to one of theirs. Another's is not found. Read-only.
+
+|  |  |
+| --- | --- |
+| Risk | `read` |
+| Audiences | `staff` |
+| Permission | `bookings:staffmember` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `appointmentId` | string | yes | min length 1, max length 64 |   |
+
+#### Output
+
+No fields.
+
+### coachMark
+
+The signed-in staff member marks one of their own one to ones on its day, once it has started: done (they came) or no_show (they did not; the session stays used). One may be changed into the other the same day. Another's is not found. After the day, the desk changes it.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff` |
+| Permission | `bookings:staffmember` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `appointmentId` | string | yes | min length 1, max length 64 |   |
+| `mark` | `"done"`, `"no_show"` | yes |   |   |
+
+#### Output
+
+No fields.
+
+### coachTimes
+
+When the signed-in staff member is free for another one to one like one of their own (the same client, service and length), by day for the next 28 days. Another's is not found. Read-only.
+
+|  |  |
+| --- | --- |
+| Risk | `read` |
+| Audiences | `staff` |
+| Permission | `bookings:staffmember` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `appointmentId` | string | yes | min length 1, max length 64 |   |
+
+#### Output
+
+No fields.
+
+### coachBookNext
+
+The signed-in staff member books the same client's next one to one like one of their own: the same service, length and staff member, at a start time. It is paid for by what the client holds that covers it, else, where the business allows it, at the business when they come. Refused when the staff member is on anything else then or nothing pays. Another's client is not found.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff` |
+| Permission | `bookings:staffmember` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `appointmentId` | string | yes | min length 1, max length 64 | The one it follows: one of their own |
+| `startsAt` | string (date-time) | yes | pattern `^(?:(?:\d\d[2468][048]\|\d\d[13579][26]\|\d\d0[48]\|[02468][048]00\|[13579][26]00)-02-29\|\d{4}-(?:(?:0[13578]\|1[02])-(?:0[1-9]\|[12]\d\|3[01])\|(?:0[469]\|11)-(?:0[1-9]\|[12]\d\|30)\|(?:02)-(?:0[1-9]\|1\d\|2[0-8])))T(?:(?:[01]\d\|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$` | When (coachOneToOne gives nextWeek, the same time a week later) |
+
+#### Output
+
+No fields.
+
+### oneToOnePaid
+
+The desk takes the money for a one to one its client booked to pay for when they came, or, with paid false, puts that right. It records that it was paid and when; it charges nothing itself. Only one booked to be paid for at the business.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff` |
+| Permission | `bookings:desk`, `bookings:appointments` |
+| Button on | `bookings.appointment` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `appointmentId` | string | yes | min length 1, max length 64 |   |
+| `paid` | boolean |   | default `true` |   |
+
+#### Output
+
+No fields.
+
+### oneToOneSetup
+
+Everything the One to ones set-up screen shows: each one to one with its lengths and prices, who gives it and what they cost on top, its booking and cancelling times, whether customers book it themselves and what pays; who could give one, and whether they have set the hours they take them; and the business's own times that apply where one sets none. Read-only.
+
+|  |  |
+| --- | --- |
+| Risk | `read` |
+| Audiences | `staff` |
+| Permission | `bookings:appointments` |
+
+#### Input
+
+No fields.
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `services` | array of object | yes |   |   |
+| `services[].id` | string | yes |   |   |
+| `services[].title` | string | yes |   |   |
+| `services[].description` | string or null | yes |   |   |
+| `services[].online` | boolean | yes |   | Customers can book it themselves |
+| `services[].offered` | boolean | yes |   |   |
+| `services[].lengths` | array of object | yes |   | The first is the service's own |
+| `services[].lengths[].id` | string or null | yes |   |   |
+| `services[].lengths[].minutes` | number | yes |   |   |
+| `services[].lengths[].price` | number or null | yes |   |   |
+| `services[].lengths[].uses` | number | yes |   |   |
+| `services[].staff` | array of object | yes |   |   |
+| `services[].staff[].staffMemberId` | string | yes |   |   |
+| `services[].staff[].extra` | number | yes |   |   |
+| `services[].roomIds` | array of string | yes |   |   |
+| `services[].gapAfter` | number | yes |   |   |
+| `services[].opensDays` | number or null | yes |   | Null: the business's setting |
+| `services[].closesMinutes` | number or null | yes |   |   |
+| `services[].lateMinutes` | number or null | yes |   |   |
+| `services[].whoBooks` | `"members_visitors"`, `"members"`, `"staff"` | yes |   |   |
+| `services[].payThere` | boolean | yes |   |   |
+| `services[].video` | boolean | yes |   |   |
+| `services[].videoLink` | string or null | yes |   |   |
+| `staffMembers` | array of object | yes |   |   |
+| `staffMembers[].id` | string | yes |   |   |
+| `staffMembers[].name` | string | yes |   |   |
+| `staffMembers[].account` | boolean | yes |   | Has a staff account, which giving one to ones needs |
+| `staffMembers[].hours` | boolean | yes |   | Has hours set that they take one to ones |
+| `rooms` | array of object | yes |   |   |
+| `rooms[].id` | string | yes |   |   |
+| `rooms[].name` | string | yes |   |   |
+| `defaults` | object | yes |   |   |
+| `defaults.opensDays` | number | yes |   |   |
+| `defaults.closesMinutes` | number | yes |   |   |
+| `defaults.lateMinutes` | number | yes |   |   |
+
+### oneToOneSave
+
+Save a one to one from its set-up screen, or make a new one (no serviceId): its name, words, lengths with prices, who gives it and what each costs on top, room, gap, when it is booked and until when it is free to cancel, what pays, by video, and whether customers book it themselves (`online`). What is already booked keeps the length, price and sessions it was booked with. A person at the screen only: prices, booking rules and who is qualified are never set by the assistant or other code.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff` |
+| Permission | `bookings:appointments` |
+| Who may call it | a person only (`humanOnly`) |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `serviceId` | string |   | min length 1, max length 64 |   |
+| `title` | string | yes | min length 1, max length 120 |   |
+| `description` | string or null |   | default `null` |   |
+| `lengths` | array of object | yes | at least 1, at most 8 | The first is the service's own |
+| `lengths[].id` | string or null |   | default `null` | One of its other lengths; null for the first or a new one |
+| `lengths[].minutes` | integer | yes | ≥ 5, ≤ 480 |   |
+| `lengths[].price` | number or null | yes |   |   |
+| `lengths[].uses` | integer |   | ≥ 1, ≤ 20, default `1` |   |
+| `staff` | array of object |   | at most 50, default `[]` |   |
+| `staff[].staffMemberId` | string | yes | min length 1, max length 64 |   |
+| `staff[].extra` | number |   | ≥ 0, default `0` |   |
+| `roomIds` | array of string |   | at most 20, default `[]` |   |
+| `gapAfter` | integer |   | ≥ 0, ≤ 240, default `0` |   |
+| `opensDays` | integer or null |   | default `null` |   |
+| `closesMinutes` | integer or null |   | default `null` |   |
+| `lateMinutes` | integer or null |   | default `null` |   |
+| `whoBooks` | `"members_visitors"`, `"members"` |   | default `"members_visitors"` |   |
+| `payThere` | boolean |   | default `false` |   |
+| `video` | boolean |   | default `false` |   |
+| `videoLink` | string (starts_with) or null |   | default `null` |   |
+| `online` | boolean | yes |   | Customers can book it themselves |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `result` | `"saved"` | yes |   |   |
+| `serviceId` | string | yes |   |   |
+| `online` | boolean | yes |   |   |
+| `lengthIds` | array of string or null | yes |   | Each length's id, in the order given: null for the first, the service's own |
+
 ### screenClasses
 
 Today's classes on a screen on the wall, from the booking system's timetable as last loaded from a file (the outside connection, not this pack's classes): each one's start and end, its name, its type, its location and its staff member's first name. Never who is booked, nor places left. Called by a screen showing it.
@@ -1152,6 +1608,46 @@ No fields.
 | `classes[].coach` | string or null | yes |   |   |
 
 ## Automations
+
+### oneToOneBooked
+
+**One to one booked or moved.** When a one to one is booked or moved (by the customer, a parent or staff), emails the customer and their parents or guardians what, when, where and who with, with an add-to-calendar file. Routine email: One to one confirmations.
+
+|  |  |
+| --- | --- |
+| Trigger | record on bookings.appointment (created) |
+| Steps | `compose` Check it is still booked; `send` Email the customer (and their guardians) |
+| Gatekeepers | `email-send` |
+
+### oneToOneChanged
+
+**One to one changed by the business.** When staff change who gives a booked one to one, emails the customer and their parents or guardians what it is now. Routine email: One to one changes.
+
+|  |  |
+| --- | --- |
+| Trigger | fieldChanged on bookings.appointment, field staffMember |
+| Steps | `compose` Check it is still booked; `send` Email the customer (and their guardians) |
+| Gatekeepers | `email-send` |
+
+### oneToOneCancelled
+
+**One to one cancelled by the business.** When the business cancels a one to one, emails the customer and their parents or guardians, and says what they get back. One the customer cancelled themselves sends nothing. Routine email: One to one cancellations.
+
+|  |  |
+| --- | --- |
+| Trigger | fieldChanged on bookings.appointment, field state |
+| Steps | `compose` Read what was cancelled; `send` Email the customer (and their guardians) |
+| Gatekeepers | `email-send` |
+
+### oneToOneReminder
+
+**One to one reminder.** Before each booked one to one (24 hours by default), emails the customer and their parents or guardians a reminder. Routine email: One to one reminders.
+
+|  |  |
+| --- | --- |
+| Trigger | dateRelative on bookings.appointment, field startsAt |
+| Steps | `compose` Check it is still booked; `send` Email the customer (and their guardians) |
+| Gatekeepers | `email-send` |
 
 ### bookingConfirmed
 
@@ -1269,8 +1765,13 @@ The operations its code may call through `ctx.ops`, as its manifest asks for the
 - [`person.may`](/reference/operations/person/#personmay)
 - [`staffing.free`](/reference/operations/staffing/#staffingfree)
 - [`staffing.week`](/reference/operations/staffing/#staffingweek)
+- [`allowance.options`](/reference/operations/allowance/#allowanceoptions)
+- [`staffing.qualify`](/reference/operations/staffing/#staffingqualify)
+- [`staffing.qualifications`](/reference/operations/staffing/#staffingqualifications)
+- [`staffing.hours.list`](/reference/operations/staffing/#staffinghourslist)
 - [`outside.classes`](/reference/operations/outside/#outsideclasses)
 - [`openingHours.day.get`](/reference/operations/openinghours/#openinghoursdayget)
 - [`location.list`](/reference/operations/location/#locationlist)
+- [`location.values.at`](/reference/operations/location/#locationvaluesat)
 
 Host modules it asks for: `ops`, `routine-mail`, `email-send`, `storage`.

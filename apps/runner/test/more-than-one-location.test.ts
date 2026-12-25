@@ -16,6 +16,7 @@ import {
 } from "@composable-os/core";
 import { beforeAll, describe, expect, it } from "vitest";
 import { setPreset } from "./automation-fixture.ts";
+import { rawSql } from "./database.ts";
 import { createAdmin, createMember, db, host, newCustomer, run, unique } from "./helpers.ts";
 import { packFiles } from "./pack-files.ts";
 
@@ -588,5 +589,172 @@ describe("closing one location", () => {
         )
       ).closed !== null;
     expect([await shut(MAIN_LOCATION_ID), await shut(harbour)]).toEqual([false, true]);
+  });
+});
+
+describe("a one to one at a location", () => {
+  interface OneToOne extends Answer {
+    appointmentId?: string;
+    owes?: number | null;
+    there?: { amount: number } | null;
+    location?: { id: string } | null;
+    holders?: { id: string }[];
+    cannot?: { reason: string }[];
+    freeUntil?: string | null;
+    timeZone?: string;
+  }
+  const at = (days: number, hours = 0) =>
+    new Date(Math.ceil(Date.now() / HOUR) * HOUR + days * DAY + hours * HOUR).toISOString();
+  const call = <T = OneToOne>(
+    name: string,
+    input: Record<string, unknown>,
+    ctx: InvocationContext | OutsideInvocationContext,
+  ) => run<T>(`x.bookings.${name}`, input, ctx);
+  let coach: { id: string; user: string };
+  let serviceId: string;
+  let hour: string;
+  const differs = (object: string, id: string, field: string, value: number | boolean | null) =>
+    run("location.values.set", { of: { object, id }, field, location: harbour, value }, staff());
+
+  beforeAll(async () => {
+    const user = await createMember();
+    coach = {
+      user: user.id,
+      id: await create("bookings.staffmember", { name: unique("Coach "), user: user.id }),
+    };
+    await rawSql.run(
+      "INSERT INTO core_staff_hours (id, account_id, kind, starts_at, ends_at, zone, set_by, set_at) VALUES (?, ?, 'extra', ?, ?, 'UTC', ?, ?)",
+      unique("hrs_"),
+      user.id,
+      new Date(Date.now() - DAY).toISOString(),
+      new Date(Date.now() + 40 * DAY).toISOString(),
+      admin.id,
+      new Date().toISOString(),
+    );
+    const saved = await call<{ serviceId: string; lengthIds: (string | null)[] }>(
+      "oneToOneSave",
+      {
+        title: unique("Personal training "),
+        lengths: [
+          { minutes: 30, price: 45 },
+          { minutes: 60, price: 80 },
+        ],
+        staff: [{ staffMemberId: coach.id }],
+        payThere: true,
+        online: true,
+      },
+      staff(),
+    );
+    serviceId = saved.serviceId;
+    hour = saved.lengthIds[1] as string;
+    await differs("bookings.service", serviceId, "price", 40);
+    await differs("bookings.servicelength", hour, "price", 70);
+  });
+
+  it("costs what the location charges, and is booked, moved and shown there", async () => {
+    const who = await member("onetoone");
+    const pricesAt = async (location?: string) => {
+      const { services } = await call<{
+        services: { id: string; lengths: { price: number }[] }[];
+      }>("oneToOnes", location ? { location } : {}, as(who));
+      return services.find((s) => s.id === serviceId)?.lengths.map((l) => l.price);
+    };
+    expect(await pricesAt()).toEqual([45, 80]);
+    expect(await pricesAt(harbour)).toEqual([40, 70]);
+
+    const ask = { serviceId, lengthId: hour, startsAt: at(3), location: harbour };
+    const check = await call("oneToOneCheck", ask, as(who));
+    expect(check).toMatchObject({
+      result: "check",
+      there: { amount: 70 },
+      location: { id: harbour },
+      timeZone: "Australia/Perth",
+    });
+    // The other location's price is not this one's.
+    expect(
+      await call("bookOneToOne", { ...ask, payThere: true, amount: 80 }, as(who)),
+    ).toMatchObject({ result: "refused", reason: "price_changed" });
+    const booked = await call("bookOneToOne", { ...ask, payThere: true, amount: 70 }, as(who));
+    expect(booked).toMatchObject({ result: "booked", owes: 70 });
+    const moved = await call(
+      "moveOneToOne",
+      { appointmentId: booked.appointmentId, startsAt: at(4) },
+      as(who),
+    );
+    expect(moved).toMatchObject({ result: "booked", owes: 70 });
+    const { oneToOnes } = await call<{ oneToOnes: { id: string; location: { id: string } }[] }>(
+      "myOneToOnes",
+      {},
+      as(who),
+    );
+    expect(oneToOnes).toMatchObject([{ id: moved.appointmentId, location: { id: harbour } }]);
+
+    // The coach books the next where this one is, at what it costs there.
+    const next = await call(
+      "coachBookNext",
+      { appointmentId: moved.appointmentId, startsAt: at(11) },
+      staff({ user: { id: coach.user, role: "member" } }),
+    );
+    expect(next).toMatchObject({ result: "booked", owes: 70 });
+    const made = await read("bookings.appointment", next.appointmentId as string);
+    expect(made.values).toMatchObject({ location: harbour, timezone: "Australia/Perth" });
+  });
+
+  it("is at the member's home when no location is named", async () => {
+    const who = await member("athome");
+    const ask = { serviceId, startsAt: at(5), payThere: true, amount: 45 };
+    const booked = await call("bookOneToOne", ask, as(who));
+    expect(booked).toMatchObject({ result: "booked", owes: 45 });
+    const made = await read("bookings.appointment", booked.appointmentId as string);
+    expect(made.values.location).toBe(MAIN_LOCATION_ID);
+  });
+
+  it("a home-only pass does not pay for one elsewhere, and says so before booking", async () => {
+    const who = await member("homepass");
+    const pass = await give(
+      who.personId,
+      await passType({ worksAt: "home", covers: ["sessions"] }),
+    );
+    const ask = { serviceId, startsAt: at(6) };
+    expect(await call("oneToOneCheck", ask, as(who))).toMatchObject({ holders: [{ id: pass }] });
+    expect(await call("oneToOneCheck", { ...ask, location: harbour }, as(who))).toMatchObject({
+      holders: [],
+      cannot: [{ reason: "not_at_location" }],
+    });
+    expect(
+      await call("bookOneToOne", { ...ask, location: harbour, holderId: pass }, as(who)),
+    ).toMatchObject({ result: "refused", reason: "nothing_pays" });
+  });
+
+  it("how late is free to cancel is the location's own, told before booking", async () => {
+    const who = await member("late");
+    const startsAt = at(7);
+    await differs("bookings.service", serviceId, "lateMinutes", 120);
+    const until = async (location: string) => {
+      const check = await call("oneToOneCheck", { serviceId, startsAt, location }, as(who));
+      expect(check).toMatchObject({ result: "check" });
+      return check.freeUntil;
+    };
+    expect(await until(MAIN_LOCATION_ID)).toBe(at(6));
+    expect(await until(harbour)).toBe(at(7, -2));
+    await differs("bookings.service", serviceId, "lateMinutes", null);
+  });
+
+  it("one not offered at a location is left out there, and cannot be booked there", async () => {
+    await differs("bookings.service", serviceId, "notHere", true);
+    const who = await member("nothere");
+    const listed = async (location: string) =>
+      (
+        await call<{ services: { id: string }[] }>("oneToOnes", { location }, as(who))
+      ).services.some((s) => s.id === serviceId);
+    expect([await listed(MAIN_LOCATION_ID), await listed(harbour)]).toEqual([true, false]);
+    expect(
+      await call(
+        "bookOneToOne",
+        { serviceId, startsAt: at(8), location: harbour, payThere: true },
+        as(who),
+      ),
+    ).toMatchObject({ result: "refused", reason: "not_offered" });
+    await differs("bookings.service", serviceId, "notHere", null);
   });
 });

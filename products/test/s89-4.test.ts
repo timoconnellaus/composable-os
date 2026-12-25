@@ -272,31 +272,26 @@ const BEFORE: Record<string, Record<string, unknown>> = {
           placeId: "location.id",
         },
         holder: "holder",
-        local: {
-          minute: "minute",
-          weekday: "weekday",
-          zone: "timezone",
-        },
+        local: { minute: "minute", weekday: "weekday", zone: "timezone" },
         movedFrom: {
-          anchor: {
-            field: "lateAnchor",
-            from: "startsAt",
-          },
+          anchor: { field: "lateAnchor", from: "startsAt" },
           field: "movedFrom",
-          fixed: ["startsAt", "endsAt", "service"],
+          fixed: ["startsAt", "endsAt", "service", "lengthOption"],
           state: "moved",
         },
+        owed: { field: "owes", when: "service.owable" },
         paidBy: ["memberships.membership", "memberships.pass"],
         person: "person",
         released: "cancelled_by_us",
         returnIn: ["cancelled", "excused", "cancelled_by_us", "moved"],
         spendIn: ["booked"],
+        units: { field: "uses", from: ["lengthOption.uses", "service.uses"] },
         waived: "paidOtherwise",
       },
     },
     byHand: {
       fields: ["person", "service", "startsAt", "staffMember", "room", "paidOtherwise", "note"],
-      help: "One session with a coach for a client. It uses a session of a pass or membership they hold, unless they paid at the desk.",
+      help: "One session with a {term:staffmember} for a client. It uses a session of a pass or membership they hold, unless they paid at the desk.",
       label: "Book an appointment",
       tool: {
         input: {
@@ -312,30 +307,22 @@ const BEFORE: Record<string, Record<string, unknown>> = {
         name: "bookAppointment",
       },
     },
-    calendar: {
-      date: "startsAt",
-      end: "endsAt",
-    },
+    calendar: { date: "startsAt", end: "endsAt" },
     description:
-      "One booked one-to-one session: a client, a coach, a service, a start and an end, and the room it takes.",
+      "One booked one-to-one session: a client, a {term:staffmember}, a service, a start and an end, and the room it takes.",
     fields: {
-      title: {
-        label: "Title",
-        type: "text",
-      },
-      service: {
-        label: "Service",
-        required: true,
-        to: "bookings.service",
+      title: { label: "Title", type: "text" },
+      service: { label: "Service", required: true, to: "bookings.service", type: "relation" },
+      lengthOption: {
+        description: "Which of the service's other lengths it is. Empty: the service's own.",
+        label: "Length",
+        readOnly: true,
+        to: "bookings.servicelength",
         type: "relation",
       },
-      person: {
-        label: "Client",
-        to: "person",
-        type: "relation",
-      },
+      person: { label: "Client", to: "person", type: "relation" },
       staffMember: {
-        label: "Coach",
+        label: "{Term:staffmember}",
         renamedFrom: "coach",
         to: "bookings.staffmember",
         type: "relation",
@@ -347,21 +334,9 @@ const BEFORE: Record<string, Record<string, unknown>> = {
         to: "bookings.room",
         type: "relation",
       },
-      startsAt: {
-        label: "Starts",
-        required: true,
-        type: "datetime",
-      },
-      endsAt: {
-        label: "Ends",
-        required: true,
-        type: "datetime",
-      },
-      timezone: {
-        label: "Time zone",
-        required: true,
-        type: "timezone",
-      },
+      startsAt: { label: "Starts", required: true, type: "datetime" },
+      endsAt: { label: "Ends", required: true, type: "datetime" },
+      timezone: { label: "Time zone", required: true, type: "timezone" },
       lateAnchor: {
         description:
           "Set by the host: its start, or, when it was moved, the start of the appointment it replaced. The late-cancel point is counted back from it.",
@@ -372,50 +347,17 @@ const BEFORE: Record<string, Record<string, unknown>> = {
       state: {
         label: "State",
         options: [
-          {
-            label: "Booked",
-            value: "booked",
-          },
-          {
-            label: "Held while paying",
-            value: "pending",
-          },
-          {
-            label: "Not paid yet",
-            value: "unpaid",
-          },
-          {
-            label: "Cancelled",
-            value: "cancelled",
-          },
-          {
-            label: "Cancelled late",
-            value: "late_cancelled",
-          },
-          {
-            label: "Cancelled, session given back",
-            value: "excused",
-          },
-          {
-            label: "Attended",
-            value: "attended",
-          },
-          {
-            label: "No-show",
-            value: "no_show",
-          },
-          {
-            label: "Cancelled by the business",
-            value: "cancelled_by_us",
-          },
-          {
-            label: "Moved",
-            value: "moved",
-          },
-          {
-            label: "Expired",
-            value: "expired",
-          },
+          { label: "Booked", value: "booked" },
+          { label: "Held while paying", value: "pending" },
+          { label: "Not paid yet", value: "unpaid" },
+          { label: "Cancelled", value: "cancelled" },
+          { label: "Cancelled late", value: "late_cancelled" },
+          { label: "Cancelled, session given back", value: "excused" },
+          { label: "Attended", value: "attended" },
+          { label: "No-show", value: "no_show" },
+          { label: "Cancelled by the business", value: "cancelled_by_us" },
+          { label: "Moved", value: "moved" },
+          { label: "Expired", value: "expired" },
         ],
         track: "timeline",
         type: "select",
@@ -450,17 +392,50 @@ const BEFORE: Record<string, Record<string, unknown>> = {
         readOnly: true,
         type: "number",
       },
+      uses: {
+        description:
+          "How many sessions of the pass or membership it uses, kept by the host when it is made.",
+        label: "Sessions it uses",
+        readOnly: true,
+        type: "number",
+      },
       paidOtherwise: {
         description: "Paid at the desk or another way: it spends no session. Set when it is made.",
         label: "Paid at the desk",
         readOnly: true,
         type: "boolean",
       },
+      owes: {
+        description: "Booked without a pass or membership: they pay its price at the desk.",
+        label: "Pays when they come",
+        readOnly: true,
+        type: "boolean",
+      },
+      amount: {
+        description: "What it cost when it was booked, with any extra for the {term:staffmember}.",
+        label: "To pay",
+        readOnly: true,
+        type: "currency",
+      },
+      paidAt: {
+        description: "When the desk took the money for it.",
+        label: "Paid on",
+        readOnly: true,
+        type: "datetime",
+      },
       bookedBy: {
         description: "The staff account that booked it.",
         label: "Booked by",
         readOnly: true,
         type: "user",
+      },
+      madeBy: {
+        description:
+          "The {term:customer} who booked it, set by the host: the person themselves, or the parent or guardian who booked for them. Empty when staff booked.",
+        label: "Booked by ({term:customer})",
+        readOnly: true,
+        to: "person",
+        type: "relation",
       },
       movedFrom: {
         description: "The appointment this one replaced when it was moved to another time.",
@@ -525,13 +500,10 @@ const BEFORE: Record<string, Record<string, unknown>> = {
       ["endsAt"],
     ],
     label: "Appointment",
+    live: ["staffMember"],
     occupies: {
-      after: {
-        field: "service.bufferAfter",
-      },
-      before: {
-        field: "service.bufferBefore",
-      },
+      after: { field: "service.bufferAfter" },
+      before: { field: "service.bufferBefore" },
       ends: "endsAt",
       live: ["pending", "unpaid", "booked", "attended", "no_show"],
       only: "exclusive",
@@ -555,12 +527,8 @@ const BEFORE: Record<string, Record<string, unknown>> = {
     plural: "Appointments",
     staffed: {
       account: "required",
-      claimAfter: {
-        field: "service.bufferAfter",
-      },
-      claimBefore: {
-        field: "service.bufferBefore",
-      },
+      claimAfter: { field: "service.bufferAfter" },
+      claimBefore: { field: "service.bufferBefore" },
       ends: "endsAt",
       kind: "service",
       live: ["pending", "unpaid", "booked", "attended", "no_show"],
@@ -574,33 +542,21 @@ const BEFORE: Record<string, Record<string, unknown>> = {
         },
         customer: true,
         length: {
+          choice: { by: "lengthOption", field: "minutes", of: "service" },
           field: "service.length",
         },
-        rooms: {
-          field: "service.rooms",
-        },
-        step: {
-          field: "service.step",
-        },
+        rooms: { field: "service.rooms" },
+        step: { field: "service.step" },
       },
       place: "room.name",
       private: true,
       starts: "startsAt",
-      who: {
-        account: "user",
-        field: "staffMember",
-      },
+      who: { account: "user", field: "staffMember" },
       zone: "timezone",
     },
     states: {
       after: [
-        {
-          at: "endsAt",
-          from: "booked",
-          ifSet: ["staffMember"],
-          minutesAfter: 30,
-          to: "attended",
-        },
+        { at: "endsAt", from: "booked", ifSet: ["staffMember"], minutesAfter: 30, to: "attended" },
       ],
       create: {
         closed: ["service.closed", "service.notHere"],
@@ -613,40 +569,21 @@ const BEFORE: Record<string, Record<string, unknown>> = {
         window: {
           from: {
             at: "startsAt",
-            daysBefore: {
-              field: "service.opensDays",
-              setting: "appointmentOpensDays",
-            },
+            daysBefore: { field: "service.opensDays", setting: "appointmentOpensDays" },
             zone: "timezone",
           },
           until: {
             at: "startsAt",
-            minutesBefore: {
-              field: "service.closesMinutes",
-              setting: "appointmentClosesMinutes",
-            },
+            minutesBefore: { field: "service.closesMinutes", setting: "appointmentClosesMinutes" },
           },
         },
       },
       field: "state",
       initial: "booked",
       moves: [
-        {
-          by: ["host"],
-          from: "pending",
-          to: "booked",
-        },
-        {
-          by: ["host"],
-          final: true,
-          from: "pending",
-          to: "expired",
-        },
-        {
-          by: ["staff"],
-          from: "unpaid",
-          to: "booked",
-        },
+        { by: ["host"], from: "pending", to: "booked" },
+        { by: ["host"], final: true, from: "pending", to: "expired" },
+        { by: ["staff"], from: "unpaid", to: "booked" },
         {
           bindsStaff: true,
           by: ["staff", "customer"],
@@ -656,10 +593,7 @@ const BEFORE: Record<string, Record<string, unknown>> = {
           window: {
             until: {
               at: "lateAnchor",
-              minutesBefore: {
-                field: "service.lateMinutes",
-                setting: "appointmentLateMinutes",
-              },
+              minutesBefore: { field: "service.lateMinutes", setting: "appointmentLateMinutes" },
             },
           },
         },
@@ -670,65 +604,52 @@ const BEFORE: Record<string, Record<string, unknown>> = {
           window: {
             from: {
               at: "lateAnchor",
-              minutesBefore: {
-                field: "service.lateMinutes",
-                setting: "appointmentLateMinutes",
-              },
+              minutesBefore: { field: "service.lateMinutes", setting: "appointmentLateMinutes" },
             },
             until: "startsAt",
           },
         },
         {
           bindsStaff: true,
-          by: ["staff"],
+          by: ["staff", "customer"],
+          customerWindow: {
+            until: {
+              at: "lateAnchor",
+              minutesBefore: { field: "service.lateMinutes", setting: "appointmentLateMinutes" },
+            },
+          },
           final: true,
           from: "booked",
           to: "moved",
-          window: {
-            until: "startsAt",
-          },
+          window: { until: "startsAt" },
         },
         {
           bindsStaff: true,
           by: ["staff", "host"],
           from: "booked",
           to: "attended",
-          window: {
-            from: "startsAt",
-          },
+          window: { from: "startsAt" },
         },
         {
           bindsStaff: true,
           by: ["staff", "host"],
           from: "booked",
           to: "no_show",
-          window: {
-            from: "startsAt",
-          },
+          window: { from: "startsAt" },
         },
         {
           bindsStaff: true,
           by: ["staff"],
           from: "attended",
           to: "no_show",
-          window: {
-            until: {
-              at: "endsAt",
-              minutesBefore: -10080,
-            },
-          },
+          window: { until: { at: "endsAt", minutesBefore: -10080 } },
         },
         {
           bindsStaff: true,
           by: ["staff"],
           from: "no_show",
           to: "attended",
-          window: {
-            until: {
-              at: "endsAt",
-              minutesBefore: -10080,
-            },
-          },
+          window: { until: { at: "endsAt", minutesBefore: -10080 } },
         },
         {
           by: ["host"],
@@ -745,14 +666,10 @@ const BEFORE: Record<string, Record<string, unknown>> = {
           tools: ["cancelAppointmentByUs"],
         },
       ],
-      requests: {
-        cancel: ["cancelled", "late_cancelled"],
-      },
+      requests: { cancel: ["cancelled", "late_cancelled"] },
     },
     timelineLinks: ["person"],
-    titleDefault: {
-      from: ["service", "person"],
-    },
+    titleDefault: { from: ["service", "person"] },
     titleField: "title",
   },
   "jobs.visit": {

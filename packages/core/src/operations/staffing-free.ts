@@ -6,11 +6,16 @@
 // Read-only; it says when someone is free, never why a time is not.
 import type { Kysely } from "kysely";
 import { z } from "zod";
+import { spenderOf } from "../allowance/records.ts";
 import { NotFoundError, ValidationError } from "../errors.ts";
 import { getObject } from "../fields/index.ts";
+import type { ObjectDefinition } from "../fields/types.ts";
+import { loadLocation } from "../locations/index.ts";
 import { defineOperation, type HandlerContext } from "../operation.ts";
-import { FREE_MAX_DAYS, FREE_MAX_PROVIDERS, freeTimes } from "../staffing/free.ts";
+import { loadGeneralSettings } from "../settings.ts";
+import { FREE_MAX_DAYS, FREE_MAX_PROVIDERS, freeTimes, lastsOf } from "../staffing/free.ts";
 import { kindObjectOf } from "../staffing/kinds.ts";
+import { requestEndsOf } from "../visibility/capacity.ts";
 import { isLiveDependant } from "../visibility/guardians.ts";
 import { visibleSource } from "../visibility/index.ts";
 import { assertShippedToolRun } from "./staffing.ts";
@@ -27,10 +32,39 @@ const timeSchema = z.object({
   providers: z.array(z.string()),
   /** The first of the kind's rooms free then, or null when it needs none. */
   room: z.string().nullable(),
+  /** With `until`: when that request stops being in time for one made then (a free cancel). */
+  until: z.string().nullable().optional(),
 });
 
 /** Whether the call is from outside the organisation (a customer or the public, ADR 0414). */
 const outsideCaller = (ctx: HandlerContext) => ctx.principal.kind !== "staff";
+
+/** How many times are told until when a request is in time: enough for a screen about one. */
+const UNTIL_MOST = 20;
+
+/** Until when `request` is in time for a shift of `kind` made at `startsAt`, as the host judges. */
+async function untilOf(
+  ctx: HandlerContext,
+  object: ObjectDefinition,
+  kind: string,
+  request: string,
+  startsAt: string,
+  location: string | undefined,
+): Promise<string | null> {
+  const def = object.staffed;
+  const anchor = spenderOf(object)?.movedFrom?.anchor;
+  if (!def) return null;
+  const ends = await requestEndsOf(ctx, object, object.states?.initial, {
+    [def.kind]: kind,
+    [def.starts]: startsAt,
+    ...(anchor ? { [anchor.field]: startsAt } : {}),
+    // How late is still in time may be the location's own (stage 168).
+    ...(location && object.located && !object.located.via
+      ? { [object.located.field]: location }
+      : {}),
+  });
+  return Object.hasOwn(ends, request) ? (ends[request] ?? null) : null;
+}
 
 export const staffingFree = defineOperation({
   name: "staffing.free",
@@ -46,13 +80,44 @@ export const staffingFree = defineOperation({
   input: z.object({
     object: z.string().min(1).max(81),
     kind: z.string().min(1).max(64).describe("The kind record (a service)"),
+    length: z
+      .string()
+      .min(1)
+      .max(64)
+      .optional()
+      .describe("One of the kind's own lengths, by its record; left out, the kind's length"),
+    moving: z
+      .string()
+      .min(1)
+      .max(64)
+      .optional()
+      .describe(
+        "One the caller may read that is being moved: the times are for as long as it was booked " +
+          "for, whatever the kind or its length says now; length is then not read",
+      ),
     from: z.string().datetime().optional(),
     to: z.string().datetime().optional(),
     providers: z.array(z.string().min(1).max(64)).min(1).max(FREE_MAX_PROVIDERS).optional(),
     client: z.string().min(1).max(64).optional().describe("A Person id"),
     location: z.string().min(1).max(64).optional().describe("Only at this location (loc_…)"),
+    until: z
+      .string()
+      .min(1)
+      .max(60)
+      .optional()
+      .describe(
+        "A request the object declares (cancel): each of the first 20 times then says until when " +
+          "it is in time for one made at it, so the caller is told before they book",
+      ),
   }),
-  output: z.object({ times: z.array(timeSchema) }),
+  output: z.object({
+    times: z.array(timeSchema),
+    zone: z
+      .string()
+      .describe(
+        "The location's time zone, else the organisation's: days and times are shown in it",
+      ),
+  }),
   permission: "records:read",
   risk: "read",
   audiences: ["staff", "customer", "public"],
@@ -101,9 +166,21 @@ export const staffingFree = defineOperation({
     } else if (outside && client !== null) {
       throw new NotFoundError("person", client);
     }
+    let seconds: number | null = null;
+    if (input.moving) {
+      const { kind: of } = object.staffed;
+      const one = await ctx.records.get(object.name, input.moving);
+      seconds = lastsOf(object, one.values);
+      if (one.values[of] !== input.kind || !seconds) {
+        throw new NotFoundError(object.name, input.moving);
+      }
+    }
+    const place = input.location ? await loadLocation(ctx, input.location) : undefined;
     const times = await freeTimes(ctx, {
       object,
       kind: input.kind,
+      length: input.length,
+      seconds,
       from,
       to,
       providers: input.providers,
@@ -116,8 +193,18 @@ export const staffingFree = defineOperation({
     // an account id (the review of PR #430).
     const named = !outside || object.staffed.who.account !== undefined;
     const iso = (s: number) => new Date(s * 1000).toISOString();
+    const until = input.until;
+    const ends = until
+      ? await Promise.all(
+          times
+            .slice(0, UNTIL_MOST)
+            .map((t) => untilOf(ctx, object, input.kind, until, iso(t.starts), input.location)),
+        )
+      : [];
     return {
-      times: times.map((t) => ({
+      zone: place?.timezone ?? (await loadGeneralSettings(ctx.db)).timezone,
+      times: times.map((t, i) => ({
+        ...(until ? { until: ends[i] ?? null } : {}),
         startsAt: iso(t.starts),
         endsAt: iso(t.ends),
         providers: named ? t.providers.map((p) => p.who) : [],

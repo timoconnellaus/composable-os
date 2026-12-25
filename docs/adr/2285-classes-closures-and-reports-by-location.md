@@ -28,3 +28,15 @@ Status: accepted, 2026-12-25 (stage 168). Amends ADRs
 - Finance, bookkeeping periods and pay stay the whole business's.
 - Whose reports a member of the staff may read is unchanged: the filter is a choice, not a limit
   (stage 64 step 5).
+
+## Note (2026-12-25): with one to ones a member books (stage 152)
+
+- A member books a one to one at the location their app is on, or the one picked on the website; with
+  none named, at their home. Its free times are in that location's time zone, and its price, the
+  price of each length, when it opens and closes, and how late is free to cancel are that location's
+  (ADR 2280). `oneToOneCheck` names the location before they book.
+- "Not offered" at a location (`notHere`) leaves the one to one out of what that location lists, and
+  the host refuses a booking there, staff's included.
+- A move, and the next one a coach books, stay at the location the first was at. The extra a coach
+  costs is the same everywhere.
+- These are set on the one to one's own page, saved with the rest and put back by the same Undo.

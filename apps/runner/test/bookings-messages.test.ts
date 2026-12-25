@@ -35,7 +35,7 @@ import { runMomentDateRelative } from "../src/automations/schedule.ts";
 import { integrationRuntime } from "../src/integrations/runtime.ts";
 import { dispatch, setPreset } from "./automation-fixture.ts";
 import { rawSql } from "./database.ts";
-import { createAdmin, db, newCustomer, run, unique } from "./helpers.ts";
+import { createAdmin, createMember, db, newCustomer, run, unique } from "./helpers.ts";
 import { drainJobs, type FastEngines, fastEngines, waitWithJobs } from "./jobs.ts";
 import { gymHost as shippedHost } from "./pack-files.ts";
 
@@ -54,6 +54,9 @@ const AUTOMATIONS = [
   "classCancelled",
   "classReminder",
   "dropInOrder",
+  "oneToOneBooked",
+  "oneToOneCancelled",
+  "oneToOneReminder",
 ];
 
 /** Workflows started in this file skip their waits (a class change settles for two minutes). */
@@ -549,6 +552,75 @@ describe("the reminder (criterion 13)", () => {
     expect(await runsFor("classReminder", k)).toEqual([]);
     await runMomentDateRelative(env, new Date(startsAt - 59 * MINUTE));
     await finished("classReminder", k);
+  });
+});
+
+describe("one to ones (stage 152)", { timeout: 60_000 }, () => {
+  it("emails what is booked with a calendar file, reminds a day before, and says when the gym cancels", async () => {
+    const coach = await createMember();
+    const staffMember = await create("bookings.staffmember", { name: "Tess", user: coach.id });
+    const room = await create("bookings.room", { name: "Room 2" });
+    const startsAt = Math.ceil(Date.now() / HOUR) * HOUR + 3 * DAY;
+    await rawSql.run(
+      "INSERT INTO core_staff_hours (id, account_id, kind, starts_at, ends_at, zone, set_by, set_at) VALUES (?, ?, 'extra', ?, ?, 'UTC', ?, ?)",
+      unique("hrs_"),
+      coach.id,
+      new Date(startsAt).toISOString(),
+      new Date(startsAt + HOUR).toISOString(),
+      admin.id,
+      new Date().toISOString(),
+    );
+    const { serviceId } = await run<{ serviceId: string }>(
+      "x.bookings.oneToOneSave",
+      {
+        title: unique("Assessment "),
+        lengths: [{ minutes: 60, price: 90 }],
+        staff: [{ staffMemberId: staffMember }],
+        roomIds: [room],
+        payThere: true,
+        online: true,
+      },
+      staff(),
+    );
+    // Booked by the member with whoever is free: the host picks the coach and the room.
+    const who = await member("onetoone");
+    const out = await run<{ result: string; appointmentId: string }>(
+      "x.bookings.bookOneToOne",
+      { serviceId, startsAt: new Date(startsAt).toISOString(), payThere: true },
+      as(who),
+    );
+    expect(out.result).toBe("booked");
+    const id = out.appointmentId;
+    await finished("oneToOneBooked", id);
+    // Nothing in it waits for a person.
+    const [row] = await rawSql.all<{ held_reason: string | null }>(
+      "SELECT held_reason FROM core_routine_mail WHERE record_id = ?",
+      id,
+    );
+    expect(row?.held_reason).toBeNull();
+    const [booked] = await mailsOnce(who.email, 1);
+    expect(booked?.subject).toMatch(/^Booked: Assessment/);
+    // The host picked the coach and the room, and its times are the ones the host offered.
+    expect(booked?.text).toContain("with Tess on");
+    expect(booked?.text).toContain("in Room 2");
+    expect(booked?.text).not.toContain("video");
+    expect(booked?.attachments?.[0]).toMatchObject({ filename: "invite.ics" });
+    await runMomentDateRelative(env, new Date(startsAt - DAY - MINUTE));
+    expect(await runsFor("oneToOneReminder", id)).toEqual([]);
+    await runMomentDateRelative(env, new Date(startsAt - DAY));
+    await finished("oneToOneReminder", id);
+    expect((await mailsOnce(who.email, 2))[1]?.subject).toMatch(/^Reminder: Assessment/);
+    await run(
+      "x.bookings.cancelAppointmentByUs",
+      { appointmentId: id, reason: "Tess hurt her knee" },
+      staff(),
+    );
+    await finished("oneToOneCancelled", id);
+    const last = (await mailsOnce(who.email, 3))[2];
+    expect(last?.subject).toMatch(/^Cancelled by the /);
+    expect(last?.text).toContain("You have nothing to pay.");
+    // Why is the staff's note: it is never sent.
+    expect(last?.text).not.toContain("knee");
   });
 });
 

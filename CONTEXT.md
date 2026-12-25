@@ -3168,8 +3168,21 @@ once. Booked, it spends a session of a pass or membership that **pays for sessio
 the service (a class pass never does), or it is **paid at the desk**; a cancel before **late from**
 (24 hours by default) gives the session back; a **late cancel** and a **no-show** keep it, with no
 fee, until a person **excuses** it. The business cancelling it (**cancelled by us**) gives it back.
-Staff book, move, mark and reassign appointments today; members booking their own is step 6.
+Staff book, move, mark and reassign any of them. A gym's words for one are a **one to one**: members
+book, move and cancel their own once a person has opened that service to them (stage 152, ADR 2123).
 _Avoid_: slot, reservation, class (a group's), a bare "session" where Programs' is meant
+
+**Length** (of a service, stage 152, ADR 2120)
+One of the ways a service may be booked: minutes, a price and how many sessions of a pass it uses. A
+service's own length is the first; each other one is a record (`bookings.servicelength`). A booking
+keeps the minutes, price and sessions it was made with.
+_Avoid_: duration, option, variant
+
+**Owed** (a spender's, stage 152, ADR 2120)
+Booked now and paid on the day: it spends nothing and keeps the host's price as what is owed. Allowed
+only where the business says that service may be (**pay at the gym**, off until it is turned on).
+Unlike **paid another way**, a customer may ask for it.
+_Avoid_: unpaid, on account, invoice
 
 **Offer** and **Take** (stage 45, built in step 3: ADR 0623)
 A shift's person **offers** it (or a rosterer offers an uncovered one), to everyone eligible or to
@@ -4444,7 +4457,7 @@ database refuses a use past it (ADRs 0493 and 0494). Unused uses do not carry ov
 _Avoid_: entitlement (a hosted plan's limits, ADR 0211), credit (account credit is money)
 
 **Use** (of an allowance)
-One spend by a spender from a holder, counted in the holder's period containing the spender's own
+One or more spent by a spender from a holder (as many as the spender says, ADR 2120), counted in the holder's period containing the spender's own
 time (a class's start), and given back when the spender enters a state its object declares (a
 cancel in time). A late cancel or a no-show keeps it. An unlimited holder still writes one, so
 attendance counts. Only the spender's own Person's holder pays; a payer who is not the holder

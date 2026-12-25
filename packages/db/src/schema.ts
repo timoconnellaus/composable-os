@@ -3626,6 +3626,8 @@ export interface CoreAllowanceUseTable {
   returned_at: Defaulted<string | null>;
   returned_by: Defaulted<"staff" | "customer" | "host" | null>;
   moved_from: Defaulted<string | null>;
+  /** Migration 2320 (ADR 2120): how many uses it is, one unless its spender declares more. */
+  units: Defaulted<number>;
 }
 
 /** Migration 0310 (ADR 0246): an assignment rule, ordered per object. */

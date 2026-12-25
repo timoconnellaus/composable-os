@@ -525,6 +525,16 @@ function OneToOnes({ values, save, at }: SectionProps) {
           </>
         )}
       </RulesAt>
+      <ReminderLine
+        at={at}
+        setting="appointmentReminderMinutes"
+        label={t("gym.classSettings.oneToOnes.reminder")}
+        title={t("gym.classSettings.oneToOnes.reminderTitle")}
+        rule={{
+          value: numberOf(values.appointmentReminderMinutes) ?? 0,
+          onPick: (value) => save({ appointmentReminderMinutes: value }),
+        }}
+      />
     </Section>
   );
 }

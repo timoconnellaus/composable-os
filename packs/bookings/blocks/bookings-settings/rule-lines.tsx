@@ -174,11 +174,11 @@ export function WaitlistLine({ rule, at, says }: LineProps) {
   );
 }
 
-const reminderPick = (rule: NumberRule, label: string) => (
+const reminderPick = (rule: NumberRule, label: string, title: string) => (
   <>
     <BeforePick
       label={label}
-      title={t("gym.classSettings.reminder.title")}
+      title={title}
       start={t("gym.classSettings.asItStarts")}
       usual={REMINDER_MINUTES}
       most={2880}
@@ -188,16 +188,26 @@ const reminderPick = (rule: NumberRule, label: string) => (
   </>
 );
 
-export function ReminderLine({ rule, at }: LineProps) {
-  const label = t("gym.classSettings.reminder.label");
+export function ReminderLine({
+  rule,
+  at,
+  setting = "reminderMinutes",
+  label = t("gym.classSettings.reminder.label"),
+  title = t("gym.classSettings.reminder.title"),
+}: LineProps & {
+  /** The setting it is, and what the choice is called, where it is not about a class. */
+  setting?: "reminderMinutes" | "appointmentReminderMinutes";
+  label?: string;
+  title?: string;
+}) {
   return (
     <>
       <SettingLine>
         <span>{t("gym.classSettings.reminder.remind")}</span>
-        {reminderPick(rule, label)}
+        {reminderPick(rule, label, title)}
       </SettingLine>
-      <RulesAt at={at} label={label} usual={{ reminderMinutes: rule.value }}>
-        {({ reminderMinutes }, named) => reminderPick(reminderMinutes, named)}
+      <RulesAt at={at} label={label} usual={{ [setting]: rule.value }}>
+        {(values, named) => reminderPick(values[setting] as NumberRule, named, title)}
       </RulesAt>
     </>
   );
