@@ -5,6 +5,7 @@ export { type Glossary, glossaryInForce, say, setGlossary } from "@composable-os
 export * from "./account.ts";
 export * from "./agreements.ts";
 export * from "./binding.ts";
+export * from "./calendar.ts";
 export * from "./client.ts";
 export * from "./display.ts";
 export * from "./errors.ts";

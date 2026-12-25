@@ -1881,8 +1881,8 @@ export interface PortalSectionSpec {
   /** The app's block: a native block of this pack (`<id>-native-<name>`), and its component. */
   native?: { block: string; export: string };
   /**
-   * Where it sits among the sections, lower first: 1 to 59, so a pack's come before the base
-   * sections (Orders at 60 onward).
+   * Where it sits among the sections, lower first: 1 to 59, so a pack's come after Calendar
+   * and before the other base sections (Orders at 60 onward).
    */
   order: number;
   /**

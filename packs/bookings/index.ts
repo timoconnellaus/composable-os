@@ -1199,6 +1199,21 @@ export default defineExtension({
         title: "classType.name",
         place: "class.room.name",
         live: ["booked", "attended"],
+        // In their own list (stage 142, ADR 2020): a place waited for, one not paid yet, what they
+        // came to or missed, and what was cancelled, with the class's own zone and its coach. A
+        // booking moved to another class shows as the new one; one left or never paid, as nothing.
+        zone: "class.timezone",
+        who: "class.staffMember.name",
+        says: {
+          waiting: "waiting",
+          pending: "to_pay",
+          attended: "came",
+          no_show: "missed",
+          cancelled: "cancelled",
+          late_cancelled: "cancelled",
+          excused: "cancelled",
+          cancelled_by_us: "called_off",
+        },
       },
       timelineLinks: ["person"],
       indexes: [["class", "state"], ["person", "state"], ["state"]],
@@ -1216,6 +1231,13 @@ export default defineExtension({
         "qualification, not a list here.",
       navigation: "settings",
       place: { key: "bookings" },
+      // Its title, to every signed-in customer when they may book it, and to a client of one
+      // booked by staff only through their own appointment (stage 142, ADR 2021).
+      signedIn: {
+        read: ["title"],
+        when: { field: "whoBooks", in: ["members_visitors", "members"] },
+      },
+      customerVia: { from: "bookings.appointment", field: "service", read: ["title"] },
       fields: {
         title: { type: "text", label: "Title", required: true },
         description: { type: "longText", label: "Description" },
@@ -1630,6 +1652,43 @@ export default defineExtension({
           paidBy: ["memberships.membership", "memberships.pass"],
           waived: "paidOtherwise",
           released: "cancelled_by_us",
+        },
+      },
+      // The client reads their own appointments, and a parent or guardian a child's (ADR 0540):
+      // what, when, where, with whom and how it stands (stage 142, ADR 2021). Never the staff
+      // note, what paid, or who booked it. They change nothing here.
+      customer: {
+        field: "person",
+        read: [
+          "person",
+          "service",
+          "staffMember",
+          "room",
+          "startsAt",
+          "endsAt",
+          "timezone",
+          "state",
+        ],
+        write: [],
+        guardians: {},
+      },
+      calendarEntry: {
+        starts: "startsAt",
+        ends: "endsAt",
+        title: "service.title",
+        place: "room.name",
+        live: ["booked", "attended"],
+        zone: "timezone",
+        who: "staffMember.name",
+        says: {
+          pending: "to_pay",
+          unpaid: "to_pay",
+          attended: "came",
+          no_show: "missed",
+          cancelled: "cancelled",
+          late_cancelled: "cancelled",
+          excused: "cancelled",
+          cancelled_by_us: "called_off",
         },
       },
       // Before an appointment (stage 44, ADRs 0641 and 0644): what the business attaches here is

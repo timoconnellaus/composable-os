@@ -20,7 +20,13 @@ import { existsSync, lstatSync, mkdirSync, readFileSync, rmSync, writeFileSync }
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import type { PortalPackFile } from "@composable-os/core/http-contract";
 import type { ClientProductDefinition } from "@composable-os/product";
-import { type ClientKit, fetchKit, loadClientProduct, requiredPacks } from "./client-repo.ts";
+import {
+  type ClientKit,
+  fetchKit,
+  loadClientProduct,
+  mobileTemplateFile,
+  requiredPacks,
+} from "./client-repo.ts";
 import { lineDiff } from "./diff.ts";
 import { CliError, type Deps, type Flags, str } from "./main.ts";
 
@@ -37,6 +43,12 @@ export interface BlockManifest {
   dependsOn: string[];
   /** npm packages its files import, with the versions the platform uses. */
   packages?: Record<string, string>;
+  /**
+   * A native block that is a whole app's tabs (stage 141): the template's `src/<file>` which joins it
+   * with other packs' blocks (`with`), written as the app's `src/tabs.tsx` by `cos add` while that
+   * file is as cos wrote it and product.ts lists every pack they need.
+   */
+  appTabs?: { file: string; with: string[] };
 }
 
 interface LockEntry {
@@ -558,6 +570,51 @@ function planReplace(
   return plan;
 }
 
+/** What `cos add` of a block that is an app's tabs does with the app's `src/tabs.tsx`. */
+interface TabsPlan {
+  /** The other packs' blocks its tabs join, copied with it. Empty when the file is not written. */
+  blocks: string[];
+  /** Writes the file; null when it is left alone. */
+  write: (() => void) | null;
+  says: string;
+}
+
+function planAppTabs(
+  root: string,
+  product: ClientProductDefinition,
+  kit: ClientKit,
+  name: string,
+): TabsPlan | null {
+  const dir = product.mobile?.dir;
+  // A name the release has no block for is refused by the copy, in its own words.
+  const tabs = kit.has(`blocks/${name}/block.json`) ? blockManifest(kit, name).appTabs : undefined;
+  if (!tabs || !dir) return null;
+  const file = join(dir, "src", "tabs.tsx");
+  const path = join(root, file);
+  const own = mobileTemplateFile(kit, `src/${tabs.file}`);
+  const now = existsSync(path) ? readFileSync(path, "utf8") : null;
+  if (own === null || now === own) return null;
+  const left = (why: string): TabsPlan => ({
+    blocks: [],
+    write: null,
+    says: `${why}, so the app's tabs are as they were. ${name} says at its top how an app joins it.`,
+  });
+  if (now === null) return left(`This app has no ${file}`);
+  if (now !== mobileTemplateFile(kit, "src/tabs.tsx")) return left(`${file} has your changes`);
+  const listed = [...product.packs, ...requiredPacks(kit, product.packs)];
+  const missing = tabs.with
+    .map((block) => blockManifest(kit, block).pack)
+    .filter((pack): pack is string => pack !== null && !listed.includes(pack));
+  if (missing.length) {
+    return left(`product.ts does not list ${[...new Set(missing)].join(", ")}`);
+  }
+  return {
+    blocks: tabs.with,
+    write: () => writeFileSync(path, own),
+    says: `${file} now has the app's tabs from ${name}. The file is yours.`,
+  };
+}
+
 /** Writes `blocks.lock.json` after `copyBlocks` (for `cos create`). */
 export const saveLock = writeLock;
 
@@ -593,9 +650,10 @@ export async function add(argv: string[], flags: Flags, deps: Deps): Promise<num
     for (const path of replaced.paths) rmSync(path);
     delete lock[name];
   }
+  const tabs = planAppTabs(root, product, kit, name);
   let copied: ReturnType<typeof copyBlocks>;
   try {
-    copied = copyBlocks(root, product, kit, version, [name], lock);
+    copied = copyBlocks(root, product, kit, version, [name, ...(tabs?.blocks ?? [])], lock);
   } catch (error) {
     // The plan refused everything it could foresee; what fails now (a disk error) fails after
     // files were written: the lock records what was copied, and the message says so.
@@ -607,6 +665,7 @@ export async function add(argv: string[], flags: Flags, deps: Deps): Promise<num
   }
   const { added, needs, apps, unwired } = copied;
   writeLock(root, lock);
+  tabs?.write?.();
   if (replaced) {
     deps.io.out(
       [
@@ -654,6 +713,7 @@ export async function add(argv: string[], flags: Flags, deps: Deps): Promise<num
     );
   }
   for (const line of unwiredWords(unwired)) deps.io.out(line);
+  if (tabs) deps.io.out(tabs.says);
   return 0;
 }
 

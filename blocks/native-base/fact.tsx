@@ -48,6 +48,7 @@ const factLookStyles = StyleSheet.create({
   divider: { height: 1, flexShrink: 0, alignSelf: "stretch", backgroundColor: theme.color.border },
   row: {
     flexDirection: "row",
+    gap: theme.space.sm,
     paddingHorizontal: theme.space.md,
     paddingVertical: 12,
     justifyContent: "space-between",

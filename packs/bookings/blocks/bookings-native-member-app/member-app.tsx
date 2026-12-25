@@ -1,16 +1,23 @@
-// A gym's phone app for its members (agreed mock-up:
-// .kim/mockups/gym/members-app-two-themes/the-members-app.html): the four tabs a member gets on
-// the shared app shell (native-app). Training, Classes, Bookings and Account. Training is the
-// Programs pack's screen, which the app passes in. The app signs the member in, makes the hooks
-// and starts the shell:
+// A gym's phone app for its members: the five tabs a member gets on the shared app shell
+// (native-app): Home, Book, Calendar, Training and Account (ADR 2010, the owner's drawings in
+// .kim/mockups/gym/five-tabs/; its screens under the tabs follow
+// .kim/mockups/gym/members-app-two-themes/the-members-app.html). The app signs the member in,
+// makes the hooks, joins the packs and starts the shell:
 //
 //   const tabs = useMemo(() => memberTabs({ training: <TrainingTab … />, bookings, … }), […]);
 //   <AppShell session={session} tabs={tabs} email={kept} onSignedIn={keep} onSignedOut={clear} />
 //
+// A pack's block imports no other pack's, so the app passes in what other packs put on a tab:
+//   home           cards and sections under the next booking (the Content pack's news)
+//   book           what can be booked beside classes (one to ones, rooms), up to two
+//   calendar       the Calendar tab's screen, in place of the member's bookings
+//   training       the Training tab's screen (the Programs pack's `TrainingTab`)
+//   trainingParts  cards and sections under the training (a member's levels)
+//
 // What must be agreed to before a booking is agreed to on the way to it, from "Book class"
 // (agreed mock-ups: .kim/mockups/gym/agree-before-booking/).
 import { t } from "@composable-os/pack-bookings/messages";
-import { Bookmark, CalendarDays, UserRound, Zap } from "lucide-react-native";
+import { CalendarDays, CirclePlus, House, UserRound, Zap } from "lucide-react-native";
 import { type ComponentProps, type ReactNode, useState } from "react";
 import { MyCodeScreen } from "../bookings-native-check-in/my-code-view.tsx";
 import { CheckInPinScreen } from "../bookings-native-check-in/pin-view.tsx";
@@ -18,20 +25,37 @@ import type { QrCode } from "../bookings-native-parts/check-in-code.tsx";
 import { BookingsScreen } from "../bookings-native-timetable/bookings-screen.tsx";
 import { TimetableScreen } from "../bookings-native-timetable/timetable-screen.tsx";
 import { type AccountRow, AccountScreen } from "../native-account/account-screen.tsx";
-import type { AppTab } from "../native-app/app-shell.tsx";
+import type { AppTab, AppTabContext } from "../native-app/app-shell.tsx";
+import type { TabPart } from "../native-base/tab-parts.tsx";
 import { OpeningHoursScreen } from "../native-opening-hours/opening-hours-screen.tsx";
+import { type BookPart, BookTab } from "./book-tab.tsx";
+import { HomeScreen } from "./home-screen.tsx";
+
+export type { BookPart } from "./book-tab.tsx";
 
 type AccountProps = ComponentProps<typeof AccountScreen>;
 type CheckInHooks = ComponentProps<typeof MyCodeScreen>["bookings"] &
   ComponentProps<typeof CheckInPinScreen>["bookings"];
 
-export type MemberTab = "training" | "classes" | "bookings" | "account";
+export type MemberTab = "home" | "book" | "calendar" | "training" | "account";
 
-/** The packs' sections of the account which are tabs here: Bookings and Training. */
+/** What a tab's screen is handed: where it is opened at, and the ways on from it. */
+export type MemberTabContext = AppTabContext<MemberTab>;
+
+/** The packs' sections of the account which are tabs here: Calendar and Training. */
 const ARE_TABS = new Set(["bookings.mine", "bookings.bookings", "programs.training"]);
 
+const TABS: readonly string[] = ["home", "book", "calendar", "training", "account"];
+
+/** Whether a part names one of the app's own tabs. */
+const isMemberTab = (tab: string): tab is MemberTab => TABS.includes(tab);
+
 export function memberTabs({
+  home = [],
+  book = [],
+  calendar,
   training,
+  trainingParts = [],
   bookings,
   Qr,
   hours,
@@ -39,8 +63,19 @@ export function memberTabs({
   rows = [],
   ...account
 }: {
-  /** The Programs pack's `TrainingTab`. */
+  /** Under the next booking on Home, in this order: the news, posts, a challenge. */
+  home?: readonly TabPart[];
+  /** What a member can book beside classes, in this order: one to ones, rooms. */
+  book?: readonly [BookPart?, BookPart?];
+  /**
+   * The Calendar tab's screen, in place of the member's own bookings. It draws its own `Screen`,
+   * opens the booking `at` names, and goes to Book with `open("book")`.
+   */
+  calendar?: (context: MemberTabContext) => ReactNode;
+  /** The Training tab's screen, which draws its own `Screen`: the Programs pack's `TrainingTab`. */
   training: ReactNode;
+  /** Under the training, where its screen has `TabParts`: the member's levels. */
+  trainingParts?: readonly TabPart[];
   bookings: ComponentProps<typeof TimetableScreen>["bookings"] &
     ComponentProps<typeof BookingsScreen>["bookings"] &
     CheckInHooks;
@@ -72,27 +107,70 @@ export function memberTabs({
     : [];
   return [
     {
+      key: "home",
+      label: t("gym.app.tab.home"),
+      icon: House,
+      ownScreen: true,
+      parts: home,
+      render: ({ open }) => (
+        <HomeScreen
+          bookings={bookings}
+          onOpenBooking={(id) => open("calendar", id)}
+          onBook={() => open("book")}
+        />
+      ),
+    },
+    {
+      key: "book",
+      label: t("gym.app.tab.book"),
+      icon: CirclePlus,
+      ownScreen: true,
+      render: ({ at, show, open }) => (
+        <BookTab
+          at={at}
+          context={{
+            from: t("gym.app.titleBook"),
+            show,
+            open: (tab, id) => {
+              if (isMemberTab(tab)) open(tab, id);
+            },
+          }}
+          parts={[
+            {
+              key: "classes",
+              label: t("gym.app.titleClasses"),
+              render: ({ from }) => (
+                <TimetableScreen title={from} bookings={bookings} agreements={account.agreements} />
+              ),
+            },
+            ...book,
+          ]}
+        />
+      ),
+    },
+    {
+      key: "calendar",
+      label: t("gym.app.tab.calendar"),
+      icon: CalendarDays,
+      ownScreen: true,
+      render:
+        calendar ??
+        (({ at, open }) => (
+          <BookingsScreen
+            title={t("gym.app.titleCalendar")}
+            bookings={bookings}
+            openAt={at}
+            seeClasses={{ label: t("gym.app.home.bookAClass"), onPress: () => open("book") }}
+          />
+        )),
+    },
+    {
       key: "training",
       label: t("gym.app.tab.training"),
       icon: Zap,
       ownScreen: true,
+      parts: trainingParts,
       render: () => training,
-    },
-    {
-      key: "classes",
-      label: t("gym.app.tab.classes"),
-      icon: CalendarDays,
-      ownScreen: true,
-      render: () => <TimetableScreen bookings={bookings} agreements={account.agreements} />,
-    },
-    {
-      key: "bookings",
-      label: t("gym.app.tab.bookings"),
-      icon: Bookmark,
-      ownScreen: true,
-      render: ({ open }) => (
-        <BookingsScreen bookings={bookings} onSeeClasses={() => open("classes")} />
-      ),
     },
     {
       key: "account",

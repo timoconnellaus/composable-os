@@ -20,10 +20,14 @@
     "me.agreements.due",
     "me.agreements.list",
     "me.agreements.get",
-    "me.agreements.accept"
+    "me.agreements.accept",
+    "me.calendarFeed.status",
+    "me.calendarFeed.rotate",
+    "me.calendarFeed.revoke"
   ],
   "files": ["account-screen.tsx", "LICENSE"],
   "dependsOn": [
+    "native-calendar",
     "native-account-attention",
     "native-account-delete",
     "native-account-contact",

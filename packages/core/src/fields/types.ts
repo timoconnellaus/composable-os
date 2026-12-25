@@ -4,7 +4,12 @@
 // Registry entries are trusted code: `column`, `related.from`, `related.link` and
 // `related.column` are spliced into SQL as identifiers. They never come from user input, and
 // stage-3 extension fields must be generated from validated identifiers.
-import type { AcknowledgeNotices, ArchetypeMark, DocumentRuleSpec } from "@composable-os/sdk";
+import type {
+  AcknowledgeNotices,
+  ArchetypeMark,
+  CalendarWord,
+  DocumentRuleSpec,
+} from "@composable-os/sdk";
 
 export type FieldType =
   | "text"
@@ -994,6 +999,10 @@ export interface CalendarEntryDefinition {
   title: string;
   place?: string | undefined;
   live: readonly string[];
+  zone?: string | undefined;
+  who?: string | undefined;
+  /** What each state is called in the customer's own list (ADR 2020). */
+  says?: Readonly<Record<string, CalendarWord>> | undefined;
 }
 
 /**
