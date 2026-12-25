@@ -81,13 +81,15 @@ export async function refusalFor(
     /** Their age on the day it counts; null when no date of birth is held. Read only when needed. */
     age: () => Promise<number | null>;
     past?: ReadonlySet<string>;
+    /** The words are for the person, whoever asks: a tablet, staff at a door. */
+    toThem?: boolean;
   },
 ): Promise<NeedRefusal | null> {
   const { needs, title, who, past } = asked;
   const answers = askedItems(needs).map((item) => answerItem(facts, item, who.personId));
   if (enough(needs, answers) || past?.has(NEEDS_RULE)) return null;
   const caller = callerOf(ctx);
-  const staff = caller.kind === "staff";
+  const staff = caller.kind === "staff" && !asked.toThem;
   const missing = answers.filter((answer) => answer.why !== "has");
   const says = sentence(title, needs, missing);
   if (needs.under !== null && who.personId) {

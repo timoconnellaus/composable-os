@@ -2,7 +2,7 @@
 // ids are another pack's, so the host checks them as they are written, and finds what names a
 // record before it goes in the Trash (records/document-rules.ts).
 import type { CoreDatabase } from "@composable-os/db";
-import { needsIn } from "@composable-os/sdk";
+import { type Needs, needsIn } from "@composable-os/sdk";
 import type { Kysely } from "kysely";
 import { ValidationError } from "../errors.ts";
 import { getObject } from "../fields/index.ts";
@@ -17,7 +17,15 @@ export async function assertNeeds(
 ): Promise<void> {
   const field = object.needs?.field;
   const needs = field ? needsIn(values[field]) : null;
-  if (!field || !needs) return;
+  if (field && needs) await assertNeedsHere(db, needs, field);
+}
+
+/** The same for `needs` kept anywhere else: a location's door. `field` is where a refusal points. */
+export async function assertNeedsHere(
+  db: Kysely<CoreDatabase>,
+  needs: Needs,
+  field: string,
+): Promise<void> {
   const refuse = (at: number, message: string, extra: Record<string, unknown> = {}) =>
     new ValidationError(message, { reason: "needs", field, item: at, ...extra });
   const known = new Map<string, NeededRecord>();

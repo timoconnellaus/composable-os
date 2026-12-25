@@ -20,6 +20,7 @@ import {
   formatDocumentPath,
 } from "@composable-os/sdk";
 import { type Kysely, sql } from "kysely";
+import { doorsNeeding } from "../door/needs.ts";
 import { ValidationError } from "../errors.ts";
 import { fieldStorage, objectTableOf } from "../extensions/schema.ts";
 import { getObject, listObjects } from "../fields/index.ts";
@@ -247,6 +248,12 @@ export async function recordUsers(
     for (const u of users.filter((x) => x.object === holder)) {
       const where = (["working", "current", "running"] as const).filter((w) => u.where.has(w));
       out.push({ object: holder.name, id: u.id, title: seen.get(u.id) ?? null, where });
+    }
+  }
+  if (object.needed) {
+    // A location's door may ask for it too (ADR 2173).
+    for (const door of await doorsNeeding(ctx.db, (needs) => needsName(needs, object.name, id))) {
+      out.push({ object: "location", ...door, where: ["current"] });
     }
   }
   for (const user of members) if (!out.some((o) => o.id === user.id)) out.push(user);

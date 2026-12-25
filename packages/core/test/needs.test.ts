@@ -106,7 +106,7 @@ const levels = (id: string) =>
       standing: record(id, "level"),
       done: record(id, "skill"),
     },
-  });
+  } as never);
 
 const classes = (id: string) =>
   manifest(id, {
@@ -178,7 +178,7 @@ const classes = (id: string) =>
         },
       },
     },
-  });
+  } as never);
 
 let admin: ActingUser;
 const NOW = "2026-03-05T00:00:00.000Z";
