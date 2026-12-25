@@ -138,8 +138,7 @@ released** back to block AX. The next remake, whoever makes it, carries `agreeme
 earlier kind forward and must sort after 0851 (a fresh database applies migrations in number
 order, so a lower-numbered remake would be dropped by 0851's).
 
-Migrations 0390–0399 and ADRs 0353–0399 are unclaimed. Add more blocks of ten as needed. `CORE_SCHEMA_VERSION` is generated from the migration files
-(`packages/db/scripts/schema-version.mjs`): adding a migration is only adding its file.
+Migrations 0390–0399 and ADRs 0353–0399 are unclaimed. Add more blocks of ten as needed.
 
 **Packs** (`packs/<id>/`, like Deals) need no core migrations: their tables come from the
 schema reconciler. They are the easiest work to run in parallel.

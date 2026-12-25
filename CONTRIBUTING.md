@@ -42,24 +42,15 @@ no live screens until stages 71 to 74 bring them to Node: those say they are not
 - Tests run in Node against a real Postgres and the local S3 (stage 68, ADR 1311):
   `packages/core`, `packages/db`, the app and the runner. A test file's environment is
   `@composable-os/db/testing/env`, and their configs use `defineNodeTestConfig`
-  (`packages/config/vitest.ts`; the app's and the runner's `vitest.node.config.ts`). `pnpm lint`
-  refuses a `cloudflare:*` import there (`scripts/check-workers-runtime.mjs`). The files that
+  (`packages/config/vitest.ts`; the app's and the runner's `vitest.node.config.ts`). The files that
   still need the Workers pool (they test what stages 69 to 74 and 97 replace) are each app's
   `test/on-workers.ts`, each with its stage, and run on the Workers config until that stage moves
   them; the gatekeepers' suites too. Prefer integration tests against real bindings over mocks.
 - A change to a shared pack is tried in two kinds of business, a gym and a trades business (ADR
   1910): `pnpm --filter @composable-os/runner test:products modules-`. A new general pack adds its
   journey in `products/src/testing/modules/`.
-- Only the entries (`apps/app/node/main.mjs`, `node/dev.mjs`) read `process.env`; everything else
-  reads the `Env` the host builds from it (`scripts/check-module-env.mjs`, in `pnpm lint`).
-- Biome formats and lints (`pnpm format`). TypeScript is strict.
-- `pnpm lint` fails on a committed generated file that a change elsewhere made stale, and prints
-  the file and its fix (`scripts/check-generated.mjs`): the expanded-objects snapshot
-  (`pnpm --filter @composable-os/products exec vitest run -u`) and the API contract
-  (`pnpm --filter @composable-os/core api-contract`). Changing a pack can stale both.
-- A test that takes a local date (`localDate(`) from now plus whole days (`minuteFrom(n * DAY)`,
-  `Date.now() + n * DAY`) fails late in the evening in the organisation's zone; `pnpm lint` refuses
-  it. Use `atLocal(days, hour, zone)` from `apps/runner/test/at-local.ts` (issue #779).
+- Biome formats and lints (`pnpm format`). `pnpm lint` also runs the project's own checks
+  (`scripts/check-*.mjs` and `scripts/rules/`), and each says what to do instead.
 - Never commit secrets, account IDs or `.dev.vars`.
 - **Postgres locally** (ADR 1101): the database is Postgres, here as everywhere. You need Docker.
   `pnpm dev` starts the shared local container if it is not running (`node scripts/postgres.mjs`:
@@ -239,10 +230,6 @@ file, using the times in the CI logs (each package's vitest `Duration`).
 Many pull requests are open at once, so a pull request must not edit a line every other one
 edits. Do not edit:
 
-- `CORE_SCHEMA_VERSION`. It is generated from the migration files
-  (`packages/db/scripts/schema-version.mjs`, run on install and before `@composable-os/db`'s
-  typecheck, test and build). Adding a migration is adding its file (and its types in
-  `src/schema.ts`).
 - The release golden manifest, for a migration. The release ships the files of
   `packages/db/postgres` as they are. Regenerate the golden only when a Worker's config changes.
 - A stage's row in `docs/roadmap.md`, or a block's row in `docs/parallel-work.md`, per build
@@ -284,8 +271,6 @@ blank line between bullets so that two pull requests changing different steps do
 - A build step changes its own step's line (`not built` to `in progress` to `built`) and does not
   rewrite another step's. A spec without a Status section gets one at its first build step; a
   stage built before this format may have a single `- **All steps** — ...` bullet.
-- `pnpm lint` (and the Documents check in CI) fails on a spec whose Status section is missing or
-  unreadable, or whose needs name a step no spec has.
 
 ## The docs site
 
@@ -295,7 +280,7 @@ are generated from the code, with overviews and guides written beside it.
 - **A pull request that adds or changes a pack, a block or an operation updates its overview in the
   same pull request**: `packs/<id>/docs/overview.md`, a capability's `docs/overview.md`
   (Agreements: `packages/core/src/agreements/docs/overview.md`), or the guide in `docs/guides/`.
-- **Reference pages are never edited by hand.** Run the generator and commit what it writes:
+- **Reference pages are generated.** Run the generator and commit what it writes:
 
   ```sh
   pnpm --filter @composable-os/docs generate   # write the pages, the sidebar and llms.txt
@@ -303,11 +288,6 @@ are generated from the code, with overviews and guides written beside it.
   pnpm --filter @composable-os/docs dev        # http://localhost:4322
   ```
 
-- CI's lint job fails when a generated page is stale, when a pack, block, core operation or
-  gatekeeper has no reference page, when a pack has no overview (eight packs are on the pending list
-  in `apps/docs/docs.config.mjs` until theirs are written), when an overview lacks a section, or
-  when an internal link is broken; the typecheck job builds the site and checks its links again.
-  A change to documents only runs `--check --markdown-only`, which needs no install.
 - On a conflict in `apps/docs/src/content/docs/`, `src/sidebar.json` or `public/llms.txt`, take
   either side and run the generator again. **When pull requests are combined** (a batch branch,
   or merging `main` into yours), run the generator again after the merge even when git reports no

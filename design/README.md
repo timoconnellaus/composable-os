@@ -33,8 +33,7 @@ Each is written to `.kim/mockups/<folder>/<name>.html`. A designed screen gets a
 the state it is drawn in, the width, and for a staff screen the shell it sits in (one of `shells`
 by name, with what is open in it). Copy the entry of a screen of the same kind. The fixtures are in
 `apps/screens/previews/frames`, and beside the view for a screen that is not wired yet
-(`apps/screens/waiting`). `scripts/check-design-lists.mjs`, in `pnpm lint`, refuses an entry in
-`mockups.json` or `parts.json` that names a view, a state, a shell or a part that is not there.
+(`apps/screens/waiting`).
 
 To show a change left the screens alone, draw them before and after and compare the pages.
 
