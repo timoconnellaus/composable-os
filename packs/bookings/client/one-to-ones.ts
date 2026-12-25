@@ -157,7 +157,7 @@ export const freeUntilLabel = (one: MyOneToOne): string =>
 
 /** The days of the strip: from the first asked for, `count` in a row, each with its times or none. */
 export function dayStrip(
-  times: Pick<OneToOneTimes, "days"> | undefined,
+  times: { days: readonly { date: string }[] } | undefined,
   from: string,
   count: number,
 ): { date: string; weekday: string; day: string; label: string; free: boolean }[] {
@@ -191,7 +191,7 @@ export type OneToOnePay = string;
 export type OneToOneBooked = Extract<Out<"x.bookings.bookOneToOne">, { result: "booked" }>;
 
 /** A refusal that a date of birth settles, and whose it is. */
-type BirthDateAsked = AgeRefusal & { personId: string };
+export type BirthDateAsked = AgeRefusal & { personId: string };
 
 /**
  * Booking one, step by step: who for, how long and with whom (`pick`), a time (`time`), and what

@@ -22,6 +22,8 @@ Screens a shipped pack declares are built into the admin and shown to whoever co
 | `oneToOneSetup` | One to ones | [bookings-one-to-one-setup](/reference/blocks/bookings-one-to-one-setup/) (`OneToOneSetup`) | `bookings`, 60 | [oneToOneSetup](/packs/bookings/tools/#onetoonesetup), [oneToOneSave](/packs/bookings/tools/#onetoonesave) |   |
 | `settings` | Class settings | [bookings-settings](/reference/blocks/bookings-settings/) (`ClassSettings`) |   |  writes `bookings.classtype` |   |
 | `classTypeRules` | Its own rules | [bookings-settings](/reference/blocks/bookings-settings/) (`ClassTypeRules`) |   |  writes `bookings.classtype` | `bookings.classtype`, tab `overview` |
+| `roomDay` | Rooms | [bookings-room-day](/reference/blocks/bookings-room-day/) (`RoomDay`) | `bookings`, 15 | [roomDay](/packs/bookings/tools/#roomday), [roomFor](/packs/bookings/tools/#roomfor) |   |
+| `roomSetup` | Room settings | [bookings-room-setup](/reference/blocks/bookings-room-setup/) (`RoomSetup`) | `bookings`, 65 | [roomSetup](/packs/bookings/tools/#roomsetup), [roomSave](/packs/bookings/tools/#roomsave) |   |
 
 ## Blocks
 
@@ -111,6 +113,12 @@ Native. A member's code to check in at the door: the code to scan, its digits to
 
 <img class="cos-screen cos-screen-native" src="/screens/bookings-native-parts.png" alt="bookings-native-parts, drawn with dummy data" width="390" height="844" loading="lazy" decoding="async" />
 
+### bookings-native-rooms
+
+Native. The rooms a member can book on a gym's phone app: a sauna, a recovery room, a court. [The block](/reference/blocks/bookings-native-rooms/).
+
+<img class="cos-screen cos-screen-native" src="/screens/bookings-native-rooms.png" alt="bookings-native-rooms, drawn with dummy data" width="390" height="844" loading="lazy" decoding="async" />
+
 ### bookings-native-timetable
 
 Native. The timetable in the gym's app (stage 31a, decision 9; stage 154: the days, the filter, cancelled classes, stand-ins and joining online; drawn by TimetableView, FilterSheet and ClassView, all written by hand to match the mock-ups the owner agreed, ADR 1770): book and cancel with the membership or pass a member already holds. [The block](/reference/blocks/bookings-native-timetable/).
@@ -140,6 +148,24 @@ Web. One to ones on a business's website, for a signed-in member: what can be bo
 Web. The parts the bookings screens share: the sheet a class opens in, and the website's page, timetable and bookings at phone and desktop widths. [The block](/reference/blocks/bookings-parts/).
 
 <img class="cos-screen" src="/screens/bookings-parts.png" alt="bookings-parts, drawn with dummy data" width="1024" height="1319" loading="lazy" decoding="async" />
+
+### bookings-room-day
+
+Web. One day of the rooms at the desk: every room side by side on an hour scale, or one of them, with who has it, the classes in it and the times it is kept for something else. [The block](/reference/blocks/bookings-room-day/).
+
+<img class="cos-screen" src="/screens/bookings-room-day.png" alt="bookings-room-day, drawn with dummy data" width="1280" height="808" loading="lazy" decoding="async" />
+
+### bookings-room-setup
+
+Web. Rooms, set up by staff under Class settings: each room there is, what it is for, when it is open and how much it is booked. [The block](/reference/blocks/bookings-room-setup/).
+
+<img class="cos-screen" src="/screens/bookings-room-setup.png" alt="bookings-room-setup, drawn with dummy data" width="1180" height="446" loading="lazy" decoding="async" />
+
+### bookings-rooms
+
+Web. The rooms a member can book on a business's website, then their own bookings coming up. [The block](/reference/blocks/bookings-rooms/).
+
+<img class="cos-screen" src="/screens/bookings-rooms.png" alt="bookings-rooms, drawn with dummy data" width="720" height="577" loading="lazy" decoding="async" />
 
 ### bookings-screen-classes
 

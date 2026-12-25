@@ -174,6 +174,9 @@ export function toManifest(extension: Extension): ExtensionManifest {
                 opens: [...(screen.opens ?? [])],
                 ...(screen.writes?.length ? { writes: [...screen.writes] } : {}),
                 ...(screen.uses?.length ? { uses: [...screen.uses] } : {}),
+                ...(screen.usesIfInstalled?.length
+                  ? { usesIfInstalled: [...screen.usesIfInstalled] }
+                  : {}),
                 ...(screen.page ? { page: { object: screen.page.object } } : {}),
                 ...(screen.record
                   ? {

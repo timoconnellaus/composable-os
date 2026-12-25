@@ -26,7 +26,8 @@
       "content-native-news",
       "levels-native-mine",
       "bookings-native-one-to-ones",
-      "bookings-native-coaches"
+      "bookings-native-coaches",
+      "bookings-native-rooms"
     ]
   },
   "noPurchase": true

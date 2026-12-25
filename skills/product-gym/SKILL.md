@@ -93,7 +93,9 @@ the sidebar with its settings link, then the places across the business. The own
   a day or more and opened again, one location is shown alone, and a phone has a strip of the
   week's days over one day's hours; a change that touches booked classes says how many bookings
   move or are cancelled first), One to ones (a coach's own day, `bookings/oneToOnes`: mark one done
-  or a no-show, then book the same client's next), Bookings, Appointments (everyone's, with what is
+  or a no-show, then book the same client's next), Rooms (`bookings/roomDay`, stage 158: a day of the
+  rooms side by side, book someone in, move, cancel, mark paid, keep a time for something else; the
+  desk's, not a coach's), Bookings, Room bookings (with what is still to pay), Appointments (everyone's, with what is
   still to pay at the desk), Weekly
   classes ("New weekly class" takes a row for each time, each with its own days), Equipment (the
   register and faults); Class settings (Settings → Your business → Classes): the gym's usual rules as
@@ -107,6 +109,11 @@ the sidebar with its settings link, then the places across the business. The own
   member's phone: lengths and prices, who gives it, cancelling, what pays. A service is no longer a
   list there; its photo is on its own page, linked from the screen. A gym already running keeps its
   services for the desk until it opens one.
+  **Rooms** (`bookings/roomSetup`, stage 158, ADRs 2180 to 2183) is the next page there: each room opened
+  for members to book, whole or by the place, its hours, lengths, prices (members, others, an extra
+  person, chosen days and times), limits, when it is free to change, ages and the plans that include it,
+  beside a member's phone. Off for every room until the gym opens it. A pass does not include a room.
+  A paid or included room booking opens the door for the person it is for, and nobody extra.
 - **Programs**: Programs (the Programs pack's builder, `programs/builder`: the list, and a
   program opens in it to be edited where it stands; there is no generic list of programs), the
   Plan (`programs/plan`, stage 100: the classes' programs along the weeks, with "Next program" where
@@ -193,7 +200,8 @@ on the platform's app shell (ADR 1790): **Home** (the next booking, pressed to o
 three newest posts in the News category; "Nothing booked" with "Book a class" when there is none),
 **Book** (the timetable, and a switch to **One to ones** once the gym offers one: pick it, how long,
 who for, a coach or anyone free, a time, then what pays; a member's own and their children's coming
-up are under the list; the switch to Rooms shows once an app has them),
+up are under the list; the switch to **Rooms**, stage 158, shows once the gym
+opens one: how many people, how long, a day and a time with its price, check, book, Undo),
 **Calendar** (the member's bookings), **Training** (today's session, then the session, History and
 Progress over it) and **Account** (the shared account, with **Check-in code**, its PIN, and Sign
 out). The tabs are the Bookings pack's `bookings-native-member-app`. Another pack adds a card or a
@@ -211,7 +219,7 @@ beside each health question; only that parent and staff who read health forms se
 1900).
 
 The member's **Calendar** (stage 142, ADR 2020) is everything booked for them and their children: classes,
-one to ones and event tickets, in one month and one list, the children's dots and names in lavender. A row
+one to ones, rooms and event tickets, in one month and one list, the children's dots and names in lavender. A row
 opens the booking, to cancel it or add it to the phone's calendar. The website's account shows the same.
 Account has "Keep my phone calendar up to date", the private link. In the demo, open it as Priya Nair
 (priya.nair@example.com), with Leo and Ava.

@@ -17,6 +17,7 @@ import {
   throughAnyway,
   z,
 } from "@composable-os/sdk";
+import { refuseOverBooked, sayWhoHas } from "./room-claims.ts";
 import {
   clashes,
   clashesOf,
@@ -2442,6 +2443,7 @@ export const classAdd = defineTool({
         on.add(key);
       }
     }
+    if (input.roomId) await refuseOverBooked(ctx, input.roomId, input.times, input.firstDate);
     // A class of this name with nothing on is taken up again (a call that stopped half way, or a
     // class whose times all ended); one that is on already is another class.
     const name = input.name;
@@ -2841,6 +2843,14 @@ export const classTimes = defineTool({
       .slice(0, 10);
     const same = (a: unknown, b: unknown) =>
       JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+    // In a room its members book, a time over someone's booking says whose it is.
+    const over = new Map<string, (typeof input.times)[number][]>();
+    for (const row of input.times) {
+      const own = (row.id ? byId.get(row.id) : current[0])?.values.room;
+      const into = input.roomId !== undefined ? input.roomId : text(own);
+      if (into) over.set(into, [...(over.get(into) ?? []), row]);
+    }
+    for (const [into, rows] of over) await refuseOverBooked(ctx, into, rows, input.from);
     // What each weekly class it has now is to become: changed values, or its end.
     const steps: WeeklyStep[] = [];
     const kept = new Set(input.times.flatMap((row) => (row.id ? [row.id] : [])));
@@ -3096,7 +3106,7 @@ export const openGym = defineTool({
 });
 
 /** A local date and time of day in a zone, as an instant. */
-function localInstant(date: string, time: string, zone: string): number {
+export function localInstant(date: string, time: string, zone: string): number {
   const [h = 0, m = 0] = time.split(":").map(Number);
   // The wall clock that many minutes after the day's midnight, set right across a clock change.
   const guess = localMidnight(date, zone) + (h * 60 + m) * MINUTE;
@@ -3114,7 +3124,10 @@ function localInstant(date: string, time: string, zone: string): number {
 }
 
 /** The local date and time of day of an instant in a zone. */
-function localOf(instant: string, zone: string): { date: string; time: string; weekday: string } {
+export function localOf(
+  instant: string,
+  zone: string,
+): { date: string; time: string; weekday: string } {
   const parts = new Intl.DateTimeFormat("en-GB", {
     timeZone: zone,
     hourCycle: "h23",
@@ -3244,7 +3257,9 @@ export const classMove = defineTool({
           clashes: twice,
         };
       }
-      await ctx.ops.call("record.update", { object: CLASS, id: input.classId, values: times });
+      await sayWhoHas(ctx, { roomId: text(v.room), ...times, except: input.classId }, () =>
+        ctx.ops.call("record.update", { object: CLASS, id: input.classId, values: times }),
+      );
       return { result: "changed" as const, added: [], moved, cancelled: none, clashes: twice };
     }
     const seriesId = text(v.series);
@@ -3258,6 +3273,11 @@ export const classMove = defineTool({
     const retimed =
       input.time !== text(series.values.time) || input.length !== num(series.values.length);
     const from = [was.date, input.date].sort()[0] as string;
+    const inRoom = text(series.values.room);
+    if (inRoom) {
+      const row = { weekdays: [to], time: input.time, length: input.length };
+      await refuseOverBooked(ctx, inRoom, [row], from);
+    }
     const swapped = WEEKDAY_ORDER.filter(
       (d) => (d === to || days.includes(d)) && (d === to || d !== was.weekday),
     );

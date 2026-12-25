@@ -37,7 +37,16 @@ import {
 } from "@composable-os/sdk";
 import { membershipsDashboards } from "./dashboards.ts";
 import { buyPlan, plans, savePlan, staffPlans } from "./plan-tools.ts";
-import { buy, givePass, holdings, mine, passTypes, voidPass } from "./tools.ts";
+import {
+  buy,
+  givePass,
+  holdings,
+  mine,
+  passTypes,
+  roomPlans,
+  roomPlansSave,
+  voidPass,
+} from "./tools.ts";
 
 /** Who a plan or pass is for by age, which anyone deciding on one reads (ADR 2041). */
 const AGE_READS = [AGES.from, AGES.to, AGES.in];
@@ -245,6 +254,17 @@ const SPENDS_ON_SESSIONS = {
 
 const SPENDS_ON = [SPENDS_ON_CLASSES, SPENDS_ON_SESSIONS];
 
+/**
+ * A room its member books for themselves (`bookings.roombooking`, stage 158), when their plan
+ * includes the room. Counted on its own, so a sauna never uses up a class, and against the plan as it
+ * is now: a room added to a plan is every member's on it, new and old (ADR 2182).
+ */
+const SPENDS_ON_ROOMS = {
+  object: "bookings.roombooking",
+  when: [{ field: "roomId", in: "plan.rooms", empty: "none" as const }],
+  apart: { uses: "plan.roomUses", per: "week" as const },
+};
+
 const RUNNING = ["trialing", "active", "past_due", "unpaid", "paused"] as const;
 
 /** A membership follows its subscription: the host moves it from any running state to another. */
@@ -343,6 +363,26 @@ export default defineExtension({
         },
         ...limits(false),
         ...WINDOW,
+        // Set beside the room, on Bookings' Rooms screen (roomPlansSave).
+        rooms: {
+          type: "relation",
+          label: "Rooms it includes",
+          to: "bookings.room",
+          many: true,
+          description:
+            "Rooms {term:customers} on this plan book at no extra cost. Empty: none. A change " +
+            "reaches everyone on the plan at once.",
+          personApproves: true,
+        },
+        roomUses: {
+          type: "number",
+          label: "Room bookings a week",
+          min: 1,
+          max: 100,
+          step: 1,
+          description: "All its rooms together. Empty: as often as each room allows.",
+          personApproves: true,
+        },
         ...ageFields(),
         trialDays: {
           type: "number",
@@ -419,6 +459,8 @@ export default defineExtension({
           "weekdays",
           "fromMinute",
           "untilMinute",
+          "rooms",
+          "roomUses",
           ...AGE_READS,
           "trialDays",
           "opensDays",
@@ -665,7 +707,7 @@ export default defineExtension({
           live: ["trialing", "active", "past_due"],
           // An unlimited plan: empty uses is unlimited here, and only here.
           emptyIsUnlimited: true,
-          spendsOn: SPENDS_ON,
+          spendsOn: [...SPENDS_ON, SPENDS_ON_ROOMS],
           // The plan's own booking window (ADR 2130), for as long as they hold it.
           windows: { opensDays: "plan.opensDays", closesMinutes: "plan.closesMinutes" },
         },
@@ -1114,6 +1156,8 @@ export default defineExtension({
     voidPass,
     staffPlans,
     savePlan,
+    roomPlans,
+    roomPlansSave,
   },
   dashboards: membershipsDashboards,
   // Staff screens in the product's admin (stage 47, ADR 0660): a person's memberships and passes,

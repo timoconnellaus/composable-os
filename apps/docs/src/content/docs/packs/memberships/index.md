@@ -45,6 +45,8 @@ Bookings'. It needs no Programs.
   types and the services it covers (empty: every one); the days and times of day it allows. Each
   is copied from the plan or pass type onto what it grants, and nobody but the host changes it.
 
+- **Rooms**: a plan may include rooms members book (`rooms`), with so many bookings a week or month
+  (`roomUses`), counted apart from its classes. A pass does not include a room.
 - **Ages**: a plan or a pass type may be for some ages (6 to 12, 18 and over). It goes by the age of
   the person who will hold it, never of who pays.
 

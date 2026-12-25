@@ -22,7 +22,7 @@
 
 - [Bookings: data model](https://docs.composableos.dev/packs/bookings/data-model/)
 - [Bookings: decisions](https://docs.composableos.dev/packs/bookings/decisions/)
-- [Bookings](https://docs.composableos.dev/packs/bookings/): A gym's or studio's timetable and the bookings members make on it, with places, waitlists, spending a membership's uses, attendance and drop-ins; and one to ones, which members or staff book.
+- [Bookings](https://docs.composableos.dev/packs/bookings/): A gym's or studio's timetable and the bookings members make on it, with places, waitlists, spending a membership's uses, attendance and drop-ins; one to ones and rooms, which members or staff book.
 - [Bookings: messages](https://docs.composableos.dev/packs/bookings/messages/)
 - [Bookings: permissions and roles](https://docs.composableos.dev/packs/bookings/permissions/)
 - [Bookings: screens](https://docs.composableos.dev/packs/bookings/screens/)
@@ -319,11 +319,15 @@
 - [bookings-native-member-app](https://docs.composableos.dev/reference/blocks/bookings-native-member-app/): A gym's phone app for its members: the five tabs a member gets on the shared app shell (native-app): Home, Book, Calendar, Training and Account (ADR 2010, the owner's drawings in .kim/mockups/gym/five-tabs/; its screens under the tabs follow .kim/mockups/gym/members-app-two-themes/the-members-app.html).
 - [bookings-native-one-to-ones](https://docs.composableos.dev/reference/blocks/bookings-native-one-to-ones/): One to ones on a gym's phone app: what a member can book, under Book.
 - [bookings-native-parts](https://docs.composableos.dev/reference/blocks/bookings-native-parts/): A member's code to check in at the door: the code to scan, its digits to type instead, and when the next one comes.
+- [bookings-native-rooms](https://docs.composableos.dev/reference/blocks/bookings-native-rooms/): The rooms a member can book on a gym's phone app: a sauna, a recovery room, a court.
 - [bookings-native-timetable](https://docs.composableos.dev/reference/blocks/bookings-native-timetable/): The timetable in the gym's app (stage 31a, decision 9; stage 154: the days, the filter, cancelled classes, stand-ins and joining online; drawn by TimetableView, FilterSheet and ClassView, all written by hand to match the mock-ups the owner agreed, ADR 1770): book and cancel with the membership or pass a member already holds.
 - [bookings-one-to-one-parts](https://docs.composableos.dev/reference/blocks/bookings-one-to-one-parts/): What the pages of a one to one are built from, for a member on the website and for staff: a page with its way back, one choice of a few as tiles, one of a list as rows, and a day's start times.
 - [bookings-one-to-one-setup](https://docs.composableos.dev/reference/blocks/bookings-one-to-one-setup/): One to ones, set up by staff under Class settings: each one there is, and whether customers can book it.
 - [bookings-one-to-ones](https://docs.composableos.dev/reference/blocks/bookings-one-to-ones/): One to ones on a business's website, for a signed-in member: what can be booked, then their own coming up.
 - [bookings-parts](https://docs.composableos.dev/reference/blocks/bookings-parts/): The parts the bookings screens share: the sheet a class opens in, and the website's page, timetable and bookings at phone and desktop widths.
+- [bookings-room-day](https://docs.composableos.dev/reference/blocks/bookings-room-day/): One day of the rooms at the desk: every room side by side on an hour scale, or one of them, with who has it, the classes in it and the times it is kept for something else.
+- [bookings-room-setup](https://docs.composableos.dev/reference/blocks/bookings-room-setup/): Rooms, set up by staff under Class settings: each room there is, what it is for, when it is open and how much it is booked.
+- [bookings-rooms](https://docs.composableos.dev/reference/blocks/bookings-rooms/): The rooms a member can book on a business's website, then their own bookings coming up.
 - [bookings-screen-classes](https://docs.composableos.dev/reference/blocks/bookings-screen-classes/): Today's classes on a wall screen (stage 83 step 5; decision 17): from the booking system's timetable as last loaded from a file (`x.bookings.screenClasses`), not this pack's classes.
 - [bookings-settings](https://docs.composableos.dev/reference/blocks/bookings-settings/): Class settings (stage 153, ADR 2132; the mock-up .kim/mockups/gym/classes, `set`): how classes are booked, as sentences in the order they happen: Booking, Cancelling, Waitlist, On the day.
 - [bookings-staff-timetable](https://docs.composableos.dev/reference/blocks/bookings-staff-timetable/): The small card beside a class pressed on the desk's week (the owner, 2026-12-17): what is changed most, who coaches that date, without leaving the week.

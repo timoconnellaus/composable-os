@@ -164,6 +164,8 @@ const fixture = (id: string, granted = false) =>
             options: options("booked", "attended", "no_show"),
           },
           markedAt: at("Marked at"),
+          amount: { type: "currency", label: "To pay" },
+          paidAt: at("Paid on"),
           ...anywayFields(),
         },
         states: {
@@ -188,7 +190,12 @@ const fixture = (id: string, granted = false) =>
           enter: ["booked"],
           at: "startsAt",
           anyway: "anywayRules",
-          came: { state: "attended", ends: "endsAt", at: "markedAt" },
+          came: {
+            state: "attended",
+            ends: "endsAt",
+            at: "markedAt",
+            paid: { amount: "amount", at: "paidAt" },
+          },
         },
       },
       booking: {
@@ -344,6 +351,9 @@ it("the declaration passes the contract, and its mistakes are named", () => {
   const paths = validateManifest(broken).issues.map((i) => i.path);
   expect(paths).toContain("objects.booking.personRules.came.ends");
   expect(paths).toContain("objects.booking.personRules.came.at");
+  broken.objects.session.personRules.came.paid = { amount: "name", at: "name" };
+  const paid = validateManifest(broken).issues.filter((i) => i.path.endsWith("came.paid"));
+  expect(paid).toHaveLength(2);
   broken.objects.booking.personRules.came = { state: "nope", ends: "klass.endsAt" };
   expect(validateManifest(broken).issues.map((i) => i.path)).toContain(
     "objects.booking.personRules.came",
@@ -573,6 +583,42 @@ describe("only for what they have booked", () => {
     expect((await asks(who, minutes(AT_10, 76))).code).toBeNull();
     await settings({ opensBefore: 30 });
     expect((await asks(who)).code).toBe(CODE);
+  });
+});
+
+describe("something booked with money still to pay", () => {
+  it("opens nothing by itself, and a plan that opens the door still does", async () => {
+    const who = await someone();
+    const session = (values: Record<string, unknown>) =>
+      create(`${EXT}.session`, {
+        name: "S",
+        person: who.principal.personId,
+        startsAt: AT_10,
+        endsAt: minutes(AT_10, 60),
+        ...values,
+      });
+    const owed = await session({ amount: 3000 });
+    const words = "Pay for Session at the desk to get in.";
+    expect((await asks(who)).reason).toMatchObject({ code: "owing", step: "message", words });
+    expect((await asks(who, AT_22)).reason?.code).toBe("no_plan");
+    await staff("record.update", {
+      object: `${EXT}.session`,
+      id: owed,
+      values: { paidAt: AT_10 },
+    });
+    expect((await asks(who)).code).toBe(CODE);
+    // Something paid for lets them in, whatever else is still to pay; so does a plan.
+    await session({ amount: 3000 });
+    expect((await asks(who)).code).toBe(CODE);
+    const planned = await onPlan();
+    await create(`${EXT}.session`, {
+      name: "S",
+      person: planned.principal.personId,
+      startsAt: AT_10,
+      endsAt: minutes(AT_10, 60),
+      amount: 3000,
+    });
+    expect((await asks(planned)).code).toBe(CODE);
   });
 });
 

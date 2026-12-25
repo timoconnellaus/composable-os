@@ -2735,6 +2735,19 @@ export interface CoreStaffTimeTable {
   margin_after: Generated<number>;
 }
 
+/** A thing taken by the place (ADR 2180): how many people a record brings, of how many places. */
+export interface CoreThingShareTable {
+  object_type: string;
+  record_id: string;
+  thing_object: string;
+  thing_record: string;
+  /** Unix seconds with the margins, half-open. */
+  starts: number;
+  ends: number;
+  people: number;
+  places: number;
+}
+
 /**
  * Migration 1095 (stage 49, ADR 0765): a live occupant's claim on a thing (a room), kept by
  * triggers on the declaring object's table. The database refuses two overlapping claims of one
@@ -6153,6 +6166,7 @@ export interface CoreDatabase {
   core_recurrence_exception: CoreRecurrenceExceptionTable;
   core_recurrence_guard: CoreRecurrenceGuardTable;
   core_staff_time: CoreStaffTimeTable;
+  core_thing_share: CoreThingShareTable;
   core_thing_time: CoreThingTimeTable;
   core_staff_qualification: CoreStaffQualificationTable;
   core_certificate: CoreCertificateTable;

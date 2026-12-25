@@ -1912,6 +1912,7 @@ describe("blocks (criterion 10)", () => {
       "bookings.mine",
       "bookings.bookings",
       "bookings.oneToOnes",
+      "bookings.rooms",
       "bookings.coaches",
       "memberships.memberships",
     ]);

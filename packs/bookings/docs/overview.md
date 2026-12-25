@@ -1,9 +1,9 @@
 ---
 title: Bookings
-summary: A gym's or studio's timetable and the bookings members make on it, with places, waitlists, spending a membership's uses, attendance and drop-ins; and one to ones, which members or staff book.
+summary: A gym's or studio's timetable and the bookings members make on it, with places, waitlists, spending a membership's uses, attendance and drop-ins; one to ones and rooms, which members or staff book.
 stage: 31
 spec: docs/stages/31-bookings.md
-adrs: [0404, 0500, 0501, 0502, 0503, 0504, 0505, 0506, 0507, 0520, 0550, 0551, 0552, 0553, 0560, 0570, 0571, 0572, 0600, 0620, 0621, 0723, 0724, 0760, 0761, 0762, 0763, 0764, 0765, 0980, 1350, 2040, 2041, 2060, 2061, 2063, 2120, 2121, 2122, 2123, 2140, 2141, 2142, 2143, 2144, 2145, 2462]
+adrs: [0404, 0500, 0501, 0502, 0503, 0504, 0505, 0506, 0507, 0520, 0550, 0551, 0552, 0553, 0560, 0570, 0571, 0572, 0600, 0620, 0621, 0723, 0724, 0760, 0761, 0762, 0763, 0764, 0765, 0980, 1350, 2040, 2041, 2060, 2061, 2063, 2120, 2121, 2122, 2123, 2140, 2141, 2142, 2143, 2144, 2145, 2180, 2181, 2182, 2183, 2462]
 ---
 
 ## What it is for
@@ -21,6 +21,10 @@ personal training session, a first assessment, a massage), booked by staff for a
 member themselves on the phone app or the website, with one of its coaches, paid from a pass or
 membership that covers sessions or at the desk. A coach is never booked into a session over a class, a duty
 or another session, and a private room is never taken twice.
+
+And it lets members book a room for themselves (a sauna, a recovery room, a studio, a court), whole or
+by the place, for so long and so many people, inside the room's hours and its own limits. Their
+membership's plan includes it, or they pay its price at the business.
 
 It requires no other pack: its class types are its own. It spends the uses that
 [Memberships](/packs/memberships/) holds, when that pack is installed. The Programs pack, a gym's
@@ -87,6 +91,17 @@ training, requires Bookings and assigns its class programs to Bookings' class ty
   Staff book one from its list with "Book an appointment", which calls `bookAppointment`: the
   coach and room must be free, and it spends a session of what the client holds unless they paid
   at the desk.
+
+- **What a room says of being booked**: off until a person opens it to members (`bookable`). Whole or by
+  the place, the most people, its photo and words, when it is open, minutes between starts and kept free
+  after, how far ahead, the most one person has in a day and a week, two in a row or not, until when a
+  booking is free to change, and its ages.
+- **Room length** and **room price** (`bookings.roomlength`, `bookings.roomprice`): the minutes a room is
+  booked for, with a price for members, for everyone else and for each extra person; and another price for
+  starts on some days between two times. Where two cover a start, the lower is charged.
+- **Room booking** (`bookings.roombooking`): a room one person has for a time: who for, how many, what paid
+  and what is owed. Booked, cancelled, moved, or cancelled by the business.
+- **Blocked time** (`bookings.roomblock`): a time staff keep a room for something else.
 
 ## How the pieces fit
 
@@ -224,15 +239,25 @@ are booked, from the day view. It is placed in no menu: the screen says it leads
    (`coachTimes`, `coachBookNext`). Another coach's is answered as not there.
 13. **Set one up.** The One to ones screen reads and saves it whole (`oneToOneSetup`, `oneToOneSave`,
    a person only), and says why nobody can book it yet: nobody gives it, or they have no hours set.
-14. **Read about a coach.** Anybody opens the list of coaches (`coaches`) or one coach's page
+14. **Book a room.** A member sees the rooms open to them (`rooms`), the free times with the price of each
+   (`roomTimes`), what pays and until when it can be changed (`roomCheck`), then books (`bookRoom`), for
+   themselves or a linked child. They read theirs (`myRooms`), move one (`moveRoom`) or cancel it
+   (`cancelRoom`) while it is free to change; after that neither, and they are told they can still come.
+15. **The rooms at the desk.** Staff see a day of the rooms (`roomDay`), pick a time for someone
+   (`roomSlots`) and book it (`roomFor`), told first what it passes; move, cancel or mark one paid
+   (`roomMoveFor`, `roomCancelFor`, `roomPaid`). Blocking a time (`roomBlock`, `roomUnblock`) shows who is in
+   the way, and cancels them only when asked again.
+16. **Set a room up.** Rooms in the settings reads and saves a room whole (`roomSetup`, `roomSave`, a person
+   only). With Memberships installed, the plans that include it are set there too.
+17. **Read about a coach.** Anybody opens the list of coaches (`coaches`) or one coach's page
    (`coachPage`), from a class, a one to one or the site, while `coachPages` is on. A coach reads and
    changes their own words (`myCoachPage`, `myCoachPageSave`), which show straight away, or wait when
    `coachWords` is "checked": somebody else on the staff then reads them (`coachWords`) and shows or drops
    them (`coachWordsCheck`).
-15. **Tell people.** The host emails confirmations, waitlist news, changes, cancellations, a
+18. **Tell people.** The host emails confirmations, waitlist news, changes, cancellations, a
    reminder before the class with an add-to-calendar file, and drop-in refunds; staff are told of
    a class whose list was not taken.
-16. **Ask for feedback.** Choose a Forms form in the settings; members ticked as come are asked
+19. **Ask for feedback.** Choose a Forms form in the settings; members ticked as come are asked
    by email (`feedbackAfterClass`) and in the app, and answer once by their personal link.
 
 ## What is built
@@ -261,6 +286,9 @@ Stage 31a's steps 3 to 9, as the code has them:
   calendar file and also a text where the business turns texts on;
 - a page about each coach (stage 186), in the app and on the website, with My page for the coach and
   "Their page" on the coach's record; the certificates on it are Rostering's, by name only;
+- rooms members book (stage 158): whole or by the place, prices by length and time of day, plans that
+  include one, the phone, website and My account screens, the desk's day of rooms with blocked times, the
+  set-up screen, and the booked and cancelled emails;
 - the member's Calendar tab (stage 142): everything booked for them and their children, by any pack, with
   a class booking's own page to change or cancel it (`bookings-native-calendar`);
 - feedback after a class by a personal link to a Forms form (stage 29's step 5);
@@ -289,4 +317,4 @@ Stage 31a's steps 3 to 9, as the code has them:
   class's list show a booking made anywhere else within a couple of seconds, with no reload.
 
 Not in the code: `cos bookings import` (31a's step 10), and outside practitioners, paying by card
-for a session and standing appointments ([stage 49](/planned/)'s later steps).
+for a session or a room and standing appointments ([stage 49](/planned/)'s later steps).

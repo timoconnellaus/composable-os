@@ -269,7 +269,8 @@ extension declares it; it never implements it. Each behaviour the platform has i
   (Leads: `status`).
 - **`personRules`** on an object whose records book a Person: the host asks whether they may book
   before one is made (ADR 2060). `came: { state, ends }` names the state that says they came, and the
-  host then keeps a visit for it (ADR 2290): never keep a second count of who came. Shipped packs
+  host then keeps a visit for it (ADR 2290): never keep a second count of who came.
+  `came.paid: { amount, at }` keeps the door shut for one with money still to pay. Shipped packs
   only. See `PersonRulesSpec` in `packages/sdk/src/person-rules.ts` and Bookings' `booking`.
 - **`states`** on an object: a fixed state machine, for a lifecycle whose states you set in code
   (a request is submitted, approved or rejected) where `stages` is for ones admins edit. Declare
@@ -483,7 +484,7 @@ extension declares it; it never implements it. Each behaviour the platform has i
 - **`occupies`** on an object whose records take a room, chair or hall for their time (a class in
   a private room): `occupies: { thing: "<relation to another of your objects, one or many>",
   starts, ends (both required datetime fields), live: [<states in which it takes it>], before?: { field }, after?: { field },
-  only?: "<a boolean field of the thing>" }`. The host refuses, in the database, two live records
+  only?: "<a boolean field of the thing, or a list: any of them>" }`. The host refuses, in the database, two live records
   on one thing at an overlapping time, across every object that declares it, for every writer
   (`conflict`, `rule: "room_taken"`, naming no other record). `before` and `after` are minutes
   kept free (a number field, or `relation.field`: a service's buffer). With `only`, just the
@@ -491,8 +492,11 @@ extension declares it; it never implements it. Each behaviour the platform has i
   never). Never check whether a room is free in a tool. For the room calendar (`rooms.week`,
   `rooms.check`, read by a shipped pack's tool), `provisional: [<live states shown as held>]` and
   `title: "<a text or select field, or relation.field of one of your objects>"` (never the
-  client's name; left out, the object's label). See `OccupiesSpec` in
-  `packages/sdk/src/occupies.ts` and ADRs 0765 and 0844.
+  client's name; left out, the object's label). `people: { field, most, shared }` lets people who
+  booked apart share a thing up to its most (stage 158), and `open: { person, when, length, step,
+  ahead?, inDay?, inWeek?, inRow? }` lets customers book it on its free times (`rooms.free`), held to
+  those limits on the write. See `OccupiesSpec` in `packages/sdk/src/occupies.ts` and ADRs 0765, 0844,
+  2180 and 2181.
 - **`located`** on an object whose records are each at one of the business's locations (a room, a
   series, a class, a duty shift): `located: { field: "<a required relation to one location>" }`
   (`{ type: "relation", to: "location", required: true }`), or `located: { path:

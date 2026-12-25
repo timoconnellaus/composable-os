@@ -29,19 +29,24 @@ export function calendarTab({
   openers?: EntryOpeners;
   /** Saves one entry to the phone's own calendar (the app's, with the phone's permission). */
   addToPhone?: AddToPhone;
-}): (context: { at?: string | undefined; open: (tab: "book") => void }) => ReactNode {
+}): (context: {
+  at?: string | undefined;
+  open: (tab: "book") => void;
+  /** What "Nothing booked" offers: the member app says it, by what there is to book. */
+  bookLabel?: string;
+}) => ReactNode {
   const pages: EntryOpeners = {
     [BOOKING]: (opened) => <BookingPage bookings={bookings} {...opened} />,
     ...openers,
   };
-  return ({ at, open }) => (
+  return ({ at, open, bookLabel = t("gym.app.home.bookAClass") }) => (
     <CalendarScreen
       title={t("gym.app.titleCalendar")}
       calendar={calendar}
       openers={pages}
       // A link into the app names a class booking (an email about one).
       at={at ? { kind: BOOKING, id: at } : null}
-      book={{ label: t("gym.app.home.bookAClass"), onPress: () => open("book") }}
+      book={{ label: bookLabel, onPress: () => open("book") }}
       {...(addToPhone ? { addToPhone } : {})}
     />
   );

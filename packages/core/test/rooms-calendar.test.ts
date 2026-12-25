@@ -376,6 +376,7 @@ describe("rooms.week", () => {
         takenFrom: at("02", "06:00"),
         takenTo: at("02", "07:00"),
         provisional: false,
+        people: null,
       },
       {
         thing: { object: ROOM, id: studio, name: "Week studio" },
@@ -389,6 +390,7 @@ describe("rooms.week", () => {
         takenFrom: at("02", "09:00"),
         takenTo: at("02", "10:00"),
         provisional: false,
+        people: null,
       },
       ...[floor, hall].sort().map((id) => ({
         thing: { object: ROOM, id, name: id === hall ? "Week hall" : "Week floor" },
@@ -402,6 +404,7 @@ describe("rooms.week", () => {
         takenFrom: at("03", "10:00"),
         takenTo: at("03", "16:00"),
         provisional: false,
+        people: null,
       })),
       {
         thing: { object: ROOM, id: studio, name: "Week studio" },
@@ -414,6 +417,7 @@ describe("rooms.week", () => {
         takenFrom: at("04", "17:30"),
         takenTo: at("04", "22:15"),
         provisional: true,
+        people: null,
       },
       {
         thing: { object: ROOM, id: hall, name: "Week hall" },
@@ -426,6 +430,7 @@ describe("rooms.week", () => {
         takenFrom: at("05", "18:00"),
         takenTo: at("05", "20:00"),
         provisional: false,
+        people: null,
       },
     ]);
     const json = JSON.stringify(out);
@@ -454,6 +459,7 @@ describe("rooms.week", () => {
         takenFrom: at("04", "17:30"),
         takenTo: at("04", "22:15"),
         provisional: null,
+        people: null,
       },
     ]);
   });

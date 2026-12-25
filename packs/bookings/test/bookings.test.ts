@@ -137,6 +137,11 @@ describe("bookings pack (test host)", () => {
       // Stage 154: the business's own words for a class.
       "label",
       "room",
+      // Stage 158: a room's lengths, their other prices, who has it, and time kept for something else.
+      "roomlength",
+      "roomprice",
+      "roombooking",
+      "roomblock",
       "staffmember",
       "series",
       "class",
@@ -335,6 +340,12 @@ describe("bookings pack (test host)", () => {
       // A coach's page (stage 186): certificates by name, and whether there are pages at all.
       "staffing.certificates.shown",
       "extensionSettings.shown",
+      // Rooms (stage 158): a room's free times, which of its limits a time booked at the desk passes,
+      // and what is in the rooms.
+      "rooms.free",
+      "rooms.passes",
+      "rooms.week",
+      "rooms.check",
     ]);
     const rules = m.objects.classtype?.fields ?? {};
     for (const name of [
@@ -397,6 +408,14 @@ describe("bookings pack (test host)", () => {
       // Coaches and a coach's page (stage 186).
       ["coaches", ["customer", "public"], "read"],
       ["coachPage", ["customer", "public"], "read"],
+      // Rooms a member books (stage 158).
+      ["rooms", ["customer", "public"], "read"],
+      ["roomTimes", ["customer", "public"], "read"],
+      ["roomCheck", ["customer"], "read"],
+      ["bookRoom", ["customer"], "write"],
+      ["myRooms", ["customer"], "read"],
+      ["cancelRoom", ["customer"], "write"],
+      ["moveRoom", ["customer"], "write"],
       // A paired screen reads today's classes from the timetable file: times, names, coaches.
       ["screenClasses", ["device"], "read"],
     ]);
@@ -1198,7 +1217,7 @@ describe("bookings pack (test host)", () => {
       starts: "startsAt",
       ends: "endsAt",
       live: ["scheduled", "done"],
-      only: "exclusive",
+      only: ["exclusive", "bookable"],
       // The room calendar shows it by its title (stage 57, ADR 0844).
       title: "title",
     });

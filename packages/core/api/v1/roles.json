@@ -518,6 +518,14 @@
         "x.bookings.moveAppointment",
         "x.bookings.oneToOnePaid",
         "x.bookings.returnUse",
+        "x.bookings.roomBlock",
+        "x.bookings.roomCancelFor",
+        "x.bookings.roomDay",
+        "x.bookings.roomFor",
+        "x.bookings.roomMoveFor",
+        "x.bookings.roomPaid",
+        "x.bookings.roomSlots",
+        "x.bookings.roomUnblock",
         "x.bookings.staffMemberDay"
       ]
     },
@@ -643,7 +651,11 @@
       "pack": "memberships",
       "label": "memberships:plans",
       "restricted": false,
-      "operations": ["x.memberships.savePlan"]
+      "operations": [
+        "x.memberships.roomPlans",
+        "x.memberships.roomPlansSave",
+        "x.memberships.savePlan"
+      ]
     },
     {
       "permission": "reviews:ask",
@@ -896,9 +908,17 @@
             "export": "OneToOnes"
           }
         },
+        "rooms": {
+          "label": "Rooms",
+          "order": 12,
+          "web": {
+            "block": "bookings-rooms",
+            "export": "Rooms"
+          }
+        },
         "coaches": {
           "label": "{Term:staffmembers}",
-          "order": 12,
+          "order": 13,
           "web": {
             "block": "bookings-coaches",
             "export": "CoachList"
