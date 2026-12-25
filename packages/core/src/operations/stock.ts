@@ -731,7 +731,7 @@ export const stockCountAs = defineOperation({
     ctx.write(
       tieStatement(name, id, as, ctx.now),
       countedGuard(ctx.db, name, id, as),
-      liveGuard(ctx.db, as.object, as.id),
+      liveGuard(ctx, as.object, as.id),
     );
     watchLow(ctx, name, [id]);
     watchLow(ctx, as.object, [as.id]);

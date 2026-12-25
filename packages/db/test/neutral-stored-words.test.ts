@@ -39,6 +39,10 @@ beforeAll(async () => {
     kind("k-injury", "coaches", "coaches"),
     kind("k-mixed", "coaches", "staff"),
     kind("k-private", "sensitive", "coaches"),
+    // Written, then its kind's lowest level raised: the note stays below it (ADR 0833).
+    kind("k-raised", "coaches", "coaches"),
+    note("n-raised", "coaches", "k-raised"),
+    "UPDATE core_note_kind SET default_level = 'sensitive', lowest_level = 'sensitive' WHERE id = 'k-raised'",
     note("n-coaches", "coaches", "k-injury"),
     note("n-record", "coaches", "k-injury", true),
     note("n-staff", "staff", "k-mixed"),
@@ -62,6 +66,7 @@ describe("the neutral words over a business's rows", () => {
     ).toEqual([
       { id: "n-coaches", level: "carers", updated_at: AT },
       { id: "n-private", level: "sensitive", updated_at: AT },
+      { id: "n-raised", level: "carers", updated_at: AT },
       { id: "n-record", level: "carers", updated_at: AT },
       { id: "n-staff", level: "staff", updated_at: AT },
     ]);
@@ -73,6 +78,7 @@ describe("the neutral words over a business's rows", () => {
       { id: "k-injury", default_level: "carers", lowest_level: "carers" },
       { id: "k-mixed", default_level: "carers", lowest_level: "staff" },
       { id: "k-private", default_level: "sensitive", lowest_level: "carers" },
+      { id: "k-raised", default_level: "sensitive", lowest_level: "sensitive" },
     ]);
     expect(
       await rows(

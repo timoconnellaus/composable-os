@@ -13,11 +13,11 @@
 import type { CoreDatabase } from "@composable-os/db";
 import { CompiledQuery, type Kysely, sql } from "kysely";
 import { NotFoundError, ValidationError } from "../errors.ts";
-import { objectTableOf } from "../extensions/schema.ts";
 import { getObject, listObjects } from "../fields/index.ts";
 import type { ObjectDefinition } from "../fields/types.ts";
 import { newId } from "../ids.ts";
 import type { HandlerContext } from "../operation.ts";
+import { visibleSource } from "../visibility/index.ts";
 
 /** The record a thing sold is counted as, and the place its sales come off first. */
 export interface CountedAs {
@@ -185,11 +185,11 @@ export function untieAllStatement(object: string, now: string): CompiledQuery {
 }
 
 /** Fails the batch when a record something is being counted as is in the Trash by then. */
-export function liveGuard(db: Kysely<CoreDatabase>, object: string, id: string): CompiledQuery {
-  const table = objectTableOf(object);
-  if (!table) throw new NotFoundError(object, id);
-  return sql`INSERT INTO core_write_guard (kind, object_type, record_id, expected) SELECT 'unmoved', CAST(${object} AS text), CAST(${id} AS text), -1 WHERE NOT EXISTS (SELECT 1 FROM ${sql.table(table)} WHERE id = ${id} AND deleted_at IS NULL)`.compile(
-    db,
+export function liveGuard(ctx: HandlerContext, object: string, id: string): CompiledQuery {
+  const definition = getObject(object);
+  if (!definition) throw new NotFoundError(object, id);
+  return sql`INSERT INTO core_write_guard (kind, object_type, record_id, expected) SELECT 'unmoved', CAST(${object} AS text), CAST(${id} AS text), -1 WHERE NOT EXISTS (SELECT 1 FROM ${visibleSource(ctx, definition, "r")} WHERE r.id = ${id})`.compile(
+    ctx.db,
   );
 }
 
