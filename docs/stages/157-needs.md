@@ -82,4 +82,4 @@ opening and closing times for asking; an alert to staff's phones when someone as
 
 ## Status
 
-- **All steps** — in progress — branch `claude/project-thread-2vciy9` — Needs on class types, one to ones, plans, pass types and the door, Ask first, plans named in a refusal; ADRs 2170-2173, no migration
+- **All steps** — built — PR #1337 — Needs on class types, one to ones, plans, pass types and the door, Ask first, plans named in a refusal; ADRs 2170-2173, no migration
