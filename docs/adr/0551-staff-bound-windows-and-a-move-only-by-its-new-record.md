@@ -45,3 +45,8 @@ back for nothing.
 check), `apps/runner/test/bookings-attendance.test.ts` (a move with its use, full, a use that
 cannot be spent, already booked, a direct write to `moved`, after the class started, desk-paid,
 the hand-on, a held place not taken).
+
+## Amended 2026-12-25 (stage 152, [ADR 2121](2121-a-customer-picks-the-time-and-moves-their-own.md))
+
+A customer may make the new record of a move too, for a record of their own, where the object lists
+that move by `customer` and inside its window. Somebody else's record is answered as not found.

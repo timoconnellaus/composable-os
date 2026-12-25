@@ -2002,6 +2002,20 @@ export default defineExtension({
       sort: { field: "updatedAt", direction: "desc" },
       columns: ["title", "class", "person", "updatedAt"],
     },
+    // What the desk still has to take money for (stage 152): "Mark paid" is on each one's page.
+    appointmentsToPay: {
+      label: "To pay",
+      object: "bookings.appointment",
+      filter: {
+        and: [
+          { field: "owes", op: "eq", value: true },
+          { field: "paidAt", op: "is_null" },
+          { field: "state", op: "in", value: ["booked", "attended", "no_show", "late_cancelled"] },
+        ],
+      },
+      sort: { field: "startsAt", direction: "asc" },
+      columns: ["title", "person", "staffMember", "startsAt", "amount", "state"],
+    },
     // Step 9's saved views: this month's, by when the booking last changed (became one).
     noShowsThisMonth: {
       label: "No-shows this month",

@@ -102,7 +102,10 @@ export const gym = defineProduct({
         key: "appointments",
         label: "Appointments",
         icon: "calendar-clock",
-        holds: [{ list: "bookings.appointment" }],
+        holds: [
+          { list: "bookings.appointment" },
+          { list: "bookings.appointment", view: "appointmentsToPay" },
+        ],
       },
       {
         key: "weeklyClasses",

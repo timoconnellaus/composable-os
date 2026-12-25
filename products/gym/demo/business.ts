@@ -759,7 +759,7 @@ export function appointmentSteps(o: DemoOptions, r: Random, list: Member[]): Dem
         key: "service:massage",
         values: {
           title: "Massage",
-          description: "Remedial massage in the quiet room. Ring the desk to book.",
+          description: "Remedial massage in the quiet room. Call the desk to book.",
           length: 60,
           price: 110,
           bufferAfter: 15,

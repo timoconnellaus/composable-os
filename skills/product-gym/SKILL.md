@@ -89,9 +89,14 @@ the sidebar with its settings link, then the places across the business. The own
   dragged to another day or time or made longer, this week or every week, the gym is closed for
   a day or more and opened again, one location is shown alone, and a phone has a strip of the
   week's days over one day's hours; a change that touches booked classes says how many bookings
-  move or are cancelled first), Bookings, Appointments, Weekly
+  move or are cancelled first), One to ones (a coach's own day, `bookings/oneToOnes`: mark one done
+  or a no-show, then book the same client's next), Bookings, Appointments (everyone's, with what is
+  still to pay at the desk), Weekly
   classes ("New weekly class" takes a row for each time, each with its own days), Equipment (the
-  register and faults); Class settings.
+  register and faults); Class settings, where **One to ones** (`bookings/oneToOneSetup`, stage 152)
+  sets each one up on one screen with a member's phone beside it: lengths and prices, who gives it,
+  cancelling, what pays. A service is no longer a list there; its photo is on its own page, linked
+  from the screen. A gym already running keeps its services for the desk until it opens one.
 - **Programs**: Programs (the Programs pack's builder, `programs/builder`: the list, and a
   program opens in it to be edited where it stands; there is no generic list of programs), the
   Plan (`programs/plan`, stage 100: the classes' programs along the weeks, with "Next program" where
@@ -146,7 +151,9 @@ A member's page has six tabs: **Overview**, **Bookings**, **Training**, **Paymen
 The members' phone app opens on **Home** and has five tabs along the foot, always these (ADR 2010),
 on the platform's app shell (ADR 1790): **Home** (the next booking, pressed to open it, then the
 three newest posts in the News category; "Nothing booked" with "Book a class" when there is none),
-**Book** (the timetable; a switch to One to ones and Rooms shows once an app has them),
+**Book** (the timetable, and a switch to **One to ones** once the gym offers one: pick it, how long,
+who for, a coach or anyone free, a time, then what pays; a member's own and their children's coming
+up are under the list; the switch to Rooms shows once an app has them),
 **Calendar** (the member's bookings), **Training** (today's session, then the session, History and
 Progress over it) and **Account** (the shared account, with **Check-in code**, its PIN, and Sign
 out). The tabs are the Bookings pack's `bookings-native-member-app`. Another pack adds a card or a
