@@ -324,6 +324,11 @@ export interface ObjectDefinition {
    */
   calendarEntry?: CalendarEntryDefinition;
   /**
+   * Extension objects of a shipped pack: the object's part in its extension's circle, records
+   * people make for each other to read (stage 149, ADR 2090), as declared.
+   */
+  circle?: import("@composable-os/sdk").CircleManifest;
+  /**
    * Extension objects of a shipped pack: the public-write door (stage 29, ADR 0720), a form the
    * public answers, the submission the host makes, or a destination a form may also make.
    */

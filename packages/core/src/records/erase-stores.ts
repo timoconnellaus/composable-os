@@ -390,7 +390,10 @@ export async function queueEraseExtensions(ctx: HandlerContext, s: StoreSubject)
       const guestOwner =
         claimant?.sellable?.moves?.guest === true &&
         claimant.fields.find((f) => f.name === claimant.customer?.field)?.column === column;
-      if ((def.required || guestOwner) && !def.many && object) {
+      // What a person made in a circle (ADR 2090) goes with them, words and shown name: its
+      // maker is optional only because the business posts there too.
+      const circleMaker = claimant?.circle !== undefined && ownColumn === column;
+      if ((def.required || guestOwner || circleMaker) && !def.many && object) {
         gone.add(key);
         deleted.push({ object, id });
         ctx.write(CompiledQuery.raw(`DELETE FROM ${q(table)} WHERE id = ?`, [id]));

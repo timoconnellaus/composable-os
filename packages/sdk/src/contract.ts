@@ -10,6 +10,7 @@ import type { BillableSpec } from "./billable.ts";
 import type { CalendarEntrySpec } from "./calendar-entry.ts";
 import type { CapacitySpec, ClaimsSpec } from "./capacity.ts";
 import type { ChecklistsSpec } from "./checklists.ts";
+import type { CircleSpec } from "./circle.ts";
 import type { DiscountSpec } from "./discount.ts";
 import type { DocumentObjectNode, DocumentPathSpec, DocumentSchema } from "./document.ts";
 import type { DocumentRuleSpec } from "./document-rules.ts";
@@ -492,6 +493,13 @@ export interface ObjectSpec {
    * dependant's to their guardian. Only shipped extensions may declare it.
    */
   calendarEntry?: CalendarEntrySpec;
+  /**
+   * Records people make for each other to read (see CircleSpec, ADR 2090): this object's part in
+   * the extension's circle, a post, a reply to it, a report, a block, a pause, a group or who is
+   * in one. The host decides at the visibility seam who reads and makes each, whoever asks. Only
+   * shipped extensions and an org's own may declare it.
+   */
+  circle?: CircleSpec;
   /**
    * The public-write door (see IntakeSpec, ADR 0720): a form the public answers, the submission
    * the host makes from the answers, or another pack's record a form may also make. Only the
