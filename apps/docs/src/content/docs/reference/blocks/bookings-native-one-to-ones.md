@@ -1,0 +1,40 @@
+---
+title: "bookings-native-one-to-ones"
+description: "One to ones on a gym's phone app: what a member can book under Book, and their own coming up."
+editUrl: false
+---
+
+One to ones on a gym's phone app: what a member can book under Book, and their own coming up. Follows the owner's drawing (.kim/mockups/gym/coaching/, "book-a-coach" and "cancel-late"). The app puts it on Book beside the classes: const oneToOnes = useOneToOnesPart({ bookings, agreements, mediaUrl }); memberTabs({ …, book: oneToOnes ? [oneToOnes] : [] }) A business that offers customers none has no such switch at all.
+
+<img class="cos-screen cos-screen-native" src="/screens/bookings-native-one-to-ones.png" alt="bookings-native-one-to-ones, drawn with dummy data" width="390" height="844" loading="lazy" decoding="async" />
+
+Drawn with dummy data.
+
+|  |  |
+| --- | --- |
+| Skin | native |
+| Pack | [bookings](/packs/bookings/screens/) |
+| Add it | `cos add bookings-native-one-to-ones` |
+| Files | `one-to-ones-part.tsx`, `book-one-to-one.tsx`, `my-one-to-one.tsx`, `choices.tsx`, `page.tsx`, `LICENSE` |
+| Depends on | [native-agree](/reference/blocks/native-agree/), [native-base](/reference/blocks/native-base/) |
+| Packages | `@composable-os/client`, `@composable-os/pack-bookings` |
+
+## Operations it calls
+
+Through its hooks; the host decides what each caller may do.
+
+- [`me.family`](/reference/operations/me/#mefamily)
+- [`x.bookings.oneToOnes`](/packs/bookings/tools/#onetoones)
+- [`x.bookings.oneToOneTimes`](/packs/bookings/tools/#onetoonetimes)
+- [`x.bookings.oneToOneCheck`](/packs/bookings/tools/#onetoonecheck)
+- [`x.bookings.bookOneToOne`](/packs/bookings/tools/#bookonetoone)
+- [`x.bookings.myOneToOnes`](/packs/bookings/tools/#myonetoones)
+- [`x.bookings.cancelOneToOne`](/packs/bookings/tools/#cancelonetoone)
+- [`x.bookings.moveOneToOne`](/packs/bookings/tools/#moveonetoone)
+- [`me.agreements.due`](/reference/operations/me/#meagreementsdue)
+- [`me.agreements.accept`](/reference/operations/me/#meagreementsaccept)
+- [`me.agreements.asked`](/reference/operations/me/#meagreementsasked)
+- [`me.agreements.ask`](/reference/operations/me/#meagreementsask)
+- [`me.agreements.askBusiness`](/reference/operations/me/#meagreementsaskbusiness)
+
+Source: [packs/bookings/blocks/bookings-native-one-to-ones](https://github.com/timoconnellaus/composable-os/tree/main/packs/bookings/blocks/bookings-native-one-to-ones).

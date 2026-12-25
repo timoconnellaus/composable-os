@@ -194,7 +194,7 @@ Who teaches classes. Name, photo and bio are shown on the timetable.
 | Title field | `name` |
 | Listed in | Settings (a set-up list) |
 | Suggested place | `bookings` |
-| Behaviours | [`byHand`](/reference/behaviours/#byhand), [`unique`](/reference/behaviours/#unique), [`public`](/reference/behaviours/#public) |
+| Behaviours | [`byHand`](/reference/behaviours/#byhand), [`unique`](/reference/behaviours/#unique), [`public`](/reference/behaviours/#public), [`customerVia`](/reference/behaviours/#customervia) |
 
 ### Fields
 
@@ -205,6 +205,7 @@ Who teaches classes. Name, photo and bio are shown on the timetable.
 | `bio` | `longText` | Short bio |   |   |   |
 | `user` | `user` | Staff account |   |   | Their staff account, if they have one (a visiting staff member may not). |
 | `active` | `boolean` | Active |   | default `true` |   |
+| `videoLink` | `url` | Their video link |   |   | Where they meet someone for a one to one by video. Only the person booked sees it. Empty: the one to one's own link. |
 
 ### Behaviour declarations
 
@@ -232,6 +233,16 @@ Who teaches classes. Name, photo and bio are shown on the timetable.
       "name",
       "photo",
       "bio"
+    ]
+  },
+  "customerVia": {
+    "from": "bookings.appointment",
+    "field": "staffMember",
+    "read": [
+      "name",
+      "photo",
+      "bio",
+      "videoLink"
     ]
   }
 }
@@ -1046,7 +1057,7 @@ One person's place in one class.
 
 ## Service (`bookings.service`)
 
-A kind of one-to-one session the business offers (personal training, 60 minutes): its length, buffers, the rooms it may use and its booking rules. Who gives it is a qualification, not a list here.
+A kind of one-to-one session the business offers (personal training, 60 minutes): its length, buffers, the rooms it may use and its booking rules. Who gives it is a qualification, not a list here. More lengths, each with its own price, are records of their own (stage 152).
 
 |  |  |
 | --- | --- |
@@ -1054,7 +1065,7 @@ A kind of one-to-one session the business offers (personal training, 60 minutes)
 | Title field | `title` |
 | Listed in | Settings (a set-up list) |
 | Suggested place | `bookings` |
-| Behaviours | [`byHand`](/reference/behaviours/#byhand) |
+| Behaviours | [`byHand`](/reference/behaviours/#byhand), [`public`](/reference/behaviours/#public), [`customerVia`](/reference/behaviours/#customervia) |
 | Indexes | `active` |
 
 ### Fields
@@ -1067,6 +1078,8 @@ A kind of one-to-one session the business offers (personal training, 60 minutes)
 | `bufferBefore` | `number` | Buffer before (minutes) |   | min 0; max 240 | Minutes kept free before each session, for the staff member and the room. |
 | `bufferAfter` | `number` | Buffer after (minutes) |   | min 0; max 240 | Minutes kept free after each session, for the staff member and the room. |
 | `price` | `currency` | Price per session |   | a person's to change | What one session costs when paid for on its own. Empty: not sold per session. |
+| `uses` | `number` | Sessions it uses |   | min 1; max 20; a person's to change | How many sessions of a pass or membership one booking uses. Empty: one. |
+| `photo` | `image` | Photo |   |   |   |
 | `rooms` | `relation` | Rooms it may use |   | to `bookings.room`, many | In the order they are offered: an appointment takes the first one free. Empty: it needs no room. |
 | `step` | `number` | Start times every (minutes) |   | min 15; max 60 | 15, 30 or 60: start times on the hour and every this many minutes. Empty: 30. |
 | `opensDays` | `number` | Booking opens (days before) |   | min 0; max 365; a person's to change | Clients may book this many days ahead. Empty: the organisation's setting. |
@@ -1074,7 +1087,12 @@ A kind of one-to-one session the business offers (personal training, 60 minutes)
 | `lateMinutes` | `number` | Late cancel from (minutes before) |   | min 0; max 10080; a person's to change | A cancel this close to the start or closer is late and keeps the session it used. Empty: the organisation's setting. |
 | `whoBooks` | `select` | Who books it |   | one of `members_visitors`, `members`, `staff`; default `"members_visitors"`; a person's to change |   |
 | `active` | `boolean` | Offered |   | default `true` |   |
+| `bookable` | `select` | Booked in the app and on the website |   | one of `desk`, `online`; default `"desk"`; a person's to change | Whether customers book it themselves. Staff can always book it for them. |
+| `payThere` | `boolean` | Can be paid for at the business |   | default `false`; a person's to change | Someone with nothing that covers it books it and pays its price when they come. Off: only a pass or membership that covers it pays. |
+| `video` | `boolean` | By video |   | default `false` | It is held over a video call. The person booked is given the link. |
+| `videoLink` | `url` | Video link |   |   | Used when the staff member has no link of their own. |
 | `staffOnly` | `formula` | Booked by staff only |   |   |   |
+| `owable` | `formula` | Booked now, paid for later |   |   |   |
 | `closed` | `formula` | Not offered |   |   |   |
 
 ### Relations
@@ -1095,6 +1113,178 @@ A kind of one-to-one session the business offers (personal training, 60 minutes)
       "length",
       "price"
     ]
+  },
+  "public": {
+    "read": [
+      "title",
+      "description",
+      "photo",
+      "length",
+      "price",
+      "uses",
+      "payThere",
+      "whoBooks",
+      "video"
+    ],
+    "when": [
+      {
+        "field": "bookable",
+        "in": [
+          "online"
+        ]
+      },
+      {
+        "field": "active",
+        "is": true
+      },
+      {
+        "field": "whoBooks",
+        "in": [
+          "members_visitors",
+          "members"
+        ]
+      }
+    ]
+  },
+  "customerVia": {
+    "from": "bookings.appointment",
+    "field": "service",
+    "read": [
+      "title",
+      "description",
+      "photo",
+      "length",
+      "price",
+      "uses",
+      "payThere",
+      "whoBooks",
+      "video",
+      "videoLink"
+    ]
+  }
+}
+```
+
+</details>
+
+## Another length (`bookings.servicelength`)
+
+One more length a service can be booked for, with its own price.
+
+|  |  |
+| --- | --- |
+| Plural | More lengths |
+| Title field | `title` |
+| Listed in | no menu: reached by links and search |
+| Behaviours | [`public`](/reference/behaviours/#public), [`customerVia`](/reference/behaviours/#customervia) |
+| Indexes | `service, minutes` |
+
+### Fields
+
+| Field | Type | Label | Required | Details | Description |
+| --- | --- | --- | --- | --- | --- |
+| `title` | `text` | Title |   |   |   |
+| `service` | `relation` | Service | yes | to `bookings.service` |   |
+| `minutes` | `number` | Length (minutes) | yes | min 5; max 480 |   |
+| `price` | `currency` | Price per session |   | a person's to change | What one session of this length costs when paid for on its own. Empty: not sold on its own. |
+| `uses` | `number` | Sessions it uses |   | min 1; max 20; a person's to change | How many sessions of a pass or membership this length uses. Empty: one. |
+
+### Relations
+
+- `service` → `bookings.service`
+
+### Behaviour declarations
+
+<details>
+<summary>The declarations as the manifest gives them</summary>
+
+```json
+{
+  "public": {
+    "read": [
+      "title",
+      "service",
+      "minutes",
+      "price",
+      "uses"
+    ],
+    "when": {
+      "via": "service",
+      "field": "bookable",
+      "in": [
+        "online"
+      ]
+    }
+  },
+  "customerVia": {
+    "from": "bookings.appointment",
+    "field": "lengthOption",
+    "read": [
+      "title",
+      "service",
+      "minutes",
+      "price",
+      "uses"
+    ]
+  }
+}
+```
+
+</details>
+
+## Extra for a staff member (`bookings.serviceextra`)
+
+What a service costs on top of its price with one staff member.
+
+|  |  |
+| --- | --- |
+| Plural | Extras for staff members |
+| Title field | `title` |
+| Listed in | no menu: reached by links and search |
+| Behaviours | [`unique`](/reference/behaviours/#unique), [`public`](/reference/behaviours/#public) |
+
+### Fields
+
+| Field | Type | Label | Required | Details | Description |
+| --- | --- | --- | --- | --- | --- |
+| `title` | `text` | Title |   |   |   |
+| `service` | `relation` | Service | yes | to `bookings.service` |   |
+| `staffMember` | `relation` | Staff member | yes | to `bookings.staffmember` |   |
+| `extra` | `currency` | On top of the price | yes | a person's to change |   |
+
+### Relations
+
+- `service` → `bookings.service`
+- `staffMember` → `bookings.staffmember`
+
+### Behaviour declarations
+
+<details>
+<summary>The declarations as the manifest gives them</summary>
+
+```json
+{
+  "unique": [
+    {
+      "fields": [
+        "service",
+        "staffMember"
+      ]
+    }
+  ],
+  "public": {
+    "read": [
+      "service",
+      "staffMember",
+      "extra"
+    ],
+    "when": {
+      "via": "service",
+      "field": "bookable",
+      "in": [
+        "online"
+      ]
+    }
   }
 }
 ```
@@ -1111,7 +1301,7 @@ One booked one-to-one session: a client, a staff member, a service, a start and 
 | Title field | `title` |
 | Listed in | the menu, in its suggested place |
 | Suggested place | `bookings`, position 33 |
-| Behaviours | [`staffed`](/reference/behaviours/#staffed), [`occupies`](/reference/behaviours/#occupies), [`byHand`](/reference/behaviours/#byhand), [`allowance`](/reference/behaviours/#allowance), [`agreements`](/reference/behaviours/#agreements), [`states`](/reference/behaviours/#states) |
+| Behaviours | [`staffed`](/reference/behaviours/#staffed), [`occupies`](/reference/behaviours/#occupies), [`byHand`](/reference/behaviours/#byhand), [`allowance`](/reference/behaviours/#allowance), [`customer`](/reference/behaviours/#customer), [`agreements`](/reference/behaviours/#agreements), [`states`](/reference/behaviours/#states) |
 | Indexes | `startsAt`; `staffMember, startsAt`; `person, startsAt`; `state, startsAt`; `service`; `endsAt` |
 
 ### Fields
@@ -1120,6 +1310,7 @@ One booked one-to-one session: a client, a staff member, a service, a start and 
 | --- | --- | --- | --- | --- | --- |
 | `title` | `text` | Title |   |   |   |
 | `service` | `relation` | Service | yes | to `bookings.service` |   |
+| `lengthOption` | `relation` | Length |   | to `bookings.servicelength`; read-only | Which of the service's other lengths it is. Empty: the service's own. |
 | `person` | `relation` | Client |   | to `person` |   |
 | `staffMember` | `relation` | Staff member |   | to `bookings.staffmember` |   |
 | `room` | `relation` | Room |   | to `bookings.room` | Left empty, the host gives it the first of the service's rooms free then. |
@@ -1132,8 +1323,13 @@ One booked one-to-one session: a client, a staff member, a service, a start and 
 | `serviceId` | `text` | Service (for passes) |   | read-only | The service, copied by the host: what a pass's services are compared with. |
 | `weekday` | `number` | Weekday |   | read-only | The local weekday (1 Monday to 7 Sunday), set by the host. |
 | `minute` | `number` | Local start time |   | read-only | The local start, in minutes after midnight, set by the host. |
+| `uses` | `number` | Sessions it uses |   | read-only | How many sessions of the pass or membership it uses, kept by the host when it is made. |
 | `paidOtherwise` | `boolean` | Paid at the desk |   | read-only | Paid at the desk or another way: it spends no session. Set when it is made. |
+| `owes` | `boolean` | Pays when they come |   | read-only | Booked without a pass or membership: they pay its price at the desk. |
+| `amount` | `currency` | To pay |   | read-only | What it cost when it was booked, with any extra for the staff member. |
+| `paidAt` | `datetime` | Paid on |   | read-only | When the desk took the money for it. |
 | `bookedBy` | `user` | Booked by |   | read-only | The staff account that booked it. |
+| `madeBy` | `relation` | Booked by (customer) |   | to `person`; read-only | The customer who booked it, set by the host: the person themselves, or the parent or guardian who booked for them. Empty when staff booked. |
 | `movedFrom` | `relation` | Moved from |   | to `bookings.appointment`; read-only | The appointment this one replaced when it was moved to another time. |
 | `note` | `longText` | Staff note |   |   |   |
 | `markedAt` | `datetime` | Attendance marked |   | read-only | When it was marked attended or not come. |
@@ -1144,9 +1340,11 @@ One booked one-to-one session: a client, a staff member, a service, a start and 
 ### Relations
 
 - `service` → `bookings.service`
+- `lengthOption` → `bookings.servicelength`
 - `person` → `person`
 - `staffMember` → `bookings.staffmember`
 - `room` → `bookings.room`
+- `madeBy` → `person`
 - `movedFrom` → `bookings.appointment`
 
 ### Behaviour declarations
@@ -1183,7 +1381,12 @@ One booked one-to-one session: a client, a staff member, a service, a start and 
     "private": true,
     "open": {
       "length": {
-        "field": "service.length"
+        "field": "service.length",
+        "choice": {
+          "by": "lengthOption",
+          "field": "minutes",
+          "of": "service"
+        }
       },
       "step": {
         "field": "service.step"
@@ -1273,7 +1476,8 @@ One booked one-to-one session: a client, a staff member, a service, a start and 
         "fixed": [
           "startsAt",
           "endsAt",
-          "service"
+          "service",
+          "lengthOption"
         ],
         "anchor": {
           "field": "lateAnchor",
@@ -1285,7 +1489,57 @@ One booked one-to-one session: a client, a staff member, a service, a start and 
         "memberships.pass"
       ],
       "waived": "paidOtherwise",
+      "units": {
+        "field": "uses",
+        "from": [
+          "lengthOption.uses",
+          "service.uses"
+        ]
+      },
+      "owed": {
+        "field": "owes",
+        "when": "service.owable"
+      },
       "released": "cancelled_by_us"
+    }
+  },
+  "customer": {
+    "field": "person",
+    "read": [
+      "person",
+      "service",
+      "lengthOption",
+      "staffMember",
+      "room",
+      "startsAt",
+      "endsAt",
+      "timezone",
+      "state",
+      "holder",
+      "uses",
+      "paidOtherwise",
+      "owes",
+      "amount",
+      "paidAt"
+    ],
+    "write": [
+      "service",
+      "staffMember",
+      "startsAt",
+      "endsAt",
+      "state",
+      "holder"
+    ],
+    "createOnly": [
+      "service",
+      "staffMember",
+      "startsAt",
+      "endsAt",
+      "holder"
+    ],
+    "guardians": {
+      "write": true,
+      "madeBy": "madeBy"
     }
   },
   "agreements": {
@@ -1418,13 +1672,23 @@ One booked one-to-one session: a client, a staff member, a service, a start and 
         "from": "booked",
         "to": "moved",
         "by": [
-          "staff"
+          "staff",
+          "customer"
         ],
         "final": true,
         "window": {
           "until": "startsAt"
         },
-        "bindsStaff": true
+        "bindsStaff": true,
+        "customerWindow": {
+          "until": {
+            "at": "lateAnchor",
+            "minutesBefore": {
+              "field": "service.lateMinutes",
+              "setting": "appointmentLateMinutes"
+            }
+          }
+        }
       },
       {
         "from": "booked",
@@ -1523,6 +1787,7 @@ One booked one-to-one session: a client, a staff member, a service, a start and 
 | `activeSeries` | `bookings.series` | Timetable |
 | `waitlists` | `bookings.booking` | Waiting |
 | `lateCancels` | `bookings.booking` | Late cancels |
+| `appointmentsToPay` | `bookings.appointment` | To pay |
 | `noShowsThisMonth` | `bookings.booking` | No-shows this month |
 | `lateCancelsThisMonth` | `bookings.booking` | Late cancels this month |
 

@@ -16,6 +16,8 @@ Screens a shipped pack declares are built into the admin and shown to whoever co
 | `desk` | Front desk | [bookings-desk](/reference/blocks/bookings-desk/) (`FrontDesk`) | `bookings`, 10 | [findPeople](/packs/bookings/tools/#findpeople), [bookFor](/packs/bookings/tools/#bookfor) |   |
 | `classList` | Class list | [bookings-class-list](/reference/blocks/bookings-class-list/) (`TodayClassList`) | `bookings`, 20 | [roster](/packs/bookings/tools/#roster), [markAttended](/packs/bookings/tools/#markattended) | `bookings.class`, tab `bookings` |
 | `today` | Today's classes | [bookings-today](/reference/blocks/bookings-today/) (`TodayClasses`) |   | [day](/packs/bookings/tools/#day) |   |
+| `oneToOnes` | My one to ones | [bookings-coach-day](/reference/blocks/bookings-coach-day/) (`CoachDay`) | `bookings`, 25 | [coachOneToOnes](/packs/bookings/tools/#coachonetoones), [coachMark](/packs/bookings/tools/#coachmark) |   |
+| `oneToOneSetup` | One to ones | [bookings-one-to-one-setup](/reference/blocks/bookings-one-to-one-setup/) (`OneToOneSetup`) | `bookings`, 60 | [oneToOneSetup](/packs/bookings/tools/#onetoonesetup), [oneToOneSave](/packs/bookings/tools/#onetoonesave) |   |
 
 ## Blocks
 
@@ -32,6 +34,12 @@ Web. The member's check-in code on the gym's website, for a member at the door w
 Web. A class's list, for its coach and the desk (stage 31a step 7; stage 96 step 7): who is booked and who waits, drawn by the generated ClassListView. [The block](/reference/blocks/bookings-class-list/).
 
 <img class="cos-screen" src="/screens/bookings-class-list.png" alt="bookings-class-list, drawn with dummy data" width="390" height="551" loading="lazy" decoding="async" />
+
+### bookings-coach-day
+
+Web. A coach's own one to ones today, on their phone. [The block](/reference/blocks/bookings-coach-day/).
+
+<img class="cos-screen" src="/screens/bookings-coach-day.png" alt="bookings-coach-day, drawn with dummy data" width="720" height="392" loading="lazy" decoding="async" />
 
 ### bookings-desk
 
@@ -63,6 +71,12 @@ Native. A gym's phone app for its members: the five tabs a member gets on the sh
 
 <img class="cos-screen cos-screen-native" src="/screens/bookings-native-member-app.png" alt="bookings-native-member-app, drawn with dummy data" width="390" height="844" loading="lazy" decoding="async" />
 
+### bookings-native-one-to-ones
+
+Native. One to ones on a gym's phone app: what a member can book under Book, and their own coming up. [The block](/reference/blocks/bookings-native-one-to-ones/).
+
+<img class="cos-screen cos-screen-native" src="/screens/bookings-native-one-to-ones.png" alt="bookings-native-one-to-ones, drawn with dummy data" width="390" height="844" loading="lazy" decoding="async" />
+
 ### bookings-native-parts
 
 Native. A member's code to check in at the door: the code to scan, its digits to type instead, and when the next one comes. [The block](/reference/blocks/bookings-native-parts/).
@@ -74,6 +88,24 @@ Native. A member's code to check in at the door: the code to scan, its digits to
 Native. The timetable in the gym's app (stage 31a, decision 9; drawn by ClassesView and ClassView, both written by hand to match the mock-up the owner agreed, ADR 1770): book and cancel with the membership or pass a member already holds. [The block](/reference/blocks/bookings-native-timetable/).
 
 <img class="cos-screen cos-screen-native" src="/screens/bookings-native-timetable.png" alt="bookings-native-timetable, drawn with dummy data" width="390" height="844" loading="lazy" decoding="async" />
+
+### bookings-one-to-one-parts
+
+Web. What the pages of a one to one are built from, for a member on the website and for staff: a page with its way back, one choice of a few as tiles, one of a list as rows, and a day's start times. [The block](/reference/blocks/bookings-one-to-one-parts/).
+
+<img class="cos-screen" src="/screens/bookings-one-to-one-parts.png" alt="bookings-one-to-one-parts, drawn with dummy data" width="480" height="394" loading="lazy" decoding="async" />
+
+### bookings-one-to-one-setup
+
+Web. One to ones, set up by staff under Class settings: each one there is, and whether customers can book it. [The block](/reference/blocks/bookings-one-to-one-setup/).
+
+<img class="cos-screen" src="/screens/bookings-one-to-one-setup.png" alt="bookings-one-to-one-setup, drawn with dummy data" width="1280" height="290" loading="lazy" decoding="async" />
+
+### bookings-one-to-ones
+
+Web. One to ones on a business's website, for a signed-in member: what can be booked, then their own coming up. [The block](/reference/blocks/bookings-one-to-ones/).
+
+<img class="cos-screen" src="/screens/bookings-one-to-ones.png" alt="bookings-one-to-ones, drawn with dummy data" width="720" height="475" loading="lazy" decoding="async" />
 
 ### bookings-parts
 

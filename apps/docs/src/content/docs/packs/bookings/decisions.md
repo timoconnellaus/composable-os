@@ -41,5 +41,9 @@ The decisions this pack rests on, as recorded in the repository's ADRs.
 | [ADR 0765](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/0765-occupies-the-claim-on-a-thing.md) | `occupies`, the claim on a thing |
 | [ADR 0980](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/0980-general-and-domain-packs.md) | General and domain packs, and the class type in Bookings |
 | [ADR 1350](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/1350-streams-group-classes.md) | Streams group classes |
+| [ADR 2120](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2120-lengths-uses-and-paying-at-the-business.md) | A service has several lengths, a longer one uses more, and one may be paid for on the day |
+| [ADR 2121](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2121-a-customer-picks-the-time-and-moves-their-own.md) | A customer picks a free time, and moves their own booking until it would be late |
+| [ADR 2122](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2122-what-pays-is-told-before-booking.md) | What pays, and what cancelling costs, are told before the press |
+| [ADR 2123](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2123-one-to-ones-in-bookings.md) | One to ones are Bookings' appointments, set up on one screen |
 
 The specification is stage 31's, [31-bookings.md](https://github.com/timoconnellaus/composable-os/blob/main/docs/stages/31-bookings.md).
