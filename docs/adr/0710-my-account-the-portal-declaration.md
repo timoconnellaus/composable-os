@@ -101,6 +101,11 @@ Where this ADR says D1, read the client's Postgres schema, which the host reache
 Hyperdrive; the decision stands. D1's own limits no longer bind; the bounds set from them stay in
 the code as they are.
 
+## Amended 2026-12-25 (stage 142, ADR 2020)
+Two more base sections, `calendar` (order 0, before the packs') and `calendarLink` (order 91). The host
+lists both only while a shipped, active pack declares a `calendarEntry`. A shell with no part for one
+leaves it out, as with any base section.
+
 ## Amended 2026-12-25 (stage 155, [ADR 2154](2154-what-the-business-owes-in-credit.md))
 The base sections gain `credit`, listed only for a customer who has had credit (or whose child has),
 or while there are gift cards that could be added. An app built before it does not draw it.

@@ -7,10 +7,12 @@ import {
 import { MyMembershipsScreen } from "../../../packs/memberships/blocks/memberships-native-mine/mine-screen.tsx";
 import { react } from "../src/fake.ts";
 import { accountHooks, agreementsHooks, membershipsClient, signIn } from "./data/account.ts";
+import { calendarHooks } from "./data/calendar.ts";
 import { creditHooks } from "./data/credit.ts";
 
 const account = accountHooks("device");
 const agreements = agreementsHooks();
+const calendar = calendarHooks();
 
 /** What `cos add native-account` writes in `account-sections.gen.ts` for a gym with Memberships. */
 const ACCOUNT_SECTIONS: readonly NativeSectionEntry[] = [
@@ -31,6 +33,7 @@ export default function Preview() {
       account={account}
       agreements={agreements}
       credit={creditHooks}
+      calendarLink={{ calendar, hostUrl: "https://admin.example.com" }}
       sections={sections}
       websiteUrl="https://www.example.com/account"
       signIn={signIn}

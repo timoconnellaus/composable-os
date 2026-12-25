@@ -169,6 +169,12 @@ words that name the child ("Does Mia have an injury that is still healing?"), wh
 beside each health question; only that parent and staff who read health forms see the answers (ADR
 1900).
 
+The member's **Calendar** (stage 142, ADR 2020) is everything booked for them and their children: classes,
+one to ones and event tickets, in one month and one list, the children's dots and names in lavender. A row
+opens the booking, to cancel it or add it to the phone's calendar. The website's account shows the same.
+Account has "Keep my phone calendar up to date", the private link. In the demo, open it as Priya Nair
+(priya.nair@example.com), with Leo and Ava.
+
 `absorbs`: Bookings' suggested place is the Timetable.
 
 `without`: a gym has no Suggested contacts (the companies a business emails with, grouped by

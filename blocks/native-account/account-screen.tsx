@@ -1,7 +1,8 @@
 // My account (stage 48), for the mobile app's Account tab: the signed-in customer's own area, a
 // list of sections, each opening on its own screen. The base sections come with it: Orders, credit,
 // Agreements, Family, Payment method (only for someone who pays a subscription), Your details,
-// Contact preferences (stage 30) and Sign-in and devices. The packs' sections are passed in `sections`, each the pack's own screen,
+// Contact preferences (stage 30), Phone calendar (the link a calendar app follows) and Sign-in and
+// devices. The packs' sections are passed in `sections`, each the pack's own screen,
 // and take their place by `order` (a pack's come first).
 //
 // Money in the app is the website's (ADR 0490, ADR 0714): the app shows orders and subscriptions,
@@ -28,6 +29,7 @@ import {
   type AccountSectionEntry,
   type AccountSignIn,
   type AgreementsHooks,
+  type CalendarHooks,
   type CreditHooks,
   portalSections,
 } from "@composable-os/client";
@@ -50,6 +52,7 @@ import { Screen } from "../native-base/screen.tsx";
 import { theme } from "../native-base/theme.ts";
 import { useBack } from "../native-base/use-back.ts";
 import { useWholeScreen } from "../native-base/whole-screen.ts";
+import { CalendarLink } from "../native-calendar/calendar-link.tsx";
 import { MyAgreementsScreen } from "../native-my-agreements/my-agreements-screen.tsx";
 
 /** What the shell gives a pack's screen: "Manage on the website" opens the website account page. */
@@ -122,6 +125,7 @@ export function AccountScreen({
   account,
   agreements,
   credit,
+  calendarLink,
   sections = [],
   rows = [],
   websiteUrl,
@@ -141,6 +145,18 @@ export function AccountScreen({
     Partial<Pick<AgreementsHooks, "useAsked" | "useAsk" | "useAskBusiness">>;
   /** The credit hooks (`createCreditHooks`). Without them the credit section is not shown. */
   credit?: Pick<CreditHooks, "useCredit" | "useAddGiftCard">;
+  /**
+   * The link the phone's own calendar app follows (`createCalendarHooks`), and the host's address it
+   * starts with. Left out, the account has no Phone calendar. The calendar itself is a tab or a
+   * screen of the app's (native-calendar), so this list has none.
+   */
+  calendarLink?: {
+    calendar: Pick<
+      CalendarHooks,
+      "useCalendarLink" | "useMakeCalendarLink" | "useTurnOffCalendarLink"
+    >;
+    hostUrl: string;
+  };
   /** The packs' sections the app has (`usePackSections`); the host says which of them show. */
   sections?: readonly PackSection[];
   /** The app's own rows, after the sections. */
@@ -199,6 +215,7 @@ export function AccountScreen({
 
   // Each base section's content; the shell gives it a screen. Agreements is a screen of its own.
   const base: Record<string, () => ReactNode> = {
+    ...(calendarLink ? { calendarLink: () => <CalendarLink {...calendarLink} /> } : {}),
     orders: () => <YourOrders account={account} openUrl={openUrl} onManage={manage} />,
     ...(credit ? { credit: () => <YourCredit credit={credit} /> } : {}),
     family: () => <YourFamily account={account} />,

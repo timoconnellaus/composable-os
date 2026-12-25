@@ -369,6 +369,10 @@ export default defineExtension({
         title: "event.name",
         place: "event.venue",
         live: ["valid", "used"],
+        // In their own list (stage 142, ADR 2020) a ticket checked in says they came, and one
+        // the business voided says it is off.
+        zone: "event.timezone",
+        says: { used: "came", void: "called_off" },
       },
       timelineLinks: ["holder"],
       indexes: [["code"], ["event", "state"], ["holder"], ["order"]],

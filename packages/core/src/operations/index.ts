@@ -78,6 +78,7 @@ import { judgeOperations } from "./judge.ts";
 import { locationOperations } from "./location.ts";
 import { meOperations } from "./me.ts";
 import { meAttentionOperations } from "./me-attention.ts";
+import { meCalendarOperations } from "./me-calendar.ts";
 import { meCalendarFeedOperations } from "./me-calendar-feed.ts";
 import { meDocumentsOperations } from "./me-documents.ts";
 import { mePhoneOperations } from "./me-phone.ts";
@@ -279,6 +280,7 @@ export const coreOperations = [
   ...staffingOperations,
   ...roomsOperations,
   ...staffingFeedOperations,
+  ...meCalendarOperations,
   ...meCalendarFeedOperations,
   ...staffingHoursOperations,
   ...staffingFitOperations,

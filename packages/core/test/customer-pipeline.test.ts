@@ -130,6 +130,7 @@ describe("default closed (criterion 1)", () => {
       "me.birthday.get",
       "me.birthday.set",
       // Stage 62 step 1 (ADR 0890): their own calendar link, made by them alone.
+      "me.calendar",
       "me.calendarFeed.revoke",
       "me.calendarFeed.rotate",
       "me.calendarFeed.status",
@@ -601,6 +602,7 @@ describe("the closed handler context (ADR 0413)", () => {
       "me.birthday.get",
       "me.birthday.set",
       // Stage 62 step 1 (ADR 0890): the calendar link is a core table, the caller's own account's.
+      "me.calendar",
       "me.calendarFeed.revoke",
       "me.calendarFeed.rotate",
       "me.calendarFeed.status",

@@ -23,6 +23,10 @@
     "me.agreements.list",
     "me.agreements.get",
     "me.agreements.accept",
+    "me.calendar",
+    "me.calendarFeed.status",
+    "me.calendarFeed.rotate",
+    "me.calendarFeed.revoke",
     "credit.mine",
     "giftCard.add",
     "order.toPay",
@@ -31,6 +35,7 @@
   ],
   "files": ["account.tsx", "LICENSE"],
   "dependsOn": [
+    "web-calendar",
     "web-account-attention",
     "web-account-contact",
     "web-account-credit",

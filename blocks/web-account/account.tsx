@@ -1,6 +1,7 @@
 // My account (stage 48), for the web: the signed-in customer's own area, one page of sections.
-// The base sections come with it: Orders, credit (only for
-// someone who has some, or where there are gift cards), Agreements, Family, Payment method (only for someone who
+// The base sections come with it: Calendar (everything booked, with `calendar` given) and Phone
+// calendar (its link for a calendar app, with `hostUrl` given too), Orders, credit (only for someone
+// who has some, or where there are gift cards), Agreements, Family, Payment method (only for someone who
 // pays a subscription), Your details, Contact preferences (stage 30) and Sign-in and devices. The
 // packs' sections are passed in `sections`, each the pack's own block, and take their place by
 // `order` (a pack's come first).
@@ -27,6 +28,7 @@ import {
   type AccountSectionEntry,
   type AccountSignIn,
   type AgreementsHooks,
+  type CalendarHooks,
   portalSections,
 } from "@composable-os/client";
 import { type ComponentType, createElement, type ReactNode, useMemo } from "react";
@@ -39,6 +41,8 @@ import { SignInAndDevices } from "../web-account-devices/devices.tsx";
 import { YourFamily } from "../web-account-family/family.tsx";
 import { YourOrders } from "../web-account-orders/orders.tsx";
 import { PaymentMethod } from "../web-account-payment/payment.tsx";
+import { YourCalendar } from "../web-calendar/calendar.tsx";
+import { CalendarLink } from "../web-calendar/calendar-link.tsx";
 import { MyAgreements } from "../web-my-agreements/my-agreements.tsx";
 import type { PayHooks } from "../web-pay/pay.tsx";
 
@@ -103,6 +107,9 @@ export function MyAccount({
   account,
   agreements,
   credit,
+  calendar,
+  hostUrl,
+  book,
   sections = [],
   returnUrl,
   signIn,
@@ -117,6 +124,12 @@ export function MyAccount({
    * Without them the section is not shown and an order is paid on the provider's page alone.
    */
   credit?: YourCreditHooks & PayHooks;
+  /** The customer's calendar (`createCalendarHooks`). Left out, the page has no Calendar. */
+  calendar?: CalendarHooks;
+  /** The host's own address, which the link for a calendar app starts with. */
+  hostUrl?: string;
+  /** Where things are booked on this site, offered in a calendar with nothing on. */
+  book?: { label: string; href: string };
   /** The packs' sections the app has (`usePackSections`); the host says which of them show. */
   sections?: readonly PackSection[];
   /** Where the payment provider's page sends the customer back to: this page. */
@@ -135,6 +148,22 @@ export function MyAccount({
   const packs = new Map(sections.map((s) => [s.key, s]));
 
   const base: Record<string, () => ReactNode> = {
+    ...(calendar
+      ? {
+          calendar: () => (
+            <YourCalendar
+              calendar={calendar}
+              sectionHref={(key) =>
+                shown.some((s) => s.key === key) ? `#${anchor(key)}` : undefined
+              }
+              {...(book ? { book } : {})}
+            />
+          ),
+        }
+      : {}),
+    ...(calendar && hostUrl
+      ? { calendarLink: () => <CalendarLink calendar={calendar} hostUrl={hostUrl} /> }
+      : {}),
     orders: () => <YourOrders account={account} credit={credit} returnUrl={returnUrl} />,
     ...(credit ? { credit: () => <YourCredit credit={credit} /> } : {}),
     agreements: () => <MyAgreements agreements={agreements} />,
