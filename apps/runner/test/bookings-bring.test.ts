@@ -483,6 +483,7 @@ describe("the numbers in the business's own words", { timeout: 60_000 }, () => {
       staff(),
     );
     const who = await paying("signed");
+    await run("agreement.attach", { documentId, points: ["booking"] }, staff());
     await run(
       "me.agreements.accept",
       { versionId: version.id, typedName: "Fixture Name" },
