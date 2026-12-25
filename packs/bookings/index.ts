@@ -1384,7 +1384,7 @@ export default defineExtension({
           type: "formula",
           label: "Booked now, paid for later",
           expression:
-            'coalesce(payThere, false) and coalesce(whoBooks, "members_visitors") != "members"',
+            'coalesce(payThere, false) and coalesce(whoBooks, "members_visitors") = "members_visitors"',
         },
         // A service no longer offered: nobody books it, staff included (the create rule).
         closed: {
@@ -2509,6 +2509,13 @@ export default defineExtension({
       native: { block: "bookings-native-timetable", export: "TimetableScreen" },
       order: 10,
       has: ["bookings.booking"],
+    },
+    // On the website (stage 152). The phone app has them under Book instead.
+    oneToOnes: {
+      label: "One to ones",
+      web: { block: "bookings-one-to-ones", export: "OneToOnes" },
+      order: 11,
+      has: ["bookings.appointment", "bookings.booking"],
     },
   },
 });

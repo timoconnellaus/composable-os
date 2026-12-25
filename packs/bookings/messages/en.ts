@@ -166,6 +166,7 @@ export const WORDS: Record<string, string> = {
   "gym.oneToOne.cancelThis": "Cancel this booking?",
   "gym.oneToOne.checkAndBook": "Check and book",
   "gym.oneToOne.comingUp": "Coming up",
+  "gym.oneToOne.day": "Day",
   "gym.oneToOne.for": "For",
   "gym.oneToOne.forName": "for {name}",
   "gym.oneToOne.freeToChange": "Free to change",
@@ -216,6 +217,7 @@ export const WORDS: Record<string, string> = {
   "gym.oneToOne.usesOfPass":
     "Uses {count, plural, one {# session} other {# sessions}} of your {term:pass}",
   "gym.oneToOne.wasFree": "It was free to cancel until {time}.",
+  "gym.oneToOne.when": "When",
   "gym.oneToOne.whoFor": "Who is it for?",
   "gym.oneToOne.yourPass": "Your {term:pass}",
   "gym.timetable.bookSomeoneIn": "Book someone in",

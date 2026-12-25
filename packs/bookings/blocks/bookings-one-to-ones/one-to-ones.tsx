@@ -1,0 +1,201 @@
+// One to ones on a business's website, for a signed-in member: what can be booked, then their own
+// coming up. The same steps, words and answers as the phone app's. A page the site links to, and a
+// section of My account for whoever has booked something.
+import type { BookingsHooks, MyOneToOne } from "@composable-os/pack-bookings/client";
+import {
+  bookedWith,
+  lengthsAndPrice,
+  minutesWith,
+  oneToOneTime,
+} from "@composable-os/pack-bookings/client";
+import { t } from "@composable-os/pack-bookings/messages";
+import { ChevronRightIcon } from "lucide-react";
+import { type ReactNode, useState } from "react";
+import { Button } from "../ui-button/button.tsx";
+import { EmptyState } from "../ui-empty-state/empty-state.tsx";
+import { FieldError } from "../ui-field/field.tsx";
+import { ItemButton, ItemContent, ItemDescription, ItemTitle } from "../ui-item/item.tsx";
+import {
+  BookOneToOne,
+  type BookOneToOneHooks,
+  type OneToOneAgreements,
+} from "./book-one-to-one.tsx";
+import { MyOneToOnePage } from "./my-one-to-one.tsx";
+import { CouldNotLoad, Loading } from "./parts.tsx";
+
+export interface OneToOnesProps {
+  bookings: BookOneToOneHooks &
+    Pick<
+      BookingsHooks,
+      "useOneToOnes" | "useMyOneToOnes" | "useCancelOneToOne" | "useMoveOneToOne"
+    >;
+  /** For what must be agreed to before booking (a waiver): asked on the way. */
+  agreements?: OneToOneAgreements;
+  /** A picture of the business's media library, at a width. Without it there is none. */
+  mediaUrl?: (id: string, width: number) => string;
+}
+
+/** What is open over the list: booking one, or one already booked. */
+type Opened = { book: string } | { mine: string };
+
+export function OneToOnes({ bookings, agreements, mediaUrl }: OneToOnesProps) {
+  const offered = bookings.useOneToOnes();
+  const family = bookings.useFamily();
+  const people = family.data?.people ?? [];
+  // Theirs and their children's in one list: a parent has one place to look.
+  const mine = bookings.useMyOneToOnes({ everyone: true });
+  const cancel = bookings.useCancelOneToOne();
+  const [opened, setOpened] = useState<Opened | null>(null);
+  const [notice, setNotice] = useState<{ message: string; undo?: string } | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+
+  const reload = () => void mine.refetch?.();
+  const say = (message: string, undo?: string) => {
+    setOpened(null);
+    setProblem(null);
+    setNotice(undo ? { message, undo } : { message });
+    reload();
+  };
+
+  /** Takes back one just booked. One that would cost something opens, and says what. */
+  async function undo(appointmentId: string) {
+    setNotice(null);
+    try {
+      const answer = await cancel.mutateAsync({ appointmentId, confirm: true, expect: "free" });
+      if (answer.result !== "refused") reload();
+      else if (answer.reason === "late_now") setOpened({ mine: appointmentId });
+      else setProblem(answer.message);
+    } catch {
+      setProblem(t("gym.oneToOne.offline"));
+    }
+  }
+
+  const services = offered.data?.services ?? [];
+  const currency = offered.data?.currency ?? null;
+  const theirs = mine.data?.oneToOnes ?? [];
+  const nameOf = (one: MyOneToOne) =>
+    people.find((p) => p.personId === one.personId && !p.self)?.name ?? null;
+
+  const service = opened && "book" in opened && services.find((s) => s.id === opened.book);
+  if (service) {
+    return (
+      <BookOneToOne
+        key={service.id}
+        bookings={bookings}
+        agreements={agreements}
+        service={service}
+        currency={currency}
+        mediaUrl={mediaUrl}
+        onBack={() => setOpened(null)}
+        onBooked={(made, forName) => say(bookedWith(made, forName), made.appointmentId)}
+      />
+    );
+  }
+  const one = opened && "mine" in opened && theirs.find((o) => o.id === opened.mine);
+  if (one) {
+    return (
+      <MyOneToOnePage
+        key={one.id}
+        bookings={bookings}
+        one={one}
+        forName={nameOf(one)}
+        currency={mine.data?.currency ?? currency}
+        onBack={() => setOpened(null)}
+        onChanged={(said) => say(said)}
+        onStale={reload}
+      />
+    );
+  }
+
+  const open = (next: Opened) => {
+    setNotice(null);
+    setProblem(null);
+    setOpened(next);
+  };
+  const undoes = notice?.undo;
+  return (
+    <section className="grid max-w-xl gap-6" aria-label={t("gym.oneToOne.title")}>
+      {problem ? <FieldError>{problem}</FieldError> : null}
+      {notice ? (
+        <div
+          role="status"
+          className="flex min-h-11 flex-wrap items-center justify-between gap-2 rounded-md border bg-muted px-4 py-1"
+        >
+          {notice.message}
+          {undoes ? (
+            <Button type="button" variant="link" size="touch" onClick={() => void undo(undoes)}>
+              {t("gym.app.undo")}
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
+      {offered.error ? (
+        <CouldNotLoad onAgain={() => void offered.refetch?.()} />
+      ) : !offered.data ? (
+        <Loading />
+      ) : services.length ? (
+        <ul className="grid gap-2">
+          {services.map((s) => (
+            <li key={s.id}>
+              <RowButton
+                title={s.title}
+                line={lengthsAndPrice(s, currency)}
+                onClick={() => open({ book: s.id })}
+              />
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <EmptyState
+          title={t("gym.oneToOne.noneOffered")}
+          description={t("gym.oneToOne.noneOfferedLine")}
+        />
+      )}
+      {theirs.length ? (
+        <div className="grid gap-2">
+          <h3 className="font-medium text-sm">{t("gym.oneToOne.comingUp")}</h3>
+          <ul className="grid gap-2">
+            {theirs.map((o) => {
+              const forName = nameOf(o);
+              return (
+                <li key={o.id}>
+                  <RowButton
+                    title={oneToOneTime(o)}
+                    line={[
+                      o.title,
+                      minutesWith(o.minutes, o.staffMember?.name),
+                      forName ? t("gym.oneToOne.forName", { name: forName }) : "",
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                    onClick={() => open({ mine: o.id })}
+                  />
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      ) : null}
+    </section>
+  );
+}
+
+function RowButton({
+  title,
+  line,
+  onClick,
+}: {
+  title: ReactNode;
+  line: string;
+  onClick: () => void;
+}) {
+  return (
+    <ItemButton className="flex-nowrap" onClick={onClick}>
+      <ItemContent>
+        <ItemTitle>{title}</ItemTitle>
+        <ItemDescription>{line}</ItemDescription>
+      </ItemContent>
+      <ChevronRightIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+    </ItemButton>
+  );
+}
