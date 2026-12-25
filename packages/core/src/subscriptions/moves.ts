@@ -191,14 +191,14 @@ async function dueAsks(db: Kysely<CoreDatabase>, now: string): Promise<DueAsk[]>
     // A refused first ask closed its change: asked again as a new one, an hour later.
     const before = await db
       .selectFrom("core_subscription_change")
-      .select(["call_outcome", "updated_at"])
+      .select(["call_outcome", "requested_at"])
       .where("subscription_id", "=", row.id)
       .where("kind", "=", "move")
       .orderBy("requested_at", "desc")
       .limit(1)
       .executeTakeFirst();
     const refused = before?.call_outcome === "refused";
-    if (refused && !askAgain("refused", before.updated_at, now)) continue;
+    if (refused && !askAgain("refused", before.requested_at, now)) continue;
     due.push({ row, step, open: null, stale, which: "call", refused });
   }
   return due;

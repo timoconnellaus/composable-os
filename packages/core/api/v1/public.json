@@ -906,6 +906,12 @@
                   "type": "integer",
                   "minimum": 1,
                   "maximum": 1000
+                },
+                "priceId": {
+                  "description": "A plan's price that is paid once, upfront: the plan's record is the line, one of it. What a subscription to the plan gives is given from the payment until the price's length is over. Any other plan is subscribed to (subscription.start)",
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
                 }
               },
               "required": ["object", "id"]
@@ -2035,6 +2041,12 @@
                   "type": "integer",
                   "minimum": 1,
                   "maximum": 1000
+                },
+                "priceId": {
+                  "description": "A plan's price that is paid once, upfront: the plan's record is the line, one of it. What a subscription to the plan gives is given from the payment until the price's length is over. Any other plan is subscribed to (subscription.start)",
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
                 }
               },
               "required": ["object", "id"]
@@ -2647,6 +2659,12 @@
                   "type": "integer",
                   "minimum": 1,
                   "maximum": 1000
+                },
+                "priceId": {
+                  "description": "A plan's price that is paid once, upfront: the plan's record is the line, one of it. What a subscription to the plan gives is given from the payment until the price's length is over. Any other plan is subscribed to (subscription.start)",
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
                 }
               },
               "required": ["object", "id"]
@@ -4076,8 +4094,177 @@
       "invalidates": []
     },
     {
+      "name": "subscription.quote",
+      "description": "What a plan costs at one of its prices, before anyone pays: what is taken today, every payment after it in order (the days before a shared payment day, the price, the last days of a short price, the price it moves to), the contract's last day, and, for a plan paid once upfront (`once`), when it ends. The same answer subscription.start keeps to. A signed-in customer's own trial is counted; a guest has none. Read-only.",
+      "risk": "read",
+      "audiences": ["public"],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "plan": {
+            "type": "object",
+            "properties": {
+              "object": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80,
+                "description": "The plan's object"
+              },
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64,
+                "description": "The plan"
+              }
+            },
+            "required": ["object", "id"]
+          },
+          "priceId": {
+            "description": "Which of the plan's prices; needed when it has several",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "once": {
+            "default": false,
+            "description": "The price is one paid once, upfront",
+            "type": "boolean"
+          }
+        },
+        "required": ["plan"]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "planId": {
+            "type": "string"
+          },
+          "planTitle": {
+            "type": "string"
+          },
+          "priceId": {
+            "type": ["string", "null"]
+          },
+          "currency": {
+            "type": "string"
+          },
+          "amount": {
+            "type": "number",
+            "description": "One payment, in minor units, tax included"
+          },
+          "every": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "interval": {
+                    "type": "string",
+                    "enum": ["week", "month", "year"]
+                  },
+                  "count": {
+                    "type": "number"
+                  }
+                },
+                "required": ["interval", "count"],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How often it is paid; null: once"
+          },
+          "today": {
+            "type": "number",
+            "description": "Taken today, in minor units"
+          },
+          "trialDays": {
+            "type": ["number", "null"]
+          },
+          "freeUntil": {
+            "description": "Free until then: nothing is taken today",
+            "type": ["string", "null"]
+          },
+          "payments": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "amount": {
+                  "type": "number"
+                },
+                "from": {
+                  "type": "string",
+                  "description": "When the first of them is taken"
+                },
+                "every": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "interval": {
+                          "type": "string",
+                          "enum": ["week", "month", "year"]
+                        },
+                        "count": {
+                          "type": "number"
+                        }
+                      },
+                      "required": ["interval", "count"],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "How often; null: one payment by itself"
+                },
+                "times": {
+                  "description": "How many; null: until the member leaves",
+                  "type": ["number", "null"]
+                }
+              },
+              "required": ["amount", "from", "every", "times"],
+              "additionalProperties": false
+            },
+            "description": "Every payment, in the order they are taken"
+          },
+          "committedUntil": {
+            "description": "The contract's last moment; null with no contract",
+            "type": ["string", "null"]
+          },
+          "movesAt": {
+            "description": "When the price moves to the next one",
+            "type": ["string", "null"]
+          },
+          "endsAt": {
+            "description": "When a plan paid once ends by itself",
+            "type": ["string", "null"]
+          }
+        },
+        "required": [
+          "planId",
+          "planTitle",
+          "priceId",
+          "currency",
+          "amount",
+          "every",
+          "today",
+          "trialDays",
+          "freeUntil",
+          "payments",
+          "committedUntil",
+          "movesAt",
+          "endsAt"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
       "name": "subscription.start",
-      "description": "Start a subscription to a plan (a record of an object sold every week, month or year), as a signed-in customer, a guest (with an email address) or staff for someone. Opens the payment provider's own page, which takes the card; the provider charges each period on its own schedule, after the plan's free trial when it has one. A trial is one per person per plan, and only for a signed-in customer (or staff with subscriptions:manage starting it for a person): a guest is charged from the start, and `noTrial` says why no trial was given. Starting again while the page you opened with a trial is still open gives that page. A signed-in customer with a continuation offer (moving their subscription from another platform) takes it with `offerId`: free until their paid-up date, then charged, with no trial on top; with under 48 hours left it is charged at once. Nobody starts one without the agreements the business needs for the plan (its terms, a waiver): refused with rule agreements_due and the documents while any is due, a continuation offer included (a guest passes their acceptances in `agreements`; a signed-in customer agrees first; staff send a link or record paper). The host prices it from the plan: no price is sent. Coming back to `returnUrl` changes nothing: the subscription exists once the provider confirms it. Returns the page's address and what will be charged, in minor units.",
+      "description": "Start a subscription to a plan (a record of an object sold every week, month or year), as a signed-in customer, a guest (with an email address) or staff for someone. Opens the payment provider's own page, which takes the card; the provider charges each period on its own schedule, after the plan's free trial when it has one. A trial is one per person per plan, and only for a signed-in customer (or staff with subscriptions:manage starting it for a person): a guest is charged from the start, and `noTrial` says why no trial was given. Starting again while the page you opened with a trial is still open gives that page. A signed-in customer with a continuation offer (moving their subscription from another platform) takes it with `offerId`: free until their paid-up date, then charged, with no trial on top; with under 48 hours left it is charged at once. Nobody starts one without the agreements the business needs for the plan (its terms, a waiver): refused with rule agreements_due and the documents while any is due, a continuation offer included (a guest passes their acceptances in `agreements`; a signed-in customer agrees first; staff send a link or record paper). The host prices it from the plan: no price is sent, only which of the plan's prices (`priceId`) when it has several, kept as it is now whatever happens to the plan later. Coming back to `returnUrl` changes nothing: the subscription exists once the provider confirms it. Returns the page's address and what will be charged, in minor units.",
       "risk": "write",
       "audiences": ["public"],
       "kind": "mutation",
@@ -4101,6 +4288,12 @@
               }
             },
             "required": ["object", "id"]
+          },
+          "priceId": {
+            "description": "The plan's price to join on; needed when the plan has several",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
           },
           "returnUrl": {
             "type": "string",
@@ -4235,6 +4428,18 @@
             "type": "string",
             "enum": ["week", "month", "year"]
           },
+          "intervalCount": {
+            "type": "number",
+            "description": "Paid every this many of `interval`"
+          },
+          "today": {
+            "type": "number",
+            "description": "Paid on the provider's page now, in minor units"
+          },
+          "committedUntil": {
+            "description": "The contract's last moment, or null",
+            "type": ["string", "null"]
+          },
           "trialDays": {
             "description": "The free days given; null: charged from the start",
             "type": ["number", "null"]
@@ -4265,6 +4470,9 @@
           "amount",
           "currency",
           "interval",
+          "intervalCount",
+          "today",
+          "committedUntil",
           "trialDays",
           "freeUntil",
           "noTrial",
@@ -4272,7 +4480,7 @@
         ],
         "additionalProperties": false
       },
-      "invalidates": []
+      "invalidates": ["subscription.quote"]
     },
     {
       "name": "x.bookings.buy",

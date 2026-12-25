@@ -795,6 +795,17 @@
       "hostInternal": true
     },
     {
+      "name": "subscription.quote",
+      "audiences": ["staff", "customer", "public"],
+      "risk": "read",
+      "hostInternal": true,
+      "perAddress": {
+        "tier": "read",
+        "perCaller": {},
+        "group": "subscription.quote"
+      }
+    },
+    {
       "name": "subscription.resume",
       "audiences": ["staff", "customer"],
       "risk": "write",

@@ -32,7 +32,11 @@ interface UpfrontLine {
   lasts: number;
 }
 
-async function upfrontLines(db: Kysely<CoreDatabase>, orderId: string): Promise<UpfrontLine[]> {
+/** The lines of an order that are plans paid once, upfront. */
+export async function upfrontLines(
+  db: Kysely<CoreDatabase>,
+  orderId: string,
+): Promise<UpfrontLine[]> {
   const rows = await db
     .selectFrom("core_order_line")
     .select(["id", "object_type", "record_id", "lasts_unit", "lasts"])

@@ -78,8 +78,10 @@ export const subscriptionSchema = z.object({
   intervalCount: z.number().describe("Paid every this many of `interval` (2 with week: 2 weeks)"),
   priceId: z.string().nullable().describe("The plan's price it was agreed at, when it has several"),
   committedUntil: when.describe("The contract's last moment; null with no contract"),
-  movesAt: when.describe("When its price moves to `then`, as agreed at joining; null: it does not"),
-  then: z
+  movesAt: when.describe(
+    "When its price moves to `movesTo`, as agreed at joining; null: it does not",
+  ),
+  movesTo: z
     .object({
       amount: z.number(),
       interval: z.enum(["week", "month", "year"]),
@@ -163,7 +165,7 @@ function fromRecord(record: VisibleRecord, staff: boolean): Subscription {
     priceId: text(v.priceId),
     committedUntil: text(v.committedUntil),
     movesAt: text(v.movesAt),
-    then: v.movesAt
+    movesTo: v.movesAt
       ? {
           amount: Number(v.thenAmount),
           interval: v.thenInterval,

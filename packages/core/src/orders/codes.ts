@@ -28,6 +28,7 @@ import {
   writeDeal,
 } from "./orders.ts";
 import { type AdjustmentRow, liveAdjustments, refuseOpenCheckout } from "./staff-discounts.ts";
+import { upfrontLines } from "./upfront.ts";
 
 interface StoredLine {
   id: string;
@@ -68,16 +69,7 @@ async function storedLines(ctx: HandlerContext, orderId: string, deliveryLine: s
     quantity: number;
     line_total: number;
   }[];
-  const plans = new Set(
-    (
-      await ctx.db
-        .selectFrom("core_order_line")
-        .select("id")
-        .where("order_id", "=", orderId)
-        .where("price_id", "is not", null)
-        .execute()
-    ).map((row) => row.id),
-  );
+  const plans = new Set((await upfrontLines(ctx.db, orderId)).map((line) => line.id));
   return rows.map(
     (row): StoredLine => ({
       id: row.id,
