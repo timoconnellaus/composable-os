@@ -71,3 +71,6 @@ export const AppState = {
 export function appStateBecomes(state: "active" | "background" | "inactive") {
   for (const listener of [...listeners]) listener(state);
 }
+
+/** Opening an address in the device's browser: nothing opens here. */
+export const Linking = { openURL: async (_url: string) => true };

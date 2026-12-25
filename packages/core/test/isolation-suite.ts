@@ -27,6 +27,8 @@ import {
 import { type AccessWorld, createAccessWorld, fakeStream } from "./access-fixtures.ts";
 import {
   ASSIGNMENT,
+  BADGE,
+  BAND,
   type Customer,
   createClass,
   createCustomer,
@@ -36,6 +38,7 @@ import {
   DAY,
   DECLARATIONS,
   fixtureRegistry,
+  GRADE,
   giveOrders,
   HOLDING,
   ITEM,
@@ -136,6 +139,10 @@ export function isolationSuite(how: string, call: CallFn): void {
     VISIT,
     HOLDING,
     DAY,
+    // A child's grade, read by their guardian only in some bands, and its badge (ADR 2072).
+    GRADE,
+    BADGE,
+    BAND,
     "person",
     "organisation",
     "activity",
@@ -375,7 +382,17 @@ export function isolationSuite(how: string, call: CallFn): void {
     it("is not vacuous: the same operations show A their own records, and B theirs", async () => {
       for (const customer of [a, b]) {
         // A visit and a holding: their own and their child's (ADR 0540).
-        for (const object of [ORDER, TICKET, REQUEST, "order", "orderLine", VISIT, HOLDING]) {
+        for (const object of [
+          ORDER,
+          TICKET,
+          REQUEST,
+          "order",
+          "orderLine",
+          VISIT,
+          HOLDING,
+          GRADE,
+          BADGE,
+        ]) {
           const page = await call("fixture.myList", { object }, outside(customer.principal));
           expect(page.ok, JSON.stringify(page)).toBe(true);
           const items = (page as { value: { items: { id: string }[] } }).value.items;
@@ -778,6 +795,38 @@ export function isolationSuite(how: string, call: CallFn): void {
       // The day of the child's visit, through the visit (customerVia), and not B's child's.
       const days = items(await call("fixture.myList", { object: DAY }, outside(a.principal)));
       expect(days.map((d) => d.id).sort()).toEqual([...(a.records[DAY] ?? [])].sort());
+    });
+
+    // Stage 147 (ADR 2072): `guardians.when` limits which of a child's records a guardian reads.
+    it("a guardian reads only the child's records the business shows them, and always their own", async () => {
+      const kid = a.dependants[0] as string;
+      const sorted = (ids: readonly string[] | undefined) => [...(ids ?? [])].sort();
+      for (const object of [GRADE, BADGE]) {
+        const page = items(await call("fixture.myList", { object }, outside(a.principal)));
+        // Two of their own, whatever the band says, and the one of the child's in a shown band.
+        expect(page).toHaveLength(3);
+        expect(page.map((item) => item.id).sort()).toEqual(sorted(a.records[object]));
+        // The one not shown, and B's child's: a record that is not there, by id and in one answer.
+        const answers = new Set<string>();
+        for (const id of [a.hidden[object]?.[0], b.records[object]?.[2], b.hidden[object]?.[0]]) {
+          const outcome = await call("fixture.myGet", { object, id }, outside(a.principal));
+          expect(outcome).toMatchObject({ ok: false, error: { code: "not_found" } });
+          answers.add(shape(outcome).replaceAll(id as string, "<id>"));
+        }
+        expect(answers.size).toBe(1);
+      }
+      const kids = await call(
+        "fixture.myList",
+        { object: GRADE, filter: { field: "person", op: "eq", value: kid } },
+        outside(a.principal),
+      );
+      expect(items(kids).map((item) => item.id)).toEqual([a.records[GRADE]?.[2]]);
+      // The child, with an account of their own, reads both of theirs.
+      const asKid = { ...a.principal, personId: kid };
+      const own = items(await call("fixture.myList", { object: GRADE }, outside(asKid)));
+      expect(own.map((item) => item.id).sort()).toEqual(
+        sorted([a.records[GRADE]?.[2] as string, a.hidden[GRADE]?.[0] as string]),
+      );
     });
 
     it("a guardian makes a record for their child, never for anyone else's, and the host says who made it", async () => {

@@ -173,7 +173,7 @@ export interface NextLevel {
   skills: SkillState[];
   classes: { attended: number; needed: number } | null;
   time: { count: number; unit: Unit; on: Day; met: boolean } | null;
-  /** Everything it takes is done. */
+  /** Something is asked for, and all of it is done. A level that asks nothing is never "ready". */
   ready: boolean;
 }
 
@@ -221,6 +221,7 @@ export function nextOf(
     classes,
     time,
     ready:
+      (skills.length > 0 || classes !== null || time !== null) &&
       skills.every((skill) => skill.done) &&
       (!classes || classes.attended >= classes.needed) &&
       (!time || time.met),

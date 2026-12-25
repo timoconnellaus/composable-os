@@ -7,6 +7,7 @@
 // that is not a record screen is given it as `recordId`, the one of its own records it has open
 // (the program builder's open program, so the browser's back and the place's tab work); the
 // block, and the host behind it, decide what that record shows.
+import { Tabs, TabsList, TabsTrigger } from "@composable-os/ui/components/tabs";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useLayoutEffect, useRef, useState } from "react";
@@ -110,26 +111,26 @@ function SameRecord({
   );
   if (screens.length < 2) return null;
   return (
-    <nav aria-label="Views" className="mb-4">
-      <ul className="flex flex-wrap gap-1 border-b">
-        {screens.map((s) => {
-          const here = s === open;
-          return (
-            <li key={`${s.pack}/${s.key}`}>
-              <Link
-                to="/s/$pack/$screen"
-                params={{ pack: s.pack, screen: s.key }}
-                search={{ record }}
-                replace
-                aria-current={here ? "page" : undefined}
-                className="-mb-px flex min-h-11 items-center border-b-2 border-transparent px-3 text-sm font-medium text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none aria-[current=page]:border-primary aria-[current=page]:text-foreground"
-              >
-                {s.label}
-              </Link>
-            </li>
-          );
-        })}
-      </ul>
-    </nav>
+    <Tabs value={`${open.pack}/${open.key}`} className="mb-4 max-w-full overflow-x-auto border-b">
+      <TabsList variant="line" aria-label="Views" className="h-11 justify-start gap-4 p-0">
+        {screens.map((s) => (
+          <TabsTrigger
+            key={`${s.pack}/${s.key}`}
+            value={`${s.pack}/${s.key}`}
+            asChild
+            className="flex-none px-0"
+          >
+            <Link
+              to="/s/$pack/$screen"
+              params={{ pack: s.pack, screen: s.key }}
+              search={{ record }}
+              replace
+            >
+              {s.label}
+            </Link>
+          </TabsTrigger>
+        ))}
+      </TabsList>
+    </Tabs>
   );
 }

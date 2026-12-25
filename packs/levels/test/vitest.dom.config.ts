@@ -20,6 +20,8 @@ export default defineConfig({
   resolve: {
     alias: [
       { find: "react-native", replacement: here("./react-native-shim.tsx") },
+      // The app's icons, drawn as the website's: the native ones load React Native itself.
+      { find: "lucide-react-native", replacement: "lucide-react" },
       {
         find: /^\.\.\/(ui-[a-z-]+|native-base)\//,
         replacement: `${here("../../../blocks")}/$1/`,

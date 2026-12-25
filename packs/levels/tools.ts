@@ -78,7 +78,9 @@ const nextOut = levelOut.extend({
     .object({ count: z.number(), unit, on: z.string(), met: z.boolean() })
     .nullable()
     .describe("Time at their level, and the day it is up. Null: none is needed"),
-  ready: z.boolean().describe("Everything it takes is done"),
+  ready: z
+    .boolean()
+    .describe("Everything it takes is done. False for a level that asks for nothing"),
 });
 const inSetOut = z.object({
   setId: z.string(),
@@ -127,7 +129,11 @@ const autoShape = z
 const skillShape = z.object({
   id: id.optional().describe("Left out: a new one"),
   name: z.string().trim().min(1).max(120),
-  video: z.string().trim().url().max(500).nullable().default(null),
+  video: z
+    .url({ protocol: /^https?$/ })
+    .max(500)
+    .nullable()
+    .default(null),
   runsOutAfter: z
     .number()
     .int()

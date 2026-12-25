@@ -430,7 +430,7 @@ describe("a part's field that customers read", () => {
   const lessons = (readWith: string[]) => ({
     label: "Lessons",
     description: "Lessons needed.",
-    needs: ["programs"],
+    switchable: true,
     fields: { course: { lessons: { type: "number", label: "Lessons", readWith } } },
   });
   const open = {
@@ -444,8 +444,9 @@ describe("a part's field that customers read", () => {
       parts: { lessons: lessons(["signedIn"]) },
     });
     if (!manifest) throw new Error("the manifest is valid");
-    const read = (active: boolean) =>
-      resolveParts(manifest, { active: () => active, features: [] }).manifest.objects.course;
+    const read = (on: boolean) =>
+      resolveParts(manifest, { active: () => true, features: on ? ["lessons"] : [] }).manifest
+        .objects.course;
     expect(read(true)?.signedIn?.read).toEqual(["name", "lessons"]);
     expect(read(true)?.fields.lessons).not.toHaveProperty("readWith");
     expect(read(false)?.signedIn?.read).toEqual(["name"]);

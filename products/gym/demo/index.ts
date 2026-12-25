@@ -20,6 +20,7 @@ import {
   waitingSteps,
   websiteSteps,
 } from "./business.ts";
+import { levelSteps } from "./levels.ts";
 import { memberSteps, members } from "./members.ts";
 import { paymentSteps } from "./payments.ts";
 import { plannedClasses, timetableSteps } from "./timetable.ts";
@@ -36,6 +37,7 @@ function steps(o: DemoOptions): DemoStep[] {
     ...waitlistSteps(people, classes),
     ...trainingSteps(o, r, people),
     ...courseSteps(o, people),
+    ...levelSteps(o),
     ...eventSteps(o),
     ...shopSteps(o),
     ...teamSteps(o, r),
@@ -55,7 +57,7 @@ export const gym: DemoDataset = {
   label: "Demo gym",
   summary:
     "About 180 members with memberships and passes, a weekly timetable with eight weeks of " +
-    "classes and attendance and two weeks booked ahead, programs, courses, an event, a shop, " +
+    "classes and attendance and two weeks booked ahead, children working through their belts, programs, courses, an event, a shop, " +
     "the team's roster, equipment, procedures, a form and tasks; and memberships, orders and " +
     "tickets paid through a pretend payment provider when no real one is connected.",
   gaps: ["The Inbox is empty: it fills from email the business receives."],
