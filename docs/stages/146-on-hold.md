@@ -61,3 +61,8 @@ door (29). Hours the business is staffed (05) can be offered as a limit once the
 3. The private note never reaches the member, a coach without the right, a tablet or an AI.
 4. A child on hold doesn't stop the parent.
 5. Merging two people keeps the live hold. Erasing one removes it.
+
+## Note (2026-12-25, stage 169)
+
+The door asks this question now, with the place and the time (ADR 2291). A hold that covers the door
+stops the code and the check-in tablet.

@@ -27,6 +27,7 @@ import { TimetableScreen } from "../bookings-native-timetable/timetable-screen.t
 import { type AccountRow, AccountScreen } from "../native-account/account-screen.tsx";
 import type { AppTab, AppTabContext } from "../native-app/app-shell.tsx";
 import type { TabPart } from "../native-base/tab-parts.tsx";
+import { GetInButton } from "../native-get-in/get-in-button.tsx";
 import { OpeningHoursScreen } from "../native-opening-hours/opening-hours-screen.tsx";
 import { type BookPart, BookTab } from "./book-tab.tsx";
 import { HomeScreen } from "./home-screen.tsx";
@@ -60,6 +61,7 @@ export function memberTabs({
   Qr,
   storage,
   hours,
+  door,
   sections = [],
   rows = [],
   ...account
@@ -86,6 +88,8 @@ export function memberTabs({
   storage?: ComponentProps<typeof TimetableScreen>["storage"];
   /** `createOpeningHoursHooks`. With it, Account has when the gym is open and staffed. */
   hours?: ComponentProps<typeof OpeningHoursScreen>["hours"];
+  /** `createDoorHooks`. With it, every tab has Get in while the gym lets people in by the app. */
+  door?: ComponentProps<typeof GetInButton>["door"];
 } & Omit<AccountProps, "title" | "onSignOut" | "childAgreed">): readonly [
   AppTab<MemberTab>,
   ...AppTab<MemberTab>[],
@@ -108,7 +112,7 @@ export function memberTabs({
         },
       ]
     : [];
-  return [
+  const tabs: readonly [AppTab<MemberTab>, ...AppTab<MemberTab>[]] = [
     {
       key: "home",
       label: t("gym.app.tab.home"),
@@ -202,6 +206,31 @@ export function memberTabs({
       ),
     },
   ];
+  if (!door) return tabs;
+  // Across from every tab's title. The host says whether there is a button.
+  const withGetIn = (tab: AppTab<MemberTab>): AppTab<MemberTab> => ({
+    ...tab,
+    headerRight: ({ show, open }) => (
+      <GetInButton
+        door={door}
+        show={show}
+        back={tab.label}
+        agreements={account.agreements}
+        birthDate={bookings}
+        {...(hours ? { hours } : {})}
+        {...(Qr
+          ? { ownCode: (onBack) => <CheckIn bookings={bookings} Qr={Qr} onBack={onBack} /> }
+          : {})}
+        steps={{
+          pay: () => open("account"),
+          book: () => open("book"),
+          plans: () => open("account"),
+        }}
+      />
+    ),
+  });
+  const [first, ...rest] = tabs;
+  return [withGetIn(first), ...rest.map(withGetIn)];
 }
 
 /** The member's code to check in, and their PIN, opened from it. */

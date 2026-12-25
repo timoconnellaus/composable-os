@@ -36,6 +36,9 @@ import { viewColumnOf } from "../records/columns.ts";
 /** The two read declarations of this shape. */
 export type ReadDeclarationKey = "public" | "signedIn";
 
+/** Where a `when` was declared: a read declaration, or a customer's `guardians` (ADR 2072). */
+export type ConditionKey = ReadDeclarationKey | "customer.guardians";
+
 /** What is wrong with an object's `public` declaration (empty when nothing is). */
 export function publicProblems(object: ObjectDefinition): string[] {
   const problems = readProblems(object, "public");
@@ -152,8 +155,8 @@ export interface Condition {
  */
 export function resolveCondition(
   object: ObjectDefinition,
-  declared: PublicDeclaration,
-  key: ReadDeclarationKey = "public",
+  declared: Pick<PublicDeclaration, "when">,
+  key: ConditionKey = "public",
   depth = 0,
   signedIn = false,
 ): readonly Condition[] | null | string {
@@ -178,7 +181,7 @@ export function resolveCondition(
 function resolveOne(
   object: ObjectDefinition,
   when: PublicCondition,
-  key: ReadDeclarationKey,
+  key: ConditionKey,
   depth: number,
   signedIn: boolean,
 ): Condition | string {

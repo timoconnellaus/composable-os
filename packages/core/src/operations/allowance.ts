@@ -10,11 +10,12 @@
 // seam has said the caller may see the holder.
 import { z } from "zod";
 import { periodOf } from "../allowance/periods.ts";
-import { holderOf, keyingAt, storedTerms } from "../allowance/records.ts";
-import { NotFoundError } from "../errors.ts";
+import { holderOf, keyingAt, payOptions, spenderOf, storedTerms } from "../allowance/records.ts";
+import { NotFoundError, ValidationError } from "../errors.ts";
 import { getObject } from "../fields/index.ts";
 import { defineOperation, type HandlerContext } from "../operation.ts";
 import { localParts } from "../time/local.ts";
+import { isLiveDependant } from "../visibility/guardians.ts";
 
 const period = z.object({
   key: z.string().describe("total, week:<Monday's local date> or month:<YYYY-MM>"),
@@ -193,4 +194,73 @@ export const allowanceList = defineOperation({
   },
 });
 
-export const allowanceOperations = [allowanceGet, allowanceList] as const;
+export const allowanceOptions = defineOperation({
+  name: "allowance.options",
+  description:
+    "Tool-only (a pack's tool): what a person holds that could pay for something not made yet (a " +
+    "booking, an appointment), judged as making it now would be: the pass or membership the host " +
+    "would spend first, then the others that can pay, then those that cannot with the reason. " +
+    "Each says the uses left then; `uses` is how many this one takes. Staff any person; a " +
+    "signed-in customer themselves or a child linked to them, and only what they may read. " +
+    "Read-only: nothing is held or spent.",
+  input: z.object({
+    object: z.string().min(1).max(81).describe("An extension object that spends an allowance"),
+    values: z
+      .record(z.string().max(80), z.union([z.string().max(200), z.number(), z.null()]))
+      .describe("The values it would be made with: what it is for, and when"),
+    personId: z.string().min(1).max(64).optional().describe("Left out: the caller"),
+  }),
+  output: z.object({
+    uses: z.number().describe("How many uses it takes"),
+    items: z.array(
+      z.object({
+        object: z.string(),
+        id: z.string(),
+        title: z.string().nullable(),
+        reason: z.string().nullable().describe("Why it cannot pay; null when it can"),
+        left: z.number().nullable().describe("Uses left then; null is unlimited"),
+        until: z.string().nullable().describe("When it ends, where the caller may read it"),
+      }),
+    ),
+  }),
+  permission: "records:read",
+  risk: "read",
+  audiences: ["staff", "customer"],
+  toolOnly: true,
+  hostInternal: true,
+  mcp: { expose: false },
+  async handler(input, ctx) {
+    const object = getObject(input.object);
+    const def = object ? spenderOf(object) : undefined;
+    if (!object || !def) throw new NotFoundError("object", input.object);
+    const caller = ctx.principal;
+    const personId = input.personId ?? (caller.kind === "customer" ? caller.personId : null);
+    if (!personId) throw new ValidationError("Say whose it is", { field: "personId" });
+    if (
+      caller.kind === "customer" &&
+      personId !== caller.personId &&
+      !(await isLiveDependant(ctx.db, caller.personId, personId))
+    ) {
+      throw new NotFoundError("person", personId);
+    }
+    const { units, options } = await payOptions(ctx, object, {
+      ...input.values,
+      [def.person]: personId,
+    });
+    const items = [];
+    for (const option of options) {
+      // The seam decides what the caller may see of each: one they cannot read is left out.
+      const shown = await ctx.records.get(option.object, option.id).catch(() => null);
+      if (!shown) continue;
+      const title = shown.values[getObject(option.object)?.titleField ?? ""];
+      items.push({
+        ...option,
+        title: typeof title === "string" && title ? title : null,
+        until: (await readAllowance(ctx, option.object, option.id, ctx.now)).validUntil ?? null,
+      });
+    }
+    return { uses: units, items };
+  },
+});
+
+export const allowanceOperations = [allowanceGet, allowanceList, allowanceOptions] as const;

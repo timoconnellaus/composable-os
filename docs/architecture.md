@@ -2355,6 +2355,17 @@ stale or orphaned records. A tick makes at most 100 records, 25 per series run, 
 booking window; a series in Trash is handled as ended. The wall-clock helper is shared with
 subscriptions' `paidUpMoment` and stage 32b's allowances.
 
+**Getting in** ([ADRs 2290](adr/2290-a-visit-is-one-record.md) to 2293, `packages/core/src/door/`;
+stage 169). `mayComeIn` answers whether a Person may come in at a location now, for `me.getIn` (their
+phone), `visit.arrive` (the check-in tablet) and `visit.checkIn` (staff): `personMay`'s holds, the
+plans and passes they hold and when each gets in there (`core_door_plan`), what they have booked
+around now, the opening and staffed hours, their age, the documents at the points `door` and
+`door_alone`, and money owed. The first reason is said, with its step. A visit is a `core_visit` row,
+one for a Person in three hours, written by the host's own check-ins and by a move into the state an
+object names in `personRules.came`. The door code (`core_door.code_enc`) is encrypted with the
+person-code keys and opened by `door.code.get` and `me.getIn.code` only. The app's nightly step
+deletes `core_door_event` rows older than 90 days and reminds admins to change the code.
+
 **`keepsHours` and opening hours** ([ADR 2050](adr/2050-opening-hours-and-special-days.md),
 [ADR 2051](adr/2051-a-thing-that-keeps-hours.md), `packages/core/src/opening/`; stage 145). A
 location has weekly opening hours, weekly staffed hours and special days in core tables, and an
@@ -2486,6 +2497,17 @@ fly (`openRanges`, `openCovers`), merged where they touch; "not open" is time of
 Set, changed and removed by the person or a rosterer through the tool-only `staffing.hours.set`,
 `.clear` and `.list`; an AI's change waits for a person; at most 50 entries a person;
 `user.deactivate` removes a leaver's.
+
+**A customer's one to one** (stage 152, ADRs
+[2120](adr/2120-lengths-uses-and-paying-at-the-business.md) to
+[2123](adr/2123-one-to-ones-in-bookings.md)): `staffed.open.length.choice` lets a shift name another
+length of its kind; `allowance.spends.units` has it spend more than one use, kept on the record
+(`core_allowance_use.units`, migration 2320); `allowance.spends.owed` books it to be paid on the
+day where the business's field allows; `states.moves.customerWindow` gives a customer's own move its
+window; and the tool-only `allowance.options` says what would pay for a record not made yet, judged as
+its create would be. Bookings' tools (`packs/bookings/one-to-ones.ts`, `one-to-ones-setup.ts`) compose
+these for members, a coach's own day and the set-up screen, which a product files under a place's
+settings (`menu.settings.<place>.screens`).
 
 **Free times and the customer's check** (stage 49 step 4, ADRs
 [0762](adr/0762-open-hours-and-free-times.md) and
@@ -3136,6 +3158,15 @@ and Read status (`readStatus`). `publishable.staffNames` gives a staff reader th
 related record of the same pack with each published record (`names`: a procedure's section), and
 `content.staffGet` says whether the caller is served its pictures (`pictures`), so a coach's
 screens ask for nothing the host refuses.
+
+**The Levels pack** (stage 147, [ADR 2070](adr/2070-levels-and-skills-are-one-list.md),
+`packs/levels`). Sets of levels in order, or of one skill (`levels.set`, `levels.level`,
+`levels.skill`), and what each person reached (`levels.standing`, `levels.done`), made or undone and
+never rewritten. It requires no pack; its part `classes`, on beside Bookings, counts attended marks
+live. Its screens use three things the platform gained for it: a screen on another pack's record
+(ADR 2071), a condition on what a guardian reads (`guardians.when`, ADR 2072) and a set-up list that
+opens its own screen (ADR 2073). `x.levels.holds` answers whether a person has a level or skill
+today.
 
 **The Equipment pack** (stage 59 step 3, [ADR 0862](adr/0862-the-equipment-pack.md),
 `packs/equipment`). Items (`equipment.item`: a tag `unique` and folded among items in or out
@@ -4589,6 +4620,7 @@ client's copy of its block exports what the release declares, says which copy is
 | Invoicing | no objects: the Invoices screen and two reads (`x.invoicing.invoices`, `x.invoicing.invoice`) over the host's `invoice.list`, `invoice.get` and `invoice.settings.get`; the screen calls the host's `invoice.issue`, `invoice.send` and `invoice.recordPayment` as the person at it | in progress (stage 35 step 10): To send, Unpaid and Paid, one invoice as its sheet, a payment recorded; the price list, editor, quotes and credit notes not built; requires nothing |
 | Forms | `publishable` with a slug and no public half, `intake` (form and submission), `states` (moves into and out of spam only by `personApproves` tools), a status, dates, cap and address a person approves, an old address that redirects, a setting a person approves, a low-rating automation, routine mail (the receipt) | stage 29: step 3 built (forms and submissions, the inbox's tools, views among them "Asked to hear from us", the hourly cap setting, the low-rating notice, the staff form kind, [ADR 0726](adr/0726-the-forms-pack-forms-submissions-and-who-reads-them.md)); step 5 built (personal links, answered with `link` or `linkId`, and the receipt, ADRs 0723 and 0724); step 4 built (the form page `/f/<slug>` and `/form` on the host and through the binding, the `forms-form` and `forms-native-form` blocks and the headless entry, ADR 0728); Leads as a destination, erase, and the screens and dashboard to come |
 | Shop | `sellable.goods` (sold where its item says) with `stock` and a reorder level told to `shop:stock`, `sellable.delivery` with seeded options and a shipment `grants`, `publishable` items, `public` with a list of conditions and `via` alone, a buyer's `customer` read of their shipments, prices a person approves, supplier fields on Organisation, a pack role (`shop.stockroom`), grantable permissions | stage 37: step 5 built (items, variants, delivery options, shipments, supplier fields, the stockroom role, the country setting, views, the Shop dashboard, the stock and shipment tools, [ADR 0689](adr/0689-the-shop-pack-and-public-reads-through-a-public-record.md)); purchase orders, receipts, counts and write-offs, recorded returns and routine mail, blocks and screens, and the import to come |
+| Levels | `customer` with `guardians.when`, `signedIn` joined by a part's own fields (`readWith`), `unique` over a state (one given standing a level, one done tick a skill), `states`, a pack role and a grantable permission, a record screen on another pack's object | stage 147 built; stopping a booking by level and grading days to come |
 | Equipment | `unique` (an item's tag), `states` whose moves only the pack's tools make (out of service by `takeOut` and `reportFault`, `personApproves`; back by `putBack`, `humanOnly`; retired by `retire`; a fault's triage), grantable and restricted permissions (`equipment:report`, `equipment:manage`) | stage 59: step 1 built (the interval rule in `recurring`, [ADR 0860](adr/0860-the-interval-rule-in-recurring.md)); step 3 built (items, faults, the tag, out of service and back, the staff tools, [ADR 0862](adr/0862-the-equipment-pack.md)); step 5 built (the member's report, the listed items members read, My reports, the notice of a member's report); overseers, service plans, maintenance and inspections, the other automations, the dashboard and the blocks to come |
 | Stock (`stockkeeping`) | `stock` kept in several places (`stock: { places }`, a part at each stock place), `stockMoves` with `set`, `through` and `place` (a count line sets its stocktake's place when the stocktake is finished), `unique` over states (one stocktake not finished for a place), `states` moved only by `personApproves` tools, a pack role (`stockkeeping.stockroom`), tools open to every staff account that answer only for a place the caller holds (`anyStaff`), the host read `stock.levels` |
 | Jobs | `stages` with host facts (ADR 0750), `staffed` with `timesFrom` (ADR 0751), `billable` lines (ADR 0757), `quoted` (ADR 1850), `states` whose moves only the pack's tools or the host make (visits, crew places, lines, variations) with `follows`, `checklists`, `unique`, read-only fields only the tools write, a pack role with `mine` (`jobs.crew`, ADR 0755), restricted and grantable `jobs:prices`, a read tool audited on every call | stage 39: steps 1 to 3 built (host facts, times that follow, the mine reach); step 5 built (the pack's spine, [ADR 0756](adr/0756-the-jobs-pack.md)); step 8 built (`billable`, [ADR 0757](adr/0757-billable-lines-taken-once-released-on-void.md)); time, the acceptance of a record, the customer's link and screens to come |

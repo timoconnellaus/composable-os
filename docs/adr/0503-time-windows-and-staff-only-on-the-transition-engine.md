@@ -86,6 +86,11 @@ booked at free times (`staffed.open.customer`): it must be on a free time, after
 keeps its own answer (`not_free_time`, [ADR 0763](0763-the-customers-check-on-a-free-time.md)).
 `assertCreateRules` judges the same for a record the host makes for a customer.
 
+## Amended 2026-12-25 (stage 152, [ADR 2121](2121-a-customer-picks-the-time-and-moves-their-own.md))
+
+A move may declare a window for customers alone (`customerWindow`), in place of the shared one. A
+booking's client may move it until a late cancel would begin, and staff until it starts.
+
 ## Amended 2026-12-25 (stage 153, ADR 2130)
 
 A window's end may name a time of day (`atMinute`) and count half days. The local-time opening this

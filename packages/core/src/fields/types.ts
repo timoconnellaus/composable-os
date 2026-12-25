@@ -546,6 +546,11 @@ export interface GuardiansDeclaration {
    * made it (the guardian, for a dependant's). Never a customer's or a tool's to set.
    */
   readonly madeBy?: string | undefined;
+  /**
+   * Which of a dependant's records their guardian reads (ADR 2072): the shape `signedIn.when` has.
+   * Never asked of a person's own records. Left out: every one. Not beside `write`.
+   */
+  readonly when?: PublicCondition | readonly PublicCondition[] | undefined;
 }
 
 /** One condition of a holder's `spendsOn` (the SDK's AllowanceCondition), validated. */
@@ -648,6 +653,10 @@ export type AllowanceDefinition =
       readonly paidBy: readonly string[];
       /** A boolean field: while true, entering a spend state spends nothing (ADR 0506). */
       readonly waived?: string | undefined;
+      /** How many uses it spends, kept on it when it is made (ADR 2120). Left out: one. */
+      readonly units?: { readonly field: string; readonly from: readonly string[] } | undefined;
+      /** Paid for when they come, where `when` allows it: spends nothing (ADR 2120). */
+      readonly owed?: { readonly field: string; readonly when: string } | undefined;
       /** The return state the host moves it into when its holder is cooled off (ADR 0647). */
       readonly released?: string | undefined;
     };
@@ -881,6 +890,8 @@ export interface StatesDefinition {
     tools?: readonly string[] | undefined;
     /** Its window binds staff too (ADR 0507). */
     bindsStaff?: boolean | undefined;
+    /** A customer's own window, in place of `window` (ADR 2121). */
+    customerWindow?: WindowDefinition | undefined;
   }[];
   /** Rules on every create (ADR 0503). */
   create?:
@@ -1041,7 +1052,11 @@ export interface StaffedDefinition {
 
 /** The SDK's StaffedOpenSpec with the closures' registry name (ADRs 0762 and 0763). */
 export interface StaffedOpenDefinition {
-  length: { field: string };
+  length: {
+    field: string;
+    /** A length of the kind a shift may name instead of the kind's own (ADR 2120). */
+    choice?: { by: string; field: string; of: string } | undefined;
+  };
   step?: { field: string } | undefined;
   rooms?: { field: string } | undefined;
   client?: string | undefined;

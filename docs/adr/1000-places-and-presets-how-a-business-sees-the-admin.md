@@ -187,3 +187,8 @@ go to Settings → Platform. Home becomes Today (ADR 0874's operations, which no
   lower first, 1 when left out, so a screen still follows the host's own summary or details (0)
   and leads the rest. Below 0 it stands above them. A job's quote does: its details are twenty-odd
   rows, and a person opens the job to see and send the quote.
+
+## Amended 2026-12-25: a settings group may hold a screen (stage 152, [ADR 2123](2123-one-to-ones-in-bookings.md))
+
+A product's `menu.settings.<place>` takes `screens` beside `packs` and `lists`: a screen something is
+set up on is a page of those settings and in no menu. The product check holds each to one place.

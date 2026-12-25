@@ -23,6 +23,7 @@ export const bookingSettings: Out<"extensionSettings.list"> = {
         appointmentOpensDays: 28,
         appointmentClosesMinutes: 720,
         appointmentLateMinutes: 1440,
+        appointmentReminderMinutes: 1440,
         feedbackMinutes: 180,
         timetableFor: "everyone",
         placesLeft: "low",

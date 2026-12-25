@@ -83,6 +83,11 @@ describe("the manifest", () => {
       // Stage 29 step 5: feedback after a class, by a personal link to a Forms form.
       "feedbackAfterClass",
       "noAttendanceTaken",
+      // Stage 152: one to ones.
+      "oneToOneBooked",
+      "oneToOneCancelled",
+      "oneToOneChanged",
+      "oneToOneReminder",
       "placeFree",
       "waitlistPassedOver",
     ]);
@@ -93,6 +98,10 @@ describe("the manifest", () => {
       "confirmation",
       "dropIn",
       "feedback",
+      "oneToOneCancellation",
+      "oneToOneChange",
+      "oneToOneConfirmation",
+      "oneToOneReminder",
       "reminder",
       "waitingList",
     ]);
@@ -765,5 +774,82 @@ describe("feedbackAfterClass (stage 29 step 5)", () => {
       field: "markedAt",
       minutesAfter: { setting: "feedbackMinutes" },
     });
+  });
+});
+
+describe("one to ones (stage 152)", () => {
+  const appointment = (values: Record<string, unknown> = {}) => ({
+    id: "apt_1",
+    service: "svc_1",
+    person: "per_ann",
+    staffMember: "coach_1",
+    startsAt: inHours(30),
+    endsAt: inHours(31),
+    timezone: "Australia/Sydney",
+    state: "booked",
+    ...values,
+  });
+  const told = async (
+    automation: "oneToOneBooked" | "oneToOneChanged" | "oneToOneCancelled" | "oneToOneReminder",
+    values: Record<string, unknown>,
+    service: Record<string, unknown> = {},
+  ) => {
+    const h = host({
+      "bookings.service": [{ id: "svc_1", title: "Personal training", ...service }],
+      "bookings.appointment": [appointment(values)],
+    });
+    const run = await h.runAutomation(automation, {
+      record: { object: "bookings.appointment", id: "apt_1" },
+    });
+    expect(run.undeclared).toEqual([]);
+    return asked(h).map(({ kind, message, values: sent }) => ({ kind, message, ...sent }));
+  };
+
+  it("says it is booked, or moved when it came from another time", async () => {
+    expect(await told("oneToOneBooked", {})).toEqual([
+      { kind: "oneToOneConfirmation", message: "booked", video: false },
+    ]);
+    expect(await told("oneToOneBooked", { movedFrom: "apt_0" }, { video: true })).toEqual([
+      { kind: "oneToOneConfirmation", message: "moved", video: true },
+    ]);
+  });
+
+  it("says what comes back when the gym cancels: a session, nothing to pay, or money", async () => {
+    const cancelled = (values: Record<string, unknown>) =>
+      told("oneToOneCancelled", { state: "cancelled_by_us", ...values });
+    expect(await cancelled({ holder: "pass_1" })).toMatchObject([{ money: "returned" }]);
+    expect(await cancelled({ owes: true, amount: 55 })).toMatchObject([{ money: "unpaid" }]);
+    expect(await cancelled({ owes: true, paidAt: inHours(-1) })).toMatchObject([{ money: "paid" }]);
+  });
+
+  it("tells of a change of coach and reminds, and says nothing of one that has been", async () => {
+    expect(await told("oneToOneChanged", {})).toMatchObject([{ message: "changed" }]);
+    expect(await told("oneToOneReminder", {})).toMatchObject([{ message: "reminder" }]);
+    const past = { startsAt: inHours(-2), endsAt: inHours(-1) };
+    expect(await told("oneToOneBooked", past)).toEqual([]);
+    expect(await told("oneToOneChanged", past)).toEqual([]);
+  });
+
+  it("reads plainly, with or without a coach, a room and a video call", () => {
+    const { booked, moved } = bookingsRoutineMail.oneToOneConfirmation.messages;
+    const values = {
+      session: "Personal training",
+      when: "Thursday 4 February at 06:30",
+      coach: "Tess",
+      room: null,
+      video: null,
+      link: null,
+      oldWhen: "Tuesday 2 February at 07:00",
+    };
+    const words = (template: string, over: Record<string, string | null> = {}) =>
+      renderTemplate(parseTemplate(template), { ...values, ...over });
+    expect(words(booked.text).split("\n")[0]).toBe(
+      "You are booked for Personal training with Tess on Thursday 4 February at 06:30.",
+    );
+    expect(words(booked.text)).not.toContain("video");
+    expect(words(booked.text, { video: "" })).toContain("It is by video.");
+    expect(words(moved.text).split("\n")[0]).toBe(
+      "Personal training has moved from Tuesday 2 February at 07:00 to Thursday 4 February at 06:30, with Tess.",
+    );
   });
 });

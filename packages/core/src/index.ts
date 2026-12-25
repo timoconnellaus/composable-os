@@ -179,6 +179,7 @@ export {
 } from "./devices/devices.ts";
 export * from "./diff.ts";
 export * from "./discounts/index.ts";
+export { purgeDoorEvents, remindDoorCodes } from "./door/code.ts";
 export { runDuplicateCron } from "./duplicates/cron.ts";
 export * from "./duplicates/normalise.ts";
 export * from "./duplicates/rules.ts";

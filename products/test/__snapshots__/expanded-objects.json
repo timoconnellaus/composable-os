@@ -544,6 +544,16 @@
       ],
       "label": "New {term:staffmember}"
     },
+    "customerVia": {
+      "field": "staffMember",
+      "from": "bookings.appointment",
+      "read": [
+        "name",
+        "photo",
+        "bio",
+        "videoLink"
+      ]
+    },
     "description": "Who teaches classes. Name, photo and bio are shown on the timetable.",
     "fields": {
       "name": {
@@ -568,6 +578,11 @@
         "default": true,
         "label": "Active",
         "type": "boolean"
+      },
+      "videoLink": {
+        "description": "Where they meet someone for a one to one by video. Only the person booked sees it. Empty: the one to one's own link.",
+        "label": "Their video link",
+        "type": "url"
       }
     },
     "icon": "user-round",
@@ -1672,6 +1687,11 @@
     "personRules": {
       "anyway": "anywayRules",
       "at": "class.startsAt",
+      "came": {
+        "at": "markedAt",
+        "ends": "class.endsAt",
+        "state": "attended"
+      },
       "cancel": "cancelled_by_us",
       "enter": [
         "pending",
@@ -1901,7 +1921,8 @@
         {
           "bindsStaff": true,
           "by": [
-            "staff"
+            "staff",
+            "host"
           ],
           "from": "booked",
           "to": "attended",
@@ -2016,10 +2037,19 @@
       "field": "service",
       "from": "bookings.appointment",
       "read": [
-        "title"
+        "title",
+        "description",
+        "photo",
+        "length",
+        "price",
+        "uses",
+        "payThere",
+        "whoBooks",
+        "video",
+        "videoLink"
       ]
     },
-    "description": "A kind of one-to-one session the business offers (personal training, 60 minutes): its length, buffers, the rooms it may use and its booking rules. Who gives it is a qualification, not a list here.",
+    "description": "A kind of one-to-one session the business offers (personal training, 60 minutes): its length, buffers, the rooms it may use and its booking rules. Who gives it is a qualification, not a list here. More lengths, each with its own price, are records of their own (stage 152).",
     "fields": {
       "title": {
         "label": "Title",
@@ -2059,6 +2089,19 @@
         "label": "Price per session",
         "personApproves": true,
         "type": "currency"
+      },
+      "uses": {
+        "description": "How many sessions of a pass or membership one booking uses. Empty: one.",
+        "label": "Sessions it uses",
+        "max": 20,
+        "min": 1,
+        "personApproves": true,
+        "step": 1,
+        "type": "number"
+      },
+      "photo": {
+        "label": "Photo",
+        "type": "image"
       },
       "rooms": {
         "description": "In the order they are offered: an appointment takes the first one free. Empty: it needs no room.",
@@ -2161,9 +2204,49 @@
         "label": "Offered",
         "type": "boolean"
       },
+      "bookable": {
+        "default": "desk",
+        "description": "Whether {term:customers} book it themselves. Staff can always book it for them.",
+        "label": "Booked in the app and on the website",
+        "options": [
+          {
+            "label": "No, staff book it",
+            "value": "desk"
+          },
+          {
+            "label": "Yes",
+            "value": "online"
+          }
+        ],
+        "personApproves": true,
+        "type": "select"
+      },
+      "payThere": {
+        "default": false,
+        "description": "Someone with nothing that covers it books it and pays its price when they come. Off: only a pass or membership that covers it pays.",
+        "label": "Can be paid for at the {term:business}",
+        "personApproves": true,
+        "type": "boolean"
+      },
+      "video": {
+        "default": false,
+        "description": "It is held over a video call. The person booked is given the link.",
+        "label": "By video",
+        "type": "boolean"
+      },
+      "videoLink": {
+        "description": "Used when the {term:staffmember} has no link of their own.",
+        "label": "Video link",
+        "type": "url"
+      },
       "staffOnly": {
-        "expression": "coalesce(whoBooks, \"members_visitors\") = \"staff\"",
+        "expression": "coalesce(whoBooks, \"members_visitors\") = \"staff\" or coalesce(bookable, \"desk\") != \"online\"",
         "label": "Booked by staff only",
+        "type": "formula"
+      },
+      "owable": {
+        "expression": "coalesce(payThere, false) and coalesce(whoBooks, \"members_visitors\") = \"members_visitors\"",
+        "label": "Booked now, paid for later",
         "type": "formula"
       },
       "closed": {
@@ -2184,19 +2267,180 @@
       "key": "bookings"
     },
     "plural": "Services",
-    "signedIn": {
+    "public": {
       "read": [
-        "title"
+        "title",
+        "description",
+        "photo",
+        "length",
+        "price",
+        "uses",
+        "payThere",
+        "whoBooks",
+        "video"
       ],
-      "when": {
-        "field": "whoBooks",
-        "in": [
-          "members_visitors",
-          "members"
-        ]
-      }
+      "when": [
+        {
+          "field": "bookable",
+          "in": [
+            "online"
+          ]
+        },
+        {
+          "field": "active",
+          "is": true
+        },
+        {
+          "field": "whoBooks",
+          "in": [
+            "members_visitors",
+            "members"
+          ]
+        }
+      ]
     },
     "titleField": "title"
+  },
+  "bookings.servicelength": {
+    "customerVia": {
+      "field": "lengthOption",
+      "from": "bookings.appointment",
+      "read": [
+        "title",
+        "service",
+        "minutes",
+        "price",
+        "uses"
+      ]
+    },
+    "description": "One more length a service can be booked for, with its own price.",
+    "fields": {
+      "title": {
+        "label": "Title",
+        "type": "text"
+      },
+      "service": {
+        "label": "Service",
+        "required": true,
+        "to": "bookings.service",
+        "type": "relation"
+      },
+      "minutes": {
+        "label": "Length (minutes)",
+        "max": 480,
+        "min": 5,
+        "required": true,
+        "step": 5,
+        "type": "number"
+      },
+      "price": {
+        "description": "What one session of this length costs when paid for on its own. Empty: not sold on its own.",
+        "label": "Price per session",
+        "personApproves": true,
+        "type": "currency"
+      },
+      "uses": {
+        "description": "How many sessions of a pass or membership this length uses. Empty: one.",
+        "label": "Sessions it uses",
+        "max": 20,
+        "min": 1,
+        "personApproves": true,
+        "step": 1,
+        "type": "number"
+      }
+    },
+    "icon": "timer",
+    "indexes": [
+      [
+        "service",
+        "minutes"
+      ]
+    ],
+    "label": "Another length",
+    "navigation": "none",
+    "plural": "More lengths",
+    "public": {
+      "read": [
+        "title",
+        "service",
+        "minutes",
+        "price",
+        "uses"
+      ],
+      "when": {
+        "field": "bookable",
+        "in": [
+          "online"
+        ],
+        "via": "service"
+      }
+    },
+    "titleDefault": {
+      "from": [
+        "service"
+      ]
+    },
+    "titleField": "title"
+  },
+  "bookings.serviceextra": {
+    "description": "What a service costs on top of its price with one {term:staffmember}.",
+    "fields": {
+      "title": {
+        "label": "Title",
+        "type": "text"
+      },
+      "service": {
+        "label": "Service",
+        "required": true,
+        "to": "bookings.service",
+        "type": "relation"
+      },
+      "staffMember": {
+        "label": "{Term:staffmember}",
+        "required": true,
+        "to": "bookings.staffmember",
+        "type": "relation"
+      },
+      "extra": {
+        "label": "On top of the price",
+        "personApproves": true,
+        "required": true,
+        "type": "currency"
+      }
+    },
+    "icon": "circle-plus",
+    "label": "Extra for a {term:staffmember}",
+    "navigation": "none",
+    "plural": "Extras for {term:staffmembers}",
+    "public": {
+      "read": [
+        "service",
+        "staffMember",
+        "extra"
+      ],
+      "when": {
+        "field": "bookable",
+        "in": [
+          "online"
+        ],
+        "via": "service"
+      }
+    },
+    "titleDefault": {
+      "from": [
+        "staffMember",
+        "service"
+      ]
+    },
+    "titleField": "title",
+    "unique": [
+      {
+        "fields": [
+          "service",
+          "staffMember"
+        ]
+      }
+    ]
   },
   "bookings.appointment": {
     "agesOf": {
@@ -2244,9 +2488,14 @@
           "fixed": [
             "startsAt",
             "endsAt",
-            "service"
+            "service",
+            "lengthOption"
           ],
           "state": "moved"
+        },
+        "owed": {
+          "field": "owes",
+          "when": "service.owable"
         },
         "paidBy": [
           "memberships.membership",
@@ -2263,6 +2512,13 @@
         "spendIn": [
           "booked"
         ],
+        "units": {
+          "field": "uses",
+          "from": [
+            "lengthOption.uses",
+            "service.uses"
+          ]
+        },
         "waived": "paidOtherwise"
       }
     },
@@ -2341,19 +2597,43 @@
       "zone": "timezone"
     },
     "customer": {
+      "createOnly": [
+        "service",
+        "staffMember",
+        "startsAt",
+        "endsAt",
+        "holder"
+      ],
       "field": "person",
-      "guardians": {},
+      "guardians": {
+        "madeBy": "madeBy",
+        "write": true
+      },
       "read": [
         "person",
         "service",
+        "lengthOption",
         "staffMember",
         "room",
         "startsAt",
         "endsAt",
         "timezone",
-        "state"
+        "state",
+        "holder",
+        "uses",
+        "paidOtherwise",
+        "owes",
+        "amount",
+        "paidAt"
       ],
-      "write": []
+      "write": [
+        "service",
+        "staffMember",
+        "startsAt",
+        "endsAt",
+        "state",
+        "holder"
+      ]
     },
     "description": "One booked one-to-one session: a client, a {term:staffmember}, a service, a start and an end, and the room it takes.",
     "fields": {
@@ -2365,6 +2645,13 @@
         "label": "Service",
         "required": true,
         "to": "bookings.service",
+        "type": "relation"
+      },
+      "lengthOption": {
+        "description": "Which of the service's other lengths it is. Empty: the service's own.",
+        "label": "Length",
+        "readOnly": true,
+        "to": "bookings.servicelength",
         "type": "relation"
       },
       "person": {
@@ -2487,17 +2774,48 @@
         "readOnly": true,
         "type": "number"
       },
+      "uses": {
+        "description": "How many sessions of the pass or membership it uses, kept by the host when it is made.",
+        "label": "Sessions it uses",
+        "readOnly": true,
+        "type": "number"
+      },
       "paidOtherwise": {
         "description": "Paid at the desk or another way: it spends no session. Set when it is made.",
         "label": "Paid at the desk",
         "readOnly": true,
         "type": "boolean"
       },
+      "owes": {
+        "description": "Booked without a pass or membership: they pay its price at the desk.",
+        "label": "Pays when they come",
+        "readOnly": true,
+        "type": "boolean"
+      },
+      "amount": {
+        "description": "What it cost when it was booked, with any extra for the {term:staffmember}.",
+        "label": "To pay",
+        "readOnly": true,
+        "type": "currency"
+      },
+      "paidAt": {
+        "description": "When the desk took the money for it.",
+        "label": "Paid on",
+        "readOnly": true,
+        "type": "datetime"
+      },
       "bookedBy": {
         "description": "The staff account that booked it.",
         "label": "Booked by",
         "readOnly": true,
         "type": "user"
+      },
+      "madeBy": {
+        "description": "The {term:customer} who booked it, set by the host: the person themselves, or the parent or guardian who booked for them. Empty when staff booked.",
+        "label": "Booked by ({term:customer})",
+        "readOnly": true,
+        "to": "person",
+        "type": "relation"
       },
       "movedFrom": {
         "description": "The appointment this one replaced when it was moved to another time.",
@@ -2639,6 +2957,11 @@
     "personRules": {
       "anyway": "anywayRules",
       "at": "startsAt",
+      "came": {
+        "at": "markedAt",
+        "ends": "endsAt",
+        "state": "attended"
+      },
       "cancel": "cancelled_by_us",
       "enter": [
         "pending",
@@ -2682,6 +3005,11 @@
         },
         "customer": true,
         "length": {
+          "choice": {
+            "by": "lengthOption",
+            "field": "minutes",
+            "of": "service"
+          },
           "field": "service.length"
         },
         "rooms": {
@@ -2809,8 +3137,18 @@
         {
           "bindsStaff": true,
           "by": [
-            "staff"
+            "staff",
+            "customer"
           ],
+          "customerWindow": {
+            "until": {
+              "at": "lateAnchor",
+              "minutesBefore": {
+                "field": "service.lateMinutes",
+                "setting": "appointmentLateMinutes"
+              }
+            }
+          },
           "final": true,
           "from": "booked",
           "to": "moved",
@@ -10919,6 +11257,576 @@
       "suffix": " lead"
     },
     "titleField": "name"
+  },
+  "levels.set": {
+    "description": "One entry of the list: levels in order, or one skill on its own. Set up on its own screen.",
+    "fields": {
+      "name": {
+        "label": "Name",
+        "required": true,
+        "type": "text"
+      },
+      "kind": {
+        "default": "levels",
+        "label": "Kind",
+        "options": [
+          {
+            "label": "Levels in order",
+            "value": "levels"
+          },
+          {
+            "label": "One skill",
+            "value": "skill"
+          }
+        ],
+        "required": true,
+        "type": "select"
+      },
+      "style": {
+        "default": "mark",
+        "label": "Drawn as",
+        "options": [
+          {
+            "label": "A belt",
+            "value": "belt"
+          },
+          {
+            "label": "A coloured mark",
+            "value": "mark"
+          }
+        ],
+        "type": "select"
+      },
+      "parentsSee": {
+        "default": "yes",
+        "label": "Parents see it",
+        "options": [
+          {
+            "label": "Yes",
+            "value": "yes"
+          },
+          {
+            "label": "No",
+            "value": "no"
+          }
+        ],
+        "required": true,
+        "type": "select"
+      },
+      "order": {
+        "internal": true,
+        "label": "Order",
+        "min": 0,
+        "step": 1,
+        "type": "number"
+      }
+    },
+    "icon": "signal",
+    "label": "Levels",
+    "navigation": "settings",
+    "place": {
+      "key": "people",
+      "order": 40
+    },
+    "plural": "Levels and skills",
+    "signedIn": {
+      "read": [
+        "name",
+        "kind",
+        "style",
+        "order"
+      ]
+    },
+    "titleField": "name"
+  },
+  "levels.level": {
+    "description": "One level of a set, in its order, and what it takes to reach it.",
+    "fields": {
+      "name": {
+        "label": "Name",
+        "required": true,
+        "type": "text"
+      },
+      "set": {
+        "label": "Set",
+        "required": true,
+        "to": "levels.set",
+        "type": "relation"
+      },
+      "color": {
+        "label": "Colour",
+        "type": "text"
+      },
+      "stripes": {
+        "label": "Stripes",
+        "max": 4,
+        "min": 0,
+        "step": 1,
+        "type": "number"
+      },
+      "order": {
+        "label": "Order",
+        "min": 0,
+        "required": true,
+        "step": 1,
+        "type": "number"
+      },
+      "timeCount": {
+        "description": "So many weeks or months. Empty: none.",
+        "label": "Time at the level before",
+        "max": 120,
+        "min": 1,
+        "step": 1,
+        "type": "number"
+      },
+      "timeUnit": {
+        "default": "months",
+        "label": "Counted in",
+        "options": [
+          {
+            "label": "Weeks",
+            "value": "weeks"
+          },
+          {
+            "label": "Months",
+            "value": "months"
+          }
+        ],
+        "type": "select"
+      },
+      "movedBy": {
+        "default": "coach",
+        "label": "Who moves them up",
+        "options": [
+          {
+            "label": "A {term:staffmember}, any time",
+            "value": "coach"
+          },
+          {
+            "label": "At a grading",
+            "value": "grading"
+          },
+          {
+            "label": "By itself",
+            "value": "itself"
+          }
+        ],
+        "required": true,
+        "type": "select"
+      }
+    },
+    "icon": "signal",
+    "indexes": [
+      [
+        "set",
+        "order"
+      ]
+    ],
+    "label": "Level",
+    "navigation": "settings",
+    "place": {
+      "key": "people",
+      "order": 41
+    },
+    "plural": "Levels",
+    "signedIn": {
+      "read": [
+        "name",
+        "set",
+        "color",
+        "stripes",
+        "order",
+        "timeCount",
+        "timeUnit",
+        "movedBy"
+      ]
+    },
+    "titleField": "name"
+  },
+  "levels.skill": {
+    "description": "One thing a person can do: part of what a level takes, or a set of its own.",
+    "fields": {
+      "name": {
+        "label": "Name",
+        "required": true,
+        "type": "text"
+      },
+      "set": {
+        "label": "Set",
+        "required": true,
+        "to": "levels.set",
+        "type": "relation"
+      },
+      "level": {
+        "description": "The level it is needed for. Empty: it stands alone.",
+        "label": "Level",
+        "to": "levels.level",
+        "type": "relation"
+      },
+      "video": {
+        "label": "Video",
+        "type": "url"
+      },
+      "order": {
+        "internal": true,
+        "label": "Order",
+        "min": 0,
+        "step": 1,
+        "type": "number"
+      },
+      "runsOutAfter": {
+        "description": "Months from the day it was done. Empty: never.",
+        "label": "Runs out after",
+        "max": 120,
+        "min": 1,
+        "step": 1,
+        "type": "number"
+      }
+    },
+    "icon": "check",
+    "indexes": [
+      [
+        "set",
+        "order"
+      ]
+    ],
+    "label": "Skill",
+    "navigation": "settings",
+    "place": {
+      "key": "people",
+      "order": 42
+    },
+    "plural": "Skills",
+    "signedIn": {
+      "read": [
+        "name",
+        "set",
+        "level",
+        "video",
+        "order",
+        "runsOutAfter"
+      ]
+    },
+    "titleField": "name"
+  },
+  "levels.standing": {
+    "customer": {
+      "field": "person",
+      "guardians": {
+        "when": {
+          "field": "parentsSee",
+          "in": [
+            "yes"
+          ],
+          "via": "set"
+        }
+      },
+      "read": [
+        "name",
+        "person",
+        "set",
+        "level",
+        "since",
+        "state"
+      ],
+      "write": []
+    },
+    "description": "That a person reached a level: when, and by whom. The highest one a person holds is the level they are at. Made by moving someone up; a mistake is undone and kept.",
+    "fields": {
+      "name": {
+        "label": "Level",
+        "required": true,
+        "type": "text"
+      },
+      "person": {
+        "label": "Person",
+        "required": true,
+        "to": "person",
+        "type": "relation"
+      },
+      "set": {
+        "label": "Set",
+        "required": true,
+        "to": "levels.set",
+        "type": "relation"
+      },
+      "level": {
+        "label": "The level",
+        "required": true,
+        "to": "levels.level",
+        "type": "relation"
+      },
+      "since": {
+        "label": "Since",
+        "required": true,
+        "type": "date"
+      },
+      "how": {
+        "label": "How",
+        "options": [
+          {
+            "label": "By a {term:staffmember}",
+            "value": "here"
+          },
+          {
+            "label": "Learned elsewhere",
+            "value": "elsewhere"
+          },
+          {
+            "label": "By itself",
+            "value": "itself"
+          }
+        ],
+        "type": "select"
+      },
+      "by": {
+        "label": "By",
+        "readOnly": true,
+        "type": "user"
+      },
+      "byName": {
+        "label": "By",
+        "readOnly": true,
+        "snapshotOf": "by",
+        "type": "text"
+      },
+      "state": {
+        "label": "State",
+        "options": [
+          {
+            "label": "Reached",
+            "value": "given"
+          },
+          {
+            "label": "Undone",
+            "value": "undone"
+          }
+        ],
+        "type": "select"
+      }
+    },
+    "icon": "signal",
+    "indexes": [
+      [
+        "person",
+        "set"
+      ],
+      [
+        "set"
+      ]
+    ],
+    "label": "Level reached",
+    "live": [
+      "person",
+      "set"
+    ],
+    "place": {
+      "key": "people",
+      "order": 43
+    },
+    "plural": "Levels reached",
+    "states": {
+      "field": "state",
+      "initial": "given",
+      "moves": [
+        {
+          "by": [
+            "staff"
+          ],
+          "final": true,
+          "from": "given",
+          "to": "undone"
+        }
+      ]
+    },
+    "timelineLinks": [
+      "person"
+    ],
+    "titleField": "name",
+    "unique": [
+      {
+        "fields": [
+          "person",
+          "level"
+        ],
+        "states": [
+          "given"
+        ]
+      }
+    ]
+  },
+  "levels.done": {
+    "customer": {
+      "field": "person",
+      "guardians": {
+        "when": {
+          "field": "parentsSee",
+          "in": [
+            "yes"
+          ],
+          "via": "set"
+        }
+      },
+      "read": [
+        "name",
+        "person",
+        "set",
+        "skill",
+        "on",
+        "runsOut",
+        "state"
+      ],
+      "write": []
+    },
+    "description": "That a person has a skill: the day they did it, who said so, and the day it runs out. A mistake is undone and kept, and one that ran out is replaced and kept.",
+    "fields": {
+      "name": {
+        "label": "Skill",
+        "required": true,
+        "type": "text"
+      },
+      "person": {
+        "label": "Person",
+        "required": true,
+        "to": "person",
+        "type": "relation"
+      },
+      "set": {
+        "label": "Set",
+        "required": true,
+        "to": "levels.set",
+        "type": "relation"
+      },
+      "skill": {
+        "label": "The skill",
+        "required": true,
+        "to": "levels.skill",
+        "type": "relation"
+      },
+      "on": {
+        "label": "Done",
+        "required": true,
+        "type": "date"
+      },
+      "runsOut": {
+        "description": "The first day it no longer counts. Empty: never.",
+        "label": "Runs out",
+        "type": "date"
+      },
+      "how": {
+        "label": "How",
+        "options": [
+          {
+            "label": "By a {term:staffmember}",
+            "value": "here"
+          },
+          {
+            "label": "Learned elsewhere",
+            "value": "elsewhere"
+          },
+          {
+            "label": "By itself",
+            "value": "itself"
+          }
+        ],
+        "type": "select"
+      },
+      "by": {
+        "label": "By",
+        "readOnly": true,
+        "type": "user"
+      },
+      "byName": {
+        "label": "By",
+        "readOnly": true,
+        "snapshotOf": "by",
+        "type": "text"
+      },
+      "state": {
+        "label": "State",
+        "options": [
+          {
+            "label": "Done",
+            "value": "done"
+          },
+          {
+            "label": "Done again since",
+            "value": "replaced"
+          },
+          {
+            "label": "Undone",
+            "value": "undone"
+          }
+        ],
+        "type": "select"
+      }
+    },
+    "icon": "check",
+    "indexes": [
+      [
+        "person",
+        "set"
+      ],
+      [
+        "set"
+      ],
+      [
+        "runsOut"
+      ]
+    ],
+    "label": "Skill done",
+    "live": [
+      "person",
+      "set"
+    ],
+    "place": {
+      "key": "people",
+      "order": 44
+    },
+    "plural": "Skills done",
+    "states": {
+      "field": "state",
+      "initial": "done",
+      "moves": [
+        {
+          "by": [
+            "staff"
+          ],
+          "final": true,
+          "from": "done",
+          "to": "undone"
+        },
+        {
+          "by": [
+            "staff"
+          ],
+          "from": "done",
+          "to": "replaced"
+        },
+        {
+          "by": [
+            "staff"
+          ],
+          "from": "replaced",
+          "to": "done"
+        }
+      ]
+    },
+    "timelineLinks": [
+      "person"
+    ],
+    "titleField": "name",
+    "unique": [
+      {
+        "fields": [
+          "person",
+          "skill"
+        ],
+        "states": [
+          "done"
+        ]
+      }
+    ]
   },
   "memberships.plan": {
     "ages": {

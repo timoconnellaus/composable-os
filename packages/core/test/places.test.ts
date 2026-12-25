@@ -189,6 +189,7 @@ describe("places.mine with the fixture's menu and packs", () => {
       "To review",
       "Recent activity",
       "Sign at the desk",
+      "Who's in now",
     ]);
     expect(tabsOf(answer, "sales")).toEqual(["Leads", "Deals"]);
     // The memberships that need someone (stage 96 step 9) come first, by their pack's place.
@@ -254,6 +255,7 @@ describe("places.mine with the fixture's menu and packs", () => {
     expect(answer.settings[0]).toMatchObject({ place: "settings", label: "General" });
     expect(answer.settings[0]?.entries.map((e) => e.ref)).toEqual([
       "general",
+      "gettingIn",
       "openingHours",
       "routineEmail",
     ]);
@@ -416,6 +418,27 @@ describe("places.mine with the fixture's menu and packs", () => {
 
 describe("places.mine with no preset", () => {
   afterEach(() => setDeployedProduct({ [PRODUCT_VAR]: "fixture" }));
+
+  it("opens a set-up list's own screen where a pack draws one, for whoever may open it (ADR 2073)", async () => {
+    setDeployedProduct({ [PRODUCT_VAR]: "gym" });
+    await install(manifestOf("levels"));
+    try {
+      const entry = async (user: ActingUser) =>
+        (await placesOf(user)).settings
+          .flatMap((group) => group.entries)
+          .find((e) => e.ref === "levels.set");
+      expect(await entry(await account("admin"))).toMatchObject({
+        label: "Levels and skills",
+        route: "/s/levels/setup",
+        mayChange: true,
+      });
+      // Someone who may not set levels up has the plain list, or no entry: never a dead link.
+      expect((await entry(await account("viewer")))?.route).not.toBe("/s/levels/setup");
+    } finally {
+      await rawSql.run("DELETE FROM core_extensions WHERE id = 'levels'");
+      setDeployedProduct({ [PRODUCT_VAR]: "fixture" });
+    }
+  });
 
   it("builds the menu from the packs' suggestions, core's pages first and Settings last", async () => {
     setDeployedProduct({ [PRODUCT_VAR]: "salon" });
@@ -714,6 +737,35 @@ describe("the caller's places grouped into slices (stage 86 Part B, buildSlices)
       ["members", "Members", ["inbox"]],
       ["team", "Team", ["checklists"]],
       ["payments", "Payments", ["orders"]],
+    ]);
+  });
+
+  it("files a set-up screen under the settings the product names, before the lists beside it", () => {
+    // ADR 2123: a screen a business sets something up on is a page of its settings, in no menu.
+    const entry = (kind: "list" | "screen", ref: string): SettingsOffer => ({
+      entry: { kind, ref, label: ref, route: `/x/${ref}`, mayChange: true },
+      pack: "bookings",
+      suggests: null,
+    });
+    const menu = {
+      ...gym.menu,
+      settings: {
+        ...gym.menu.settings,
+        classes: { lists: ["bookings.room"], screens: ["bookings/oneToOneSetup"] },
+      },
+    };
+    const groups = buildSettings(menu, [
+      entry("list", "bookings.room"),
+      entry("screen", "bookings/oneToOneSetup"),
+    ]);
+    expect(groups.map((g) => [g.place, g.entries.map((e) => [e.kind, e.ref])])).toEqual([
+      [
+        "classes",
+        [
+          ["screen", "bookings/oneToOneSetup"],
+          ["list", "bookings.room"],
+        ],
+      ],
     ]);
   });
 });

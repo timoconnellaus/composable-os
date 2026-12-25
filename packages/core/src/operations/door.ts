@@ -1,0 +1,1102 @@
+// Getting in (stage 169, ADRs 2290 to 2293): how people get in, may they come in now, the door code,
+// and who came.
+//
+//   door.settings.get     staff                how people get in at a location, and each plan's times
+//   door.settings.update  settings:manage      changes it
+//   door.code.get         a person, settings:manage   the code
+//   door.code.set         a person, settings:manage   a new code
+//   door.may              staff                may this person come in now, and what stops them
+//   door.log              staff                who the code was shown to, and who was stopped
+//   visit.checkIn         a person on the staff   someone came in; anyway, with a reason
+//   visit.undo            a person on the staff   takes back a check-in made by mistake
+//   visit.list            staff                who came in the last hours, or one person's visits
+//   me.getIn              a signed-in customer    may you come in, and if not why
+//   me.getIn.code         a signed-in customer    the code, when you may
+//   visit.arrive          the check-in tablet     someone holds up a code, or types a name and PIN
+//
+// The code is answered by `door.code.get` and `me.getIn.code` alone, and each hides it from its own
+// audit row. None of the three code operations is open to an AI, MCP, an automation or pack code.
+import { z } from "zod";
+import { attachedDocuments } from "../agreements/due.ts";
+import { type BookedNow, bookedBetween } from "../door/booked.ts";
+import {
+  DOOR_CODE_RE,
+  doorKeys,
+  queueDoorEvent,
+  readCode,
+  SHOWN_SECONDS,
+  sealCode,
+} from "../door/code.ts";
+import {
+  ALONE_POINT,
+  DOOR_POINT,
+  DOOR_REASONS,
+  DOOR_STEPS,
+  type DoorReason,
+  type DoorReasonCode,
+  mayComeIn,
+  nobodyOn,
+  type PlaceNow,
+  placeNow,
+} from "../door/may.ts";
+import {
+  DOOR_WAYS,
+  GETS_IN,
+  loadDoor,
+  loadDoorPlans,
+  planKey,
+  planSources,
+  usualPlan,
+} from "../door/settings.ts";
+import { queueVisit, tickedValues, VISIT_HOURS, VISIT_HOWS } from "../door/visits.ts";
+import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "../errors.ts";
+import { getObject } from "../fields/index.ts";
+import { MAIN_LOCATION_ID } from "../fields/location.ts";
+import { type Weekly, weeklySchema } from "../opening/hours.ts";
+import { storedHours } from "../opening/load.ts";
+import { defineOperation, type HandlerContext } from "../operation.ts";
+import { hostView } from "../orders/moves.ts";
+import { CHECKIN_ROLE } from "../pack-roles.ts";
+import { identifyPerson } from "../people-codes/identify.ts";
+import { holdsPermission } from "../principals.ts";
+import { inProductWords } from "../product.ts";
+import { jsonList } from "../records/common.ts";
+import { loadGeneralSettings } from "../settings.ts";
+import { orgReader, visibleSource } from "../visibility/index.ts";
+import { assertWeekly } from "./opening-hours.ts";
+import { updateRecordAsHost } from "./record.ts";
+import { titleOf } from "./record-defaults.ts";
+
+const locationId = z
+  .string()
+  .min(1)
+  .max(64)
+  .optional()
+  .describe("The location (loc_…); left out, the main one");
+const personId = z.string().min(1).max(64).describe("The person (per_…)");
+const placeOut = z.object({ id: z.string(), name: z.string(), timezone: z.string() });
+const placeOf = ({ place }: PlaceNow) => ({
+  id: place.id,
+  name: place.name,
+  timezone: place.timezone,
+});
+
+const HUMAN_ONLY = { actors: ["human"] as const, mcp: { expose: false } };
+
+/** A location that is open to people, or not found. */
+async function requireLocation(ctx: HandlerContext, id = MAIN_LOCATION_ID): Promise<string> {
+  const row = await ctx.db
+    .selectFrom("core_location")
+    .select("id")
+    .where("id", "=", id)
+    .where("state", "=", "open")
+    .executeTakeFirst();
+  if (!row) throw new NotFoundError("location", id);
+  return row.id;
+}
+
+// --- Settings ------------------------------------------------------------------------------------
+
+const count = (min: number, max: number) => z.number().int().min(min).max(max);
+const line = (max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max)
+    .nullable()
+    .transform((s) => s || null);
+
+const settingsFields = {
+  way: z
+    .enum(DOOR_WAYS)
+    .describe(
+      "staff: staff let people in; code: one door code, shown in the app to who may come in",
+    ),
+  remindWeeks: count(1, 104)
+    .nullable()
+    .describe("Admins are reminded to change the code after this many weeks; null: never"),
+  opensBefore: count(0, 120).describe("Minutes before a booking that the door opens for it"),
+  aloneAge: count(1, 99)
+    .nullable()
+    .describe("When nobody is on, only people of this age or older get in; null: any age"),
+  owingDays: count(0, 365)
+    .nullable()
+    .describe("Money owed for more than this many days keeps them out; null: never"),
+  helpPhone: line(40).describe("Who to call after hours, shown when nobody is on"),
+  defibrillator: line(200).describe("Where it is, shown when nobody is on"),
+  firstAid: line(200).describe("Where the kit is, shown when nobody is on"),
+};
+
+const planOut = z.object({
+  object: z.string(),
+  id: z.string(),
+  name: z.string(),
+  kind: z.string().describe("Its kind's word: Plan, Pass type"),
+  getsIn: z.enum(GETS_IN),
+  hours: weeklySchema.nullable(),
+  alone: z.boolean().describe("They may be there when nobody is on"),
+});
+
+export const doorSettingsGet = defineOperation({
+  name: "door.settings.get",
+  description:
+    "Read how people get in at a location: staff let them in, or one door code shown in the app; " +
+    "whether a code is set and since when (never the code); who may be there when nobody is on; " +
+    "and when each plan and pass gets in: open (any time it is open), staffed, hours (set times), " +
+    "bookings (only for what they have booked) or never. Read-only.",
+  input: z.object({ location: locationId }),
+  output: z.object({
+    location: placeOut,
+    ...settingsFields,
+    code: z
+      .object({ setAt: z.string(), setBy: z.string().nullable() })
+      .nullable()
+      .describe("When the code was last set, and by whom; null: none is set"),
+    plans: z.array(planOut),
+    hoursSet: z.object({ open: z.boolean(), staffed: z.boolean() }),
+    documents: z.object({
+      door: z.array(z.string()).describe("What must be signed before getting in"),
+      alone: z.array(z.string()).describe("And before getting in when nobody is on"),
+    }),
+  }),
+  permission: "records:read",
+  risk: "read",
+  mcp: { idempotent: true },
+  async handler(input, ctx) {
+    const id = await requireLocation(ctx, input.location);
+    const [place, door, set, hours, sign, signAlone] = await Promise.all([
+      ctx.db
+        .selectFrom("core_location")
+        .select(["id", "name", "timezone"])
+        .where("id", "=", id)
+        .executeTakeFirstOrThrow(),
+      loadDoor(ctx.db, id),
+      loadDoorPlans(ctx.db, id),
+      storedHours(ctx, id),
+      attachedDocuments(ctx.db, DOOR_POINT),
+      attachedDocuments(ctx.db, ALONE_POINT),
+    ]);
+    const plans: z.infer<typeof planOut>[] = [];
+    for (const source of planSources()) {
+      const title = source.plan.titleField;
+      if (!title) continue;
+      const page = await ctx.records.list(source.plan.name, {
+        sort: { field: title, direction: "asc" },
+        limit: 200,
+      });
+      for (const record of page.items) {
+        plans.push({
+          object: source.plan.name,
+          id: record.id,
+          name: String(record.values[title] ?? ""),
+          kind: source.plan.label,
+          ...(set.get(planKey(source.plan.name, record.id)) ?? usualPlan(source.recurring)),
+        });
+      }
+    }
+    const by = door.codeSetBy
+      ? await ctx.db
+          .selectFrom("core_user")
+          .select("name")
+          .where("id", "=", door.codeSetBy)
+          .executeTakeFirst()
+      : undefined;
+    const { codeSetAt, codeSetBy: _by, ...settings } = door;
+    return {
+      location: place,
+      ...settings,
+      code: codeSetAt ? { setAt: codeSetAt, setBy: by?.name ?? null } : null,
+      plans,
+      hoursSet: { open: hours.open !== null, staffed: hours.staffed !== null },
+      documents: { door: sign.map((d) => d.title), alone: signAlone.map((d) => d.title) },
+    };
+  },
+});
+
+export const doorSettingsUpdate = defineOperation({
+  name: "door.settings.update",
+  description:
+    "Change how people get in at a location. Only what is given changes. way code needs a code set " +
+    "first (door.code.set). plans says when one plan or pass gets in: open, staffed, hours with " +
+    "its times (a list of days with a from and a to, several a day), bookings or never, and " +
+    "whether they may be there when nobody is on. It applies to the next person who asks, on " +
+    "their phone and at the check-in tablet. A request from an AI always waits for a person.",
+  input: z.object({
+    location: locationId,
+    way: settingsFields.way.optional(),
+    remindWeeks: settingsFields.remindWeeks.optional(),
+    opensBefore: settingsFields.opensBefore.optional(),
+    aloneAge: settingsFields.aloneAge.optional(),
+    owingDays: settingsFields.owingDays.optional(),
+    helpPhone: settingsFields.helpPhone.optional(),
+    defibrillator: settingsFields.defibrillator.optional(),
+    firstAid: settingsFields.firstAid.optional(),
+    plans: z
+      .array(
+        z.object({
+          object: z.string().min(1).max(81),
+          id: z.string().min(1).max(64),
+          getsIn: z.enum(GETS_IN),
+          hours: weeklySchema.optional().describe("For hours: the times"),
+          alone: z.boolean().default(true),
+        }),
+      )
+      .max(100)
+      .optional(),
+  }),
+  output: z.object({ ok: z.literal(true) }),
+  permission: "settings:manage",
+  risk: "write",
+  actors: ["human", "assistant", "mcp"],
+  // It decides who gets into the building: an AI drafts, a person applies.
+  alwaysReview: ["assistant", "mcp"],
+  async handler({ location, plans, ...given }, ctx) {
+    const id = await requireLocation(ctx, location);
+    const door = await loadDoor(ctx.db, id);
+    const { codeSetAt, codeSetBy: _by, ...before } = door;
+    const after = {
+      ...before,
+      ...Object.fromEntries(Object.entries(given).filter(([, value]) => value !== undefined)),
+    };
+    if (after.way === "code" && !codeSetAt) {
+      throw new ConflictError("Set the door code first.", { rule: "no_door_code", field: "way" });
+    }
+    if (JSON.stringify(after) !== JSON.stringify(before)) {
+      const values = {
+        way: after.way,
+        remind_weeks: after.remindWeeks,
+        opens_before: after.opensBefore,
+        alone_age: after.aloneAge,
+        owing_days: after.owingDays,
+        help_phone: after.helpPhone,
+        defibrillator: after.defibrillator,
+        first_aid: after.firstAid,
+        updated_at: ctx.now,
+        updated_by: ctx.user.id,
+      };
+      ctx.write(
+        ctx.db
+          .insertInto("core_door")
+          .values({ location_id: id, ...values })
+          .onConflict((oc) => oc.column("location_id").doUpdateSet(values)),
+      );
+      ctx.recordChange({ object: "location", id, action: "update", before, after });
+    }
+    const sources = planSources();
+    for (const plan of plans ?? []) {
+      const source = sources.find((s) => s.plan.name === plan.object);
+      const name = source && (await titleOf(ctx, plan.object, plan.id));
+      if (!name) throw new NotFoundError(plan.object, plan.id);
+      if (plan.getsIn === "hours") {
+        if (!plan.hours?.length) {
+          throw new ValidationError("Add the times it gets in.", {
+            rule: "hours_missing",
+            field: "plans",
+          });
+        }
+        assertWeekly(plan.hours as Weekly, "plans");
+      }
+      const values = {
+        gets_in: plan.getsIn,
+        hours: plan.getsIn === "hours" ? JSON.stringify(plan.hours) : null,
+        alone: plan.alone ? 1 : 0,
+        updated_at: ctx.now,
+        updated_by: ctx.user.id,
+      };
+      ctx.write(
+        ctx.db
+          .insertInto("core_door_plan")
+          .values({ location_id: id, object_type: plan.object, record_id: plan.id, ...values })
+          .onConflict((oc) =>
+            oc.columns(["location_id", "object_type", "record_id"]).doUpdateSet(values),
+          ),
+      );
+      ctx.recordChange({
+        object: plan.object,
+        id: plan.id,
+        action: "update",
+        before: null,
+        after: { getsIn: plan.getsIn, gettingInHours: plan.hours ?? null, alone: plan.alone },
+      });
+    }
+    return { ok: true as const };
+  },
+});
+
+// --- The code ------------------------------------------------------------------------------------
+
+export const doorCodeGet = defineOperation({
+  name: "door.code.get",
+  description:
+    "The door code at a location, for a person on the staff who sets how people get in. Never " +
+    "answered to an AI, MCP, an automation or code. Each time it is read is audited, without it.",
+  input: z.object({ location: locationId }),
+  output: z.object({ code: z.string().nullable().describe("Null: none is set") }),
+  permission: "settings:manage",
+  risk: "read",
+  redactResult: ["code"],
+  ...HUMAN_ONLY,
+  async handler(input, ctx) {
+    const id = await requireLocation(ctx, input.location);
+    const { codeSetAt } = await loadDoor(ctx.db, id);
+    return { code: codeSetAt ? await readCode(ctx, id) : null };
+  },
+});
+
+export const doorCodeSet = defineOperation({
+  name: "door.code.set",
+  description:
+    "Set the door code at a location, after changing it on the door itself. People who may come in " +
+    "see the new one the next time they look, and a phone showing the old one changes within half " +
+    "a minute. The code is kept encrypted, and is in no audit row. Only a person can do this.",
+  input: z.object({
+    location: locationId,
+    code: z
+      .string()
+      .trim()
+      .regex(DOOR_CODE_RE, "3 to 12 characters: numbers, A to D, * or #")
+      .describe("What people press on the door's keypad"),
+  }),
+  output: z.object({ setAt: z.string() }),
+  permission: "settings:manage",
+  risk: "write",
+  redact: ["code"],
+  // A change waiting for approval would keep its input whole, the code in it.
+  neverQueued: true,
+  ...HUMAN_ONLY,
+  async handler(input, ctx) {
+    const id = await requireLocation(ctx, input.location);
+    const values = {
+      code_enc: await sealCode(ctx, input.code.toUpperCase()),
+      code_set_at: ctx.now,
+      code_set_by: ctx.user.id,
+      updated_at: ctx.now,
+      updated_by: ctx.user.id,
+    };
+    ctx.write(
+      ctx.db
+        .insertInto("core_door")
+        // The reminder's own usual weeks: a column with no default says never.
+        .values({
+          location_id: id,
+          remind_weeks: (await loadDoor(ctx.db, id)).remindWeeks,
+          ...values,
+        })
+        .onConflict((oc) => oc.column("location_id").doUpdateSet(values)),
+    );
+    ctx.recordChange({
+      object: "location",
+      id,
+      action: "update",
+      before: null,
+      after: { doorCode: "changed" },
+    });
+    return { setAt: ctx.now };
+  },
+});
+
+// --- May they come in ----------------------------------------------------------------------------
+
+const REASON_LABELS: Record<DoorReasonCode, string> = {
+  on_hold: "On hold",
+  paused: "Plan paused",
+  no_plan: "No plan or pass",
+  not_here: "Plan is not for this location",
+  closed: "Closed now",
+  plan_hours: "Outside their plan's times",
+  bookings_only: "Nothing booked now",
+  staffed_only: "Only while staff are here",
+  birth_date_needed: "No date of birth",
+  too_young: "Too young when nobody is on",
+  sign_alone: "Extra document not signed",
+  sign: "Document not signed",
+  owing: "Money owed",
+};
+
+const reasonOut = z.object({
+  code: z.enum(DOOR_REASONS),
+  label: z.string().describe("What stops them, in a few words, for staff"),
+  words: z.string().nullable().describe("The sentence the person reads; null for an AI"),
+  step: z.enum(DOOR_STEPS).describe("What puts it right"),
+  from: z.string().nullable().describe("When it ends by itself, if that is known"),
+});
+
+/** Staff read what the person reads; why someone is on hold only with `people:hold`. */
+const seesWhy = (ctx: HandlerContext) =>
+  ctx.actor === "human" && holdsPermission(ctx.user, ctx.permissionGrants, "people:hold");
+
+const staffReason = (ctx: HandlerContext, reason: DoorReason | null) =>
+  reason && {
+    code: reason.code,
+    label: REASON_LABELS[reason.code],
+    words: ctx.actor === "human" ? reason.words : null,
+    step: reason.step,
+    from: reason.from,
+  };
+
+const bookedOut = z.object({
+  object: z.string(),
+  id: z.string(),
+  title: z.string(),
+  startsAt: z.string(),
+  came: z.boolean().describe("Ticked as here already"),
+});
+const bookedLine = (b: BookedNow) => ({
+  object: b.object.name,
+  id: b.id,
+  title: b.title,
+  startsAt: b.startsAt,
+  came: b.came,
+});
+
+async function requirePerson(ctx: HandlerContext, id: string): Promise<string> {
+  const row = await ctx.db
+    .selectFrom(visibleSource(ctx, "person"))
+    .select("display_name")
+    .where("id", "=", id)
+    .executeTakeFirst();
+  if (!row) throw new NotFoundError("person", id);
+  return row.display_name;
+}
+
+export const doorMay = defineOperation({
+  name: "door.may",
+  description:
+    "Whether a person may come in at a location right now, and the first thing that stops them: a " +
+    "hold, no plan, closed, outside their plan's times, too young when nobody is on, something to " +
+    "sign, money owed. Also what they are booked into about now. asked code judges it as the " +
+    "door code on their own phone is; desk as staff and the check-in tablet do. Read-only.",
+  input: z.object({
+    personId,
+    location: locationId,
+    asked: z.enum(["code", "desk"]).default("desk"),
+  }),
+  output: z.object({
+    comeIn: z.boolean(),
+    reason: reasonOut.nullable(),
+    nobodyOn: z.boolean().describe("Nobody is on now"),
+    booked: z.array(bookedOut),
+  }),
+  permission: "records:read",
+  risk: "read",
+  mcp: { idempotent: true },
+  async handler(input, ctx) {
+    await requirePerson(ctx, input.personId);
+    const here = await placeNow(ctx, await requireLocation(ctx, input.location));
+    const { reason, booked } = await mayComeIn(ctx, input.personId, here, {
+      asked: input.asked,
+      why: seesWhy(ctx),
+    });
+    return {
+      comeIn: !reason,
+      reason: staffReason(ctx, reason),
+      nobodyOn: nobodyOn(here, input.asked),
+      booked: booked.map(bookedLine),
+    };
+  },
+});
+
+export const doorLog = defineOperation({
+  name: "door.log",
+  description:
+    "What happened at a location's door, newest first, for up to 90 days: each time the door code " +
+    "was shown on someone's phone, and each person who was stopped there or at the check-in " +
+    "tablet, with what stopped them. Never the code, and never why someone is on hold. Read-only.",
+  input: z.object({
+    location: locationId,
+    personId: personId.optional(),
+    what: z.enum(["shown", "stopped"]).optional(),
+    limit: z.number().int().min(1).max(200).default(50),
+  }),
+  output: z.object({
+    items: z.array(
+      z.object({
+        id: z.string(),
+        what: z.enum(["shown", "stopped"]),
+        personId: z.string(),
+        name: z.string(),
+        reason: z.string().nullable().describe("What stopped them, in a few words"),
+        tablet: z.boolean().describe("At the check-in tablet, not on their phone"),
+        at: z.string(),
+        until: z.string().describe("The last time, for a screen left open"),
+      }),
+    ),
+  }),
+  permission: "records:read",
+  risk: "read",
+  mcp: { idempotent: true },
+  async handler(input, ctx) {
+    const id = await requireLocation(ctx, input.location);
+    let query = ctx.db
+      .selectFrom("core_door_event as e")
+      .innerJoin(visibleSource(ctx, "person", "p"), "p.id", "e.person_id")
+      .select([
+        "e.id",
+        "e.what",
+        "e.reason",
+        "e.device_id",
+        "e.at",
+        "e.last_at",
+        "p.id as person",
+        "p.display_name",
+      ])
+      .where("e.location_id", "=", id);
+    if (input.what) query = query.where("e.what", "=", input.what);
+    if (input.personId) query = query.where("e.person_id", "=", input.personId);
+    const rows = await query
+      .orderBy("e.at", "desc")
+      .orderBy("e.id", "desc")
+      .limit(input.limit)
+      .execute();
+    return {
+      items: rows.map((row) => ({
+        id: row.id,
+        what: row.what,
+        personId: row.person,
+        name: row.display_name,
+        reason: row.reason ? (REASON_LABELS[row.reason as DoorReasonCode] ?? row.reason) : null,
+        tablet: row.device_id !== null,
+        at: row.at,
+        until: row.last_at,
+      })),
+    };
+  },
+});
+
+// --- Visits --------------------------------------------------------------------------------------
+
+/** How long before something booked starts that checking in is for it. */
+const CAME_BEFORE_MS = 60 * 60_000;
+
+/** What someone checking in now came for: the next thing they are booked into, or are in now. */
+async function cameFor(ctx: HandlerContext, person: string): Promise<BookedNow[]> {
+  const until = new Date(Date.parse(ctx.now) + CAME_BEFORE_MS).toISOString();
+  return bookedBetween(ctx, person, ctx.now, until);
+}
+
+/** Ticks a booking as here, as the host does: the move's own hook writes the visit. */
+async function tick(ctx: HandlerContext, booking: BookedNow): Promise<void> {
+  await updateRecordAsHost(
+    hostView(ctx),
+    booking.object.name,
+    booking.id,
+    tickedValues(booking.object, ctx.now),
+  );
+}
+
+/** Whether there is a visit of theirs already that a check-in now would be part of. */
+async function visitNow(ctx: HandlerContext, person: string) {
+  return ctx.db
+    .selectFrom("core_visit")
+    .select(["id", "at", "record_id"])
+    .where("person_id", "=", person)
+    .where("at", ">", new Date(Date.parse(ctx.now) - VISIT_HOURS * 3_600_000).toISOString())
+    .orderBy("at", "desc")
+    .limit(1)
+    .executeTakeFirst();
+}
+
+const visitAnyway = z
+  .object({
+    rules: z
+      .array(z.enum(DOOR_REASONS))
+      .min(1)
+      .max(DOOR_REASONS.length)
+      .describe("The reasons you were shown. Any other still stops them"),
+    reason: z.string().trim().min(1).max(300).describe("Why, in your words"),
+  })
+  .strict()
+  .describe("Let them in although something stops them. Kept with the visit.");
+
+export const visitCheckIn = defineOperation({
+  name: "visit.checkIn",
+  description:
+    "Check a person in: they came, with or without something booked. What they are booked into in " +
+    "the next hour, or are in now, is ticked once its own list is open. Someone the door would stop is refused with what " +
+    "stops them; a person on the staff may let them in anyway, with a reason that is kept. Two " +
+    "check-ins within three hours are one visit. Only a person on the staff can do this.",
+  input: z.object({ personId, location: locationId, anyway: visitAnyway.optional() }),
+  output: z.object({
+    result: z.enum(["checked_in", "already", "refused"]),
+    reason: reasonOut.nullable(),
+    ticked: bookedOut.nullable().describe("What was ticked"),
+    at: z.string().nullable().describe("When they came in"),
+  }),
+  permission: "records:write",
+  risk: "write",
+  ...HUMAN_ONLY,
+  async handler(input, ctx) {
+    await requirePerson(ctx, input.personId);
+    const here = await placeNow(ctx, await requireLocation(ctx, input.location));
+    // Staff are at the desk, so somebody is on, whatever the hours say.
+    const { reason, passed } = await mayComeIn(
+      ctx,
+      input.personId,
+      { ...here, staffed: { ...here.staffed, now: true } },
+      { asked: "desk", why: seesWhy(ctx), ...(input.anyway ? { past: input.anyway.rules } : {}) },
+    );
+    if (reason) {
+      return {
+        result: "refused" as const,
+        reason: staffReason(ctx, reason),
+        ticked: null,
+        at: null,
+      };
+    }
+    const [visit, bookings] = await Promise.all([
+      visitNow(ctx, input.personId),
+      cameFor(ctx, input.personId),
+    ]);
+    const next = bookings.find((b) => !b.came);
+    const ticks = next?.opens ? next : null;
+    const adds = ticks || (next && !visit?.record_id) || passed.length;
+    if (visit && !adds) {
+      return { result: "already" as const, reason: null, ticked: null, at: visit.at };
+    }
+    queueVisit(ctx, {
+      personId: input.personId,
+      location: here.place.id,
+      at: ctx.now,
+      how: "staff",
+      byUser: ctx.user.id,
+      record: next ? { object: next.object.name, id: next.id } : null,
+      ...(passed.length ? { passed, reason: input.anyway?.reason ?? null } : {}),
+    });
+    if (ticks) await tick(ctx, ticks);
+    return {
+      result: "checked_in" as const,
+      reason: null,
+      ticked: ticks ? { ...bookedLine(ticks), came: true } : null,
+      at: visit?.at ?? ctx.now,
+    };
+  },
+});
+
+export const visitUndo = defineOperation({
+  name: "visit.undo",
+  description:
+    "Take back a check-in made by mistake, within a day of it: the visit goes, and counts for " +
+    "nothing. What it ticked stays ticked: untick it on its own list. Only a person can do this.",
+  input: z.object({ id: z.string().min(1).max(64).describe("The visit (vis_…)") }),
+  output: z.object({ id: z.string() }),
+  permission: "records:write",
+  risk: "write",
+  ...HUMAN_ONLY,
+  async handler(input, ctx) {
+    const row = await ctx.db
+      .selectFrom("core_visit")
+      .select(["id", "person_id", "created_at", "how", "record_id"])
+      .where("id", "=", input.id)
+      .executeTakeFirst();
+    if (!row) throw new NotFoundError("visit", input.id);
+    if (Date.parse(ctx.now) - Date.parse(row.created_at) > 86_400_000) {
+      throw new ConflictError("This visit is more than a day old.", { rule: "visit_kept" });
+    }
+    if (row.how === "class") {
+      throw new ConflictError("Untick them on the class's list instead.", { rule: "visit_class" });
+    }
+    ctx.write(ctx.db.deleteFrom("core_visit").where("id", "=", row.id));
+    ctx.recordChange({
+      object: "person",
+      id: row.person_id,
+      action: "update",
+      before: { visit: row.id },
+      after: { visit: null },
+    });
+    return { id: row.id };
+  },
+});
+
+const visitOut = z.object({
+  id: z.string(),
+  personId: z.string(),
+  name: z.string(),
+  at: z.string(),
+  how: z.enum(VISIT_HOWS),
+  title: z.string().nullable().describe("What they came for, when it was booked"),
+  by: z.string().nullable().describe("Who on the staff let them in"),
+  passed: z.string().nullable().describe("What staff let them past, in a few words"),
+  reason: z.string().nullable().describe("Why, as staff said it; null for an AI"),
+});
+
+export const visitList = defineOperation({
+  name: "visit.list",
+  description:
+    "Visits, newest first: with personId one person's, else everyone who came to a location in the " +
+    "last hours (Who's in now). Each says when, how they got in, what they came for, and what staff " +
+    "let them past. total counts every one that matches. Customers are never told how busy it is. " +
+    "Read-only.",
+  input: z.object({
+    location: locationId,
+    personId: personId.optional(),
+    hours: count(1, 24 * 400)
+      .default(VISIT_HOURS)
+      .describe("How far back"),
+    limit: z.number().int().min(1).max(200).default(100),
+  }),
+  output: z.object({ items: z.array(visitOut), total: z.number() }),
+  permission: "records:read",
+  risk: "read",
+  mcp: { idempotent: true },
+  async handler(input, ctx) {
+    const since = new Date(Date.parse(ctx.now) - input.hours * 3_600_000).toISOString();
+    let query = ctx.db
+      .selectFrom("core_visit as v")
+      .innerJoin(visibleSource(ctx, "person", "p"), "p.id", "v.person_id")
+      .leftJoin("core_user as u", "u.id", "v.by_user")
+      .where("v.at", ">", since)
+      .where("v.at", "<=", ctx.now);
+    query = input.personId
+      ? query.where("v.person_id", "=", input.personId)
+      : query.where("v.location_id", "=", await requireLocation(ctx, input.location));
+    const [rows, all] = await Promise.all([
+      query
+        .select([
+          "v.id",
+          "v.person_id",
+          "v.at",
+          "v.how",
+          "v.object_type",
+          "v.record_id",
+          "v.passed",
+          "v.reason",
+          "p.display_name",
+          "u.name as by",
+        ])
+        .orderBy("v.at", "desc")
+        .orderBy("v.id", "desc")
+        .limit(input.limit)
+        .execute(),
+      query.select((eb) => eb.fn.countAll<number>().as("n")).executeTakeFirst(),
+    ]);
+    const titles = await titlesOf(ctx, rows);
+    return {
+      items: rows.map((row) => {
+        const passed = jsonOf(row.passed);
+        return {
+          id: row.id,
+          personId: row.person_id,
+          name: row.display_name,
+          at: row.at,
+          how: row.how,
+          title: titles.get(row.record_id ?? "") ?? null,
+          by: row.by ?? null,
+          passed: passed.length
+            ? passed.map((code) => REASON_LABELS[code as DoorReasonCode] ?? code).join(", ")
+            : null,
+          reason: ctx.actor === "human" ? row.reason : null,
+        };
+      }),
+      total: Number(all?.n ?? 0),
+    };
+  },
+});
+
+const jsonOf = (value: unknown): string[] => {
+  const list = typeof value === "string" ? JSON.parse(value) : value;
+  return Array.isArray(list) ? list.map(String) : [];
+};
+
+/** What each visit's booking is called, by the booking's id: one read for each kind. */
+async function titlesOf(
+  ctx: HandlerContext,
+  rows: readonly { object_type: string | null; record_id: string | null }[],
+): Promise<Map<string, string>> {
+  const out = new Map<string, string>();
+  for (const name of new Set(rows.flatMap((r) => r.object_type ?? []))) {
+    const object = getObject(name);
+    const column = object?.fields.find((f) => f.name === object.titleField)?.column;
+    if (!object || !column) continue;
+    const ids = rows.filter((r) => r.object_type === name).flatMap((r) => r.record_id ?? []);
+    const found = await ctx.db
+      .selectFrom(visibleSource(ctx, object))
+      .select(["id", `${column} as title`])
+      .where("id", "in", jsonList(ids))
+      .execute();
+    for (const row of found as { id: string; title: string | null }[]) {
+      if (row.title) out.set(row.id, row.title);
+    }
+  }
+  return out;
+}
+
+// --- The member's own phone ----------------------------------------------------------------------
+
+/** The number that brings an ambulance, by the business's country (Settings, General). */
+const EMERGENCY: Readonly<Record<string, string>> = {
+  AU: "000",
+  NZ: "111",
+  GB: "999",
+  IE: "999",
+  US: "911",
+  CA: "911",
+};
+
+const helpOut = z.object({
+  emergency: z.string().nullable().describe("Who to call when someone is hurt: 000 in Australia"),
+  phone: z.string().nullable(),
+  defibrillator: z.string().nullable(),
+  firstAid: z.string().nullable(),
+  address: z.string().nullable(),
+});
+
+const myReason = z.object({
+  code: z.enum(DOOR_REASONS),
+  words: z.string(),
+  step: z.enum(DOOR_STEPS),
+  from: z.string().nullable(),
+  documentIds: z.array(z.string()).describe("For sign: what to sign, by document"),
+});
+
+const mine = (reason: DoorReason | null) =>
+  reason && {
+    code: reason.code,
+    words: reason.words,
+    step: reason.step,
+    from: reason.from,
+    documentIds: reason.documentIds ?? [],
+  };
+
+/** Reasons that mean the door is not for them now, so no button is shown rather than a no. */
+const NO_BUTTON: ReadonlySet<DoorReasonCode> = new Set(["no_plan", "not_here", "bookings_only"]);
+
+function customerId(ctx: HandlerContext): string {
+  if (ctx.principal.kind !== "customer") {
+    throw new ForbiddenError("This is for a signed-in customer");
+  }
+  return ctx.principal.personId;
+}
+
+export const meGetIn = defineOperation({
+  name: "me.getIn",
+  description:
+    "Whether you, a signed-in customer, may come in right now, and if not the first reason and what " +
+    "to do about it. way says how you get in: code (one door code, from me.getIn.code), tablet " +
+    "(hold your own check-in code up to the tablet) or null (staff let you in: show no button). " +
+    "button says whether to show Get in at all. help is what to know when nobody is on. Never the " +
+    "code. Read-only.",
+  input: z.object({ location: locationId }),
+  output: z.object({
+    location: placeOut,
+    way: z.enum(["code", "tablet"]).nullable(),
+    button: z.boolean(),
+    comeIn: z.boolean(),
+    reason: myReason.nullable(),
+    at: z.string(),
+    open: z.boolean().nullable().describe("Null: the business has not said"),
+    nobodyOn: z.boolean(),
+    staffFrom: z.string().nullable().describe("When staff are next here, when nobody is on"),
+    help: helpOut.nullable().describe("Null while staff are here"),
+  }),
+  permission: "records:read",
+  risk: "read",
+  audiences: ["customer"],
+  hostInternal: true,
+  mcp: { expose: false },
+  async handler(input, ctx) {
+    const me = customerId(ctx);
+    const here = await placeNow(ctx, await requireLocation(ctx, input.location));
+    const way: "code" | "tablet" | null =
+      here.door.way === "code" ? "code" : (await hasTablet(ctx)) ? "tablet" : null;
+    const asked = way === "code" ? "code" : "desk";
+    const alone = nobodyOn(here, asked);
+    const reason = way ? (await mayComeIn(ctx, me, here, { asked, why: true })).reason : null;
+    return {
+      location: placeOf(here),
+      way,
+      button: way !== null && !(reason && NO_BUTTON.has(reason.code)),
+      comeIn: !reason,
+      reason: mine(reason),
+      at: ctx.now,
+      open: here.open.now,
+      nobodyOn: alone,
+      staffFrom: alone ? here.staffed.changesAt : null,
+      help: alone
+        ? {
+            emergency: EMERGENCY[(await loadGeneralSettings(ctx.db)).country ?? ""] ?? null,
+            phone: here.door.helpPhone,
+            defibrillator: here.door.defibrillator,
+            firstAid: here.door.firstAid,
+            address: here.place.address,
+          }
+        : null,
+    };
+  },
+});
+
+/** Whether a check-in tablet is on: enrolled, claimed and not revoked. */
+async function hasTablet(ctx: HandlerContext): Promise<boolean> {
+  const row = await ctx.db
+    .selectFrom("core_device")
+    .select("id")
+    .where("role", "=", CHECKIN_ROLE)
+    .where("claimed_at", "is not", null)
+    .where("revoked_at", "is", null)
+    .limit(1)
+    .executeTakeFirst();
+  return Boolean(row);
+}
+
+export const meGetInCode = defineOperation({
+  name: "me.getIn.code",
+  description:
+    "The door code, as a signed-in customer who may come in right now; otherwise the first reason " +
+    "why not. Judged afresh on every call: show the code only for showFor seconds, ask again, and " +
+    "hide it if the answer changes. Each showing is recorded, and counts as coming in. warning is " +
+    "said the first time: what bringing someone in leads to.",
+  input: z.object({ location: locationId }),
+  output: z.object({
+    code: z.string().nullable(),
+    showFor: z.number().nullable().describe("Seconds"),
+    warning: z.string().nullable(),
+    reason: myReason.nullable(),
+  }),
+  permission: "records:read",
+  // It writes down that the code was shown.
+  risk: "write",
+  audiences: ["customer"],
+  hostInternal: true,
+  mcp: { expose: false },
+  redactResult: ["code"],
+  auditSummary: (output) => ({ shown: output.code !== null, reason: output.reason?.code ?? null }),
+  async handler(input, ctx) {
+    const me = customerId(ctx);
+    const location = await requireLocation(ctx, input.location);
+    const here = await placeNow(ctx, location);
+    if (here.door.way !== "code") {
+      throw new ConflictError("There is no door code here. Staff let you in.", {
+        rule: "no_door_code",
+      });
+    }
+    const { reason } = await mayComeIn(ctx, me, here, { asked: "code", why: true });
+    if (reason) {
+      await queueDoorEvent(ctx, { location, personId: me, what: "stopped", reason: reason.code });
+      return { code: null, showFor: null, warning: null, reason: mine(reason) };
+    }
+    const code = await readCode(ctx, location);
+    const seen = await ctx.db
+      .selectFrom("core_door_event")
+      .select("id")
+      .where("person_id", "=", me)
+      .where("what", "=", "shown")
+      .limit(1)
+      .executeTakeFirst();
+    await queueDoorEvent(ctx, { location, personId: me, what: "shown" });
+    queueVisit(ctx, { personId: me, location, at: ctx.now, how: "code" });
+    return {
+      code,
+      showFor: SHOWN_SECONDS,
+      warning: seen
+        ? null
+        : inProductWords("Coming in with someone who isn't a customer counts as a warning."),
+      reason: null,
+    };
+  },
+});
+
+// --- The check-in tablet -------------------------------------------------------------------------
+
+export const visitArrive = defineOperation({
+  name: "visit.arrive",
+  description:
+    "Called by the business's check-in tablet: someone holds up their code or card, or types their " +
+    "name and PIN. Someone who may come in is checked in and what they are booked into is ticked. " +
+    "Anyone else is told to see the desk and nothing more: why is on their own phone and in the " +
+    "staff's list. Only an enrolled device with the check-in role can call it.",
+  input: z.union([
+    z.object({ code: z.string().min(1).max(200) }).strict(),
+    z.object({ name: z.string().trim().min(1).max(200), pin: z.string().max(16) }).strict(),
+  ]),
+  output: z.object({
+    result: z.enum(["welcome", "desk", "not_found", "locked"]),
+    firstName: z.string().nullable(),
+    booked: z.object({ title: z.string(), startsAt: z.string() }).nullable(),
+    timezone: z.string(),
+    locked: z.enum(["name", "code"]).nullable().describe("Which way in is off for a few minutes"),
+  }),
+  permission: "records:read",
+  risk: "write",
+  audiences: ["device"],
+  hostInternal: true,
+  mcp: { expose: false },
+  redact: ["code", "name", "pin"],
+  redactResult: ["firstName", "booked"],
+  auditSummary: (output) => ({ result: output.result }),
+  async handler(input, ctx) {
+    const device = ctx.principal;
+    if (device.kind !== "device") throw new ForbiddenError("Only an enrolled device calls this");
+    const location = await requireLocation(ctx);
+    const here = await placeNow(ctx, location);
+    const answer = (
+      result: "welcome" | "desk" | "not_found" | "locked",
+      more: {
+        firstName?: string | null;
+        booked?: { title: string; startsAt: string } | null;
+        locked?: "name" | "code";
+      } = {},
+    ) => ({
+      result,
+      firstName: more.firstName ?? null,
+      booked: more.booked ?? null,
+      timezone: here.place.timezone,
+      locked: more.locked ?? null,
+    });
+    const found = await identifyPerson(
+      ctx.db,
+      doorKeys(ctx),
+      { deviceId: device.deviceId, now: new Date(ctx.now) },
+      input,
+    );
+    if (found.outcome === "locked") return answer("locked", { locked: found.entry });
+    if (found.outcome === "not_found") return answer("not_found");
+    const { personId } = found;
+    const { reason } = await mayComeIn(ctx, personId, here, { asked: "desk", why: false });
+    if (reason) {
+      await queueDoorEvent(ctx, {
+        location,
+        personId,
+        deviceId: device.deviceId,
+        what: "stopped",
+        reason: reason.code,
+      });
+      return answer("desk");
+    }
+    const bookings = await cameFor(ctx, personId);
+    const next = bookings.find((b) => !b.came);
+    queueVisit(ctx, {
+      personId,
+      location,
+      at: ctx.now,
+      how: "tablet",
+      deviceId: device.deviceId,
+      record: next ? { object: next.object.name, id: next.id } : null,
+    });
+    if (next?.opens) await tick(ctx, next);
+    const person = await ctx.db
+      .selectFrom(visibleSource(orgReader(ctx.db), "person"))
+      .select(["given_name", "display_name"])
+      .where("id", "=", personId)
+      .executeTakeFirst();
+    const shown = next ?? bookings[0];
+    return answer("welcome", {
+      // A first name only: the screen is read by whoever is behind them.
+      firstName: person?.given_name?.trim() || person?.display_name.trim().split(/\s+/)[0] || null,
+      booked: shown ? { title: shown.title, startsAt: shown.startsAt } : null,
+    });
+  },
+});
+
+export const doorOperations = [
+  doorSettingsGet,
+  doorSettingsUpdate,
+  doorCodeGet,
+  doorCodeSet,
+  doorMay,
+  doorLog,
+  visitCheckIn,
+  visitUndo,
+  visitList,
+  meGetIn,
+  meGetInCode,
+  visitArrive,
+] as const;
