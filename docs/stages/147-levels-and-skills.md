@@ -52,6 +52,9 @@ A new general pack, `levels`, which requires nothing.
 | At a grading | The same, and the screen says it is decided at a grading. Grading days are piece 35. |
 | By itself | The person moves as soon as everything is done: when a skill is ticked, when a class is marked attended, and once a day for time. |
 
+Someone is never "Ready" for a level that asks for nothing, and never moves to it by itself: a coach
+gives it.
+
 A coach may move someone who is not ready. The screen says what is not done yet, and Undo takes it
 back.
 
@@ -106,4 +109,7 @@ Stopping a booking by level (piece 17); grading days, certificates and telling t
 
 Decisions made while building are in the ADRs above.
 
-- **Step 1** — in progress — the pack, its screens, the platform changes, docs and demo.
+- **Step 1** — in progress — branch `claude/project-thread-8u4gna` — The pack, its screens, the
+  platform changes, docs and demo: ADRs 2070-2073, no migration. Left: the member app's Training tab
+  takes `levelsPart` once piece 01's tabs are on main; the native coach's class list has no Levels
+  view; the desk's side sheet of a class does not show it either; the site names it after that

@@ -93,7 +93,7 @@ function ScreenPage() {
 
 /**
  * The screens on this kind of record, each a link to it on this one (ADR 2071): a class's list and
- * its levels. Nothing with one, so a pack alone on its record reads as it did.
+ * another pack's view of that class. Nothing with one, so a pack alone on its record reads as it did.
  */
 function SameRecord({
   mine,
