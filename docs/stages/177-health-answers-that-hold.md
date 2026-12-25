@@ -93,9 +93,9 @@ the app.
 
 Spec agreed (owner, 2026-12-25).
 
-- **Step 1** — built — PR #1341 — The host: what a yes does, checks, the hold, letters, the first
+- **Step 1** — built — PR #1342 — The host: what a yes does, checks, the hold, letters, the first
   payment that waits, keeping; migration 2570, ADRs 2370-2374
-- **Step 2** — built — PR #1341 — The screens: Settings, Today, the person, the class list and the
+- **Step 2** — built — PR #1342 — The screens: Settings, Today, the person, the class list and the
   member's own. Left: a try on a real phone, and the payment provider's page in its test mode
 - **Step 3** — not built — needs: step 2 — The lawyer's look (issue #1155), and only then on for a
   real business
