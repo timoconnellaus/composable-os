@@ -412,16 +412,26 @@ export const coachBookNext = defineTool({
     }
     const staff = staffCaller(ctx);
     const lengthId = text(v.lengthOption);
+    const serviceId = text(v.service) as string;
+    const [service, others] = await Promise.all([
+      ctx.ops.call<RecordShape>("record.get", { object: SERVICE, id: serviceId }),
+      allWith(ctx, "record.list", LENGTH, "id", lengthId ? [lengthId] : []),
+    ]);
+    // A new booking, so it lasts, costs and uses what that length does now.
+    const length = lengthsOf(service.values, others).find((l) => l.id === lengthId);
+    if (!length) {
+      return no("not_offered", "That length is not offered any more. Ask the desk to book it.");
+    }
     const make = (pays: Record<string, unknown>) =>
       ctx.ops.call<RecordShape>("record.create", {
         object: APPOINTMENT,
         values: {
-          service: text(v.service),
+          service: serviceId,
           ...(lengthId ? { lengthOption: lengthId } : {}),
           person,
           staffMember: text(v.staffMember),
           startsAt: starts,
-          endsAt: new Date(Date.parse(starts) + minutesOf(v) * MINUTE).toISOString(),
+          endsAt: new Date(Date.parse(starts) + length.minutes * MINUTE).toISOString(),
           ...(staff?.userId ? { bookedBy: staff.userId } : {}),
           ...pays,
         },
@@ -433,14 +443,8 @@ export const coachBookNext = defineTool({
         return await bookedAnswer(ctx, await make({}), say, "record.list");
       } catch (error) {
         if (detailsOf(error).rule !== "allowance") throw error;
-        const serviceId = text(v.service) as string;
-        const [service, others, extras] = await Promise.all([
-          ctx.ops.call<RecordShape>("record.get", { object: SERVICE, id: serviceId }),
-          allWith(ctx, "record.list", LENGTH, "id", lengthId ? [lengthId] : []),
-          extrasOf(ctx, "record.list", serviceId),
-        ]);
-        const length = lengthsOf(service.values, others).find((l) => l.id === lengthId);
-        const amount = length ? costOf(length, extras.get(text(v.staffMember) ?? "") ?? 0) : null;
+        const extras = await extrasOf(ctx, "record.list", serviceId);
+        const amount = costOf(length, extras.get(text(v.staffMember) ?? "") ?? 0);
         if (!paysThere(service.values) || amount === null) {
           return no(
             "nothing_pays",

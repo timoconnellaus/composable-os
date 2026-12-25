@@ -384,7 +384,7 @@ export function useOneToOneChange(
     moving && one.serviceId
       ? {
           serviceId: one.serviceId,
-          ...(one.lengthId ? { lengthId: one.lengthId } : {}),
+          appointmentId: one.id,
           ...(one.staffMember ? { staffMemberId: one.staffMember.id } : {}),
           ...(one.personId ? { personId: one.personId } : {}),
         }

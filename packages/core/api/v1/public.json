@@ -4693,6 +4693,12 @@
             "minLength": 1,
             "maxLength": 64,
             "description": "A child of theirs (see family); left out, themselves"
+          },
+          "appointmentId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "One of theirs being moved: times as long as it was booked for (lengthId is not read)"
           }
         },
         "required": ["serviceId"],

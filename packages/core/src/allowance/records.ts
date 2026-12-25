@@ -44,6 +44,7 @@ import {
   spendStatements,
   termsSyncStatements,
 } from "./index.ts";
+import { keptByMove } from "./moved.ts";
 import { type AllowancePer, type AllowancePeriod, boundOf, periodOf } from "./periods.ts";
 
 type HolderDefinition = Extract<AllowanceDefinition, { kind: "holder" }>;
@@ -120,7 +121,7 @@ function rowValues(object: ObjectDefinition, row: Values): Values {
 }
 
 /** A record's values, read org-wide from its object's view (live records only). */
-async function readValues(
+export async function readValues(
   ctx: HandlerContext,
   object: ObjectDefinition,
   id: string,
@@ -1075,8 +1076,11 @@ export async function spenderWrite(
       );
     }
   }
+  // The same booking at another time uses as many as it did when it was booked.
+  const kept = def.units && moving ? await keptByMove(ctx, object, after) : null;
   const values: Values = {
     ...read.values,
+    ...(def.units && kept ? { [def.units.field]: unitsOf(def, kept) } : {}),
     ...(sourceWaived && def.waived ? { [def.waived]: true } : {}),
     ...(sourceOwed && def.owed ? { [def.owed.field]: true } : {}),
     ...(madeByField && moving ? { [madeByField]: sourceMadeBy ?? null } : {}),

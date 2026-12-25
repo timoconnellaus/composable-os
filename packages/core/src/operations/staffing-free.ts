@@ -12,7 +12,7 @@ import { getObject } from "../fields/index.ts";
 import type { ObjectDefinition } from "../fields/types.ts";
 import { defineOperation, type HandlerContext } from "../operation.ts";
 import { loadGeneralSettings } from "../settings.ts";
-import { FREE_MAX_DAYS, FREE_MAX_PROVIDERS, freeTimes } from "../staffing/free.ts";
+import { FREE_MAX_DAYS, FREE_MAX_PROVIDERS, freeTimes, lastsOf } from "../staffing/free.ts";
 import { kindObjectOf } from "../staffing/kinds.ts";
 import { requestEndsOf } from "../visibility/capacity.ts";
 import { isLiveDependant } from "../visibility/guardians.ts";
@@ -80,6 +80,15 @@ export const staffingFree = defineOperation({
       .max(64)
       .optional()
       .describe("One of the kind's own lengths, by its record; left out, the kind's length"),
+    moving: z
+      .string()
+      .min(1)
+      .max(64)
+      .optional()
+      .describe(
+        "One the caller may read that is being moved: the times are for as long as it was booked " +
+          "for, whatever the kind or its length says now; length is then not read",
+      ),
     from: z.string().datetime().optional(),
     to: z.string().datetime().optional(),
     providers: z.array(z.string().min(1).max(64)).min(1).max(FREE_MAX_PROVIDERS).optional(),
@@ -146,10 +155,20 @@ export const staffingFree = defineOperation({
     } else if (outside && client !== null) {
       throw new NotFoundError("person", client);
     }
+    let seconds: number | null = null;
+    if (input.moving) {
+      const { kind: of } = object.staffed;
+      const one = await ctx.records.get(object.name, input.moving);
+      seconds = lastsOf(object, one.values);
+      if (one.values[of] !== input.kind || !seconds) {
+        throw new NotFoundError(object.name, input.moving);
+      }
+    }
     const times = await freeTimes(ctx, {
       object,
       kind: input.kind,
       length: input.length,
+      seconds,
       from,
       to,
       providers: input.providers,

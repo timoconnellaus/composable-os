@@ -862,7 +862,7 @@ No fields.
 
 ### moveAppointment
 
-Staff move a booked appointment to another start time, or another staff member, or both, in one batch: a new appointment is made at the new time and the old one is moved, the session it spent moving with it (a session paid at the desk stays paid). The host refuses it whole, nothing changed, when the staff member is on anything else then, no room is free, or it has started. Same warnings as booking. Only a booked appointment, before it starts.
+Staff move a booked appointment to another start time, or another staff member, or both, in one batch: a new appointment is made at the new time and the old one is moved, the session it spent moving with it (a session paid at the desk stays paid). It stays as long, and uses as many sessions, as when it was booked, though the service has changed since. The host refuses it whole, nothing changed, when the staff member is on anything else then, no room is free, or it has started. Same warnings as booking. Only a booked appointment, before it starts.
 
 |  |  |
 | --- | --- |
@@ -1087,6 +1087,7 @@ When a one to one can be booked: its free start times for the next 28 days (or f
 | `staffMemberId` | string |   | min length 1, max length 64 | Only this person's; left out, anyone's |
 | `from` | string (date-time) |   | pattern `^(?:(?:\d\d[2468][048]\|\d\d[13579][26]\|\d\d0[48]\|[02468][048]00\|[13579][26]00)-02-29\|\d{4}-(?:(?:0[13578]\|1[02])-(?:0[1-9]\|[12]\d\|3[01])\|(?:0[469]\|11)-(?:0[1-9]\|[12]\d\|30)\|(?:02)-(?:0[1-9]\|1\d\|2[0-8])))T(?:(?:[01]\d\|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$` | From this time (ISO 8601). Default: now |
 | `personId` | string |   | min length 1, max length 64 | A child of theirs (see family); left out, themselves |
+| `appointmentId` | string |   | min length 1, max length 64 | One of theirs being moved: times as long as it was booked for (lengthId is not read) |
 
 #### Output
 
@@ -1223,7 +1224,7 @@ No fields.
 
 ### moveOneToOne
 
-Move one of the signed-in customer's own one to ones, or a child's of theirs, to another free time of the same length, with the same person or another who is free (staffMemberId). Free until the moment a cancel stops being free, and refused after it. What paid moves with it, and when it stops being free to cancel stays counted from the first time it was booked for. All in one step: refused whole, the booking as it was, when the time is taken.
+Move one of the signed-in customer's own one to ones, or a child's of theirs, to another free time, as long as it was booked for though the business has changed its lengths since, with the same person or another who is free (staffMemberId). Free until the moment a cancel stops being free, and refused after it. What paid, and how many sessions it uses, move with it, and when it stops being free to cancel stays counted from the first time it was booked for. All in one step: refused whole, the booking as it was, when the time is taken.
 
 |  |  |
 | --- | --- |

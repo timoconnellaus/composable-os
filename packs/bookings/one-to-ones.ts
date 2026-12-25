@@ -221,6 +221,11 @@ export const oneToOneTimes = defineTool({
     staffMemberId: id.optional().describe("Only this person's; left out, anyone's"),
     from: instant.optional().describe("From this time (ISO 8601). Default: now"),
     personId: personIn,
+    appointmentId: id
+      .optional()
+      .describe(
+        "One of theirs being moved: times as long as it was booked for (lengthId is not read)",
+      ),
   }),
   output: z.object({
     timeZone: z.string(),
@@ -234,7 +239,11 @@ export const oneToOneTimes = defineTool({
     const free = await ctx.ops.call<FreeShape>("staffing.free", {
       object: APPOINTMENT,
       kind: input.serviceId,
-      ...(input.lengthId ? { length: input.lengthId } : {}),
+      ...(input.appointmentId
+        ? { moving: input.appointmentId }
+        : input.lengthId
+          ? { length: input.lengthId }
+          : {}),
       ...(input.staffMemberId ? { providers: [input.staffMemberId] } : {}),
       ...(input.personId ? { client: input.personId } : {}),
       from: new Date(from).toISOString(),
@@ -393,7 +402,13 @@ export function refusalOf(error: unknown, what: "book" | "move" | "cancel" | "ma
 /** The times left on the local day of `startsAt`, for someone who has just missed one. */
 async function leftThatDay(
   ctx: Ctx,
-  ask: { serviceId: string; lengthId: string | null; staffMemberId: string | null },
+  ask: {
+    serviceId: string;
+    lengthId: string | null;
+    staffMemberId: string | null;
+    /** The one being moved: times as long as it was booked for. */
+    moving?: string;
+  },
   startsAt: string,
   client: string | null,
 ): Promise<Refused["times"]> {
@@ -402,7 +417,7 @@ async function leftThatDay(
     .call<FreeShape>("staffing.free", {
       object: APPOINTMENT,
       kind: ask.serviceId,
-      ...(ask.lengthId ? { length: ask.lengthId } : {}),
+      ...(ask.moving ? { moving: ask.moving } : ask.lengthId ? { length: ask.lengthId } : {}),
       ...(ask.staffMemberId ? { providers: [ask.staffMemberId] } : {}),
       ...(client ? { client } : {}),
       from: new Date(Math.max(at - DAY, Date.now())).toISOString(),
@@ -749,6 +764,12 @@ const mineOut = z.object({
   videoLink: z.string().nullable().describe("Where to meet, for one by video that is booked"),
 });
 
+/** A link the member's phone may open: https only, whatever a profile was given. */
+const safeLink = (value: unknown): string | null => {
+  const link = text(value);
+  return link && /^https:\/\/[^\s/]/i.test(link) ? link : null;
+};
+
 /** The host's answer to "cancel" now: the state it would enter, and until when. */
 async function cancelNow(ctx: Ctx, appointmentId: string) {
   const resolved = await ctx.ops.call<{ state: string; until: string | null }>("state.resolve", {
@@ -862,7 +883,7 @@ export const myOneToOnes = defineTool({
           video,
           videoLink:
             video && v.state === "booked"
-              ? (text(coach.videoLink) ?? text(service.videoLink))
+              ? (safeLink(coach.videoLink) ?? safeLink(service.videoLink))
               : null,
         };
       }),
@@ -965,12 +986,26 @@ export const cancelOneToOne = defineTool({
   },
 });
 
+/**
+ * The length a booking being moved names, or null when the business has taken that length away
+ * since: the host keeps how long it is and what it uses either way (ADR 2120).
+ */
+export async function stillThere(
+  ctx: Ctx,
+  operation: "my.list" | "record.list",
+  lengthId: string | null,
+): Promise<string | null> {
+  if (!lengthId) return null;
+  return (await byIds(ctx, operation, LENGTH, [lengthId])).has(lengthId) ? lengthId : null;
+}
+
 export const moveOneToOne = defineTool({
   description:
     "Move one of the signed-in customer's own one to ones, or a child's of theirs, to another " +
-    "free time of the same length, with the same person or another who is free (staffMemberId). " +
-    "Free until the moment a cancel stops being free, and refused after it. What paid moves " +
-    "with it, and when it stops being free to cancel stays counted from the first time it was " +
+    "free time, as long as it was booked for though the business has changed its lengths since, " +
+    "with the same person or another who is free (staffMemberId). " +
+    "Free until the moment a cancel stops being free, and refused after it. What paid, and how " +
+    "many sessions it uses, move with it, and when it stops being free to cancel stays counted from the first time it was " +
     "booked for. All in one step: refused whole, the booking as it was, when the time is taken.",
   input: z.object({
     appointmentId: id,
@@ -999,7 +1034,8 @@ export const moveOneToOne = defineTool({
       }
       const serviceId = text(v.service) as string;
       whose = text(v.person);
-      ask = { serviceId, lengthId: text(v.lengthOption), staffMemberId: staffMember };
+      ask = { serviceId, lengthId: null, staffMemberId: staffMember, moving: old.id };
+      const lengthId = await stillThere(ctx, "my.list", text(v.lengthOption));
       // Someone else may cost more or less: what is still to pay follows who gives it.
       let amount = num(v.amount);
       if (amount !== null && staffMember !== before && !text(v.paidAt)) {
@@ -1010,7 +1046,7 @@ export const moveOneToOne = defineTool({
         object: APPOINTMENT,
         values: {
           service: serviceId,
-          ...(ask.lengthId ? { lengthOption: ask.lengthId } : {}),
+          ...(lengthId ? { lengthOption: lengthId } : {}),
           staffMember,
           startsAt: starts,
           endsAt: new Date(Date.parse(starts) + minutesOf(v) * MINUTE).toISOString(),

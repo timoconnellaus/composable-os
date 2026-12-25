@@ -422,6 +422,7 @@ Tool-only (a shipped pack's tool): the free start times of one kind of booked wo
 | `object` | string | yes | min length 1, max length 81 |   |
 | `kind` | string | yes | min length 1, max length 64 | The kind record (a service) |
 | `length` | string |   | min length 1, max length 64 | One of the kind's own lengths, by its record; left out, the kind's length |
+| `moving` | string |   | min length 1, max length 64 | One the caller may read that is being moved: the times are for as long as it was booked for, whatever the kind or its length says now; length is then not read |
 | `from` | string (date-time) |   | pattern `^(?:(?:\d\d[2468][048]\|\d\d[13579][26]\|\d\d0[48]\|[02468][048]00\|[13579][26]00)-02-29\|\d{4}-(?:(?:0[13578]\|1[02])-(?:0[1-9]\|[12]\d\|3[01])\|(?:0[469]\|11)-(?:0[1-9]\|[12]\d\|30)\|(?:02)-(?:0[1-9]\|1\d\|2[0-8])))T(?:(?:[01]\d\|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$` |   |
 | `to` | string (date-time) |   | pattern `^(?:(?:\d\d[2468][048]\|\d\d[13579][26]\|\d\d0[48]\|[02468][048]00\|[13579][26]00)-02-29\|\d{4}-(?:(?:0[13578]\|1[02])-(?:0[1-9]\|[12]\d\|3[01])\|(?:0[469]\|11)-(?:0[1-9]\|[12]\d\|30)\|(?:02)-(?:0[1-9]\|1\d\|2[0-8])))T(?:(?:[01]\d\|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$` |   |
 | `providers` | array of string |   | at least 1, at most 20 |   |

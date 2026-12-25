@@ -44,3 +44,14 @@ these may be what the caller says it is.
   reports read. An older release keeps working beside it, since a use it writes counts as one. Rolling back after two-session bookings exist would lose how many each
   used, so treat it as one way.
 - Paying by card in the app is not here. A one to one is paid by what the member holds, or on the day.
+
+## Amended 2026-12-25: a move keeps them too
+
+A move makes a new record in place of the old one, so it read the length and the uses afresh. A service
+changed from 60 minutes to 75 left its booked sessions with no time to move to, and one whose length was
+taken away could not be moved at all. **A move is the same booking at another time:** it stays as long, and
+uses as many sessions, as when it was booked, whoever moves it. The host judges a customer's time by the
+length of the one it replaces (`keptByMove`), and `staffing.free` takes `moving` to offer times that long.
+It holds for the same person, kind and chosen length; naming another length is judged as a new booking.
+A length taken away is no longer named on the moved one. What was to pay moves with it, as before. A
+coach's "book the next" is a new booking, so it lasts, costs and uses what the length does now.

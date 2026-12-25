@@ -3338,7 +3338,8 @@ export const moveAppointment = defineTool({
   description:
     "Staff move a booked appointment to another start time, or another staff member, or both, in one " +
     "batch: a new appointment is made at the new time and the old one is moved, the session it " +
-    "spent moving with it (a session paid at the desk stays paid). The host refuses it whole, " +
+    "spent moving with it (a session paid at the desk stays paid). It stays as long, and uses as " +
+    "many sessions, as when it was booked, though the service has changed since. The host refuses it whole, " +
     "nothing changed, when the staff member is on anything else then, no room is free, or it has " +
     "started. Same warnings as booking. Only a booked appointment, before it starts.",
   input: z.object({
@@ -3376,20 +3377,25 @@ export const moveAppointment = defineTool({
     }
     const staff = staffCaller(ctx);
     try {
+      // As long as it was booked for, and using as many sessions (the host's, ADR 2120), though the
+      // service's lengths have changed since. One taken away is no longer named.
       const lengthId = text(old.values.lengthOption);
-      const length = await minutesFor(ctx, serviceId, lengthId);
+      const lengthStays =
+        lengthId && (await byIds(ctx, "record.list", SERVICE_LENGTH, [lengthId])).has(lengthId);
+      const lasts =
+        Date.parse(text(old.values.endsAt) ?? "") - Date.parse(text(old.values.startsAt) ?? "");
       const amount = num(old.values.amount);
       const paidAt = text(old.values.paidAt);
       const values = {
         service: serviceId,
-        ...(lengthId ? { lengthOption: lengthId } : {}),
+        ...(lengthStays ? { lengthOption: lengthId } : {}),
         // What they were told it costs, and that they have paid it, move with it (stage 152).
         ...(amount !== null ? { amount } : {}),
         ...(paidAt ? { paidAt } : {}),
         person: text(old.values.person),
         staffMember,
         startsAt: new Date(starts).toISOString(),
-        endsAt: new Date(starts + length * MINUTE).toISOString(),
+        endsAt: new Date(starts + lasts).toISOString(),
         movedFrom: old.id,
         ...(staff?.userId ? { bookedBy: staff.userId } : {}),
         ...(input.note ? { note: input.note } : {}),

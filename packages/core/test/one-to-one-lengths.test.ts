@@ -580,6 +580,71 @@ describe("a customer moves their own", () => {
     expect(await valuesOf(from)).toMatchObject({ state: "booked" });
   });
 
+  // The Monday after, which nothing above has filled.
+  const week = 7 * 24;
+  it("as long, and using as many, as when it was booked, though the length has changed", async () => {
+    const change = (values: Record<string, unknown>) =>
+      invoke("record.update", { object: LENGTH, id: long, values }, staff());
+    const who = await customer();
+    const holder = await pass(who.personId);
+    const from = idOf(await book({ length: long, ...slot(week + 8, 1) }, mine(NOW, who)));
+    await change({ minutes: 75, uses: 3 });
+    try {
+      // Free times for the move are as long as it was booked for; a new one's as long as now.
+      const lasting = async (more: Record<string, unknown>) => {
+        const { times } = await invoke(
+          "staffing.free",
+          {
+            object: APPT,
+            kind: service,
+            from: iso(week + 9),
+            to: iso(week + 9.5),
+            ...more,
+          } as never,
+          mine(NOW, who) as never,
+        );
+        return times.map((t) => (Date.parse(t.endsAt) - Date.parse(t.startsAt)) / 60_000);
+      };
+      expect(await lasting({ moving: from })).toEqual([60]);
+      expect(await lasting({ length: long })).toEqual([75]);
+      const stranger = await customer();
+      expect(
+        await outcome(
+          "staffing.free",
+          { object: APPT, kind: service, moving: from, from: iso(week + 9), to: iso(week + 10) },
+          mine(NOW, stranger),
+        ),
+      ).toMatchObject({ ok: false, error: { code: "not_found" } });
+
+      const wrong = await book(
+        { length: long, movedFrom: from, ...slot(week + 9, 1.25) },
+        mine(NOW, who),
+      );
+      expect(wrong).toMatchObject({ ok: false, error: { details: { rule: "not_free_time" } } });
+      const to = idOf(
+        await book({ length: long, movedFrom: from, ...slot(week + 9, 1) }, mine(NOW, who)),
+      );
+      expect(await valuesOf(to)).toMatchObject({ units: 2 });
+      expect(await used(holder)).toBe(2);
+      // Another length is another booking: judged by what that one is now.
+      const other = await book({ movedFrom: to, ...slot(week + 10, 1) }, mine(NOW, who));
+      expect(other).toMatchObject({ ok: false, error: { details: { rule: "not_free_time" } } });
+    } finally {
+      await change({ minutes: 60, uses: 2 });
+    }
+  });
+
+  it("though its length was taken away", async () => {
+    const gone = await create(LENGTH, { name: "90", service, minutes: 90, uses: 3 });
+    const who = await customer();
+    const holder = await pass(who.personId);
+    const from = idOf(await book({ length: gone, ...slot(week + 12, 1.5) }, mine(NOW, who)));
+    await invoke("record.delete", { object: LENGTH, id: gone }, staff());
+    const to = idOf(await book({ movedFrom: from, ...slot(week + 14, 1.5) }, mine(NOW, who)));
+    expect(await valuesOf(to)).toMatchObject({ units: 3 });
+    expect(await used(holder)).toBe(3);
+  });
+
   it("one that is owed stays owed", async () => {
     const who = await customer();
     const from = idOf(await book({ owes: true, ...slot(18, 0.5) }, mine(NOW, who)));

@@ -311,7 +311,11 @@ describe.each([
     says("Leo");
     await press("Cancel booking");
     await press("Move it for free");
-    expect(asked.at(-1)).toMatchObject({ staffMemberId: "stf_rosa", personId: "per_leo" });
+    expect(asked.at(-1)).toMatchObject({
+      appointmentId: "apt_leo",
+      staffMemberId: "stf_rosa",
+      personId: "per_leo",
+    });
     await press("4:00");
     expect(moved).toEqual([{ appointmentId: "apt_leo", startsAt: at("16:00", dayAfter(2)) }]);
     says("That time has just gone.");

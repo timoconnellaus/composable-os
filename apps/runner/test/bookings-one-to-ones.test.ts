@@ -121,6 +121,7 @@ interface Answer {
   there?: { amount: number } | null;
   freeUntil?: string | null;
   startsAt?: string;
+  endsAt?: string;
 }
 const call = <T = Answer>(
   name: string,
@@ -355,6 +356,108 @@ describe("what pays, moving and cancelling (criteria 3, 8)", () => {
       await call("cancelOneToOne", { ...cancel, confirm: true, expect: "free" }, as(who)),
     ).toMatchObject({ result: "cancelled", late: false });
     expect(await left(pass)).toBe(10);
+  });
+
+  it.each([
+    ["its length and what it uses changed", (hour: string) => [{ id: hour, minutes: 75, uses: 3 }]],
+    ["its length taken away", () => []],
+  ])("a move keeps the hour and the 2 it was booked with: %s", async (_what, lengths) => {
+    const coach = await newCoach();
+    const { serviceId, hour } = await newOneToOne([coach]);
+    const who = await member("kept");
+    const pass = await passFor(who.personId);
+    const t = at(6);
+    const booked = await call(
+      "bookOneToOne",
+      { serviceId, lengthId: hour, startsAt: iso(t), holderId: pass },
+      as(who),
+    );
+    expect(booked).toMatchObject({ result: "booked", uses: 2 });
+    await call(
+      "oneToOneSave",
+      {
+        serviceId,
+        title: "Personal training",
+        lengths: [
+          { minutes: 30, price: 45 },
+          ...lengths(hour).map((length) => ({ price: 95, ...length })),
+        ],
+        staff: [{ staffMemberId: coach.id }],
+        payThere: true,
+        online: true,
+      },
+      staff(),
+    );
+    // The member is offered times an hour long, and takes one.
+    const { days } = await call<{ days: { times: { startsAt: string; endsAt: string }[] }[] }>(
+      "oneToOneTimes",
+      { serviceId, appointmentId: booked.appointmentId, from: iso(t + 3 * HOUR) },
+      as(who),
+    );
+    const next = days[0]?.times[0];
+    expect(Date.parse(next?.endsAt ?? "") - Date.parse(next?.startsAt ?? "")).toBe(HOUR);
+    const moved = await call(
+      "moveOneToOne",
+      { appointmentId: booked.appointmentId, startsAt: iso(t + 3 * HOUR) },
+      as(who),
+    );
+    expect(moved).toMatchObject({ result: "booked", uses: 2, endsAt: iso(t + 4 * HOUR) });
+    expect(await left(pass)).toBe(8);
+    // Then staff do.
+    const again = await call(
+      "moveAppointment",
+      { appointmentId: moved.appointmentId, startsAt: iso(t + 6 * HOUR) },
+      staff(),
+    );
+    expect(again).toMatchObject({ result: "booked", fromAppointmentId: moved.appointmentId });
+    expect(await get(APPT, again.appointmentId as string)).toMatchObject({
+      endsAt: iso(t + 7 * HOUR),
+      uses: 2,
+    });
+    expect(await left(pass)).toBe(8);
+    // Booking the next one is a new booking: as the length is now.
+    if (!lengths(hour).length) return;
+    const next75 = await call(
+      "coachBookNext",
+      { appointmentId: again.appointmentId, startsAt: iso(t + 7 * DAY) },
+      staff({ user: coach.user }),
+    );
+    expect(next75).toMatchObject({ result: "booked", uses: 3 });
+    expect(await get(APPT, next75.appointmentId as string)).toMatchObject({
+      endsAt: iso(t + 7 * DAY + 1.25 * HOUR),
+    });
+    expect(await left(pass)).toBe(5);
+  });
+
+  it("gives a member an https link to meet by, and no other kind", async () => {
+    const coach = await newCoach();
+    const { serviceId } = await newOneToOne([coach], {
+      video: true,
+      videoLink: "https://meet.example/room",
+    });
+    const who = await member("video");
+    const booked = await call(
+      "bookOneToOne",
+      { serviceId, startsAt: iso(at(5)), payThere: true },
+      as(who),
+    );
+    const linkWith = async (videoLink: string) => {
+      await rawSql.run(
+        "UPDATE x_bookings_staffmember SET video_link = ? WHERE id = ?",
+        videoLink,
+        coach.id,
+      );
+      const mine = await call<{ oneToOnes: { id: string; videoLink: string | null }[] }>(
+        "myOneToOnes",
+        { appointmentId: booked.appointmentId },
+        as(who),
+      );
+      return mine.oneToOnes[0]?.videoLink;
+    };
+    expect(await linkWith("https://meet.example/rosa")).toBe("https://meet.example/rosa");
+    for (const link of ["javascript:alert(1)", "http://meet.example/rosa", "tel:000"]) {
+      expect(await linkWith(link), link).toBe("https://meet.example/room");
+    }
   });
 
   it("keeps the session of a late cancel, says so first, and refuses a late move", async () => {
