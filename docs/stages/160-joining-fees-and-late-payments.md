@@ -87,7 +87,7 @@ Nothing here has run against a real Stripe account. No business uses it until pa
 
 ## Status
 
-- **Step 1** — in progress — branch `claude/project-thread-hl6b57` — Joining fees, amounts on the next
+- **Step 1** — built — PR #1332 — Joining fees, amounts on the next
   payment, and what happens when a payment fails (issue #1175). Migration 2400, ADRs 2200 to 2203.
 
 What the build settled or left:
