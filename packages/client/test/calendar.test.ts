@@ -12,6 +12,7 @@ import {
   childrenKey,
   daySaid,
   entryDetail,
+  entryEventTitle,
   entryFile,
   entryState,
   entryTitle,
@@ -169,6 +170,13 @@ describe("into a calendar app", () => {
     expect(file).toContain("DTSTART:20270205T220000Z\r\n");
     expect(file).toContain("SUMMARY:Leo: Barbell Basics\r\n");
     expect(file).toContain("LOCATION:Main floor\r\n");
+  });
+
+  it("names the child, and leaves the customer's own as it is", () => {
+    expect(entryEventTitle(entry("2027-02-05T22:00:00.000Z", { person: LEO }))).toBe(
+      "Leo: Barbell Basics",
+    );
+    expect(entryEventTitle(entry("2027-02-05T22:00:00.000Z"))).toBe("Barbell Basics");
   });
 
   it("makes the link's address on the host, as a calendar app opens it", () => {

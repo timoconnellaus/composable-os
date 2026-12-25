@@ -4,6 +4,7 @@ import {
   type CalendarEntry,
   type CalendarKeep,
   createCalendarHooks,
+  entryEventTitle,
   forgetCalendar as forget,
 } from "@composable-os/client";
 import { useMutation, useQuery } from "@tanstack/react-query";
@@ -47,7 +48,7 @@ export async function addToPhone(entry: CalendarEntry): Promise<boolean> {
     if (!(await requestCalendarPermissionsAsync()).granted) return false;
   }
   const { action } = await createEventInCalendarAsync({
-    title: entry.title,
+    title: entryEventTitle(entry),
     startDate: new Date(entry.startsAt),
     endDate: new Date(entry.endsAt),
     timeZone: entry.timeZone,

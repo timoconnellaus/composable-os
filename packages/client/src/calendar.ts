@@ -402,6 +402,11 @@ export function keptWords(keptAt: string, now: Date = new Date()): string {
 
 // --- Into a calendar app --------------------------------------------------------------------------
 
+/** An entry's title in a calendar app: a child's has their name, since it sits among the parent's own. */
+export function entryEventTitle(entry: CalendarEntry): string {
+  return entry.person.self ? entry.title : `${entry.person.name}: ${entry.title}`;
+}
+
 /**
  * One entry as a calendar file (RFC 5545): what a browser downloads, and a phone may share. It has
  * the entry's own id, the feed's, so adding it twice makes one event.
@@ -412,7 +417,7 @@ export function entryFile(entry: CalendarEntry, stamp: string = new Date().toISO
     stamp,
     start: entry.startsAt,
     end: entry.endsAt,
-    title: entry.person.self ? entry.title : `${entry.person.name}: ${entry.title}`,
+    title: entryEventTitle(entry),
     ...(entry.place ? { location: entry.place } : {}),
   };
   return writeCalendar({
