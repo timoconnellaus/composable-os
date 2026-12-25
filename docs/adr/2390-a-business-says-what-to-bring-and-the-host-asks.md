@@ -35,7 +35,8 @@ somebody books, and the answer has a price, so it cannot be a screen's job.
 6. **Money.** A drop-in's gear is on the same order line as its place, paid once. With a plan or a
    pass, or a one to one paid at the desk, it is owed at the desk, and `gearPaid` records that the
    desk took it. Paid gear is not changed by its customer. After the class starts nobody but staff
-   changes it.
+   changes it. An account a pack role alone lets in (a coach) is told who needs what and nothing of
+   what is owed or paid: `bring.options` answers null for both. The desk's grant tells them.
 7. **A move takes the answers with it**, at the price agreed. A place taken from the waitlist is
    asked for again.
 8. **Joined online needs nothing.** `bringOf.unless` names a true or false field of the record; while

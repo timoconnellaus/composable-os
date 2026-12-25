@@ -14,7 +14,7 @@ import {
   statedNames,
   z,
 } from "@composable-os/sdk";
-import { gearIn, gearValues, paidHow, way } from "./gear-said.ts";
+import { gearIn, gearValues, way } from "./gear-said.ts";
 import type { Ctx, ListShape, RecordShape } from "./one-to-ones.ts";
 import { detailsOf, flag, num, text } from "./tools.ts";
 
@@ -103,7 +103,7 @@ interface HostOptions {
   }[];
   know: string[];
   currency: string | null;
-  due: number;
+  due: number | null;
   paid: "with_booking" | "at_desk" | null;
 }
 
@@ -139,7 +139,7 @@ export const whatToBring = defineTool({
     know: z.array(z.string()),
     rules: z.array(rule),
     currency: z.string().nullable(),
-    due: z.number(),
+    due: z.number().nullable().describe("Null: a pack role alone is told no money"),
     paid: z.enum(["with_booking", "at_desk"]).nullable(),
   }),
   risk: "read",
@@ -243,7 +243,13 @@ const gearRefused = z.object({
 
 const saved = z.object({
   result: z.literal("saved"),
-  due: z.number().describe("What the gear comes to now, in the currency's major unit"),
+  due: z
+    .number()
+    .nullable()
+    .describe(
+      "What the gear comes to now, in the currency's major unit. Null: a pack role alone is told " +
+        "no money",
+    ),
   paid: z.enum(["with_booking", "at_desk"]).nullable(),
 });
 
@@ -255,15 +261,13 @@ const REASONS: Record<string, z.infer<typeof gearRefused>["reason"]> = {
 
 async function saveGear(ctx: Ctx, input: { object: string; id: string }, values: object) {
   try {
-    const after = await ctx.ops.call<RecordShape>(
+    await ctx.ops.call<RecordShape>(
       ctx.caller?.kind === "customer" ? "my.update" : "record.update",
       { object: input.object, id: input.id, values },
     );
-    return {
-      result: "saved" as const,
-      due: num(after.values.gearDue) ?? 0,
-      paid: paidHow(after.values.gearPaid),
-    };
+    // The host says what of the money whoever asked may be told.
+    const { due, paid } = await ctx.ops.call<HostOptions>("bring.options", input);
+    return { result: "saved" as const, due, paid };
   } catch (error) {
     if (!(error instanceof OpsCallError)) throw error;
     const reason =

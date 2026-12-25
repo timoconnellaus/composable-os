@@ -3,7 +3,13 @@
 // people sign, for good. When the setting changes afterwards the paper in force says the old number,
 // so staff are told it needs a new version. Nothing rewrites it for them.
 import { type CoreDatabase, jsonColumn } from "@composable-os/db";
-import { fillDocument, listWords, type SaidNumber, statedInDocument } from "@composable-os/sdk";
+import {
+  fillDocument,
+  listWords,
+  type SaidNumber,
+  statedInDocument,
+  statedNames,
+} from "@composable-os/sdk";
 import type { Kysely } from "kysely";
 import { jsonList } from "../records/common.ts";
 
@@ -36,19 +42,66 @@ const wordsOf = ({ title, body, tickLabel, childTickLabel, questions }: PaperWor
 /** The names a paper states: `{free cancel time}`. */
 export const statedIn = (paper: PaperWords): string[] => statedInDocument(wordsOf(paper));
 
+/** Every text of a paper, in one order whichever way its parts were stored. */
+function textsOf(value: unknown): string[] {
+  if (typeof value === "string") return [value];
+  if (Array.isArray(value)) return value.flatMap(textsOf);
+  if (!value || typeof value !== "object") return [];
+  const parts = value as Record<string, unknown>;
+  return Object.keys(parts)
+    .sort()
+    .flatMap((key) => textsOf(parts[key]));
+}
+
+const literal = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/** Whether a text says these words whole: "24 hours" does not say "4 hours". */
+const says = (text: string, words: string) =>
+  new RegExp(`(?<![\\p{L}\\p{N}]|\\p{N}[.,])${literal(words)}(?![\\p{L}\\p{N}])`, "u").test(text);
+
+/** What a signed text says where the working copy names a number; null when it is not that text. */
+function saidThere(draft: string, signed: string): { name: string; words: string }[] | null {
+  const names: string[] = [];
+  let pattern = "";
+  let from = 0;
+  for (const name of draft.matchAll(/\{([^{}]+)\}/g)) {
+    pattern += `${literal(draft.slice(from, name.index))}(.+?)`;
+    from = name.index + name[0].length;
+    names.push(name[1] as string);
+  }
+  const found = new RegExp(`^${pattern}${literal(draft.slice(from))}$`, "su").exec(signed);
+  return found && names.map((name, i) => ({ name, words: found[i + 1] as string }));
+}
+
 /**
- * The numbers the newest version says differently from now: those the working copy states whose
- * words now are nowhere in the version. Empty when the version is up to date.
+ * The numbers the newest version says differently from now. Each text of the working copy that
+ * names one is held against the same text of the version, so what is compared is what the paper
+ * says in that place: neither "24 hours" nor another number of the same paper passes for "4 hours".
+ * A text rewritten since is looked for whole instead. Empty when the version is up to date.
  */
 export function numbersChanged(
   draft: PaperWords,
   version: PaperWords,
   numbers: readonly SaidNumber[],
 ): SaidNumber[] {
-  const stated = new Set(statedIn(draft));
-  if (!stated.size) return [];
-  const text = JSON.stringify(wordsOf(version));
-  return numbers.filter((n) => stated.has(n.name) && !text.includes(n.words));
+  if (!statedIn(draft).length) return [];
+  const now = new Map(numbers.map((n) => [n.name, n.words]));
+  const drafted = textsOf(wordsOf(draft));
+  const signed = textsOf(wordsOf(version));
+  const behind = new Set<string>();
+  drafted.forEach((text, i) => {
+    const names = statedNames(text).filter((name) => now.has(name));
+    if (!names.length) return;
+    const there = drafted.length === signed.length ? saidThere(text, signed[i] as string) : null;
+    for (const name of names) {
+      const words = now.get(name) as string;
+      const same = there
+        ? there.every((one) => one.name !== name || one.words === words)
+        : signed.some((one) => says(one, words));
+      if (!same) behind.add(name);
+    }
+  });
+  return numbers.filter((n) => behind.has(n.name));
 }
 
 const parse = (value: unknown) => (value === null ? null : jsonColumn(value as string));

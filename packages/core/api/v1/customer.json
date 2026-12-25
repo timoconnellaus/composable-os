@@ -14311,8 +14311,8 @@
                 "const": "saved"
               },
               "due": {
-                "type": "number",
-                "description": "What the gear comes to now, in the currency's major unit"
+                "description": "What the gear comes to now, in the currency's major unit. Null: a pack role alone is told no money",
+                "type": ["number", "null"]
               },
               "paid": {
                 "anyOf": [
@@ -18107,7 +18107,8 @@
             "type": ["string", "null"]
           },
           "due": {
-            "type": "number"
+            "description": "Null: a pack role alone is told no money",
+            "type": ["number", "null"]
           },
           "paid": {
             "anyOf": [

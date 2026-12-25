@@ -899,7 +899,6 @@ A class's list for its staff member: the class (as on the day view) and every bo
 | `bookings[].gear[].name` | string | yes |   |   |
 | `bookings[].gear[].must` | boolean | yes |   |   |
 | `bookings[].gear[].way` | `"own"`, `"borrow"`, `"buy"`, `"none"` or null | yes |   | Null: they have not said |
-| `bookings[].gear[].price` | number | yes |   |   |
 | `gearLine` | string or null | yes |   | What the class needs handed over: 3 to borrow, 1 to buy. Null: nothing |
 
 ### markAttended
@@ -1759,7 +1758,7 @@ What a class, a one to one or a room booked for itself needs, before it is booke
 | `rules[].rule` | string | yes |   |   |
 | `rules[].more` | string or null | yes |   | A sentence more |
 | `currency` | string or null | yes |   |   |
-| `due` | number | yes |   |   |
+| `due` | number or null | yes |   | Null: a pack role alone is told no money |
 | `paid` | `"with_booking"`, `"at_desk"` or null | yes |   |   |
 
 ### houseRules

@@ -43,5 +43,5 @@ Tool-only (a pack's tool): what to bring to something, for one person. `values` 
 | `gear[].last` | boolean | yes |   | The start is what they said last time |
 | `know` | array of string | yes |   | Good to know, each a line as people read it |
 | `currency` | string or null | yes |   |   |
-| `due` | number | yes |   | What a booking's gear comes to; 0 before one is made |
-| `paid` | `"with_booking"`, `"at_desk"` or null | yes |   |   |
+| `due` | number or null | yes |   | What a booking's gear comes to; 0 before one is made. Null: a pack role alone is told no money |
+| `paid` | `"with_booking"`, `"at_desk"` or null | yes |   | How it was paid; null while it is not, or as due |

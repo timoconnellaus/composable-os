@@ -22,8 +22,10 @@ import {
   gearLine,
   gearLineOf,
   gearOn,
+  gearOnlyOn,
   gearValues,
   listedGear,
+  listedGearOnly,
   paidHow,
 } from "./gear-said.ts";
 import { refuseOverBooked, sayWhoHas } from "./room-claims.ts";
@@ -3759,7 +3761,7 @@ export const roster = defineTool({
         healthNote,
         online: z.boolean().describe("They join online, and take no place in the room"),
         onHold,
-        gear: listedGear,
+        gear: listedGearOnly,
       }),
     ),
     gearLine: gearLine,
@@ -3789,7 +3791,7 @@ export const roster = defineTool({
           healthNote: notes && personId ? notes.has(personId) : null,
           online: flag(booking.values.online),
           onHold: held && personId ? held.has(personId) : null,
-          gear: gearOn(booking.values),
+          gear: gearOnlyOn(booking.values),
         };
       }),
       gearLine: gearLineOf(bookings),

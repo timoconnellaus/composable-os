@@ -326,4 +326,39 @@ describe("a paper that states a number", () => {
     // One that states none is never behind.
     expect(numbersChanged(version, version, at("6 hours"))).toEqual([]);
   });
+
+  it("is behind when 24 hours becomes 4, or 1.5 becomes 5", () => {
+    for (const [before, now] of [
+      ["24 hours", "4 hours"],
+      ["1.5 hours", "5 hours"],
+      ["1 hour 30 minutes", "30 minutes"],
+    ] as const) {
+      const version = withNumbers(paper, at(before));
+      expect(numbersChanged(paper, version, at(now))).toEqual(at(now));
+      // The same when the working copy has gained a line since.
+      const longer = { ...paper, body: { blocks: [...paper.body.blocks, { content: [] }, "New"] } };
+      expect(numbersChanged(longer, version, at(before))).toEqual([]);
+    }
+    const version = withNumbers(paper, at("24 hours"));
+    const longer = { ...paper, body: { blocks: [...paper.body.blocks, "New"] } };
+    expect(numbersChanged(longer, version, at("4 hours"))).toEqual(at("4 hours"));
+  });
+
+  it("is behind when one of its numbers becomes what another says", () => {
+    const two = {
+      ...paper,
+      body: { blocks: ["Cancel {free cancel time} before.", "Book {booking opens} before."] },
+      tickLabel: "I may cancel {free cancel time} before, and book {booking opens} before",
+    };
+    const say = (cancel: string, opens: string) => [
+      ...at(cancel),
+      { name: "booking opens", words: opens, label: "Booking opens" },
+    ];
+    const version = withNumbers(two, say("4 hours", "2 days"));
+    expect(numbersChanged(two, version, say("4 hours", "2 days"))).toEqual([]);
+    expect(numbersChanged(two, version, say("2 days", "2 days"))).toEqual(at("2 days"));
+    // Asked of the one that changed alone, as when staff are told.
+    expect(numbersChanged(two, version, at("2 days"))).toEqual(at("2 days"));
+    expect(numbersChanged(two, version, at("4 hours"))).toEqual([]);
+  });
 });

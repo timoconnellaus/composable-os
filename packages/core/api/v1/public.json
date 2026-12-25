@@ -7757,7 +7757,8 @@
             "type": ["string", "null"]
           },
           "due": {
-            "type": "number"
+            "description": "Null: a pack role alone is told no money",
+            "type": ["number", "null"]
           },
           "paid": {
             "anyOf": [

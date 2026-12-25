@@ -32,11 +32,18 @@ export const listedGear = z.array(
   }),
 );
 
+/** The same for a list a coach reads: what to hand over, and no price. */
+export const listedGearOnly = z.array(listedGear.element.omit({ price: true }));
+
 /** What a booking on a class's list says of its gear; nothing once it is cancelled. */
 export const gearOn = (values: Record<string, unknown>) =>
   ["booked", "pending", "waiting", "attended"].includes(String(values.state))
     ? gearChoicesOf(values.gear)
     : [];
+
+/** The same without what it costs. */
+export const gearOnlyOn = (values: Record<string, unknown>) =>
+  gearOn(values).map(({ price: _price, ...said }) => said);
 
 /** The class's people in one line, for its list. */
 export const gearLine = z

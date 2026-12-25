@@ -127,7 +127,7 @@ export const hiitRoster: Out<"x.bookings.roster"> = {
       healthNote: false,
       online: false,
       onHold: true,
-      gear: [{ item: "gear_socks", name: "Grip socks", must: true, way: "borrow", price: 3 }],
+      gear: [{ item: "gear_socks", name: "Grip socks", must: true, way: "borrow" }],
     },
     {
       id: "bk_4",
@@ -139,7 +139,7 @@ export const hiitRoster: Out<"x.bookings.roster"> = {
       healthNote: false,
       online: false,
       onHold: false,
-      gear: [{ item: "gear_socks", name: "Grip socks", must: true, way: "buy", price: 15 }],
+      gear: [{ item: "gear_socks", name: "Grip socks", must: true, way: "buy" }],
     },
     {
       id: "bk_5",

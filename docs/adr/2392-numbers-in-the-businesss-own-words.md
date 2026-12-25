@@ -23,7 +23,9 @@ The setting is changed to 6 hours, and three places now say something the host d
    changed by a setting.
 5. **Staff are told.** When a setting changes, whoever may manage agreements gets a note for each paper
    in force that states the old number. The paper's page and the list say "Needs a new version" until
-   one is published. Nothing publishes it for them: people have to agree to new words.
+   one is published. Nothing publishes it for them: people have to agree to new words. What the paper
+   says is read in the place the working copy names the number, so "24 hours" is not taken for
+   "4 hours", nor one of its numbers for another.
 6. **`wording.numbers` is open to anybody**, since its answers are already in what they read. It says
    the names and the words, nothing else of a setting.
 

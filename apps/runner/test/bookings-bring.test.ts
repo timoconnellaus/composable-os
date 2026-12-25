@@ -19,7 +19,7 @@ import { runMomentDateRelative } from "../src/automations/schedule.ts";
 import Runner from "../src/runner.ts";
 import { rawSql } from "./database.ts";
 import { executionContext } from "./execution-context.ts";
-import { createMonthlyPlan, db, refusal, run, unique } from "./helpers.ts";
+import { createMember, createMonthlyPlan, db, refusal, run, unique } from "./helpers.ts";
 import { waitDelivered } from "./jobs.ts";
 import { packFiles } from "./pack-files.ts";
 import {
@@ -311,6 +311,67 @@ describe("booking with gear", { timeout: 60_000 }, () => {
       staff(),
     );
     expect((await list()).gearLine).toBe("1 to borrow");
+  });
+
+  it("a coach is told who needs what and no money, until they hold the desk's grant too", async () => {
+    // Minutes away, and the coach's clock at its start, so it is their today whatever the hour.
+    const startsAt = new Date(Date.now() + 10 * 60_000);
+    const id = await klassOf(reformer, {
+      startsAt: startsAt.toISOString(),
+      endsAt: new Date(startsAt.getTime() + HOUR).toISOString(),
+    });
+    const who = await paying("coached");
+    const { bookingId } = await run<{ bookingId: string }>(
+      "x.bookings.bookFor",
+      { classId: id, personId: who.personId, gear: [{ item: socks, way: "borrow" }] },
+      staff(),
+    );
+    expect(bookingId).toEqual(expect.any(String));
+    const user = await createMember();
+    await run("user.setPackRole", { id: user.id, role: "bookings.staffmember" }, staff());
+    const coach = staff({ user: { ...user, role: "viewer" }, clock: () => startsAt });
+    const gear = (way: string) => ({ bookingId, gear: [{ item: socks, way }] });
+
+    // Booking someone in, the coach sees what each way costs, as anyone does.
+    expect(await bring({ classId: id }, coach)).toMatchObject({
+      gear: [{ ways: [{ way: "own" }, { way: "borrow", price: 3.5 }, { way: "buy", price: 15 }] }],
+    });
+    expect(await bring({ bookingId }, coach)).toMatchObject({
+      gear: [{ said: "borrow" }],
+      due: null,
+      paid: null,
+    });
+    expect(await run("x.bookings.changeGear", gear("buy"), coach)).toEqual({
+      result: "saved",
+      due: null,
+      paid: null,
+    });
+    const list = await run<{ bookings: { gear: unknown[] }[]; gearLine: string }>(
+      "x.bookings.roster",
+      { classId: id },
+      coach,
+    );
+    expect(list.gearLine).toBe("1 to buy");
+    expect(list.bookings.map((b) => b.gear)).toEqual([
+      [{ item: socks, name: "Grip socks", must: true, way: "buy" }],
+    ]);
+    expect((await refusal(run("x.bookings.classList", { classId: id }, coach))).code).toBe(
+      "forbidden",
+    );
+    // The host kept the price all the same.
+    expect(await gearOf(bookingId)).toMatchObject({ gearDue: 15 });
+
+    await run("user.setPermissions", { id: user.id, permissions: ["bookings:desk"] }, staff());
+    expect(await bring({ bookingId }, coach)).toMatchObject({ due: 15, paid: null });
+    expect(await run("x.bookings.changeGear", gear("borrow"), coach)).toMatchObject({ due: 3.5 });
+    expect(await run("x.bookings.gearPaid", { bookingId }, coach)).toMatchObject({
+      due: 3.5,
+      paid: "at_desk",
+    });
+    expect(await bring({ bookingId }, coach)).toMatchObject({ due: 3.5, paid: "at_desk" });
+    expect(await run("x.bookings.classList", { classId: id }, coach)).toMatchObject({
+      bookings: [{ gear: [{ price: 3.5 }], gearDue: 3.5, gearPaid: "at_desk" }],
+    });
   });
 
   it("a room booked for itself asks too, and what was said moves with it", async () => {

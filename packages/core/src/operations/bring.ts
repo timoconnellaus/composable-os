@@ -49,9 +49,22 @@ export const bringOptionsSchema = z.object({
   gear: z.array(askedSchema),
   know: z.array(z.string()).describe("Good to know, each a line as people read it"),
   currency: z.string().nullable(),
-  due: z.number().describe("What a booking's gear comes to; 0 before one is made"),
-  paid: z.enum(GEAR_PAID).nullable(),
+  due: z
+    .number()
+    .nullable()
+    .describe(
+      "What a booking's gear comes to; 0 before one is made. Null: a pack role alone is told " +
+        "no money",
+    ),
+  paid: z.enum(GEAR_PAID).nullable().describe("How it was paid; null while it is not, or as due"),
 });
+
+/**
+ * Whether a pack role alone allows this call: such a role is told who needs what, and nothing of
+ * what anybody owes or paid. A permission granted beside it (the desk's) carries none of its limits.
+ */
+const byRoleAlone = (ctx: HandlerContext) =>
+  Boolean(ctx.roleToday || ctx.roleLooksAfter || ctx.roleMine || ctx.roleWrites);
 
 async function readable(ctx: HandlerContext, object: string, id: string): Promise<void> {
   await ctx.records.get(object, id).catch(() => {
@@ -126,6 +139,7 @@ export const bringOptions = defineOperation({
       gearChoicesOf(documentIn(values[spec.choices])).map((c) => [c.item, c] as const),
     );
     const numbers = sources.length ? await numbersSaid(ctx.db, sources) : [];
+    const noMoney = byRoleAlone(ctx);
     const paid = GEAR_PAID.find((one) => one === values[spec.paid]) ?? null;
     return {
       gear: asked.map(({ first: _first, ...a }) => {
@@ -135,7 +149,7 @@ export const bringOptions = defineOperation({
           ...a,
           // What was agreed when it was booked, not what it would cost now.
           ways: a.ways.map((w) =>
-            chosen && chosen.way === w.way ? { ...w, price: chosen.price } : w,
+            chosen && chosen.way === w.way && !noMoney ? { ...w, price: chosen.price } : w,
           ),
           said: chosen?.way ?? null,
           ...from,
@@ -146,8 +160,8 @@ export const bringOptions = defineOperation({
         numbers,
       ),
       currency: await loadOrderCurrency(ctx.db),
-      due: Number(values[spec.due] ?? 0) || 0,
-      paid,
+      due: noMoney ? null : Number(values[spec.due] ?? 0) || 0,
+      paid: noMoney ? null : paid,
     };
   },
 });
