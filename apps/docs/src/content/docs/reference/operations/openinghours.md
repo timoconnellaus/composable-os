@@ -36,6 +36,7 @@ Read one date at a location: its name, whether it is a public holiday, how its o
 | `day.date` | string | yes |   |   |
 | `day.until` | string | yes |   | The last day: the same as date but for a closure of several days |
 | `day.name` | string | yes |   |   |
+| `day.publicName` | string or null | yes |   | The name customers read; null: closed on the timetable, whose reason is for staff |
 | `day.holiday` | boolean | yes |   | A public holiday of the region |
 | `day.usual` | boolean | yes |   | Nothing differs: the usual hours, and what is on stays on |
 | `day.open` | object | yes |   |   |
@@ -67,10 +68,11 @@ Read one date at a location: its name, whether it is a public holiday, how its o
 | `classes.people` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 | How many bookings are on them |
 | `classes.one` | string | yes |   | The word for one, e.g. Class |
 | `classes.many` | string | yes |   | The word for many, e.g. Classes |
+| `canCloseTimetable` | boolean | yes |   | Whether openingHours.day.set may take the day off the timetable or put it back: only while one location is open, because a closure is every location's |
 
 ## openingHours.day.set
 
-Say how one date differs at a location: its name (customers see it), whether the place is open and someone is on (usual, other hours or closed), and rooms with hours of their own that are shut. classes: keep leaves the timetable alone; cancel closes the timetable that day, as closing it on the timetable does: every class is cancelled, none is made, and the people booked are told and refunded as they are today. When classes are on, cancel is refused with how many classes and bookings (rule special_day_confirm): call again with confirm set to those. Everything usual and classes kept puts the day back. keep also undoes a one-day closure, but a class already cancelled stays cancelled. Refused for a day that has passed. A request from an AI always waits for a person to apply it.
+Say how one date differs at a location: its name (customers see it), whether the place is open and someone is on (usual, other hours or closed), and rooms with hours of their own that are shut. classes: keep leaves the timetable alone; cancel closes the timetable that day, as closing it on the timetable does: every class is cancelled, none is made, and the people booked are told and refunded as they are today. When classes are on, cancel is refused with how many classes and bookings (rule special_day_confirm): call again with confirm set to those. keep also undoes a one-day closure, but a class already cancelled stays cancelled. Left out, the timetable stays as it is. Everything usual and the timetable open puts the day back. Closing or reopening the timetable is refused while more than one location is open: that is done on the timetable. Refused for a day that has passed. A request from an AI always waits for a person to apply it.
 
 |  |  |
 | --- | --- |
@@ -101,7 +103,7 @@ Say how one date differs at a location: its name (customers see it), whether the
 | `things[].object` | string | yes | min length 1, max length 81 |   |
 | `things[].id` | string | yes | min length 1, max length 64 |   |
 | `things[].as` | `"usual"`, `"closed"` | yes |   | Whether it keeps its usual hours that day |
-| `classes` | `"keep"`, `"cancel"` |   | default `"keep"` |   |
+| `classes` | `"keep"`, `"cancel"` |   |   | Left out: the timetable stays as it is, closed or not |
 | `confirm` | object |   |   | The counts a refusal gave (count and people of openingHours.day.get) |
 | `confirm.classes` | integer | yes | ≥ 0, ≤ 9007199254740991 |   |
 | `confirm.people` | integer | yes | ≥ 0, ≤ 9007199254740991 |   |
@@ -114,6 +116,7 @@ Say how one date differs at a location: its name (customers see it), whether the
 | `day.date` | string | yes |   |   |
 | `day.until` | string | yes |   | The last day: the same as date but for a closure of several days |
 | `day.name` | string | yes |   |   |
+| `day.publicName` | string or null | yes |   | The name customers read; null: closed on the timetable, whose reason is for staff |
 | `day.holiday` | boolean | yes |   | A public holiday of the region |
 | `day.usual` | boolean | yes |   | Nothing differs: the usual hours, and what is on stays on |
 | `day.open` | object | yes |   |   |
@@ -194,6 +197,7 @@ Read when a location is open and when someone is on, week by week (null: not set
 | `days[].date` | string | yes |   |   |
 | `days[].until` | string | yes |   | The last day: the same as date but for a closure of several days |
 | `days[].name` | string | yes |   |   |
+| `days[].publicName` | string or null | yes |   | The name customers read; null: closed on the timetable, whose reason is for staff |
 | `days[].holiday` | boolean | yes |   | A public holiday of the region |
 | `days[].usual` | boolean | yes |   | Nothing differs: the usual hours, and what is on stays on |
 | `days[].open` | object | yes |   |   |

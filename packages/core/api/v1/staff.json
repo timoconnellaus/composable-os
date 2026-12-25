@@ -70904,6 +70904,13 @@
                   "name": {
                     "type": "string"
                   },
+                  "publicName": {
+                    "description": "The name customers read; null: closed on the timetable, whose reason is for staff",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
                   "holiday": {
                     "type": "boolean",
                     "description": "A public holiday of the region"
@@ -71055,6 +71062,7 @@
                   "date",
                   "until",
                   "name",
+                  "publicName",
                   "holiday",
                   "usual",
                   "open",
@@ -71180,13 +71188,18 @@
               }
             ],
             "description": "What the timetable holds that day; null when there is no timetable"
+          },
+          "canCloseTimetable": {
+            "type": "boolean",
+            "description": "Whether openingHours.day.set may take the day off the timetable or put it back: only while one location is open, because a closure is every location's"
           }
         },
         "required": [
           "location",
           "day",
           "usual",
-          "classes"
+          "classes",
+          "canCloseTimetable"
         ],
         "additionalProperties": false
       },
@@ -71194,7 +71207,7 @@
     },
     {
       "name": "openingHours.day.set",
-      "description": "Say how one date differs at a location: its name (customers see it), whether the place is open and someone is on (usual, other hours or closed), and rooms with hours of their own that are shut. classes: keep leaves the timetable alone; cancel closes the timetable that day, as closing it on the timetable does: every class is cancelled, none is made, and the people booked are told and refunded as they are today. When classes are on, cancel is refused with how many classes and bookings (rule special_day_confirm): call again with confirm set to those. Everything usual and classes kept puts the day back. keep also undoes a one-day closure, but a class already cancelled stays cancelled. Refused for a day that has passed. A request from an AI always waits for a person to apply it.",
+      "description": "Say how one date differs at a location: its name (customers see it), whether the place is open and someone is on (usual, other hours or closed), and rooms with hours of their own that are shut. classes: keep leaves the timetable alone; cancel closes the timetable that day, as closing it on the timetable does: every class is cancelled, none is made, and the people booked are told and refunded as they are today. When classes are on, cancel is refused with how many classes and bookings (rule special_day_confirm): call again with confirm set to those. keep also undoes a one-day closure, but a class already cancelled stays cancelled. Left out, the timetable stays as it is. Everything usual and the timetable open puts the day back. Closing or reopening the timetable is refused while more than one location is open: that is done on the timetable. Refused for a day that has passed. A request from an AI always waits for a person to apply it.",
       "risk": "destructive",
       "audiences": [
         "staff"
@@ -71339,7 +71352,7 @@
             }
           },
           "classes": {
-            "default": "keep",
+            "description": "Left out: the timetable stays as it is, closed or not",
             "type": "string",
             "enum": [
               "keep",
@@ -71391,6 +71404,13 @@
                   },
                   "name": {
                     "type": "string"
+                  },
+                  "publicName": {
+                    "description": "The name customers read; null: closed on the timetable, whose reason is for staff",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
                   },
                   "holiday": {
                     "type": "boolean",
@@ -71543,6 +71563,7 @@
                   "date",
                   "until",
                   "name",
+                  "publicName",
                   "holiday",
                   "usual",
                   "open",
@@ -71865,6 +71886,13 @@
                 "name": {
                   "type": "string"
                 },
+                "publicName": {
+                  "description": "The name customers read; null: closed on the timetable, whose reason is for staff",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
                 "holiday": {
                   "type": "boolean",
                   "description": "A public holiday of the region"
@@ -72016,6 +72044,7 @@
                 "date",
                 "until",
                 "name",
+                "publicName",
                 "holiday",
                 "usual",
                 "open",
