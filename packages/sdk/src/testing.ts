@@ -270,6 +270,7 @@ function objectOf(operation: string, input: Record<string, unknown>): string | n
     operation.startsWith("my.") ||
     operation.startsWith("party.") ||
     operation.startsWith("recurring.") ||
+    operation.startsWith("misses.") ||
     operation === "state.resolve"
   )
     return typeof input.object === "string" ? input.object : null;

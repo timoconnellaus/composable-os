@@ -561,6 +561,25 @@ describe("what it costs", () => {
     expect(await used(who)).toBe(1);
   });
 
+  it("two before either has started: the first cancelled is the free one, whichever starts first", async () => {
+    await setting({ lateFee: 10 });
+    const who = await person();
+    await plan(who);
+    const later = await book(await klass(plus(CLASS_AT, 60 * MINUTE)), who);
+    const sooner = await book(await klass(CLASS_AT), who);
+    await cancel(later, plus(CLASS_AT, -90 * MINUTE));
+    expect(await preview(sooner, plus(CLASS_AT, -80 * MINUTE))).toMatchObject({
+      cost: "fee",
+      fee: 1000,
+    });
+    await cancel(sooner, plus(CLASS_AT, -80 * MINUTE));
+    await sweep(CLASS_AT);
+    expect(await values(sooner)).toMatchObject({ missOutcome: "fee" });
+    await sweep(plus(CLASS_AT, 60 * MINUTE));
+    expect(await values(later)).toMatchObject({ missOutcome: "free" });
+    expect(await charges(who)).toHaveLength(1);
+  });
+
   it("charges what they were told, whatever the business has changed since", async () => {
     await setting({ lateFee: 10, freeCount: 0 });
     const who = await person();

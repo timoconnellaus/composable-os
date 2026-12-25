@@ -150,6 +150,7 @@ export async function settleMiss(
       ? await freeOnes(ctx, object, rule, settings, {
           personId,
           at: missedAt,
+          before: missedAt,
           zone,
           kind,
           fees: Boolean(fee || booked.missedFee || booked.steps.some((s) => s.fee)),
@@ -333,7 +334,7 @@ export async function letOffMiss(
       missWhy: null,
       letOffReason: reason,
       letOffAt: ctx.now,
-      letOffBy: ctx.user.id,
+      letOffBy: ctx.extension?.tool?.calledBy?.account ?? ctx.user.id,
       ...(visit ? { [stateField]: back } : {}),
     },
     { by: "host", ...(visit ? { from: state as string } : {}) },

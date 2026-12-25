@@ -190,6 +190,9 @@ export function messageBlankIssues(manifest: CheckManifest): { path: string; mes
       const other = seen.get(key);
       if (other) contract(`${at}.label`, `"${blank.label}" is also the label of ${other}`);
       else seen.set(key, name);
+      if (blank.format === "money" && !blank.currency) {
+        contract(`${at}.currency`, "money needs currency");
+      }
       for (const issue of routineFieldSlotIssues(manifest, objectName, blank)) {
         contract(`${at}.${issue.at}`, issue.message);
       }

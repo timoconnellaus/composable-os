@@ -756,6 +756,8 @@ export const bookingsRoutineMail = {
       ...CLASS_SLOTS,
       // What staff wrote for members, never their own reason beside it (stage 154).
       reason: { field: "class.membersReason", max: 200, optional: true },
+      // The next class like it (stage 164): left out when none is on the timetable.
+      next: { at: true, zone: "class.timezone", optional: true },
       money: {
         choice: {
           refund:
@@ -777,6 +779,7 @@ export const bookingsRoutineMail = {
           "The {term:business} has cancelled {class} on {when}.",
           "[The reason: {reason}]",
           "{money}",
+          "[The next one is {next}. You can book it when you sign in.]",
           "",
           "The attached file takes it off your calendar.",
           SIGN_IN,
@@ -790,6 +793,7 @@ export const bookingsRoutineMail = {
             "The {term:business} has cancelled {class} on {when}, which {member} was booked into.",
             "[The reason: {reason}]",
             "{money}",
+            "[The next one is {next}. You can book it when you sign in.]",
             "",
             "The attached file takes it off your calendar.",
             SIGN_IN,
@@ -799,6 +803,52 @@ export const bookingsRoutineMail = {
           push: { title: "Class cancelled", body: "{member}: {short} at {time}." },
         },
         calendar: { ...CALENDAR, cancelled: true, update: true },
+      },
+    },
+  },
+
+  // What a late cancel or a no-show came to (stage 164, ADR 2240), told once, when it is settled.
+  missed: {
+    label: "Late cancels and no-shows",
+    description:
+      "What a late cancel or a no-show cost, once the class has started: a fee, a free one, or, " +
+      "where too many stop people booking ahead, the class it used. To the {term:customer} and " +
+      "their parents or guardians. Nothing is sent when the {term:business} has set none of these.",
+    about: "booking",
+    slots: {
+      class: { field: "class.title" },
+      when: { field: "class.startsAt", format: "datetime", zone: "class.timezone" },
+      fee: { field: "missFee", format: "money", optional: true },
+      late: { flag: true },
+      noShow: { flag: true },
+      free: { flag: true },
+      used: { flag: true },
+      link: { link: "bookingsUrl" },
+    },
+    messages: {
+      settled: {
+        subject: "[{late}Late cancel][{noShow}Missed]: {class}",
+        text: [
+          "[{late}You cancelled {class} on {when} after free cancelling had ended.][{noShow}You missed {class} on {when}.]",
+          "[It costs {fee}. You can see it with your payments when you sign in.]",
+          "[{free}It was a free one for this year, so there is nothing to pay and you get the class back.]",
+          "[{used}It used one class.]",
+          "",
+          "If something went wrong, tell the {term:business}.",
+          SIGN_IN,
+        ].join("\n"),
+        guardian: {
+          subject: "[{late}Late cancel][{noShow}Missed]: {class} ({member})",
+          text: [
+            "[{late}{member}'s place in {class} on {when} was cancelled after free cancelling had ended.][{noShow}{member} missed {class} on {when}.]",
+            "[It costs {fee}. You can see it with your payments when you sign in.]",
+            "[{free}It was a free one for this year, so there is nothing to pay and they get the class back.]",
+            "[{used}It used one class.]",
+            "",
+            "If something went wrong, tell the {term:business}.",
+            SIGN_IN,
+          ].join("\n"),
+        },
       },
     },
   },

@@ -70,11 +70,14 @@ export async function cancelRefusal(
   ctx: Pick<HandlerContext, "db" | "now">,
   object: ObjectDefinition,
   values: Values,
-): Promise<{ message: string; times: { closesAt: string } } | null> {
+): Promise<{ message: string; times: { closesAt: string; cancelRule: true } } | null> {
   const booked = await readBooked(ctx, object, values);
   const since = booked ? cancelClosed(booked, ctx.now) : null;
   return booked && since
-    ? { message: closedWords(since, booked.zone), times: { closesAt: since } }
+    ? {
+        message: closedWords(since, booked.zone),
+        times: { closesAt: since, cancelRule: true as const },
+      }
     : null;
 }
 
@@ -119,6 +122,7 @@ export async function enforceCancelRule(
         throw new ValidationError(closedWords(since, booked.zone), {
           rule: "state_window_closed",
           closesAt: since,
+          cancelRule: true,
         });
       }
     }

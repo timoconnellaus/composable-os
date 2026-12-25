@@ -20,6 +20,7 @@ import {
   type ExtensionContext,
   type RoutineSendInput,
 } from "@composable-os/sdk";
+import { missOf } from "./misses-read.ts";
 
 const CLASS = "bookings.class";
 const BOOKING = "bookings.booking";
@@ -527,8 +528,8 @@ export const classCancelled = defineAutomation({
   steps: [
     {
       name: "compose",
-      label: "Read the bookings the cancel cancelled",
-      reads: [BOOKING, CLASS],
+      label: "Read the bookings the cancel cancelled, and the next class like it",
+      reads: [BOOKING, CLASS, CLASS_TYPE],
       calls: ["order.get"],
     },
     { name: "send", label: "Email each {term:customer} (and their guardians)" },
@@ -540,6 +541,7 @@ export const classCancelled = defineAutomation({
       const cls = await classFacts(ctx, classId);
       if (cls?.state !== "cancelled") return [];
       const bookings = await bookingsOf(ctx, classId, ["cancelled_by_us"]);
+      const next = bookings.length ? await nextLike(ctx, cls) : null;
       // Whether each drop-in's money was taken (its order paid), read once per order.
       const paid = new Map<string, boolean>();
       for (const booking of bookings) {
@@ -554,13 +556,101 @@ export const classCancelled = defineAutomation({
       return bookings.map((booking) => {
         const order = text(booking.values.dropInOrder);
         const money = order ? (paid.get(order) ? "refund" : "unpaid") : "membership";
-        return { record: booking.id, message: "cancelled", values: { money } };
+        return { record: booking.id, message: "cancelled", values: { money, ...(next ? { next } : {}) } };
       });
     });
     if (!sends.length) return { sent: 0 };
     return step.do("send", () => sendAll(ctx, "cancellation", sends));
   },
 });
+
+/** When the next class like a cancelled one is, that {term:customers} may book; null when none is. */
+async function nextLike(
+  ctx: ExtensionContext,
+  cls: { classType: string | null; startsAt: string | null },
+): Promise<string | null> {
+  if (!cls.classType) return null;
+  const now = new Date().toISOString();
+  const after = cls.startsAt && cls.startsAt > now ? cls.startsAt : now;
+  const kind = await ctx.ops
+    .call<RecordShape>("record.get", { object: CLASS_TYPE, id: cls.classType })
+    .catch(() => null);
+  if (!kind || kind.values.staffOnly === true) return null;
+  const { items } = await ctx.ops.call<{ items: RecordShape[] }>("record.list", {
+    object: CLASS,
+    filter: {
+      and: [
+        { field: "classType", op: "eq", value: cls.classType },
+        { field: "state", op: "eq", value: "scheduled" },
+        { field: "startsAt", op: "gt", value: after },
+      ],
+    },
+    sort: { field: "startsAt", direction: "asc" },
+    limit: 1,
+  });
+  return text(items[0]?.values.startsAt);
+}
+
+// --- A late cancel or a no-show ------------------------------------------------------------------
+
+export const missSettled = defineAutomation({
+  label: "Late cancel or no-show",
+  description:
+    "Once a class has started (a no-show, half an hour after it ends), emails whoever cancelled " +
+    "late or did not come what it cost: a fee, one of their free ones, or, where too many stop " +
+    "people booking ahead, the class it used. Nothing for one that doesn't count, and nothing " +
+    "when the {term:business} has set none of these. Routine email: Late cancels and no-shows.",
+  trigger: {
+    type: "fieldChanged",
+    object: BOOKING,
+    field: "missOutcome",
+    to: { in: ["fee", "free", "used"] },
+    includeBulk: true,
+  },
+  connections: [MAIL],
+  steps: [
+    {
+      name: "compose",
+      label: "Read what it came to",
+      reads: [BOOKING],
+      calls: ["extensionSettings.list"],
+    },
+    { name: "send", label: "Email the {term:customer} (and their guardians)" },
+  ],
+  async run(event, step, ctx) {
+    const id = event.record?.id;
+    if (!id) return { skipped: "no booking" };
+    const sends = await step.do("compose", async (): Promise<Send[]> => {
+      const booking = await ctx.ops
+        .call<RecordShape>("record.get", { object: BOOKING, id })
+        .catch(() => null);
+      // As it stands now: let off, or put right, since the run began is not told.
+      const miss = booking && missOf(booking.values);
+      if (!miss || !["fee", "free", "used"].includes(miss.outcome)) return [];
+      if (miss.outcome === "used" && !(await tooManyStops(ctx))) return [];
+      const late = miss.kind === "late";
+      return [
+        {
+          record: id,
+          message: "settled",
+          values: {
+            late,
+            noShow: !late,
+            free: miss.outcome === "free",
+            used: miss.outcome === "used",
+          },
+        },
+      ];
+    });
+    if (!sends.length) return { sent: 0 };
+    return step.do("send", () => sendAll(ctx, "missed", sends));
+  },
+});
+
+/** Whether the business stops people booking ahead after too many. */
+async function tooManyStops(ctx: ExtensionContext): Promise<boolean> {
+  return typeof (await settings(ctx)).missedMost === "number";
+}
 
 // --- The reminder -------------------------------------------------------------------------------
 
@@ -974,6 +1064,7 @@ export const bookingsAutomations = {
   classChanged,
   coachChanged,
   classCancelled,
+  missSettled,
   classReminder,
   dropInOrder,
   noAttendanceTaken,

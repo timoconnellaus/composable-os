@@ -168,6 +168,11 @@ describe("bookings pack (test host)", () => {
       "opensMinute",
       "closesMinutes",
       "lateMinutes",
+      "nightBeforeMinute",
+      "nightCutoffMinute",
+      "afterFree",
+      "lateFee",
+      "noShowFee",
       "promotionMinutes",
       "reminderMinutes",
       "dropInPrice",
@@ -207,7 +212,7 @@ describe("bookings pack (test host)", () => {
     expect(booking?.claims).toMatchObject({
       on: "class",
       held: ["pending"],
-      confirmed: ["booked", "attended", "no_show"],
+      confirmed: ["booked", "attended", "no_show", "no_show_excused"],
     });
     expect(booking?.unique).toEqual([
       {
@@ -286,7 +291,7 @@ describe("bookings pack (test host)", () => {
         person: "person",
         holder: "holder",
         spendIn: ["booked"],
-        returnIn: ["cancelled", "excused", "cancelled_by_us", "moved"],
+        returnIn: ["cancelled", "excused", "no_show_excused", "cancelled_by_us", "moved"],
         at: "class.startsAt",
         copy: { classType: "class.classType" },
         local: { weekday: "weekday", minute: "minute", zone: "class.timezone" },
@@ -343,6 +348,10 @@ describe("bookings pack (test host)", () => {
       "rooms.passes",
       "rooms.week",
       "rooms.check",
+      "misses.preview",
+      "misses.mine",
+      "misses.letOff",
+      "order.settings.get",
     ]);
     const rules = m.objects.classtype?.fields ?? {};
     for (const name of [
@@ -393,6 +402,7 @@ describe("bookings pack (test host)", () => {
       ["leaveWaitlist", ["customer"], "write"],
       ["mine", ["customer"], "read"],
       ["joinLink", ["customer"], "read"],
+      ["myMisses", ["customer"], "read"],
       ["family", ["customer"], "read"],
       // One to ones a member books (stage 152).
       ["oneToOnes", ["customer", "public"], "read"],
@@ -748,7 +758,7 @@ describe("bookings pack (test host)", () => {
         held: "pending",
         paid: "booked",
         expired: "expired",
-        refund: ["cancelled", "excused", "cancelled_by_us"],
+        refund: ["cancelled", "excused", "no_show_excused", "cancelled_by_us"],
         price: { field: "class.classType.dropInPrice", setting: "dropInPrice" },
         title: "class.title",
         order: "dropInOrder",
@@ -824,12 +834,29 @@ describe("bookings pack (test host)", () => {
     }
   });
 
+  /** What the host says a cancel now costs (misses.preview), a plain late one unless told. */
+  const cost = (values: Record<string, unknown> = {}) => ({
+    cost: "used",
+    freeUntil: "2098-12-31T23:00:00.000Z",
+    fee: null,
+    feeAfterFree: null,
+    credit: null,
+    paidEach: false,
+    currency: "AUD",
+    why: null,
+    givesBack: true,
+    free: null,
+    tooMany: null,
+    ...values,
+  });
+
   it("cancel previews the host's pick, then cancels into what the member was told", async () => {
     const writes: Record<string, unknown>[] = [];
     const own = { "my.get": () => ({ id: "bkg_1", values: { state: "booked" } }) };
     const h = host({
       ...own,
       "state.resolve": () => ({ state: "late_cancelled", label: "Cancelled late", from: "booked" }),
+      "misses.preview": () => cost(),
       "my.update": (input) => {
         writes.push(input);
         return { id: "bkg_1", values: { state: (input.values as { state: string }).state } };
@@ -915,6 +942,7 @@ describe("bookings pack (test host)", () => {
               until: "2098-12-31T23:00:00.000Z",
             }
           : { state: "late_cancelled", label: "Cancelled late", from: "booked", until: null },
+      "misses.preview": () => cost({ cost: "refused" }),
     });
     const out = await h.runTool<{ bookings: Record<string, unknown>[] }>(
       "mine",
@@ -934,7 +962,12 @@ describe("bookings pack (test host)", () => {
         bookedAt: "2098-12-30T09:00:00.000Z",
         cancelBy: "2098-12-31T23:00:00.000Z",
       }),
-      expect.objectContaining({ id: "bkg_2", cancelBy: null }),
+      expect.objectContaining({
+        id: "bkg_2",
+        cancelBy: null,
+        freeEnded: "2098-12-31T23:00:00.000Z",
+        cannotCancel: true,
+      }),
     ]);
     expect(h.calls.some((c) => c.operation === "record.list")).toBe(false);
     // Their own by default; a child's with personId (the seam decides whether they may).
@@ -1172,6 +1205,8 @@ describe("bookings pack (test host)", () => {
         healthNote: true,
         onHold: false,
         passedOver: null,
+        lateSays: null,
+        miss: null,
         online: false,
       },
     ]);

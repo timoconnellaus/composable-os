@@ -127,6 +127,7 @@ async function countsOf(
         personId,
         zone,
         now: ctx.now,
+        due: true,
         ...except,
       }),
     },

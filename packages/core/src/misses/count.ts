@@ -39,6 +39,11 @@ interface MissQuery {
   kind?: MissKind;
   /** A booking left out: the one being settled. */
   except?: string;
+  /**
+   * Those not settled yet are counted too, unless it is known already that they cost nothing: the
+   * ones missed before this moment, or every one of them.
+   */
+  due?: { before?: string };
 }
 
 /** How many of the Person's bookings were settled so. */
@@ -51,13 +56,24 @@ export async function countMisses(
   const col = (name: string) => sql.ref(`r.${columnOf(object, name)}`);
   const person = object.personRules?.person as string;
   const states = query.kind ? statesOf(rule, query.kind) : null;
+  const state = col(object.states?.field as string);
+  // Paid for on its own, or paid at the desk: it takes no free one and has no fee.
+  const order = object.sellable?.moves?.order;
+  const waived = object.allowance?.kind === "spender" ? object.allowance.waived : undefined;
+  const due = query.due
+    ? sql`OR (${col("missOutcome")} IS NULL AND ${col("missWhy")} IS NULL
+        AND ${state} IN (${sql.join([rule.late, rule.missed].filter((s) => s !== undefined))})
+        ${query.due.before ? sql`AND CAST(${col("missedAt")} AS timestamptz) < CAST(${query.due.before} AS timestamptz)` : sql``}
+        ${query.kind && order ? sql`AND ${col(order)} IS NULL` : sql``}
+        ${query.kind && waived ? sql`AND ${col(waived)} IS NOT TRUE` : sql``})`
+    : sql``;
   const { rows } = await sql<{ n: number }>`
     SELECT count(*) AS n FROM ${sql.table(object.source)} r
     WHERE ${col(person)} = ${query.personId}
-      AND ${col("missOutcome")} IN (${sql.join([...query.outcomes])})
+      AND (${col("missOutcome")} IN (${sql.join([...query.outcomes])}) ${due})
       AND CAST(${col("missedAt")} AS timestamptz) >= CAST(${query.since} AS timestamptz)
       ${query.until ? sql`AND CAST(${col("missedAt")} AS timestamptz) < CAST(${query.until} AS timestamptz)` : sql``}
-      ${states ? sql`AND ${col(object.states?.field as string)} IN (${sql.join(states)})` : sql``}
+      ${states ? sql`AND ${state} IN (${sql.join(states)})` : sql``}
       ${query.except ? sql`AND r.id <> ${query.except}` : sql``}`.execute(ctx.db);
   return Number(rows[0]?.n ?? 0);
 }
@@ -123,6 +139,8 @@ export async function freeOnes(
     at: string;
     zone: string;
     kind: MissKind;
+    /** One being settled: only those missed before it come first. Left out, all that are due do. */
+    before?: string;
     /** Whether a fee applies at all: what an empty count means. */
     fees: boolean;
     except?: string;
@@ -139,6 +157,7 @@ export async function freeOnes(
     outcomes: ["free"],
     since: year.from,
     until: year.until,
+    due: asked.before ? { before: asked.before } : {},
     ...(free.each ? { kind: asked.kind } : {}),
     ...(asked.except ? { except: asked.except } : {}),
   });
@@ -174,7 +193,14 @@ export async function missesNow(
   object: ObjectDefinition,
   rule: CancelRule,
   settings: MissSettings,
-  asked: { personId: string; zone: string; now: string; except?: string; sinceStart?: string },
+  asked: {
+    personId: string;
+    zone: string;
+    now: string;
+    except?: string;
+    sinceStart?: string;
+    due?: boolean;
+  },
 ): Promise<number> {
   if (!settings.tooMany) return 0;
   return countMisses(ctx, object, rule, {
@@ -183,6 +209,7 @@ export async function missesNow(
     since:
       asked.sinceStart ??
       (await countFrom(ctx, asked.personId, settings.tooMany.days, asked.zone, asked.now)),
+    ...(asked.due ? { due: {} } : {}),
     ...(asked.except ? { except: asked.except } : {}),
   });
 }
