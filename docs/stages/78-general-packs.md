@@ -493,7 +493,7 @@ build step changes its own line here (CONTRIBUTING.md, Working in parallel).
 - **Step 14** — built — PR #1033 — The Stock pack: built as stage 105 (`packs/stockkeeping`): parts,
   stock places, stocktakes, minimums and transfers. Receipts, purchase orders and suppliers are step 15's
 
-- **Step 15** — built — PR #NNNN — One count for a thing sold and used: a variant can be counted as one
+- **Step 15** — built — PR #1147 — One count for a thing sold and used: a variant can be counted as one
   of Stock's parts (`stock.countAs`, ADR 1930, migration 2090), and a sale comes off a stock place.
   Not built: a screen for it, which needs a drawing the owner agrees. The rest is step 20
 

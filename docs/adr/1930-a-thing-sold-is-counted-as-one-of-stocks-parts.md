@@ -57,10 +57,12 @@ record, and a tap both sold and fitted would still be two records with a number 
 Migration 2090 adds one empty column and two checks. No record moves by itself: a tie is made one at a
 time by a person, so a host that ties nothing is unchanged, and no product today has both packs.
 
-The migration can stay when the code is reverted, as long as nothing is tied. A release before this one
-would write a tied variant's sale on the variant's own ledger, and the part's ledger would no longer add
-up to its total. So untie everything first. Untying does not move the count back: the variant's number is
-then set with a correction and the part's taken down by one. Movements are never removed.
+The migration is marked breaking, so the deploy stops the old release before it applies it, and a
+fleet refuses to roll back across it (stage 70). The column and the checks harm nothing by themselves. A
+tie does: a release before this one writes a sale on the variant itself, which the database refuses, so
+an order paid for a tied variant could not be completed. A fix goes forward. If the code must go back,
+untie everything first; the migration can stay. Untying does not move the count back: the variant's
+number is then set with a correction and the part's taken down by one. Movements are never removed.
 
 A tied variant's list columns come from its object's view, which is made again when its pack is
 installed again. A pack is installed again when its code has changed, so Shop's and Stock's change in

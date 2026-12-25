@@ -137,8 +137,7 @@ export default defineExtension({
       icon: "package",
       titleField: "name",
       byHand: { label: "New part", fields: ["name", "code", "unit"] },
-      description:
-        "Something kept and used. The host keeps how many each place holds.",
+      description: "Something kept and used. The host keeps how many each place holds.",
       place: { key: "stock", order: 10 },
       fields: {
         name: { type: "text", label: "Name", required: true },
