@@ -1,0 +1,456 @@
+// @vitest-environment happy-dom
+// One to ones as a person presses them (stage 152): a member on the phone and on the website, a
+// coach's own day, and staff setting one up. What matters: the member is told what pays and what
+// cancelling costs before they press; a time someone else just took says so and shows what is
+// left; a parent books for a child; a coach marks one done and books the next; and a one to one
+// that nobody can book yet says why. The host's answers are the screen previews' made-up gym.
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { act, type ReactNode } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  booking,
+  check,
+  comingUp,
+  freeTimes,
+  offered,
+  oneToOneHooks,
+  setup,
+} from "../../../apps/screens/previews/data/one-to-ones.ts";
+import { type Answers, at, dayAfter, NOW } from "../../../apps/screens/src/fake.ts";
+import { wearWords } from "../../../apps/screens/src/words.ts";
+import { CoachDay } from "../blocks/bookings-coach-day/coach-day.tsx";
+import { OneToOnesScreen } from "../blocks/bookings-native-one-to-ones/one-to-ones-part.tsx";
+import { OneToOneSetup } from "../blocks/bookings-one-to-one-setup/setup.tsx";
+import { OneToOnes } from "../blocks/bookings-one-to-ones/one-to-ones.tsx";
+import type { BookingsOperations } from "../client/index.ts";
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+wearWords(true);
+
+type In<K extends keyof BookingsOperations> = BookingsOperations[K]["input"];
+
+let el: HTMLElement;
+let root: Root;
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date(`${NOW}Z`) });
+  el = document.createElement("div");
+  document.body.append(el);
+  root = createRoot(el);
+});
+afterEach(() => {
+  act(() => root.unmount());
+  el.remove();
+  vi.useRealTimers();
+});
+
+const settle = () =>
+  act(async () => {
+    for (let i = 0; i < 20; i++) await new Promise((done) => setTimeout(done, 0));
+  });
+async function draw(node: ReactNode) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  await act(async () =>
+    root.render(<QueryClientProvider client={client}>{node}</QueryClientProvider>),
+  );
+  await settle();
+}
+/** Presses what says the words: the last such, as a sheet or a dialog sits over the page. */
+async function press(words: string) {
+  const target = [
+    ...document.querySelectorAll<HTMLElement>(
+      "rn-pressable, button, [role=switch], [role=radio], label",
+    ),
+  ]
+    .filter((node) =>
+      `${node.textContent ?? ""} ${node.getAttribute("aria-label") ?? ""}`.includes(words),
+    )
+    .at(-1);
+  if (!target) throw new Error(`nothing to press says "${words}": ${document.body.textContent}`);
+  await act(async () => target.click());
+  await settle();
+}
+async function type(label: string, value: string) {
+  const labelled = [...el.querySelectorAll("label")].find((l) => l.textContent?.includes(label));
+  const input =
+    el.querySelector<HTMLInputElement>(`[aria-label="${label}"]`) ??
+    (labelled?.htmlFor
+      ? (document.getElementById(labelled.htmlFor) as HTMLInputElement | null)
+      : null);
+  if (!input) throw new Error(`no box is called "${label}"`);
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(input, value);
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+}
+const says = (words: string) => expect(document.body.textContent).toContain(words);
+const saysNo = (words: string) => expect(document.body.textContent).not.toContain(words);
+
+const phone = (answers: Answers<BookingsOperations> = {}) => {
+  const bookings = oneToOneHooks(answers);
+  return draw(<OneToOnesScreen bookings={bookings} context={{ from: "Book" }} />);
+};
+const web = (answers: Answers<BookingsOperations> = {}) => {
+  const bookings = oneToOneHooks(answers);
+  return draw(<OneToOnes bookings={bookings} />);
+};
+
+// The phone's and the website's are one run, so what a member is told is held to be the same.
+describe.each([
+  ["on the phone", phone],
+  ["on the website", web],
+])("a member's one to ones %s", (_where, open) => {
+  it("picks a length, a coach and a time, is told what pays, and books it", async () => {
+    const sent: In<"x.bookings.bookOneToOne">[] = [];
+    await open({
+      "x.bookings.bookOneToOne": (input) => {
+        sent.push(input);
+        return booking(input);
+      },
+    });
+    says("Personal training");
+    await press("Personal training30");
+    await press("60 min");
+    await press("Tess Walker");
+    await press("See times");
+    says("60 min with Tess Walker");
+    await press("6:30");
+    // Told before the press: what pays, that a long one uses 2, and until when it is free.
+    says("10 pack");
+    says("6 left, 4 after this");
+    says("Uses 2 sessions");
+    expect(sent).toEqual([]);
+    await press("Book");
+    expect(sent).toEqual([
+      {
+        serviceId: "svc_pt",
+        lengthId: "len_60",
+        startsAt: at("06:30", dayAfter(1)),
+        staffMemberId: "stf_tess",
+        holderId: "pas_10",
+      },
+    ]);
+    says("Booked with Tess, tomorrow");
+  });
+
+  it("a time someone else just took: says so and shows what is left", async () => {
+    let taken = false;
+    await open({
+      "x.bookings.oneToOneTimes": (input) => {
+        const free = freeTimes(input);
+        return taken
+          ? {
+              ...free,
+              days: free.days.map((d) => ({
+                ...d,
+                times: d.times.filter((time) => !time.startsAt.includes("T06:30")),
+              })),
+            }
+          : free;
+      },
+      "x.bookings.bookOneToOne": () => {
+        taken = true;
+        return {
+          result: "refused",
+          reason: "taken",
+          message: "Someone just booked that time. Pick another.",
+          startsAt: null,
+          timesLeft: [],
+        } as never;
+      },
+    });
+    await press("Personal training30");
+    await press("See times");
+    await press("6:30");
+    await press("Book");
+    says("Someone just booked that time. Pick another.");
+    says("Pick a time");
+    saysNo("6:30");
+    says("9:15");
+  });
+
+  it("a parent books for a child, whose own passes are the ones asked about", async () => {
+    const asked: In<"x.bookings.oneToOneCheck">[] = [];
+    const sent: In<"x.bookings.bookOneToOne">[] = [];
+    await open({
+      "x.bookings.oneToOneCheck": (input) => {
+        asked.push(input);
+        return check(input);
+      },
+      "x.bookings.bookOneToOne": (input) => {
+        sent.push(input);
+        return booking(input);
+      },
+    });
+    await press("Personal training30");
+    await press("Ava");
+    await press("See times");
+    await press("9:15");
+    expect(asked.at(-1)?.personId).toBe("per_ava");
+    // Ava holds nothing, so only paying at the gym is left, at the price they were shown.
+    says("Pay at the gym");
+    saysNo("10 pack");
+    await press("Book");
+    expect(sent).toEqual([expect.objectContaining({ personId: "per_ava", payThere: true })]);
+    expect(sent[0]?.amount).toBe(50);
+  });
+
+  it("with nothing that covers it and no paying at the gym, says so and offers no Book", async () => {
+    await open({
+      "x.bookings.oneToOneCheck": (input) => ({
+        ...(check(input) as Extract<ReturnType<typeof check>, { result: "check" }>),
+        holders: [],
+        there: null,
+      }),
+    });
+    await press("Personal training30");
+    await press("See times");
+    await press("6:30");
+    says("Nothing you have covers this");
+    await expect(press("Agree and book")).rejects.toThrow();
+    expect(
+      [...document.querySelectorAll("button, rn-pressable")].some((b) => b.textContent === "Book"),
+    ).toBe(false);
+  });
+
+  it("a day with no times left offers the next day that has some", async () => {
+    await open();
+    await press("Personal training30");
+    await press("See times");
+    // Three days from now has none; the fifth does.
+    await press("Thu5");
+    says("No times left on");
+    await press("Go to");
+    says("8:00");
+  });
+
+  it("a late cancel says what it costs and does nothing until it is pressed again", async () => {
+    const sent: In<"x.bookings.cancelOneToOne">[] = [];
+    await open({
+      "x.bookings.cancelOneToOne": (input) => {
+        sent.push(input);
+        return {
+          result: input.confirm ? "cancelled" : "preview",
+          late: true,
+          uses: 1,
+          owes: null,
+          freeUntil: at("07:00"),
+          message: "It uses the session.",
+        };
+      },
+    });
+    says("Coming up");
+    await press("with Kai Mercer");
+    await press("Cancel booking");
+    says("It uses the session.");
+    says("It was free to cancel until");
+    saysNo("Move it for free");
+    expect(sent).toEqual([{ appointmentId: "apt_late" }]);
+    await press("Cancel it");
+    expect(sent.at(-1)).toEqual({ appointmentId: "apt_late", confirm: true, expect: "late" });
+  });
+
+  it("while it is still free, moving is offered first, with the same coach", async () => {
+    const asked: In<"x.bookings.oneToOneTimes">[] = [];
+    const moved: In<"x.bookings.moveOneToOne">[] = [];
+    await open({
+      "x.bookings.oneToOneTimes": (input) => {
+        asked.push(input);
+        return freeTimes(input);
+      },
+      "x.bookings.moveOneToOne": (input) => {
+        moved.push(input);
+        return { result: "refused", reason: "taken", message: "That time has just gone." } as never;
+      },
+    });
+    // Leo's, in the parent's own list, by his name.
+    await press("for Leo");
+    await press("Cancel booking");
+    await press("Move it for free");
+    expect(asked.at(-1)).toMatchObject({ staffMemberId: "stf_rosa", personId: "per_leo" });
+    await press("4:00");
+    expect(moved).toEqual([{ appointmentId: "apt_leo", startsAt: at("16:00", dayAfter(2)) }]);
+    says("That time has just gone.");
+  });
+
+  it("offers nothing: says so", async () => {
+    await open({
+      "x.bookings.oneToOnes": { ...offered, services: [] },
+      "x.bookings.myOneToOnes": { ...comingUp, oneToOnes: [] },
+    });
+    says("No one to ones to book");
+    saysNo("Coming up");
+  });
+});
+
+describe("a coach's own day", () => {
+  const day = (answers: Answers<BookingsOperations> = {}) => {
+    const bookings = oneToOneHooks(answers);
+    return draw(<CoachDay bookings={bookings} />);
+  };
+
+  it("lists theirs in order, opens one with what pays and the note, and marks a no-show", async () => {
+    const marks: In<"x.bookings.coachMark">[] = [];
+    await day({
+      "x.bookings.coachMark": (input) => {
+        marks.push(input);
+        return { result: input.mark, appointmentId: input.appointmentId };
+      },
+    });
+    says("3 one to ones, 1 done");
+    await press("Priya Nair");
+    says("10 pack");
+    says("Left knee is still sore after Thursday.");
+    await press("No-show");
+    expect(marks).toEqual([{ appointmentId: "apt_priya", mark: "no_show" }]);
+    says("Priya Nair is marked as a no-show");
+  });
+
+  it("marks one done, then books the next at the same time next week", async () => {
+    const next: In<"x.bookings.coachBookNext">[] = [];
+    await day({
+      "x.bookings.coachBookNext": (input) => {
+        next.push(input);
+        return {
+          result: "booked",
+          appointmentId: "apt_next",
+          staffMember: { id: "stf_tess", name: "Tess Walker" },
+          startsAt: input.startsAt,
+          endsAt: input.startsAt,
+          timeZone: "Europe/London",
+          uses: 1,
+          owes: null,
+          message: "Booked.",
+        };
+      },
+    });
+    await press("Priya Nair");
+    await press("Mark done");
+    says("Book Priya's next?");
+    await press("Book");
+    expect(next).toEqual([{ appointmentId: "apt_priya", startsAt: at("08:30", dayAfter(7)) }]);
+    says("Priya is booked");
+  });
+
+  it("a mark the host refuses keeps the page open with why", async () => {
+    await day({
+      "x.bookings.coachMark": () =>
+        ({ result: "refused", reason: "too_early", message: "It has not started yet." }) as never,
+    });
+    await press("June Papadopoulos-Henderson");
+    await press("Mark done");
+    says("It has not started yet.");
+    saysNo("Book June's next?");
+  });
+
+  it("someone with no staff profile is told what to do", async () => {
+    await day({
+      "x.bookings.coachOneToOnes": {
+        date: "2026-03-02",
+        timeZone: "Europe/London",
+        profile: false,
+        sessions: [],
+      },
+    });
+    says("You aren't set up to give one to ones");
+  });
+});
+
+describe("setting one up", () => {
+  const setUp = (answers: Answers<BookingsOperations> = {}) => {
+    const bookings = oneToOneHooks(answers);
+    return draw(<OneToOneSetup bookings={bookings} />);
+  };
+
+  it("lists each with who can book it, and why nobody can", async () => {
+    await setUp();
+    says("Personal training");
+    says("nobody gives it yet");
+  });
+
+  it("warns when someone who gives it has no hours set, before anybody finds no times", async () => {
+    await setUp();
+    await press("Personal training");
+    says("Rosa Delgado");
+    expect(
+      [...document.querySelectorAll("[role=alert]")].some((a) =>
+        a.textContent?.includes("Rosa Delgado"),
+      ),
+    ).toBe(true);
+  });
+
+  it("saves lengths, prices and what a long one uses together, and keeps the new one's id", async () => {
+    const saves: In<"x.bookings.oneToOneSave">[] = [];
+    await setUp({
+      "x.bookings.oneToOneSave": (input) => {
+        saves.push(input);
+        return {
+          result: "saved",
+          serviceId: "svc_pt",
+          online: input.online,
+          lengthIds: [null, "len_60", "len_90"].slice(0, input.lengths.length),
+        };
+      },
+    });
+    await press("Personal training");
+    await press("Length");
+    await type("Minutes, length 3", "90");
+    await type("Price, length 3", "120");
+    // The phone beside it already shows what a member would see.
+    says("$120");
+    await press("Save");
+    expect(saves[0]).toMatchObject({
+      serviceId: "svc_pt",
+      online: true,
+      lengths: [
+        { id: null, minutes: 45, price: 70, uses: 1 },
+        { id: "len_60", minutes: 60, price: 85, uses: 2 },
+        { id: null, minutes: 90, price: 120, uses: 1 },
+      ],
+    });
+    says("Saved");
+    // Saved again, the new length is the one there is, never a second.
+    await press("Save");
+    expect(saves[1]?.lengths[2]?.id).toBe("len_90");
+  });
+
+  it("a change just saved can be put back", async () => {
+    const saves: In<"x.bookings.oneToOneSave">[] = [];
+    await setUp({
+      "x.bookings.oneToOneSave": (input) => {
+        saves.push(input);
+        return { result: "saved", serviceId: "svc_pt", online: true, lengthIds: [null, "len_60"] };
+      },
+    });
+    await press("Personal training");
+    await press("Remove length 2");
+    await press("Save");
+    expect(saves[0]?.lengths).toHaveLength(1);
+    await press("Undo");
+    expect(saves[1]?.lengths.map((l) => l.minutes)).toEqual([45, 60]);
+    says("Put back as it was");
+  });
+
+  it("a length that is not a number of minutes is said beside it, and nothing is saved", async () => {
+    const saves: unknown[] = [];
+    await setUp({
+      "x.bookings.oneToOneSave": (input) => {
+        saves.push(input);
+        return { result: "saved", serviceId: "svc_pt", online: true, lengthIds: [null] };
+      },
+    });
+    await press("Personal training");
+    await type("Minutes, length 1", "7");
+    await press("Save");
+    says("Write each length in minutes, from 5 to 480, in steps of 5.");
+    expect(saves).toEqual([]);
+  });
+
+  it("with none yet, says what one is and adds the first", async () => {
+    await setUp({ "x.bookings.oneToOneSetup": { ...setup, services: [] } });
+    says("No one to ones yet");
+    await press("Add a one to one");
+    says("New one to one");
+    says("Nobody can book it until you pick someone.");
+  });
+});

@@ -433,6 +433,23 @@ describe("whose it is (criterion 4)", () => {
     expect((await list(kid)).oneToOnes.map((o) => o.id)).toEqual([booked.appointmentId]);
     expect((await list()).oneToOnes).toEqual([]);
 
+    // Theirs and their children's in one list, and nobody else's in it.
+    const other = await member("other");
+    await passFor(other.personId);
+    expect(
+      (await call("bookOneToOne", { serviceId, startsAt: iso(t + 2 * HOUR) }, as(other))).result,
+    ).toBe("booked");
+    const everyone = (who: CustomerPrincipal) =>
+      call<{ oneToOnes: { id: string; personId: string }[] }>(
+        "myOneToOnes",
+        { everyone: true },
+        as(who),
+      );
+    expect((await everyone(parent)).oneToOnes).toMatchObject([
+      { id: booked.appointmentId, personId: kid },
+    ]);
+    expect((await everyone(other)).oneToOnes.map((o) => o.personId)).toEqual([other.personId]);
+
     // A stranger, by any id they might send.
     const stranger = await member("stranger");
     const theirs = { appointmentId: booked.appointmentId };
@@ -516,6 +533,29 @@ describe("a coach's own day (criterion 5)", () => {
   });
 });
 
+describe("the lengths and extras themselves", () => {
+  it("are read by a customer only through what is offered, never as records", async () => {
+    const coach = await newCoach();
+    const { serviceId, hour } = await newOneToOne([coach]);
+    const who = await member("reader");
+    for (const ctx of [as(who), visitor()]) {
+      for (const object of ["bookings.servicelength", "bookings.serviceextra"]) {
+        await refusal(run("record.list", { object }, ctx));
+      }
+      await refusal(run("record.get", { object: "bookings.servicelength", id: hour }, ctx));
+      await refusal(
+        run(
+          "record.update",
+          { object: "bookings.servicelength", id: hour, values: { price: 0 } },
+          ctx,
+        ),
+      );
+    }
+    const { services } = await call<{ services: { id: string }[] }>("oneToOnes", {}, visitor());
+    expect(services.map((s) => s.id)).toContain(serviceId);
+  });
+});
+
 describe("setting one up", () => {
   it("shows who gives it and who has no hours, changes lengths, and closes it again", async () => {
     const [a, b] = [await newCoach(), await newCoach({ hours: false })];
@@ -537,7 +577,7 @@ describe("setting one up", () => {
     expect(setup.staffMembers.find((s) => s.id === a.id)?.hours).toBe(true);
     expect(setup.staffMembers.find((s) => s.id === b.id)?.hours).toBe(false);
     expect(setup.defaults).toEqual({ opensDays: 28, closesMinutes: 720, lateMinutes: 1440 });
-    await call(
+    const saved = await call<{ lengthIds: (string | null)[] }>(
       "oneToOneSave",
       {
         serviceId,
@@ -551,6 +591,8 @@ describe("setting one up", () => {
       },
       staff(),
     );
+    // The first length is the service's own; the other keeps its id, so a screen saves it again.
+    expect(saved.lengthIds).toEqual([null, hour]);
     const after = (await call<Setup>("oneToOneSetup", {}, staff())).services.find(
       (s) => s.id === serviceId,
     );

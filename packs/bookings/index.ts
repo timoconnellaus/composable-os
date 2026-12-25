@@ -1419,8 +1419,8 @@ export default defineExtension({
       titleField: "title",
       titleDefault: { from: ["service"] },
       description: "One more length a service can be booked for, with its own price.",
-      navigation: "settings",
-      place: { key: "bookings" },
+      // Set up on the One to ones screen, and on the service's own page.
+      navigation: "none",
       fields: {
         title: { type: "text", label: "Title" },
         // What it is a length of never changes: an appointment's minutes and price are read by it.
@@ -1466,8 +1466,8 @@ export default defineExtension({
       titleField: "title",
       titleDefault: { from: ["staffMember", "service"] },
       description: "What a service costs on top of its price with one {term:staffmember}.",
-      navigation: "settings",
-      place: { key: "bookings" },
+      // Set up on the One to ones screen, and on the service's own page.
+      navigation: "none",
       fields: {
         title: { type: "text", label: "Title" },
         service: {

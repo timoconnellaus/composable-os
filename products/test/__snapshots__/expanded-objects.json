@@ -1885,10 +1885,7 @@
       ]
     ],
     "label": "Another length",
-    "navigation": "settings",
-    "place": {
-      "key": "bookings"
-    },
+    "navigation": "none",
     "plural": "More lengths",
     "public": {
       "read": [
@@ -1941,10 +1938,7 @@
     },
     "icon": "circle-plus",
     "label": "Extra for a {term:staffmember}",
-    "navigation": "settings",
-    "place": {
-      "key": "bookings"
-    },
+    "navigation": "none",
     "plural": "Extras for {term:staffmembers}",
     "public": {
       "read": [

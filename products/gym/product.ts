@@ -350,8 +350,6 @@ export const gym = defineProduct({
       "bookings.class",
       // One to ones are set up on their own screen (stage 152); it opens this list's records.
       "bookings.service",
-      "bookings.servicelength",
-      "bookings.serviceextra",
       // Pipelines, their steps and the sources people arrive from are set up on the pipeline
       // pages (stage 103), never as bare lists.
       "pipelines.pipeline",
