@@ -56,6 +56,21 @@ export async function loadSetting<T>(
   return load(db, key, schema);
 }
 
+/** The statement that keeps one setting of core_settings, or with null takes it away. */
+export function saveSetting(
+  ctx: { db: Kysely<CoreDatabase>; now: string; user: { id: string } },
+  key: string,
+  value: unknown,
+) {
+  if (value === null) return ctx.db.deleteFrom("core_settings").where("key", "=", key);
+  const json = JSON.stringify(value);
+  const by = { value: json, updated_at: ctx.now, updated_by: ctx.user.id };
+  return ctx.db
+    .insertInto("core_settings")
+    .values({ key, ...by })
+    .onConflict((oc) => oc.column("key").doUpdateSet(by));
+}
+
 async function load<T>(
   db: Kysely<CoreDatabase>,
   key: string,

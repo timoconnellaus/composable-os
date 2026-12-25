@@ -11,12 +11,28 @@ import { loadSetting } from "../orders/settings.ts";
 import { jsonList } from "../records/common.ts";
 import { addComputedReason, type StopReason } from "./may.ts";
 
-/** How many days money may be owed before it stops bookings; no row: never. */
+/** How many days money may be owed before it stops bookings (0: at once); no row: never. */
 export const OWING_DAYS_SETTING = "person_stop_owing_days";
-export const owingDaysSchema = z.number().int().min(1).max(365);
+export const owingDaysSchema = z.number().int().min(0).max(365);
+/** Whether the children of whoever owes it are held too; no row: they are not. */
+export const OWING_CHILDREN_SETTING = "person_stop_owing_children";
+/** Whether it stops them getting in as well as booking; no row: it does not. */
+export const OWING_ENTRY_SETTING = "person_stop_owing_entry";
 
-export const loadOwingDays = (db: Kysely<CoreDatabase>): Promise<number | null> =>
-  loadSetting(db, OWING_DAYS_SETTING, owingDaysSchema);
+export interface OwingHold {
+  owingDays: number | null;
+  owingChildren: boolean;
+  owingEntry: boolean;
+}
+
+export async function loadOwingHold(db: Kysely<CoreDatabase>): Promise<OwingHold> {
+  const [days, children, entry] = await Promise.all([
+    loadSetting(db, OWING_DAYS_SETTING, owingDaysSchema),
+    loadSetting(db, OWING_CHILDREN_SETTING, z.boolean()),
+    loadSetting(db, OWING_ENTRY_SETTING, z.boolean()),
+  ]);
+  return { owingDays: days, owingChildren: children ?? false, owingEntry: entry ?? false };
+}
 
 const OWING: StopReason = {
   id: null,
@@ -33,7 +49,7 @@ async function owing(
   now: string,
 ): Promise<Map<string, StopReason[]>> {
   const out = new Map<string, StopReason[]>();
-  const days = await loadOwingDays(db);
+  const { owingDays: days } = await loadOwingHold(db);
   if (days === null) return out;
   const before = new Date(Date.parse(now) - days * 86_400_000).toISOString();
   const people = jsonList(personIds);

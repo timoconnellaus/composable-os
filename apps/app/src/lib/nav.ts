@@ -237,7 +237,17 @@ export const SETTINGS_NAV: NavItem[] = [
     to: "/settings/orders",
     label: "Order settings",
     icon: ShoppingBagIcon,
-    keywords: ["currency", "payments", "expiry", "part payment", "return sites", "settings"],
+    keywords: [
+      "currency",
+      "payments",
+      "failed payment",
+      "late",
+      "owed",
+      "expiry",
+      "part payment",
+      "return sites",
+      "settings",
+    ],
     adminOnly: true,
   },
   {
