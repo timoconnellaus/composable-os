@@ -45,6 +45,14 @@ export type Operations = {
     output: { items: ({ object: string; id: string; personId?: (string) | (null); uses?: (number) | (null); per?: ("total") | ("week") | ("month"); zone?: string; validFrom?: (string) | (null); validUntil?: (string) | (null); live?: boolean; at: string; payable: boolean; period: { key: string; startsAt: string; endsAt: string; used: number; left: (number) | (null) } })[] };
   };
   /**
+   * When a person may take a place on each of some records (classes), and which booking limits taking one would pass: opensAt and closesAt (ISO 8601) by the class's own rules, the organisation's, and the plan or pass the person holds; limits as the most at once, the most in a day, two at the same time, two in a row. Staff may name any person, and are not bound by either; a signed-in customer asks about themselves or a child they act for; the public get the times for someone holding nothing. Read-only.
+   */
+  "capacity.entry": {
+    kind: "query";
+    input: { object: string; ids: string[]; person?: string; leaving?: string };
+    output: { entries: ({ id: string; opensAt: (string) | (null); closesAt: (string) | (null); opens: { holds: boolean; days: (number) | (null); holderDays: (number) | (null) }; limits: ({ rule: ("overlap") | ("in_row") | ("in_day") | ("at_once"); most: number; count: number; other?: { id: string; title: (string) | (null); startsAt: string; endsAt: string } })[] })[] };
+  };
+  /**
    * How many places a record of an object with a capacity has left (a ticket type, a class). Staff get places, held (while someone pays), taken (paid), available, and the pool's numbers when the record draws on a parent's places. Customers and the public get only what the object shows: the number left, a low-stock warning, or available / sold out. A record something can wait for (a class) also says how many wait, never who, and when its waitlist stops moving people in, and until when a place taken now may be cancelled in time. With show exact, outsiders are also told how many places it has. Read-only; claims nothing.
    */
   "capacity.get": {
@@ -629,6 +637,7 @@ export const operations = {
   "agreement.guestVersions": { kind: "query", invalidates: [] },
   "allowance.get": { kind: "query", invalidates: [] },
   "allowance.list": { kind: "query", invalidates: [] },
+  "capacity.entry": { kind: "query", invalidates: [] },
   "capacity.get": { kind: "query", invalidates: [] },
   "contact.stop": { kind: "mutation", invalidates: [] },
   "content.get": { kind: "query", invalidates: [] },
