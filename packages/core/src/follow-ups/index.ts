@@ -46,7 +46,7 @@ import {
   textStanding,
 } from "../texts/send.ts";
 import { SYSTEM_USER } from "../users.ts";
-import { hasLiveGuardian } from "../visibility/guardians.ts";
+import { isChild } from "../visibility/guardians.ts";
 import { orgReader } from "../visibility/index.ts";
 
 type Db = Kysely<CoreDatabase>;
@@ -743,7 +743,7 @@ export async function followUpDecision(
     return { send: false, reason: why, detail: refusal.detail };
   }
   if (text.answers && text.offer) {
-    if (await hasLiveGuardian(db, text.personId)) {
+    if (await isChild(db, text.personId)) {
       return { send: false, reason: "child", detail: "news and offers never go to a child" };
     }
     const choice = await offersChoice(db, text.personId);

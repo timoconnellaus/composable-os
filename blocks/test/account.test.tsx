@@ -19,12 +19,27 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it } from "vitest";
-import { AccountTab } from "../../templates/client/apps/mobile/src/account.tsx";
+import { useAccount } from "../../templates/client/apps/mobile/src/account.tsx";
 import { AccountScreen } from "../native-account/account-screen.tsx";
 import { YourOrders as NativeOrders } from "../native-account-orders/orders.tsx";
 import { NeedsAttention } from "../web-account-attention/attention.tsx";
 import { YourOrders as WebOrders } from "../web-account-orders/orders.tsx";
 import { presses } from "./react-native-shim.tsx";
+
+/** The template app's Account tab, as src/tabs.tsx draws it. */
+function Account({
+  session,
+  openUrl,
+}: Pick<Parameters<typeof useAccount>[0], "session"> & { openUrl: (url: string) => void }) {
+  const account = useAccount({
+    session,
+    hostUrl: "https://admin.example.com",
+    websiteUrl: "https://www.example.com/account",
+  });
+  return (
+    <AccountScreen {...account} onSignOut={async () => {}} onDeleted={() => {}} openUrl={openUrl} />
+  );
+}
 
 const base = (key: string, label: string, order: number) => ({
   key,
@@ -193,12 +208,7 @@ describe("the client template's mobile Account tab is the native shell (criterio
     };
     const html = draw(
       <QueryClientProvider client={queryClient}>
-        <AccountTab
-          session={session as never}
-          websiteUrl="https://www.example.com/account"
-          onSignedOut={() => {}}
-          openUrl={(url) => opened.push(url)}
-        />
+        <Account session={session as never} openUrl={(url) => opened.push(url)} />
       </QueryClientProvider>,
     );
     expect(html).toContain("My account");

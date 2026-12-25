@@ -5,6 +5,7 @@
 import { type CoreDatabase, flag, jsonColumn } from "@composable-os/db";
 import type { Kysely, Selectable } from "kysely";
 import { z } from "zod";
+import { assertBirthdayMatchesDate, birthdayFrom, planMergeBirthDate } from "../ages/store.ts";
 import {
   agreementAddresses,
   mergeMovesAgreements,
@@ -14,6 +15,7 @@ import { queueMergeAllowances } from "../allowance/people.ts";
 import { assignOwner, recordAssignment } from "../assignment/index.ts";
 import { mergeChoiceStatements } from "../contact/register.ts";
 import { queueMergeCustomers } from "../customers/merge.ts";
+import { queueEraseVisits, queueMergeVisits } from "../door/people.ts";
 import { checkPerson } from "../duplicates/check.ts";
 import { personNameKey } from "../duplicates/normalise.ts";
 import { queueClosePairs } from "../duplicates/pairs.ts";
@@ -43,6 +45,7 @@ import { queueMergeOrders } from "../orders/merge.ts";
 import { queueMergeOutside } from "../outside/erase.ts";
 import { matchPersonAddresses } from "../outside/match.ts";
 import { queueMergePersonCodes } from "../people-codes/people.ts";
+import { queueErasePersonStops, queueMergePersonStops } from "../person-stops/people.ts";
 import { mergeMemberFiles } from "../photos/store.ts";
 import { queueMergePractitioners } from "../practitioners/merge.ts";
 import { holdsPermission } from "../principals.ts";
@@ -1197,6 +1200,10 @@ export const personMerge = defineOperation({
     // A birthday: the survivor's, unless it has none (stage 53, ADR 0803).
     await assertMergeKeepsMemberBirthday(ctx, survivor, merged);
     after.birthday = mergedBirthday(survivor.birthday, merged.birthday);
+    // The date of birth goes the same way (ADR 2040), and the day and month follow it.
+    const birthDate = await planMergeBirthDate(ctx, survivor.id, merged.id);
+    if (birthDate.birthDate) after.birthday = birthdayFrom(birthDate.birthDate);
+    birthDate.queue(ctx.write);
     const birthdayMoved = after.birthday !== survivor.birthday;
     // Both birthdays as read: one set meanwhile fails the merge (a conflict), never lost.
     ctx.write(
@@ -1250,6 +1257,9 @@ export const personMerge = defineOperation({
       }
     }
     queueMergeLinks(ctx, survivor.id, merged.id, plan);
+    // Holds and what they can book (ADR 2060): a live hold on either keeps holding them.
+    queueMergePersonStops(ctx, survivor.id, merged.id);
+    queueMergeVisits(ctx, survivor.id, merged.id);
     const familyLinks = {
       moved: plan.moved,
       ended: plan.ended,
@@ -1476,6 +1486,7 @@ export const personSetBirthday = defineOperation({
   async handler(input, ctx) {
     const person = await requirePerson(ctx, input.id);
     await assertMayChangeBirthday(ctx, person.id, person.birthday);
+    await assertBirthdayMatchesDate(ctx.db, person.id, input.birthday);
     queueSetBirthday(ctx, (c) => ctx.recordChange(c), person.id, person.birthday, input.birthday);
     return ctx.afterCommit(() => requirePerson(ctx, input.id));
   },
@@ -1499,7 +1510,7 @@ export const personErase = defineOperation({
     "them are deleted or redacted, and their addresses are added to the erased-address list so " +
     "mail sync does not collect them again. Their customer account, its sessions and sign-in " +
     "codes, invites for their addresses and their erase requests are deleted (an open request " +
-    "is closed as erased). Their birthday, health answers and minor mark are deleted; what they agreed to is " +
+    "is closed as erased). Their birthday, date of birth, health answers and minor mark are deleted; what they agreed to is " +
     "kept, no longer theirs, as the business's evidence until the retention period ends " +
     "(agreement.retention, counted from the erase), then deleted: agreementsKept says how many " +
     "and until when. Every subscription they pay for or hold that still runs is asked at the " +
@@ -1577,6 +1588,8 @@ export const personErase = defineOperation({
       .where("state", "!=", "draft")
       .executeTakeFirst()) as { n: number } | undefined;
     queueEraseLinks(ctx, ids, leftAlone);
+    queueErasePersonStops(ctx, ids);
+    queueEraseVisits(ctx, ids);
     const counts = await queueErase(ctx, {
       object: "person",
       recordId: input.id,

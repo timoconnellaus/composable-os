@@ -36,7 +36,7 @@ import Runner from "../src/runner.ts";
 import { setPreset } from "./automation-fixture.ts";
 import { rawSql } from "./database.ts";
 import { executionContext } from "./execution-context.ts";
-import { createAdmin, db, host, unique } from "./helpers.ts";
+import { createAdmin, createMonthlyPlan, db, host, unique } from "./helpers.ts";
 import { waitDelivered } from "./jobs.ts";
 
 const packFiles = (glob: Record<string, string>) =>
@@ -327,7 +327,7 @@ beforeAll(async () => {
     validDays: 60,
     status: "on_sale",
   });
-  plan = await create(PLAN, {
+  plan = await createMonthlyPlan(staff(), {
     title: unique("Unlimited "),
     price: 50,
     uses: 30,

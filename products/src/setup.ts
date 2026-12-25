@@ -224,6 +224,7 @@ export const CORE_SETUP_SETTINGS = [
   "assistantName",
   "baseCurrency",
   "country",
+  "memberApp",
   "timezone",
 ] as const;
 

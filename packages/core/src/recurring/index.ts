@@ -37,6 +37,7 @@ import { addDaysToDate } from "../automations/cron.ts";
 import { ConflictError, NotFoundError, ValidationError } from "../errors.ts";
 import { getObject, listObjects } from "../fields/index.ts";
 import type { ObjectDefinition, RecurringDefinition } from "../fields/types.ts";
+import { LIST_MAX_LIMIT } from "../list.ts";
 import { atClosedLocation, defaultZoneOf } from "../locations/index.ts";
 import { thingNotApplied, thingsTaken, withoutThings } from "../occupies/index.ts";
 import type { HandlerContext } from "../operation.ts";
@@ -409,7 +410,8 @@ type AnyDb = import("kysely").Kysely<any>;
 /**
  * A series' horizon in days: its declared `horizonDays`, never less than the largest value of
  * `horizonAtLeast`'s field among that object's live records (a class type's booking window), so a
- * class exists by the time its booking opens.
+ * class exists by the time its booking opens: two days more, for a clock change and for a booking
+ * that opens at a time of day before the class's own (ADR 2130).
  */
 export async function horizonOf(ctx: HandlerContext, def: RecurringDefinition): Promise<number> {
   let days = def.horizonDays;
@@ -440,7 +442,7 @@ async function floorOf(
     .select((eb) => eb.fn.max(column).as("days"))
     .executeTakeFirst()) as { days: number | null } | undefined;
   const days = Math.ceil(Number(row?.days ?? 0));
-  return Math.min(Math.max(horizonDays, Number.isFinite(days) ? days + 1 : 0), 366);
+  return Math.min(Math.max(horizonDays, Number.isFinite(days) ? days + 2 : 0), 366);
 }
 
 /** What one run of a series did. */
@@ -1438,37 +1440,33 @@ function rangeOf(
   return { from, until };
 }
 
+/** A future record a closure cancels, with who has a place on it. */
+interface ClosureTarget {
+  generated: ObjectDefinition;
+  stateField: string;
+  cancel: string;
+  /** What the closure says of why, in the record's own fields (`closures.copy`). */
+  told: Record<string, unknown>;
+  id: string;
+  date: string;
+  claimed: number;
+  followers: number;
+}
+
 /**
- * A closure written (ADR 0500): the future records it newly covers, of every object a series
- * with this closure object generates, are cancelled as the host (one-off records too). A
- * closure's dates are local dates, from and until inclusive, each record's in its own zone
- * (`into.zone`; the organisation's when it has none). An edit that leaves the dates as they were
- * cancels nothing (a class staff reopened stays open); a changed range cancels only the dates it
- * did not cover before. Shortening or deleting a closure brings nothing back: dates never made are
- * made by the next run. Cancelling records with places taken is refused unless `confirm` is their
- * count (`recurring.close`, destructive: an AI asks, a person approves).
+ * The future records that closing the range `after` gives cancels, of every object a series with
+ * this closure object generates, less those the range `before` gives already covered.
  */
-export async function closureWritten(
+async function closureTargets(
   ctx: HandlerContext,
   object: ObjectDefinition,
   before: Record<string, unknown> | null,
   after: Record<string, unknown>,
-  confirm?: number,
-): Promise<void> {
-  const defs = closuresOf(object.name);
-  if (!defs.length) return;
+): Promise<ClosureTarget[]> {
   const { timezone } = await loadGeneralSettings(ctx.db);
   const seen = new Set<string>();
-  const targets: {
-    generated: ObjectDefinition;
-    stateField: string;
-    cancel: string;
-    id: string;
-    date: string;
-    claimed: number;
-    followers: number;
-  }[] = [];
-  for (const def of defs) {
+  const targets: ClosureTarget[] = [];
+  for (const def of closuresOf(object.name)) {
     const closure = def.closures;
     if (!closure || seen.has(def.generates)) continue;
     seen.add(def.generates);
@@ -1508,6 +1506,9 @@ export async function closureWritten(
         generated,
         stateField,
         cancel: def.cancel,
+        told: Object.fromEntries(
+          Object.entries(closure.copy ?? {}).map(([to, from]) => [to, after[from] ?? null]),
+        ),
         id: row.id,
         date,
         claimed,
@@ -1515,6 +1516,28 @@ export async function closureWritten(
       });
     }
   }
+  return targets;
+}
+
+/**
+ * A closure written (ADR 0500): the future records it newly covers, of every object a series
+ * with this closure object generates, are cancelled as the host (one-off records too). A
+ * closure's dates are local dates, from and until inclusive, each record's in its own zone
+ * (`into.zone`; the organisation's when it has none). An edit that leaves the dates as they were
+ * cancels nothing (a class staff reopened stays open); a changed range cancels only the dates it
+ * did not cover before. Shortening or deleting a closure brings nothing back: dates never made are
+ * made by the next run. Cancelling records with places taken is refused unless `confirm` is their
+ * count (`recurring.close`, destructive: an AI asks, a person approves).
+ */
+export async function closureWritten(
+  ctx: HandlerContext,
+  object: ObjectDefinition,
+  before: Record<string, unknown> | null,
+  after: Record<string, unknown>,
+  confirm?: number,
+): Promise<void> {
+  if (!closuresOf(object.name).length) return;
+  const targets = await closureTargets(ctx, object, before, after);
   assertConfirmed(
     targets
       .filter((t) => t.claimed > 0 || t.followers > 0)
@@ -1532,8 +1555,104 @@ export async function closureWritten(
   for (const t of targets) {
     if (t.generated.capacity)
       ctx.write(guardStatement("claimed", t.generated.name, t.id, t.claimed));
-    await records().update(ctx, t.generated, t.id, { [t.stateField]: t.cancel }, { by: "host" });
+    const values = { ...t.told, [t.stateField]: t.cancel };
+    await records().update(ctx, t.generated, t.id, values, { by: "host" });
   }
+}
+
+/** A closure object of the installed schedules, by the fields that say when it is shut. */
+export interface ClosureObject {
+  object: ObjectDefinition;
+  from: string;
+  until: string;
+}
+
+/** Every closure object of the installed schedules, each once (stage 145). */
+export function closureObjects(): ClosureObject[] {
+  const out = new Map<string, ClosureObject>();
+  for (const { recurring } of listObjects()) {
+    const object = recurring?.closures ? getObject(recurring.closures.object) : undefined;
+    if (!recurring?.closures || !object || out.has(object.name)) continue;
+    out.set(object.name, {
+      object,
+      from: recurring.closures.from,
+      until: recurring.closures.until,
+    });
+  }
+  return [...out.values()];
+}
+
+/** What closing one date would do (stage 145): what is on, and what is asked about. */
+export interface ClosurePreview {
+  /** What the schedules hold on the date, made already or still to be made. */
+  count: number;
+  /** How many of them somebody has a place on: the count `recurring.close` takes as `confirm`. */
+  confirm: number;
+  /** How many people's records (bookings) go with them. */
+  followers: number;
+  /** The generated object's words, for one and for many. */
+  label: string;
+  plural: string;
+}
+
+/**
+ * What a closure of `object` on `date` alone would cancel or keep from being made. Counts the
+ * dates a series has not reached yet: a holiday months ahead has no records of its own, and the
+ * closure is what stops them. Null when nothing the closure covers is generated here.
+ */
+export async function closurePreview(
+  ctx: HandlerContext,
+  closure: ClosureObject,
+  date: string,
+): Promise<ClosurePreview | null> {
+  const defs = closuresOf(closure.object.name);
+  const first = defs[0];
+  if (!first) return null;
+  const targets = await closureTargets(ctx, closure.object, null, {
+    [closure.from]: date,
+    [closure.until]: date,
+  });
+  const generated = generatedOf(first);
+  const asked = targets.filter((t) => t.claimed > 0 || t.followers > 0);
+  let count = targets.length;
+  const { timezone } = await loadGeneralSettings(ctx.db);
+  for (const object of listObjects()) {
+    const def = object.recurring;
+    if (def?.closures?.object !== closure.object.name) continue;
+    if ((await closureRanges(ctx, def, date, date)).length) continue;
+    const made = new Set(
+      (
+        await ctx.db
+          .selectFrom("core_recurrence_occurrence")
+          .select("series_id")
+          .where("series_object", "=", object.name)
+          .where("local_date", "=", date)
+          .execute()
+      ).map((r) => r.series_id),
+    );
+    let cursor: string | undefined;
+    do {
+      const page = await ctx.records.list(object.name, {
+        limit: LIST_MAX_LIMIT,
+        ...(cursor ? { cursor } : {}),
+      });
+      for (const series of page.items) {
+        if (made.has(series.id) || isEnded(def, series.values)) continue;
+        const rule = ruleOf(def, series.values, timezone);
+        if (rule && ruleIncludes(rule, date)) {
+          if (occurrenceOn(rule, date).starts > Date.parse(ctx.now)) count += 1;
+        }
+      }
+      cursor = page.nextCursor ?? undefined;
+    } while (cursor);
+  }
+  return {
+    count,
+    confirm: asked.length,
+    followers: asked.reduce((sum, t) => sum + t.followers, 0),
+    label: generated.label,
+    plural: generated.plural ?? generated.label,
+  };
 }
 
 /** Refuses a recurring operation on an object that has no schedule. */

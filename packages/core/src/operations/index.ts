@@ -13,6 +13,7 @@ import { addressOperations } from "./address.ts";
 import { adjudicatorOperations } from "./adjudicator.ts";
 import { affiliationOperations } from "./affiliation.ts";
 import { agentOperations } from "./agent.ts";
+import { agesOperations } from "./ages.ts";
 import { agreementOperations } from "./agreement.ts";
 import { agreementAcceptanceOperations } from "./agreement-acceptance.ts";
 import { agreementAskOperations } from "./agreement-ask.ts";
@@ -35,6 +36,7 @@ import { buildPreviewOperations } from "./build-preview.ts";
 import { buildUsageOperations } from "./build-usage.ts";
 import { campaignOperations } from "./campaign.ts";
 import { capacityOperations } from "./capacity.ts";
+import { capacityEntryOperations } from "./capacity-entry.ts";
 import { carerOperations } from "./carer.ts";
 import { checklistOperations } from "./checklist.ts";
 import { checklistDayOperations } from "./checklist-days.ts";
@@ -43,6 +45,7 @@ import { connectedAppOperations } from "./connected-app.ts";
 import { contactOperations } from "./contact.ts";
 import { contentOperations } from "./content.ts";
 import { countOperations } from "./count.ts";
+import { creditOperations } from "./credit.ts";
 import { customerOperations } from "./customer.ts";
 import { customerSettingsOperations } from "./customer-settings.ts";
 import { dashboardOperations } from "./dashboard.ts";
@@ -51,6 +54,7 @@ import { deviceOperations } from "./device.ts";
 import { deviceSessionOperations } from "./device-session.ts";
 import { discountOperations } from "./discount.ts";
 import { documentLinkOperations } from "./document-link.ts";
+import { doorOperations } from "./door.ts";
 import { duplicateOperations } from "./duplicate.ts";
 import { eraseRequestOperations } from "./erase-request.ts";
 import { erasureOperations } from "./erasure.ts";
@@ -62,6 +66,7 @@ import { fieldOptionsOperations } from "./field-options.ts";
 import { fileOperations } from "./file.ts";
 import { financeOperations } from "./finance.ts";
 import { followUpOperations } from "./follow-up.ts";
+import { giftCardOperations } from "./gift-card.ts";
 import { importOperations } from "./import.ts";
 import { importRecordsOperations } from "./import-records.ts";
 import { inboxOperations } from "./inbox.ts";
@@ -76,6 +81,7 @@ import { judgeOperations } from "./judge.ts";
 import { locationOperations } from "./location.ts";
 import { meOperations } from "./me.ts";
 import { meAttentionOperations } from "./me-attention.ts";
+import { meCalendarOperations } from "./me-calendar.ts";
 import { meCalendarFeedOperations } from "./me-calendar-feed.ts";
 import { meDocumentsOperations } from "./me-documents.ts";
 import { mePhoneOperations } from "./me-phone.ts";
@@ -89,6 +95,7 @@ import { noteOperations } from "./note.ts";
 import { noteKindOperations } from "./note-kind.ts";
 import { notificationOperations } from "./notification.ts";
 import { notificationDeliveryOperations } from "./notification-delivery.ts";
+import { openingHoursOperations } from "./opening-hours.ts";
 import { orderOperations } from "./order.ts";
 import { organisationOperations } from "./organisation.ts";
 import { outsideOperations } from "./outside.ts";
@@ -97,6 +104,7 @@ import { peopleImportOperations } from "./people-import.ts";
 import { personOperations } from "./person.ts";
 import { personBasicsOperations } from "./person-basics.ts";
 import { personCodeOperations } from "./person-code.ts";
+import { personHoldOperations } from "./person-hold.ts";
 import { personLinkOperations } from "./person-link.ts";
 import { personWithRecordOperations } from "./person-with-record.ts";
 import { photoOperations } from "./photo.ts";
@@ -191,6 +199,7 @@ export const coreOperations = [
   ...contentOperations,
   ...ackOperations,
   ...locationOperations,
+  ...openingHoursOperations,
   ...mediaOperations,
   ...mediaVideoOperations,
   ...recordImportOperations,
@@ -256,7 +265,10 @@ export const coreOperations = [
   ...meAttentionOperations,
   ...meDocumentsOperations,
   ...mePortalOperations,
+  ...agesOperations,
   ...personLinkOperations,
+  ...personHoldOperations,
+  ...doorOperations,
   ...noteOperations,
   ...partyOperations,
   ...noteKindOperations,
@@ -265,18 +277,22 @@ export const coreOperations = [
   ...carerOperations,
   ...personCodeOperations,
   ...orderOperations,
+  ...creditOperations,
+  ...giftCardOperations,
   ...discountOperations,
   ...addressOperations,
   ...subscriptionOperations,
   ...subscriptionOfferOperations,
   ...myOperations,
   ...capacityOperations,
+  ...capacityEntryOperations,
   ...stockOperations,
   ...recurringOperations,
   ...residencyOperations,
   ...staffingOperations,
   ...roomsOperations,
   ...staffingFeedOperations,
+  ...meCalendarOperations,
   ...meCalendarFeedOperations,
   ...staffingHoursOperations,
   ...staffingFitOperations,

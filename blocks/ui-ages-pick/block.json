@@ -1,0 +1,18 @@
+{
+  "name": "ui-ages-pick",
+  "pack": null,
+  "skin": "web",
+  "operations": [],
+  "files": [
+    "ages-pick.tsx",
+    "LICENSE"
+  ],
+  "dependsOn": [
+    "ui-button",
+    "ui-select",
+    "ui-utils"
+  ],
+  "packages": {
+    "lucide-react": "1.67.0"
+  }
+}

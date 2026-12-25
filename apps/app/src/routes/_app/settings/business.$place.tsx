@@ -1,6 +1,7 @@
 // One group of Settings → Your business (stage 79 step 11, ADR 1000 decision 7, U25): the set-up
 // of one place of the menu (Classes), named as the menu names it. It holds each pack's own
-// settings, edited here (Bookings' booking window), the host's own set-up pages about it
+// settings, edited here (a list of them, or the page the pack drew for them: `onSettings`, ADR
+// 2132), the host's own set-up pages about it
 // (agreements, kinds of note) and the set-up lists filed under the place (class types, rooms),
 // exactly as `places.mine` gives them. Nothing else is shown.
 import { Card, CardDescription, CardHeader, CardTitle } from "@composable-os/ui/components/card";
@@ -10,6 +11,13 @@ import { ChevronRightIcon, ListOrderedIcon } from "lucide-react";
 import { EmptyState } from "#/components/empty-state";
 import { PageLayout } from "#/components/layout/page-layout";
 import { RouteLink } from "#/components/places/route-link";
+import {
+  isBuiltScreen,
+  type MyScreen,
+  ScreenView,
+  screenWidth,
+  useMyScreens,
+} from "#/components/screens/screens";
 import { ExtensionSettingsForm } from "#/components/settings/extension-settings";
 import { useMyPlaces } from "#/lib/places";
 
@@ -21,9 +29,10 @@ export const Route = createFileRoute("/_app/settings/business/$place")({
 function BusinessPlacePage() {
   const { place } = Route.useParams();
   const places = useMyPlaces();
+  const screens = useMyScreens();
   const group = places.data?.settings.find((g) => g.place === place);
   const back = { to: "/settings" as const, label: "Settings" };
-  if (places.isPending) {
+  if (places.isPending || screens.isPending) {
     return (
       <PageLayout title="Settings" back={back}>
         <Skeleton className="h-40" />
@@ -43,19 +52,37 @@ function BusinessPlacePage() {
   const packs = group.entries.filter((e) => e.kind === "packSettings");
   // Core's own set-up pages (agreements, checklists) and the set-up lists, each a page of its own.
   const pages = group.entries.filter((e) => e.kind !== "packSettings");
+  // The page a pack drew for its settings, for whoever may change them; anyone else reads the list.
+  const drawn = new Map<string, MyScreen>();
+  for (const screen of screens.data?.screens ?? []) {
+    if (screen.onSettings && isBuiltScreen(screen.pack, screen.key)) drawn.set(screen.pack, screen);
+  }
+  const pageOf = (entry: (typeof packs)[number]) =>
+    entry.mayChange ? drawn.get(entry.ref) : undefined;
+  const own = packs.map(pageOf).find((screen) => screen !== undefined);
   return (
     <PageLayout
       title={group.label}
       back={back}
+      {...(own ? { width: screenWidth(own.pack, own.key) } : {})}
       description={`What ${group.label} offers and its rules.`}
     >
       <div className="grid gap-6" data-testid={`settings-business-${group.place}`}>
-        {packs.map((entry) => (
-          <section key={entry.ref} id={entry.ref} aria-label={entry.label} className="grid gap-2">
-            <h2 className="text-sm font-medium">{entry.label}</h2>
-            <ExtensionSettingsForm extension={entry.ref} canEdit={entry.mayChange} />
-          </section>
-        ))}
+        {packs.map((entry) => {
+          const screen = pageOf(entry);
+          return (
+            <section key={entry.ref} id={entry.ref} aria-label={entry.label} className="grid gap-2">
+              {screen ? (
+                <ScreenView screen={screen} />
+              ) : (
+                <>
+                  <h2 className="text-sm font-medium">{entry.label}</h2>
+                  <ExtensionSettingsForm extension={entry.ref} canEdit={entry.mayChange} />
+                </>
+              )}
+            </section>
+          );
+        })}
         {pages.length > 0 && (
           <section aria-label="Set-up" className="grid gap-3 sm:grid-cols-2">
             {pages.map((entry) => {

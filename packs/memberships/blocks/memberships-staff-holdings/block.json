@@ -9,11 +9,13 @@
     "subscription.list",
     "subscription.pause",
     "subscription.unpause",
-    "record.list"
+    "record.list",
+    "person.birthDate.set"
   ],
   "files": ["holdings.tsx", "LICENSE"],
-  "dependsOn": ["ui-button", "ui-card", "ui-input", "ui-select", "ui-field"],
+  "dependsOn": ["ui-button", "ui-card", "ui-input", "ui-select", "ui-field", "ui-let-past"],
   "packages": {
+    "@composable-os/client": "*",
     "@composable-os/pack-memberships": "*"
   }
 }

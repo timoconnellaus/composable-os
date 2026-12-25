@@ -19,7 +19,6 @@ import { type Kysely, sql } from "kysely";
 import { getObject } from "../fields/index.ts";
 import type { ObjectDefinition } from "../fields/types.ts";
 import { newId } from "../ids.ts";
-import type { IntegrationRuntime } from "../integrations/runtime.ts";
 import { resolveChannelTarget } from "../notifications/channels.ts";
 import { loadDeliverySettings } from "../notifications/preferences.ts";
 import type { CustomerPrincipal } from "../principals.ts";
@@ -30,21 +29,14 @@ import { orgReader } from "../visibility/index.ts";
 import { recordAccess } from "../visibility/records.ts";
 import {
   adminNotice,
-  askAgainAt,
   businessName,
   type CopyDeps,
-  type CopyError,
   type CopyRun,
-  errorCategory,
-  errorText,
   firstNameOf,
   later,
-  MAX_ATTEMPTS,
   OPEN_STATES,
   oneLine,
   paperCopyGuardians,
-  QUEUE_FULL_WAIT_MS,
-  retryAt,
   STALE_MS,
   SWEEP,
 } from "./copy.ts";
@@ -56,6 +48,7 @@ import {
   peopleFacts,
   personFacts,
 } from "./due.ts";
+import { type HostMailSettled, hostMailWaiting, tryHostMail } from "./host-mail.ts";
 
 type Db = Kysely<CoreDatabase>;
 
@@ -76,7 +69,7 @@ export async function dueForChild(db: Db, personId: string, now: string): Promis
 }
 
 /** Where the host's email goes from, or why there is nowhere. */
-async function emailChannel(db: Db) {
+export async function emailChannel(db: Db) {
   const settings = await loadDeliverySettings(db);
   return settings.email
     ? resolveChannelTarget(db, "email", settings.email)
@@ -208,7 +201,7 @@ export async function settleAgreementAsks(
   if (personId) query = query.where("person_id", "=", personId);
   const mails: string[] = [];
   for (const ask of await query.execute()) {
-    const facts = await personFacts(db, ask.person_id);
+    const facts = await personFacts(db, ask.person_id, now);
     const wanted = new Set(jsonColumn<string[]>(ask.documents));
     const minor = isMinor(facts);
     let done = false;
@@ -419,22 +412,14 @@ async function cancelStaleAsks(db: Db, at: string): Promise<void> {
   );
 }
 
-/** Whether an ask is open or an email is still to go: the one read of an idle minute. */
-async function anythingOpen(db: Db): Promise<boolean> {
-  const { rows } = await sql<{ open: boolean }>`SELECT
-    EXISTS (SELECT 1 FROM core_agreement_ask WHERE done_at IS NULL)
-    OR EXISTS (SELECT 1 FROM core_agreement_ask_mail WHERE state IN ('queued', 'sending', 'waiting'))
-    AS open`.execute(db);
-  return Boolean(rows[0]?.open);
-}
-
 /**
  * Sends the emails that are due: `mailIds` (right after they were queued), or what the minute cron
- * finds, after closing the asks that are done.
+ * finds, after closing the asks that are done. The cron passes `waiting`, what its one read for
+ * every kind of host mail said; without it that is read here.
  */
 export async function sendAgreementAskMail(
   deps: CopyDeps,
-  options: { mailIds?: readonly string[] } = {},
+  options: { mailIds?: readonly string[]; waiting?: boolean | undefined } = {},
 ): Promise<CopyRun> {
   const run: CopyRun = { sent: 0, waiting: 0, failed: 0, retrying: 0, notSetUp: null };
   const db = deps.db;
@@ -442,7 +427,7 @@ export async function sendAgreementAskMail(
   const at = now.toISOString();
   if (options.mailIds && !options.mailIds.length) return run;
   if (!options.mailIds) {
-    if (!(await anythingOpen(db))) return run;
+    if (!(options.waiting ?? (await hostMailWaiting(db, at)).asks)) return run;
     await settleAgreementAsks(db, at);
   }
   await cancelStaleAsks(db, at);
@@ -491,15 +476,7 @@ export async function sendAgreementAskMail(
     const claimed = rows[0];
     if (!claimed) continue;
     const attempts = Number(claimed.attempts);
-    const settle = async (set: {
-      state: "queued" | "sent" | "waiting" | "failed" | "cancelled";
-      error?: CopyError | null;
-      attempts?: number;
-      next_at: string | null;
-      send_key?: string;
-      pending_action_id?: string | null;
-      sent_at?: string | null;
-    }) => {
+    const settle = async (set: HostMailSettled) => {
       await db
         .updateTable("core_agreement_ask_mail")
         .set({ claimed_at: null, ...set })
@@ -512,78 +489,26 @@ export async function sendAgreementAskMail(
       await settle({ state: "cancelled", next_at: null });
       continue;
     }
-    let result: Awaited<ReturnType<NonNullable<IntegrationRuntime["callAsHost"]>>>;
-    try {
-      result = await call({
-        connectionId: channel.target.connectionId,
-        resource: channel.target.resource,
-        method: "send",
-        args: [
-          {
-            to: [claimed.to_address],
-            subject: message.subject,
-            text: message.text,
-            idempotencyKey: claimed.send_key,
-          },
-        ],
-        purpose: "agreements",
-      });
-    } catch (error) {
-      const category = errorCategory(errorText(error));
-      if (category === "queue_full") {
-        await settle({
-          state: "queued",
-          error: category,
-          next_at: later(now, QUEUE_FULL_WAIT_MS),
-          attempts: attempts - 1,
-        });
-        run.retrying += 1;
-      } else if (category === "invalid" || category === "turned_down" || attempts >= MAX_ATTEMPTS) {
-        await settle({ state: "failed", error: category, next_at: null });
-        run.failed += 1;
-      } else {
-        await settle({ state: "queued", error: category, next_at: retryAt(attempts, now) });
-        run.retrying += 1;
-      }
-      continue;
-    }
-    const pending = result.pending[0];
-    const failed = result.failed?.[0];
-    const receipt = result.value as { status?: unknown } | null;
-    if (result.applied.length || receipt?.status === "sent") {
-      await settle({ state: "sent", sent_at: at, error: null, next_at: null });
-      run.sent += 1;
-    } else if (result.denied?.length) {
-      await settle({ state: "failed", error: "floor_denied", next_at: null });
-      run.failed += 1;
-    } else if (pending) {
-      await settle({
-        state: "waiting",
-        pending_action_id: pending.actionId,
-        error: null,
-        next_at: askAgainAt(attempts, now),
-      });
-      run.waiting += 1;
-    } else if (failed?.outcome === "retryable" && attempts < MAX_ATTEMPTS) {
-      // Known not sent: a new key, since this one now names a send that failed.
-      await settle({
-        state: "queued",
-        error: "rate_limited",
-        next_at: retryAt(attempts, now),
-        send_key: `${mailKey(id)}:${attempts + 1}`,
-      });
-      run.retrying += 1;
-    } else if (failed) {
-      await settle({
-        state: "failed",
-        error: failed.outcome === "unknown" ? "outcome_unknown" : "refused",
-        next_at: null,
-      });
-      run.failed += 1;
-    } else {
-      await settle({ state: "waiting", error: "not_decided", next_at: askAgainAt(attempts, now) });
-      run.waiting += 1;
-    }
+    await settle(
+      await tryHostMail(
+        () =>
+          call({
+            connectionId: channel.target.connectionId,
+            resource: channel.target.resource,
+            method: "send",
+            args: [
+              {
+                to: [claimed.to_address],
+                subject: message.subject,
+                text: message.text,
+                idempotencyKey: claimed.send_key,
+              },
+            ],
+            purpose: "agreements",
+          }),
+        { attempts, now, key: mailKey(id), run },
+      ),
+    );
   }
   return run;
 }

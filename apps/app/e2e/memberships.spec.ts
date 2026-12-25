@@ -1,7 +1,9 @@
 // Stage 32b end to end, one test per journey: a member subscribes to a membership on the payments
 // gatekeeper's fake provider and sees their classes left; a member buys a class pack and sees it;
-// the intro offer is refused the second time; a member upgrades their plan on the web and holds
-// the new plan once the provider confirms; staff pause a membership from its subscription's page. The blocks are the pack's own web blocks, mounted
+// the intro offer is refused the second time; staff put a plan with two prices on sale and a member
+// joins on its 12 month one; a member upgrades their plan on the web and holds the new plan once the
+// provider confirms; staff pause a membership from its subscription's page. The blocks are the
+// pack's own web blocks, mounted
 // where they sit (`/blocks`, development only), calling the host's HTTP surface from the browser
 // as a client app would. In local dev Memberships and Programs are the org's own extensions
 // (scripts/dev-setup.mjs).
@@ -22,6 +24,8 @@ import {
   openIntegrations,
   sentMail,
 } from "./integration-helpers.ts";
+import { monthlyPlan, openPlan } from "./membership-plans.ts";
+import { byName } from "./names.ts";
 
 async function op<T>(
   request: APIRequestContext,
@@ -148,19 +152,20 @@ test("a member subscribes to a membership on the fake provider and sees their cl
   const origin = new URL(baseURL ?? "").origin;
   await setUp(page, baseURL ?? "");
   const title = unique("Three a week ");
-  await op(page.request, "record.create", {
-    object: "memberships.plan",
-    values: { title, price: 45, uses: 3, per: "week", trialDays: 7, status: "on_sale" },
+  await monthlyPlan(page.request, {
+    title,
+    price: 45,
+    uses: 3,
+    per: "week",
+    trialDays: 7,
+    status: "on_sale",
   });
   try {
     const member = await signInMember(page, browser, baseURL ?? "");
     const memberPage = await member.newPage();
-    await memberPage.goto(
-      block("memberships-plans", "Plans", { returnUrl: `${origin}/blocks`, signedIn: true }),
-    );
-    const plans = memberPage.getByRole("region", { name: "Memberships" });
-    await expect(plans.getByText(title)).toBeVisible();
-    await plans.getByRole("button", { name: "Start your 7-day free trial" }).first().click();
+    const plan = await openPlan(memberPage, origin, title);
+    await expect(plan).toContainText("$45 a month");
+    await plan.getByRole("button", { name: "Start your 7-day free trial" }).click();
     await expect(memberPage.getByRole("heading", { name: /Fake payment page/i })).toBeVisible({
       timeout: 30_000,
     });
@@ -287,14 +292,13 @@ test("the intro offer is one per person: refused the second time", async ({
 
 /** A member subscribed to `title`'s plan (no trial) and paid on the fake provider's page. */
 async function joined(memberPage: Page, origin: string, title: string) {
-  await memberPage.goto(
-    block("memberships-plans", "Plans", { returnUrl: `${origin}/blocks`, signedIn: true }),
-  );
-  const plans = memberPage.getByRole("region", { name: "Memberships" });
-  await plans
-    .locator("[data-slot=card]", { hasText: title })
-    .getByRole("button", { name: "Join" })
-    .click();
+  const plan = await openPlan(memberPage, origin, title);
+  await plan.getByRole("button", { name: "Join" }).click();
+  await paid(memberPage, title);
+}
+
+/** Pays on the fake provider's page; the subscription to `title` is active once it says so. */
+async function paid(memberPage: Page, title: string) {
   await expect(memberPage.getByRole("heading", { name: /Fake payment page/i })).toBeVisible({
     timeout: 30_000,
   });
@@ -314,6 +318,48 @@ async function joined(memberPage: Page, origin: string, title: string) {
     .toBe("active");
 }
 
+test("staff put a plan with two prices on sale and a member joins on its 12 month one", async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  test.setTimeout(300_000);
+  const origin = new URL(baseURL ?? "").origin;
+  await setUp(page, baseURL ?? "");
+  const title = unique("Full Gym ");
+  await open(page, "/s/memberships/plans");
+  await page.getByRole("button", { name: "New plan" }).click();
+  await page.getByLabel("Name").fill(title);
+  await page.getByLabel("Price 1", { exact: true }).fill("64");
+  await expect(page.getByText("Shown as $32 a week")).toBeVisible();
+  // Every 2 weeks, as the first, on a 12 month contract: what a second price starts as.
+  await page.getByRole("button", { name: "Add another price" }).click();
+  await page.getByLabel("Price 2", { exact: true }).fill("54");
+  await expect(byName(page, "part:memberships.plan.preview")).toContainText("12 months");
+  await page.getByRole("button", { name: "Put on sale" }).click();
+  await expect(page.getByRole("status")).toContainText(`${title.trim()} is on sale`);
+  try {
+    const member = await signInMember(page, browser, baseURL ?? "");
+    const memberPage = await member.newPage();
+    const plan = await openPlan(memberPage, origin, title);
+    await plan.getByRole("radio", { name: /12 months/ }).click();
+    await expect(plan).toContainText("$54 every 2 weeks");
+    await expect(byName(plan, "part:memberships.plan.today")).toHaveText("$54.00 today");
+    await plan.getByRole("button", { name: "Join" }).click();
+    await paid(memberPage, title);
+    // What they agreed to is on their membership: how it is paid, and to when.
+    await memberPage.goto(
+      block("memberships-mine", "MyMemberships", { returnUrl: `${origin}/blocks` }),
+    );
+    await expect(byName(memberPage, "part:memberships.subscription.agreed")).toContainText(
+      "Contract to",
+    );
+    await member.close();
+  } finally {
+    await resetSignUp(page);
+  }
+});
+
 test("a member upgrades their plan on the web and holds the new plan once the provider confirms", async ({
   page,
   browser,
@@ -324,14 +370,14 @@ test("a member upgrades their plan on the web and holds the new plan once the pr
   await setUp(page, baseURL ?? "");
   const three = unique("Three a week ");
   const unlimited = unique("Unlimited ");
-  await op(page.request, "record.create", {
-    object: "memberships.plan",
-    values: { title: three, price: 30, uses: 3, per: "week", status: "on_sale" },
+  await monthlyPlan(page.request, {
+    title: three,
+    price: 30,
+    uses: 3,
+    per: "week",
+    status: "on_sale",
   });
-  await op(page.request, "record.create", {
-    object: "memberships.plan",
-    values: { title: unlimited, price: 70, per: "week", status: "on_sale" },
-  });
+  await monthlyPlan(page.request, { title: unlimited, price: 70, per: "week", status: "on_sale" });
   try {
     const member = await signInMember(page, browser, baseURL ?? "");
     const memberPage = await member.newPage();
@@ -373,17 +419,14 @@ test("staff pause a membership from its subscription's page", async ({
   const origin = new URL(baseURL ?? "").origin;
   await setUp(page, baseURL ?? "");
   const title = unique("Pausable ");
-  await op(page.request, "record.create", {
-    object: "memberships.plan",
-    values: {
-      title,
-      price: 30,
-      uses: 3,
-      per: "week",
-      pauseMinDays: 7,
-      pauseMaxDays: 60,
-      status: "on_sale",
-    },
+  await monthlyPlan(page.request, {
+    title,
+    price: 30,
+    uses: 3,
+    per: "week",
+    pauseMinDays: 7,
+    pauseMaxDays: 60,
+    status: "on_sale",
   });
   try {
     const member = await signInMember(page, browser, baseURL ?? "");
@@ -425,7 +468,7 @@ test("staff set a plan's class hours as times, up to the end of the day", async 
   }
   const plan = await op<{ id: string }>(page.request, "record.create", {
     object: "memberships.plan",
-    values: { title: unique("Off-peak "), price: 30, untilMinute: 1440 },
+    values: { title: unique("Off-peak "), untilMinute: 1440 },
   });
   // An end of the day already set reads as one, never as 12 am or 1440 (U14).
   await open(page, `/x/memberships.plan/${plan.id}`);

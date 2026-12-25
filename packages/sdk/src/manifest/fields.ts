@@ -29,6 +29,8 @@ export const FIELD_FORMATS = [
   // with the fields `addressFields` names as its other parts. Nothing more is checked: each part
   // keeps its own type and format.
   "address",
+  // A web address people are sent to (ADR 2141): checked, only http or https.
+  "web",
 ] as const;
 
 /** The other parts of an address, by the field of the same object that holds each (ADR 1690). */
@@ -46,6 +48,7 @@ export const FORMAT_TYPES: Record<FieldFormat, readonly FieldTypeName[]> = {
   region: ["text"],
   postcode: ["text"],
   address: ["text"],
+  web: ["url"],
 };
 
 export const fieldManifestSchema = z.object({

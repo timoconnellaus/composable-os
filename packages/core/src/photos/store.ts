@@ -13,6 +13,7 @@
 //             a person can say what others see of them
 import type { CoreDatabase } from "@composable-os/db";
 import { type CompiledQuery, type Kysely, sql } from "kysely";
+import { isMinor, personFacts } from "../agreements/due.ts";
 import { ForbiddenError, RateLimitedError, ValidationError } from "../errors.ts";
 import { objectTableOf } from "../extensions/schema.ts";
 import { getObject, listObjects } from "../fields/index.ts";
@@ -21,7 +22,7 @@ import type { HandlerContext } from "../operation.ts";
 import { loadRecord } from "../operations/record-shape.ts";
 import { jsonList } from "../records/common.ts";
 import { FILE_PURGE_BATCH, FILE_PURGE_ROUNDS, STAGED_FILE_HOURS } from "../records/files.ts";
-import { hasLiveGuardian, isLiveDependant } from "../visibility/guardians.ts";
+import { isLiveDependant } from "../visibility/guardians.ts";
 import { orgReader } from "../visibility/index.ts";
 
 export const MEMBER_FILE_USES = ["shared", "private", "profile"] as const;
@@ -140,14 +141,11 @@ export async function childrenMayShare(db: Kysely<CoreDatabase>): Promise<boolea
 }
 
 /** Refuses a shared picture from a child's account while children may not share. */
-export async function assertMayShare(db: Kysely<CoreDatabase>, personId: string): Promise<void> {
-  // A child: marked as one by staff, or somebody's live dependant. An age nobody gave is an adult's.
-  const marked = await db
-    .selectFrom("core_agreement_minor")
-    .select("person_id")
-    .where("person_id", "=", personId)
-    .executeTakeFirst();
-  const child = marked !== undefined || (await hasLiveGuardian(db, personId));
+export async function assertMayShare(ctx: HandlerContext, personId: string): Promise<void> {
+  const { db } = ctx;
+  // The host's one answer to who is a child (ADR 2040): marked by staff, or by their date of birth,
+  // or with none held, somebody's live dependant.
+  const child = isMinor(await personFacts(db, personId, ctx.now));
   if (child && !(await childrenMayShare(db))) {
     throw new ForbiddenError("You can't share photos here yet.", {
       rule: "child_no_sharing",
@@ -255,7 +253,7 @@ export async function attachMemberFile(
       { field: field.name, rule: "file_not_found" },
     );
   }
-  if (use === "shared" && "customer" in sender) await assertMayShare(ctx.db, sender.person);
+  if (use === "shared" && "customer" in sender) await assertMayShare(ctx, sender.person);
   return [
     memberFileGuard(
       ctx.db,

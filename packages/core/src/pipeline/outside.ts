@@ -79,6 +79,7 @@ import {
   auditChangeInserts,
   auditRedactions,
   defaultSummary,
+  errorForAudit,
   laterOf,
   mergeReadAudit,
   readCountHour,
@@ -88,6 +89,7 @@ import {
   activityStatements,
   announcedTopics,
   isDealTaken,
+  isLimitPassed,
   isMovedMeanwhile,
   markedChange,
   operationObject,
@@ -243,6 +245,11 @@ function outsideError(error: unknown): OperationError {
   if (typed.code === "conflict" && (typed.details as { rule?: unknown })?.rule === "trial_held") {
     return typed;
   }
+  // Their own credit, used for something else a moment before (migration 2350, ADR 2150): told to
+  // look again, and no more than that.
+  if (typed.code === "conflict" && (typed.details as { rule?: unknown })?.rule === "credit_short") {
+    return typed;
+  }
   // Their own second order for something sold once per Person, started at the same moment
   // (migration 0581, ADR 0512): told it is held, and no more than that.
   if (
@@ -263,6 +270,9 @@ function outsideError(error: unknown): OperationError {
   if (typed.code === "conflict" && (typed.details as { rule?: unknown })?.rule === "deal_taken") {
     return typed;
   }
+  // A limit on how much they book, passed each time it was read again: their own bookings.
+  const limitRule = (typed.details as { rule?: unknown })?.rule;
+  if (typed.code === "conflict" && String(limitRule ?? "").startsWith("limit_")) return typed;
   // The same for a continuation offer's page (migration 0532, ADR 0491): the caller's own offer.
   const offerRule = (typed.details as { rule?: unknown })?.rule;
   if (typed.code === "conflict" && (offerRule === "offer_held" || offerRule === "offer_changed")) {
@@ -307,6 +317,19 @@ function outsideError(error: unknown): OperationError {
   }
   if (typed.code === "invalid_input" && reason === "storage_full") {
     return new ValidationError("Photos can't be added right now. Let the staff know.", { reason });
+  }
+  // The time a customer booked, taken a moment before (migrations 0811, 1092, 1095 and 2380, ADR 0763):
+  // the one answer a time that is not free gets, never whether it was the person or the room.
+  if (
+    typed.code === "conflict" &&
+    ["double_booked", "room_taken", "room_full", "not_free_time"].includes(
+      String((typed.details as { rule?: unknown })?.rule),
+    )
+  ) {
+    return new ConflictError(
+      "That time is not free. Nothing was changed: choose another free time.",
+      { rule: "not_free_time" },
+    );
   }
   // A desk claim that lost a race (ADR 0649): the tablet is told so, and nothing more.
   if (
@@ -361,7 +384,7 @@ function outsideAuditInsert(db: CrmDb, row: OutsideAudit): Compilable {
           ),
     gate_decision: row.gate,
     outcome: row.outcome,
-    error: row.error ? JSON.stringify(row.error.toJSON()) : null,
+    error: row.error ? JSON.stringify(errorForAudit(row.error)) : null,
     pending_action_id: null,
   });
 }
@@ -981,6 +1004,10 @@ export async function invokeOutside<O extends AnyOperation>(
       // A record it moves was moved a moment before (ADR 1850): nothing was written, so it runs
       // again on what is there now.
       if (op.readAgain && retried < READ_AGAIN_TRIES && isMovedMeanwhile(error)) {
+        return invokeOutside(op, rawInput, ctx, retried + 1);
+      }
+      // The caller's own other booking landed first: run again, the limit is refused in words.
+      if (isLimitPassed(error) && retried < READ_AGAIN_TRIES) {
         return invokeOutside(op, rawInput, ctx, retried + 1);
       }
       // A race the database decided: the operation may read again and say what happened, as on

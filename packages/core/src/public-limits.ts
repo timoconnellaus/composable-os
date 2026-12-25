@@ -150,10 +150,13 @@ export type LimitedCaller =
 /**
  * The limit an operation open to the public is counted against: its own declaration, or its
  * risk class's default. Null for an operation not open to the public (nothing to count here) and
+ * (unless it checks a code a signed-in customer could guess, giftCard.add, ADR 2152) and
  * for one open to it with no limit at all, which the pipeline refuses and a registry test forbids.
  */
 export function publicLimitOf(op: LimitedOperation): PublicLimit | null {
-  if (!op.audiences?.includes("public")) return null;
+  if (!op.audiences?.includes("public")) {
+    return op.publicLimit?.guesses && op.audiences?.includes("customer") ? op.publicLimit : null;
+  }
   return op.publicLimit ?? PUBLIC_LIMIT_DEFAULTS[op.risk] ?? null;
 }
 

@@ -196,6 +196,8 @@ export interface IntegrationRuntime {
      * queue only. `invoices`: a quote's or an invoice's email (stage 35 step 7,
      * ADR 1630), one send; the queue tells the gatekeeper it may carry the document's PDF, which
      * no other caller can say, and the send is the system's (no AI writes or reads it).
+     * `gift-cards`: a gift card's email (stage 155, ADR 2152), one send. It holds the card's code,
+     * so it goes or is refused: never held for approval, where staff would read the code.
      */
     purpose:
       | "orders"
@@ -204,7 +206,8 @@ export interface IntegrationRuntime {
       | "accounting"
       | "phone-check"
       | "person-text"
-      | "invoices";
+      | "invoices"
+      | "gift-cards";
     origin?: "system.customer-mail" | "system.staff-mail";
   }): Promise<IntegrationCallResult>;
   /**

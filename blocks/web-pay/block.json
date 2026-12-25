@@ -1,0 +1,11 @@
+{
+  "name": "web-pay",
+  "pack": null,
+  "skin": "web",
+  "operations": ["order.toPay", "order.applyGiftCard", "order.removeGiftCard", "order.checkout"],
+  "files": ["pay.tsx", "LICENSE"],
+  "dependsOn": ["ui-button", "ui-field", "ui-input"],
+  "packages": {
+    "@composable-os/client": "*"
+  }
+}

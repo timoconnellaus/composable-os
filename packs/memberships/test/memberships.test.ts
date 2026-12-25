@@ -35,6 +35,8 @@ const KNOWN = {
     "bookings.booking",
     "bookings.service",
     "bookings.appointment",
+    "bookings.room",
+    "bookings.roombooking",
   ],
 };
 
@@ -46,7 +48,6 @@ function hostWith(): TestHost {
         {
           id: "rec_plan",
           title: "Three a week",
-          price: 45,
           uses: 3,
           per: "week",
           classTypes: ["rec_ct"],
@@ -54,6 +55,9 @@ function hostWith(): TestHost {
           trialDays: 7,
           status: "on_sale",
         },
+      ],
+      "memberships.price": [
+        { id: "rec_price", plan: "rec_plan", amount: 45, unit: "month", count: 1 },
       ],
       "memberships.passtype": [
         {
@@ -238,7 +242,7 @@ describe("the manifest", () => {
     expect(host.manifest.tools?.givePass?.humanOnly).toBe(true);
     expect(host.manifest.tools?.voidPass?.humanOnly).toBe(true);
     expect(host.manifest.tools?.givePass?.permission).toBe("memberships:passes");
-    expect(host.manifest.grantable).toEqual(["memberships:passes"]);
+    expect(host.manifest.grantable).toEqual(["memberships:passes", "memberships:plans"]);
     // Voiding is the host's (a refund) or voidPass's, never another staff write (review 2).
     expect(pass.states.moves).toEqual([
       { from: "active", to: "void", by: ["host"], tools: ["voidPass"], final: true },
@@ -251,7 +255,9 @@ describe("the manifest", () => {
     const { permissions } = createTestHost(memberships).manifest;
     expect(permissions.operations).toEqual([
       "public.list",
+      "order.settings.get",
       "allowance.list",
+      "person.agesFit",
       "order.start",
       "me.family",
     ]);
@@ -271,10 +277,26 @@ describe("the tools", () => {
       currency: string;
     }>("plans", {}, { caller: PUBLIC });
     expect(out.plans).toEqual([
-      expect.objectContaining({ id: "rec_plan", uses: 3, per: "week", price: 45, trialDays: 7 }),
+      expect.objectContaining({
+        id: "rec_plan",
+        uses: 3,
+        per: "week",
+        trialDays: 7,
+        prices: [
+          {
+            id: "rec_price",
+            amount: 45,
+            unit: "month",
+            count: 1,
+            lengthUnit: "none",
+            length: null,
+            next: null,
+          },
+        ],
+      }),
     ]);
     expect(out.currency).toBe("AUD");
-    expect(host.calls.map((c) => c.operation)).toEqual(["public.list"]);
+    expect(host.calls.map((c) => c.operation)).toEqual(["public.list", "public.list"]);
   });
 
   it("passTypes: the passes on sale, the intro offer marked", async () => {
@@ -415,6 +437,11 @@ describe("display helpers", () => {
         amount: 4500,
         currency: "AUD",
         interval: "month",
+        intervalCount: 1,
+        priceId: null,
+        committedUntil: null,
+        movesAt: null,
+        movesTo: null,
         trialEnd: null,
         currentPeriodEnd: "2026-12-24T00:00:00.000Z",
         cancelAtPeriodEnd: true,
@@ -437,6 +464,11 @@ describe("plan changes, pauses and the dashboard (stage 32b, ADRs 0530 to 0532)"
     amount: 3000,
     currency: "AUD",
     interval: "month",
+    intervalCount: 1,
+    priceId: null,
+    committedUntil: null,
+    movesAt: null,
+    movesTo: null,
     trialEnd: null,
     currentPeriodEnd: "2026-12-24T00:00:00.000Z",
     cancelAtPeriodEnd: false,

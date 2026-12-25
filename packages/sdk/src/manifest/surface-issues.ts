@@ -18,12 +18,15 @@ import {
  * A shipped pack's screens (stage 47, ADR 0660), against its own manifest: each names a web block
  * of this pack and a component it exports (that both exist is the admin's build's check, which
  * fails on a missing one), and is gated by this pack's own tools, at least one of them for staff
- * only. A record screen is on one of this pack's objects or a base one. That only a shipped pack
+ * only. A record screen is on one of this pack's objects, one of a pack it
+ * `uses` (ADR 2071) or a base one. That only a shipped pack
  * declares screens is the host's check (`cos ext check` and install refuse a runtime one).
  */
 export function screenIssues(m: ExtensionManifest): { path: string; message: string }[] {
   const issues: { path: string; message: string }[] = [];
   const add = (path: string, message: string) => issues.push({ path, message });
+  // The screen that is the pack's settings page (ADR 2132): a pack has one at most.
+  let settingsPage: string | null = null;
   // The screen that is each object's page: an object has one.
   const pages = new Map<string, string>();
   for (const [name, screen] of Object.entries(m.screens ?? {})) {
@@ -67,13 +70,15 @@ export function screenIssues(m: ExtensionManifest): { path: string; message: str
       }
     });
     const used = new Set<string>();
-    (screen.uses ?? []).forEach((pack, i) => {
-      const at = `${path}.uses.${i}`;
-      if (!EXTENSION_ID_RE.test(pack)) add(at, `"${pack}" is not a pack's id`);
-      else if (pack === m.id) add(at, "A screen is always given its own pack's hooks");
-      else if (used.has(pack)) add(at, `"${pack}" is named twice`);
-      used.add(pack);
-    });
+    for (const key of ["uses", "usesIfInstalled"] as const) {
+      (screen[key] ?? []).forEach((pack, i) => {
+        const at = `${path}.${key}.${i}`;
+        if (!EXTENSION_ID_RE.test(pack)) add(at, `"${pack}" is not a pack's id`);
+        else if (pack === m.id) add(at, "A screen is always given its own pack's hooks");
+        else if (used.has(pack)) add(at, `"${pack}" is named twice`);
+        used.add(pack);
+      });
+    }
     if (screen.width === undefined) {
       add(
         `${path}.width`,
@@ -99,12 +104,20 @@ export function screenIssues(m: ExtensionManifest): { path: string; message: str
       const { object, as } = screen.record;
       const local = object.startsWith(`${m.id}.`) ? object.slice(m.id.length + 1) : null;
       const own = local !== null && Object.hasOwn(m.objects, local);
-      if (!own && object !== "person" && object !== "organisation") {
+      // Or of a pack it reads (`uses`): it is listed only where that one is installed (ADR 2071).
+      const used = screen.uses?.includes(object.slice(0, object.indexOf(".")));
+      if (!own && !used && object !== "person" && object !== "organisation") {
         add(
           `${path}.record.object`,
-          `"${object}" must be an object of this pack (${m.id}.<object>), person or organisation`,
+          `"${object}" must be an object of this pack (${m.id}.<object>) or of one it names in uses, person or organisation`,
         );
       }
+      (screen.record.covers ?? []).forEach((field, i) => {
+        const fields = own ? m.objects[local as string]?.fields : undefined;
+        if (!fields || !Object.hasOwn(fields, field)) {
+          add(`${path}.record.covers.${i}`, `"${field}" must be a field of an object of this pack`);
+        }
+      });
       if (!FIELD_NAME_RE.test(as)) add(`${path}.record.as`, `"${as}" must be a camelCase prop`);
       if (screen.record.at === "header") {
         if (screen.record.tab !== undefined) {
@@ -129,6 +142,24 @@ export function screenIssues(m: ExtensionManifest): { path: string; message: str
         `${path}.onToday`,
         "A screen on Today is about the day: a record screen or a record's page is never a part of it",
       );
+    }
+    if (screen.onSettings) {
+      if (screen.record || screen.page || screen.onToday || screen.place) {
+        add(
+          `${path}.onSettings`,
+          "The pack's settings page is in Settings: it is no place in the menu, no part of Today and no record's page",
+        );
+      }
+      if (!Object.keys(m.settings ?? {}).length) {
+        add(`${path}.onSettings`, "The pack has no settings for this page to change");
+      }
+      if (settingsPage) {
+        add(
+          `${path}.onSettings`,
+          `The pack already has its settings page: screens.${settingsPage}`,
+        );
+      }
+      settingsPage = name;
     }
     if (screen.page) {
       const { object } = screen.page;

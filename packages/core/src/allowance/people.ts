@@ -36,7 +36,7 @@ export function queueEraseAllowances(ctx: HandlerContext, personIds: readonly st
   if (!personIds.length) return;
   const people = jsonList(personIds);
   ctx.write(
-    sql`UPDATE core_allowance_period SET used = used - (SELECT count(*) FROM core_allowance_use u WHERE u.returned_at IS NULL AND u.person_id IN ${people} AND u.object_type = core_allowance_period.object_type AND u.record_id = core_allowance_period.record_id AND u.period = core_allowance_period.period AND u.zone = core_allowance_period.zone), updated_at = ${ctx.now} WHERE (object_type, record_id, period, zone) IN (SELECT object_type, record_id, period, zone FROM core_allowance_use WHERE returned_at IS NULL AND person_id IN ${people})`.compile(
+    sql`UPDATE core_allowance_period SET used = used - (SELECT coalesce(sum(u.units), 0) FROM core_allowance_use u WHERE u.returned_at IS NULL AND u.person_id IN ${people} AND u.object_type = core_allowance_period.object_type AND u.record_id = core_allowance_period.record_id AND u.period = core_allowance_period.period AND u.zone = core_allowance_period.zone), updated_at = ${ctx.now} WHERE (object_type, record_id, period, zone) IN (SELECT object_type, record_id, period, zone FROM core_allowance_use WHERE returned_at IS NULL AND person_id IN ${people})`.compile(
       ctx.db,
     ),
     sql`DELETE FROM core_allowance_use WHERE person_id IN ${people} OR (object_type, record_id) IN (SELECT object_type, record_id FROM core_allowance WHERE person_id IN ${people})`.compile(

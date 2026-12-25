@@ -172,8 +172,28 @@ export function mergeParts(
         if (local) {
           const object = m.objects[local];
           if (!object) continue;
-          object.fields[field] = clone(spec);
+          // Its own object's declaration cannot list a field that is there only while the part is
+          // on, so the field names the declaration (`readWith`) and joins it here, with the part.
+          const { readWith, ...own } = clone(spec);
+          object.fields[field] = own;
           record(name, `objects.${local}.fields.${field}`, `fields.${target}.${field}`);
+          for (const key of readWith ?? []) {
+            const read = object[key]?.read;
+            if (!read) {
+              issues.push({
+                path: `parts.${name}.fields.${target}.${field}.readWith`,
+                message: `${local} declares no ${key}: a field joins only a declaration its object has`,
+              });
+              continue;
+            }
+            appendTo(
+              name,
+              read,
+              [field],
+              `objects.${local}.${key}.read`,
+              `fields.${target}.${field}.readWith`,
+            );
+          }
         } else {
           m.fields[target] = { ...(m.fields[target] ?? {}), [field]: clone(spec) };
           record(name, `fields.${target}.${field}`, `fields.${target}.${field}`);

@@ -62,6 +62,9 @@ export interface OpenPage {
   url: string;
   expiresAt: string;
   amount: number;
+  interval: "week" | "month" | "year";
+  intervalCount: number;
+  committedUntil: string | null;
   trialDays: number;
 }
 
@@ -141,6 +144,40 @@ export async function hasContinuation(
   return Boolean(running);
 }
 
+/** The terms a page was opened with: its price, how often, and its contract. */
+export async function pageTerms(ctx: Pick<HandlerContext, "db">, checkoutId: string) {
+  const row = await ctx.db
+    .selectFrom("core_subscription_checkout")
+    .select(["amount", "interval", "interval_count", "price_id", "committed_until", "trial_end"])
+    .where("id", "=", checkoutId)
+    .executeTakeFirst();
+  return row ?? null;
+}
+
+/**
+ * Closes a page the caller opened for another price of the same plan, and says what it is now. A
+ * page is one price: going back and choosing another must not hand out the first one's page, nor
+ * leave it open to give the trial twice.
+ */
+export async function closePage(
+  ctx: HandlerContext,
+  target: PaymentsTarget,
+  ref: string,
+): Promise<"open" | "complete" | "expired" | null> {
+  try {
+    const result = await callSubscriptionGatekeeper(
+      ctx.integrations,
+      target,
+      "expireSubscriptionCheckout",
+      ref,
+    );
+    const status = (result.value as { status?: unknown } | null)?.status;
+    return status === "open" || status === "complete" || status === "expired" ? status : null;
+  } catch {
+    return null;
+  }
+}
+
 /** The provider's word on one page: open, complete, expired, or null when it cannot be asked. */
 export async function pageStatus(
   ctx: HandlerContext,
@@ -173,6 +210,8 @@ export async function decideTrial(
     holderPersonId: string;
     planObject: string;
     planId: string;
+    /** The plan's price chosen (ADR 2110); null for a plan with one of its own. */
+    priceId: string | null;
     caller: string;
     allowed: "yes" | "guest" | "no_permission";
     target: PaymentsTarget;
@@ -200,7 +239,16 @@ export async function decideTrial(
   let held: OpenPage | null = null;
   let blocked: NoTrial | null = null;
   for (const row of pending) {
-    const status = await pageStatus(ctx, start.target, row.checkout_ref);
+    let status = await pageStatus(ctx, start.target, row.checkout_ref);
+    const mine =
+      row.opened_by === start.caller &&
+      row.plan_id === start.planId &&
+      row.holder_person_id === start.holderPersonId;
+    const terms = status === "open" && mine ? await pageTerms(ctx, row.checkout_id) : null;
+    // Their own page, for another price of this plan: closed, and the trial is this start's.
+    if (terms && terms.price_id !== start.priceId) {
+      status = await closePage(ctx, start.target, row.checkout_ref);
+    }
     if (status === "complete") {
       // Completed: the provider started a subscription with the trial; it is used, whether or not
       // its confirmation has arrived yet.
@@ -235,17 +283,15 @@ export async function decideTrial(
     const expiresAt = new Date(
       Date.parse(row.held_until) - TRIAL_HOLD_AFTER_EXPIRY_MS,
     ).toISOString();
-    if (
-      !held &&
-      row.opened_by === start.caller &&
-      row.plan_id === start.planId &&
-      row.holder_person_id === start.holderPersonId
-    ) {
+    if (!held && mine && terms && terms.price_id === start.priceId) {
       held = {
         checkoutId: row.checkout_id,
         url: row.url,
         expiresAt,
         amount: row.amount,
+        interval: terms.interval,
+        intervalCount: terms.interval_count,
+        committedUntil: terms.committed_until,
         trialDays: row.trial_days,
       };
     } else if (!blocked) {

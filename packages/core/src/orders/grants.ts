@@ -32,6 +32,7 @@ import { addLocalDays, localParts, wallClockToIso } from "../time/local.ts";
 import { type AnyRow, orgReader, visibleSource } from "../visibility/index.ts";
 import { viewRow } from "./sellable.ts";
 import { currencyDecimals } from "./settings.ts";
+import { endedValues, grantUpfront, planGrantFor } from "./upfront.ts";
 
 /** Crockford's base32: no I, L, O or U, so a code read aloud or typed is not misread. */
 const CODE_ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
@@ -235,6 +236,8 @@ async function grant(
     .orderBy("position")
     .execute()) as LineRow[];
   const currency = typeof order.currency === "string" ? order.currency : "";
+  // Plans paid once, upfront (ADR 2113): what a subscription to them gives, until a date.
+  await grantUpfront(ctx, orderId, typeof order.personId === "string" ? order.personId : null);
   for (const line of lines) {
     const item = getObject(line.object_type);
     const grants = item?.sellable?.grants;
@@ -357,6 +360,23 @@ async function voidGrants(ctx: HandlerContext, orderId: string) {
   for (const [name, ids] of byObject) {
     const object = getObject(name);
     const states = object?.states;
+    // A plan paid upfront, refunded in full: what it gave ends now (ADR 2113).
+    const plan = grantFor(name) ? undefined : planGrantFor(name);
+    if (object && plan) {
+      for (const id of ids) {
+        const row = await viewRow(ctx.db, visibleSource(orgReader(ctx.db), object), id);
+        const change = row ? endedValues(object, plan, row, ctx.now) : null;
+        if (change) await updateRecord(ctx, object, id, change, { by: "host" });
+      }
+      ctx.write(
+        ctx.db
+          .updateTable("core_order_grant")
+          .set({ ends_at: null })
+          .where("order_id", "=", orderId)
+          .where("object_type", "=", name),
+      );
+      continue;
+    }
     const voidState = grantFor(name)?.void;
     const field = states ? object.fields.find((f) => f.name === states.field) : undefined;
     const column = field ? viewColumnOf(field) : null;

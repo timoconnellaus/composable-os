@@ -834,6 +834,34 @@ describe("children", () => {
   });
 });
 
+describe("who is a child", () => {
+  it("goes by the date of birth when one is held, linked to a parent or not", async () => {
+    const share = async (who: Who) =>
+      (await run("photo.upload", { use: "shared" }, who, { upload: { bytes: small } })).ok;
+    const year = new Date().getUTCFullYear();
+    const born = (who: CustomerPrincipal, age: number) =>
+      invoke(
+        "person.birthDate.set",
+        { personId: who.personId, birthDate: `${year - age}-01-01` },
+        context(admin),
+      );
+    const teen = await member("teen");
+    expect(await share(teen)).toBe(true);
+    await born(teen, 14);
+    expect(await share(teen)).toBe(false);
+    // Grown up, though a parent is still linked.
+    const grown = await member("grown");
+    await invoke(
+      "person.link.add",
+      { guardianId: parent.personId, dependantId: grown.personId },
+      context(admin),
+    );
+    expect(await share(grown)).toBe(false);
+    await born(grown, 30);
+    expect(await share(grown)).toBe(true);
+  });
+});
+
 describe("what goes with what", () => {
   it("purges what nothing took and what is a day in the Trash, and nothing else", async () => {
     const waiting = await add(writer);

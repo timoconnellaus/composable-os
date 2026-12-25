@@ -68,7 +68,9 @@ buttons, fields, lists, sheets, or a pack's screens. Blocks ship inside the plat
    The shared phone shell (`native-app`'s `AppShell`) takes the heights the phone keeps at its
    top and foot, so no screen sits under the status bar or the home bar: read them in `App.tsx`
    with `useSafeAreaInsets()` (react-native-safe-area-context, which the template already wraps
-   the app in) and pass `top={insets.top} inset={insets.bottom}`.
+   the app in) and pass `top={insets.top} inset={insets.bottom}`. The template's `App.tsx` does this
+   already, with its tabs in `src/tabs.tsx`. A block whose `block.json` has `appTabs` (the gym's
+   `bookings-native-member-app`) brings that file with it when the packs it names are in the product.
    A pack's block (Ticketing's `ticketing-*`, Programs' `programs-*`) takes the pack's hooks as a
    prop named for the pack: make them once with
    `createTicketingHooks({ useQuery, useMutation, useState }, api)` from

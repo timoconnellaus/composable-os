@@ -66,7 +66,11 @@ describe("core registry", () => {
         // Screen versions are read with screens:upload (stage 75 step 3, ADR 0961).
         // The screens on the wall are listed with screens:control (stage 83 step 4, ADR 1032).
         // The photos a member asked to be taken down are listed with photos:check (ADR 2100).
+        // A person's holds, with why and the private note, and what one person can book, with
+        // people:hold (stage 146, ADR 2060).
+        // The door code is read with settings:manage (stage 169, ADR 2292).
         const readsByName: Record<string, string> = {
+          "door.code.get": "settings:manage",
           "savedReply.list": "inbox:work",
           "savedReply.fill": "inbox:work",
           "inbox.settings.get": "inbox:manage",
@@ -78,6 +82,7 @@ describe("core registry", () => {
         } else if (op.risk === "read") {
           expect([
             "photos:check",
+            "people:hold",
             "practitioners:manage",
             "screens:upload",
             "screens:control",

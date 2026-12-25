@@ -38,25 +38,52 @@ const REPLACED: Record<string, string> = {
 };
 
 /**
- * What migrations added after the switch, which SQLite never had: each trigger function and each
+ * What migrations added after the switch, which SQLite never had: each trigger function, view and
  * rule code, listed here so that nothing else slips in. Migration 1960 (stage 105): a stock
- * level kept by the ledger, and refused to anything else. Migration 2300 (stage 150): a member's
- * file, whose limits, keys and place are held.
+ * level kept by the ledger, and refused to anything else. Migration 2240 (stage 144): a date of
+ * birth or the signing age moves the agreements revision, and nobody agrees for an adult. Migration
+ * 2350 (stage 155): credit and gift cards, whose balance only their ledger moves. Migration 2330
+ * (stage 153): how many records one person may hold.
+ * Migration 2300 (stage 150): a member's file, whose limits, keys and place are held.
  */
 const ADDED = {
   functions: [
+    "core_agreement_rev_birth_date",
+    "core_agreement_rev_signing_age",
+    "core_limit_guard_check",
     "core_member_file_ad",
     "core_member_file_fixed",
     "core_member_file_guard_check",
     "core_stock_level_guard",
     "core_stock_level_move",
+    "core_stored_value_balance",
+    "core_stored_value_entry_apply",
+    "core_stored_value_entry_fixed",
+    "core_stored_value_kept",
+    "core_thing_share_check",
+    "core_thing_time_shared",
   ],
+  /** Triggers that share a function above: credit and its entries are both kept by one. */
+  sharing: ["core_stored_value_entry_kept"],
+  views: ["rec_stored_value", "rec_stored_value_entry"],
   codes: [
+    "core_agreement_not_a_minor",
+    "core_limit_at_once",
+    "core_limit_in_day",
+    "core_limit_in_row",
+    "core_limit_in_week",
+    "core_limit_overlap",
     "core_member_file_day_full",
     "core_member_file_fixed",
     "core_member_file_person_full",
     "core_stock_level_derived",
     "core_stock_place_short",
+    "core_stored_value_fixed",
+    "core_stored_value_given",
+    "core_stored_value_kept",
+    "core_stored_value_ledger",
+    "core_stored_value_short",
+    "core_thing_full",
   ],
 };
 
@@ -136,9 +163,14 @@ describe("the port is whole", () => {
     }
     expect(wrong).toEqual([]);
     expect([...byFunction.keys()].sort()).toEqual(ADDED.functions);
+    const names = new Set(found.map((row) => row.trigger));
+    expect(ADDED.sharing.filter((name) => !names.has(name))).toEqual([]);
     expect(Object.keys(REPLACED).every((name) => sqlite.triggers.has(name))).toBe(true);
     expect(found.length).toBe(
-      sqlite.triggers.size - Object.keys(REPLACED).length + ADDED.functions.length,
+      sqlite.triggers.size -
+        Object.keys(REPLACED).length +
+        ADDED.functions.length +
+        ADDED.sharing.length,
     );
   });
 
@@ -146,7 +178,7 @@ describe("the port is whole", () => {
     const found = await rows<{ name: string }>(
       "SELECT viewname AS name FROM pg_views WHERE schemaname = current_schema()",
     );
-    expect(found.map((row) => row.name).sort()).toEqual([...sqlite.views].sort());
+    expect(found.map((row) => row.name).sort()).toEqual([...sqlite.views, ...ADDED.views].sort());
   });
 
   it("raises every rule code a SQLite trigger raises, and no other", async () => {
@@ -188,6 +220,16 @@ describe("the write guards", () => {
       "core_client_busy",
       "INSERT INTO core_client_guard (object_type, record_id, clashes) VALUES ('c', 'r', 1)",
     );
+  });
+
+  it("core_limit_guard refuses at the most, naming the limit, and keeps no row", async () => {
+    const insert = (rule: string, others: number) =>
+      `INSERT INTO core_limit_guard (object_type, record_id, rule, most, others) VALUES ('b', 'r', '${rule}', 2, ${others})`;
+    for (const rule of ["overlap", "in_row", "in_day", "in_week", "at_once"]) {
+      await run(insert(rule, 1));
+      await raises(`core_limit_${rule}`, insert(rule, 2));
+    }
+    expect(await count("core_limit_guard")).toBe(0);
   });
 
   it("core_record_file_guard raises each rule's code", async () => {
@@ -477,6 +519,35 @@ describe("a sample of each area's rules", () => {
       "core_screen_pairing_used",
       "UPDATE core_screen_pairing SET device_id = 'dv2' WHERE id = 'sp1'",
     );
+  });
+
+  it("shared things: places are counted at each moment, and never beside a claim on the whole", async () => {
+    // Offsets are hours from now, so none of it is history yet.
+    const share = (id: string, from: number, to: number, people: number, thing = "r1") =>
+      `INSERT INTO core_thing_share (object_type, record_id, thing_object, thing_record, starts, ends, people, places)
+        VALUES ('b', '${id}', 'room', '${thing}', extract(epoch FROM now())::bigint + ${from * 3600},
+          extract(epoch FROM now())::bigint + ${to * 3600}, ${people}, 4)`;
+    const whole = (id: string, from: number, to: number, thing = "r1") =>
+      `INSERT INTO core_thing_time (object_type, record_id, thing_object, thing_record, starts, ends)
+        VALUES ('k', '${id}', 'room', '${thing}', extract(epoch FROM now())::bigint + ${from * 3600},
+          extract(epoch FROM now())::bigint + ${to * 3600})`;
+    await run(share("a", 10, 12, 2), share("b", 11, 13, 1), share("c", 12, 14, 3));
+    // Two from 10 and one from 11 to 13: one place is left from 11 to 12, none from 12 to 13.
+    await raises("core_thing_full", share("d", 11, 12, 2));
+    await raises("core_thing_full", share("d", 9, 15, 1));
+    await run(share("d", 11, 12, 1), share("d2", 9, 11, 2), share("d3", 13, 14, 1));
+    await raises(
+      "core_thing_full",
+      "UPDATE core_thing_share SET people = 3 WHERE record_id = 'd2'",
+    );
+    await run("UPDATE core_thing_share SET people = 1 WHERE record_id = 'd2'");
+    await raises("core_thing_double_booked", whole("k", 13.5, 15));
+    await run(whole("k", 14, 15), whole("other", 10, 14, "r2"));
+    await raises("core_thing_double_booked", share("e", 14.5, 16, 1));
+    await raises("core_thing_double_booked", share("e", 9, 10.5, 1, "r2"));
+    await run(share("e", 15, 16, 4));
+    // What has ended refuses nothing.
+    await run(share("p", -3, -1, 4), share("p2", -3, -1, 4), whole("pk", -3, -1));
   });
 
   it("audit: entries are append-only but for a redaction's erasing", async () => {

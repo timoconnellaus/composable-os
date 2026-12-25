@@ -179,3 +179,13 @@ Each item has a test that fails without it (`subscription-changes.test.ts`, "the
   active and its latest invoice is an open subscription-update invoice: a paused one waiting to
   resume has a pending update whose latest invoice is the resumption invoice. Each retry of a void
   or a put-back uses a fresh idempotency key and follows a fresh read.
+
+## Amended 2026-12-25 (stage 151, ADRs 2110 and 2111)
+- A change is to a plan **and a price** (`priceId`), and may be to another price of the same plan.
+- "Dearer now, cheaper at the next period" holds between two prices paid alike. **A price paid at
+  another time** (every 2 weeks to every month) takes effect when what is paid runs out, whichever is
+  dearer: a different interval starts a new cycle at the provider, which would charge at once for days
+  already paid.
+- A price that moves to another is not offered in a change, and a change ends a move still to come.
+- The contract's last day after a change is the later of the old and the new.
+- `core_subscription_change` has a third kind of change to a price, `move`, made by the host only.

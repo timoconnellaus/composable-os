@@ -59,6 +59,7 @@ export function attendanceSteps(r: Random, list: Member[], classes: PlannedClass
           classId: cls,
           personId: ref(m.key),
           ...(paysAtDesk(m) ? { paidAtDesk: true } : {}),
+          anyway: PAST,
         },
         ...(past ? { at: addMinutes(c.startsAt, -r.int(18 * 60, 40 * 60)) } : {}),
         makes: { object: "bookings.booking", idField: "bookingId" },
@@ -88,6 +89,11 @@ export function attendanceSteps(r: Random, list: Member[], classes: PlannedClass
   return steps;
 }
 
+/** The desk goes on past the gym's booking rules for members: a class not open to them yet. */
+const PAST = {
+  rules: ["not_open", "closed", "overlap", "in_row", "most_in_day", "most_at_once"],
+};
+
 /** A member with no pass to spend pays for each class at the desk. */
 const paysAtDesk = (m: Member) => m.holding?.kind !== "pass";
 
@@ -104,8 +110,8 @@ export function waitlistSteps(list: Member[], classes: PlannedClass[]): DemoStep
     op: "x.bookings.bookFor",
     input:
       i < target.series.places
-        ? { classId: cls, personId: ref(m.key), paidAtDesk: true }
-        : { classId: cls, personId: ref(m.key), waitlist: true },
+        ? { classId: cls, personId: ref(m.key), paidAtDesk: true, anyway: PAST }
+        : { classId: cls, personId: ref(m.key), waitlist: true, anyway: PAST },
     makes: { object: "bookings.booking", idField: "bookingId" },
     tolerate: ["refused"],
   }));

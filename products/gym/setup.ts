@@ -6,6 +6,12 @@
 import type { SetupEntry } from "../src/setup.ts";
 
 export const setup = [
+  // The members' app starts dark, as the gym's design draws it (stage 141, ADR 2011). The gym changes
+  // it in Settings, General. A gym already running has none chosen, and its app stays as it was built.
+  {
+    key: "core:member-app",
+    settings: { pack: "core", values: { memberApp: "dark" } },
+  },
   // Knowledge: the sections staff procedures are filed under.
   {
     key: "knowledge:section:safety",
@@ -45,6 +51,12 @@ export const setup = [
   {
     key: "content:category:news",
     record: { object: "content.category", values: { name: "News" } },
+  },
+  // Bookings: a member is not booked into two classes at the same time (stage 153, ADR 2131). New
+  // gyms only: one already running keeps what it had, and changes it in Class settings.
+  {
+    key: "bookings:settings:overlap",
+    settings: { pack: "bookings", values: { overlapAllowed: false } },
   },
   // Pipelines (stage 103, ADR 1370 as amended 2026-12-22): what a gym's boards start from. Each
   // is an ordinary record the gym changes or removes in Pipeline settings; none is made again.

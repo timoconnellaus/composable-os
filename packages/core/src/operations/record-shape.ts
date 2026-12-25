@@ -107,8 +107,9 @@ export function manifestOf(field: FieldDefinition): FieldManifest {
     ...(field.options?.step !== undefined ? { step: field.options.step } : {}),
     // A member's file is named by its own kind of id (ADR 2100).
     ...(field.options?.members ? { members: field.options.members } : {}),
-    // A text time of day is checked as one (COS-61).
+    // A text time of day is checked as one (COS-61), and a url people are sent to (ADR 2141).
     ...(field.options?.format === "timeOfDay" ? { format: "timeOfDay" as const } : {}),
+    ...(field.options?.format === "web" ? { format: "web" as const } : {}),
     ...(field.options?.document
       ? {
           schema: field.options.document.schema,

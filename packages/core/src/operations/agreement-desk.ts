@@ -85,7 +85,7 @@ async function liveDependants(ctx: HandlerContext, personId: string) {
 
 /** Titles of what one Person has due now (nothing else of their record). */
 async function dueTitles(ctx: HandlerContext, personId: string): Promise<string[]> {
-  const facts = await personFacts(ctx.db, personId);
+  const facts = await personFacts(ctx.db, personId, ctx.now);
   const { documents } = await standing(ctx, personId, facts);
   return documents.filter((d) => d.status === "due").map((d) => d.title);
 }
@@ -188,7 +188,7 @@ export const agreementDeskPrepare = defineOperation({
   auditReads: true,
   auditSummary: (_output, input) => ({ personId: input.personId }),
   async handler(input, ctx) {
-    const facts = await personFacts(ctx.db, input.personId);
+    const facts = await personFacts(ctx.db, input.personId, ctx.now);
     if (!facts.exists || facts.inTrash) throw new NotFoundError("person", input.personId);
     const row = await ctx.db
       .selectFrom("core_person")
@@ -350,7 +350,7 @@ export const agreementDeskStart = defineOperation({
   async handler(input, ctx) {
     person(ctx);
     const desk = deskOf(ctx);
-    const facts = await personFacts(ctx.db, input.personId);
+    const facts = await personFacts(ctx.db, input.personId, ctx.now);
     if (!facts.exists || facts.inTrash) throw new NotFoundError("person", input.personId);
     if (isMinor(facts)) {
       throw new ForbiddenError(
@@ -541,7 +541,7 @@ async function sessionDue(
   const names = await givenNames(ctx, [signer, ...children]);
   const items: z.infer<typeof deskItem>[] = [];
   for (const whom of [signer, ...children]) {
-    const facts = await personFacts(ctx.db, whom);
+    const facts = await personFacts(ctx.db, whom, ctx.now);
     if (!facts.exists || facts.inTrash) continue;
     const { documents } = await standing(ctx, whom, facts);
     const due = documents.filter((d) => d.status === "due");

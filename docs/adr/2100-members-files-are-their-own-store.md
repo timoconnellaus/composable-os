@@ -40,7 +40,8 @@ of the promises ADR 0834 makes.
    staff have put a picture back, another ask lists it again and hides nothing.
 7. **A child's account may not share a picture** until a human admin turns it on
    (`photo.settings.set`), checked when it is sent and again when it is attached. A child is one
-   staff marked as a child, or who has a live guardian. The setting carries its warning: a lawyer
+   staff marked, or a child by the host's own rule (ADR 2040): their date of birth, or with none
+   held, a live guardian. The setting carries its warning: a lawyer
    should look before it is on. A child's private file and profile picture are allowed, since only
    their parent and staff see them.
 8. **Nothing of AI's.** Every operation is a person's, none is on MCP, there is no search entry, no

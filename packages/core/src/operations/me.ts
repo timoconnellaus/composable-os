@@ -21,6 +21,7 @@
 // Changing the sign-in address and deleting the account (its preview too) need a
 // sign-in within the last 15 minutes (`sign_in_again` otherwise, stage 48, ADR 0712).
 import { z } from "zod";
+import { assertBirthdayMatchesDate } from "../ages/store.ts";
 import {
   applyDeletePreview,
   deletePreview,
@@ -205,6 +206,7 @@ export const meBirthdaySet = defineOperation({
   async handler(input, ctx) {
     const { personId } = customerOf(ctx);
     const before = await myBirthday(ctx);
+    await assertBirthdayMatchesDate(ctx.db, personId, input.birthday);
     // The host writes the caller's own Person, named by the principal: not judged against the
     // seam's customer fields, which hold no birthday (it is in no view).
     queueSetBirthday(ctx, (c) => recordHostChange(ctx, c), personId, before, input.birthday);
@@ -438,7 +440,8 @@ const deletePreviewSchema = z.object({
         id: z.string(),
         title: z.string(),
         ...money,
-        interval: z.string(),
+        interval: z.enum(["week", "month", "year"]),
+        intervalCount: z.number().describe("Paid every this many of `interval`"),
         endsAt: z
           .string()
           .nullable()
@@ -494,6 +497,10 @@ const deletePreviewSchema = z.object({
       "What stays for staff to decide when they erase your data: your bookings, tickets and " +
         "other open records by kind, part-paid orders, and children with no other guardian",
     ),
+  credit: z
+    .object({ amount: z.number().int(), currency: z.string() })
+    .nullable()
+    .describe("What you have to spend here, gone once your data is erased; null for none"),
   eraseDueAt: z.string().describe("When staff must have erased your data or said why not"),
   expect: z.string().describe("Pass back with confirm: true to do exactly this"),
 });

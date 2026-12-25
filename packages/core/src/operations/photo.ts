@@ -156,7 +156,7 @@ async function assertMaySend(
   if (caller.kind === "customer") {
     person = input.person ?? caller.personId;
     if (!(await actsFor(ctx, person))) throw new NotFoundError("person", person);
-    if (input.use === "shared") await assertMayShare(ctx.db, person);
+    if (input.use === "shared") await assertMayShare(ctx, person);
   } else if (input.use !== "shared") {
     const people = getObject("person");
     if (!input.person) {

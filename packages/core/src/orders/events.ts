@@ -80,6 +80,8 @@ const subscriptionRead = z.object({
   amount: minor,
   currency,
   interval: z.enum(["week", "month", "year"]).nullable(),
+  // An event stored before stage 151 says nothing of it: every one interval.
+  intervalCount: z.number().int().positive().default(1),
   cancelAtPeriodEnd: z.boolean(),
   cancelAt: moment.nullable().default(null),
   trialEnd: moment.nullable(),
@@ -335,7 +337,7 @@ async function applyPayment(
   // The order is the one the host opened this checkout for, not what the event's metadata says.
   const checkout = await ctx.db
     .selectFrom("core_order_checkout")
-    .select(["order_id", "tax_lines"])
+    .select(["order_id", "tax_lines", "credit"])
     .where("provider", "=", event.provider)
     .where("ref", "=", event.checkoutRef)
     .executeTakeFirst();
@@ -362,6 +364,7 @@ async function applyPayment(
     // What the host asked the provider to tax, and what the provider said it was (ADR 0479).
     sentTax: checkout.tax_lines ? (jsonColumn(checkout.tax_lines) as SentTaxLine[]) : null,
     tax: event.tax,
+    credit: checkout.credit,
   });
   done(result.outcome);
   if (result.outcome !== "applied") {

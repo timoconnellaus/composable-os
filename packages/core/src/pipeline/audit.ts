@@ -3,7 +3,7 @@
 
 import type { CrmDb } from "@composable-os/db";
 import { type Compilable, type CompiledQuery, sql } from "kysely";
-import type { OperationError } from "../errors.ts";
+import type { OperationError, SerializedOperationError } from "../errors.ts";
 import type { GateDecision } from "../gate.ts";
 import { errorForLog } from "../log.ts";
 import type { AnyOperation, RecordChange } from "../operation.ts";
@@ -153,6 +153,43 @@ interface AuditRow {
   pendingActionId?: string | null;
 }
 
+/**
+ * A refusal as its audit row keeps it. Some refusals are for the caller alone (why someone is on
+ * hold): such an error says in `details.logged` the message and the details its row holds, in place
+ * of both. The row holds what is named there and nothing else, so what an error gains later stays
+ * out until it is named. It is in the details, not the class, so it holds when the refusal passes
+ * through a pack's tool.
+ */
+export function errorForAudit(error: OperationError): SerializedOperationError {
+  const kept = error.toJSON();
+  const details = asDetails(kept.details);
+  const own = loggedOf(details);
+  if (own) return { code: kept.code, ...own };
+  // A tool's error holds the refusal it met in its own details.
+  const met = loggedOf(asDetails(details?.details));
+  return met
+    ? { code: kept.code, message: met.message, details: { ...details, details: met.details } }
+    : kept;
+}
+
+/** What an error with these details has its audit row hold (`errorForAudit`). */
+export interface LoggedRefusal {
+  message: string;
+  details: Record<string, unknown>;
+}
+
+function loggedOf(details: Record<string, unknown> | undefined): LoggedRefusal | null {
+  const logged = asDetails(details?.logged);
+  return typeof logged?.message === "string"
+    ? { message: logged.message, details: asDetails(logged.details) ?? {} }
+    : null;
+}
+
+const asDetails = (value: unknown) =>
+  value && typeof value === "object" && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : undefined;
+
 export function auditInsert(db: CrmDb, row: AuditRow): Compilable {
   return db.query.insertInto("core_audit").values({
     id: row.id,
@@ -171,7 +208,7 @@ export function auditInsert(db: CrmDb, row: AuditRow): Compilable {
           ),
     gate_decision: row.gate,
     outcome: row.outcome,
-    error: row.error ? JSON.stringify(row.error.toJSON()) : null,
+    error: row.error ? JSON.stringify(errorForAudit(row.error)) : null,
     pending_action_id: row.pendingActionId ?? null,
   });
 }

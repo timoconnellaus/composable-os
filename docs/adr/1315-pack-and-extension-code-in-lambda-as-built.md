@@ -162,3 +162,11 @@ environment was cold again after about a minute.
   fleets' builder checks answer that the tests did not run until it can carry the platform's.
 - Running `cos fleet check` on every deploy, and against live once live is installed, are stage 70's
   and stage 97's.
+
+## Amended 2026-12-25 ([ADR 2600](2600-proved-packs-run-in-the-host-process.md))
+Point 9's rule, "an extension's code never runs in a host process", holds for every extension but
+one kind: a shipped pack that the release lists as proved and the deployment names in
+`COS_IN_HOST_PACKS`, run from the code compiled into the release. The setting is empty by default.
+For such a pack a run is not a new process and is not stopped if it never waits; ADR 2600 lists
+what is lost. Nothing here changes for runtime extensions, Code Mode, saved producers, builds, the
+type check and the checks function.
