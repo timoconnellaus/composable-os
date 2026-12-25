@@ -944,6 +944,30 @@
         ]
       },
       {
+        "label": "Credit and gift cards",
+        "collapsed": true,
+        "items": [
+          {
+            "slug": "capabilities/credit"
+          },
+          {
+            "slug": "capabilities/credit/operations"
+          },
+          {
+            "slug": "capabilities/credit/permissions"
+          },
+          {
+            "slug": "capabilities/credit/behaviours"
+          },
+          {
+            "slug": "capabilities/credit/screens"
+          },
+          {
+            "slug": "capabilities/credit/decisions"
+          }
+        ]
+      },
+      {
         "label": "Today",
         "collapsed": true,
         "items": [
@@ -1080,6 +1104,9 @@
             "slug": "reference/operations/conversation"
           },
           {
+            "slug": "reference/operations/credit"
+          },
+          {
             "slug": "reference/operations/creditnote"
           },
           {
@@ -1135,6 +1162,9 @@
           },
           {
             "slug": "reference/operations/followup"
+          },
+          {
+            "slug": "reference/operations/giftcard"
           },
           {
             "slug": "reference/operations/handover"

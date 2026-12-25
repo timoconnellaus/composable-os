@@ -9,10 +9,21 @@
     "order.view",
     "me.agreements.due",
     "me.agreements.accept",
-    "agreement.guestVersions"
+    "agreement.guestVersions",
+    "order.toPay",
+    "order.applyGiftCard",
+    "order.removeGiftCard"
   ],
   "files": ["ticket-picker.tsx", "LICENSE"],
-  "dependsOn": ["ui-button", "ui-input", "web-agree", "ui-radio-group", "ui-field", "ui-hooks"],
+  "dependsOn": [
+    "ui-button",
+    "ui-field",
+    "ui-hooks",
+    "ui-input",
+    "ui-radio-group",
+    "web-agree",
+    "web-pay"
+  ],
   "packages": {
     "@composable-os/client": "*",
     "@composable-os/pack-ticketing": "*"

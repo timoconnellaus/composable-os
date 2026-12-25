@@ -13,21 +13,14 @@ import { ConflictError } from "../errors.ts";
 import { getObject } from "../fields/index.ts";
 import { notifyStatements } from "../notifications/send.ts";
 import type { HandlerContext } from "../operation.ts";
+import { creditAgain, spendCredit } from "../stored-value/pay.ts";
 import { changeOrder, formatMoney, type OrderRow, overdueOrders } from "./orders.ts";
 
 /** How many pending orders one sweep expires. */
 export const EXPIRE_BATCH = 50;
 
-/**
- * Whether any pending order's time to pay has run out: one row of an index at most, read outside
- * any operation, so the minute cron calls `order.expireDue` (and audits it) only when it has work.
- */
-export async function orderExpiryDue(db: CrmDb["query"], now: string): Promise<boolean> {
-  return (await dueOrders(db, now).select("id").limit(1).executeTakeFirst()) !== undefined;
-}
-
 /** Pending orders past their time to pay, oldest first. */
-function dueOrders(db: CrmDb["query"], now: string) {
+export function dueOrders(db: CrmDb["query"], now: string) {
   return db
     .selectFrom("core_order")
     .where("state", "=", "pending")
@@ -117,9 +110,25 @@ export async function honourLatePayment(ctx: HandlerContext, row: OrderRow): Pro
     .orderBy("received_at")
     .execute();
   const due = row.pay === "deposit" ? (row.deposit as number) : row.total;
-  const payment = late.find(
+  const alone = late.find(
     (p) => p.currency === row.currency && (p.amount === row.total || p.amount === due),
   );
+  // A page opened with some credit asked for the rest (ADR 2151): the credit went back when the
+  // order expired, and is taken again.
+  const pages = alone
+    ? []
+    : await ctx.db
+        .selectFrom("core_order_checkout")
+        .select(["amount", "credit"])
+        .where("order_id", "=", row.id)
+        .where("credit", ">", 0)
+        .execute();
+  const part = late.find(
+    (p) =>
+      p.currency === row.currency &&
+      pages.some((c) => c.amount === p.amount && c.amount + c.credit === due),
+  );
+  const payment = alone ?? part;
   if (!payment) {
     throw new ConflictError(
       late.length
@@ -149,7 +158,18 @@ export async function honourLatePayment(ctx: HandlerContext, row: OrderRow): Pro
     );
     if (agreed.guards.length) ctx.write(...agreed.guards);
   }
-  const paid = row.paid + payment.amount;
+  const credit = alone ? 0 : due - payment.amount;
+  if (credit > 0) {
+    const extra = await creditAgain(ctx, row, credit);
+    if (!extra) {
+      throw new ConflictError(
+        "The credit that went with this payment has been used since: refund the payment",
+        { order: row.id, rule: "credit_short" },
+      );
+    }
+    await spendCredit(ctx, row, credit, { extra, closes: true });
+  }
+  const paid = row.paid + payment.amount + credit;
   const settled = paid >= row.total;
   const next = await changeOrder(
     ctx,

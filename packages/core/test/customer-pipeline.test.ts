@@ -103,9 +103,14 @@ describe("default closed (criterion 1)", () => {
       "content.preview",
       // Stage 38 (ADR 0700): published words, searched as the public reads them.
       "content.search",
+      // Stage 155 (ADR 2150): their own credit and their children's; gift cards (ADR 2152).
+      "credit.mine",
       // Stage 34 step 4 (ADR 0693): whether a promo code applies to a basket; one answer for
       // every reason it does not.
       "discount.check",
+      "giftCard.add",
+      "giftCard.buy",
+      "giftCard.forSale",
       // Stage 35 step 8 (ADR 1640): an invoice read and paid by its link (or its quote's).
       "invoice.checkout",
       "invoice.view",
@@ -168,6 +173,7 @@ describe("default closed (criterion 1)", () => {
       "openingHours.now",
       // Stage 34 step 4 (ADR 0693): a promo code on their own pending order, and off it.
       "order.applyCode",
+      "order.applyGiftCard",
       // Stage 25 (ADR 0428): a customer starts, reads and cancels their own orders.
       "order.cancel",
       "order.checkout",
@@ -176,7 +182,10 @@ describe("default closed (criterion 1)", () => {
       "order.get",
       "order.quote",
       "order.removeCode",
+      "order.removeGiftCard",
       "order.start",
+      // Stage 155 (ADR 2151): what a checkout would charge, before it opens.
+      "order.toPay",
       "order.view",
       // Stage 144 (ADR 2041): which plans and classes fit the caller, or a live dependant.
       "person.agesFit",
@@ -231,6 +240,9 @@ describe("default closed (criterion 1)", () => {
       // Stage 34 step 4 (ADR 0693): a promo code checked against a basket, and put on or taken
       // off a guest's pending order by its token.
       "discount.check",
+      // Stage 155 (ADR 2152): a guest buys a gift card, and uses one by its code.
+      "giftCard.buy",
+      "giftCard.forSale",
       // Stage 35 step 8 (ADR 1640): an invoice read and paid by its link (or its quote's).
       "invoice.checkout",
       "invoice.view",
@@ -239,13 +251,17 @@ describe("default closed (criterion 1)", () => {
       // Stage 145 (ADR 2050): the website says the opening hours.
       "openingHours.now",
       "order.applyCode",
+      "order.applyGiftCard",
       "order.checkout",
       // Stage 37 step 3: a guest's delivery by the order's token (ADR 0682), a basket's quote
       // (ADR 0683).
       "order.delivery.get",
       "order.quote",
       "order.removeCode",
+      "order.removeGiftCard",
       "order.start",
+      // Stage 155 (ADR 2151): what a checkout would charge, before it opens.
+      "order.toPay",
       "order.view",
       // Stage 35 step 6 (ADR 0736): a quote's link, without an account.
       "quote.accept",
@@ -544,6 +560,9 @@ describe("the closed handler context (ADR 0413)", () => {
       "content.preview",
       // Stage 38 (ADR 0700): published words, searched as the public reads them.
       "content.search",
+      // Stage 155 (ADRs 2150, 2152): the ledger of credit and gift cards is core tables, read for
+      // the caller, a child they act for, the order they name or the code they typed only.
+      "credit.mine",
       // Stage 44 step 6 (ADR 0649): the desk origin's calls keep the database: an enrolled
       // device, a desk session and its acceptances are core tables, read for the request's own
       // credential and token only.
@@ -558,6 +577,9 @@ describe("the closed handler context (ADR 0413)", () => {
       // records and their uses read org-wide).
       "discount.check",
       "fixture.bookkeeping",
+      "giftCard.add",
+      "giftCard.buy",
+      "giftCard.forSale",
       // Stage 39 step 4 (ADR 0753): the hand-over page's calls keep the database: a hand-over and
       // a record's acceptance are core tables, read for the request's own cookie only, and the
       // record's facts are the host's own change.
@@ -627,6 +649,7 @@ describe("the closed handler context (ADR 0413)", () => {
       "openingHours.now",
       // Stage 34 step 4 (ADR 0693): the host reprices the caller's own pending order with a code.
       "order.applyCode",
+      "order.applyGiftCard",
       // Stage 25 (ADR 0428): the host itself starts and changes an order for the caller.
       "order.cancel",
       "order.checkout",
@@ -635,9 +658,12 @@ describe("the closed handler context (ADR 0413)", () => {
       "order.delivery.get",
       "order.quote",
       "order.removeCode",
+      "order.removeGiftCard",
       "order.start",
       // Stage 31a step 8 (ADR 0560): the host makes a drop-in booking held with its order.
       "order.startHeld",
+      // Stage 155 (ADR 2151): what a checkout would charge, before it opens.
+      "order.toPay",
       "order.view",
       // Stage 144 (ADR 2041): which plans and classes fit the caller, or a live dependant.
       "person.agesFit",

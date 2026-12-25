@@ -105,3 +105,7 @@ the code as they are.
 Two more base sections, `calendar` (order 0, before the packs') and `calendarLink` (order 91). The host
 lists both only while a shipped, active pack declares a `calendarEntry`. A shell with no part for one
 leaves it out, as with any base section.
+
+## Amended 2026-12-25 (stage 155, [ADR 2154](2154-what-the-business-owes-in-credit.md))
+The base sections gain `credit`, listed only for a customer who has had credit (or whose child has),
+or while there are gift cards that could be added. An app built before it does not draw it.

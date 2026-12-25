@@ -1,5 +1,6 @@
 // Which sections of My account a signed-in customer has (stage 48 step 5, ADR 0710). The base
-// sections always (Payment method only for someone who pays a subscription); a shipped pack's
+// sections always (Payment method only for someone who pays a subscription, credit only for someone
+// who has some or where there are gift cards); a shipped pack's
 // section when the pack is installed and active and the caller, or a child linked to them where
 // the object opens to guardians, holds a record of one of the objects its `portal` declaration
 // names in `has`, read through the seam (`ownReadSource`: their own records, never what is shared
@@ -18,6 +19,8 @@ import { OperationError } from "../errors.ts";
 import { getObject } from "../fields/index.ts";
 import type { HandlerContext } from "../operation.ts";
 import { inProductWords } from "../product.ts";
+import { giftCardsExist } from "../stored-value/gift-cards.ts";
+import { dependantsSql } from "../visibility/guardians.ts";
 import { ownReadSource } from "../visibility/index.ts";
 import { entryObjects } from "./calendar-entries.ts";
 
@@ -30,6 +33,8 @@ export const BASE_PORTAL_SECTIONS = [
   // pack has something to put on it (`calendarEntry`).
   { key: "calendar", label: "Calendar", order: 0 },
   { key: "orders", label: "Orders", order: 60 },
+  // Someone with credit, or a business with gift cards whose code could be added (stage 155).
+  { key: "credit", label: "{Term:business} credit", order: 65 },
   { key: "agreements", label: "Agreements", order: 70 },
   { key: "family", label: "Family", order: 80 },
   { key: "payment", label: "Payment method", order: 85 },
@@ -128,7 +133,14 @@ export async function portalOf(
     query: sql`EXISTS (SELECT 1 FROM core_subscription
       WHERE payer_person_id = ${me} AND state NOT IN ('ended', 'expired'))`,
   });
+  checks.push({
+    name: "credit",
+    query: sql`(EXISTS (SELECT 1 FROM core_stored_value
+        WHERE kind = 'credit' AND (person_id = ${me} OR person_id IN (${dependantsSql(me)})))
+      OR ${giftCardsExist})`,
+  });
   const held = new Set<string>();
+  let hasCredit = false;
   let paysSubscription = false;
   for (let at = 0; at < checks.length; at += CHECKS_PER_STATEMENT) {
     const part = checks.slice(at, at + CHECKS_PER_STATEMENT);
@@ -141,6 +153,7 @@ export async function portalOf(
     part.forEach((check, i) => {
       if (!row?.[`c${i}`]) return;
       if (check.name === "") paysSubscription = true;
+      else if (check.name === "credit") hasCredit = true;
       else held.add(check.name);
     });
   }
@@ -151,8 +164,8 @@ export async function portalOf(
       ? paysSubscription
       : s.key === "calendar" || s.key === "calendarLink"
         ? books
-        : true,
-  ).map((s) => ({ ...s, pack: null, web: null, native: null }));
+        : s.key !== "credit" || hasCredit,
+  ).map((s) => ({ ...s, label: inProductWords(s.label), pack: null, web: null, native: null }));
   for (const { pack, key, section } of candidates) {
     if (!section.has.some((name) => held.has(name))) continue;
     sections.push({

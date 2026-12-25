@@ -48,6 +48,7 @@ import { Route as AppInboxSavedRepliesRouteImport } from './routes/_app/inbox/sa
 import { Route as AppInboxTextsRouteImport } from './routes/_app/inbox/texts'
 import { Route as AppOrdersIndexRouteImport } from './routes/_app/orders/index'
 import { Route as AppOrdersIdRouteImport } from './routes/_app/orders/$id'
+import { Route as AppOrdersCreditRouteImport } from './routes/_app/orders/credit'
 import { Route as AppOrganisationsIndexRouteImport } from './routes/_app/organisations/index'
 import { Route as AppOrganisationsIdRouteImport } from './routes/_app/organisations/$id'
 import { Route as AppPeopleIndexRouteImport } from './routes/_app/people/index'
@@ -298,6 +299,11 @@ const AppOrdersIndexRoute = AppOrdersIndexRouteImport.update({
 const AppOrdersIdRoute = AppOrdersIdRouteImport.update({
   id: '/orders/$id',
   path: '/orders/$id',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppOrdersCreditRoute = AppOrdersCreditRouteImport.update({
+  id: '/orders/credit',
+  path: '/orders/credit',
   getParentRoute: () => AppRoute,
 } as any)
 const AppOrganisationsIndexRoute = AppOrganisationsIndexRouteImport.update({
@@ -638,6 +644,7 @@ export interface FileRoutesByFullPath {
   '/inbox/saved-replies': typeof AppInboxSavedRepliesRoute
   '/inbox/texts': typeof AppInboxTextsRoute
   '/orders/$id': typeof AppOrdersIdRoute
+  '/orders/credit': typeof AppOrdersCreditRoute
   '/organisations/$id': typeof AppOrganisationsIdRoute
   '/people/$id': typeof AppPeopleIdRoute
   '/settings/adjudicator': typeof AppSettingsAdjudicatorRoute
@@ -735,6 +742,7 @@ export interface FileRoutesByTo {
   '/inbox/saved-replies': typeof AppInboxSavedRepliesRoute
   '/inbox/texts': typeof AppInboxTextsRoute
   '/orders/$id': typeof AppOrdersIdRoute
+  '/orders/credit': typeof AppOrdersCreditRoute
   '/organisations/$id': typeof AppOrganisationsIdRoute
   '/people/$id': typeof AppPeopleIdRoute
   '/settings/adjudicator': typeof AppSettingsAdjudicatorRoute
@@ -834,6 +842,7 @@ export interface FileRoutesById {
   '/_app/inbox/saved-replies': typeof AppInboxSavedRepliesRoute
   '/_app/inbox/texts': typeof AppInboxTextsRoute
   '/_app/orders/$id': typeof AppOrdersIdRoute
+  '/_app/orders/credit': typeof AppOrdersCreditRoute
   '/_app/organisations/$id': typeof AppOrganisationsIdRoute
   '/_app/people/$id': typeof AppPeopleIdRoute
   '/_app/settings/adjudicator': typeof AppSettingsAdjudicatorRoute
@@ -933,6 +942,7 @@ export interface FileRouteTypes {
     | '/inbox/saved-replies'
     | '/inbox/texts'
     | '/orders/$id'
+    | '/orders/credit'
     | '/organisations/$id'
     | '/people/$id'
     | '/settings/adjudicator'
@@ -1030,6 +1040,7 @@ export interface FileRouteTypes {
     | '/inbox/saved-replies'
     | '/inbox/texts'
     | '/orders/$id'
+    | '/orders/credit'
     | '/organisations/$id'
     | '/people/$id'
     | '/settings/adjudicator'
@@ -1128,6 +1139,7 @@ export interface FileRouteTypes {
     | '/_app/inbox/saved-replies'
     | '/_app/inbox/texts'
     | '/_app/orders/$id'
+    | '/_app/orders/credit'
     | '/_app/organisations/$id'
     | '/_app/people/$id'
     | '/_app/settings/adjudicator'
@@ -1487,6 +1499,13 @@ declare module '@tanstack/react-router' {
       path: '/orders/$id'
       fullPath: '/orders/$id'
       preLoaderRoute: typeof AppOrdersIdRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/orders/credit': {
+      id: '/_app/orders/credit'
+      path: '/orders/credit'
+      fullPath: '/orders/credit'
+      preLoaderRoute: typeof AppOrdersCreditRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/organisations/': {
@@ -1912,6 +1931,7 @@ interface AppRouteChildren {
   AppInboxSavedRepliesRoute: typeof AppInboxSavedRepliesRoute
   AppInboxTextsRoute: typeof AppInboxTextsRoute
   AppOrdersIdRoute: typeof AppOrdersIdRoute
+  AppOrdersCreditRoute: typeof AppOrdersCreditRoute
   AppOrganisationsIdRoute: typeof AppOrganisationsIdRoute
   AppPeopleIdRoute: typeof AppPeopleIdRoute
   AppSettingsAdjudicatorRoute: typeof AppSettingsAdjudicatorRoute
@@ -1987,6 +2007,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppInboxSavedRepliesRoute: AppInboxSavedRepliesRoute,
   AppInboxTextsRoute: AppInboxTextsRoute,
   AppOrdersIdRoute: AppOrdersIdRoute,
+  AppOrdersCreditRoute: AppOrdersCreditRoute,
   AppOrganisationsIdRoute: AppOrganisationsIdRoute,
   AppPeopleIdRoute: AppPeopleIdRoute,
   AppSettingsAdjudicatorRoute: AppSettingsAdjudicatorRoute,

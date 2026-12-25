@@ -1,5 +1,5 @@
 // My account (stage 48), for the mobile app's Account tab: the signed-in customer's own area, a
-// list of sections, each opening on its own screen. The base sections come with it: Orders,
+// list of sections, each opening on its own screen. The base sections come with it: Orders, credit,
 // Agreements, Family, Payment method (only for someone who pays a subscription), Your details,
 // Contact preferences (stage 30), Phone calendar (the link a calendar app follows) and Sign-in and
 // devices. The packs' sections are passed in `sections`, each the pack's own screen,
@@ -30,12 +30,14 @@ import {
   type AccountSignIn,
   type AgreementsHooks,
   type CalendarHooks,
+  type CreditHooks,
   portalSections,
 } from "@composable-os/client";
 import { type ComponentType, createElement, type ReactNode, useMemo, useState } from "react";
 import { Linking, SafeAreaView, StyleSheet, Text, View } from "react-native";
 import { NeedsAttention } from "../native-account-attention/attention.tsx";
 import { ContactPreferences } from "../native-account-contact/contact.tsx";
+import { YourCredit } from "../native-account-credit/credit.tsx";
 import { DeleteAccount } from "../native-account-delete/delete.tsx";
 import { YourDetails } from "../native-account-details/details.tsx";
 import { SignInAndDevices } from "../native-account-devices/devices.tsx";
@@ -122,6 +124,7 @@ export function AccountScreen({
   title = "My account",
   account,
   agreements,
+  credit,
   calendarLink,
   sections = [],
   rows = [],
@@ -140,6 +143,8 @@ export function AccountScreen({
   account: Hooks;
   agreements: Pick<AgreementsHooks, "useDue" | "useMine" | "useAcceptance" | "useAccept"> &
     Partial<Pick<AgreementsHooks, "useAsked" | "useAsk" | "useAskBusiness">>;
+  /** The credit hooks (`createCreditHooks`). Without them the credit section is not shown. */
+  credit?: Pick<CreditHooks, "useCredit" | "useAddGiftCard">;
   /**
    * The link the phone's own calendar app follows (`createCalendarHooks`), and the host's address it
    * starts with. Left out, the account has no Phone calendar. The calendar itself is a tab or a
@@ -212,6 +217,7 @@ export function AccountScreen({
   const base: Record<string, () => ReactNode> = {
     ...(calendarLink ? { calendarLink: () => <CalendarLink {...calendarLink} /> } : {}),
     orders: () => <YourOrders account={account} openUrl={openUrl} onManage={manage} />,
+    ...(credit ? { credit: () => <YourCredit credit={credit} /> } : {}),
     family: () => <YourFamily account={account} />,
     payment: () => <PaymentMethod onManage={manage} />,
     details: () => <YourDetails account={account} signIn={signIn} />,

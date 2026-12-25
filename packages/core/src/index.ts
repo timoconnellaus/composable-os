@@ -539,6 +539,12 @@ export * from "./stock/counted-as.ts";
 export * from "./stock/index.ts";
 export * from "./stock/low.ts";
 export * from "./stock/moves.ts";
+export {
+  confirmCreditOrders,
+  ordersWorkDue,
+  sendGiftCards,
+} from "./stored-value/mail.ts";
+export { GIFT_CARD_LINE } from "./stored-value/pay.ts";
 export * from "./subscriptions/index.ts";
 export * from "./support.ts";
 export * from "./sync/ingest.ts";

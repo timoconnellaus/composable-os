@@ -23,6 +23,7 @@ import {
   ageRefusal,
   asksBirthDate,
   forgetAfter,
+  type PayingOrder,
   purchaseErrorWords,
   type RefusedDocument,
   withAgreements,
@@ -60,6 +61,7 @@ import {
 } from "../ui-select/select.tsx";
 import { MemberAgreementStep } from "../web-agree/agreement-step.tsx";
 import { BirthDateStep } from "../web-birth-date/birth-date-step.tsx";
+import { type PayHooks, PayOrder } from "../web-pay/pay.tsx";
 import {
   TimetableView,
   type TimetableViewProps,
@@ -237,6 +239,7 @@ function timetableGroup(
 export function Timetable({
   bookings,
   agreements,
+  credit,
   from,
   to,
   payReturnUrl,
@@ -244,6 +247,11 @@ export function Timetable({
   bookings: Hooks;
   /** For what must be agreed to first, shown inline. Without it, the refusal is only named. */
   agreements?: TimetableAgreements;
+  /**
+   * For credit and gift cards, used before the card (`createCreditHooks`). Left out, the payment
+   * page opens straight away.
+   */
+  credit?: PayHooks;
   /** The first moment shown (ISO 8601); the host's default is now. */
   from?: string;
   to?: string;
@@ -273,12 +281,24 @@ export function Timetable({
     documents: RefusedDocument[];
     then: "book" | "pay";
   } | null>(null);
+  // The order started, when credit or a gift card may pay some of it first.
+  const [paying, setPaying] = useState<PayingOrder | null>(null);
   // Whose date of birth the host needs first, for which class, and whether booking or paying.
   const [needs, setNeeds] = useState<{
     klass: TimetableClass;
     asked: AgeRefusal & { personId: string };
     then: "book" | "pay";
   } | null>(null);
+  if (paying && credit && payReturnUrl) {
+    return (
+      <PayOrder
+        credit={credit}
+        order={paying}
+        returnUrl={payReturnUrl}
+        onBack={() => setPaying(null)}
+      />
+    );
+  }
   if (timetable.isPending) return <p aria-busy="true">Loading the timetable…</p>;
   if (timetable.error || !timetable.data) {
     return <FieldError>We could not load the timetable. Try again soon.</FieldError>;
@@ -374,6 +394,10 @@ export function Timetable({
     if (birthDateAsked(klass, held, "pay")) return;
     if (held.result === "refused") {
       done(refusalMessage(held, klass.timeZone));
+      return;
+    }
+    if (credit) {
+      setPaying({ id: held.orderId });
       return;
     }
     const page = await buy.checkout.mutateAsync({ id: held.orderId, returnUrl: payReturnUrl });

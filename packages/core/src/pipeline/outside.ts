@@ -242,6 +242,11 @@ function outsideError(error: unknown): OperationError {
   if (typed.code === "conflict" && (typed.details as { rule?: unknown })?.rule === "trial_held") {
     return typed;
   }
+  // Their own credit, used for something else a moment before (migration 2350, ADR 2150): told to
+  // look again, and no more than that.
+  if (typed.code === "conflict" && (typed.details as { rule?: unknown })?.rule === "credit_short") {
+    return typed;
+  }
   // Their own second order for something sold once per Person, started at the same moment
   // (migration 0581, ADR 0512): told it is held, and no more than that.
   if (

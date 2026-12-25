@@ -857,29 +857,31 @@ const orderMoves: MoveHook = async (outer, move) => {
 
 /**
  * The lines of an order that move a record (`sellable.moves`, ADR 0560: a drop-in), each with
- * whether its record is in its paid state now. Such an order is paid in full or not at all: its
+ * whether its record is in its paid state now and whose it is. Such an order is paid in full or not at all: its
  * record moves once, at the first payment, and there is no move back from paid (ADR 0694).
  */
 export async function movedRecords(
   ctx: HandlerContext,
   orderId: string,
-): Promise<{ object: string; recordId: string; paid: boolean }[]> {
+): Promise<{ object: string; recordId: string; paid: boolean; personId: string | null }[]> {
   const lines = await ctx.db
     .selectFrom("core_order_line")
     .select(["object_type", "record_id"])
     .where("order_id", "=", orderId)
     .execute();
-  const out: { object: string; recordId: string; paid: boolean }[] = [];
+  const out: { object: string; recordId: string; paid: boolean; personId: string | null }[] = [];
   for (const line of lines) {
     const object = getObject(line.object_type);
     const moves = movesOf(object);
     const field = object?.states?.field;
     if (!object || !moves || !field) continue;
     const values = await storedValues(ctx, object, line.record_id);
+    const owner = object.customer ? values?.[object.customer.field] : null;
     out.push({
       object: line.object_type,
       recordId: line.record_id,
       paid: values?.[field] === moves.paid,
+      personId: typeof owner === "string" ? owner : null,
     });
   }
   return out;

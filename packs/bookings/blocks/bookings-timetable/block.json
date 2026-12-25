@@ -12,6 +12,9 @@
     "order.checkout",
     "me.agreements.due",
     "me.agreements.accept",
+    "order.toPay",
+    "order.applyGiftCard",
+    "order.removeGiftCard",
     "me.birthDate.set"
   ],
   "files": [
@@ -31,7 +34,8 @@
     "ui-at-width",
     "ui-dialog",
     "ui-page-layout",
-    "ui-queue"
+    "ui-queue",
+    "web-pay"
   ],
   "packages": {
     "@composable-os/client": "*",

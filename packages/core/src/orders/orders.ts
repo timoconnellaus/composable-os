@@ -534,6 +534,8 @@ export interface NewOrder {
    * `priced` built from the invoice's. No operation takes it from its input.
    */
   invoice?: InvoiceOrder | undefined;
+  /** Platform code only: no discount or member's price applies (a gift card, ADR 2152). */
+  noDeal?: boolean | undefined;
 }
 
 /** An adjustment an invoice brings to its order (ADR 0731): the document's own money off. */
@@ -613,7 +615,7 @@ export async function createOrder(ctx: HandlerContext, input: NewOrder): Promise
       code: input.code,
       dealBuyer,
       priced: input.priced,
-      noDeal: Boolean(input.invoice),
+      noDeal: Boolean(input.invoice) || input.noDeal === true,
       guesses: ctx.guesses,
     },
   );

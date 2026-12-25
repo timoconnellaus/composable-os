@@ -8,11 +8,18 @@
 // - idempotency keys are remembered per class, so a key another caller used never answers the
 //   host's send (and the host's never answers theirs); and an ordinary caller's per caller
 //   (`keySpaceOf`, issue #286), so one caller never pre-claims another's key;
-// - `listSent()` shows the host's agreements, sign-in and orders mail only to that same queue.
+// - `listSent()` shows the host's agreements, sign-in, orders and gift card mail only to that same queue.
 //
 // No imports: cos-runner's fake outbox uses this same module.
 
-export type QueueClass = "agreements" | "sign-in" | "routine" | "orders" | "invoices" | "caller";
+export type QueueClass =
+  | "agreements"
+  | "sign-in"
+  | "routine"
+  | "orders"
+  | "invoices"
+  | "gift-cards"
+  | "caller";
 
 /** The classes whose sends only the same class may list. */
 export const HOST_PRIVATE_CLASSES: ReadonlySet<QueueClass> = new Set([
@@ -20,6 +27,7 @@ export const HOST_PRIVATE_CLASSES: ReadonlySet<QueueClass> = new Set([
   "sign-in",
   "orders",
   "invoices",
+  "gift-cards",
 ]);
 
 async function answers(queue: unknown, method: string): Promise<unknown> {
@@ -44,6 +52,8 @@ export async function queueClassOf(queue: unknown): Promise<QueueClass> {
   if (purpose === "orders") return "orders";
   // A quote's or an invoice's email (ADR 1630): the only queue that may attach the document.
   if (purpose === "invoices") return "invoices";
+  // A gift card's email (ADR 2152): who it went to is the host's alone.
+  if (purpose === "gift-cards") return "gift-cards";
   if (typeof purpose === "string") return "caller";
   if ((await answers(queue, "isHostAgreementMail")) === true) return "agreements";
   if ((await answers(queue, "isHostSignInMail")) === true) return "sign-in";

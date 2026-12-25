@@ -20,6 +20,7 @@ import {
   agreementRefusal,
   asksBirthDate,
   forgetAfter,
+  type PayingOrder,
   purchaseErrorWords,
   type RefusedDocument,
   withAgreements,
@@ -35,6 +36,7 @@ import { useForgetOnLeave } from "../ui-hooks/use-forget-on-leave.ts";
 import { Input } from "../ui-input/input.tsx";
 import { GuestAgreementStep, MemberAgreementStep } from "../web-agree/agreement-step.tsx";
 import { BirthDateStep } from "../web-birth-date/birth-date-step.tsx";
+import { type PayHooks, PayOrder } from "../web-pay/pay.tsx";
 
 /** The agreements hooks the inline step uses: a member's (due, accept) and a visitor's (words). */
 export type PassesAgreements = Pick<AgreementsHooks, "useDue" | "useAccept" | "useGuestVersions">;
@@ -42,6 +44,7 @@ export type PassesAgreements = Pick<AgreementsHooks, "useDue" | "useAccept" | "u
 export function Passes({
   memberships,
   agreements,
+  credit,
   returnUrl,
   signedIn,
   signInUrl,
@@ -51,6 +54,11 @@ export function Passes({
     Partial<Pick<MembershipsHooks, "useGiveBirthDate">>;
   /** For what must be agreed to first, shown inline. Without it, the refusal is only named. */
   agreements?: PassesAgreements;
+  /**
+   * For credit and gift cards, used before the card (`createCreditHooks`). Left out, the payment
+   * page opens straight away.
+   */
+  credit?: PayHooks | undefined;
   /** Where the provider's page sends the buyer back to (one of the host's listed origins). */
   returnUrl: string;
   /** A signed-in customer buys as themselves; a guest gives their email. */
@@ -75,7 +83,19 @@ export function Passes({
   // A member's "a copy is on its way", for the pass they agreed for.
   const [said, setSaid] = useState<{ id: string; words: string } | null>(null);
   const [busy, setBusy] = useState(false);
+  // The order started, when credit or a gift card may pay some of it first.
+  const [paying, setPaying] = useState<PayingOrder | null>(null);
   useForgetOnLeave(() => setAgreed(null));
+  if (paying && credit) {
+    return (
+      <PayOrder
+        credit={credit}
+        order={paying}
+        returnUrl={returnUrl}
+        onBack={() => setPaying(null)}
+      />
+    );
+  }
   if (isPending) return <p aria-busy="true">Loading the passes…</p>;
   if (error || !data) return <FieldError>We could not load the passes.</FieldError>;
   if (!data.passTypes.length) return <EmptyState title="No passes are on sale yet." />;
@@ -112,6 +132,10 @@ export function Passes({
       const order = outcome.value;
       // Recorded with the order: nothing of it is kept here any more.
       setAgreed(null);
+      if (credit) {
+        setPaying({ id: order.id, token: order.token });
+        return;
+      }
       const page = await forgetAfter(checkout, {
         id: order.id,
         ...(order.token ? { token: order.token } : {}),

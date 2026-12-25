@@ -201,6 +201,18 @@ const AFTER_ROSTER: readonly Rule[] = [
     "settings:manage",
     "Approving a discount over the limit needs an admin",
   ),
+  // Credit over a member of staff's limit, or asked by an AI, and a gift card sent to another
+  // address (stage 155, ADRs 2152 and 2153): each hands someone money to spend, so whoever asked
+  // cannot approve it for themselves unless they are an admin.
+  personWhoseRole(
+    (t) =>
+      t.operation === "credit.give" ||
+      t.operation === "credit.takeBack" ||
+      t.operation === "giftCard.resend",
+    "Credit is approved by a person",
+    "settings:manage",
+    "Approving credit or a gift card's new address needs an admin",
+  ),
 ];
 
 function check(rules: readonly Rule[], approver: Approver, targets: readonly ApproverTarget[]) {

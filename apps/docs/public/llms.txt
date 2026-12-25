@@ -226,6 +226,12 @@
 - [Consent to be contacted: operations](https://docs.composableos.dev/capabilities/contact/operations/)
 - [Consent to be contacted: permissions](https://docs.composableos.dev/capabilities/contact/permissions/)
 - [Consent to be contacted: screens](https://docs.composableos.dev/capabilities/contact/screens/)
+- [Credit and gift cards: behaviours](https://docs.composableos.dev/capabilities/credit/behaviours/)
+- [Credit and gift cards: decisions](https://docs.composableos.dev/capabilities/credit/decisions/)
+- [Credit and gift cards](https://docs.composableos.dev/capabilities/credit/): One balance a person has with the business. Refunds, gifts and gift cards go into it, it pays first at any checkout that is not a plan, and every change is a line that is never edited.
+- [Credit and gift cards: operations](https://docs.composableos.dev/capabilities/credit/operations/)
+- [Credit and gift cards: permissions](https://docs.composableos.dev/capabilities/credit/permissions/)
+- [Credit and gift cards: screens](https://docs.composableos.dev/capabilities/credit/screens/)
 - [Finance: behaviours](https://docs.composableos.dev/capabilities/finance/behaviours/)
 - [Finance: decisions](https://docs.composableos.dev/capabilities/finance/decisions/)
 - [Finance](https://docs.composableos.dev/capabilities/finance/): The business's figures for the books, by the business's own day. Day summaries, Sales, Tax, Refunds and the payment provider's payouts, a monthly close that keeps a month exactly as it was, and one CSV file per report for its accountant.
@@ -343,6 +349,7 @@
 - [memberships-staff-holdings](https://docs.composableos.dev/reference/blocks/memberships-staff-holdings/): For staff (stage 32b): one person's memberships and passes, with what each allows and what is left, as the host counts it; giving a pass by hand or voiding one given by hand, with a reason; and pausing their membership for a set time or ending a pause (stage 32b, decision 10: the host holds the plan's shortest and longest pause and asks the provider; the membership shows paused once the provider confirms).
 - [native-account-attention](https://docs.composableos.dev/reference/blocks/native-account-attention/): Needs your attention (stage 48), for the mobile app: the top of the Account tab.
 - [native-account-contact](https://docs.composableos.dev/reference/blocks/native-account-contact/): Contact preferences (stage 30, ADR 0675), for the mobile app: each kind of message the signed-in customer may get, on each channel it goes by, and the same for each child they act for.
+- [native-account-credit](https://docs.composableos.dev/reference/blocks/native-account-credit/): Credit (stage 155), for the mobile app: what the signed-in customer has to spend with the business, what is kept for an order they haven't paid yet, what runs out next, and what went in and out, newest first, in plain words.
 - [native-account-delete](https://docs.composableos.dev/reference/blocks/native-account-delete/): Delete my account (stage 48), for the mobile app: the same two steps as the web's (`web-account-delete`), in the app (ADR 0714: deleting is not money, so it works here).
 - [native-account-details](https://docs.composableos.dev/reference/blocks/native-account-details/): Your details (stage 48), for the mobile app: the signed-in customer's name and phone, to change, and the address they sign in with.
 - [native-account-devices](https://docs.composableos.dev/reference/blocks/native-account-devices/): Sign-in and devices (stage 48), for the mobile app: every place the signed-in customer is signed in, when each began and was last used, and signing one out.
@@ -506,6 +513,7 @@
 - [ui-weekly-times](https://docs.composableos.dev/reference/blocks/ui-weekly-times/): When something is on each week (the owner, 2026-12-17): one row per time, with the days it is on as buttons, as a repeating event in a calendar app.
 - [web-account-attention](https://docs.composableos.dev/reference/blocks/web-account-attention/): Needs your attention (stage 48), for the web: the top of My account.
 - [web-account-contact](https://docs.composableos.dev/reference/blocks/web-account-contact/): Contact preferences (stage 30, ADR 0675), for the web: each kind of message the signed-in customer may get, on each channel it goes by, and the same for each child they act for.
+- [web-account-credit](https://docs.composableos.dev/reference/blocks/web-account-credit/): Credit (stage 155), for the web: what the signed-in customer has to spend with the business, what is kept for an order they haven't paid yet, what runs out next, and what went in and out, newest first, in plain words.
 - [web-account-delete](https://docs.composableos.dev/reference/blocks/web-account-delete/): Delete my account (stage 48), for the web.
 - [web-account-details](https://docs.composableos.dev/reference/blocks/web-account-details/): Your details (stage 48), for the web: the signed-in customer's name and phone, to change, and the address they sign in with.
 - [web-account-devices](https://docs.composableos.dev/reference/blocks/web-account-devices/): Sign-in and devices (stage 48), for the web: every place the signed-in customer is signed in (browsers and the app on their devices), when each began and was last used, and signing one out.
@@ -520,8 +528,10 @@
 - [web-birth-date](https://docs.composableos.dev/reference/blocks/web-birth-date/): A date of birth asked for in place (stage 144, ADR 2041), for a web block that books, buys or joins: shown when the host refused the call for want of one (`birth_date_needed`).
 - [web-calendar](https://docs.composableos.dev/reference/blocks/web-calendar/): The customer's calendar (stage 142, ADR 2020), for the web: everything booked for them and the children they act for, whichever pack it is: a month to press a day of, and the list under it by day.
 - [web-conversation](https://docs.composableos.dev/reference/blocks/web-conversation/): A person's texts (stage 98, ADR 1320), for the web: every text to and from one person, with the box to write the next one under them.
+- [web-gift-card](https://docs.composableos.dev/reference/blocks/web-gift-card/): Buying a gift card (stage 155), for the web: an amount, who it is for and their email, a message, and the day it is sent.
 - [web-my-agreements](https://docs.composableos.dev/reference/blocks/web-my-agreements/): My agreements (stage 44 step 5), for the web: what the signed-in member, and each child linked to them, has agreed to (each document, the version, when, how and by whom), what is due (with a notice when a document changed and must be agreed to again), the signed PDF, and a health form's answers to update.
 - [web-note-composer](https://docs.composableos.dev/reference/blocks/web-note-composer/): The note composer (stage 56 step 2), for the web: a staff screen writes a note about a Person (and, beside them, a class, a session, a job): it picks a kind, fills the kind's template (or writes the note, for a kind with none) and picks who reads it from the levels the host lists for that kind.
+- [web-pay](https://docs.composableos.dev/reference/blocks/web-pay/): The step before the payment page (stage 155), for the web: what is due, what a gift card and the customer's own credit pay of it, and what is left for the card.
 - [web-sign-in](https://docs.composableos.dev/reference/blocks/web-sign-in/): Sign-in with a code by email, for the web app, built on the web base layer.
 - [The cos command](https://docs.composableos.dev/reference/cli/): Every command of the cos CLI, as its own help gives them.
 - [accounting](https://docs.composableos.dev/reference/gatekeepers/accounting/): The accounting contract every accounting gatekeeper implements: its types, input checks, action descriptions, a fake accounting system and the conformance suite, run as a module of the connections process.
@@ -565,6 +575,7 @@
 - [contact.* operations](https://docs.composableos.dev/reference/operations/contact/): The core operations named contact.*
 - [content.* operations](https://docs.composableos.dev/reference/operations/content/): The core operations named content.*
 - [conversation.* operations](https://docs.composableos.dev/reference/operations/conversation/): The core operations named conversation.*
+- [credit.* operations](https://docs.composableos.dev/reference/operations/credit/): The core operations named credit.*
 - [creditNote.* operations](https://docs.composableos.dev/reference/operations/creditnote/): The core operations named creditNote.*
 - [customer.* operations](https://docs.composableos.dev/reference/operations/customer/): The core operations named customer.*
 - [dashboard.* operations](https://docs.composableos.dev/reference/operations/dashboard/): The core operations named dashboard.*
@@ -584,6 +595,7 @@
 - [file.* operations](https://docs.composableos.dev/reference/operations/file/): The core operations named file.*
 - [finance.* operations](https://docs.composableos.dev/reference/operations/finance/): The core operations named finance.*
 - [followUp.* operations](https://docs.composableos.dev/reference/operations/followup/): The core operations named followUp.*
+- [giftCard.* operations](https://docs.composableos.dev/reference/operations/giftcard/): The core operations named giftCard.*
 - [handover.* operations](https://docs.composableos.dev/reference/operations/handover/): The core operations named handover.*
 - [import.* operations](https://docs.composableos.dev/reference/operations/import/): The core operations named import.*
 - [inbox.* operations](https://docs.composableos.dev/reference/operations/inbox/): The core operations named inbox.*
