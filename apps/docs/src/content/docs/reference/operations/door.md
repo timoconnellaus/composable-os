@@ -90,7 +90,7 @@ What happened at a location's door, newest first, for up to 90 days: each time t
 
 ## door.may
 
-Whether a person may come in at a location right now, and the first thing that stops them: a hold, no plan, closed, outside their plan's times, too young when nobody is on, something to sign, money owed. Also what they are booked into about now. asked code judges it as the door code on their own phone is; desk as staff and the check-in tablet do. Read-only.
+Whether a person may come in at a location right now, and the first thing that stops them: a hold, no plan, closed, outside their plan's times, something they need first, too young when nobody is on, something to sign, money owed. Also what they are booked into about now. asked code judges it as the door code on their own phone is; desk as staff and the check-in tablet do. Read-only.
 
 |  |  |
 | --- | --- |
@@ -112,7 +112,7 @@ Whether a person may come in at a location right now, and the first thing that s
 | --- | --- | --- | --- | --- |
 | `comeIn` | boolean | yes |   |   |
 | `reason` | object or null | yes |   |   |
-| `reason.code` | `"on_hold"`, `"paused"`, `"no_plan"`, `"not_here"`, `"closed"`, `"plan_hours"`, `"bookings_only"`, `"staffed_only"`, `"birth_date_needed"`, `"too_young"`, `"sign_alone"`, `"sign"`, `"owing"` | yes |   |   |
+| `reason.code` | `"on_hold"`, `"paused"`, `"no_plan"`, `"not_here"`, `"closed"`, `"plan_hours"`, `"bookings_only"`, `"staffed_only"`, `"needs"`, `"birth_date_needed"`, `"too_young"`, `"sign_alone"`, `"sign"`, `"owing"` | yes |   |   |
 | `reason.label` | string | yes |   | What stops them, in a few words, for staff |
 | `reason.words` | string or null | yes |   | The sentence the person reads; null for an AI |
 | `reason.step` | `"message"`, `"pay"`, `"sign"`, `"birth_date"`, `"book"`, `"plans"`, `"wait"` | yes |   | What puts it right |
@@ -157,6 +157,13 @@ Read how people get in at a location: staff let them in, or one door code shown 
 | `helpPhone` | any | yes |   | Who to call after hours, shown when nobody is on |
 | `defibrillator` | any | yes |   | Where it is, shown when nobody is on |
 | `firstAid` | any | yes |   | Where the kit is, shown when nobody is on |
+| `needs` | object or null | yes |   | Levels or skills people must have first (needs.choices lists them); null: nothing |
+| `needs.match` | `"all"`, `"any"` | yes | default `"all"` | All of the items, or any one |
+| `needs.under` | integer or null | yes | default `null` | Only people under this age need it; null: everyone |
+| `needs.items` | array of object | yes | at least 1, at most 10 |   |
+| `needs.items[].of` | string | yes | min length 1, max length 81 | The object: levels.level, levels.skill |
+| `needs.items[].id` | string | yes | min length 1, max length 64 |   |
+| `needs.items[].upTo` | string |   | min length 1, max length 64 | For a level: no higher than this one |
 | `code` | object or null | yes |   | When the code was last set, and by whom; null: none is set |
 | `code.setAt` | string | yes |   |   |
 | `code.setBy` | string or null | yes |   |   |
@@ -203,6 +210,13 @@ Change how people get in at a location. Only what is given changes. way code nee
 | `helpPhone` | string or null |   |   | Who to call after hours, shown when nobody is on |
 | `defibrillator` | string or null |   |   | Where it is, shown when nobody is on |
 | `firstAid` | string or null |   |   | Where the kit is, shown when nobody is on |
+| `needs` | object or null |   |   | Levels or skills people must have first (needs.choices lists them); null: nothing |
+| `needs.match` | `"all"`, `"any"` |   | default `"all"` | All of the items, or any one |
+| `needs.under` | integer or null |   | default `null` | Only people under this age need it; null: everyone |
+| `needs.items` | array of object | yes | at least 1, at most 10 |   |
+| `needs.items[].of` | string | yes | min length 1, max length 81 | The object: levels.level, levels.skill |
+| `needs.items[].id` | string | yes | min length 1, max length 64 |   |
+| `needs.items[].upTo` | string |   | min length 1, max length 64 | For a level: no higher than this one |
 | `plans` | array of object |   | at most 100 |   |
 | `plans[].object` | string | yes | min length 1, max length 81 |   |
 | `plans[].id` | string | yes | min length 1, max length 64 |   |

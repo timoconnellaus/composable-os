@@ -52,7 +52,7 @@ Check a person in: they came, with or without something booked. What they are bo
 | `personId` | string | yes | min length 1, max length 64 | The person (per_…) |
 | `location` | string |   | min length 1, max length 64 | The location (loc_…); left out, the main one |
 | `anyway` | object |   |   | Let them in although something stops them. Kept with the visit. |
-| `anyway.rules` | array of `"on_hold"`, `"paused"`, `"no_plan"`, `"not_here"`, `"closed"`, `"plan_hours"`, `"bookings_only"`, `"staffed_only"`, `"birth_date_needed"`, `"too_young"`, `"sign_alone"`, `"sign"`, `"owing"` | yes | at least 1, at most 13 | The reasons you were shown. Any other still stops them |
+| `anyway.rules` | array of `"on_hold"`, `"paused"`, `"no_plan"`, `"not_here"`, `"closed"`, `"plan_hours"`, `"bookings_only"`, `"staffed_only"`, `"needs"`, `"birth_date_needed"`, `"too_young"`, `"sign_alone"`, `"sign"`, `"owing"` | yes | at least 1, at most 14 | The reasons you were shown. Any other still stops them |
 | `anyway.reason` | string | yes | min length 1, max length 300 | Why, in your words |
 
 ### Output
@@ -61,7 +61,7 @@ Check a person in: they came, with or without something booked. What they are bo
 | --- | --- | --- | --- | --- |
 | `result` | `"checked_in"`, `"already"`, `"refused"` | yes |   |   |
 | `reason` | object or null | yes |   |   |
-| `reason.code` | `"on_hold"`, `"paused"`, `"no_plan"`, `"not_here"`, `"closed"`, `"plan_hours"`, `"bookings_only"`, `"staffed_only"`, `"birth_date_needed"`, `"too_young"`, `"sign_alone"`, `"sign"`, `"owing"` | yes |   |   |
+| `reason.code` | `"on_hold"`, `"paused"`, `"no_plan"`, `"not_here"`, `"closed"`, `"plan_hours"`, `"bookings_only"`, `"staffed_only"`, `"needs"`, `"birth_date_needed"`, `"too_young"`, `"sign_alone"`, `"sign"`, `"owing"` | yes |   |   |
 | `reason.label` | string | yes |   | What stops them, in a few words, for staff |
 | `reason.words` | string or null | yes |   | The sentence the person reads; null for an AI |
 | `reason.step` | `"message"`, `"pay"`, `"sign"`, `"birth_date"`, `"book"`, `"plans"`, `"wait"` | yes |   | What puts it right |

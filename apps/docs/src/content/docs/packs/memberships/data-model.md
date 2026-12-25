@@ -20,7 +20,7 @@ A membership: unlimited classes, or a number a week or a month, of the class typ
 | Title field | `title` |
 | Listed in | the menu, in its suggested place |
 | Suggested place | `people`, position 30 |
-| Behaviours | [`ages`](/reference/behaviours/#ages), [`public`](/reference/behaviours/#public), [`sellable`](/reference/behaviours/#sellable), [`agreements`](/reference/behaviours/#agreements) |
+| Behaviours | [`ages`](/reference/behaviours/#ages), [`needs`](/reference/behaviours/#needs), [`public`](/reference/behaviours/#public), [`sellable`](/reference/behaviours/#sellable), [`agreements`](/reference/behaviours/#agreements) |
 
 ### Fields
 
@@ -45,6 +45,7 @@ A membership: unlimited classes, or a number a week or a month, of the class typ
 | `agesFrom` | `number` | Ages from |   | min 0; max 120; a person's to change | The youngest it is for. Empty: no youngest. |
 | `agesTo` | `number` | Ages to |   | min 0; max 120; a person's to change | The oldest it is for, included. Empty: no oldest. |
 | `agesIn` | `select` | Ages in |   | one of `years`, `months`; a person's to change | Years, or months for little ones. Empty: years. |
+| `needs` | `document` | Needs |   | a person's to change | What someone must have first: levels (this or higher, or no higher than `upTo`) and skills, all of them or any one (`match`), for everyone or only people under an age (`under`). needs.choices lists what can be asked for. Empty: nothing. |
 | `trialDays` | `number` | Free trial (days) |   | min 0; max 90 | Empty or 0: charged from the start. A person gets one trial on any plan. |
 | `includesOnline` | `boolean` | Includes online courses |   |   | Members on this plan get every online course, online programs included, at no extra cost. |
 | `pauseMinDays` | `number` | Shortest pause (days) |   | min 1; max 366 | Staff pause a membership for at least this long. Empty: 1 day. |
@@ -73,6 +74,9 @@ A membership: unlimited classes, or a number a week or a month, of the class typ
     "to": "agesTo",
     "in": "agesIn"
   },
+  "needs": {
+    "field": "needs"
+  },
   "public": {
     "read": [
       "title",
@@ -91,6 +95,7 @@ A membership: unlimited classes, or a number a week or a month, of the class typ
       "agesFrom",
       "agesTo",
       "agesIn",
+      "needs",
       "trialDays",
       "opensDays",
       "closesMinutes"
@@ -509,7 +514,7 @@ A pass bought once: a class pack of N that expires, a drop-in (a pass of one), o
 | Title field | `title` |
 | Listed in | the menu, in its suggested place |
 | Suggested place | `people`, position 32 |
-| Behaviours | [`byHand`](/reference/behaviours/#byhand), [`ages`](/reference/behaviours/#ages), [`public`](/reference/behaviours/#public), [`sellable`](/reference/behaviours/#sellable), [`agreements`](/reference/behaviours/#agreements) |
+| Behaviours | [`byHand`](/reference/behaviours/#byhand), [`ages`](/reference/behaviours/#ages), [`needs`](/reference/behaviours/#needs), [`public`](/reference/behaviours/#public), [`sellable`](/reference/behaviours/#sellable), [`agreements`](/reference/behaviours/#agreements) |
 
 ### Fields
 
@@ -532,6 +537,7 @@ A pass bought once: a class pack of N that expires, a drop-in (a pass of one), o
 | `agesFrom` | `number` | Ages from |   | min 0; max 120; a person's to change | The youngest it is for. Empty: no youngest. |
 | `agesTo` | `number` | Ages to |   | min 0; max 120; a person's to change | The oldest it is for, included. Empty: no oldest. |
 | `agesIn` | `select` | Ages in |   | one of `years`, `months`; a person's to change | Years, or months for little ones. Empty: years. |
+| `needs` | `document` | Needs |   | a person's to change | What someone must have first: levels (this or higher, or no higher than `upTo`) and skills, all of them or any one (`match`), for everyone or only people under an age (`under`). needs.choices lists what can be asked for. Empty: nothing. |
 | `onePerPerson` | `boolean` | Intro offer: one per person |   |   | A person buys one of these once, across every pass type marked so, signed in. |
 | `status` | `select` | Status |   | one of `draft`, `on_sale`, `retired`; default `"draft"` |   |
 
@@ -561,6 +567,9 @@ A pass bought once: a class pack of N that expires, a drop-in (a pass of one), o
     "to": "agesTo",
     "in": "agesIn"
   },
+  "needs": {
+    "field": "needs"
+  },
   "public": {
     "read": [
       "title",
@@ -569,6 +578,7 @@ A pass bought once: a class pack of N that expires, a drop-in (a pass of one), o
       "price",
       "uses",
       "validDays",
+      "covers",
       "classTypes",
       "weekdays",
       "fromMinute",
@@ -576,6 +586,7 @@ A pass bought once: a class pack of N that expires, a drop-in (a pass of one), o
       "agesFrom",
       "agesTo",
       "agesIn",
+      "needs",
       "onePerPerson",
       "opensDays",
       "closesMinutes"
@@ -671,7 +682,7 @@ A customer's pass: granted by a paid order (or given by staff), with its classes
 | `until` | `datetime` | Expires |   | read-only |   |
 | `source` | `select` | Where it came from |   | one of `purchase`, `staff`; default `"purchase"`; read-only |   |
 | `reason` | `text` | Why it was given or voided |   | read-only |   |
-| `anywayRules` | `multiSelect` | Let past |   | one of `ages`, `birth_date_needed`, `person_on_hold`, `person_limited`, `not_open`, `closed`, `overlap`, `in_row`, `most_in_day`, `most_at_once`; read-only | What staff let them past when they were booked. |
+| `anywayRules` | `multiSelect` | Let past |   | one of `ages`, `birth_date_needed`, `needs`, `person_on_hold`, `person_limited`, `not_open`, `closed`, `overlap`, `in_row`, `most_in_day`, `most_at_once`; read-only | What staff let them past when they were booked. |
 | `anywayReason` | `text` | Why they were let past |   | read-only | The reason given, if any. |
 | `status` | `select` | Status |   | one of `active`, `void` |   |
 

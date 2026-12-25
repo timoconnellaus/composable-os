@@ -16,6 +16,7 @@ Screens a shipped pack declares are built into the admin and shown to whoever co
 | `desk` | Front desk | [bookings-desk](/reference/blocks/bookings-desk/) (`FrontDesk`) | `bookings`, 10 | [findPeople](/packs/bookings/tools/#findpeople), [bookFor](/packs/bookings/tools/#bookfor) |   |
 | `classList` | Class list | [bookings-class-list](/reference/blocks/bookings-class-list/) (`TodayClassList`) | `bookings`, 20 | [roster](/packs/bookings/tools/#roster), [markAttended](/packs/bookings/tools/#markattended) | `bookings.class`, tab `bookings` |
 | `today` | Today's classes | [bookings-today](/reference/blocks/bookings-today/) (`TodayClasses`) |   | [day](/packs/bookings/tools/#day) |   |
+| `asks` | Asked for a place | [bookings-today](/reference/blocks/bookings-today/) (`TodayAsks`) |   | [placeAsks](/packs/bookings/tools/#placeasks), [answerPlace](/packs/bookings/tools/#answerplace) |   |
 | `oneToOnes` | My one to ones | [bookings-coach-day](/reference/blocks/bookings-coach-day/) (`CoachDay`) | `bookings`, 25 | [coachOneToOnes](/packs/bookings/tools/#coachonetoones), [coachMark](/packs/bookings/tools/#coachmark) |   |
 | `oneToOneSetup` | One to ones | [bookings-one-to-one-setup](/reference/blocks/bookings-one-to-one-setup/) (`OneToOneSetup`) | `bookings`, 60 | [oneToOneSetup](/packs/bookings/tools/#onetoonesetup), [oneToOneSave](/packs/bookings/tools/#onetoonesave) |   |
 | `settings` | Class settings | [bookings-settings](/reference/blocks/bookings-settings/) (`ClassSettings`) |   |  writes `bookings.classtype` |   |
@@ -143,10 +144,10 @@ Web. The small card beside a class pressed on the desk's week (the owner, 2026-1
 
 Web. The timetable for a gym's site (stage 31a; drawn by TimetableView, stage 96 step 8): the week's classes, and for a signed-in member a Book or Cancel button on each. [The block](/reference/blocks/bookings-timetable/).
 
-<img class="cos-screen" src="/screens/bookings-timetable.png" alt="bookings-timetable, drawn with dummy data" width="1280" height="792" loading="lazy" decoding="async" />
+<img class="cos-screen" src="/screens/bookings-timetable.png" alt="bookings-timetable, drawn with dummy data" width="1280" height="928" loading="lazy" decoding="async" />
 
 ### bookings-today
 
 Web. Today's classes on the Today page, still to run and done, for the front desk or the owner. [The block](/reference/blocks/bookings-today/).
 
-<img class="cos-screen" src="/screens/bookings-today.png" alt="bookings-today, drawn with dummy data" width="1024" height="426" loading="lazy" decoding="async" />
+<img class="cos-screen" src="/screens/bookings-today.png" alt="bookings-today, drawn with dummy data" width="1024" height="536" loading="lazy" decoding="async" />

@@ -47,6 +47,8 @@ Bookings'. It needs no Programs.
 
 - **Ages**: a plan or a pass type may be for some ages (6 to 12, 18 and over). It goes by the age of
   the person who will hold it, never of who pays.
+- **Needs**: a plan or a pass type may need a level or a skill first (an induction). It goes by what the
+  person who will hold it has. Its page shows what is needed, and where to get it, in place of Join.
 
 ## How the pieces fit
 

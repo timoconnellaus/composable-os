@@ -16,7 +16,7 @@ Drawn with dummy data.
 | Pack | [bookings](/packs/bookings/screens/) |
 | Add it | `cos add bookings-settings` |
 | Files | `class-settings.tsx`, `class-type-rules.tsx`, `rule-choice.tsx`, `rule-lines.tsx`, `LICENSE` |
-| Depends on | [ui-button](/reference/blocks/ui-button/), [ui-card](/reference/blocks/ui-card/), [ui-dialog](/reference/blocks/ui-dialog/), [ui-dropdown-menu](/reference/blocks/ui-dropdown-menu/), [ui-field](/reference/blocks/ui-field/), [ui-input](/reference/blocks/ui-input/), [ui-select](/reference/blocks/ui-select/), [ui-setting-sentence](/reference/blocks/ui-setting-sentence/) |
+| Depends on | [ui-ages-pick](/reference/blocks/ui-ages-pick/), [ui-button](/reference/blocks/ui-button/), [ui-card](/reference/blocks/ui-card/), [ui-dialog](/reference/blocks/ui-dialog/), [ui-dropdown-menu](/reference/blocks/ui-dropdown-menu/), [ui-field](/reference/blocks/ui-field/), [ui-input](/reference/blocks/ui-input/), [ui-needs-pick](/reference/blocks/ui-needs-pick/), [ui-select](/reference/blocks/ui-select/), [ui-setting-sentence](/reference/blocks/ui-setting-sentence/) |
 | Packages | `@composable-os/pack-bookings` |
 
 ## Operations it calls
@@ -25,6 +25,7 @@ Through its hooks; the host decides what each caller may do.
 
 - [`extensionSettings.list`](/reference/operations/extensionsettings/#extensionsettingslist)
 - [`extensionSettings.update`](/reference/operations/extensionsettings/#extensionsettingsupdate)
+- [`needs.choices`](/reference/operations/needs/#needschoices)
 - [`record.list`](/reference/operations/record/#recordlist)
 - [`record.get`](/reference/operations/record/#recordget)
 - [`record.update`](/reference/operations/record/#recordupdate)

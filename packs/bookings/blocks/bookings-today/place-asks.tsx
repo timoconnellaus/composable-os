@@ -153,7 +153,7 @@ export function TodayAsks({
           label={t("gym.needs.asks")}
           count={asks.length}
           rows={asks.map((ask, i) => (
-            <div key={ask.id}>
+            <div key={ask.id} className="self-stretch">
               <WorkRow
                 divider={i > 0}
                 title={ask.person.name ?? t("gym.needs.someone")}

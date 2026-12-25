@@ -501,6 +501,7 @@
 - [ui-let-past](https://docs.composableos.dev/reference/blocks/ui-let-past/): \"Book anyway\" (stage 144, ADR 2041; agreed mock-up: .kim/mockups/gym/ages/gym.html, \"Book someone in\"): the host said no to someone, and a person on the staff may let them past it.
 - [ui-message-writer](https://docs.composableos.dev/reference/blocks/ui-message-writer/)
 - [ui-messages](https://docs.composableos.dev/reference/blocks/ui-messages/): A text message as it was sent or received, and a message drafted for someone, with who it goes to and what is attached.
+- [ui-needs-pick](https://docs.composableos.dev/reference/blocks/ui-needs-pick/): What someone must have first, as staff set it (stage 157; agreed mock-up: .kim/mockups/gym/classes, \"Who can book\": \"Needs Reformer Intro\"): nothing until \"Needs\" is pressed, then a sentence with its choices in it.
 - [ui-option-card](https://docs.composableos.dev/reference/blocks/ui-option-card/): A choice drawn as a card with a title and a line about it, for one choice of several (a radio button) or any number (a tick box).
 - [ui-outline](https://docs.composableos.dev/reference/blocks/ui-outline/): The document a person builds, as rows that open: a label, a name, facts and a note, with sub-rows and text under them.
 - [ui-page-header](https://docs.composableos.dev/reference/blocks/ui-page-header/)
@@ -651,6 +652,7 @@
 - [message.* operations](https://docs.composableos.dev/reference/operations/message/): The core operations named message.*
 - [messages.* operations](https://docs.composableos.dev/reference/operations/messages/): The core operations named messages.*
 - [my.* operations](https://docs.composableos.dev/reference/operations/my/): The core operations named my.*
+- [needs.* operations](https://docs.composableos.dev/reference/operations/needs/): The core operations named needs.*
 - [note.* operations](https://docs.composableos.dev/reference/operations/note/): The core operations named note.*
 - [notification.* operations](https://docs.composableos.dev/reference/operations/notification/): The core operations named notification.*
 - [openingHours.* operations](https://docs.composableos.dev/reference/operations/openinghours/): The core operations named openingHours.*
