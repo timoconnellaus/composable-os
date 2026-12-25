@@ -105,7 +105,7 @@ export function planPricesFixture(id: string, { prices = true } = {}): Extension
                 lengthUnit: select("Length", ["none", "weeks", "months", "payments"]),
                 length: { type: "number" as const, label: "How long" },
                 next: { type: "relation" as const, label: "Then", to: `${id}.price` },
-                shown: select("Members see it", ["shown", "hidden"]),
+                shown: select("Shown on the list of plans", ["shown", "hidden"]),
                 position: { type: "number" as const, label: "Order" },
                 saleFrom: { type: "date" as const, label: "On sale from" },
                 saleTo: { type: "date" as const, label: "On sale to" },

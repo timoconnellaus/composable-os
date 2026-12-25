@@ -354,7 +354,7 @@ export default defineExtension({
         payFirst: { type: "select", label: "The first payment is", options: PAY_FIRST_OPTIONS },
         showAs: {
           type: "select",
-          label: "Members see its prices as",
+          label: "Show its prices as",
           options: SHOW_AS,
           defaultSetting: "showAs",
         },
@@ -506,7 +506,7 @@ export default defineExtension({
         position: { type: "number", label: "Order", min: 0, max: 1000, step: 1 },
         shown: {
           type: "select",
-          label: "Members see it",
+          label: "Shown on the list of plans",
           default: "shown",
           options: [
             { value: "shown", label: "Yes" },

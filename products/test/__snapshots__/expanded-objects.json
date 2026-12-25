@@ -10572,7 +10572,7 @@
       },
       "showAs": {
         "defaultSetting": "showAs",
-        "label": "Members see its prices as",
+        "label": "Show its prices as",
         "options": [
           {
             "label": "A week's worth, when paid every 2 to 4 weeks",
@@ -10822,7 +10822,7 @@
       },
       "shown": {
         "default": "shown",
-        "label": "Members see it",
+        "label": "Shown on the list of plans",
         "options": [
           {
             "label": "Yes",

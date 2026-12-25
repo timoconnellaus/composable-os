@@ -48,7 +48,7 @@ A membership: unlimited classes, or a number a week or a month, of the class typ
 | `payWeekday` | `select` | Weekday, for prices paid by the week |   | one of `1`, `2`, `3`, `4`, `5`, `6`, `7` |   |
 | `payDate` | `number` | Date, for prices paid by the month or year |   | min 1; max 28 |   |
 | `payFirst` | `select` | The first payment is |   | one of `days`, `full` |   |
-| `showAs` | `select` | Members see its prices as |   | one of `weeks`, `always`, `never` |   |
+| `showAs` | `select` | Show its prices as |   | one of `weeks`, `always`, `never` |   |
 | `status` | `select` | Status |   | one of `draft`, `on_sale`, `retired`; default `"draft"` |   |
 
 ### Relations
@@ -210,7 +210,7 @@ One price of a membership plan: how much, how often it is paid, how long it last
 | `length` | `number` | How many |   | min 1; max 520 |   |
 | `next` | `relation` | Then moves to |   | to `memberships.price` | The price it moves to by itself when its length is over. Empty: it keeps going at the same price. |
 | `position` | `number` | Order |   | min 0; max 1000 |   |
-| `shown` | `select` | Members see it |   | one of `shown`, `hidden`; default `"shown"` |   |
+| `shown` | `select` | Shown on the list of plans |   | one of `shown`, `hidden`; default `"shown"` |   |
 | `saleFrom` | `datetime` | On sale from |   |   |   |
 | `saleTo` | `datetime` | On sale until |   |   |   |
 
