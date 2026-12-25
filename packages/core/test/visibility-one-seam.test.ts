@@ -253,6 +253,8 @@ const REMAINING: Record<string, [reads: number, why: Why]> = {
   "capacity/waitlist.ts": [5, WHY.org],
   "dashboards/describe.ts": [5, WHY.sql],
   "dashboards/overview.ts": [12, WHY.sql],
+  // Which order was a membership's first payment, as one of its orders is refunded (ADR 2302).
+  "discounts/uses.ts": [1, WHY.host],
   // The Person's row locked, so two signs of one arrival are taken in turn (ADR 2290).
   "door/visits.ts": [1, WHY.write],
   "duplicates/check.ts": [5, WHY.write],
@@ -356,6 +358,8 @@ const REMAINING: Record<string, [reads: number, why: Why]> = {
   "operations/setup.ts": [1, WHY.write],
   "operations/suggestions.ts": [6, WHY.write],
   "orders/checkout.ts": [1, WHY.host],
+  // Whose a held record on the order is, to ask a code of who it is for (stage 170, ADR 2303).
+  "orders/codes.ts": [1, WHY.host],
   "orders/grants.ts": [1, WHY.host],
   "orders/guests.ts": [1, WHY.host],
   "orders/holds.ts": [1, WHY.host],
