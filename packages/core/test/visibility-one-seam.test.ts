@@ -367,6 +367,10 @@ const REMAINING: Record<string, [reads: number, why: Why]> = {
   "extensions/reconcile/data.ts": [1, WHY.write],
   // Stage 44 step 3 (ADR 0644): honouring a late payment reads the order's lines for their points.
   "orders/late.ts": [3, WHY.host],
+  // Paying in the app (stage 171, ADRs 2310 and 2312): the subscription the signed-in person pays
+  // for, whose card they may use, and how one they started in the app stands, once its checkout is
+  // known to be theirs.
+  "orders/in-app.ts": [2, WHY.host],
   // ADR 0560: a record an order moves, read as the host (its values, a twin of it for its Person, who a buyer may point at, members' unpaid holds, unsettled guest holds, a Person in the Trash; ADR 0694: whether a payment taken another way moves one).
   "orders/moves.ts": [10, WHY.host],
   // ADR 0560: an owed refund's order, read by the minute cron to settle the row.
