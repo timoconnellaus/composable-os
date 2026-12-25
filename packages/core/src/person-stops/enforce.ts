@@ -87,7 +87,8 @@ function bookedPerson(
 
 /** Whether this call is a person on the staff acting themselves. */
 function byStaffThemselves(ctx: HandlerContext): boolean {
-  if (ctx.principal.kind !== "staff" || ctx.markStanding === "ai") return false;
+  // A customer's write runs under the host's view: it is theirs, and has no staff member.
+  if ((ctx.onBehalfOf ?? ctx.principal).kind !== "staff" || ctx.markStanding === "ai") return false;
   if (ctx.actor === "human") return true;
   return ctx.actor === "extension" && ctx.extension?.tool?.calledBy?.actor === "human";
 }

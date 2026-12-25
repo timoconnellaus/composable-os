@@ -143,6 +143,8 @@ describe("default closed (criterion 1)", () => {
       // Stage 31a step 6 (ADR 0540): their own family, the children staff linked to them.
       "me.family",
       "me.get",
+      // On hold (stage 146, ADR 2060): may they, or a live dependant, book now, from core tables.
+      "me.may",
       // Stage 30 step 3 (ADR 0673): checking one of their own numbers by a code sent to it.
       "me.phone.check",
       "me.phone.startCheck",
@@ -593,6 +595,8 @@ describe("the closed handler context (ADR 0413)", () => {
       // Stage 48 (ADR 0712): the account's address change, its sessions and the Person's emails.
       "me.email.change",
       "me.email.confirm",
+      // On hold (stage 146, ADR 2060): may they, or a live dependant, book now, from core tables.
+      "me.may",
       // Stage 30 step 3 (ADR 0673): the check's own rows, and the code sent after the commit.
       "me.phone.check",
       "me.phone.startCheck",

@@ -421,6 +421,12 @@
       "risk": "read"
     },
     {
+      "name": "me.may",
+      "audiences": ["customer"],
+      "risk": "read",
+      "hostInternal": true
+    },
+    {
       "name": "me.phone.check",
       "audiences": ["customer"],
       "risk": "write",

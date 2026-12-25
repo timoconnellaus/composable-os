@@ -89,7 +89,12 @@ const coversDoor = (r: StopReason) => r.covers !== "bookings";
 /** The latest end of `reasons`: null when one of them has none. */
 function latestEnd(reasons: readonly StopReason[]): string | null {
   if (!reasons.length || reasons.some((r) => r.until === null)) return null;
-  return reasons.reduce((a, r) => (String(r.until) > a ? String(r.until) : a), "");
+  return (
+    reasons
+      .map((r) => String(r.until))
+      .sort()
+      .at(-1) ?? null
+  );
 }
 
 /** Whether `a` ends after `b`, one with no end being the latest. */

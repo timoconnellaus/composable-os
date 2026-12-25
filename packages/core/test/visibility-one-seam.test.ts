@@ -80,6 +80,11 @@ const WHY = {
    * was itself read through the seam. Stage 14a gives them their parents' scope (ADR 0244).
    */
   part: "inherited: parts of a record, reached from one already read",
+  /**
+   * On hold (stage 146, ADR 2060): whether a Person the host was given owes money past its date,
+   * a yes or no and never the order.
+   */
+  owing: "on hold: whether a Person the host was given owes money past its date",
   /** Scheduled and background work for the whole org, with no caller (ADR 0244: org-wide). */
   org: "org-wide: a job or check with no caller",
   /** A staff write reading what it is about to change: uniqueness, snapshots, merge, import, erase. */
@@ -455,6 +460,7 @@ const REMAINING: Record<string, [reads: number, why: Why]> = {
   // live Person, and the staff report's names (subscriptions:manage); the customer's own offers
   // read only rows of their own account and Person.
   "subscriptions/offers.ts": [3, WHY.write],
+  "person-stops/computed.ts": [1, WHY.owing],
   "sync/ingest.ts": [8, WHY.org],
 };
 
