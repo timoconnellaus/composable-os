@@ -2539,7 +2539,7 @@ _Avoid_: customer portal, dashboard
 
 ### Account section
 
-One part of My account: a base one (orders, agreements, family, payment method, details, contact
+One part of My account: a base one (calendar and its phone link, orders, agreements, family, payment method, details, contact
 preferences, sign-in and devices, delete my account) or a shipped pack's, declared under `portal` in its manifest with its web and native
 blocks and `has`, the objects whose records mean the customer has something there (ADR 0710). The
 host lists the sections a customer has (`me.portal`): a pack's only when they, or a child linked
@@ -3822,7 +3822,7 @@ A private address, made of a revocable token, that a staff member's phone calend
 their own shifts only (each its kind of work, place and times), nothing of members or other staff.
 The address is a secret shown once to the person who makes it, and kept only as a hash; it stops
 working when they rotate or revoke it, an admin revokes it, they are deactivated, or they lose the
-pack's permission. The format is the **calendar writer** (`@composable-os/calendar-file`), which
+pack's permission. The format is the **calendar writer** (`@composable-os/calendar-file`, its code in the SDK), which
 the booking email's calendar file shares.
 _Avoid_: calendar sync, invite (the booking email's calendar file)
 
@@ -3839,8 +3839,12 @@ keep their tokens apart. Which records appear is a pack's **calendar entry** (`c
 object with a customer): its start, end, title and place as paths the customer may read, and the
 states in which a record shows; shipped packs only. Bookings declares it on a class booking (the
 class type's name, the room) and Ticketing on a ticket (the event's name, the venue), since stage
-62 step 2. The business may turn the names off (`calendarNames` in the customer settings): every
+62 step 2, and Bookings on an appointment since stage 142. The business may turn the names off (`calendarNames` in the customer settings): every
 event is then "Booking at" the business, with its time and place.
+**The customer's calendar** (stage 142, ADR 2020) is the same entries in their own app and account,
+from one read (`me.calendar`): every pack's, theirs and their children's, in time order, each with a word
+for where it stands (booked, waiting, to pay, came, missed, cancelled, called off). It also holds what the
+feed leaves out: a place waited for, a booking to pay and the past.
 _Avoid_: calendar sync (nothing is written into anyone's calendar), subscription (a paid plan)
 
 ### Counted for pay

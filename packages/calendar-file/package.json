@@ -4,13 +4,16 @@
   "license": "FSL-1.1-ALv2",
   "private": true,
   "type": "module",
-  "description": "The iCalendar (RFC 5545) writer the email gatekeeper's \"add to calendar\" file (ADR 0571) and the host's staff calendar feed (ADR 0628) share. No dependencies.",
+  "description": "The iCalendar (RFC 5545) writer the email gatekeeper's \"add to calendar\" file (ADR 0571) and the host's staff calendar feed (ADR 0628) share. Written in the SDK, which a client app has too.",
   "exports": {
     ".": "./src/index.ts"
   },
   "scripts": {
     "typecheck": "tsgo --noEmit",
     "test": "vitest run"
+  },
+  "dependencies": {
+    "@composable-os/sdk": "workspace:*"
   },
   "devDependencies": {
     "@composable-os/config": "workspace:*",

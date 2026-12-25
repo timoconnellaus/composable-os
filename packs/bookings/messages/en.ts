@@ -33,6 +33,12 @@ export const WORDS: Record<string, string> = {
   "gym.app.agree.waiting": "Waiting for {names} to agree",
   "gym.app.booking.cancel": "Cancel booking",
   "gym.app.booking.cancelLate": "Cancel booking late",
+  "gym.app.booking.cancelled": "Cancelled: {className}, {when}",
+  "gym.app.booking.freeToChange": "Free to change",
+  "gym.app.booking.freeToChangeNoLonger": "No longer",
+  "gym.app.booking.freeToChangeThatDay": "Until {time} that day",
+  "gym.app.booking.notBookedBack":
+    "We could not book that back in. Check the connection and try again.",
   "gym.app.checkInCode": "Check-in code",
   "gym.app.class.book": "Book",
   "gym.app.class.bookClass": "Book class",

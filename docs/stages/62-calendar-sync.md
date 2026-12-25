@@ -69,6 +69,9 @@ host's own feeds are written; the host never writes into anyone's calendar in th
   which is on main now. `bookings.appointment` declares nothing yet: it has no `customer` of its
   own until stage 49 step 5. Until the section is built a customer has no screen to make a link
   from; `me.calendarFeed.rotate` works for a client app that calls it.
+  Stage 142 (2026-12-25, ADRs 2020 and 2021) built the section, web and native, as "Keep my phone
+  calendar up to date", and `calendarEntry` on `bookings.appointment`. Left of this step: the names
+  switch on a Settings screen.
 
 - **Step 3** — not built — needs: this step's design brought up to date with the move to AWS (an owner decision) — Busy times: `core_staff_busy` (1351), the `busy` purpose and pass, adapters,
   `staffing.busy.*`; the Google and Microsoft free/busy bindings. Checked 2026-12-22 and not
