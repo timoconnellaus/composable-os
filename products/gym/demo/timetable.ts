@@ -304,5 +304,42 @@ export function timetableSteps(o: DemoOptions): DemoStep[] {
       },
     ]),
   );
+  steps.push(...hoursSteps(o));
   return steps;
+}
+
+/**
+ * When the gym is open and when someone is on (stage 145): open day and night, staffed twice a
+ * weekday and on Saturday morning, the rig room only while staffed, and a day with nobody on. They
+ * are settings, not records, so Clear leaves them as it leaves the checklists.
+ */
+function hoursSteps(o: DemoOptions): DemoStep[] {
+  const weekdays = WEEKDAY_KEYS.slice(0, 5);
+  return [
+    {
+      key: "hours:week",
+      op: "openingHours.set",
+      input: {
+        open: [{ days: [...WEEKDAY_KEYS], from: "00:00", to: "00:00" }],
+        staffed: [
+          { days: weekdays, from: "06:00", to: "12:00" },
+          { days: weekdays, from: "15:30", to: "19:30" },
+          { days: ["sat"], from: "08:00", to: "12:00" },
+        ],
+        region: "AU-NSW",
+        things: [{ object: "bookings.room", id: ref("room:rig"), as: "staffed" }],
+      },
+    },
+    {
+      key: "hours:training",
+      op: "openingHours.day.set",
+      input: {
+        date: addDays(o.anchor, 10),
+        name: "Coach training",
+        open: { as: "usual", hours: [] },
+        staffed: { as: "closed", hours: [] },
+        classes: "keep",
+      },
+    },
+  ];
 }

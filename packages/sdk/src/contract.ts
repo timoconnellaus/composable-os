@@ -17,6 +17,7 @@ import type { DocumentRuleSpec } from "./document-rules.ts";
 import type { FieldTypeName } from "./field-types.ts";
 import type { IntakeSpec } from "./intake.ts";
 import type { JourneySignalSpec } from "./journey-signals.ts";
+import type { KeepsHoursSpec } from "./keeps-hours.ts";
 import type { AgreeSpec, LocatedSpec } from "./located.ts";
 import type { FieldFormat } from "./manifest.ts";
 import type { MeasureSpec } from "./measures.ts";
@@ -485,6 +486,12 @@ export interface ObjectSpec {
    * record on the same thing at an overlapping time, whatever object it is.
    */
   occupies?: OccupiesSpec;
+  /**
+   * When a record is open (see KeepsHoursSpec, ADR 2051): a select field saying whether a room
+   * keeps the business's hours, only its staffed hours, or its own. The host answers whether it
+   * is open now (`openingHours.now`).
+   */
+  keepsHours?: KeepsHoursSpec;
   /**
    * Which location each record is at (see LocatedSpec, ADR 0911): a required relation to one
    * location, or `relation.field` reaching one. The host fills it while there is one open

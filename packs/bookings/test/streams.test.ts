@@ -93,8 +93,24 @@ function host(records: Record<string, Row[]> = RECORDS) {
         return { items, nextCursor: null };
       },
       "capacity.get": () => ({ status: "available", available: 14, places: 14 }),
+      "openingHours.day.get": hoursOf,
     },
   });
+}
+
+/** The host's special days (stage 145): one with nobody on, one with nothing changed. */
+function hoursOf(input: Record<string, unknown>) {
+  const usual = { as: "usual", hours: [] };
+  const days: Record<string, unknown> = {
+    "2030-05-03": {
+      name: "Coach training",
+      usual: false,
+      open: usual,
+      staffed: { as: "closed", hours: [] },
+    },
+    "2030-05-06": { name: "Labour Day", usual: true, open: usual, staffed: usual },
+  };
+  return { day: days[String(input.date)] ?? null };
 }
 
 describe("streams (test host)", () => {
@@ -846,6 +862,7 @@ describe("streams (test host)", () => {
           },
           "recurring.close": (input) => ({ id: "clo_new", values: input.values }),
           "record.delete": () => ({ deleted: true }),
+          "openingHours.day.get": hoursOf,
         },
       });
     }
@@ -911,6 +928,15 @@ describe("streams (test host)", () => {
         { caller: STAFF },
       );
       expect(open).toMatchObject({ closed: null });
+      expect(open).toMatchObject({ special: null });
+      // A day with nobody on whose classes still run is said; a holiday on its usual hours is not.
+      const read = (date: string) =>
+        h.runTool("day", { date, timeZone: "Australia/Sydney" }, { caller: STAFF });
+      expect(await read("2030-05-03")).toMatchObject({
+        closed: null,
+        special: { name: "Coach training", shut: false, staffed: false },
+      });
+      expect(await read("2030-05-06")).toMatchObject({ special: null });
       expect(await h.runTool("openGym", { closureId: "clo_1" }, { caller: STAFF })).toEqual({
         result: "opened",
       });

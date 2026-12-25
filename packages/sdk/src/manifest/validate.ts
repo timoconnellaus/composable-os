@@ -29,6 +29,7 @@ import { checkFileFields } from "../file-fields.ts";
 import { checkFormula, type FormulaFieldRef } from "../formula/compile.ts";
 import { checkObjectIntake } from "../intake.ts";
 import { journeySignalIssues } from "../journey-signals.ts";
+import { checkObjectKeepsHours } from "../keeps-hours.ts";
 import { checkLayouts } from "../layouts.ts";
 import { checkObjectLocated } from "../located.ts";
 import { measureIssues } from "../measures.ts";
@@ -624,6 +625,7 @@ function validateWhole(
     checkObjectQuoted(m, name, object, contract);
     checkObjectTeam(m, name, object, contract);
     checkObjectOccupies(m, name, object, contract);
+    checkObjectKeepsHours(m, name, object, contract);
     checkObjectLocated(m, name, object, contract);
     checkObjectCalendarEntry(m, name, object, contract);
     checkObjectIntake(m, name, object, contract);

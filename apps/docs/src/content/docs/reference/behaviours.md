@@ -132,6 +132,12 @@ A claim on a thing (see OccupiesSpec, ADR 0765): while live, the record takes th
 
 Declared as `occupies: OccupiesSpec` on an object. Declared by: [`bookings.class`](/packs/bookings/data-model/), [`bookings.appointment`](/packs/bookings/data-model/).
 
+## keepsHours
+
+When a record is open (see KeepsHoursSpec, ADR 2051): a select field saying whether a room keeps the business's hours, only its staffed hours, or its own. The host answers whether it is open now (`openingHours.now`).
+
+Declared as `keepsHours: KeepsHoursSpec` on an object. Declared by: [`bookings.room`](/packs/bookings/data-model/).
+
 ## located
 
 Which location each record is at (see LocatedSpec, ADR 0911): a required relation to one location, or `relation.field` reaching one. The host fills it while there is one open location, gives an empty zone the location's, and refuses a new record at a closed one.

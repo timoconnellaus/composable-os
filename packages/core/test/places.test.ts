@@ -247,7 +247,11 @@ describe("places.mine with the fixture's menu and packs", () => {
     // business as a whole first (General), orders under Payments, the inbox's categories under
     // Inbox (ADR 1000 decision 7). None is machinery.
     expect(answer.settings[0]).toMatchObject({ place: "settings", label: "General" });
-    expect(answer.settings[0]?.entries.map((e) => e.ref)).toEqual(["general", "routineEmail"]);
+    expect(answer.settings[0]?.entries.map((e) => e.ref)).toEqual([
+      "general",
+      "openingHours",
+      "routineEmail",
+    ]);
     const core = (place: string) =>
       answer.settings
         .find((s) => s.place === place)

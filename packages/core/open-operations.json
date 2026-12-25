@@ -538,6 +538,15 @@
       "toolOnly": true
     },
     {
+      "name": "openingHours.now",
+      "audiences": ["staff", "customer", "public"],
+      "risk": "read",
+      "hostInternal": true,
+      "perAddress": {
+        "tier": "read"
+      }
+    },
+    {
       "name": "order.applyCode",
       "audiences": ["staff", "customer", "public"],
       "risk": "write",

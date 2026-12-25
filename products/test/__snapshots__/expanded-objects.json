@@ -373,7 +373,8 @@
       "fields": [
         "name",
         "places",
-        "exclusive"
+        "exclusive",
+        "hours"
       ],
       "label": "New room"
     },
@@ -397,12 +398,34 @@
         "label": "One booking at a time",
         "type": "boolean"
       },
+      "hours": {
+        "description": "When people can use the room. Set hours of its own on Settings, Opening hours.",
+        "label": "Open",
+        "options": [
+          {
+            "label": "Same as the {term:business}",
+            "value": "business"
+          },
+          {
+            "label": "Only when staffed",
+            "value": "staffed"
+          },
+          {
+            "label": "Its own hours",
+            "value": "own"
+          }
+        ],
+        "type": "select"
+      },
       "notes": {
         "label": "Notes",
         "type": "longText"
       }
     },
     "icon": "door-open",
+    "keepsHours": {
+      "field": "hours"
+    },
     "label": "Room",
     "navigation": "settings",
     "place": {
@@ -411,7 +434,8 @@
     "plural": "Rooms",
     "public": {
       "read": [
-        "name"
+        "name",
+        "hours"
       ]
     },
     "titleField": "name"

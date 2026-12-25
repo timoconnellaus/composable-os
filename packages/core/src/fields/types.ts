@@ -327,6 +327,8 @@ export interface ObjectDefinition {
   quoted?: import("@composable-os/sdk").QuotedSpec;
   /** Extension objects: a claim on a thing (a room) for the record's time (stage 49, ADR 0765). */
   occupies?: OccupiesDefinition;
+  /** Extension objects: the select field saying when a record is open (stage 145, ADR 2051). */
+  keepsHours?: { field: string };
   /**
    * Extension objects: which location each record is at (stage 64, ADR 0911): a relation field of
    * the record to one location, or (`via`) that field of the record a relation names.

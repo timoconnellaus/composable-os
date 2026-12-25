@@ -323,6 +323,8 @@ export default defineExtension({
       "staffing.week",
       // A wall screen's classes: the booking system's timetable file (stage 83 step 5).
       "outside.classes",
+      // A special day (stage 145): whether that date has hours of its own.
+      "openingHours.day.get",
     ],
     modules: ["ops", "routine-mail", "email-send", "storage"],
   },
@@ -480,7 +482,7 @@ export default defineExtension({
       icon: "door-open",
       titleField: "name",
       // Made by hand in the admin (ADR 1050): the New button's words and what it asks.
-      byHand: { label: "New room", fields: ["name", "places", "exclusive"] },
+      byHand: { label: "New room", fields: ["name", "places", "exclusive", "hours"] },
       description: "Where classes are held.",
       navigation: "settings",
       place: { key: "bookings" },
@@ -503,9 +505,23 @@ export default defineExtension({
             "refused while two classes still to come overlap in it.",
           default: false,
         },
+        // When it is open (stage 145, ADR 2051): the host answers from this and the business's
+        // hours. Hours of its own are set on Settings, Opening hours. Empty reads as the first.
+        hours: {
+          type: "select",
+          label: "Open",
+          description:
+            "When people can use the room. Set hours of its own on Settings, Opening hours.",
+          options: [
+            { value: "business", label: "Same as the {term:business}" },
+            { value: "staffed", label: "Only when staffed" },
+            { value: "own", label: "Its own hours" },
+          ],
+        },
         notes: { type: "longText", label: "Notes" },
       },
-      public: { read: ["name"] },
+      keepsHours: { field: "hours" },
+      public: { read: ["name", "hours"] },
     },
     staffmember: {
       // Was `coach` (stage 78 step 3, ADR 1130): renamed in place where a host holds it.
