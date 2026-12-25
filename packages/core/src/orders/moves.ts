@@ -290,7 +290,7 @@ export async function startHeld(ctx: HandlerContext, input: StartHeldInput): Pro
     ...(moves.order ? { [moves.order]: orderId } : {}),
   };
   // On hold is said first, before anything about the record itself (ADR 2060).
-  await enforceHold(ctx, object, null, after);
+  await enforceHold(ctx, object, null, after, { written: {}, imported: false });
   // The record's own rules, judged as the caller's create would be (staff: only "closed"), with
   // the guard that what they are read through does not move before this batch commits.
   await assertCreateRules(host, object, after, caller.kind === "staff" ? "staff" : "customer");

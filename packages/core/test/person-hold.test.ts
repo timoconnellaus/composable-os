@@ -5,7 +5,7 @@
 // parent; a merge keeps a live hold and an erase removes it; the races a hold has with a booking;
 // what one person can book; the emails; money owed. The shipped Bookings pack:
 // apps/runner/test/bookings-hold.test.ts. Every clock is injected.
-import { validateManifest } from "@composable-os/sdk";
+import { anywayFields, validateManifest } from "@composable-os/sdk";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
   type ActingUser,
@@ -95,8 +95,7 @@ const fixture = (id: string) =>
           promotedAt: { type: "datetime", label: "Promoted", readOnly: true },
           passedOverAt: { type: "datetime", label: "Passed over", readOnly: true },
           passedOverReason: { type: "text", label: "Why", readOnly: true },
-          anywayReason: { type: "longText", label: "Why anyway", readOnly: true },
-          anywayRules: { type: "text", label: "Rules passed", readOnly: true },
+          ...anywayFields(),
         },
         states: {
           field: "state",
@@ -135,7 +134,7 @@ const fixture = (id: string) =>
           zone: "klass.zone",
           what: ["klass.kind"],
           cancel: "cancelled_by_us",
-          anyway: { reason: "anywayReason", rules: "anywayRules" },
+          anyway: "anywayRules",
         },
       },
     },
@@ -150,6 +149,27 @@ let boxing: string;
 
 const staff = (extra: Partial<InvocationContext> = {}, now = NOW) =>
   context(admin, { clock: () => new Date(now), integrations: mail.runtime, ...extra });
+/** The pack's own tool booking someone in, as `calledBy` called it. */
+const byTool = (calledBy = "human") =>
+  staff({
+    actor: "extension",
+    origin: { surface: "extension", extensionId: EXT },
+    extension: {
+      id: EXT,
+      tool: {
+        name: "bookFor",
+        humanOnly: false,
+        permission: null,
+        calledBy: { account: admin.id, actor: calledBy },
+      },
+      permissions: {
+        read: [BOOKING, KLASS, "person"],
+        write: [BOOKING],
+        operations: [],
+        modules: ["ops"],
+      },
+    },
+  });
 const as = (principal: CustomerPrincipal, now = NOW) =>
   outside(principal, { clock: () => new Date(now) });
 
@@ -168,13 +188,14 @@ const book = (
   who: Buyer | string,
   k: string,
   {
-    ctx = staff(),
+    anyway,
+    ctx = anyway ? byTool() : staff(),
     values = {},
-    ...extra
   }: {
     ctx?: InvocationContext;
     values?: Record<string, unknown>;
-    anyway?: { reason?: string };
+    /** What a pack's tool writes when staff let someone past (`throughAnyway`). */
+    anyway?: { rule?: string; reason?: string };
   } = {},
 ) =>
   run<{ id: string; values: Record<string, unknown> }>(
@@ -185,8 +206,13 @@ const book = (
         klass: k,
         person: typeof who === "string" ? who : who.principal.personId,
         ...values,
+        ...(anyway
+          ? {
+              anywayRules: [anyway.rule ?? "person_on_hold"],
+              ...(anyway.reason ? { anywayReason: anyway.reason } : {}),
+            }
+          : {}),
       },
-      ...extra,
     },
     ctx,
   );
@@ -282,19 +308,10 @@ describe("the declaration", () => {
       zone: "klass.startsAt",
       what: ["klass.name"],
       cancel: "cancelled",
-      anyway: { reason: "name", rules: "missing" },
+      anyway: "name",
     };
     const paths = validateManifest(broken).issues.map((i) => i.path);
-    for (const at of [
-      "person",
-      "enter",
-      "at",
-      "zone",
-      "what.0",
-      "cancel",
-      "anyway.reason",
-      "anyway.rules",
-    ]) {
+    for (const at of ["person", "enter", "at", "zone", "what.0", "cancel", "anyway"]) {
       expect(paths).toContain(`objects.booking.personRules.${at}`);
     }
   });
@@ -335,9 +352,9 @@ describe("a person on hold", () => {
       message: HELD,
       details: { anyway: false },
     });
-    expect((await refusal(book(who, k, { ctx: ai, anyway: { reason: "Asked to" } }))).code).toBe(
-      "forbidden",
-    );
+    expect(
+      (await refusal(book(who, k, { ctx: byTool("mcp"), anyway: { reason: "Asked to" } }))).code,
+    ).toBe("forbidden");
 
     // Their account stays open: what they read, and what they may do.
     const may = await run<Record<string, unknown>>("me.may", {}, as(who.principal));
@@ -374,7 +391,7 @@ describe("a person on hold", () => {
     expect(await values(made.id)).toMatchObject({
       state: "booked",
       anywayReason: "One last class",
-      anywayRules: "person_on_hold",
+      anywayRules: ["person_on_hold"],
     });
     // Given to someone else, it was never about them: they are asked about afresh, and what was
     // said of the first is not kept.
@@ -391,10 +408,7 @@ describe("a person on hold", () => {
     });
     await give(await buyer("neither"));
     const given = await values(made.id);
-    expect([given.anywayReason ?? null, given.anywayRules ?? null]).toEqual([null, null]);
-    // Someone who is not on hold keeps nothing.
-    const free = await book(await buyer("free"), k, { anyway: { reason: "Not needed" } });
-    expect((await values(free.id)).anywayRules ?? null).toBeNull();
+    expect([given.anywayReason ?? null, given.anywayRules ?? []]).toEqual([null, []]);
   });
 
   it("several at once: the latest end wins, and the door is asked apart from bookings", async () => {
@@ -661,8 +675,10 @@ describe("what one person can book", () => {
       });
     }
     const box = await klass({ kind: boxing });
-    const made = await book(who, box, { anyway: { reason: "A trial" } });
-    expect(await values(made.id)).toMatchObject({ anywayRules: "person_limited" });
+    const made = await book(who, box, {
+      anyway: { rule: "person_limited", reason: "A trial" },
+    });
+    expect(await values(made.id)).toMatchObject({ anywayRules: ["person_limited"] });
     // Over at its day, and at once when staff clear it.
     await bookOwn(who, await klass({ kind: boxing, startsAt: LATER }), ENDS);
     await run("person.limit.clear", { personId }, staff());

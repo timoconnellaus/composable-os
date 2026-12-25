@@ -201,7 +201,7 @@ export async function settleAgreementAsks(
   if (personId) query = query.where("person_id", "=", personId);
   const mails: string[] = [];
   for (const ask of await query.execute()) {
-    const facts = await personFacts(db, ask.person_id);
+    const facts = await personFacts(db, ask.person_id, now);
     const wanted = new Set(jsonColumn<string[]>(ask.documents));
     const minor = isMinor(facts);
     let done = false;

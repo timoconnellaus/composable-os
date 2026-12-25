@@ -15,7 +15,18 @@
 // Not designed yet (stage 96 step 7's Status): booking someone into a class with places (the desk
 // does it, as before), who came to a done class ("13 of 14 came"), the gym's closed weeks.
 import type { ScreenLinks } from "@composable-os/client";
-import { addDays, clockIn, formatDay, plural, say, todayIn, weekOf } from "@composable-os/client";
+import {
+  addDays,
+  ageRefusal,
+  asksBirthDate,
+  birthDateErrorWords,
+  clockIn,
+  formatDay,
+  plural,
+  say,
+  todayIn,
+  weekOf,
+} from "@composable-os/client";
 import type { BookingsHooks } from "@composable-os/pack-bookings/client";
 import {
   classTime,
@@ -26,7 +37,6 @@ import {
 } from "@composable-os/pack-bookings/client";
 import { t } from "@composable-os/pack-bookings/messages";
 import { type ReactNode, useEffect, useState } from "react";
-import { BookAnyway } from "../bookings-parts/book-anyway.tsx";
 import { Button } from "../ui-button/button.tsx";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "../ui-dialog/dialog.tsx";
 import {
@@ -37,6 +47,7 @@ import {
 } from "../ui-dropdown-menu/dropdown-menu.tsx";
 import { FieldError } from "../ui-field/field.tsx";
 import { useIsMobile } from "../ui-hooks/use-mobile.ts";
+import { LetPast } from "../ui-let-past/let-past.tsx";
 import {
   Select,
   SelectContent,
@@ -48,7 +59,7 @@ import { SideDock } from "../ui-side-dock/side-dock.tsx";
 import { ToggleGroup, ToggleGroupItem } from "../ui-toggle-group/toggle-group.tsx";
 import { type CardHooks, ClassCard } from "./class-card.tsx";
 import { AddAtSlot, ClassesSetup, type SetupHooks, type Slot } from "./classes.tsx";
-import { type Closed, CloseGym, type CloseHooks } from "./close-gym.tsx";
+import { type Closed, CloseGym, type CloseHooks, stillOnLine } from "./close-gym.tsx";
 import { StaffTimetableView, type StaffTimetableViewProps } from "./timetable-view.tsx";
 import { type MoveHooks, WeekCalendar, WeekStrip, weekDays } from "./week-calendar.tsx";
 
@@ -322,7 +333,9 @@ export function sheetProps(
     cancelClass: dialog === "cancelClass",
     title: name,
     className: name,
-    description: [classTime(klass), klass.staffMember, klass.room].filter(Boolean).join(" · "),
+    description: [classTime(klass), klass.staffMember, klass.room, klass.ages]
+      .filter(Boolean)
+      .join(" · "),
     // When check-in opens is the host's to say; it does not yet (stage 96 step 7's Status).
     when: "",
     when2: klass.startsAt ?? "",
@@ -449,14 +462,32 @@ const NO_SHEET: Pick<StaffTimetableViewProps, SheetKey> = {
   moveToSearchSelect: { label: "", options: [], value: null, onValueChange: () => {} },
 };
 
-/** Why staff book someone the host warned about. */
-type Anyway = { reason: string };
-type Answer = { result: string; message?: string; anyway?: boolean };
-
 type SheetHooks = Pick<
   BookingsHooks,
-  "useClassList" | "useCancelFor" | "useMove" | "useBookFor" | "useFindPeople" | "useCancelClass"
+  | "useClassList"
+  | "useCancelFor"
+  | "useMove"
+  | "useBookFor"
+  | "useFindPeople"
+  | "useCancelClass"
+  | "useAddBirthDate"
 >;
+
+/**
+ * A move or a place on the waitlist the host refused someone for their age (stage 144), or because
+ * they are on hold or limited in what they can book (stage 146).
+ */
+interface Aged {
+  title: string;
+  message: string;
+  /** Whose date of birth is missing; null when it is held. */
+  personId: string | null;
+  name: string | null;
+  /** On hold or limited: letting them past needs a reason. */
+  reasonNeeded: boolean;
+  action: string;
+  again: (anyway?: { reason?: string }) => void;
+}
 
 /** The week with a class's sheet open over it (the desk): the class's list, read from the host. */
 function WeekWithSheet({
@@ -500,10 +531,10 @@ function WeekWithSheet({
   const [member, setMember] = useState<string | null>(null);
   const [moveTo, setMoveTo] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
-  const [warned, setWarned] = useState<{
-    warning: string;
-    again: (reason: string) => Promise<void>;
-  } | null>(null);
+  // Refused for their age, or for want of a date of birth: staff add it, or let them past.
+  const [aged, setAged] = useState<Aged | null>(null);
+  const [ageProblem, setAgeProblem] = useState<string | null>(null);
+  const addBirthDate = bookings.useAddBirthDate();
   const found = bookings.useFindPeople({ query });
   const refused = Boolean(list.error) && Boolean(onRefused);
   useEffect(() => {
@@ -523,22 +554,66 @@ function WeekWithSheet({
     setSheet(next);
   };
   // What the host said, then the list as it is now.
-  const done = async (ask: (anyway?: Anyway) => Promise<Answer>, said: string, anyway?: Anyway) => {
-    setWarned(null);
+  const done = async (
+    answer: Promise<{ result: string; message?: string; anyway?: boolean }>,
+    said: string,
+    /** For what staff may do anyway: the dialog's title and button, and the call again. */
+    past?: Pick<Aged, "title" | "action" | "again">,
+  ) => {
+    setAgeProblem(null);
     try {
-      const out = await ask(anyway);
-      // On hold, or outside what they can book: said, and booked anyway with a reason.
-      if (out.result === "refused" && out.anyway && out.message) {
+      const out = await answer;
+      const refusal = ageRefusal(out);
+      const reasonNeeded = out.result === "refused" && out.anyway === true;
+      if ((refusal || reasonNeeded) && past) {
         setSheet({ dialog: null });
-        setWarned({ warning: out.message, again: (reason) => done(ask, said, { reason }) });
+        setAged({
+          ...past,
+          message: refusal?.message ?? out.message ?? "",
+          personId: refusal && asksBirthDate(refusal) ? refusal.personId : null,
+          name: refusal?.name ?? null,
+          reasonNeeded,
+        });
         return;
       }
+      setAged(null);
       setMessage("message" in out && out.message ? out.message : said);
       setSheet({ dialog: null });
     } catch {
       setMessage("That did not work. Try again.");
     }
     await list.refetch?.();
+  };
+  const moveIt = (b: Booking, toClassId: string, anyway?: { reason?: string }): void =>
+    void done(
+      move.mutateAsync({ bookingId: b.id, toClassId, ...(anyway ? { anyway } : {}) }),
+      `${nameOf(b)} is moved.`,
+      {
+        title: `Move ${nameOf(b)}`,
+        action: "Move anyway",
+        again: (past) => moveIt(b, toClassId, past),
+      },
+    );
+  const addToWaitlist = (personId: string, anyway?: { reason?: string }): void =>
+    void done(
+      bookFor.mutateAsync({ classId, personId, waitlist: true, ...(anyway ? { anyway } : {}) }),
+      "On the waitlist.",
+      {
+        title: "Add to the waitlist",
+        action: "Add anyway",
+        again: (past) => addToWaitlist(personId, past),
+      },
+    );
+  const addDate = async (who: Aged, date: string) => {
+    if (!who.personId) return;
+    setAgeProblem(null);
+    try {
+      await addBirthDate.mutateAsync({ personId: who.personId, birthDate: date });
+    } catch (error) {
+      setAgeProblem(birthDateErrorWords(error));
+      return;
+    }
+    who.again();
   };
   const busy = cancelFor.isPending || move.isPending || bookFor.isPending || cancelClass.isPending;
   const others = classesThisWeek.filter(
@@ -554,32 +629,12 @@ function WeekWithSheet({
       rowMenu: (booking, at) => setMenu({ booking, ...at }),
       ...(onDesk ? { bookSomeoneIn: onDesk } : {}),
       cancelPlace: (b) =>
-        void done(
-          () => cancelFor.mutateAsync({ bookingId: b.id }),
-          `${nameOf(b)}'s place is cancelled.`,
-        ),
-      move: (b) =>
-        moveTo &&
-        void done(
-          (anyway) =>
-            move.mutateAsync({ bookingId: b.id, toClassId: moveTo, ...(anyway ? { anyway } : {}) }),
-          `${nameOf(b)} is moved.`,
-        ),
-      book: () =>
-        member &&
-        void done(
-          (anyway) =>
-            bookFor.mutateAsync({
-              classId,
-              personId: member,
-              waitlist: true,
-              ...(anyway ? { anyway } : {}),
-            }),
-          "On the waitlist.",
-        ),
+        void done(cancelFor.mutateAsync({ bookingId: b.id }), `${nameOf(b)}'s place is cancelled.`),
+      move: (b) => moveTo && moveIt(b, moveTo),
+      book: () => member && addToWaitlist(member),
       cancelClass: () =>
         void done(
-          () => cancelClass.mutateAsync({ classId, reason: reason.trim() }),
+          cancelClass.mutateAsync({ classId, reason: reason.trim() }),
           "The class is cancelled.",
         ),
       reason: { value: reason, change: setReason },
@@ -622,20 +677,33 @@ function WeekWithSheet({
           </DropdownMenuContent>
         </DropdownMenu>
       ) : null}
-      <Dialog open={warned !== null} onOpenChange={(open) => (open ? null : setWarned(null))}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Book them anyway?</DialogTitle>
-          </DialogHeader>
-          {warned ? (
-            <BookAnyway
-              warning={warned.warning}
-              busy={busy}
-              onBook={(why) => void warned.again(why)}
+      {aged ? (
+        <Dialog open onOpenChange={(open) => (open ? null : setAged(null))}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>{aged.title}</DialogTitle>
+            </DialogHeader>
+            <LetPast
+              key={aged.message}
+              message={aged.message}
+              action={aged.action}
+              birthDate={
+                aged.personId
+                  ? {
+                      name: aged.name,
+                      action: "Add and try again",
+                      onAdd: (date) => void addDate(aged, date),
+                    }
+                  : null
+              }
+              reasonNeeded={aged.reasonNeeded}
+              problem={ageProblem}
+              busy={busy || addBirthDate.isPending}
+              onLetPast={(reason) => aged.again(reason ? { reason } : {})}
             />
-          ) : null}
-        </DialogContent>
-      </Dialog>
+          </DialogContent>
+        </Dialog>
+      ) : null}
       {/* Not designed yet: the host's answer (the design's undo toast waits for an undo). */}
       {message ? (
         <p role="status" className="sr-only">
@@ -778,6 +846,11 @@ export function StaffTimetable({
   reads.forEach((r, i) => {
     if (r.data?.closed) closedDays[addDays(monday, i)] = r.data.closed;
   });
+  // Days with hours of their own whose classes are still on (Settings, Opening hours): said over
+  // the week, since only a day the timetable is closed for covers its classes.
+  const specialDays = reads.flatMap((r, i) =>
+    r.data?.special ? [{ date: addDays(monday, i), ...r.data.special }] : [],
+  );
   const closes = Boolean(hours && bookings.useCloseGym && bookings.useOpenGym);
   const tools =
     hours && (rooms.length > 1 || closes) ? (
@@ -820,6 +893,16 @@ export function StaffTimetable({
           onPrevious={() => move(-7)}
           onNext={() => move(7)}
         />
+      ) : null}
+      {specialDays.length ? (
+        <ul
+          className="flex flex-col gap-0.5 text-sm text-muted-foreground"
+          data-slot="special-days"
+        >
+          {specialDays.map((d) => (
+            <li key={d.date}>{stillOnLine(d)}</li>
+          ))}
+        </ul>
       ) : null}
       <WeekCalendar
         bookings={bookings}

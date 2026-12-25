@@ -1,0 +1,89 @@
+// "Book anyway" (stage 144, ADR 2041): a person on the staff lets one person past a rule that
+// refused them. One shape for every such rule: a tool takes `anyway`, tries without it, and asks
+// again naming only the rules that refused; the record keeps which were passed and the reason. The
+// host takes it from nobody but a person (packages/core/src/records/anyway.ts).
+import { z } from "zod";
+import type { FieldSpec } from "./contract.ts";
+import { OpsCallError } from "./runtime.ts";
+
+export const ANYWAY_REASON_MAX = 300;
+
+/** The input a tool or operation takes for it. */
+export const anywaySchema = z
+  .object({
+    reason: z.string().trim().max(ANYWAY_REASON_MAX).optional().describe("Why, in your words"),
+  })
+  .strict()
+  .describe(
+    "Go ahead although a rule says no (their age, no date of birth, on hold, or outside what they " +
+      "can book: the last two need a reason). Only a person on the staff, after being shown the " +
+      "refusal; kept with the reason.",
+  );
+export type Anyway = z.infer<typeof anywaySchema>;
+
+/** The two rules about one person (stage 146): letting someone past either needs a reason. */
+export const PERSON_RULES = ["person_on_hold", "person_limited"] as const;
+
+/** The rules staff may let someone past, and what a record says of each. */
+export const ANYWAY_RULES = [
+  { value: "ages", label: "Outside the ages" },
+  { value: "birth_date_needed", label: "No date of birth" },
+  { value: "person_on_hold", label: "On hold" },
+  { value: "person_limited", label: "Outside what they can book" },
+] as const;
+
+/**
+ * The two fields of a record someone may be let past a rule on, spread into its `fields`: which
+ * rules, and the reason given. Read-only: the pack's own staff tool writes them, and the host takes
+ * them only from a call a person made.
+ */
+export function anywayFields() {
+  return {
+    anywayRules: {
+      type: "multiSelect",
+      label: "Let past",
+      description: "What staff let them past when they were booked.",
+      options: ANYWAY_RULES.map((rule) => ({ ...rule })) as { value: string; label: string }[],
+      readOnly: true,
+    },
+    anywayReason: {
+      type: "text",
+      label: "Why they were let past",
+      description: "The reason given, if any.",
+      readOnly: true,
+    },
+  } as const satisfies Record<string, FieldSpec>;
+}
+
+/** The rule of a host refusal, from an operation call's error; null for any other error. */
+export function refusedRule(error: unknown): string | null {
+  if (!(error instanceof OpsCallError)) return null;
+  const details = error.details as { rule?: unknown } | null | undefined;
+  return typeof details?.rule === "string" ? details.rule : null;
+}
+
+/**
+ * Makes something, and where `anyway` is given and a rule staff may pass refuses it, makes it again
+ * with that rule let past. So what the record keeps is what was in the way, never a blanket yes.
+ * `make` takes the values to add to the record's own.
+ */
+export async function throughAnyway<T>(
+  anyway: Anyway | undefined,
+  make: (values: { anywayRules?: string[]; anywayReason?: string }) => Promise<T>,
+): Promise<T> {
+  const passed: string[] = [];
+  for (;;) {
+    try {
+      return await make(
+        passed.length
+          ? { anywayRules: passed, ...(anyway?.reason ? { anywayReason: anyway.reason } : {}) }
+          : {},
+      );
+    } catch (error) {
+      const rule = refusedRule(error);
+      const known = rule !== null && ANYWAY_RULES.some((one) => one.value === rule);
+      if (!anyway || !known || passed.includes(rule)) throw error;
+      passed.push(rule);
+    }
+  }
+}

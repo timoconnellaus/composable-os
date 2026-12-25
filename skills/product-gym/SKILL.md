@@ -140,6 +140,13 @@ The coach's menu (`staffmember`): Today, then **Classes** (Timetable), **Program
 and **Team** (**My shifts**: their shifts, shifts on offer, time off, calendar; **To read**:
 procedures they must read). My shifts and To read are in no owner's menu.
 
+**Ages** (stage 144): a class type, a service, a plan and a pass type can be for some ages, and
+Settings, People, **Ages and families** says how old someone must be to join and under what age a
+parent or guardian signs first. A member's page shows their date of birth and age; lists show the
+age only. The desk is warned in orange and has "Book anyway". A gym with no ages set is never asked
+for anyone's date. The demo gym has Junior Movers (6 to 12), Barbell Basics (16 and over), a Kids
+plan and two families (`demo/family.ts` and `demo/ages.ts`).
+
 A member's page has six tabs: **Overview**, **Bookings**, **Training**, **Payments**, **Messages**,
 **Paperwork**. A supplier's page has its own five.
 
@@ -171,6 +178,12 @@ words that name the child ("Does Mia have an injury that is still healing?"), wh
 beside each health question; only that parent and staff who read health forms see the answers (ADR
 1900).
 
+The member's **Calendar** (stage 142, ADR 2020) is everything booked for them and their children: classes,
+one to ones and event tickets, in one month and one list, the children's dots and names in lavender. A row
+opens the booking, to cancel it or add it to the phone's calendar. The website's account shows the same.
+Account has "Keep my phone calendar up to date", the private link. In the demo, open it as Priya Nair
+(priya.nair@example.com), with Leo and Ava.
+
 `absorbs`: Bookings' suggested place is the Timetable.
 
 `without`: a gym has no Suggested contacts (the companies a business emails with, grouped by
@@ -183,6 +196,14 @@ types), Online (courses), Events (ticket types), Shop (delivery), Team (duties, 
 (categories, help topics). Rostering's own Team settings screen (the trades' page) is left out:
 a gym sets Rostering on Settings, under Team. Rostering's Hours screen (usual hours, ADR 1389) is left
 out too: a gym fills shifts on the Roster.
+
+**Opening hours** (stage 145, ADRs 2050 to 2053) is Settings → Opening hours, a core page: when
+members can be here, when someone is on, each room (same as the gym, only when staffed, its own
+hours) and special days, with the state's public holidays listed on the usual hours. It starts
+empty, and an empty one says and refuses nothing. A special day that cancels classes is the
+timetable's closure, so each shows in the other. The member app's Account opens the same hours
+(`memberTabs({ hours: createOpeningHoursHooks(react, api) })`), and a website reads
+`openingHours.now` without signing in. The demo gym is open 24 hours, staffed twice a weekday.
 
 ## Theme
 
@@ -231,6 +252,10 @@ The reasons are written elsewhere; read them, do not copy them here.
   stream's name with a class; a class is added inside its stream, a weekly class for each time;
   its times are changed from a date, a class is moved alone or every week, and the gym is closed,
   each asking first with the bookings it moves or cancels, and each a person's act.
+- [ADR 2040](../../docs/adr/2040-a-date-of-birth-and-who-is-a-child.md) and
+  [ADR 2041](../../docs/adr/2041-ages-checked-wherever-someone-books-or-buys.md): a date of birth is
+  kept apart, seen by the person, their parent and staff in person, never by the assistant; ages are
+  checked by the host wherever someone books or buys.
 - [ADR 1300](../../docs/adr/1300-the-class-program-builder.md): the class program builder: the
   gym's phases (Base, Build, Peak, Deload, Test), kinds of block, the set table, a coach's note no
   member sees, saved warm-ups.

@@ -296,6 +296,14 @@ extension declares it; it never implements it. Each behaviour the platform has i
   `on` cannot change (a move to another class is a new record) and it cannot go to Trash. Never
   count places or claim them in a tool. See `ClaimsSpec` in `packages/sdk/src/capacity.ts` and
   ADR 0501.
+- **`ages`** on what is for some ages, and **`agesOf`** on the record someone is on it by (a class
+  type and its booking; ADR 2041): spread `ageFields()` into the first object's `fields` and declare
+  `ages: AGES`; on the second, declare `agesOf: { person, of, on?, zone?, enter }`, with `of` the path
+  to the first and `on` the moment whose day the age is counted on. The host refuses someone outside
+  them, or with no date of birth held, for every caller. Never read or keep a date of birth in an
+  extension: none is given to one. To let a person on the staff past, spread `anywayFields()`, name
+  `anyway: "anywayRules"`, and take `anyway: anywaySchema` in your staff tool. See
+  `packages/sdk/src/ages.ts` and `packages/sdk/src/anyway.ts`.
 - **`stock`** on a sellable object: its records are things counted on a shelf (a variant of an
   item), and the host keeps how many there are from a ledger nobody edits. Declare
   `stock: { reorderAt?: "<number field>", reorderQty?: "<number field>", show?, lowAt? }`; not
@@ -421,6 +429,12 @@ extension declares it; it never implements it. Each behaviour the platform has i
   series change to the rest, and cancels what a closure covers. Never create the dated records
   in a tool or an automation. See `RecurringScheduleSpec` in `packages/sdk/src/recurring.ts` and
   ADR 0500.
+- **`keepsHours`** on an object that is open or shut (a room, a sauna): `keepsHours: { field:
+  "<select>" }`, a `select` with exactly the answers `business` (the same as the location), `staffed`
+  (only while someone is on) and `own` (its own hours, kept by the host). You write the labels
+  (`Same as the {term:business}`). The host lists its records in Settings → Opening hours and
+  answers whether each is open in `openingHours.now`; never compare a clock with hours in a tool
+  (ADR 2051). See Bookings' `room`.
 - **`staffed`** on an object whose records are shifts someone works (a class its coach teaches, a
   duty shift): `staffed: { who: { field: "<user field>" } | { field: "<relation to another of
   your objects>", account: "<its user field>" }, starts, ends, zone?, kind: "<relation: what
@@ -479,15 +493,19 @@ extension declares it; it never implements it. Each behaviour the platform has i
   `LocatedSpec` and `AgreeSpec` in `packages/sdk/src/located.ts` and ADR 0911.
 - **`calendarEntry`** (shipped packs only) on an object with a `customer` whose records are a
   customer's appointments (a booking, a ticket): `calendarEntry: { starts, ends: "<datetime
-  paths>", title, place?: "<text paths>", live: [<states in which it shows>] }`. A path is a
+  paths>", title, place?, who?, zone?: "<text paths>", live: [<states in which it shows>], says?: {
+  <state>: "booked" | "waiting" | "to_pay" | "came" | "missed" | "cancelled" | "called_off" } }`. A path is a
   field, or up to two relations and a field (`klass.startsAt`, `klass.room.name`). Its first field
-  and the states field must be in `customer.read`. Further on, a `title` or `place` field must be
+  and the states field must be in `customer.read`. Further on, a `title`, `place` or `who` field must be
   one that object makes `public` or `signedIn` (never a class's own title, which may name a
-  member); a `starts` or `ends` field may also be, one relation away, its `customerVia` from this
+  member); a `starts`, `ends` or `zone` field may also be, one relation away, its `customerVia` from this
   object. The host then shows the records, read as the customer, in their private calendar feed
-  (and a live dependant's in their guardian's). Never put a name, note or price there that the
+  (and a live dependant's in their guardian's), and in their own list, `me.calendar`, which the app's
+  Calendar and My account draw. `says` is for that list: the word for each state, those outside `live`
+  included; a state with no word is in no list. A record's page in the app is a block of yours, given to
+  `native-calendar` as an opener by its kind (`bookings-native-calendar` is one). Never put a name, note or price there that the
   customer cannot already read. See `CalendarEntrySpec` in `packages/sdk/src/calendar-entry.ts`
-  and ADR 0891.
+  and ADRs 0891 and 2020.
 - **`intake`** when the public or customers send answers (a form, its submissions, a record a
   form may also make): `intake: { role: "form", questions: "<document field with
   QUESTIONS_SCHEMA, in publishable.content>", answeredBy: "<select: public, customers, links,
@@ -865,7 +883,7 @@ memberships: { label: "Memberships and passes", web: { block: "<id>-mine", expor
 "MyMemberships" }, native: { block: "<id>-native-mine", export: "MyMembershipsScreen" }, order:
 20, has: ["<id>.membership", "<id>.pass"] } }`. `web` is a web block of the same pack, `native` a
 native one (`<id>-native-<name>`), at least one of the two; `order` is 1 to 59 (the base sections
-come after); `has` names this pack's objects that declare a `customer`, never empty: the host lists
+come after, but for Calendar, which is first); `has` names this pack's objects that declare a `customer`, never empty: the host lists
 the section to a customer only when they, or a child linked to them where the object opens to
 guardians, hold one of those records (`me.portal`). Each block calls only customer or public
 operations (`cos ext check` reads its `block.json`), and its component renders with the pack's

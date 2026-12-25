@@ -333,6 +333,18 @@
       "hostInternal": true
     },
     {
+      "name": "me.birthDate.get",
+      "audiences": ["customer"],
+      "risk": "read",
+      "hostInternal": true
+    },
+    {
+      "name": "me.birthDate.set",
+      "audiences": ["customer"],
+      "risk": "write",
+      "hostInternal": true
+    },
+    {
       "name": "me.birthday.get",
       "audiences": ["customer"],
       "risk": "read",
@@ -342,6 +354,12 @@
       "name": "me.birthday.set",
       "audiences": ["customer"],
       "risk": "write",
+      "hostInternal": true
+    },
+    {
+      "name": "me.calendar",
+      "audiences": ["customer"],
+      "risk": "read",
       "hostInternal": true
     },
     {
@@ -526,6 +544,15 @@
       "toolOnly": true
     },
     {
+      "name": "openingHours.now",
+      "audiences": ["staff", "customer", "public"],
+      "risk": "read",
+      "hostInternal": true,
+      "perAddress": {
+        "tier": "read"
+      }
+    },
+    {
       "name": "order.applyCode",
       "audiences": ["staff", "customer", "public"],
       "risk": "write",
@@ -624,6 +651,12 @@
       "perAddress": {
         "tier": "read"
       }
+    },
+    {
+      "name": "person.agesFit",
+      "audiences": ["staff", "customer"],
+      "risk": "read",
+      "hostInternal": true
     },
     {
       "name": "practitioner.me",

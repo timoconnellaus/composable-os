@@ -1044,6 +1044,9 @@
             "slug": "reference/operations/agentprofile"
           },
           {
+            "slug": "reference/operations/ages"
+          },
+          {
             "slug": "reference/operations/agreement"
           },
           {
@@ -1213,6 +1216,9 @@
           },
           {
             "slug": "reference/operations/notification"
+          },
+          {
+            "slug": "reference/operations/openinghours"
           },
           {
             "slug": "reference/operations/order"

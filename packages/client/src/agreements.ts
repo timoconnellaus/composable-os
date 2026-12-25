@@ -12,7 +12,9 @@
 // What a person types, draws and answers is personal data, and health answers are health
 // information: nothing here logs, stores or sends them anywhere but the one call that agrees.
 // They live in a block's memory until that call, and the block forgets them after it.
+
 import { formatClock, formatDay, formatDayTime } from "./display.ts";
+import { hostDetails } from "./errors.ts";
 import { type ClientHolding, type PackClient, packHooks } from "./hooks.ts";
 import { joinName } from "./names.ts";
 
@@ -222,16 +224,6 @@ const CHANGED_WORDS = "What must be agreed to changed just now. Please read it a
 
 function record(value: unknown): Record<string, unknown> | null {
   return value !== null && typeof value === "object" ? (value as Record<string, unknown>) : null;
-}
-
-/** The host's details of an error: its own, or a pack tool's that carries the host's inside. */
-function hostDetails(error: unknown): Record<string, unknown> | null {
-  const details = record(record(error)?.details);
-  if (!details) return null;
-  if (typeof details.rule === "string") return details;
-  // A pack tool's refusal (`extension_error`) carries the host's code and details inside.
-  const inner = record(details.details);
-  return inner && typeof inner.rule === "string" ? inner : null;
 }
 
 function refusedDocuments(value: unknown): RefusedDocument[] {

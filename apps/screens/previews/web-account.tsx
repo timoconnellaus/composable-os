@@ -7,9 +7,11 @@ import {
 import { MyMemberships } from "../../../packs/memberships/blocks/memberships-mine/mine.tsx";
 import { react } from "../src/fake.ts";
 import { accountHooks, agreementsHooks, membershipsClient, signIn } from "./data/account.ts";
+import { calendarHooks } from "./data/calendar.ts";
 
 const account = accountHooks("browser");
 const agreements = agreementsHooks();
+const calendar = calendarHooks();
 
 /** What `cos add web-account` writes in `account-sections.gen.ts` for a gym with Memberships. */
 const ACCOUNT_SECTIONS: readonly WebSectionEntry[] = [
@@ -30,6 +32,8 @@ export default function Preview() {
     <MyAccount
       account={account}
       agreements={agreements}
+      calendar={calendar}
+      hostUrl="https://admin.example.com"
       sections={sections}
       returnUrl={returnUrl}
       signIn={signIn}

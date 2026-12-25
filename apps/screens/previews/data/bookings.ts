@@ -30,6 +30,7 @@ function staffClass(c: Partial<StaffClass> & Pick<StaffClass, "id" | "title">): 
     available: 16,
     state: "scheduled",
     staffOnly: false,
+    ages: null,
     weekly: true,
     ...c,
   };
@@ -38,10 +39,12 @@ function staffClass(c: Partial<StaffClass> & Pick<StaffClass, "id" | "title">): 
 export const monday: Out<"x.bookings.day"> = {
   date: TODAY,
   closed: null,
+  special: null,
   classes: [
     staffClass({
       id: "cls_1",
       title: "Morning HIIT",
+      ages: "16 and over",
       startsAt: at("06:30"),
       endsAt: at("07:15"),
       booked: 14,
@@ -168,6 +171,7 @@ function memberClass(
     title: c.title,
     classType: c.title,
     stream: STREAM_OF[c.title ?? ""] ?? null,
+    ages: null,
     startsAt,
     endsAt: at(c.to, date),
     timeZone: TIME_ZONE,
@@ -311,6 +315,7 @@ export const myWeek: Out<"x.bookings.mine"> = {
 export const deskDay: Out<"x.bookings.day"> = {
   date: TODAY,
   closed: null,
+  special: null,
   classes: [
     { ...(monday.classes[0] as StaffClass), state: "done" },
     ...monday.classes.slice(1, 3),
@@ -349,6 +354,7 @@ export const streams: Out<"x.bookings.streams"> = {
         {
           id: "ct_squat",
           name: "Squat and hinge",
+          ages: { from: 16, to: null, in: "years" },
           times: [
             {
               id: "ser_1",
@@ -373,6 +379,7 @@ export const streams: Out<"x.bookings.streams"> = {
         {
           id: "ct_hips",
           name: "Morning Mobility",
+          ages: null,
           times: [
             {
               id: "ser_2",
@@ -389,6 +396,7 @@ export const streams: Out<"x.bookings.streams"> = {
         {
           id: "ct_shoulders",
           name: "Shoulders and spine",
+          ages: null,
           times: [
             {
               id: "ser_3",
@@ -413,6 +421,7 @@ export const streams: Out<"x.bookings.streams"> = {
         {
           id: "ct_balance",
           name: "Balance",
+          ages: null,
           times: [
             {
               id: "ser_4",
@@ -436,7 +445,7 @@ export const streams: Out<"x.bookings.streams"> = {
             },
           ],
         },
-        { id: "ct_press", name: "Press", times: [] },
+        { id: "ct_press", name: "Press", ages: null, times: [] },
       ],
     },
   ],
@@ -444,6 +453,7 @@ export const streams: Out<"x.bookings.streams"> = {
     {
       id: "ct_open",
       name: "Open gym",
+      ages: null,
       times: [
         {
           id: "ser_6",

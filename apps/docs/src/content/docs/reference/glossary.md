@@ -1614,6 +1614,26 @@ price, and `open` or `closed` (a person closes one; the last open one never). Ne
 public reads a public open location's name, short name, address and zone (ADR 0916).
 _Avoid_: site (a site is a client app), branch (except in trades), the location hint
 
+### Opening hours
+
+(stage 145, ADR 2050)
+
+When a location is open: the weekly times people may be there. **Staffed hours** are the weekly
+times someone is on. Both are kept for each location and answered by the host
+(`openingHours.now`), with when each next changes. Not set says nothing; an empty list is never.
+_Avoid_: open hours (when one member of staff takes appointments), usual hours (Rostering's word),
+business hours
+
+### Special day
+
+(stage 145, ADRs 2050 and 2053)
+
+A date on which a location's opening hours or staffed hours differ: other hours, closed, or the
+usual ones. The next 12 months' public holidays are listed as special days on the usual hours. One
+that stops the day's classes is the same thing as a **closure** on the timetable: making either
+shows in both.
+_Avoid_: exception (a person's day in Rostering), holiday (say public holiday)
+
 ### Area
 
 (stage 99, planned)
@@ -2539,7 +2559,7 @@ _Avoid_: customer portal, dashboard
 
 ### Account section
 
-One part of My account: a base one (orders, agreements, family, payment method, details, contact
+One part of My account: a base one (calendar and its phone link, orders, agreements, family, payment method, details, contact
 preferences, sign-in and devices, delete my account) or a shipped pack's, declared under `portal` in its manifest with its web and native
 blocks and `has`, the objects whose records mean the customer has something there (ADR 0710). The
 host lists the sections a customer has (`me.portal`): a pack's only when they, or a child linked
@@ -2952,9 +2972,36 @@ _Avoid_: profile field, persona
 
 A Person's day and month of birth, never a year: optional, given by the member in My account or
 recorded by staff, and the day a birthday journey starts on, in the business's time zone. It says
-nothing of age; a minor is still what the family link or the Minor mark says. In no view or export,
+nothing of age: that is the **date of birth**, which the birthday follows while one is held. In no view or export,
 gone with an erase; a merge keeps the survivor's unless it has none (stage 53, ADR 0803).
-_Avoid_: date of birth, DOB, age
+_Avoid_: DOB, age
+
+### Date of birth
+
+(stage 144, ADR 2040)
+
+A Person's full date of birth, optional, kept apart from the Person: read by them, someone they are
+linked to as a child, and a person on the staff; never in a list, search, export, dashboard or an
+assistant's answer. Everything else is told an **age**, worked out on a day in the business's time
+zone. It decides who is a **child**: under the business's signing age (18, or 16).
+_Avoid_: DOB, birthday (the day and month only)
+
+### Ages
+
+(stage 144, ADR 2041)
+
+Who a class type, a one to one, a plan or a pass is for by age: a youngest, an oldest or both, in
+years, or months for little ones; empty for everyone. The host checks them wherever someone books
+or buys. Shown as "Ages 6 to 12", "16 and over".
+_Avoid_: age restriction, age gate
+
+### Book anyway
+
+(stage 144, ADR 2041)
+
+A person on the staff letting one person past a rule that refused them, with a reason or none, kept
+on the booking with the rules passed. Never an assistant's.
+_Avoid_: override, force
 
 ### Headless entry
 
@@ -3515,8 +3562,8 @@ _Avoid_: checkout gate, consent screen
 
 (for agreements; stage 44, built in step 2)
 
-A Person who is a dependant of a live family link, or whom staff have marked as a minor (the host
-holds no date of birth; `agreement.setMinor`, a person with `people:link`). Only a guardian's
+A Person who is a **child** (by their date of birth where one is held, ADR 2040; else a dependant of
+a live family link), or whom staff have marked as a minor (`agreement.setMinor`, a person with `people:link`). Only a guardian's
 acceptance or a paper form counts for them, never their own, and the database refuses their own.
 
 ### Ask
@@ -3841,7 +3888,7 @@ A private address, made of a revocable token, that a staff member's phone calend
 their own shifts only (each its kind of work, place and times), nothing of members or other staff.
 The address is a secret shown once to the person who makes it, and kept only as a hash; it stops
 working when they rotate or revoke it, an admin revokes it, they are deactivated, or they lose the
-pack's permission. The format is the **calendar writer** (`@composable-os/calendar-file`), which
+pack's permission. The format is the **calendar writer** (`@composable-os/calendar-file`, its code in the SDK), which
 the booking email's calendar file shares.
 _Avoid_: calendar sync, invite (the booking email's calendar file)
 
@@ -3858,8 +3905,12 @@ keep their tokens apart. Which records appear is a pack's **calendar entry** (`c
 object with a customer): its start, end, title and place as paths the customer may read, and the
 states in which a record shows; shipped packs only. Bookings declares it on a class booking (the
 class type's name, the room) and Ticketing on a ticket (the event's name, the venue), since stage
-62 step 2. The business may turn the names off (`calendarNames` in the customer settings): every
+62 step 2, and Bookings on an appointment since stage 142. The business may turn the names off (`calendarNames` in the customer settings): every
 event is then "Booking at" the business, with its time and place.
+**The customer's calendar** (stage 142, ADR 2020) is the same entries in their own app and account,
+from one read (`me.calendar`): every pack's, theirs and their children's, in time order, each with a word
+for where it stands (booked, waiting, to pay, came, missed, cancelled, called off). It also holds what the
+feed leaves out: a place waited for, a booking to pay and the past.
 _Avoid_: calendar sync (nothing is written into anyone's calendar), subscription (a paid plan)
 
 ### Counted for pay

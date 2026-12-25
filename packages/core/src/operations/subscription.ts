@@ -25,6 +25,8 @@
 // subscription.start, .cancel, .resume and .portal are `hostInternal`: the host calls the
 // gatekeeper for a caller outside the org, so they keep the database; each touches only the
 // caller's own subscription (through the seam) or the checkout it opens.
+
+import { anywaySchema } from "@composable-os/sdk";
 import { z } from "zod";
 import { guestAcceptancesSchema } from "../agreements/enforce.ts";
 import { ForbiddenError } from "../errors.ts";
@@ -230,6 +232,7 @@ export const subscriptionStart = defineOperation({
           "the payer. The payer, named by email, is billed; the trial and access are the holder's.",
       ),
     agreements: guestAcceptancesSchema.optional(),
+    anyway: anywaySchema.optional(),
   }),
   output: z.object({
     subscriptionId: z.string(),
@@ -263,7 +266,7 @@ export const subscriptionStart = defineOperation({
   // nothing yet: counted per address at the flood level.
   publicLimit: { tier: "write", perCaller: {}, group: "subscription.start" },
   // Naming another holder is staff's until the family link (ADR 0487, amended).
-  staffInput: ["holderPersonId"],
+  staffInput: ["holderPersonId", "anyway"],
   hostInternal: true,
   mcp: { expose: false },
   // What a visitor typed, drew and answered never reaches the audit log.
@@ -431,6 +434,7 @@ export const subscriptionChange = defineOperation({
     id: subscriptionId,
     planId: z.string().min(1).max(64).describe("The plan to move to (a record of the same object)"),
     reason: z.string().trim().min(1).max(500).default("Changed by the payer").describe("Why"),
+    anyway: anywaySchema.optional(),
   }),
   output: z.object({
     id: z.string(),
@@ -456,6 +460,7 @@ export const subscriptionChange = defineOperation({
   // on the web (decision 5), through the host's rules (the plan priced by the host, one change at
   // a time, an upgrade applied only once paid).
   audiences: ["staff", "customer"],
+  staffInput: ["anyway"],
   actors: ["human"],
   hostInternal: true,
   mcp: { expose: false },
@@ -468,7 +473,11 @@ export const subscriptionChange = defineOperation({
   }),
   async handler(input, ctx) {
     const row = await subscriptionForChange(ctx, input.id);
-    return requestPlanChange(ctx, row, { planId: input.planId, reason: input.reason });
+    return requestPlanChange(ctx, row, {
+      planId: input.planId,
+      reason: input.reason,
+      anyway: input.anyway,
+    });
   },
 });
 

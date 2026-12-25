@@ -10,7 +10,6 @@ import { checkPerson } from "../duplicates/check.ts";
 import { duplicateMatchSchema } from "../duplicates/rules.ts";
 import { ConflictError, ForbiddenError, ValidationError } from "../errors.ts";
 import { defineOperation } from "../operation.ts";
-import { bookAnywaySchema } from "../person-stops/enforce.ts";
 import { normaliseEmails, personCreate, personWritableFields } from "./person.ts";
 import { checkRecordValues, createRecord, requireExtensionObject } from "./record.ts";
 
@@ -31,7 +30,6 @@ export const personCreateWith = defineOperation({
     field: z.string().min(1).max(40).describe("Its relation to person, e.g. person"),
     values: z.record(z.string().max(80), z.unknown()).default({}),
     allowDuplicates: z.boolean().default(false),
-    anyway: bookAnywaySchema.optional(),
   }),
   output: z.object({ personId: z.string(), id: z.string() }),
   permission: "records:write",
@@ -101,7 +99,7 @@ export const personCreateWith = defineOperation({
           ? [...(Array.isArray(_given) ? _given.map(String) : []), person.id]
           : person.id,
       },
-      { checkReferences: false, anyway: input.anyway },
+      { checkReferences: false },
     );
     return { personId: person.id, id };
   },

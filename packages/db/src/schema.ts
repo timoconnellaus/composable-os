@@ -1984,6 +1984,20 @@ export interface CoreRestrictedValueTable {
   written_at: string;
 }
 
+/**
+ * Migration 2240 (stage 144, ADR 2040): a person's full date of birth, in a table of its own that
+ * no rec_* view, export, search or query reads. `packages/core/src/ages` is the one reader. The day
+ * and month are core_person's too (ADR 0803) and are set with it.
+ */
+export interface CorePersonBirthDateTable {
+  person_id: string;
+  /** YYYY-MM-DD. */
+  birth_date: string;
+  given_by: "person" | "guardian" | "staff";
+  set_by: string | null;
+  set_at: string;
+}
+
 /** Migration 0851 (ADR 0642): a Person staff marked as a minor. */
 export interface CoreAgreementMinorTable {
   person_id: string;
@@ -5375,6 +5389,47 @@ export interface CoreLocationTable {
   updated_by: string | null;
 }
 
+/** How a special day's hours stand (migration 2250, ADR 2050). */
+export type DayAs = "usual" | "hours" | "closed";
+
+/**
+ * `core_location_hours` (migration 2250, ADR 2050): when a location is open and when someone is
+ * on, each a JSON list of `{days, from, to}` or null (not set).
+ */
+export interface CoreLocationHoursTable {
+  location_id: string;
+  open: string | null;
+  staffed: string | null;
+  region: string | null;
+  updated_at: Timestamp;
+  updated_by: string | null;
+}
+
+/** `core_special_day` (migration 2250, ADR 2050): one date that differs at a location. */
+export interface CoreSpecialDayTable {
+  id: string;
+  location_id: string;
+  day: string;
+  name: string;
+  open_as: DayAs;
+  open_hours: string | null;
+  staffed_as: DayAs;
+  staffed_hours: string | null;
+  things: Generated<string>;
+  closures: Generated<string>;
+  updated_at: Timestamp;
+  updated_by: string | null;
+}
+
+/** `core_own_hours` (migration 2250, ADR 2050): the weekly hours of a record that keeps its own. */
+export interface CoreOwnHoursTable {
+  object_type: string;
+  record_id: string;
+  hours: string;
+  updated_at: Timestamp;
+  updated_by: string | null;
+}
+
 /** `rec_location` (migration 1390): every location, with `listed` for the public (ADR 0916). */
 export type RecLocationView = CoreLocationTable & { listed: "yes" | "no" };
 
@@ -5767,6 +5822,7 @@ export interface CoreDatabase {
   core_stock_level: CoreStockLevelTable;
   core_stock_low: CoreStockLowTable;
   core_person_link: CorePersonLinkTable;
+  core_person_birth_date: CorePersonBirthDateTable;
   core_person_carer: CorePersonCarerTable;
   core_note_kind: CoreNoteKindTable;
   core_note_share_seen: CoreNoteShareSeenTable;
@@ -5890,6 +5946,9 @@ export interface CoreDatabase {
   core_content_generation: CoreContentGenerationTable;
   core_media: CoreMediaTable;
   core_location: CoreLocationTable;
+  core_location_hours: CoreLocationHoursTable;
+  core_own_hours: CoreOwnHoursTable;
+  core_special_day: CoreSpecialDayTable;
   core_published_media: CorePublishedMediaTable;
   core_media_caption: CoreMediaCaptionTable;
   core_import_key: CoreImportKeyTable;

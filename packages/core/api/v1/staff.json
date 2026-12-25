@@ -8904,6 +8904,157 @@
       "invalidates": []
     },
     {
+      "name": "ages.settings",
+      "description": "The business's two choices about ages: the youngest who may join (null for any age), and the age under which a parent or guardian signs first (16 or 18). With what can have ages of its own. Read-only.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "joinFrom": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 99
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The youngest who may join, in years; null for any age"
+          },
+          "signingAge": {
+            "anyOf": [
+              {
+                "type": "number",
+                "const": 16
+              },
+              {
+                "type": "number",
+                "const": 18
+              }
+            ],
+            "description": "Under this age a parent or guardian agrees first: 16 or 18"
+          },
+          "things": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "object": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "object",
+                "label"
+              ],
+              "additionalProperties": false
+            },
+            "description": "What can have ages of its own here: class types, plans. Empty: nothing can"
+          }
+        },
+        "required": [
+          "joinFrom",
+          "signingAge",
+          "things"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
+      "name": "ages.updateSettings",
+      "description": "Change the youngest age people can join from (null for any age), or the age under which a parent or guardian signs first (16 or 18). It holds from the next booking, purchase or signature. Admins, and only a person: never the assistant, an MCP client or code.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "joinFrom": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 99
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The youngest who may join, in years; null for any age"
+          },
+          "signingAge": {
+            "anyOf": [
+              {
+                "type": "number",
+                "const": 16
+              },
+              {
+                "type": "number",
+                "const": 18
+              }
+            ],
+            "description": "Under this age a parent or guardian agrees first: 16 or 18"
+          }
+        },
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "joinFrom": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 99
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The youngest who may join, in years; null for any age"
+          },
+          "signingAge": {
+            "anyOf": [
+              {
+                "type": "number",
+                "const": 16
+              },
+              {
+                "type": "number",
+                "const": 18
+              }
+            ],
+            "description": "Under this age a parent or guardian agrees first: 16 or 18"
+          }
+        },
+        "required": [
+          "joinFrom",
+          "signingAge"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "ages.settings"
+      ]
+    },
+    {
       "name": "agreement.acceptance.get",
       "description": "One acceptance in full, for a person on the staff: the version shown, the name typed (beside the Person's own name), the signature drawn, and for paper who recorded it. Health answers are agreement.answers.get's. Never an AI's read. Who signed a paper form and its note are shown only with agreements:manage, as is an acceptance kept after an erase. Every read is audited (which acceptance, never what it says). Read-only.",
       "risk": "read",
@@ -12624,6 +12775,10 @@
                 "type": "boolean",
                 "description": "A child of a live family link"
               },
+              "child": {
+                "type": "boolean",
+                "description": "Under the age a parent signs until, by their date of birth; with none held, a dependant"
+              },
               "markedBy": {
                 "type": [
                   "string",
@@ -12640,6 +12795,7 @@
             "required": [
               "marked",
               "dependant",
+              "child",
               "markedBy",
               "markedAt"
             ],
@@ -70836,6 +70992,1976 @@
       ]
     },
     {
+      "name": "openingHours.day.get",
+      "description": "Read one date at a location: its name, whether it is a public holiday, how its open and staffed hours differ from the usual ones, and how many classes and bookings the timetable holds that day, which closing it could cancel. Read-only.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "location": {
+            "description": "The location (loc_…); left out, the main one",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "date": {
+            "type": "string",
+            "description": "A date on the location's calendar, YYYY-MM-DD"
+          },
+          "count": {
+            "default": true,
+            "description": "Whether to count what is on that day; without it classes is null",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "date"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "location": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "timezone": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "timezone"
+            ],
+            "additionalProperties": false
+          },
+          "day": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "date": {
+                    "type": "string"
+                  },
+                  "until": {
+                    "type": "string",
+                    "description": "The last day: the same as date but for a closure of several days"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "publicName": {
+                    "description": "The name customers read; null: closed on the timetable, whose reason is for staff",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "holiday": {
+                    "type": "boolean",
+                    "description": "A public holiday of the region"
+                  },
+                  "usual": {
+                    "type": "boolean",
+                    "description": "Nothing differs: the usual hours, and what is on stays on"
+                  },
+                  "open": {
+                    "type": "object",
+                    "properties": {
+                      "as": {
+                        "type": "string",
+                        "enum": [
+                          "usual",
+                          "hours",
+                          "closed"
+                        ]
+                      },
+                      "hours": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "from": {
+                              "type": "string",
+                              "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+                              "description": "A time on the location's own clock, HH:MM"
+                            },
+                            "to": {
+                              "type": "string",
+                              "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+                              "description": "HH:MM. At or before `from`, it runs into the next day; the same as `from` is 24 hours"
+                            }
+                          },
+                          "required": [
+                            "from",
+                            "to"
+                          ],
+                          "additionalProperties": false
+                        }
+                      }
+                    },
+                    "required": [
+                      "as",
+                      "hours"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "staffed": {
+                    "type": "object",
+                    "properties": {
+                      "as": {
+                        "type": "string",
+                        "enum": [
+                          "usual",
+                          "hours",
+                          "closed"
+                        ]
+                      },
+                      "hours": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "from": {
+                              "type": "string",
+                              "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+                              "description": "A time on the location's own clock, HH:MM"
+                            },
+                            "to": {
+                              "type": "string",
+                              "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+                              "description": "HH:MM. At or before `from`, it runs into the next day; the same as `from` is 24 hours"
+                            }
+                          },
+                          "required": [
+                            "from",
+                            "to"
+                          ],
+                          "additionalProperties": false
+                        }
+                      }
+                    },
+                    "required": [
+                      "as",
+                      "hours"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "things": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "object": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 81
+                        },
+                        "id": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 64
+                        },
+                        "as": {
+                          "type": "string",
+                          "enum": [
+                            "usual",
+                            "closed"
+                          ],
+                          "description": "Whether it keeps its usual hours that day"
+                        }
+                      },
+                      "required": [
+                        "object",
+                        "id",
+                        "as"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "closures": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "object": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 81
+                        },
+                        "id": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 64
+                        }
+                      },
+                      "required": [
+                        "object",
+                        "id"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "description": "The timetable's closures that stop what is on that day"
+                  }
+                },
+                "required": [
+                  "date",
+                  "until",
+                  "name",
+                  "publicName",
+                  "holiday",
+                  "usual",
+                  "open",
+                  "staffed",
+                  "things",
+                  "closures"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null: an ordinary day nobody has changed"
+          },
+          "usual": {
+            "type": "object",
+            "properties": {
+              "open": {
+                "anyOf": [
+                  {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "from": {
+                          "type": "string",
+                          "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+                          "description": "A time on the location's own clock, HH:MM"
+                        },
+                        "to": {
+                          "type": "string",
+                          "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+                          "description": "HH:MM. At or before `from`, it runs into the next day; the same as `from` is 24 hours"
+                        }
+                      },
+                      "required": [
+                        "from",
+                        "to"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "staffed": {
+                "anyOf": [
+                  {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "from": {
+                          "type": "string",
+                          "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+                          "description": "A time on the location's own clock, HH:MM"
+                        },
+                        "to": {
+                          "type": "string",
+                          "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+                          "description": "HH:MM. At or before `from`, it runs into the next day; the same as `from` is 24 hours"
+                        }
+                      },
+                      "required": [
+                        "from",
+                        "to"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "open",
+              "staffed"
+            ],
+            "additionalProperties": false,
+            "description": "The usual week's times for that weekday; null where not set"
+          },
+          "classes": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "count": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991,
+                    "description": "How many are on that day, made already or still to be made"
+                  },
+                  "people": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991,
+                    "description": "How many bookings are on them"
+                  },
+                  "one": {
+                    "type": "string",
+                    "description": "The word for one, e.g. Class"
+                  },
+                  "many": {
+                    "type": "string",
+                    "description": "The word for many, e.g. Classes"
+                  }
+                },
+                "required": [
+                  "count",
+                  "people",
+                  "one",
+                  "many"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the timetable holds that day; null when there is no timetable"
+          },
+          "canCloseTimetable": {
+            "type": "boolean",
+            "description": "Whether openingHours.day.set may take the day off the timetable or put it back: only while one location is open, because a closure is every location's"
+          }
+        },
+        "required": [
+          "location",
+          "day",
+          "usual",
+          "classes",
+          "canCloseTimetable"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
+      "name": "openingHours.day.set",
+      "description": "Say how one date differs at a location: its name (customers see it), whether the place is open and someone is on (usual, other hours or closed), and rooms with hours of their own that are shut. classes: keep leaves the timetable alone; cancel closes the timetable that day, as closing it on the timetable does: every class is cancelled, none is made, and the people booked are told and refunded as they are today. When classes are on, cancel is refused with how many classes and bookings (rule special_day_confirm): call again with confirm set to those. keep also undoes a one-day closure, but a class already cancelled stays cancelled. Left out, the timetable stays as it is. Everything usual and the timetable open puts the day back. Closing or reopening the timetable is refused while more than one location is open: that is done on the timetable. Refused for a day that has passed. A request from an AI always waits for a person to apply it.",
+      "risk": "destructive",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "location": {
+            "description": "The location (loc_…); left out, the main one",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "date": {
+            "type": "string",
+            "description": "A date on the location's calendar, YYYY-MM-DD"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120,
+            "description": "What customers read, e.g. Good Friday"
+          },
+          "open": {
+            "type": "object",
+            "properties": {
+              "as": {
+                "type": "string",
+                "enum": [
+                  "usual",
+                  "hours",
+                  "closed"
+                ],
+                "description": "usual: the usual week's; hours: these; closed: none"
+              },
+              "hours": {
+                "default": [],
+                "description": "For `hours`: the day's times",
+                "maxItems": 10,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "from": {
+                      "type": "string",
+                      "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+                      "description": "A time on the location's own clock, HH:MM"
+                    },
+                    "to": {
+                      "type": "string",
+                      "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+                      "description": "HH:MM. At or before `from`, it runs into the next day; the same as `from` is 24 hours"
+                    }
+                  },
+                  "required": [
+                    "from",
+                    "to"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "as"
+            ],
+            "description": "How the day differs"
+          },
+          "staffed": {
+            "type": "object",
+            "properties": {
+              "as": {
+                "type": "string",
+                "enum": [
+                  "usual",
+                  "hours",
+                  "closed"
+                ],
+                "description": "usual: the usual week's; hours: these; closed: none"
+              },
+              "hours": {
+                "default": [],
+                "description": "For `hours`: the day's times",
+                "maxItems": 10,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "from": {
+                      "type": "string",
+                      "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+                      "description": "A time on the location's own clock, HH:MM"
+                    },
+                    "to": {
+                      "type": "string",
+                      "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+                      "description": "HH:MM. At or before `from`, it runs into the next day; the same as `from` is 24 hours"
+                    }
+                  },
+                  "required": [
+                    "from",
+                    "to"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "as"
+            ],
+            "description": "How the day differs"
+          },
+          "things": {
+            "default": [],
+            "maxItems": 100,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "object": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 81
+                },
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                },
+                "as": {
+                  "type": "string",
+                  "enum": [
+                    "usual",
+                    "closed"
+                  ],
+                  "description": "Whether it keeps its usual hours that day"
+                }
+              },
+              "required": [
+                "object",
+                "id",
+                "as"
+              ]
+            }
+          },
+          "classes": {
+            "description": "Left out: the timetable stays as it is, closed or not",
+            "type": "string",
+            "enum": [
+              "keep",
+              "cancel"
+            ]
+          },
+          "confirm": {
+            "description": "The counts a refusal gave (count and people of openingHours.day.get)",
+            "type": "object",
+            "properties": {
+              "classes": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "people": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "classes",
+              "people"
+            ]
+          }
+        },
+        "required": [
+          "date",
+          "name",
+          "open",
+          "staffed"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "day": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "date": {
+                    "type": "string"
+                  },
+                  "until": {
+                    "type": "string",
+                    "description": "The last day: the same as date but for a closure of several days"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "publicName": {
+                    "description": "The name customers read; null: closed on the timetable, whose reason is for staff",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "holiday": {
+                    "type": "boolean",
+                    "description": "A public holiday of the region"
+                  },
+                  "usual": {
+                    "type": "boolean",
+                    "description": "Nothing differs: the usual hours, and what is on stays on"
+                  },
+                  "open": {
+                    "type": "object",
+                    "properties": {
+                      "as": {
+                        "type": "string",
+                        "enum": [
+                          "usual",
+                          "hours",
+                          "closed"
+                        ]
+                      },
+                      "hours": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "from": {
+                              "type": "string",
+                              "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+                              "description": "A time on the location's own clock, HH:MM"
+                            },
+                            "to": {
+                              "type": "string",
+                              "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+                              "description": "HH:MM. At or before `from`, it runs into the next day; the same as `from` is 24 hours"
+                            }
+                          },
+                          "required": [
+                            "from",
+                            "to"
+                          ],
+                          "additionalProperties": false
+                        }
+                      }
+                    },
+                    "required": [
+                      "as",
+                      "hours"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "staffed": {
+                    "type": "object",
+                    "properties": {
+                      "as": {
+                        "type": "string",
+                        "enum": [
+                          "usual",
+                          "hours",
+                          "closed"
+                        ]
+                      },
+                      "hours": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "from": {
+                              "type": "string",
+                              "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+                              "description": "A time on the location's own clock, HH:MM"
+                            },
+                            "to": {
+                              "type": "string",
+                              "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+                              "description": "HH:MM. At or before `from`, it runs into the next day; the same as `from` is 24 hours"
+                            }
+                          },
+                          "required": [
+                            "from",
+                            "to"
+                          ],
+                          "additionalProperties": false
+                        }
+                      }
+                    },
+                    "required": [
+                      "as",
+                      "hours"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "things": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "object": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 81
+                        },
+                        "id": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 64
+                        },
+                        "as": {
+                          "type": "string",
+                          "enum": [
+                            "usual",
+                            "closed"
+                          ],
+                          "description": "Whether it keeps its usual hours that day"
+                        }
+                      },
+                      "required": [
+                        "object",
+                        "id",
+                        "as"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "closures": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "object": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 81
+                        },
+                        "id": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 64
+                        }
+                      },
+                      "required": [
+                        "object",
+                        "id"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "description": "The timetable's closures that stop what is on that day"
+                  }
+                },
+                "required": [
+                  "date",
+                  "until",
+                  "name",
+                  "publicName",
+                  "holiday",
+                  "usual",
+                  "open",
+                  "staffed",
+                  "things",
+                  "closures"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The day as it is now; null: back to usual"
+          },
+          "cancelled": {
+            "type": "object",
+            "properties": {
+              "classes": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "people": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "classes",
+              "people"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "day",
+          "cancelled"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "openingHours.day.get",
+        "openingHours.get",
+        "openingHours.now"
+      ]
+    },
+    {
+      "name": "openingHours.get",
+      "description": "Read when a location is open and when someone is on, week by week (null: not set yet), the rooms and other records that keep hours and what each goes by, and the special days of the next 12 months: public holidays (each on the usual hours until changed), days with hours of their own, and days closed on the timetable. Times are on the location's own clock. For a staff member's hours for appointments see staffing.hours. Read-only.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "location": {
+            "description": "The location (loc_…); left out, the main one",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        }
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "location": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "timezone": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "timezone"
+            ],
+            "additionalProperties": false
+          },
+          "today": {
+            "type": "string"
+          },
+          "open": {
+            "anyOf": [
+              {
+                "maxItems": 50,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "from": {
+                      "type": "string",
+                      "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+                      "description": "A time on the location's own clock, HH:MM"
+                    },
+                    "to": {
+                      "type": "string",
+                      "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+                      "description": "HH:MM. At or before `from`, it runs into the next day; the same as `from` is 24 hours"
+                    },
+                    "days": {
+                      "description": "The weekdays it starts on"
+                    }
+                  },
+                  "required": [
+                    "from",
+                    "to",
+                    "days"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null: not set. An empty list: never"
+          },
+          "staffed": {
+            "anyOf": [
+              {
+                "maxItems": 50,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "from": {
+                      "type": "string",
+                      "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+                      "description": "A time on the location's own clock, HH:MM"
+                    },
+                    "to": {
+                      "type": "string",
+                      "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+                      "description": "HH:MM. At or before `from`, it runs into the next day; the same as `from` is 24 hours"
+                    },
+                    "days": {
+                      "description": "The weekdays it starts on"
+                    }
+                  },
+                  "required": [
+                    "from",
+                    "to",
+                    "days"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null: not set. An empty list: never"
+          },
+          "region": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "country": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "country",
+                  "name"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Whose public holidays are listed"
+          },
+          "regions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "country": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "country",
+                "name"
+              ],
+              "additionalProperties": false
+            },
+            "description": "Every region the platform has holidays for"
+          },
+          "holidaysUntil": {
+            "description": "The last date the region's list is known to",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "things": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "object": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 81
+                },
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                },
+                "name": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string",
+                  "description": "Its kind's word, e.g. Room"
+                },
+                "plural": {
+                  "type": "string"
+                },
+                "as": {
+                  "type": "string",
+                  "enum": [
+                    "business",
+                    "staffed",
+                    "own"
+                  ],
+                  "description": "business: the location's hours; staffed: only while someone is on; own: its own"
+                },
+                "own": {
+                  "anyOf": [
+                    {
+                      "maxItems": 50,
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "from": {
+                            "type": "string",
+                            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+                            "description": "A time on the location's own clock, HH:MM"
+                          },
+                          "to": {
+                            "type": "string",
+                            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+                            "description": "HH:MM. At or before `from`, it runs into the next day; the same as `from` is 24 hours"
+                          },
+                          "days": {
+                            "description": "The weekdays it starts on"
+                          }
+                        },
+                        "required": [
+                          "from",
+                          "to",
+                          "days"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "For `own`: its weekly hours, or null when none are set yet"
+                }
+              },
+              "required": [
+                "object",
+                "id",
+                "name",
+                "label",
+                "plural",
+                "as",
+                "own"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "days": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "date": {
+                  "type": "string"
+                },
+                "until": {
+                  "type": "string",
+                  "description": "The last day: the same as date but for a closure of several days"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "publicName": {
+                  "description": "The name customers read; null: closed on the timetable, whose reason is for staff",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "holiday": {
+                  "type": "boolean",
+                  "description": "A public holiday of the region"
+                },
+                "usual": {
+                  "type": "boolean",
+                  "description": "Nothing differs: the usual hours, and what is on stays on"
+                },
+                "open": {
+                  "type": "object",
+                  "properties": {
+                    "as": {
+                      "type": "string",
+                      "enum": [
+                        "usual",
+                        "hours",
+                        "closed"
+                      ]
+                    },
+                    "hours": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "from": {
+                            "type": "string",
+                            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+                            "description": "A time on the location's own clock, HH:MM"
+                          },
+                          "to": {
+                            "type": "string",
+                            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+                            "description": "HH:MM. At or before `from`, it runs into the next day; the same as `from` is 24 hours"
+                          }
+                        },
+                        "required": [
+                          "from",
+                          "to"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "as",
+                    "hours"
+                  ],
+                  "additionalProperties": false
+                },
+                "staffed": {
+                  "type": "object",
+                  "properties": {
+                    "as": {
+                      "type": "string",
+                      "enum": [
+                        "usual",
+                        "hours",
+                        "closed"
+                      ]
+                    },
+                    "hours": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "from": {
+                            "type": "string",
+                            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+                            "description": "A time on the location's own clock, HH:MM"
+                          },
+                          "to": {
+                            "type": "string",
+                            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+                            "description": "HH:MM. At or before `from`, it runs into the next day; the same as `from` is 24 hours"
+                          }
+                        },
+                        "required": [
+                          "from",
+                          "to"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "as",
+                    "hours"
+                  ],
+                  "additionalProperties": false
+                },
+                "things": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "object": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 81
+                      },
+                      "id": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 64
+                      },
+                      "as": {
+                        "type": "string",
+                        "enum": [
+                          "usual",
+                          "closed"
+                        ],
+                        "description": "Whether it keeps its usual hours that day"
+                      }
+                    },
+                    "required": [
+                      "object",
+                      "id",
+                      "as"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "closures": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "object": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 81
+                      },
+                      "id": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 64
+                      }
+                    },
+                    "required": [
+                      "object",
+                      "id"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "description": "The timetable's closures that stop what is on that day"
+                }
+              },
+              "required": [
+                "date",
+                "until",
+                "name",
+                "publicName",
+                "holiday",
+                "usual",
+                "open",
+                "staffed",
+                "things",
+                "closures"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "location",
+          "today",
+          "open",
+          "staffed",
+          "region",
+          "regions",
+          "holidaysUntil",
+          "things",
+          "days"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
+      "name": "openingHours.now",
+      "description": "Whether a location is open at this moment, whether someone is on, whether each room is open, and when each next changes; the usual week; and the special days coming up. null means the business has not said. A room that is shut says why: staffed (it is open only while someone is on) or closed. Open to customers and the public. Read-only.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "location": {
+            "description": "The location (loc_…); left out, the main one",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        }
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "location": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "timezone": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "timezone"
+            ],
+            "additionalProperties": false
+          },
+          "at": {
+            "type": "string"
+          },
+          "today": {
+            "type": "object",
+            "properties": {
+              "date": {
+                "type": "string"
+              },
+              "name": {
+                "description": "The special day's name, when it is one",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "open": {
+                "anyOf": [
+                  {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "from": {
+                          "type": "string",
+                          "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+                          "description": "A time on the location's own clock, HH:MM"
+                        },
+                        "to": {
+                          "type": "string",
+                          "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+                          "description": "HH:MM. At or before `from`, it runs into the next day; the same as `from` is 24 hours"
+                        }
+                      },
+                      "required": [
+                        "from",
+                        "to"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "staffed": {
+                "anyOf": [
+                  {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "from": {
+                          "type": "string",
+                          "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+                          "description": "A time on the location's own clock, HH:MM"
+                        },
+                        "to": {
+                          "type": "string",
+                          "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+                          "description": "HH:MM. At or before `from`, it runs into the next day; the same as `from` is 24 hours"
+                        }
+                      },
+                      "required": [
+                        "from",
+                        "to"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "date",
+              "name",
+              "open",
+              "staffed"
+            ],
+            "additionalProperties": false
+          },
+          "open": {
+            "type": "object",
+            "properties": {
+              "now": {
+                "description": "Null: the business has not said",
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "changesAt": {
+                "description": "When that next changes; null: it does not",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "always": {
+                "type": "boolean",
+                "description": "Every hour of the usual week"
+              }
+            },
+            "required": [
+              "now",
+              "changesAt",
+              "always"
+            ],
+            "additionalProperties": false
+          },
+          "staffed": {
+            "type": "object",
+            "properties": {
+              "now": {
+                "description": "Null: the business has not said",
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "changesAt": {
+                "description": "When that next changes; null: it does not",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "always": {
+                "type": "boolean",
+                "description": "Every hour of the usual week"
+              }
+            },
+            "required": [
+              "now",
+              "changesAt",
+              "always"
+            ],
+            "additionalProperties": false
+          },
+          "week": {
+            "type": "object",
+            "properties": {
+              "open": {
+                "anyOf": [
+                  {
+                    "maxItems": 50,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "from": {
+                          "type": "string",
+                          "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+                          "description": "A time on the location's own clock, HH:MM"
+                        },
+                        "to": {
+                          "type": "string",
+                          "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+                          "description": "HH:MM. At or before `from`, it runs into the next day; the same as `from` is 24 hours"
+                        },
+                        "days": {
+                          "description": "The weekdays it starts on"
+                        }
+                      },
+                      "required": [
+                        "from",
+                        "to",
+                        "days"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Null: not set. An empty list: never"
+              },
+              "staffed": {
+                "anyOf": [
+                  {
+                    "maxItems": 50,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "from": {
+                          "type": "string",
+                          "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+                          "description": "A time on the location's own clock, HH:MM"
+                        },
+                        "to": {
+                          "type": "string",
+                          "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+                          "description": "HH:MM. At or before `from`, it runs into the next day; the same as `from` is 24 hours"
+                        },
+                        "days": {
+                          "description": "The weekdays it starts on"
+                        }
+                      },
+                      "required": [
+                        "from",
+                        "to",
+                        "days"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Null: not set. An empty list: never"
+              }
+            },
+            "required": [
+              "open",
+              "staffed"
+            ],
+            "additionalProperties": false
+          },
+          "things": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "object": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 81
+                },
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                },
+                "name": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string",
+                  "description": "Its kind's word, e.g. Room"
+                },
+                "plural": {
+                  "type": "string"
+                },
+                "as": {
+                  "type": "string",
+                  "enum": [
+                    "business",
+                    "staffed",
+                    "own"
+                  ],
+                  "description": "business: the location's hours; staffed: only while someone is on; own: its own"
+                },
+                "own": {
+                  "anyOf": [
+                    {
+                      "maxItems": 50,
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "from": {
+                            "type": "string",
+                            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+                            "description": "A time on the location's own clock, HH:MM"
+                          },
+                          "to": {
+                            "type": "string",
+                            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+                            "description": "HH:MM. At or before `from`, it runs into the next day; the same as `from` is 24 hours"
+                          },
+                          "days": {
+                            "description": "The weekdays it starts on"
+                          }
+                        },
+                        "required": [
+                          "from",
+                          "to",
+                          "days"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "For `own`: its weekly hours, or null when none are set yet"
+                },
+                "now": {
+                  "type": [
+                    "boolean",
+                    "null"
+                  ]
+                },
+                "changesAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "why": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "staffed",
+                        "closed"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Why it is shut now, when it is"
+                }
+              },
+              "required": [
+                "object",
+                "id",
+                "name",
+                "label",
+                "plural",
+                "as",
+                "own",
+                "now",
+                "changesAt",
+                "why"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "comingUp": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "date": {
+                  "type": "string"
+                },
+                "until": {
+                  "type": "string"
+                },
+                "name": {
+                  "description": "Null: closed, with no name given",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "open": {
+                  "type": "object",
+                  "properties": {
+                    "as": {
+                      "type": "string",
+                      "enum": [
+                        "usual",
+                        "hours",
+                        "closed"
+                      ]
+                    },
+                    "hours": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "from": {
+                            "type": "string",
+                            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+                            "description": "A time on the location's own clock, HH:MM"
+                          },
+                          "to": {
+                            "type": "string",
+                            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+                            "description": "HH:MM. At or before `from`, it runs into the next day; the same as `from` is 24 hours"
+                          }
+                        },
+                        "required": [
+                          "from",
+                          "to"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "as",
+                    "hours"
+                  ],
+                  "additionalProperties": false
+                },
+                "staffed": {
+                  "type": "object",
+                  "properties": {
+                    "as": {
+                      "type": "string",
+                      "enum": [
+                        "usual",
+                        "hours",
+                        "closed"
+                      ]
+                    },
+                    "hours": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "from": {
+                            "type": "string",
+                            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+                            "description": "A time on the location's own clock, HH:MM"
+                          },
+                          "to": {
+                            "type": "string",
+                            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+                            "description": "HH:MM. At or before `from`, it runs into the next day; the same as `from` is 24 hours"
+                          }
+                        },
+                        "required": [
+                          "from",
+                          "to"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "as",
+                    "hours"
+                  ],
+                  "additionalProperties": false
+                },
+                "classes": {
+                  "type": "boolean",
+                  "description": "Whether the day's classes run"
+                }
+              },
+              "required": [
+                "date",
+                "until",
+                "name",
+                "open",
+                "staffed",
+                "classes"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "location",
+          "at",
+          "today",
+          "open",
+          "staffed",
+          "week",
+          "things",
+          "comingUp"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
+      "name": "openingHours.set",
+      "description": "Set when a location is open, when someone is on, whose public holidays are listed, and which hours a room goes by. Only what is given changes. open and staffed each replace the whole week: a list of days with a from and a to (24 hours every day is every day from 00:00 to 00:00), an empty list for never, null for not set. things names records that keep hours: business (the location's), staffed (only while someone is on) or own with its hours. Customers see these in the app and on the website. Refuses times that overlap on one day. A request from an AI always waits for a person to apply it.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "location": {
+            "description": "The location (loc_…); left out, the main one",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "open": {
+            "anyOf": [
+              {
+                "maxItems": 50,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "from": {
+                      "type": "string",
+                      "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+                      "description": "A time on the location's own clock, HH:MM"
+                    },
+                    "to": {
+                      "type": "string",
+                      "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+                      "description": "HH:MM. At or before `from`, it runs into the next day; the same as `from` is 24 hours"
+                    },
+                    "days": {
+                      "description": "The weekdays it starts on",
+                      "minItems": 1,
+                      "maxItems": 7,
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "mon",
+                          "tue",
+                          "wed",
+                          "thu",
+                          "fri",
+                          "sat",
+                          "sun"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "from",
+                    "to",
+                    "days"
+                  ]
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "staffed": {
+            "anyOf": [
+              {
+                "maxItems": 50,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "from": {
+                      "type": "string",
+                      "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+                      "description": "A time on the location's own clock, HH:MM"
+                    },
+                    "to": {
+                      "type": "string",
+                      "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+                      "description": "HH:MM. At or before `from`, it runs into the next day; the same as `from` is 24 hours"
+                    },
+                    "days": {
+                      "description": "The weekdays it starts on",
+                      "minItems": 1,
+                      "maxItems": 7,
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "mon",
+                          "tue",
+                          "wed",
+                          "thu",
+                          "fri",
+                          "sat",
+                          "sun"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "from",
+                    "to",
+                    "days"
+                  ]
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "region": {
+            "description": "A region's id from openingHours.get; null: the business's own country's",
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 16
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "things": {
+            "maxItems": 100,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "object": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 81
+                },
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                },
+                "as": {
+                  "type": "string",
+                  "enum": [
+                    "business",
+                    "staffed",
+                    "own"
+                  ]
+                },
+                "own": {
+                  "description": "For `own`: its weekly hours",
+                  "maxItems": 50,
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "from": {
+                        "type": "string",
+                        "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+                        "description": "A time on the location's own clock, HH:MM"
+                      },
+                      "to": {
+                        "type": "string",
+                        "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+                        "description": "HH:MM. At or before `from`, it runs into the next day; the same as `from` is 24 hours"
+                      },
+                      "days": {
+                        "description": "The weekdays it starts on",
+                        "minItems": 1,
+                        "maxItems": 7,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "enum": [
+                            "mon",
+                            "tue",
+                            "wed",
+                            "thu",
+                            "fri",
+                            "sat",
+                            "sun"
+                          ]
+                        }
+                      }
+                    },
+                    "required": [
+                      "from",
+                      "to",
+                      "days"
+                    ]
+                  }
+                }
+              },
+              "required": [
+                "object",
+                "id",
+                "as"
+              ]
+            }
+          }
+        }
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "const": true
+          }
+        },
+        "required": [
+          "ok"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "openingHours.day.get",
+        "openingHours.get",
+        "openingHours.now"
+      ]
+    },
+    {
       "name": "order.adjust",
       "description": "Give a discount on a pending order whose payment page has not opened: a percentage or an amount, off one line or the whole order, with a reason. Within the limit an admin set it applies at once and the order's total drops; above it, the discount waits in the Approvals inbox for an admin, and the order cannot be paid until it is decided. An AI's request always waits. A discount cannot take an order to nothing. Returns the order.",
       "risk": "write",
@@ -76812,6 +78938,18 @@
             },
             "description": "A visitor without an account only: what they agreed to on the way to paying, one entry per document the host says is due (each document's current version, the name they typed, a signature for a document agreed to by drawing, every answer for a health form). A signed-in customer agrees first (me.agreements.accept); staff never agree for anyone."
           },
+          "anyway": {
+            "type": "object",
+            "properties": {
+              "reason": {
+                "description": "Why, in your words",
+                "type": "string",
+                "maxLength": 300
+              }
+            },
+            "additionalProperties": false,
+            "description": "Go ahead although a rule says no (their age, no date of birth, on hold, or outside what they can book: the last two need a reason). Only a person on the staff, after being shown the refusal; kept with the reason."
+          },
           "code": {
             "type": "string",
             "minLength": 1,
@@ -82299,6 +84437,184 @@
       ]
     },
     {
+      "name": "person.ages",
+      "description": "Today's ages of up to 200 people, in whole years, for a list staff read; null for someone with no date of birth. Never a date. Only for a person on the staff in the app. Read-only.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "personIds": {
+            "maxItems": 200,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
+          }
+        },
+        "required": [
+          "personIds"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "ages": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "personId": {
+                  "type": "string"
+                },
+                "age": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "personId",
+                "age"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "ages"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
+      "name": "person.agesFit",
+      "description": "Which of some records with ages (plans, passes, class types) fit a person today. fits is true, false, or null when it has ages and the person has no date of birth. words says the ages in force, null when anyone may. Staff ask about anyone they see; a customer about themselves or someone they act for. Read-only.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 81,
+            "description": "The object, e.g. x.memberships.plan"
+          },
+          "ids": {
+            "minItems": 1,
+            "maxItems": 200,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
+          },
+          "personId": {
+            "description": "Who; a customer may leave it out for themselves",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "object",
+          "ids"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "person": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "self": {
+                "type": "boolean"
+              },
+              "age": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Today, in whole years; null unless a person asks"
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "self",
+              "age"
+            ],
+            "additionalProperties": false
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "words": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "fits": {
+                  "type": [
+                    "boolean",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "words",
+                "fits"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "person",
+          "items"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
       "name": "person.basics",
       "description": "One person's basics, as the staff who look after customers see them: their name, email and primary phone, what they hold (each pass or membership with its state and the uses left, never a price), and their bookings coming up and in the last month. Notes about them come only for the people the caller looks after (null otherwise), never a sensitive one. Never their other phones, address, payments, orders, agreements or history. Read-only.",
       "risk": "read",
@@ -82495,6 +84811,183 @@
         "additionalProperties": false
       },
       "invalidates": []
+    },
+    {
+      "name": "person.birthDate.get",
+      "description": "A person's date of birth, their age today and who gave the date. Only for a person on the staff in the app: never the assistant, an MCP client, an automation or code. Read-only.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "personId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The Person (per_…)"
+          }
+        },
+        "required": [
+          "personId"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "personId": {
+            "type": "string"
+          },
+          "birthDate": {
+            "description": "YYYY-MM-DD; null when none is held",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "age": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Their age today, in whole years"
+          },
+          "givenBy": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "person",
+                  "guardian",
+                  "staff"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who gave the date"
+          }
+        },
+        "required": [
+          "personId",
+          "birthDate",
+          "age",
+          "givenBy"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
+      "name": "person.birthDate.set",
+      "description": "Record or change a person's date of birth (null removes it). It decides their age for anything with ages, and whether a parent or guardian agrees for them. Their birthday's day and month follow it. The audit log says it changed, never the date. Only a person on the staff: never the assistant, an MCP client, an automation or code.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "personId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The Person (per_…)"
+          },
+          "birthDate": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "A date of birth, YYYY-MM-DD"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "personId",
+          "birthDate"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "personId": {
+            "type": "string"
+          },
+          "birthDate": {
+            "description": "YYYY-MM-DD; null when none is held",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "age": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Their age today, in whole years"
+          },
+          "givenBy": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "person",
+                  "guardian",
+                  "staff"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who gave the date"
+          }
+        },
+        "required": [
+          "personId",
+          "birthDate",
+          "age",
+          "givenBy"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "person.ages",
+        "person.agesFit",
+        "person.basics",
+        "person.birthDate.get",
+        "person.find",
+        "person.get",
+        "person.hold.list",
+        "person.hold.preview",
+        "person.hold.settings.get",
+        "person.limit.get",
+        "person.link.list",
+        "person.link.mergePlan",
+        "person.list",
+        "person.may"
+      ]
     },
     {
       "name": "person.changeJob",
@@ -83004,7 +85497,10 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "person.ages",
+        "person.agesFit",
         "person.basics",
+        "person.birthDate.get",
         "person.find",
         "person.get",
         "person.hold.list",
@@ -83116,7 +85612,10 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "person.ages",
+        "person.agesFit",
         "person.basics",
+        "person.birthDate.get",
         "person.find",
         "person.get",
         "person.hold.list",
@@ -83643,7 +86142,10 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "person.ages",
+        "person.agesFit",
         "person.basics",
+        "person.birthDate.get",
         "person.find",
         "person.get",
         "person.hold.list",
@@ -83888,17 +86390,6 @@
           "allowDuplicates": {
             "default": false,
             "type": "boolean"
-          },
-          "anyway": {
-            "type": "object",
-            "properties": {
-              "reason": {
-                "type": "string",
-                "maxLength": 500
-              }
-            },
-            "additionalProperties": false,
-            "description": "Book them although a rule about them says no (they are on hold, or it is outside what they can book): why, kept on the booking. A person on the staff only; never an AI or a customer."
           }
         },
         "required": [
@@ -83924,7 +86415,10 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "person.ages",
+        "person.agesFit",
         "person.basics",
+        "person.birthDate.get",
         "person.find",
         "person.get",
         "person.hold.list",
@@ -83981,7 +86475,10 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "person.ages",
+        "person.agesFit",
         "person.basics",
+        "person.birthDate.get",
         "person.find",
         "person.get",
         "person.hold.list",
@@ -84051,7 +86548,10 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "person.ages",
+        "person.agesFit",
         "person.basics",
+        "person.birthDate.get",
         "person.find",
         "person.get",
         "person.hold.list",
@@ -84066,7 +86566,7 @@
     },
     {
       "name": "person.erase",
-      "description": "Permanently delete a person now, for GDPR erasure requests (admins only). Works on live people and people in Trash, and also erases anyone merged into them. Emails, phones, affiliations and tags go; activities and tasks linked only to them are deleted; system activities about them (field changes, job changes, merges) are removed from every timeline. Audit-log content that mentions them (their id, emails or phone numbers) is replaced with \"[erased]\"; who did what and when is kept. In-app assistant conversations that referenced them are redacted the same way (tool calls and results that mention them lose their content; their ids, emails, phone numbers and names in text become \"[erased]\"). Former emails and phones count too. Synced email bodies, suggested contacts, signatures, extension data related to them, automation run history and notifications about them are deleted or redacted, and their addresses are added to the erased-address list so mail sync does not collect them again. Their customer account, its sessions and sign-in codes, invites for their addresses and their erase requests are deleted (an open request is closed as erased). Their birthday, health answers and minor mark are deleted; what they agreed to is kept, no longer theirs, as the business's evidence until the retention period ends (agreement.retention, counted from the erase), then deleted: agreementsKept says how many and until when. Every subscription they pay for or hold that still runs is asked at the payment provider to end when the period already paid for ends (one paused, unpaid or waiting for its first payment ends at once): nothing is refunded and nothing more is charged; admins are told of one that could not be asked, and of one another person is still on. In the booking system's copy, the outside people linked to them, those linked to nobody on an address only they hold, and staff on it with no staff account go, with their memberships, passes, bookings and To match; their addresses (but one someone else holds) and the linked rows' refs are suppressed, so no later list brings them back. A row linked to anyone else, or waiting because another Person holds the address, stays. bookingSystem says what happened, and that a copy remains in the booking system itself. Cannot be undone; use person.delete for a reversible delete.",
+      "description": "Permanently delete a person now, for GDPR erasure requests (admins only). Works on live people and people in Trash, and also erases anyone merged into them. Emails, phones, affiliations and tags go; activities and tasks linked only to them are deleted; system activities about them (field changes, job changes, merges) are removed from every timeline. Audit-log content that mentions them (their id, emails or phone numbers) is replaced with \"[erased]\"; who did what and when is kept. In-app assistant conversations that referenced them are redacted the same way (tool calls and results that mention them lose their content; their ids, emails, phone numbers and names in text become \"[erased]\"). Former emails and phones count too. Synced email bodies, suggested contacts, signatures, extension data related to them, automation run history and notifications about them are deleted or redacted, and their addresses are added to the erased-address list so mail sync does not collect them again. Their customer account, its sessions and sign-in codes, invites for their addresses and their erase requests are deleted (an open request is closed as erased). Their birthday, date of birth, health answers and minor mark are deleted; what they agreed to is kept, no longer theirs, as the business's evidence until the retention period ends (agreement.retention, counted from the erase), then deleted: agreementsKept says how many and until when. Every subscription they pay for or hold that still runs is asked at the payment provider to end when the period already paid for ends (one paused, unpaid or waiting for its first payment ends at once): nothing is refunded and nothing more is charged; admins are told of one that could not be asked, and of one another person is still on. In the booking system's copy, the outside people linked to them, those linked to nobody on an address only they hold, and staff on it with no staff account go, with their memberships, passes, bookings and To match; their addresses (but one someone else holds) and the linked rows' refs are suppressed, so no later list brings them back. A row linked to anyone else, or waiting because another Person holds the address, stays. bookingSystem says what happened, and that a copy remains in the booking system itself. Cannot be undone; use person.delete for a reversible delete.",
       "risk": "destructive",
       "audiences": [
         "staff"
@@ -84280,7 +86780,10 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "person.ages",
+        "person.agesFit",
         "person.basics",
+        "person.birthDate.get",
         "person.find",
         "person.get",
         "person.hold.list",
@@ -84683,7 +87186,10 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "person.ages",
+        "person.agesFit",
         "person.basics",
+        "person.birthDate.get",
         "person.find",
         "person.get",
         "person.hold.list",
@@ -85085,7 +87591,10 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "person.ages",
+        "person.agesFit",
         "person.basics",
+        "person.birthDate.get",
         "person.find",
         "person.get",
         "person.hold.list",
@@ -85197,7 +87706,10 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "person.ages",
+        "person.agesFit",
         "person.basics",
+        "person.birthDate.get",
         "person.find",
         "person.get",
         "person.hold.list",
@@ -85408,7 +87920,10 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "person.ages",
+        "person.agesFit",
         "person.basics",
+        "person.birthDate.get",
         "person.find",
         "person.get",
         "person.hold.list",
@@ -85456,7 +87971,10 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "person.ages",
+        "person.agesFit",
         "person.basics",
+        "person.birthDate.get",
         "person.find",
         "person.get",
         "person.hold.list",
@@ -85740,7 +88258,10 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "person.ages",
+        "person.agesFit",
         "person.basics",
+        "person.birthDate.get",
         "person.find",
         "person.get",
         "person.hold.list",
@@ -85889,7 +88410,10 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "person.ages",
+        "person.agesFit",
         "person.basics",
+        "person.birthDate.get",
         "person.find",
         "person.get",
         "person.hold.list",
@@ -86055,7 +88579,10 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "person.ages",
+        "person.agesFit",
         "person.basics",
+        "person.birthDate.get",
         "person.find",
         "person.get",
         "person.hold.list",
@@ -86988,7 +89515,10 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "person.ages",
+        "person.agesFit",
         "person.basics",
+        "person.birthDate.get",
         "person.find",
         "person.get",
         "person.hold.list",
@@ -87285,7 +89815,10 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "person.ages",
+        "person.agesFit",
         "person.basics",
+        "person.birthDate.get",
         "person.find",
         "person.get",
         "person.hold.list",
@@ -87614,7 +90147,10 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "person.ages",
+        "person.agesFit",
         "person.basics",
+        "person.birthDate.get",
         "person.find",
         "person.get",
         "person.hold.list",
@@ -88106,7 +90642,10 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "person.ages",
+        "person.agesFit",
         "person.basics",
+        "person.birthDate.get",
         "person.find",
         "person.get",
         "person.hold.list",
@@ -88229,7 +90768,10 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "person.ages",
+        "person.agesFit",
         "person.basics",
+        "person.birthDate.get",
         "person.find",
         "person.get",
         "person.hold.list",
@@ -96534,17 +99076,6 @@
             },
             "additionalProperties": {},
             "description": "Field values by registry field name (see schema.objects)"
-          },
-          "anyway": {
-            "type": "object",
-            "properties": {
-              "reason": {
-                "type": "string",
-                "maxLength": 500
-              }
-            },
-            "additionalProperties": false,
-            "description": "Book them although a rule about them says no (they are on hold, or it is outside what they can book): why, kept on the booking. A person on the staff only; never an AI or a customer."
           }
         },
         "required": [
@@ -109584,6 +112115,18 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 500
+          },
+          "anyway": {
+            "type": "object",
+            "properties": {
+              "reason": {
+                "description": "Why, in your words",
+                "type": "string",
+                "maxLength": 300
+              }
+            },
+            "additionalProperties": false,
+            "description": "Go ahead although a rule says no (their age, no date of birth, on hold, or outside what they can book: the last two need a reason). Only a person on the staff, after being shown the refusal; kept with the reason."
           }
         },
         "required": [
@@ -111848,6 +114391,18 @@
               "additionalProperties": false
             },
             "description": "A visitor without an account only: what they agreed to on the way to paying, one entry per document the host says is due (each document's current version, the name they typed, a signature for a document agreed to by drawing, every answer for a health form). A signed-in customer agrees first (me.agreements.accept); staff never agree for anyone."
+          },
+          "anyway": {
+            "type": "object",
+            "properties": {
+              "reason": {
+                "description": "Why, in your words",
+                "type": "string",
+                "maxLength": 300
+              }
+            },
+            "additionalProperties": false,
+            "description": "Go ahead although a rule says no (their age, no date of birth, on hold, or outside what they can book: the last two need a reason). Only a person on the staff, after being shown the refusal; kept with the reason."
           }
         },
         "required": [
@@ -128333,15 +130888,12 @@
             "properties": {
               "reason": {
                 "type": "string",
-                "minLength": 1,
-                "maxLength": 500
+                "maxLength": 300,
+                "description": "Why, in your words"
               }
             },
-            "required": [
-              "reason"
-            ],
-            "additionalProperties": {},
-            "description": "Book them although they are on hold or it is outside what they can book: why, kept on the booking. Only for a person on the staff who was told no; an AI cannot."
+            "additionalProperties": false,
+            "description": "Go ahead although a rule says no (their age, no date of birth, on hold, or outside what they can book: the last two need a reason). Only a person on the staff, after being shown the refusal; kept with the reason."
           }
         },
         "required": [
@@ -128456,10 +131008,12 @@
                   "not_started",
                   "same_time",
                   "changed",
+                  "ages",
+                  "birth_date_needed",
                   "on_hold",
                   "limited"
                 ],
-                "description": "on_hold: the client's bookings are on hold. limited: it is outside what this one client can book. double_booked: the staff member is on something else then (a class, a duty or another session, buffers included; see message). room_taken: no room the service may use is free then. no_account: the staff member has no staff account, so cannot be booked. no_staff_member_free: nobody qualified is free at that time (any staff member). no_use: nothing the client holds pays for this service (see detail): book it paid at the desk. not_offered: the service is no longer offered. not_booked: it is not booked (see state). too_late: it has started. started: it has started, so it cannot be moved. not_started: it can be marked once it has started. same_time: it is already at that time with that staff member. changed: it changed meanwhile."
+                "description": "ages: the service is for other ages (see ages). birth_date_needed: the service has ages and no date of birth is held (see ages): add it to the person. on_hold: the client's bookings are on hold. limited: it is outside what this one client can book. double_booked: the staff member is on something else then (a class, a duty or another session, buffers included; see message). room_taken: no room the service may use is free then. no_account: the staff member has no staff account, so cannot be booked. no_staff_member_free: nobody qualified is free at that time (any staff member). no_use: nothing the client holds pays for this service (see detail): book it paid at the desk. not_offered: the service is no longer offered. not_booked: it is not booked (see state). too_late: it has started. started: it has started, so it cannot be moved. not_started: it can be marked once it has started. same_time: it is already at that time with that staff member. changed: it changed meanwhile."
               },
               "message": {
                 "type": "string"
@@ -128488,6 +131042,50 @@
               "anyway": {
                 "type": "boolean",
                 "description": "For on_hold and limited: the caller may ask again with anyway and a reason"
+              },
+              "ages": {
+                "type": "object",
+                "properties": {
+                  "personId": {
+                    "description": "Who; null for a visitor with no account",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "name": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "self": {
+                    "type": "boolean",
+                    "description": "They are the one asking"
+                  },
+                  "title": {
+                    "type": "string",
+                    "description": "What it is: the class type, plan or pass"
+                  },
+                  "words": {
+                    "type": "string",
+                    "description": "Its ages: \"Ages 6 to 12\", \"16 and over\""
+                  },
+                  "signIn": {
+                    "type": "boolean",
+                    "description": "A visitor must sign in, to be asked their date of birth"
+                  }
+                },
+                "required": [
+                  "personId",
+                  "name",
+                  "self",
+                  "title",
+                  "words",
+                  "signIn"
+                ],
+                "additionalProperties": false,
+                "description": "For ages and birth_date_needed: who it is about, and the ages"
               }
             },
             "required": [
@@ -128513,7 +131111,7 @@
     },
     {
       "name": "x.bookings.bookFor",
-      "description": "Staff book a person into a class: someone on file (`personId`; look them up with findPeople first), or a walk-in not on file yet (`newPerson`). A walk-in and their booking are made in one batch, so a refused booking leaves nobody behind; the platform's duplicate check runs first, and a match is answered (person_exists or possible_duplicates, with who) rather than made twice: book them, or pass confirmNew when you checked it is someone else. Staff are not bound by the booking windows or by 'booked by staff only'; a class that was cancelled or is over, the places, one booking per person per class and the use it spends still hold. With `paidAtDesk` it spends no use (they paid at the desk). With `waitlist`, a person on file is put on a full class's waitlist instead of being refused (it spends nothing until the host moves them in). Audited. (Extension tool from Bookings 0.1.0.)",
+      "description": "Staff book a person into a class: someone on file (`personId`; look them up with findPeople first), or a walk-in not on file yet (`newPerson`). A walk-in and their booking are made in one batch, so a refused booking leaves nobody behind; the platform's duplicate check runs first, and a match is answered (person_exists or possible_duplicates, with who) rather than made twice: book them, or pass confirmNew when you checked it is someone else. Staff are not bound by the booking windows or by 'booked by staff only'; a class that was cancelled or is over, the places, one booking per person per class and the use it spends still hold. With `paidAtDesk` it spends no use (they paid at the desk). With `waitlist`, a person on file is put on a full class's waitlist instead of being refused (it spends nothing until the host moves them in). Someone outside the class's ages, or with no date of birth where it has ages, is refused; `anyway` books them all the same, for a person on the staff only, kept on the booking. Audited. (Extension tool from Bookings 0.1.0.)",
       "risk": "write",
       "audiences": [
         "staff"
@@ -128591,15 +131189,12 @@
             "properties": {
               "reason": {
                 "type": "string",
-                "minLength": 1,
-                "maxLength": 500
+                "maxLength": 300,
+                "description": "Why, in your words"
               }
             },
-            "required": [
-              "reason"
-            ],
-            "additionalProperties": {},
-            "description": "Book them although they are on hold or it is outside what they can book: why, kept on the booking. Only for a person on the staff who was told no; an AI cannot."
+            "additionalProperties": false,
+            "description": "Go ahead although a rule says no (their age, no date of birth, on hold, or outside what they can book: the last two need a reason). Only a person on the staff, after being shown the refusal; kept with the reason."
           }
         },
         "required": [
@@ -128713,10 +131308,12 @@
                   "no_drop_in",
                   "ask_desk",
                   "try_later",
+                  "ages",
+                  "birth_date_needed",
                   "on_hold",
                   "limited"
                 ],
-                "description": "on_hold: the person's bookings are on hold (until when, in message). limited: it is outside what this one person can book. Staff may book them anyway when anyway is true. no_drop_in: the class cannot be paid for online (no drop-in price). ask_desk: the address given cannot be used. try_later: too many places are held for payment just now. waitlist_closed: the class is full and it is too close to the start to wait for a place (nobody is moved in from the waitlist then). not_open: booking has not opened yet (see opensAt). closed: booking has closed. not_running: the class was cancelled or is over. person_exists: someone on file has that email (see people). possible_duplicates: people on file may be this person (see people; book one of them, or ask again with confirmNew). staff_only: this class is booked by the business. no_use: nothing the customer holds can pay for it (see detail). already_booked: they already have a place. full: no places left. too_late: the class has started, so it cannot be cancelled. not_found: no such class or booking of theirs. changed: it changed meanwhile; try again."
+                "description": "ages: the class is for other ages (see ages, and message says how old they are). birth_date_needed: the class has ages and no date of birth is held (see ages): the customer gives it once, staff add it to the person, then try again. on_hold: the person's bookings are on hold (until when, in message). limited: it is outside what this one person can book. Staff may book them anyway when anyway is true. no_drop_in: the class cannot be paid for online (no drop-in price). ask_desk: the address given cannot be used. try_later: too many places are held for payment just now. waitlist_closed: the class is full and it is too close to the start to wait for a place (nobody is moved in from the waitlist then). not_open: booking has not opened yet (see opensAt). closed: booking has closed. not_running: the class was cancelled or is over. person_exists: someone on file has that email (see people). possible_duplicates: people on file may be this person (see people; book one of them, or ask again with confirmNew). staff_only: this class is booked by the business. no_use: nothing the customer holds can pay for it (see detail). already_booked: they already have a place. full: no places left. too_late: the class has started, so it cannot be cancelled. not_found: no such class or booking of theirs. changed: it changed meanwhile; try again."
               },
               "message": {
                 "type": "string"
@@ -128777,6 +131374,50 @@
                   "additionalProperties": false
                 },
                 "description": "For person_exists and possible_duplicates: who is already on file"
+              },
+              "ages": {
+                "type": "object",
+                "properties": {
+                  "personId": {
+                    "description": "Who; null for a visitor with no account",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "name": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "self": {
+                    "type": "boolean",
+                    "description": "They are the one asking"
+                  },
+                  "title": {
+                    "type": "string",
+                    "description": "What it is: the class type, plan or pass"
+                  },
+                  "words": {
+                    "type": "string",
+                    "description": "Its ages: \"Ages 6 to 12\", \"16 and over\""
+                  },
+                  "signIn": {
+                    "type": "boolean",
+                    "description": "A visitor must sign in, to be asked their date of birth"
+                  }
+                },
+                "required": [
+                  "personId",
+                  "name",
+                  "self",
+                  "title",
+                  "words",
+                  "signIn"
+                ],
+                "additionalProperties": false,
+                "description": "For ages and birth_date_needed: who it is about, and the ages"
               }
             },
             "required": [
@@ -128894,10 +131535,12 @@
                   "not_started",
                   "same_time",
                   "changed",
+                  "ages",
+                  "birth_date_needed",
                   "on_hold",
                   "limited"
                 ],
-                "description": "on_hold: the client's bookings are on hold. limited: it is outside what this one client can book. double_booked: the staff member is on something else then (a class, a duty or another session, buffers included; see message). room_taken: no room the service may use is free then. no_account: the staff member has no staff account, so cannot be booked. no_staff_member_free: nobody qualified is free at that time (any staff member). no_use: nothing the client holds pays for this service (see detail): book it paid at the desk. not_offered: the service is no longer offered. not_booked: it is not booked (see state). too_late: it has started. started: it has started, so it cannot be moved. not_started: it can be marked once it has started. same_time: it is already at that time with that staff member. changed: it changed meanwhile."
+                "description": "ages: the service is for other ages (see ages). birth_date_needed: the service has ages and no date of birth is held (see ages): add it to the person. on_hold: the client's bookings are on hold. limited: it is outside what this one client can book. double_booked: the staff member is on something else then (a class, a duty or another session, buffers included; see message). room_taken: no room the service may use is free then. no_account: the staff member has no staff account, so cannot be booked. no_staff_member_free: nobody qualified is free at that time (any staff member). no_use: nothing the client holds pays for this service (see detail): book it paid at the desk. not_offered: the service is no longer offered. not_booked: it is not booked (see state). too_late: it has started. started: it has started, so it cannot be moved. not_started: it can be marked once it has started. same_time: it is already at that time with that staff member. changed: it changed meanwhile."
               },
               "message": {
                 "type": "string"
@@ -128926,6 +131569,50 @@
               "anyway": {
                 "type": "boolean",
                 "description": "For on_hold and limited: the caller may ask again with anyway and a reason"
+              },
+              "ages": {
+                "type": "object",
+                "properties": {
+                  "personId": {
+                    "description": "Who; null for a visitor with no account",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "name": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "self": {
+                    "type": "boolean",
+                    "description": "They are the one asking"
+                  },
+                  "title": {
+                    "type": "string",
+                    "description": "What it is: the class type, plan or pass"
+                  },
+                  "words": {
+                    "type": "string",
+                    "description": "Its ages: \"Ages 6 to 12\", \"16 and over\""
+                  },
+                  "signIn": {
+                    "type": "boolean",
+                    "description": "A visitor must sign in, to be asked their date of birth"
+                  }
+                },
+                "required": [
+                  "personId",
+                  "name",
+                  "self",
+                  "title",
+                  "words",
+                  "signIn"
+                ],
+                "additionalProperties": false,
+                "description": "For ages and birth_date_needed: who it is about, and the ages"
               }
             },
             "required": [
@@ -129147,10 +131834,12 @@
                   "no_drop_in",
                   "ask_desk",
                   "try_later",
+                  "ages",
+                  "birth_date_needed",
                   "on_hold",
                   "limited"
                 ],
-                "description": "on_hold: the person's bookings are on hold (until when, in message). limited: it is outside what this one person can book. Staff may book them anyway when anyway is true. no_drop_in: the class cannot be paid for online (no drop-in price). ask_desk: the address given cannot be used. try_later: too many places are held for payment just now. waitlist_closed: the class is full and it is too close to the start to wait for a place (nobody is moved in from the waitlist then). not_open: booking has not opened yet (see opensAt). closed: booking has closed. not_running: the class was cancelled or is over. person_exists: someone on file has that email (see people). possible_duplicates: people on file may be this person (see people; book one of them, or ask again with confirmNew). staff_only: this class is booked by the business. no_use: nothing the customer holds can pay for it (see detail). already_booked: they already have a place. full: no places left. too_late: the class has started, so it cannot be cancelled. not_found: no such class or booking of theirs. changed: it changed meanwhile; try again."
+                "description": "ages: the class is for other ages (see ages, and message says how old they are). birth_date_needed: the class has ages and no date of birth is held (see ages): the customer gives it once, staff add it to the person, then try again. on_hold: the person's bookings are on hold (until when, in message). limited: it is outside what this one person can book. Staff may book them anyway when anyway is true. no_drop_in: the class cannot be paid for online (no drop-in price). ask_desk: the address given cannot be used. try_later: too many places are held for payment just now. waitlist_closed: the class is full and it is too close to the start to wait for a place (nobody is moved in from the waitlist then). not_open: booking has not opened yet (see opensAt). closed: booking has closed. not_running: the class was cancelled or is over. person_exists: someone on file has that email (see people). possible_duplicates: people on file may be this person (see people; book one of them, or ask again with confirmNew). staff_only: this class is booked by the business. no_use: nothing the customer holds can pay for it (see detail). already_booked: they already have a place. full: no places left. too_late: the class has started, so it cannot be cancelled. not_found: no such class or booking of theirs. changed: it changed meanwhile; try again."
               },
               "message": {
                 "type": "string"
@@ -129211,6 +131900,50 @@
                   "additionalProperties": false
                 },
                 "description": "For person_exists and possible_duplicates: who is already on file"
+              },
+              "ages": {
+                "type": "object",
+                "properties": {
+                  "personId": {
+                    "description": "Who; null for a visitor with no account",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "name": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "self": {
+                    "type": "boolean",
+                    "description": "They are the one asking"
+                  },
+                  "title": {
+                    "type": "string",
+                    "description": "What it is: the class type, plan or pass"
+                  },
+                  "words": {
+                    "type": "string",
+                    "description": "Its ages: \"Ages 6 to 12\", \"16 and over\""
+                  },
+                  "signIn": {
+                    "type": "boolean",
+                    "description": "A visitor must sign in, to be asked their date of birth"
+                  }
+                },
+                "required": [
+                  "personId",
+                  "name",
+                  "self",
+                  "title",
+                  "words",
+                  "signIn"
+                ],
+                "additionalProperties": false,
+                "description": "For ages and birth_date_needed: who it is about, and the ages"
               }
             },
             "required": [
@@ -129313,6 +132046,49 @@
             "minimum": 0,
             "maximum": 10000,
             "description": "Its class capacity"
+          },
+          "ages": {
+            "type": "object",
+            "properties": {
+              "from": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 1200
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "to": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 1200
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "in": {
+                "type": "string",
+                "enum": [
+                  "years",
+                  "months"
+                ]
+              }
+            },
+            "required": [
+              "from",
+              "to",
+              "in"
+            ],
+            "additionalProperties": {},
+            "description": "Who it is for; leave out for everyone"
           },
           "firstDate": {
             "type": "string",
@@ -129531,6 +132307,13 @@
                   "null"
                 ]
               },
+              "ages": {
+                "description": "Who it is for: \"Ages 6 to 12\"; null for everyone",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "staffOnly": {
                 "type": "boolean",
                 "description": "Its class type is booked by staff only"
@@ -129556,6 +132339,7 @@
               "held",
               "available",
               "state",
+              "ages",
               "staffOnly",
               "weekly"
             ],
@@ -130436,6 +133220,13 @@
                     "null"
                   ]
                 },
+                "ages": {
+                  "description": "Who it is for: \"Ages 6 to 12\"; null for everyone",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
                 "staffOnly": {
                   "type": "boolean",
                   "description": "Its class type is booked by staff only"
@@ -130461,6 +133252,7 @@
                 "held",
                 "available",
                 "state",
+                "ages",
                 "staffOnly",
                 "weekly"
               ],
@@ -130502,12 +133294,43 @@
               }
             ],
             "description": "The closure the date is in, when the business is closed that day"
+          },
+          "special": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "shut": {
+                    "type": "boolean",
+                    "description": "Nobody can come in that day"
+                  },
+                  "staffed": {
+                    "type": "boolean",
+                    "description": "Whether anyone is on that day"
+                  }
+                },
+                "required": [
+                  "name",
+                  "shut",
+                  "staffed"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The special day set on Settings, Opening hours, when its hours differ and its classes are on"
           }
         },
         "required": [
           "date",
           "classes",
-          "closed"
+          "closed",
+          "special"
         ],
         "additionalProperties": false
       },
@@ -130585,10 +133408,12 @@
                   "not_started",
                   "same_time",
                   "changed",
+                  "ages",
+                  "birth_date_needed",
                   "on_hold",
                   "limited"
                 ],
-                "description": "on_hold: the client's bookings are on hold. limited: it is outside what this one client can book. double_booked: the staff member is on something else then (a class, a duty or another session, buffers included; see message). room_taken: no room the service may use is free then. no_account: the staff member has no staff account, so cannot be booked. no_staff_member_free: nobody qualified is free at that time (any staff member). no_use: nothing the client holds pays for this service (see detail): book it paid at the desk. not_offered: the service is no longer offered. not_booked: it is not booked (see state). too_late: it has started. started: it has started, so it cannot be moved. not_started: it can be marked once it has started. same_time: it is already at that time with that staff member. changed: it changed meanwhile."
+                "description": "ages: the service is for other ages (see ages). birth_date_needed: the service has ages and no date of birth is held (see ages): add it to the person. on_hold: the client's bookings are on hold. limited: it is outside what this one client can book. double_booked: the staff member is on something else then (a class, a duty or another session, buffers included; see message). room_taken: no room the service may use is free then. no_account: the staff member has no staff account, so cannot be booked. no_staff_member_free: nobody qualified is free at that time (any staff member). no_use: nothing the client holds pays for this service (see detail): book it paid at the desk. not_offered: the service is no longer offered. not_booked: it is not booked (see state). too_late: it has started. started: it has started, so it cannot be moved. not_started: it can be marked once it has started. same_time: it is already at that time with that staff member. changed: it changed meanwhile."
               },
               "message": {
                 "type": "string"
@@ -130617,6 +133442,50 @@
               "anyway": {
                 "type": "boolean",
                 "description": "For on_hold and limited: the caller may ask again with anyway and a reason"
+              },
+              "ages": {
+                "type": "object",
+                "properties": {
+                  "personId": {
+                    "description": "Who; null for a visitor with no account",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "name": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "self": {
+                    "type": "boolean",
+                    "description": "They are the one asking"
+                  },
+                  "title": {
+                    "type": "string",
+                    "description": "What it is: the class type, plan or pass"
+                  },
+                  "words": {
+                    "type": "string",
+                    "description": "Its ages: \"Ages 6 to 12\", \"16 and over\""
+                  },
+                  "signIn": {
+                    "type": "boolean",
+                    "description": "A visitor must sign in, to be asked their date of birth"
+                  }
+                },
+                "required": [
+                  "personId",
+                  "name",
+                  "self",
+                  "title",
+                  "words",
+                  "signIn"
+                ],
+                "additionalProperties": false,
+                "description": "For ages and birth_date_needed: who it is about, and the ages"
               }
             },
             "required": [
@@ -130893,10 +133762,12 @@
                   "not_started",
                   "same_time",
                   "changed",
+                  "ages",
+                  "birth_date_needed",
                   "on_hold",
                   "limited"
                 ],
-                "description": "on_hold: the client's bookings are on hold. limited: it is outside what this one client can book. double_booked: the staff member is on something else then (a class, a duty or another session, buffers included; see message). room_taken: no room the service may use is free then. no_account: the staff member has no staff account, so cannot be booked. no_staff_member_free: nobody qualified is free at that time (any staff member). no_use: nothing the client holds pays for this service (see detail): book it paid at the desk. not_offered: the service is no longer offered. not_booked: it is not booked (see state). too_late: it has started. started: it has started, so it cannot be moved. not_started: it can be marked once it has started. same_time: it is already at that time with that staff member. changed: it changed meanwhile."
+                "description": "ages: the service is for other ages (see ages). birth_date_needed: the service has ages and no date of birth is held (see ages): add it to the person. on_hold: the client's bookings are on hold. limited: it is outside what this one client can book. double_booked: the staff member is on something else then (a class, a duty or another session, buffers included; see message). room_taken: no room the service may use is free then. no_account: the staff member has no staff account, so cannot be booked. no_staff_member_free: nobody qualified is free at that time (any staff member). no_use: nothing the client holds pays for this service (see detail): book it paid at the desk. not_offered: the service is no longer offered. not_booked: it is not booked (see state). too_late: it has started. started: it has started, so it cannot be moved. not_started: it can be marked once it has started. same_time: it is already at that time with that staff member. changed: it changed meanwhile."
               },
               "message": {
                 "type": "string"
@@ -130925,6 +133796,50 @@
               "anyway": {
                 "type": "boolean",
                 "description": "For on_hold and limited: the caller may ask again with anyway and a reason"
+              },
+              "ages": {
+                "type": "object",
+                "properties": {
+                  "personId": {
+                    "description": "Who; null for a visitor with no account",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "name": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "self": {
+                    "type": "boolean",
+                    "description": "They are the one asking"
+                  },
+                  "title": {
+                    "type": "string",
+                    "description": "What it is: the class type, plan or pass"
+                  },
+                  "words": {
+                    "type": "string",
+                    "description": "Its ages: \"Ages 6 to 12\", \"16 and over\""
+                  },
+                  "signIn": {
+                    "type": "boolean",
+                    "description": "A visitor must sign in, to be asked their date of birth"
+                  }
+                },
+                "required": [
+                  "personId",
+                  "name",
+                  "self",
+                  "title",
+                  "words",
+                  "signIn"
+                ],
+                "additionalProperties": false,
+                "description": "For ages and birth_date_needed: who it is about, and the ages"
               }
             },
             "required": [
@@ -131274,15 +134189,12 @@
             "properties": {
               "reason": {
                 "type": "string",
-                "minLength": 1,
-                "maxLength": 500
+                "maxLength": 300,
+                "description": "Why, in your words"
               }
             },
-            "required": [
-              "reason"
-            ],
-            "additionalProperties": {},
-            "description": "Book them although they are on hold or it is outside what they can book: why, kept on the booking. Only for a person on the staff who was told no; an AI cannot."
+            "additionalProperties": false,
+            "description": "Go ahead although a rule says no (their age, no date of birth, on hold, or outside what they can book: the last two need a reason). Only a person on the staff, after being shown the refusal; kept with the reason."
           }
         },
         "required": [
@@ -131353,10 +134265,12 @@
                   "no_drop_in",
                   "ask_desk",
                   "try_later",
+                  "ages",
+                  "birth_date_needed",
                   "on_hold",
                   "limited"
                 ],
-                "description": "on_hold: the person's bookings are on hold (until when, in message). limited: it is outside what this one person can book. Staff may book them anyway when anyway is true. no_drop_in: the class cannot be paid for online (no drop-in price). ask_desk: the address given cannot be used. try_later: too many places are held for payment just now. waitlist_closed: the class is full and it is too close to the start to wait for a place (nobody is moved in from the waitlist then). not_open: booking has not opened yet (see opensAt). closed: booking has closed. not_running: the class was cancelled or is over. person_exists: someone on file has that email (see people). possible_duplicates: people on file may be this person (see people; book one of them, or ask again with confirmNew). staff_only: this class is booked by the business. no_use: nothing the customer holds can pay for it (see detail). already_booked: they already have a place. full: no places left. too_late: the class has started, so it cannot be cancelled. not_found: no such class or booking of theirs. changed: it changed meanwhile; try again."
+                "description": "ages: the class is for other ages (see ages, and message says how old they are). birth_date_needed: the class has ages and no date of birth is held (see ages): the customer gives it once, staff add it to the person, then try again. on_hold: the person's bookings are on hold (until when, in message). limited: it is outside what this one person can book. Staff may book them anyway when anyway is true. no_drop_in: the class cannot be paid for online (no drop-in price). ask_desk: the address given cannot be used. try_later: too many places are held for payment just now. waitlist_closed: the class is full and it is too close to the start to wait for a place (nobody is moved in from the waitlist then). not_open: booking has not opened yet (see opensAt). closed: booking has closed. not_running: the class was cancelled or is over. person_exists: someone on file has that email (see people). possible_duplicates: people on file may be this person (see people; book one of them, or ask again with confirmNew). staff_only: this class is booked by the business. no_use: nothing the customer holds can pay for it (see detail). already_booked: they already have a place. full: no places left. too_late: the class has started, so it cannot be cancelled. not_found: no such class or booking of theirs. changed: it changed meanwhile; try again."
               },
               "message": {
                 "type": "string"
@@ -131417,6 +134331,50 @@
                   "additionalProperties": false
                 },
                 "description": "For person_exists and possible_duplicates: who is already on file"
+              },
+              "ages": {
+                "type": "object",
+                "properties": {
+                  "personId": {
+                    "description": "Who; null for a visitor with no account",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "name": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "self": {
+                    "type": "boolean",
+                    "description": "They are the one asking"
+                  },
+                  "title": {
+                    "type": "string",
+                    "description": "What it is: the class type, plan or pass"
+                  },
+                  "words": {
+                    "type": "string",
+                    "description": "Its ages: \"Ages 6 to 12\", \"16 and over\""
+                  },
+                  "signIn": {
+                    "type": "boolean",
+                    "description": "A visitor must sign in, to be asked their date of birth"
+                  }
+                },
+                "required": [
+                  "personId",
+                  "name",
+                  "self",
+                  "title",
+                  "words",
+                  "signIn"
+                ],
+                "additionalProperties": false,
+                "description": "For ages and birth_date_needed: who it is about, and the ages"
               }
             },
             "required": [
@@ -131504,6 +134462,50 @@
                   "additionalProperties": false
                 },
                 "description": "For person_exists and possible_duplicates: who is already on file"
+              },
+              "ages": {
+                "type": "object",
+                "properties": {
+                  "personId": {
+                    "description": "Who; null for a visitor with no account",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "name": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "self": {
+                    "type": "boolean",
+                    "description": "They are the one asking"
+                  },
+                  "title": {
+                    "type": "string",
+                    "description": "What it is: the class type, plan or pass"
+                  },
+                  "words": {
+                    "type": "string",
+                    "description": "Its ages: \"Ages 6 to 12\", \"16 and over\""
+                  },
+                  "signIn": {
+                    "type": "boolean",
+                    "description": "A visitor must sign in, to be asked their date of birth"
+                  }
+                },
+                "required": [
+                  "personId",
+                  "name",
+                  "self",
+                  "title",
+                  "words",
+                  "signIn"
+                ],
+                "additionalProperties": false,
+                "description": "For ages and birth_date_needed: who it is about, and the ages"
               }
             },
             "required": [
@@ -131571,15 +134573,12 @@
             "properties": {
               "reason": {
                 "type": "string",
-                "minLength": 1,
-                "maxLength": 500
+                "maxLength": 300,
+                "description": "Why, in your words"
               }
             },
-            "required": [
-              "reason"
-            ],
-            "additionalProperties": {},
-            "description": "Book them although they are on hold or it is outside what they can book: why, kept on the booking. Only for a person on the staff who was told no; an AI cannot."
+            "additionalProperties": false,
+            "description": "Go ahead although a rule says no (their age, no date of birth, on hold, or outside what they can book: the last two need a reason). Only a person on the staff, after being shown the refusal; kept with the reason."
           }
         },
         "required": [
@@ -131697,10 +134696,12 @@
                   "not_started",
                   "same_time",
                   "changed",
+                  "ages",
+                  "birth_date_needed",
                   "on_hold",
                   "limited"
                 ],
-                "description": "on_hold: the client's bookings are on hold. limited: it is outside what this one client can book. double_booked: the staff member is on something else then (a class, a duty or another session, buffers included; see message). room_taken: no room the service may use is free then. no_account: the staff member has no staff account, so cannot be booked. no_staff_member_free: nobody qualified is free at that time (any staff member). no_use: nothing the client holds pays for this service (see detail): book it paid at the desk. not_offered: the service is no longer offered. not_booked: it is not booked (see state). too_late: it has started. started: it has started, so it cannot be moved. not_started: it can be marked once it has started. same_time: it is already at that time with that staff member. changed: it changed meanwhile."
+                "description": "ages: the service is for other ages (see ages). birth_date_needed: the service has ages and no date of birth is held (see ages): add it to the person. on_hold: the client's bookings are on hold. limited: it is outside what this one client can book. double_booked: the staff member is on something else then (a class, a duty or another session, buffers included; see message). room_taken: no room the service may use is free then. no_account: the staff member has no staff account, so cannot be booked. no_staff_member_free: nobody qualified is free at that time (any staff member). no_use: nothing the client holds pays for this service (see detail): book it paid at the desk. not_offered: the service is no longer offered. not_booked: it is not booked (see state). too_late: it has started. started: it has started, so it cannot be moved. not_started: it can be marked once it has started. same_time: it is already at that time with that staff member. changed: it changed meanwhile."
               },
               "message": {
                 "type": "string"
@@ -131729,6 +134730,50 @@
               "anyway": {
                 "type": "boolean",
                 "description": "For on_hold and limited: the caller may ask again with anyway and a reason"
+              },
+              "ages": {
+                "type": "object",
+                "properties": {
+                  "personId": {
+                    "description": "Who; null for a visitor with no account",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "name": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "self": {
+                    "type": "boolean",
+                    "description": "They are the one asking"
+                  },
+                  "title": {
+                    "type": "string",
+                    "description": "What it is: the class type, plan or pass"
+                  },
+                  "words": {
+                    "type": "string",
+                    "description": "Its ages: \"Ages 6 to 12\", \"16 and over\""
+                  },
+                  "signIn": {
+                    "type": "boolean",
+                    "description": "A visitor must sign in, to be asked their date of birth"
+                  }
+                },
+                "required": [
+                  "personId",
+                  "name",
+                  "self",
+                  "title",
+                  "words",
+                  "signIn"
+                ],
+                "additionalProperties": false,
+                "description": "For ages and birth_date_needed: who it is about, and the ages"
               }
             },
             "required": [
@@ -131953,10 +134998,12 @@
                   "not_started",
                   "same_time",
                   "changed",
+                  "ages",
+                  "birth_date_needed",
                   "on_hold",
                   "limited"
                 ],
-                "description": "on_hold: the client's bookings are on hold. limited: it is outside what this one client can book. double_booked: the staff member is on something else then (a class, a duty or another session, buffers included; see message). room_taken: no room the service may use is free then. no_account: the staff member has no staff account, so cannot be booked. no_staff_member_free: nobody qualified is free at that time (any staff member). no_use: nothing the client holds pays for this service (see detail): book it paid at the desk. not_offered: the service is no longer offered. not_booked: it is not booked (see state). too_late: it has started. started: it has started, so it cannot be moved. not_started: it can be marked once it has started. same_time: it is already at that time with that staff member. changed: it changed meanwhile."
+                "description": "ages: the service is for other ages (see ages). birth_date_needed: the service has ages and no date of birth is held (see ages): add it to the person. on_hold: the client's bookings are on hold. limited: it is outside what this one client can book. double_booked: the staff member is on something else then (a class, a duty or another session, buffers included; see message). room_taken: no room the service may use is free then. no_account: the staff member has no staff account, so cannot be booked. no_staff_member_free: nobody qualified is free at that time (any staff member). no_use: nothing the client holds pays for this service (see detail): book it paid at the desk. not_offered: the service is no longer offered. not_booked: it is not booked (see state). too_late: it has started. started: it has started, so it cannot be moved. not_started: it can be marked once it has started. same_time: it is already at that time with that staff member. changed: it changed meanwhile."
               },
               "message": {
                 "type": "string"
@@ -131985,6 +135032,50 @@
               "anyway": {
                 "type": "boolean",
                 "description": "For on_hold and limited: the caller may ask again with anyway and a reason"
+              },
+              "ages": {
+                "type": "object",
+                "properties": {
+                  "personId": {
+                    "description": "Who; null for a visitor with no account",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "name": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "self": {
+                    "type": "boolean",
+                    "description": "They are the one asking"
+                  },
+                  "title": {
+                    "type": "string",
+                    "description": "What it is: the class type, plan or pass"
+                  },
+                  "words": {
+                    "type": "string",
+                    "description": "Its ages: \"Ages 6 to 12\", \"16 and over\""
+                  },
+                  "signIn": {
+                    "type": "boolean",
+                    "description": "A visitor must sign in, to be asked their date of birth"
+                  }
+                },
+                "required": [
+                  "personId",
+                  "name",
+                  "self",
+                  "title",
+                  "words",
+                  "signIn"
+                ],
+                "additionalProperties": false,
+                "description": "For ages and birth_date_needed: who it is about, and the ages"
               }
             },
             "required": [
@@ -132086,10 +135177,12 @@
                   "no_drop_in",
                   "ask_desk",
                   "try_later",
+                  "ages",
+                  "birth_date_needed",
                   "on_hold",
                   "limited"
                 ],
-                "description": "on_hold: the person's bookings are on hold (until when, in message). limited: it is outside what this one person can book. Staff may book them anyway when anyway is true. no_drop_in: the class cannot be paid for online (no drop-in price). ask_desk: the address given cannot be used. try_later: too many places are held for payment just now. waitlist_closed: the class is full and it is too close to the start to wait for a place (nobody is moved in from the waitlist then). not_open: booking has not opened yet (see opensAt). closed: booking has closed. not_running: the class was cancelled or is over. person_exists: someone on file has that email (see people). possible_duplicates: people on file may be this person (see people; book one of them, or ask again with confirmNew). staff_only: this class is booked by the business. no_use: nothing the customer holds can pay for it (see detail). already_booked: they already have a place. full: no places left. too_late: the class has started, so it cannot be cancelled. not_found: no such class or booking of theirs. changed: it changed meanwhile; try again."
+                "description": "ages: the class is for other ages (see ages, and message says how old they are). birth_date_needed: the class has ages and no date of birth is held (see ages): the customer gives it once, staff add it to the person, then try again. on_hold: the person's bookings are on hold (until when, in message). limited: it is outside what this one person can book. Staff may book them anyway when anyway is true. no_drop_in: the class cannot be paid for online (no drop-in price). ask_desk: the address given cannot be used. try_later: too many places are held for payment just now. waitlist_closed: the class is full and it is too close to the start to wait for a place (nobody is moved in from the waitlist then). not_open: booking has not opened yet (see opensAt). closed: booking has closed. not_running: the class was cancelled or is over. person_exists: someone on file has that email (see people). possible_duplicates: people on file may be this person (see people; book one of them, or ask again with confirmNew). staff_only: this class is booked by the business. no_use: nothing the customer holds can pay for it (see detail). already_booked: they already have a place. full: no places left. too_late: the class has started, so it cannot be cancelled. not_found: no such class or booking of theirs. changed: it changed meanwhile; try again."
               },
               "message": {
                 "type": "string"
@@ -132150,6 +135243,50 @@
                   "additionalProperties": false
                 },
                 "description": "For person_exists and possible_duplicates: who is already on file"
+              },
+              "ages": {
+                "type": "object",
+                "properties": {
+                  "personId": {
+                    "description": "Who; null for a visitor with no account",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "name": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "self": {
+                    "type": "boolean",
+                    "description": "They are the one asking"
+                  },
+                  "title": {
+                    "type": "string",
+                    "description": "What it is: the class type, plan or pass"
+                  },
+                  "words": {
+                    "type": "string",
+                    "description": "Its ages: \"Ages 6 to 12\", \"16 and over\""
+                  },
+                  "signIn": {
+                    "type": "boolean",
+                    "description": "A visitor must sign in, to be asked their date of birth"
+                  }
+                },
+                "required": [
+                  "personId",
+                  "name",
+                  "self",
+                  "title",
+                  "words",
+                  "signIn"
+                ],
+                "additionalProperties": false,
+                "description": "For ages and birth_date_needed: who it is about, and the ages"
               }
             },
             "required": [
@@ -132343,6 +135480,13 @@
                   "null"
                 ]
               },
+              "ages": {
+                "description": "Who it is for: \"Ages 6 to 12\"; null for everyone",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "staffOnly": {
                 "type": "boolean",
                 "description": "Its class type is booked by staff only"
@@ -132368,6 +135512,7 @@
               "held",
               "available",
               "state",
+              "ages",
               "staffOnly",
               "weekly"
             ],
@@ -132644,7 +135789,7 @@
     },
     {
       "name": "x.bookings.streams",
-      "description": "Staff's set-up view of classes: every stream in its order with its colour and icon and the classes (class types) in it, each with the weekly times it is on (days, start, minutes, room, class capacity); then the classes in no stream; and the rooms a new class can be put in. A class whose stream was deleted is among those in no stream. A weekly time whose last date has passed is left out. Read-only. (Extension tool from Bookings 0.1.0.)",
+      "description": "Staff's set-up view of classes: every stream in its order with its colour and icon and the classes (class types) in it, each with its ages and the weekly times it is on (days, start, minutes, room, class capacity); then the classes in no stream; and the rooms a new class can be put in. A class whose stream was deleted is among those in no stream. A weekly time whose last date has passed is left out. Read-only. (Extension tool from Bookings 0.1.0.)",
       "risk": "read",
       "audiences": [
         "staff"
@@ -132698,6 +135843,56 @@
                           "string",
                           "null"
                         ]
+                      },
+                      "ages": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "from": {
+                                "anyOf": [
+                                  {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 1200
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "to": {
+                                "anyOf": [
+                                  {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 1200
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "in": {
+                                "type": "string",
+                                "enum": [
+                                  "years",
+                                  "months"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "from",
+                              "to",
+                              "in"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "Who it is for; null for everyone"
                       },
                       "times": {
                         "type": "array",
@@ -132776,6 +135971,7 @@
                     "required": [
                       "id",
                       "name",
+                      "ages",
                       "times"
                     ],
                     "additionalProperties": false
@@ -132806,6 +136002,56 @@
                     "string",
                     "null"
                   ]
+                },
+                "ages": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "from": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 1200
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "to": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 1200
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "in": {
+                          "type": "string",
+                          "enum": [
+                            "years",
+                            "months"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "from",
+                        "to",
+                        "in"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Who it is for; null for everyone"
                 },
                 "times": {
                   "type": "array",
@@ -132884,6 +136130,7 @@
               "required": [
                 "id",
                 "name",
+                "ages",
                 "times"
               ],
               "additionalProperties": false
@@ -147695,7 +150942,7 @@
     },
     {
       "name": "x.memberships.givePass",
-      "description": "Give a person a pass by hand, free, with the reason: a pass type's classes, or fewer if given (never more), valid from now for the type's days, as the host works them out for a pass bought. An intro offer given this way is the person's one: refused if they have had it. Recorded as given by staff, with who gave it and why. A person on the staff only (never the assistant or an automation), with the memberships:passes permission. Returns the pass. (Extension tool from Memberships 0.1.0.)",
+      "description": "Give a person a pass by hand, free, with the reason: a pass type's classes, or fewer if given (never more), valid from now for the type's days, as the host works them out for a pass bought. An intro offer given this way is the person's one: refused if they have had it. Recorded as given by staff, with who gave it and why. A person on the staff only (never the assistant or an automation), with the memberships:passes permission. Refused for someone outside the pass type's ages, unless `anyway` lets them past. Returns the pass. (Extension tool from Memberships 0.1.0.)",
       "risk": "write",
       "audiences": [
         "staff"
@@ -147724,6 +150971,18 @@
             "minimum": 1,
             "maximum": 1000,
             "description": "Fewer classes than the pass type gives; default: the type's"
+          },
+          "anyway": {
+            "type": "object",
+            "properties": {
+              "reason": {
+                "type": "string",
+                "maxLength": 300,
+                "description": "Why, in your words"
+              }
+            },
+            "additionalProperties": false,
+            "description": "Go ahead although a rule says no (their age, no date of birth, on hold, or outside what they can book: the last two need a reason). Only a person on the staff, after being shown the refusal; kept with the reason."
           }
         },
         "required": [

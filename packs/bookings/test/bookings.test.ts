@@ -48,6 +48,7 @@ function host(operations: Record<string, (input: Record<string, unknown>) => unk
       person: [{ id: "per_ann", displayName: "Ann" }],
     },
     operations: {
+      "openingHours.day.get": () => ({ day: null }),
       "public.list": (input) => {
         const rows: Record<string, Record<string, unknown>[]> = {
           "bookings.class": [CLASS],
@@ -142,6 +143,10 @@ describe("bookings pack (test host)", () => {
       "reminderMinutes",
       "dropInPrice",
       "staffOnly",
+      // Who it is for (stage 144, ADR 2041).
+      "agesFrom",
+      "agesTo",
+      "agesIn",
       // Pay only (stage 45 step 6, ADR 0627): set-up and pack-down minutes for the coach.
       "rosterBeforeMinutes",
       "rosterAfterMinutes",
@@ -283,6 +288,8 @@ describe("bookings pack (test host)", () => {
       "staffing.week",
       // A wall screen's classes, from the booking system's timetable file (stage 83 step 5).
       "outside.classes",
+      // A special day (stage 145).
+      "openingHours.day.get",
     ]);
     const rules = m.objects.classtype?.fields ?? {};
     for (const name of [
@@ -553,6 +560,7 @@ describe("bookings pack (test host)", () => {
         title: "Strength",
         classType: "ct_1",
         stream: null,
+        ages: null,
         startsAt: CLASS.startsAt,
         endsAt: CLASS.endsAt,
         timeZone: "Australia/Sydney",

@@ -32,13 +32,16 @@ them.
    thing it is. The transition engine asks before such a record is made, taken from a waitlist, or
    given to another Person, for a customer, staff, pack code, an AI and the host alike. The batch
    carries a guard on what was read, so a hold set in the same moment wins.
-5. **The order of refusals** is: on hold, then what this one person can book
-   ([ADR 2063](2063-what-one-person-can-book.md)), then agreements and the object's own windows.
+5. **The order of refusals** is: on hold, the object's own windows, ages
+   ([ADR 2041](2041-ages-checked-wherever-someone-books-or-buys.md)), agreements, then what this one
+   person can book ([ADR 2063](2063-what-one-person-can-book.md)).
 6. **Book anyway.** A person on the staff may book someone the answer refuses, with a reason:
-   `anyway: { reason }` on the write. The reason and the rules passed are kept on the record
-   (`anywayReason`, `anywayRules`). Never a customer, an AI, an automation, or a tool a person only
+   `anyway: { reason }` on the pack's tool, the shape ages defined (ADR 2041). Its two rules here,
+   `person_on_hold` and `person_limited`, need a reason; ages do not. The reason and the rules passed
+   are kept on the record (`anywayReason`, `anywayRules`), in the same two fields as ages. Never a customer, an AI, an automation, or a tool a person only
    approved. It is about that Person: a record given to someone else is asked about them afresh, and
-   the reason is cleared. Later rules about a person (ages, limits) use the same shape.
+   the reason is cleared. One "Book anyway" passes every rule staff may pass, so someone on hold who
+   is also too young is booked in one go; the record names both rules.
 7. **Who may see what.** `people:hold` is a new permission: admins hold it, and others by a grant.
    Setting, ending and listing holds is for a person holding it (`actors: ["human"]`, not on MCP).
    `person.hold.list` is the only operation that answers with the note. `person.may` tells other

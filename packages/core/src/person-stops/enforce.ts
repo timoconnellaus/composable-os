@@ -7,15 +7,22 @@
 // the object's own windows and the agreements), then the limit on what this one person can book.
 // The batch carries `unchangedGuard`, so a hold set between the read and the commit fails it.
 //
-// A person on the staff may book anyway, with a reason that is kept on the record beside the rule
-// they passed (`BookAnyway`, the shape every such rule shares). Nobody else may: not a customer, an
-// AI, an automation, or a tool run a person only approved.
-import { z } from "zod";
-import { ForbiddenError, ValidationError } from "../errors.ts";
+// A person on the staff may book anyway (ADR 2041, records/anyway.ts: the shape every such rule
+// shares), and these two rules need a reason. Nobody else may: not a customer, an AI, an
+// automation, or a tool run a person only approved.
+import { PERSON_RULES } from "@composable-os/sdk";
+import { ValidationError } from "../errors.ts";
 import type { ObjectDefinition } from "../fields/types.ts";
 import type { HandlerContext } from "../operation.ts";
 import type { LoggedRefusal } from "../pipeline/audit.ts";
 import { holdsPermission } from "../principals.ts";
+import {
+  anywayCleared,
+  assertPersonLetsPast,
+  isStaffPersonsCall,
+  rulesIn,
+} from "../records/anyway.ts";
+import { callerOf } from "../records/transitions.ts";
 import { type PathReader, pathReader, pathTarget, UNREADABLE } from "../records/windows.ts";
 import { isTimezone, loadTimezone } from "../settings.ts";
 import { localParts, parseLocalTime } from "../time/local.ts";
@@ -30,30 +37,14 @@ import {
 } from "./may.ts";
 import "./computed.ts";
 
-/** Staff book someone a rule about them would refuse: why, kept on what they book. */
-export const bookAnywaySchema = z
-  .object({ reason: z.string().trim().max(500).optional() })
-  .strict()
-  .describe(
-    "Book them although a rule about them says no (they are on hold, or it is outside what they " +
-      "can book): why, kept on the booking. A person on the staff only; never an AI or a customer.",
-  );
-export type BookAnyway = z.infer<typeof bookAnywaySchema>;
-
-export const HELD_RULE = "person_on_hold";
-export const LIMITED_RULE = "person_limited";
+export const [HELD_RULE, LIMITED_RULE] = PERSON_RULES;
 
 /** A check under way: what `enforceHold` read, for `enforceLimit` and the record. */
 export interface PersonCheck {
   personId: string;
   may: PersonMay;
-  passed: string[];
-  reason: string | null;
-}
-
-interface EntryOptions {
-  imported?: boolean | undefined;
-  anyway?: BookAnyway | undefined;
+  /** The rules a person on the staff let them past, for this Person. */
+  past: ReadonlySet<string>;
 }
 
 const textOf = (value: unknown) => (typeof value === "string" && value !== "" ? value : null);
@@ -90,19 +81,10 @@ function bookedPerson(
   return personId;
 }
 
-/** Whether this call is a person on the staff acting themselves. */
-function byStaffThemselves(ctx: HandlerContext): boolean {
-  // A customer's write runs under the host's view: it is theirs, and has no staff member.
-  if ((ctx.onBehalfOf ?? ctx.principal).kind !== "staff" || ctx.markStanding === "ai") return false;
-  if (ctx.actor === "human") return true;
-  return ctx.actor === "extension" && ctx.extension?.tool?.calledBy?.actor === "human";
-}
-
 /** Whether the caller may read why: the person (or their guardian), or staff with `people:hold`. */
 function seesWhy(ctx: HandlerContext): boolean {
-  const caller = ctx.onBehalfOf ?? ctx.principal;
-  if (caller.kind === "customer") return true;
-  return byStaffThemselves(ctx) && holdsPermission(ctx.user, ctx.permissionGrants, "people:hold");
+  if (callerOf(ctx).kind === "customer") return true;
+  return isStaffPersonsCall(ctx) && holdsPermission(ctx.user, ctx.permissionGrants, "people:hold");
 }
 
 /** Whether what staff said on the record, when they booked it anyway, was about `personId`. */
@@ -121,40 +103,40 @@ function mayAskAnyway(
   object: ObjectDefinition,
   before: Record<string, unknown> | null,
 ): boolean {
-  return Boolean(object.personRules?.anyway) && before === null && byStaffThemselves(ctx);
+  return Boolean(object.personRules?.anyway) && before === null && isStaffPersonsCall(ctx);
 }
 
-/** Goes past `rule` when the call may and says why; else throws `refusal`. */
-function passOrRefuse(
+/**
+ * The rules someone was let past, as this write leaves them. Said now, it is a person's word, and
+ * these rules need a reason; said before, it holds for the same Person (a held person put on a
+ * waitlist, now moved in). Given to someone else, the record is asked about them afresh.
+ */
+function rulesPast(
   ctx: HandlerContext,
   object: ObjectDefinition,
-  check: PersonCheck,
-  rule: string,
   before: Record<string, unknown> | null,
-  anyway: BookAnyway | undefined,
-  refusal: () => ValidationError,
-): void {
+  after: Record<string, unknown>,
+  written: Record<string, unknown>,
+): ReadonlySet<string> {
   const kept = object.personRules?.anyway;
-  // Staff already decided it for this record and this Person (a held person put on a waitlist, now
-  // moved in). Given to someone else, the record is asked about them afresh.
-  const earlier =
-    kept && before && sameKeptPerson(object, before, check.personId)
-      ? textOf(before[kept.rules])?.split(" ")
-      : undefined;
-  if (earlier?.includes(rule)) return;
-  if (!anyway || !kept) throw refusal();
-  if (!byStaffThemselves(ctx)) {
-    throw new ForbiddenError("Only a person on the staff can book them anyway", { rule });
-  }
-  const reason = anyway.reason?.trim();
-  if (!reason) {
+  if (!kept) return new Set();
+  const same =
+    before && sameKeptPerson(object, before, textOf(after[object.personRules?.person ?? ""]));
+  const had = same ? rulesIn(before[kept]) : new Set<string>();
+  if (!Object.hasOwn(written, kept)) return had;
+  const now = rulesIn(written[kept]);
+  const added = [...now].filter((rule) => !had.has(rule));
+  if (added.length) assertPersonLetsPast(ctx);
+  if (
+    added.some((rule) => rule === HELD_RULE || rule === LIMITED_RULE) &&
+    !textOf(written.anywayReason)?.trim()
+  ) {
     throw new ValidationError("Say why you are booking them anyway", {
       field: "anyway.reason",
       rule: "anyway_reason",
     });
   }
-  check.passed.push(rule);
-  check.reason = reason.slice(0, 500);
+  return now;
 }
 
 /**
@@ -166,15 +148,15 @@ export async function enforceHold(
   object: ObjectDefinition,
   before: Record<string, unknown> | null,
   after: Record<string, unknown>,
-  { imported, anyway }: EntryOptions = {},
+  { written, imported }: { written: Record<string, unknown>; imported: boolean },
 ): Promise<PersonCheck | null> {
   // Someone moving over from another system brings the bookings they already have.
   if (imported && before === null) return null;
+  const past = rulesPast(ctx, object, before, after, written);
   const personId = bookedPerson(object, before, after);
   if (!personId) return null;
   const may = await personMay(ctx.db, personId, ctx.now);
-  const check: PersonCheck = { personId, may, passed: [], reason: null };
-  if (!may.book) {
+  if (!may.book && !past.has(HELD_RULE)) {
     const why = seesWhy(ctx);
     const message = await heldWordsNow(ctx.db, may, ctx.now, why);
     // The audit is read by more people than may know why, and by an AI: its row says they are on
@@ -185,27 +167,18 @@ export async function enforceHold(
           details: { rule: HELD_RULE, until: may.bookFrom },
         }
       : null;
-    passOrRefuse(
-      ctx,
-      object,
-      check,
-      HELD_RULE,
-      before,
-      anyway,
-      () =>
-        new ValidationError(message, {
-          rule: HELD_RULE,
-          until: may.bookFrom,
-          steps: why
-            ? [...new Set(may.reasons.filter((r) => r.covers !== "door").map((r) => r.step))]
-            : [],
-          anyway: mayAskAnyway(ctx, object, before),
-          ...(logged ? { logged } : {}),
-        }),
-    );
+    throw new ValidationError(message, {
+      rule: HELD_RULE,
+      until: may.bookFrom,
+      steps: why
+        ? [...new Set(may.reasons.filter((r) => r.covers !== "door").map((r) => r.step))]
+        : [],
+      anyway: mayAskAnyway(ctx, object, before),
+      ...(logged ? { logged } : {}),
+    });
   }
   ctx.write(unchangedGuard(ctx.db, personId, may.mark));
-  return check;
+  return { personId, may, past };
 }
 
 /** Whether `limit` lets one thing be booked: what it is, and when it starts. */
@@ -260,8 +233,8 @@ export async function bookedThing(
 }
 
 /**
- * Refuses a write that books something outside what this one person can book, and gives what the
- * record keeps when staff booked it anyway.
+ * Refuses a write that books something outside what this one person can book. Gives the values the
+ * host sets with the write: what someone was let past, emptied once the record is for someone else.
  */
 export async function enforceLimit(
   ctx: HandlerContext,
@@ -269,37 +242,24 @@ export async function enforceLimit(
   before: Record<string, unknown> | null,
   after: Record<string, unknown>,
   check: PersonCheck | null,
-  anyway?: BookAnyway,
+  written: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
   const kept = object.personRules?.anyway;
   // Why someone was booked anyway is about them: a record given to another Person does not keep it.
   const stale =
-    kept && before && (before[kept.reason] || before[kept.rules])
-      ? !sameKeptPerson(object, before, textOf(after[object.personRules?.person ?? ""]))
-      : false;
-  const cleared = kept && stale ? { [kept.reason]: null, [kept.rules]: null } : {};
-  if (!check) return cleared;
+    kept !== undefined &&
+    before !== null &&
+    rulesIn(written[kept]).size === 0 &&
+    rulesIn(before[kept]).size > 0 &&
+    !sameKeptPerson(object, before, textOf(after[object.personRules?.person ?? ""]));
+  const cleared = stale ? anywayCleared(object, kept) : {};
+  if (!check || check.past.has(LIMITED_RULE)) return cleared;
   const limit = check.may.limit;
   if (limit && !limitAllows(limit, await bookedThing(ctx, object, after))) {
-    passOrRefuse(
-      ctx,
-      object,
-      check,
-      LIMITED_RULE,
-      before,
-      anyway,
-      () =>
-        new ValidationError(
-          byStaffThemselves(ctx) ? "This is outside what they can book for now." : LIMITED_WORDS,
-          {
-            rule: LIMITED_RULE,
-            until: limit.until,
-            anyway: mayAskAnyway(ctx, object, before),
-          },
-        ),
+    throw new ValidationError(
+      isStaffPersonsCall(ctx) ? "This is outside what they can book for now." : LIMITED_WORDS,
+      { rule: LIMITED_RULE, until: limit.until, anyway: mayAskAnyway(ctx, object, before) },
     );
   }
-  return kept && check.passed.length
-    ? { [kept.reason]: check.reason, [kept.rules]: check.passed.join(" ") }
-    : cleared;
+  return cleared;
 }

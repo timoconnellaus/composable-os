@@ -7,6 +7,7 @@ import {
   type DemoStep,
   random,
 } from "@composable-os/demo-data";
+import { agedSteps } from "./ages.ts";
 import { attendanceSteps, waitlistSteps } from "./attendance.ts";
 import {
   appointmentSteps,
@@ -20,6 +21,7 @@ import {
   waitingSteps,
   websiteSteps,
 } from "./business.ts";
+import { familySteps } from "./family.ts";
 import { holdSteps, memberSteps, members } from "./members.ts";
 import { paymentSteps } from "./payments.ts";
 import { plannedClasses, timetableSteps } from "./timetable.ts";
@@ -35,6 +37,7 @@ function steps(o: DemoOptions): DemoStep[] {
     ...attendanceSteps(r, people, classes),
     ...waitlistSteps(people, classes),
     ...holdSteps(o, people),
+    ...agedSteps(o),
     ...trainingSteps(o, r, people),
     ...courseSteps(o, people),
     ...eventSteps(o),
@@ -45,6 +48,7 @@ function steps(o: DemoOptions): DemoStep[] {
     ...formAnswerSteps(o, r, people),
     ...todaySteps(o, r, people),
     ...appointmentSteps(o, r, people),
+    ...familySteps(o, classes),
     ...duplicateSteps(o),
     ...waitingSteps(),
     ...paymentSteps(random(o.seed + 1), people),
@@ -56,7 +60,7 @@ export const gym: DemoDataset = {
   label: "Demo gym",
   summary:
     "About 180 members with memberships and passes, a weekly timetable with eight weeks of " +
-    "classes and attendance and two weeks booked ahead, programs, courses, an event, a shop, " +
+    "classes and attendance and two weeks booked ahead, a parent with two children, programs, courses, an event, a shop, " +
     "the team's roster, equipment, procedures, a form and tasks; and memberships, orders and " +
     "tickets paid through a pretend payment provider when no real one is connected.",
   gaps: ["The Inbox is empty: it fills from email the business receives."],

@@ -6,6 +6,7 @@
 // Give the app what only a phone has here: `Qr` draws the check-in code in Account (for example
 // react-native-qrcode-svg), and TrainingTab's `DemoVideo`, `onRestDone` and `onHoldDone` play an
 // exercise's video and buzz.
+import { createOpeningHoursHooks } from "@composable-os/client";
 import { createBookingsHooks } from "@composable-os/pack-bookings/client";
 import { createContentHooks } from "@composable-os/pack-content/client";
 import { createProgramsHooks } from "@composable-os/pack-programs/client";
@@ -13,10 +14,12 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import { Linking } from "react-native";
 import { type AppParts, useAccount } from "./account.tsx";
+import { calendarTab } from "./blocks/bookings-native-calendar/calendar-tab.tsx";
 import { type MemberTab, memberTabs } from "./blocks/bookings-native-member-app/member-app.tsx";
 import { newsPart } from "./blocks/content-native-news/news-part.tsx";
 import type { AppTab } from "./blocks/native-app/app-shell.tsx";
 import { TrainingTab } from "./blocks/programs-native-training/training-tab.tsx";
+import { addToPhone } from "./calendar.ts";
 
 export type TabKey = MemberTab;
 
@@ -34,6 +37,7 @@ export function useTabs(app: AppParts): readonly [AppTab<TabKey>, ...AppTab<TabK
       bookings: createBookingsHooks(react, session.api),
       content: createContentHooks(react, session.api),
       programs: createProgramsHooks(react, session.api),
+      hours: createOpeningHoursHooks(react, session.api),
     }),
     [session],
   );
@@ -48,8 +52,14 @@ export function useTabs(app: AppParts): readonly [AppTab<TabKey>, ...AppTab<TabK
             openUrl: (url) => void Linking.openURL(url),
           }),
         ],
+        calendar: calendarTab({
+          calendar: account.calendarLink.calendar,
+          bookings: hooks.bookings,
+          addToPhone,
+        }),
         training: <TrainingTab programs={hooks.programs} />,
         bookings: hooks.bookings,
+        hours: hooks.hours,
         // The shell signs this phone out once the account is deleted.
         onDeleted: () => {},
       }),

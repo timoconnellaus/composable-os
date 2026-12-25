@@ -167,13 +167,17 @@ describe("a member on hold", () => {
     const told = await bookFor(who.personId, id, {}, ai);
     expect(told).toMatchObject({ result: "refused", reason: "on_hold", anyway: false });
     expect(told.message).not.toContain(WHY);
-    const tried = await bookFor(who.personId, id, { anyway: { reason: "They asked" } }, ai);
-    expect(tried).toMatchObject({ result: "refused", reason: "on_hold", anyway: false });
+    await expect(
+      bookFor(who.personId, id, { anyway: { reason: "They asked" } }, ai),
+    ).rejects.toThrow("Only a person on the staff may go ahead anyway");
+    await expect(bookFor(who.personId, id, { anyway: {} })).rejects.toThrow(
+      "Say why you are booking them anyway",
+    );
     const made = await bookFor(who.personId, id, { anyway: { reason: "Agreed at the desk" } });
     expect(made.result).toBe("booked");
     expect(await get(BOOKING, made.bookingId as string)).toMatchObject({
       anywayReason: "Agreed at the desk",
-      anywayRules: "person_on_hold",
+      anywayRules: ["person_on_hold"],
     });
     // Moving them asks again.
     const other = await klass({}, 3 * DAY);

@@ -2338,6 +2338,16 @@ stale or orphaned records. A tick makes at most 100 records, 25 per series run, 
 booking window; a series in Trash is handled as ended. The wall-clock helper is shared with
 subscriptions' `paidUpMoment` and stage 32b's allowances.
 
+**`keepsHours` and opening hours** ([ADR 2050](adr/2050-opening-hours-and-special-days.md),
+[ADR 2051](adr/2051-a-thing-that-keeps-hours.md), `packages/core/src/opening/`; stage 145). A
+location has weekly opening hours, weekly staffed hours and special days in core tables, and an
+object that declares `keepsHours: { field }` (Bookings' `room`) is open the same as the location,
+only while it is staffed, or at its own hours. `openingHours.now` answers what is open and staffed
+and when each next changes, to staff, customers and the public. Public holidays ship as data
+([ADR 2052](adr/2052-public-holidays-ship-as-data.md)). A special day that stops classes is a
+closure of the `recurring` behaviour above
+([ADR 2053](adr/2053-a-closure-and-a-special-day-are-one-thing.md)).
+
 **`staffed`** ([ADR 0621](adr/0621-the-staffed-behaviour-and-the-time-claim.md),
 [ADR 0622](adr/0622-warnings-in-a-writes-answer.md), `packages/core/src/staffing/`; stage 45
 step 2). A record that declares `staffed: { who, starts, ends, zone?, kind, live, … }` is a
@@ -2620,7 +2630,8 @@ made it. A fetch answers while the account is active and may still call that too
 account's time claims from 14 days back to 120 days ahead (bounded, never the history); every other
 token gets the surface's own 404. Deactivation and a role, pack role or grant change that takes the
 tool away delete the row in their batch. Limited per address and per token; private, unindexed,
-no Referer. The file is written by `packages/calendar-file`, the zero-dependency iCalendar writer the
+no Referer. The file is written by `packages/calendar-file` (its code in `packages/sdk/src/calendar-file.ts`, which the
+typed client uses too), the zero-dependency iCalendar writer the
 email gatekeeper's calendar file (ADR 0571) shares. A tool may declare `redactResult`: answer keys
 never kept in the audit log, an approval or a stored idempotent reply.
 
@@ -2644,6 +2655,16 @@ window, one statement per declaring object. Since step 2, Bookings declares it o
 `bookings.booking` and Ticketing on `ticketing.ticket`, and the organisation's names setting
 (`calendarNames` on `customer.settings.*`, `customers/settings.ts`, default on) is read on every
 fetch: off, every title is "Booking at" the business.
+
+**The customer's calendar** (stage 142, [ADR 2020](adr/2020-one-calendar-for-everything-booked.md),
+`packages/core/src/customers/calendar.ts`, `operations/me-calendar.ts`): `me.calendar` answers the same
+declared entries to the customer themselves, from one day to another (at most 62), with the feed's query
+(`customers/calendar-entries.ts`), so the seam decides whose they are. It reads two more paths, `zone` and
+`who`, and gives each state the word its pack declares (`says`), so it also holds waitlisted, unpaid and
+past entries. Each names its kind and id, and its pack's account section. The logic of the month, the list
+and the kept copy for no signal is `packages/client/src/calendar.ts`; the screens are the base blocks
+`native-calendar` (the app gives it a page for each kind of entry, `openers`) and `web-calendar`. The host
+lists the base sections `calendar` and `calendarLink` while an active shipped pack declares an entry.
 
 **Checklists** (stage 45 step 4b, [ADR 0650](adr/0650-checklists-templates-runs-ticks-and-a-done-run-kept-unchanged.md),
 `packages/core/src/checklists/`, `operations/checklist.ts`, migration 0815): a platform piece any
@@ -2716,6 +2737,19 @@ A merge keeps the survivor's unless it has none; erase deletes it with the row. 
 rule (`birthdayPeople`) reads the People whose birthday is today in the business's zone (29
 February kept on the 28th in other years) through one indexed statement per page of 500, for step
 4's daily scan. My account's Your details blocks show it where the client holds `me.birthday.*`.
+
+**Date of birth and ages** (stage 144, ADRs [2040](adr/2040-a-date-of-birth-and-who-is-a-child.md)
+and [2041](adr/2041-ages-checked-wherever-someone-books-or-buys.md), `packages/core/src/ages/`,
+migration 2240): `core_person_birth_date` holds a Person's full date, in no `rec_*` view. Staff read
+and set it with `person.birthDate.*` (a person only) and lists with `person.ages` (today's whole
+years); a customer gives it once with `me.birthDate.set`, for themselves or a dependant. It sets the
+birthday's day and month. `core_person_child` says who is a child, by the date against the setting
+`age_signing` (18, or 16), else by a live family link; `personFacts`, `visibility/guardians.ts` and
+the agreement triggers all read it. An object declares `ages` (class type, one to one, plan, pass
+type) and a record someone is on declares `agesOf`; `enforceAgesEntry` (beside `enforceEntry`) and
+`enforceAgesPurchase` (beside `enforcePurchase`) check them for every caller, a class on its own day
+and in its own zone. The setting `age_join_from` is the youngest age where a thing gives none. A
+person on the staff may let one person past with `anyway` (`records/anyway.ts`), kept on the record.
 
 `sellable.moves` ([ADR 0560](adr/0560-a-paid-line-moves-a-record-that-exists.md),
 `packages/core/src/orders/moves.ts` and `refund-due.ts`) is a paid line that moves a record that

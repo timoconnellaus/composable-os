@@ -79,19 +79,18 @@ test("staff put a member on hold, book them anyway, and end it", async ({ page }
   await page
     .getByLabel("Day", { exact: true })
     .fill(new Intl.DateTimeFormat("en-CA", { timeZone: zone }).format(startsAt));
-  const form = page
-    .getByRole("region", { name: "Front desk" })
-    .getByRole("form", { name: "Book someone in" });
+  const desk = page.getByRole("region", { name: "Front desk" });
+  const form = desk.getByRole("form", { name: "Book someone in" });
   await choose(form.getByRole("combobox", { name: "Class" }), new RegExp(other.title));
   await form.getByLabel("Find someone on file").fill(name);
   await form.getByRole("radio", { name: new RegExp(name) }).click();
   await form.getByRole("button", { name: "Book them in" }).click();
-  await expect(form.getByRole("alert")).toContainText("Bookings are on hold");
-  await expect(form.getByRole("alert")).not.toContainText("See the front desk first.");
-  await form.getByRole("button", { name: "Book anyway" }).click();
-  await expect(form.getByText("Say why, then book them")).toBeVisible();
-  await form.getByLabel("Why book them anyway?").fill("Agreed with the manager");
-  await form.getByRole("button", { name: "Book anyway" }).click();
+  await expect(desk.getByRole("alert")).toContainText("Bookings are on hold");
+  await expect(desk.getByRole("alert")).not.toContainText("See the front desk first.");
+  await desk.getByRole("button", { name: "Book anyway" }).click();
+  await expect(desk.getByText("Say why, then go ahead")).toBeVisible();
+  await desk.getByLabel("Why you're letting them in").fill("Agreed with the manager");
+  await desk.getByRole("button", { name: "Book anyway" }).click();
   await expect(form.getByRole("status")).toHaveText("Booked in.");
 
   // The class's list says they are on hold, and never why.

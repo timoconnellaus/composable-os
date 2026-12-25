@@ -3,14 +3,20 @@
 // only"; a class that was cancelled or is over, the places, one booking per person per class,
 // what a booking spends and whether a walk-in is already on file are the host's, and this shows
 // its answers.
+//
+// Someone outside the class's ages, or with no date of birth where it has them, is not booked at
+// the first press (stage 144; agreed mock-up: .kim/mockups/gym/ages/gym.html, "Book someone in"):
+// the host's sentence is shown in orange, and staff add the date or book them anyway. Someone on
+// hold, or booked into what they are limited from, the same way, with a reason (stage 146).
+import { birthDateErrorWords } from "@composable-os/client";
 import type { BookForResult, BookingsHooks } from "@composable-os/pack-bookings/client";
-import { classTime, todayIn, viewerTimeZone } from "@composable-os/pack-bookings/client";
+import { agedLabel, classTime, todayIn, viewerTimeZone } from "@composable-os/pack-bookings/client";
 import { useState } from "react";
-import { BookAnyway } from "../bookings-parts/book-anyway.tsx";
 import { Button } from "../ui-button/button.tsx";
 import { Checkbox } from "../ui-checkbox/checkbox.tsx";
 import { Field, FieldError, FieldLabel, Form } from "../ui-field/field.tsx";
 import { Input } from "../ui-input/input.tsx";
+import { LetPast } from "../ui-let-past/let-past.tsx";
 import { RadioGroup, RadioGroupItem } from "../ui-radio-group/radio-group.tsx";
 import {
   Select,
@@ -20,7 +26,12 @@ import {
   SelectValue,
 } from "../ui-select/select.tsx";
 
-type Hooks = Pick<BookingsHooks, "useDay" | "useBookFor" | "useFindPeople">;
+type Hooks = Pick<
+  BookingsHooks,
+  "useDay" | "useBookFor" | "useFindPeople" | "useAges" | "useAddBirthDate"
+>;
+
+type Refused = Extract<BookForResult, { result: "refused" }>;
 
 /**
  * The front desk as the product's admin shows it (stage 47): today in the desk's own zone (the
@@ -67,21 +78,35 @@ export function Desk({
   const [familyName, setFamilyName] = useState("");
   const [paidAtDesk, setPaidAtDesk] = useState(true);
   const [message, setMessage] = useState<string | null>(null);
-  const [matches, setMatches] = useState<
-    NonNullable<Extract<BookForResult, { result: "refused" }>["people"]>
-  >([]);
-  // What the host said they may be booked past (on hold, or limited in what they can book), and
-  // why staff do it: kept on the booking (stage 146, ADR 2060).
-  const [warning, setWarning] = useState<string | null>(null);
+  const [matches, setMatches] = useState<NonNullable<Refused["people"]>>([]);
+  // Refused for their age, for want of a date of birth, or on hold: what staff may go past, and
+  // for whom.
+  const [aged, setAged] = useState<{
+    message: string;
+    ages: Refused["ages"] | null;
+    /** On hold, or limited in what they can book: letting them past needs a reason. */
+    reasonNeeded: boolean;
+    noDate: boolean;
+    confirmNew: boolean;
+    chosen: string | null;
+  } | null>(null);
+  const [ageProblem, setAgeProblem] = useState<string | null>(null);
+  const addBirthDate = bookings.useAddBirthDate();
   const found = bookings.useFindPeople({ query });
+  const ages = bookings.useAges((found.data?.people ?? []).map((person) => person.id));
   if (day.isPending) return <p aria-busy="true">Loading the day…</p>;
   if (day.error || !day.data) return <FieldError>We could not load the day.</FieldError>;
   // Only a scheduled class can be booked; the host refuses the others anyway.
   const open = day.data.classes.filter((klass) => klass.state === "scheduled");
-  // A warning is about one person and one class: choosing another takes it away.
-  const clearWarning = () => setWarning(null);
-  const submit = async (confirmNew = false, chosen = personId, anyway?: { reason: string }) => {
+  const klass = open.find((one) => one.id === classId);
+  const agedOf = (id: string) => {
+    const age = ages.data?.ages.find((one) => one.personId === id)?.age;
+    // A missing date is only worth saying where the class has ages.
+    return age === null && !klass?.ages ? "" : agedLabel(age);
+  };
+  const submit = async (confirmNew = false, chosen = personId, anyway?: { reason?: string }) => {
     setMessage(null);
+    setAgeProblem(null);
     try {
       const done = await bookFor.mutateAsync({
         classId,
@@ -91,13 +116,7 @@ export function Desk({
         paidAtDesk,
         ...(anyway ? { anyway } : {}),
       });
-      if (done.result === "refused" && done.anyway) {
-        setMatches([]);
-        setPersonId(chosen);
-        setWarning(done.message);
-        return;
-      }
-      clearWarning();
+      setAged(null);
       if (done.result === "booked") {
         setMessage("Booked in.");
         setMatches([]);
@@ -112,10 +131,35 @@ export function Desk({
         return;
       }
       setMatches(done.people ?? []);
+      if (done.ages || done.anyway) {
+        const noDate = done.reason === "birth_date_needed";
+        setAged({
+          message: done.message,
+          ages: done.ages ?? null,
+          reasonNeeded: done.anyway === true,
+          noDate,
+          confirmNew,
+          chosen,
+        });
+        return;
+      }
       setMessage(done.message);
     } catch {
       setMessage("That did not work. Try again, or check the class and the person.");
     }
+  };
+  /** Their date of birth, added here; then the booking is tried again by their age. */
+  const addDate = async (who: NonNullable<typeof aged>, date: string) => {
+    if (!who.ages?.personId) return;
+    setAgeProblem(null);
+    try {
+      await addBirthDate.mutateAsync({ personId: who.ages.personId, birthDate: date });
+    } catch (error) {
+      setAgeProblem(birthDateErrorWords(error));
+      return;
+    }
+    ages.refetch?.();
+    await submit(who.confirmNew, who.chosen);
   };
   return (
     <section className="grid gap-4" aria-label="Front desk">
@@ -124,6 +168,7 @@ export function Desk({
           <li key={klass.id} className="flex justify-between gap-4 rounded-md border p-2">
             <span className="min-w-0">
               {klass.title ?? "Class"} · {classTime(klass)}
+              {klass.ages ? ` · ${klass.ages}` : ""}
               {klass.staffOnly ? " · booked by staff" : ""}
             </span>
             {/* Kept on one line: on a phone "12 booked" broke in two under a long class name. */}
@@ -138,6 +183,7 @@ export function Desk({
         aria-label="Book someone in"
         onSubmit={async (event) => {
           event.preventDefault();
+          setAged(null);
           await submit();
         }}
       >
@@ -145,9 +191,9 @@ export function Desk({
           <FieldLabel htmlFor="desk-class">Class</FieldLabel>
           <Select
             value={classId}
-            onValueChange={(next) => {
-              setClassId(next);
-              clearWarning();
+            onValueChange={(id) => {
+              setClassId(id);
+              setAged(null);
             }}
           >
             <SelectTrigger id="desk-class">
@@ -170,7 +216,7 @@ export function Desk({
             onChange={(event) => {
               setQuery(event.target.value);
               setPersonId(null);
-              clearWarning();
+              setAged(null);
             }}
           />
         </Field>
@@ -179,17 +225,18 @@ export function Desk({
             className="gap-1"
             aria-label="People on file"
             value={personId ?? ""}
-            onValueChange={(next) => {
-              setPersonId(next);
-              clearWarning();
+            onValueChange={(id) => {
+              setPersonId(id);
+              setAged(null);
             }}
           >
             {found.data.people.map((person) => (
               <Field key={person.id} orientation="horizontal" className="min-h-11">
                 <RadioGroupItem id={`desk-person-${person.id}`} value={person.id} />
                 <FieldLabel htmlFor={`desk-person-${person.id}`} className="font-normal">
-                  {person.name ?? "No name"}
-                  {person.email ? ` · ${person.email}` : ""}
+                  {[person.name ?? "No name", agedOf(person.id), person.email]
+                    .filter(Boolean)
+                    .join(" · ")}
                 </FieldLabel>
               </Field>
             ))}
@@ -229,16 +276,8 @@ export function Desk({
             Paid at the desk (spends no membership or pass)
           </FieldLabel>
         </Field>
-        {/* By the button it is about, so the form above does not move. */}
-        {warning ? (
-          <BookAnyway
-            key={warning}
-            warning={warning}
-            busy={bookFor.isPending}
-            onBook={(reason) => void submit(false, personId, { reason })}
-          />
-        ) : (
-          // 44 high on a phone (U10): the desk books people in standing up.
+        {/* 44 high on a phone (U10): the desk books people in standing up. */}
+        {aged ? null : (
           <Button type="submit" className="max-md:h-11" disabled={bookFor.isPending}>
             {personId ? "Book them in" : "Book walk-in"}
           </Button>
@@ -268,6 +307,27 @@ export function Desk({
           </section>
         ) : null}
       </Form>
+      {aged ? (
+        <LetPast
+          key={aged.message}
+          message={aged.message}
+          birthDate={
+            aged.noDate && aged.ages?.personId
+              ? {
+                  name: aged.ages.name,
+                  action: "Add and book",
+                  onAdd: (date) => void addDate(aged, date),
+                }
+              : null
+          }
+          reasonNeeded={aged.reasonNeeded}
+          problem={ageProblem}
+          busy={bookFor.isPending || addBirthDate.isPending}
+          onLetPast={(reason) =>
+            void submit(aged.confirmNew, aged.chosen, reason ? { reason } : {})
+          }
+        />
+      ) : null}
     </section>
   );
 }

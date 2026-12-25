@@ -41,6 +41,16 @@ export const PLANS = [
     uses: 2,
     per: "week",
   },
+  // For some ages only (stage 144); nobody above is on it.
+  {
+    key: "kids",
+    title: "Kids",
+    summary: "Two kids' classes a week",
+    price: 24,
+    uses: 2,
+    per: "week",
+    ages: { from: 6, to: 12 },
+  },
 ] as const;
 export type PlanKey = (typeof PLANS)[number]["key"];
 
@@ -196,6 +206,9 @@ export function memberSteps(o: DemoOptions, r: Random, list: Member[]): DemoStep
           pauseMinDays: 7,
           pauseMaxDays: 60,
           trialDays: p.key === "three" ? 7 : undefined,
+          agesFrom: "ages" in p ? p.ages.from : undefined,
+          agesTo: "ages" in p ? p.ages.to : undefined,
+          agesIn: "ages" in p ? "years" : undefined,
           status: "on_sale",
         }),
       })),

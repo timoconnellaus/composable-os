@@ -99,6 +99,7 @@ export function sessions(current: "browser" | "device"): Out<"me.sessions.list">
 export const portal: AccountPortal = {
   paysSubscription: true,
   sections: [
+    { key: "calendar", pack: null, label: "Calendar", order: 0, web: null, native: null },
     {
       key: "memberships.memberships",
       pack: "memberships",
@@ -112,6 +113,14 @@ export const portal: AccountPortal = {
     { key: "family", pack: null, label: "Family", order: 80, web: null, native: null },
     { key: "payment", pack: null, label: "Payment method", order: 85, web: null, native: null },
     { key: "details", pack: null, label: "Your details", order: 90, web: null, native: null },
+    {
+      key: "calendarLink",
+      pack: null,
+      label: "Keep my phone calendar up to date",
+      order: 91,
+      web: null,
+      native: null,
+    },
     {
       key: "contact",
       pack: null,
@@ -565,6 +574,7 @@ export const memberships: {
   },
   plans: {
     currency: "GBP",
+    for: { personId: "p_10", name: "Rachel Moore", self: true, age: null },
     plans: [
       {
         id: "pln_offpeak",
@@ -573,6 +583,8 @@ export const memberships: {
         description: null,
         price: 45,
         uses: null,
+        ages: null,
+        fits: true,
         per: null,
         trialDays: 7,
         classTypes: [],
@@ -587,6 +599,8 @@ export const memberships: {
         description: null,
         price: 65,
         uses: null,
+        ages: null,
+        fits: true,
         per: null,
         trialDays: 7,
         classTypes: [],

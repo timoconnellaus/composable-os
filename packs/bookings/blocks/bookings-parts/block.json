@@ -4,7 +4,6 @@
   "skin": "web",
   "operations": [],
   "files": [
-    "book-anyway.tsx",
     "class-sheet.tsx",
     "website-bookings-desktop.tsx",
     "website-bookings-phone.tsx",
@@ -14,10 +13,7 @@
     "LICENSE"
   ],
   "dependsOn": [
-    "ui-alert",
     "ui-button",
-    "ui-field",
-    "ui-input",
     "ui-item-sheet",
     "ui-page-layout",
     "ui-queue",

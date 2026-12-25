@@ -3,6 +3,7 @@
 // Person before one is made: may they book, and if not, why and until when. Its manifest schema and
 // contract checks live here; the host's side is packages/core/src/person-stops/.
 import { z } from "zod";
+import { PERSON_RULES } from "./anyway.ts";
 import type { ExtensionManifest, ObjectManifest } from "./manifest.ts";
 import { resolveFieldPath } from "./states.ts";
 
@@ -19,8 +20,8 @@ import { resolveFieldPath } from "./states.ts";
  *   limit on one person may list.
  * - `cancel`: the state the host moves a record into when staff put its Person on hold and choose
  *   to cancel what is booked. The host may move into it from the states of `enter`.
- * - `anyway`: read-only text fields that keep the reason a person on the staff gave for booking
- *   anyway, and the rules they passed. Without it nobody may book anyway.
+ * - `anyway`: the read-only multi-select that keeps the rules a person on the staff let them past
+ *   (`anywayFields`, which keeps the reason beside it). Without it nobody may book anyway.
  *
  * A shipped pack's declaration only.
  */
@@ -31,7 +32,7 @@ export interface PersonRulesSpec {
   zone?: string;
   what?: readonly string[];
   cancel?: string;
-  anyway?: { reason: string; rules: string };
+  anyway?: string;
 }
 
 const path = z.string().min(1).max(122);
@@ -46,7 +47,7 @@ export const personRulesManifestSchema = z
     zone: path.optional(),
     what: z.array(path).min(1).max(4).optional(),
     cancel: state.optional(),
-    anyway: z.object({ reason: local, rules: local }).strict().optional(),
+    anyway: local.optional(),
   })
   .strict();
 export type PersonRulesManifest = z.infer<typeof personRulesManifestSchema>;
@@ -101,12 +102,14 @@ export function checkObjectPersonRules(
       contract(`${at}.what.${i}`, `"${p}" must end in a relation field (one record)`);
     }
   });
-  for (const key of ["reason", "rules"] as const) {
-    const field = rules.anyway?.[key];
-    if (field === undefined) continue;
-    const found = own(field);
-    if ((found?.type !== "text" && found?.type !== "longText") || !found.readOnly) {
-      contract(`${at}.anyway.${key}`, `"${field}" must be a read-only text field of ${name}`);
+  if (rules.anyway !== undefined) {
+    const field = own(rules.anyway);
+    const values = field?.type === "multiSelect" ? (field.options ?? []).map((o) => o.value) : [];
+    if (!field?.readOnly || !PERSON_RULES.every((rule) => values.includes(rule))) {
+      contract(
+        `${at}.anyway`,
+        `"${rules.anyway}" must be a read-only multi-select with ${PERSON_RULES.join(" and ")}`,
+      );
     }
   }
 }

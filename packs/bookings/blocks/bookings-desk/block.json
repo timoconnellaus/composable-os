@@ -2,18 +2,25 @@
   "name": "bookings-desk",
   "pack": "bookings",
   "skin": "web",
-  "operations": ["x.bookings.day", "x.bookings.bookFor", "x.bookings.findPeople"],
+  "operations": [
+    "x.bookings.day",
+    "x.bookings.bookFor",
+    "x.bookings.findPeople",
+    "person.birthDate.set",
+    "person.ages"
+  ],
   "files": ["desk.tsx", "LICENSE"],
   "dependsOn": [
-    "bookings-parts",
     "ui-button",
     "ui-input",
     "ui-select",
     "ui-radio-group",
     "ui-checkbox",
-    "ui-field"
+    "ui-field",
+    "ui-let-past"
   ],
   "packages": {
+    "@composable-os/client": "*",
     "@composable-os/pack-bookings": "*"
   }
 }

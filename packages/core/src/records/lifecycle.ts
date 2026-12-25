@@ -2,13 +2,14 @@
 // through the one transition engine. record.create, record.update and the record CSV import call
 // `applyTransition` for every write; so does platform code that makes a `host` move.
 
+import { enforceAgesEntry } from "../ages/enforce.ts";
 import { enforceEntry } from "../agreements/enforce.ts";
 import { assertClaimRelationKept, claimantMove } from "../capacity/claimants.ts";
 import { waitlistMove } from "../capacity/waitlist.ts";
 import { ForbiddenError, ValidationError } from "../errors.ts";
 import type { ObjectDefinition } from "../fields/types.ts";
 import type { HandlerContext } from "../operation.ts";
-import { type BookAnyway, enforceHold, enforceLimit } from "../person-stops/enforce.ts";
+import { enforceHold, enforceLimit } from "../person-stops/enforce.ts";
 import { watchLow } from "../stock/low.ts";
 import { assertStockMovesKept, stockMovesOnMove } from "../stock/moves.ts";
 import { type StageCache, stagesLifecycle } from "./stages.ts";
@@ -39,8 +40,6 @@ export interface TransitionOptions {
    * invoice voided clears a job's invoicedAt). Only with `by: "host"`.
    */
   withdraws?: readonly string[] | undefined;
-  /** Staff book someone a rule about them would refuse (ADR 2060): why. */
-  anyway?: BookAnyway | undefined;
 }
 
 /**
@@ -161,9 +160,9 @@ export async function applyTransition(
       object,
       before,
       { ...(before ?? {}), ...written },
-      { imported: options.imported, anyway: options.anyway },
+      { written, imported: options.imported === true },
     );
-    const outcome = await runTransition(
+    const placed = await runTransition(
       lifecycle,
       ctx,
       object,
@@ -173,7 +172,19 @@ export async function applyTransition(
       options.by,
       options.withdraws,
     );
-    assertGuestHeld(object, { ...(before ?? {}), ...written, ...outcome.values });
+    assertGuestHeld(object, { ...(before ?? {}), ...written, ...placed.values });
+    // Nobody is booked into what is not for their age (ADR 2041): for every actor, a place held
+    // while it is paid for and the next on a waitlist included. Before the agreements: someone
+    // too young is told so, not asked to sign.
+    const aged = await enforceAgesEntry(
+      ctx,
+      object,
+      before,
+      { ...(before ?? {}), ...written, ...placed.values },
+      options.by,
+      { written, imported: options.imported === true },
+    );
+    const outcome = { ...placed, values: { ...placed.values, ...aged } };
     // Nobody books without the agreements they need (stage 44 step 3, ADR 0644): a caller's
     // record entering a state its agreement point lists, for every actor on every path; never
     // the host's own moves. The guard rides in this batch.
@@ -193,7 +204,7 @@ export async function applyTransition(
         before,
         { ...(before ?? {}), ...written, ...outcome.values },
         check,
-        options.anyway,
+        written,
       ),
     );
     // A capacity claimant's states hold and give back its place (ADR 0501), in this batch.

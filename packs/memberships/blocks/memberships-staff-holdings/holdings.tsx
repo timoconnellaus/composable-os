@@ -4,6 +4,9 @@
 // holds the plan's shortest and longest pause and asks the provider; the membership shows paused
 // once the provider confirms). Both are a person's own act: the host refuses the assistant, an MCP client and an
 // automation (the tools are human only), and staff without the memberships:passes permission.
+// A pass may be for some ages (stage 144): the host's refusal is shown in orange, and staff add the
+// date of birth or give it anyway.
+import { type AgeRefusal, ageRefusal, birthDateErrorWords } from "@composable-os/client";
 import type { MembershipsHooks } from "@composable-os/pack-memberships/client";
 import {
   allowsWords,
@@ -17,6 +20,7 @@ import { Button } from "../ui-button/button.tsx";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../ui-card/card.tsx";
 import { Field, FieldError, FieldLabel, Form } from "../ui-field/field.tsx";
 import { Input } from "../ui-input/input.tsx";
+import { LetPast } from "../ui-let-past/let-past.tsx";
 import {
   Select,
   SelectContent,
@@ -56,6 +60,7 @@ export function PersonHoldings({
     MembershipsHooks,
     | "useHoldings"
     | "useGivePass"
+    | "useAddBirthDate"
     | "useVoidPass"
     | "useSubscriptionsOf"
     | "usePauseSubscription"
@@ -76,6 +81,10 @@ export function PersonHoldings({
   const [reason, setReason] = useState("");
   const [said, setSaid] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
+  // The pass the host would not give at their age, and what it said.
+  const [aged, setAged] = useState<{ passTypeId: string; refusal: AgeRefusal } | null>(null);
+  const [ageProblem, setAgeProblem] = useState<string | null>(null);
+  const addBirthDate = memberships.useAddBirthDate();
   // Voiding a pass and pausing need the reason too, which is asked for once, in the form at the
   // end. Pressed without one, they go to that box as the form's own button does, and wait there:
   // Enter in the box then does what was pressed, with the reason typed.
@@ -98,6 +107,32 @@ export function PersonHoldings({
     } catch (e) {
       setProblem(e instanceof Error ? e.message : "That did not work");
     }
+  }
+
+  async function givePass(passTypeId: string, anyway?: { reason?: string }) {
+    setProblem(null);
+    setAgeProblem(null);
+    setSaid(null);
+    try {
+      await give.mutateAsync({ personId, passTypeId, reason, ...(anyway ? { anyway } : {}) });
+      setAged(null);
+      setSaid("The pass is given.");
+    } catch (e) {
+      const refusal = ageRefusal(e);
+      setAged(refusal ? { passTypeId, refusal } : null);
+      if (!refusal) setProblem(e instanceof Error ? e.message : "That did not work");
+    }
+  }
+
+  async function addDate(passTypeId: string, birthDate: string) {
+    setAgeProblem(null);
+    try {
+      await addBirthDate.mutateAsync({ personId, birthDate });
+    } catch (e) {
+      setAgeProblem(birthDateErrorWords(e));
+      return;
+    }
+    await givePass(passTypeId);
   }
 
   return (
@@ -209,10 +244,7 @@ export function PersonHoldings({
           waiting.current = null;
           if (run) return run(reason);
           if (!type) return setProblem("Choose a pass");
-          void act(
-            () => give.mutateAsync({ personId, passTypeId: type, reason }),
-            "The pass is given.",
-          );
+          void givePass(type);
         }}
       >
         <Field className="gap-2">
@@ -221,6 +253,7 @@ export function PersonHoldings({
             value={type}
             onValueChange={(next) => {
               waiting.current = null;
+              setAged(null);
               setType(next);
             }}
           >
@@ -261,6 +294,26 @@ export function PersonHoldings({
           Give pass
         </Button>
       </Form>
+      {aged ? (
+        <LetPast
+          key={aged.refusal.message}
+          className="max-w-sm"
+          message={aged.refusal.message}
+          action="Give it anyway"
+          birthDate={
+            aged.refusal.rule === "birth_date_needed"
+              ? {
+                  name: aged.refusal.name,
+                  action: "Add and give the pass",
+                  onAdd: (date) => void addDate(aged.passTypeId, date),
+                }
+              : null
+          }
+          problem={ageProblem}
+          busy={give.isPending || addBirthDate.isPending}
+          onLetPast={(why) => void givePass(aged.passTypeId, why ? { reason: why } : {})}
+        />
+      ) : null}
       {said ? <p role="status">{said}</p> : null}
       {problem ? <FieldError>{problem}</FieldError> : null}
     </section>

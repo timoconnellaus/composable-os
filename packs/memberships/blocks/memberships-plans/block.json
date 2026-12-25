@@ -7,7 +7,9 @@
     "subscription.start",
     "me.agreements.due",
     "me.agreements.accept",
-    "agreement.guestVersions"
+    "agreement.guestVersions",
+    "me.family",
+    "me.birthDate.set"
   ],
   "files": ["plans.tsx", "LICENSE"],
   "dependsOn": [
@@ -17,7 +19,10 @@
     "web-agree",
     "ui-hooks",
     "ui-field",
-    "ui-empty-state"
+    "ui-empty-state",
+    "web-birth-date",
+    "ui-select",
+    "ui-alert"
   ],
   "packages": {
     "@composable-os/client": "*",

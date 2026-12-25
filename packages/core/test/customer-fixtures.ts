@@ -273,14 +273,31 @@ export async function installShop(): Promise<void> {
           fields: {
             label: { type: "text", label: "Label" },
             person: { type: "relation", label: "Person", to: "person" },
+            startsAt: { type: "datetime", label: "Starts at" },
+            endsAt: { type: "datetime", label: "Ends at" },
+            state: {
+              type: "select",
+              label: "State",
+              options: [
+                { value: "held", label: "Held" },
+                { value: "over", label: "Over" },
+              ],
+            },
             staffNote: { type: "text", label: "Staff note" },
+          },
+          states: {
+            field: "state",
+            initial: "held",
+            moves: [{ from: "held", to: "over", by: ["staff"] }],
           },
           customer: {
             field: "person",
-            read: ["person", "label"],
+            read: ["person", "label", "startsAt", "endsAt", "state"],
             write: ["label"],
             guardians: {},
           },
+          // In me.calendar and the private feed (stages 62 and 142).
+          calendarEntry: { starts: "startsAt", ends: "endsAt", title: "label", live: ["held"] },
         },
         day: {
           label: "Day",
@@ -601,6 +618,8 @@ async function giveFamily(
     });
     await make(HOLDING, {
       label: `Holding${who}-${tag}`,
+      startsAt: new Date(Date.now() + 86_400_000).toISOString(),
+      endsAt: new Date(Date.now() + 90_000_000).toISOString(),
       person: owner,
       staffNote: `HoldingStaff${who}-${tag}`,
     });
@@ -867,6 +886,10 @@ export async function snapshot(customer: Customer): Promise<string> {
   // Their children and the links (ADR 0540): no one else's call may change them either.
   for (const id of customer.dependants) {
     rows.push(await rawSql.first("SELECT * FROM core_person WHERE id = ?", id));
+  }
+  // Their dates of birth (stage 144): given once by them or their parent, by nobody else.
+  for (const id of [customer.principal.personId, ...customer.dependants]) {
+    rows.push(await rawSql.first("SELECT * FROM core_person_birth_date WHERE person_id = ?", id));
   }
   rows.push(
     await rawSql.all(

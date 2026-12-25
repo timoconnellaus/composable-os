@@ -45,6 +45,7 @@ Move a subscription to another plan of the same kind (a membership from 3 a week
 | Audiences | `staff`, `customer` |
 | Actors | `human` |
 | Also | host-internal (`hostInternal`); not offered to MCP clients (`mcp.expose: false`) |
+| Staff-only input | `anyway` |
 
 ### Input
 
@@ -53,6 +54,8 @@ Move a subscription to another plan of the same kind (a membership from 3 a week
 | `id` | string | yes | min length 1, max length 64 | Subscription id (sbs_…) |
 | `planId` | string | yes | min length 1, max length 64 | The plan to move to (a record of the same object) |
 | `reason` | string |   | min length 1, max length 500, default `"Changed by the payer"` | Why |
+| `anyway` | object |   |   | Go ahead although a rule says no (their age, no date of birth). Only a person on the staff, after being shown the refusal; kept with the reason. |
+| `anyway.reason` | string |   | max length 300 | Why, in your words |
 
 ### Output
 
@@ -647,7 +650,7 @@ Start a subscription to a plan (a record of an object sold every week, month or 
 | Risk | `write` |
 | Audiences | `staff`, `customer`, `public` |
 | Also | host-internal (`hostInternal`); not offered to MCP clients (`mcp.expose: false`) |
-| Staff-only input | `holderPersonId` |
+| Staff-only input | `holderPersonId`, `anyway` |
 
 ### Input
 
@@ -671,6 +674,8 @@ Start a subscription to a plan (a record of an object sold every week, month or 
 | `agreements[].answers[].key` | string | yes | min length 1, max length 40 |   |
 | `agreements[].answers[].yes` | boolean | yes |   |   |
 | `agreements[].answers[].note` | string |   | max length 1000 |   |
+| `anyway` | object |   |   | Go ahead although a rule says no (their age, no date of birth). Only a person on the staff, after being shown the refusal; kept with the reason. |
+| `anyway.reason` | string |   | max length 300 | Why, in your words |
 
 ### Output
 

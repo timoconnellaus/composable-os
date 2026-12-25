@@ -6,6 +6,7 @@ import {
   ACKNOWLEDGE_NOTICE_TITLE_MAX,
   ACKNOWLEDGE_REMINDER_MAX_DAYS,
 } from "../acknowledge.ts";
+import { agesManifestSchema, agesOfManifestSchema } from "../ages.ts";
 import { agreementsManifestSchema, healthNotesManifestSchema } from "../agreements.ts";
 import { allowanceManifestSchema } from "../allowance.ts";
 import { billableManifestSchema } from "../billable.ts";
@@ -15,6 +16,7 @@ import { checklistsManifestSchema } from "../checklists.ts";
 import { STAGE_TYPES } from "../contract.ts";
 import { discountManifestSchema } from "../discount.ts";
 import { intakeManifestSchema } from "../intake.ts";
+import { keepsHoursManifestSchema } from "../keeps-hours.ts";
 import { agreeManifestSchema, locatedManifestSchema } from "../located.ts";
 import { occupiesManifestSchema } from "../occupies.ts";
 import { partiesManifestSchema } from "../parties.ts";
@@ -180,6 +182,8 @@ export const objectManifestSchema = z.object({
   allowance: allowanceManifestSchema.optional(),
   discount: discountManifestSchema.optional(),
   agreements: agreementsManifestSchema.optional(),
+  ages: agesManifestSchema.optional(),
+  agesOf: agesOfManifestSchema.optional(),
   healthNotes: healthNotesManifestSchema.optional(),
   personRules: personRulesManifestSchema.optional(),
   states: statesManifestSchema.optional(),
@@ -192,6 +196,7 @@ export const objectManifestSchema = z.object({
   quoted: quotedManifestSchema.optional(),
   team: teamManifestSchema.optional(),
   occupies: occupiesManifestSchema.optional(),
+  keepsHours: keepsHoursManifestSchema.optional(),
   located: locatedManifestSchema.optional(),
   agree: agreeManifestSchema.optional(),
   calendarEntry: calendarEntryManifestSchema.optional(),

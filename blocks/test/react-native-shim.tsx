@@ -197,6 +197,16 @@ export const Linking = {
     opened.push(url);
   },
 };
+/** What the screen asked the phone to share, in order. */
+export const shared: string[] = [];
+export const Share = {
+  share: async (what: { message?: string; url?: string }) => {
+    shared.push(what.url ?? what.message ?? "");
+    return { action: "sharedAction" };
+  },
+};
+/** The phone's size: a common one. */
+export const useWindowDimensions = () => ({ width: 390, height: 844, scale: 1, fontScale: 1 });
 /** The phone a test says it is: a browser unless it sets another. */
 export const Platform = { OS: "web" as string };
 /** The app coming to the front or leaving it: a test calls `appState.change("active")`. */
