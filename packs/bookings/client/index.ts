@@ -17,6 +17,7 @@ import {
   formatClockRange,
   formatDay,
   formatMinutes,
+  formatZone,
   type LocationOperations,
   namesInWords,
   type PackClient,
@@ -26,7 +27,6 @@ import {
   type UseMutation,
   type UseQuery,
   viewerTimeZone,
-  zoneWord,
 } from "@composable-os/client";
 import type { z } from "@composable-os/sdk";
 import { t } from "../messages/en.ts";
@@ -233,7 +233,7 @@ type Somewhere = { location?: { name: string | null } | null };
 function zoneAfter(iso: string, klass: Somewhere & { timeZone: string | null }): string {
   const zone = klass.timeZone;
   if (!klass.location || !zone || sameWallClock(iso, zone, viewerTimeZone())) return "";
-  return ` ${zoneWord(iso, zone)}`;
+  return ` ${formatZone(iso, zone)}`;
 }
 
 /** Where a class is: "Studio 2, Harbour Road"; the room alone while there is one location. */

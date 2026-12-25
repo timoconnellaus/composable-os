@@ -46,6 +46,7 @@
         "type": "text"
       },
       "opensDays": {
+        "byLocation": true,
         "description": "{Term:customers} may book this many days before a class, at the same time of day. Empty: the organisation's setting.",
         "label": "Booking opens (days before)",
         "max": 365,
@@ -55,6 +56,7 @@
         "type": "number"
       },
       "closesMinutes": {
+        "byLocation": true,
         "description": "{Term:customers} may book until this many minutes before a class starts (0: until it starts). Empty: the organisation's setting.",
         "label": "Booking closes (minutes before)",
         "max": 10080,
@@ -64,6 +66,7 @@
         "type": "number"
       },
       "lateMinutes": {
+        "byLocation": true,
         "description": "A cancel this close to the start or closer is late and keeps the class it used. Empty: the organisation's setting.",
         "label": "Late cancel from (minutes before)",
         "max": 10080,
@@ -73,6 +76,7 @@
         "type": "number"
       },
       "promotionMinutes": {
+        "byLocation": true,
         "description": "Nobody is moved in from the waitlist after this: a place freed later goes to whoever books first. Empty: the organisation's setting.",
         "label": "Waitlist stops (minutes before)",
         "max": 10080,
@@ -82,6 +86,7 @@
         "type": "number"
       },
       "reminderMinutes": {
+        "byLocation": true,
         "description": "When {term:customers} booked into a class are emailed a reminder, at most two days before. Empty: the organisation's setting.",
         "label": "Reminder (minutes before)",
         "max": 2880,
@@ -91,6 +96,7 @@
         "type": "number"
       },
       "dropInPrice": {
+        "byLocation": true,
         "description": "What one class costs someone paying for it on the website, in the organisation's currency. Empty: the organisation's setting; empty there too, no drop-ins.",
         "label": "Drop-in price",
         "max": 100000,
@@ -100,12 +106,14 @@
         "type": "number"
       },
       "staffOnly": {
+        "byLocation": true,
         "description": "{Term:customers} cannot book its classes themselves; staff book them in.",
         "label": "Booked by staff only",
         "personApproves": true,
         "type": "boolean"
       },
       "agesFrom": {
+        "byLocation": true,
         "description": "The youngest it is for. Empty: no youngest.",
         "label": "Ages from",
         "max": 120,
@@ -115,6 +123,7 @@
         "type": "number"
       },
       "agesTo": {
+        "byLocation": true,
         "description": "The oldest it is for, included. Empty: no oldest.",
         "label": "Ages to",
         "max": 120,
@@ -124,6 +133,7 @@
         "type": "number"
       },
       "agesIn": {
+        "byLocation": true,
         "description": "Years, or months for little ones. Empty: years.",
         "label": "Ages in",
         "options": [
@@ -372,6 +382,7 @@
     "byHand": {
       "fields": [
         "name",
+        "location",
         "places",
         "exclusive",
         "hours"
@@ -384,6 +395,13 @@
         "label": "Name",
         "required": true,
         "type": "text"
+      },
+      "location": {
+        "description": "The location it is at.",
+        "label": "Location",
+        "required": true,
+        "to": "location",
+        "type": "relation"
       },
       "places": {
         "description": "The most the room holds: a guide for staff, not a limit on a class.",
@@ -427,6 +445,10 @@
       "field": "hours"
     },
     "label": "Room",
+    "located": {
+      "copied": true,
+      "field": "location"
+    },
     "navigation": "settings",
     "place": {
       "key": "bookings"
@@ -435,7 +457,8 @@
     "public": {
       "read": [
         "name",
-        "hours"
+        "hours",
+        "location"
       ]
     },
     "titleField": "name"
@@ -499,6 +522,12 @@
     ]
   },
   "bookings.series": {
+    "agree": [
+      {
+        "a": "location",
+        "b": "room.location"
+      }
+    ],
     "byHand": {
       "fields": [
         "classType",
@@ -506,6 +535,7 @@
         "time",
         "length",
         "firstDate",
+        "location",
         "room",
         "staffMember",
         "places"
@@ -580,6 +610,13 @@
         "step": 1,
         "type": "number"
       },
+      "location": {
+        "description": "Where it is held. The room's, when it has one.",
+        "label": "Location",
+        "required": true,
+        "to": "location",
+        "type": "relation"
+      },
       "room": {
         "label": "Room",
         "to": "bookings.room",
@@ -639,6 +676,9 @@
       ]
     ],
     "label": "Series",
+    "located": {
+      "field": "location"
+    },
     "place": {
       "key": "bookings",
       "order": 31
@@ -647,12 +687,14 @@
     "recurring": {
       "cancel": "cancelled",
       "closures": {
+        "at": "locations",
         "from": "fromDate",
         "object": "closure",
         "until": "untilDate"
       },
       "copy": {
         "classType": "classType",
+        "location": "location",
         "places": "places",
         "room": "room",
         "staffMember": "staffMember",
@@ -717,6 +759,12 @@
     "titleField": "title"
   },
   "bookings.class": {
+    "agree": [
+      {
+        "a": "location",
+        "b": "room.location"
+      }
+    ],
     "archetype": {
       "fields": {
         "starts": "startsAt",
@@ -732,6 +780,7 @@
         "classType",
         "startsAt",
         "endsAt",
+        "location",
         "room",
         "staffMember",
         "places"
@@ -760,6 +809,7 @@
         "staffMember",
         "notes",
         "state",
+        "location",
         "series"
       ]
     },
@@ -796,6 +846,13 @@
         "label": "Time zone",
         "required": true,
         "type": "timezone"
+      },
+      "location": {
+        "description": "Where it is held. The room's, when it has one.",
+        "label": "Location",
+        "required": true,
+        "to": "location",
+        "type": "relation"
       },
       "room": {
         "label": "Room",
@@ -875,9 +932,16 @@
       ],
       [
         "endsAt"
+      ],
+      [
+        "location",
+        "startsAt"
       ]
     ],
     "label": "Class",
+    "located": {
+      "field": "location"
+    },
     "occupies": {
       "ends": "endsAt",
       "live": [
@@ -904,7 +968,8 @@
         "room",
         "staffMember",
         "notes",
-        "state"
+        "state",
+        "location"
       ],
       "when": {
         "field": "state",
@@ -985,7 +1050,8 @@
       "fields": [
         "name",
         "fromDate",
-        "untilDate"
+        "untilDate",
+        "locations"
       ],
       "help": "Days the {term:business} is shut: no class is held or booked on them.",
       "label": "New closure"
@@ -1010,6 +1076,13 @@
         "label": "Until",
         "required": true,
         "type": "date"
+      },
+      "locations": {
+        "description": "Only these are closed. Empty: every location.",
+        "label": "Locations",
+        "many": true,
+        "to": "location",
+        "type": "relation"
       }
     },
     "icon": "calendar-x",
@@ -1052,7 +1125,8 @@
       "spends": {
         "at": "class.startsAt",
         "copy": {
-          "classType": "class.classType"
+          "classType": "class.classType",
+          "location": "class.location"
         },
         "holder": "holder",
         "local": {
@@ -1247,6 +1321,13 @@
         "to": "bookings.classtype",
         "type": "relation"
       },
+      "location": {
+        "description": "Where the class is, copied by the host: what a plan's locations read.",
+        "label": "Location",
+        "readOnly": true,
+        "to": "location",
+        "type": "relation"
+      },
       "weekday": {
         "description": "The class's local weekday (1 Monday to 7 Sunday), set by the host.",
         "format": "weekday",
@@ -1395,6 +1476,9 @@
     "live": [
       "class"
     ],
+    "located": {
+      "path": "class.location"
+    },
     "personRules": {
       "anyway": "anywayRules",
       "at": "class.startsAt",
@@ -1765,6 +1849,7 @@
         "type": "number"
       },
       "price": {
+        "byLocation": true,
         "description": "What one session costs when paid for on its own. Empty: not sold per session.",
         "label": "Price per session",
         "personApproves": true,
@@ -1795,6 +1880,7 @@
         "type": "number"
       },
       "closesMinutes": {
+        "byLocation": true,
         "description": "Clients may book until this many minutes before a session. Empty: the organisation's setting.",
         "label": "Booking closes (minutes before)",
         "max": 10080,
@@ -1804,6 +1890,7 @@
         "type": "number"
       },
       "lateMinutes": {
+        "byLocation": true,
         "description": "A cancel this close to the start or closer is late and keeps the session it used. Empty: the organisation's setting.",
         "label": "Late cancel from (minutes before)",
         "max": 10080,
@@ -1813,6 +1900,7 @@
         "type": "number"
       },
       "agesFrom": {
+        "byLocation": true,
         "description": "The youngest it is for. Empty: no youngest.",
         "label": "Ages from",
         "max": 120,
@@ -1822,6 +1910,7 @@
         "type": "number"
       },
       "agesTo": {
+        "byLocation": true,
         "description": "The oldest it is for, included. Empty: no oldest.",
         "label": "Ages to",
         "max": 120,
@@ -1831,6 +1920,7 @@
         "type": "number"
       },
       "agesIn": {
+        "byLocation": true,
         "description": "Years, or months for little ones. Empty: years.",
         "label": "Ages in",
         "options": [
@@ -1869,6 +1959,13 @@
       "active": {
         "default": true,
         "label": "Offered",
+        "type": "boolean"
+      },
+      "notHere": {
+        "byLocation": true,
+        "description": "Set for one location: nobody books it there, staff included.",
+        "internal": true,
+        "label": "Not offered at a location",
         "type": "boolean"
       },
       "staffOnly": {
@@ -1919,6 +2016,12 @@
       "person": "person",
       "zone": "timezone"
     },
+    "agree": [
+      {
+        "a": "location",
+        "b": "room.location"
+      }
+    ],
     "agreements": {
       "enter": [
         "booked"
@@ -1937,6 +2040,7 @@
       "spends": {
         "at": "startsAt",
         "copy": {
+          "placeId": "location.id",
           "serviceId": "service.id"
         },
         "holder": "holder",
@@ -2057,6 +2161,7 @@
         "person",
         "service",
         "staffMember",
+        "location",
         "room",
         "startsAt",
         "endsAt",
@@ -2086,6 +2191,13 @@
         "label": "{Term:staffmember}",
         "renamedFrom": "coach",
         "to": "bookings.staffmember",
+        "type": "relation"
+      },
+      "location": {
+        "description": "Where it is held. The room's, when it has one.",
+        "label": "Location",
+        "required": true,
+        "to": "location",
         "type": "relation"
       },
       "room": {
@@ -2180,6 +2292,13 @@
         "description": "The service, copied by the host: what a pass's services are compared with.",
         "internal": true,
         "label": "Service (for passes)",
+        "readOnly": true,
+        "type": "text"
+      },
+      "placeId": {
+        "description": "The location, copied by the host.",
+        "internal": true,
+        "label": "Location (for passes)",
         "readOnly": true,
         "type": "text"
       },
@@ -2303,6 +2422,9 @@
     "live": [
       "staffMember"
     ],
+    "located": {
+      "field": "location"
+    },
     "occupies": {
       "after": {
         "field": "service.bufferAfter"
@@ -2362,6 +2484,7 @@
       "open": {
         "client": "person",
         "closedBy": {
+          "at": "locations",
           "from": "fromDate",
           "object": "closure",
           "until": "untilDate"
@@ -2399,7 +2522,10 @@
         }
       ],
       "create": {
-        "closed": "service.closed",
+        "closed": [
+          "service.closed",
+          "service.notHere"
+        ],
         "in": {
           "pending": [
             "host"
@@ -10763,7 +10889,36 @@
         "step": 1,
         "type": "number"
       },
+      "worksAt": {
+        "description": "Every location, the location the person calls home, or the ones chosen. Empty: every location.",
+        "label": "Where it works",
+        "options": [
+          {
+            "label": "Every location",
+            "value": "every"
+          },
+          {
+            "label": "Their home location",
+            "value": "home"
+          },
+          {
+            "label": "Chosen locations",
+            "value": "chosen"
+          }
+        ],
+        "personApproves": true,
+        "type": "select"
+      },
+      "locations": {
+        "description": "The locations it works at, when they are chosen.",
+        "label": "Locations",
+        "many": true,
+        "personApproves": true,
+        "to": "location",
+        "type": "relation"
+      },
       "agesFrom": {
+        "byLocation": true,
         "description": "The youngest it is for. Empty: no youngest.",
         "label": "Ages from",
         "max": 120,
@@ -10773,6 +10928,7 @@
         "type": "number"
       },
       "agesTo": {
+        "byLocation": true,
         "description": "The oldest it is for, included. Empty: no oldest.",
         "label": "Ages to",
         "max": 120,
@@ -10782,6 +10938,7 @@
         "type": "number"
       },
       "agesIn": {
+        "byLocation": true,
         "description": "Years, or months for little ones. Empty: years.",
         "label": "Ages in",
         "options": [
@@ -10957,6 +11114,8 @@
         "weekdays",
         "fromMinute",
         "untilMinute",
+        "worksAt",
+        "locations",
         "agesFrom",
         "agesTo",
         "agesIn",
@@ -10989,6 +11148,7 @@
             "classTypes": "item.classTypes",
             "covers": "item.covers",
             "fromMinute": "item.fromMinute",
+            "locations": "item.locations",
             "payer": "subscription.payer",
             "per": "item.per",
             "person": "subscription.holder",
@@ -10998,7 +11158,8 @@
             "title": "item.title",
             "untilMinute": "item.untilMinute",
             "uses": "item.uses",
-            "weekdays": "item.weekdays"
+            "weekdays": "item.weekdays",
+            "worksAt": "item.worksAt"
           },
           "states": {
             "active": "active",
@@ -11051,7 +11212,11 @@
         "code": "txcd_50021001"
       }
     },
-    "titleField": "title"
+    "titleField": "title",
+    "worksAt": {
+      "field": "worksAt",
+      "locations": "locations"
+    }
   },
   "memberships.price": {
     "description": "One price of a membership plan: how much, how often it is paid, how long it lasts and the price it moves to after. A plan can have several, for the {term:customer} to choose from.",
@@ -11069,6 +11234,7 @@
         "type": "relation"
       },
       "amount": {
+        "byLocation": true,
         "label": "Amount",
         "min": 0,
         "required": true,
@@ -11233,6 +11399,10 @@
                 "value": "classes"
               },
               {
+                "field": "location",
+                "worksAt": true
+              },
+              {
                 "field": "classType",
                 "in": "classTypes"
               },
@@ -11257,6 +11427,10 @@
                 "empty": "none",
                 "in": "covers",
                 "value": "sessions"
+              },
+              {
+                "field": "placeId",
+                "worksAt": true
               },
               {
                 "field": "serviceId",
@@ -11294,6 +11468,8 @@
         "weekdays",
         "fromMinute",
         "untilMinute",
+        "worksAt",
+        "locations",
         "from",
         "until",
         "status"
@@ -11438,6 +11614,34 @@
         "readOnly": true,
         "step": 1,
         "type": "number"
+      },
+      "worksAt": {
+        "description": "Every location, the location the person calls home, or the ones chosen. Empty: every location.",
+        "label": "Where it works",
+        "options": [
+          {
+            "label": "Every location",
+            "value": "every"
+          },
+          {
+            "label": "Their home location",
+            "value": "home"
+          },
+          {
+            "label": "Chosen locations",
+            "value": "chosen"
+          }
+        ],
+        "readOnly": true,
+        "type": "select"
+      },
+      "locations": {
+        "description": "The locations it works at, when they are chosen.",
+        "label": "Locations",
+        "many": true,
+        "readOnly": true,
+        "to": "location",
+        "type": "relation"
       },
       "from": {
         "label": "From",
@@ -11586,7 +11790,12 @@
     "timelineLinks": [
       "person"
     ],
-    "titleField": "title"
+    "titleField": "title",
+    "worksAt": {
+      "field": "worksAt",
+      "follows": "plan",
+      "locations": "locations"
+    }
   },
   "memberships.passtype": {
     "ages": {
@@ -11630,6 +11839,7 @@
         "type": "text"
       },
       "price": {
+        "byLocation": true,
         "label": "Price",
         "required": true,
         "type": "currency"
@@ -11732,7 +11942,36 @@
         "step": 1,
         "type": "number"
       },
+      "worksAt": {
+        "description": "Every location, the location the person calls home, or the ones chosen. Empty: every location.",
+        "label": "Where it works",
+        "options": [
+          {
+            "label": "Every location",
+            "value": "every"
+          },
+          {
+            "label": "Their home location",
+            "value": "home"
+          },
+          {
+            "label": "Chosen locations",
+            "value": "chosen"
+          }
+        ],
+        "personApproves": true,
+        "type": "select"
+      },
+      "locations": {
+        "description": "The locations it works at, when they are chosen.",
+        "label": "Locations",
+        "many": true,
+        "personApproves": true,
+        "to": "location",
+        "type": "relation"
+      },
       "agesFrom": {
+        "byLocation": true,
         "description": "The youngest it is for. Empty: no youngest.",
         "label": "Ages from",
         "max": 120,
@@ -11742,6 +11981,7 @@
         "type": "number"
       },
       "agesTo": {
+        "byLocation": true,
         "description": "The oldest it is for, included. Empty: no oldest.",
         "label": "Ages to",
         "max": 120,
@@ -11751,6 +11991,7 @@
         "type": "number"
       },
       "agesIn": {
+        "byLocation": true,
         "description": "Years, or months for little ones. Empty: years.",
         "label": "Ages in",
         "options": [
@@ -11810,6 +12051,8 @@
         "weekdays",
         "fromMinute",
         "untilMinute",
+        "worksAt",
+        "locations",
         "agesFrom",
         "agesTo",
         "agesIn",
@@ -11836,6 +12079,7 @@
           "classTypes": "item.classTypes",
           "covers": "item.covers",
           "fromMinute": "item.fromMinute",
+          "locations": "item.locations",
           "order": "order",
           "passtype": "item",
           "person": "order.person",
@@ -11843,7 +12087,8 @@
           "title": "line.title",
           "untilMinute": "item.untilMinute",
           "uses": "item.uses",
-          "weekdays": "item.weekdays"
+          "weekdays": "item.weekdays",
+          "worksAt": "item.worksAt"
         },
         "valid": {
           "days": "item.validDays",
@@ -11858,7 +12103,11 @@
         "code": "txcd_50021001"
       }
     },
-    "titleField": "title"
+    "titleField": "title",
+    "worksAt": {
+      "field": "worksAt",
+      "locations": "locations"
+    }
   },
   "memberships.pass": {
     "agesOf": {
@@ -11901,6 +12150,10 @@
                 "value": "classes"
               },
               {
+                "field": "location",
+                "worksAt": true
+              },
+              {
                 "field": "classType",
                 "in": "classTypes"
               },
@@ -11925,6 +12178,10 @@
                 "empty": "none",
                 "in": "covers",
                 "value": "sessions"
+              },
+              {
+                "field": "placeId",
+                "worksAt": true
               },
               {
                 "field": "serviceId",
@@ -11961,6 +12218,8 @@
         "weekdays",
         "fromMinute",
         "untilMinute",
+        "worksAt",
+        "locations",
         "from",
         "until",
         "source",
@@ -12086,6 +12345,34 @@
         "step": 1,
         "type": "number"
       },
+      "worksAt": {
+        "description": "Every location, the location the person calls home, or the ones chosen. Empty: every location.",
+        "label": "Where it works",
+        "options": [
+          {
+            "label": "Every location",
+            "value": "every"
+          },
+          {
+            "label": "Their home location",
+            "value": "home"
+          },
+          {
+            "label": "Chosen locations",
+            "value": "chosen"
+          }
+        ],
+        "readOnly": true,
+        "type": "select"
+      },
+      "locations": {
+        "description": "The locations it works at, when they are chosen.",
+        "label": "Locations",
+        "many": true,
+        "readOnly": true,
+        "to": "location",
+        "type": "relation"
+      },
       "from": {
         "label": "From",
         "readOnly": true,
@@ -12204,7 +12491,12 @@
     "timelineLinks": [
       "person"
     ],
-    "titleField": "title"
+    "titleField": "title",
+    "worksAt": {
+      "field": "worksAt",
+      "follows": "passtype",
+      "locations": "locations"
+    }
   },
   "offers.discount": {
     "byHand": {

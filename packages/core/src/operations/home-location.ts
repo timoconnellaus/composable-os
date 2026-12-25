@@ -106,7 +106,7 @@ export const meLocationSet = defineOperation({
     "Change your home location, or that of someone you act for, as a signed-in customer. What " +
     "you pay moves to the new location's price when the business says; pass `prices` as " +
     "me.location.get showed them, or it is refused with rule home_prices. Refused while the " +
-    "business does not let members change it, or too soon after the last time.",
+    "business does not let customers change it, or too soon after the last time.",
   input: z
     .object({
       location: locationId,
@@ -159,7 +159,7 @@ export const personLocationGet = defineOperation({
 export const personLocationSet = defineOperation({
   name: "person.location.set",
   description:
-    "Change a person's home location for them, whatever the business lets members do. What they " +
+    "Change a person's home location for them, whatever the business lets customers do. What they " +
     "pay moves to the new location's price when the business says (person.location.get with `to` " +
     "shows it first). An AI's request waits for a person.",
   input: z.object({ personId, location: locationId }),
@@ -179,7 +179,7 @@ export const personLocationSet = defineOperation({
 export const locationSettingsGet = defineOperation({
   name: "location.settings.get",
   description:
-    "What the business chose about home locations: whether members change theirs, how long they " +
+    "What the business chose about home locations: whether customers change theirs, how long they " +
     "wait, and when they start paying the new location's price. Read-only.",
   input: z.object({}),
   output: homeSettingsSchema,
@@ -194,7 +194,7 @@ export const locationSettingsGet = defineOperation({
 export const locationSettingsSet = defineOperation({
   name: "location.settings.set",
   description:
-    "Change what the business lets members do with their home location: change it themselves or " +
+    "Change what the business lets customers do with their home location: change it themselves or " +
     "not, days after joining before the first time, weeks between changes, and which payment " +
     "starts the new location's price. Left out: as it is. An AI's request waits for a person.",
   input: homeSettingsSchema.partial(),

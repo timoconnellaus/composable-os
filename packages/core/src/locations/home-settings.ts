@@ -5,19 +5,19 @@ import { z } from "zod";
 export const PRICE_STARTS = ["next_payment", "payment_after", "keep"] as const;
 
 export const homeSettingsSchema = z.object({
-  membersCanMove: z.boolean().describe("Members change their home location themselves"),
+  membersCanMove: z.boolean().describe("Customers change their home location themselves"),
   firstAfterDays: z
     .number()
     .int()
     .min(0)
     .max(365)
-    .describe("Days after joining before a member first moves it; 0: at once"),
+    .describe("Days after joining before a customer first moves it; 0: at once"),
   weeksBetween: z
     .number()
     .int()
     .min(0)
     .max(104)
-    .describe("Weeks a member waits after moving it before they move it again; 0: none"),
+    .describe("Weeks a customer waits after moving it before they move it again; 0: none"),
   priceStarts: z
     .enum(PRICE_STARTS)
     .describe(

@@ -45,7 +45,7 @@ function Setting({
     >
       {(at) => (
         <button type="button" aria-label={at.label} onClick={() => at.set(at.value + 10)}>
-          {`${at.value} hours`}
+          {at.value}
         </button>
       )}
     </DifferentAt>

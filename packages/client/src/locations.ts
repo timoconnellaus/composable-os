@@ -5,6 +5,7 @@ import {
   formatClock,
   formatDay,
   formatMinor,
+  formatZone,
   sameWallClock,
   viewerTimeZone,
 } from "@composable-os/sdk/display";
@@ -85,19 +86,10 @@ export function locationOn(
   return there(kept) ?? there(home) ?? (pick[0] as ShownLocation).id;
 }
 
-/** A zone's name at a moment, as people there say it: "AEST", "GMT+8". */
-export function zoneWord(iso: string, zone: string, locale = "en-AU"): string {
-  const parts = new Intl.DateTimeFormat(locale, {
-    timeZone: zone,
-    timeZoneName: "short",
-  }).formatToParts(new Date(iso));
-  return parts.find((p) => p.type === "timeZoneName")?.value ?? zone;
-}
-
 /** A time on the location's own clock, with the zone's name when this device's clock differs. */
 export function clockAt(iso: string, zone: string, viewer: string = viewerTimeZone()): string {
   const clock = formatClock(iso, zone);
-  return sameWallClock(iso, zone, viewer) ? clock : `${clock} ${zoneWord(iso, zone)}`;
+  return sameWallClock(iso, zone, viewer) ? clock : `${clock} ${formatZone(iso, zone)}`;
 }
 
 /**

@@ -19,6 +19,7 @@ import {
   formatMinutes,
   formatMonth,
   formatRate,
+  formatZone,
   missingWords,
   momentAt,
   plural,
@@ -105,6 +106,12 @@ describe("money", () => {
 });
 
 describe("clock times", () => {
+  it("names a zone as people there say it, whatever the season", () => {
+    expect(formatZone("2026-01-05T00:00:00Z", "Australia/Sydney")).toBe("AEDT");
+    expect(formatZone("2026-07-05T00:00:00Z", "Australia/Sydney")).toBe("AEST");
+    expect(formatZone("2026-01-05T00:00:00Z", "Nowhere/Else")).toBe("Nowhere/Else");
+  });
+
   // 19:00 UTC on 2 March 2026 is 6:00 am on 3 March in Sydney (UTC+11 in summer).
   const six = "2026-03-02T19:00:00Z";
 

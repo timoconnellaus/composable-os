@@ -65914,7 +65914,7 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 2000,
-            "description": "Parking and how to get there, as members read it"
+            "description": "Parking and how to get there, as customers read it"
           },
           "has": {
             "maxItems": 7,
@@ -66541,7 +66541,7 @@
     },
     {
       "name": "location.plans",
-      "description": "The plans and passes a new location must be answered for (location.create's `plans`): each one on sale, or held by somebody, that works at every location or at chosen ones now, and how many people have it. One that works at a member's home location needs no answer. Read-only.",
+      "description": "The plans and passes a new location must be answered for (location.create's `plans`): each one on sale, or held by somebody, that works at every location or at chosen ones now, and how many people have it. One that works at a person's home location needs no answer. Read-only.",
       "risk": "read",
       "audiences": [
         "staff"
@@ -66940,7 +66940,7 @@
     },
     {
       "name": "location.settings.get",
-      "description": "What the business chose about home locations: whether members change theirs, how long they wait, and when they start paying the new location's price. Read-only.",
+      "description": "What the business chose about home locations: whether customers change theirs, how long they wait, and when they start paying the new location's price. Read-only.",
       "risk": "read",
       "audiences": [
         "staff"
@@ -66955,19 +66955,19 @@
         "properties": {
           "membersCanMove": {
             "type": "boolean",
-            "description": "Members change their home location themselves"
+            "description": "Customers change their home location themselves"
           },
           "firstAfterDays": {
             "type": "integer",
             "minimum": 0,
             "maximum": 365,
-            "description": "Days after joining before a member first moves it; 0: at once"
+            "description": "Days after joining before a customer first moves it; 0: at once"
           },
           "weeksBetween": {
             "type": "integer",
             "minimum": 0,
             "maximum": 104,
-            "description": "Weeks a member waits after moving it before they move it again; 0: none"
+            "description": "Weeks a customer waits after moving it before they move it again; 0: none"
           },
           "priceStarts": {
             "type": "string",
@@ -66991,7 +66991,7 @@
     },
     {
       "name": "location.settings.set",
-      "description": "Change what the business lets members do with their home location: change it themselves or not, days after joining before the first time, weeks between changes, and which payment starts the new location's price. Left out: as it is. An AI's request waits for a person.",
+      "description": "Change what the business lets customers do with their home location: change it themselves or not, days after joining before the first time, weeks between changes, and which payment starts the new location's price. Left out: as it is. An AI's request waits for a person.",
       "risk": "write",
       "audiences": [
         "staff"
@@ -67002,19 +67002,19 @@
         "properties": {
           "membersCanMove": {
             "type": "boolean",
-            "description": "Members change their home location themselves"
+            "description": "Customers change their home location themselves"
           },
           "firstAfterDays": {
             "type": "integer",
             "minimum": 0,
             "maximum": 365,
-            "description": "Days after joining before a member first moves it; 0: at once"
+            "description": "Days after joining before a customer first moves it; 0: at once"
           },
           "weeksBetween": {
             "type": "integer",
             "minimum": 0,
             "maximum": 104,
-            "description": "Weeks a member waits after moving it before they move it again; 0: none"
+            "description": "Weeks a customer waits after moving it before they move it again; 0: none"
           },
           "priceStarts": {
             "type": "string",
@@ -67032,19 +67032,19 @@
         "properties": {
           "membersCanMove": {
             "type": "boolean",
-            "description": "Members change their home location themselves"
+            "description": "Customers change their home location themselves"
           },
           "firstAfterDays": {
             "type": "integer",
             "minimum": 0,
             "maximum": 365,
-            "description": "Days after joining before a member first moves it; 0: at once"
+            "description": "Days after joining before a customer first moves it; 0: at once"
           },
           "weeksBetween": {
             "type": "integer",
             "minimum": 0,
             "maximum": 104,
-            "description": "Weeks a member waits after moving it before they move it again; 0: none"
+            "description": "Weeks a customer waits after moving it before they move it again; 0: none"
           },
           "priceStarts": {
             "type": "string",
@@ -67272,7 +67272,7 @@
                 "type": "string",
                 "minLength": 1,
                 "maxLength": 2000,
-                "description": "Parking and how to get there, as members read it"
+                "description": "Parking and how to get there, as customers read it"
               },
               {
                 "type": "null"
@@ -93348,7 +93348,7 @@
     },
     {
       "name": "person.location.set",
-      "description": "Change a person's home location for them, whatever the business lets members do. What they pay moves to the new location's price when the business says (person.location.get with `to` shows it first). An AI's request waits for a person.",
+      "description": "Change a person's home location for them, whatever the business lets customers do. What they pay moves to the new location's price when the business says (person.location.get with `to` shows it first). An AI's request waits for a person.",
       "risk": "write",
       "audiences": [
         "staff"

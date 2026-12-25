@@ -82,9 +82,9 @@ const OPENED = [
   // Stage 31a step 6 (ADR 0540): the caller's own family links.
   "me.family",
   "me.get",
-  // Whether the caller may book and come in (stage 146, ADR 2060).
   "me.location.get",
   "me.location.set",
+  // Whether the caller may book and come in (stage 146, ADR 2060).
   "me.may",
   // Stage 30 step 3 (ADR 0673): checking one of the caller's own numbers by code.
   "me.phone.check",

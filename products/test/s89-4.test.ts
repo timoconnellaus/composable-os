@@ -16,8 +16,11 @@ const THREE = ["scheduled", "done", "cancelled"];
 // The four objects as main expanded them before this step (products/test snapshot).
 const BEFORE: Record<string, Record<string, unknown>> = {
   "bookings.class": {
+    // Since stage 168: the location it is at (ADR 2285).
+    agree: [{ a: "location", b: "room.location" }],
+    located: { field: "location" },
     byHand: {
-      fields: ["classType", "startsAt", "endsAt", "room", "staffMember", "places"],
+      fields: ["classType", "startsAt", "endsAt", "location", "room", "staffMember", "places"],
       help: "A class outside the weekly timetable. Classes every week come from a weekly class.",
       label: "Add a one-off class",
     },
@@ -42,6 +45,7 @@ const BEFORE: Record<string, Record<string, unknown>> = {
         "staffMember",
         "notes",
         "state",
+        "location",
         // A booked class's weekly class (issue #909, ADR 0402 amended 2026-12-22).
         "series",
       ],
@@ -81,6 +85,7 @@ const BEFORE: Record<string, Record<string, unknown>> = {
         required: true,
         type: "timezone",
       },
+      location: { label: "Location", required: true, to: "location", type: "relation" },
       room: {
         label: "Room",
         to: "bookings.room",
@@ -149,6 +154,7 @@ const BEFORE: Record<string, Record<string, unknown>> = {
       ["series"],
       ["classType", "startsAt"],
       ["endsAt"],
+      ["location", "startsAt"],
     ],
     label: "Class",
     occupies: {
@@ -175,6 +181,7 @@ const BEFORE: Record<string, Record<string, unknown>> = {
         "staffMember",
         "notes",
         "state",
+        "location",
       ],
       when: {
         field: "state",
@@ -237,6 +244,9 @@ const BEFORE: Record<string, Record<string, unknown>> = {
     titleField: "title",
   },
   "bookings.appointment": {
+    // Since stage 168: the location it is at, and services not offered at one (ADRs 2280, 2285).
+    agree: [{ a: "location", b: "room.location" }],
+    located: { field: "location" },
     // Since stage 144: the ages of its service, and what staff let someone past.
     agesOf: {
       anyway: "anywayRules",
@@ -259,6 +269,7 @@ const BEFORE: Record<string, Record<string, unknown>> = {
         at: "startsAt",
         copy: {
           serviceId: "service.id",
+          placeId: "location.id",
         },
         holder: "holder",
         local: {
@@ -329,6 +340,7 @@ const BEFORE: Record<string, Record<string, unknown>> = {
         to: "bookings.staffmember",
         type: "relation",
       },
+      location: { label: "Location", required: true, to: "location", type: "relation" },
       room: {
         description: "Left empty, the host gives it the first of the service's rooms free then.",
         label: "Room",
@@ -423,6 +435,7 @@ const BEFORE: Record<string, Record<string, unknown>> = {
         readOnly: true,
         type: "text",
       },
+      placeId: { internal: true, label: "Location (for passes)", readOnly: true, type: "text" },
       weekday: {
         description: "The local weekday (1 Monday to 7 Sunday), set by the host.",
         format: "weekday",
@@ -548,6 +561,7 @@ const BEFORE: Record<string, Record<string, unknown>> = {
       open: {
         client: "person",
         closedBy: {
+          at: "locations",
           from: "fromDate",
           object: "closure",
           until: "untilDate",
@@ -583,7 +597,7 @@ const BEFORE: Record<string, Record<string, unknown>> = {
         },
       ],
       create: {
-        closed: "service.closed",
+        closed: ["service.closed", "service.notHere"],
         in: {
           pending: ["host"],
           unpaid: ["host"],

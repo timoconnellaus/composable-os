@@ -397,7 +397,7 @@ export type Operations = {
     output: { location: (string) | (null); chosen: boolean; prices: ({ subscriptionId: string; title: string; was: number; amount: number; currency: string; every: { interval: ("week") | ("month") | ("year"); count: number }; from: string })[]; canChange: boolean; from: (string) | (null) };
   };
   /**
-   * Change your home location, or that of someone you act for, as a signed-in customer. What you pay moves to the new location's price when the business says; pass `prices` as me.location.get showed them, or it is refused with rule home_prices. Refused while the business does not let members change it, or too soon after the last time.
+   * Change your home location, or that of someone you act for, as a signed-in customer. What you pay moves to the new location's price when the business says; pass `prices` as me.location.get showed them, or it is refused with rule home_prices. Refused while the business does not let customers change it, or too soon after the last time.
    */
   "me.location.set": {
     kind: "mutation";

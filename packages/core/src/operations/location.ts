@@ -86,7 +86,7 @@ const gettingThere = z
   .trim()
   .min(1)
   .max(2000)
-  .describe("Parking and how to get there, as members read it");
+  .describe("Parking and how to get there, as customers read it");
 const has = z
   .array(z.enum(LOCATION_HAS))
   .max(LOCATION_HAS.length)
@@ -455,7 +455,7 @@ export const locationPlans = defineOperation({
   description:
     "The plans and passes a new location must be answered for (location.create's `plans`): each " +
     "one on sale, or held by somebody, that works at every location or at chosen ones now, and " +
-    "how many people have it. One that works at a member's home location needs no answer. " +
+    "how many people have it. One that works at a person's home location needs no answer. " +
     "Read-only.",
   input: z.object({}),
   output: z.object({

@@ -331,6 +331,17 @@ export function formatClockRange(
   return start && end ? `${start}–${end}` : start;
 }
 
+/** A zone's name at a moment, as people there say it: `AEDT`, `GMT+8`; the zone itself if unknown. */
+export function formatZone(iso: string | Date, zone: string, locale = "en-AU"): string {
+  const at = instant(iso);
+  if (!at || !isTimeZone(zone)) return zone;
+  const parts = new Intl.DateTimeFormat(locale, {
+    timeZone: zone,
+    timeZoneName: "short",
+  }).formatToParts(at);
+  return parts.find((p) => p.type === "timeZoneName")?.value ?? zone;
+}
+
 /**
  * Minutes after midnight as a clock time (`540` is `9:00 am`); a number outside a day as itself.
  * As an upper bound (`end`), 1440 is the end of the day ("classes before midnight").
