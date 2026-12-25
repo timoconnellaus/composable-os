@@ -17,11 +17,7 @@ import { type RawBuilder, sql } from "kysely";
 import { type Actor, holdsPermission, type Permission } from "../principals.ts";
 import type { Viewer } from "./index.ts";
 
-export const NOTE_LEVELS = [
-  "staff",
-  "carers",
-  "sensitive",
-] as const satisfies readonly NoteLevel[];
+export const NOTE_LEVELS = ["staff", "carers", "sensitive"] as const satisfies readonly NoteLevel[];
 export type { NoteLevel };
 
 /** A viewer the note scope can judge: who is calling, as which actor, with which grants. */

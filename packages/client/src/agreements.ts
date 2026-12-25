@@ -179,7 +179,11 @@ export type AgreementsOperations = {
     input: { documentIds?: string[]; about?: AskAbout };
     output: AskedState;
   };
-  "me.agreements.askBusiness": { kind: "mutation"; input: Record<string, never>; output: AskedState };
+  "me.agreements.askBusiness": {
+    kind: "mutation";
+    input: Record<string, never>;
+    output: AskedState;
+  };
   "agreement.guestVersions": {
     kind: "query";
     input: { versionIds: string[] };

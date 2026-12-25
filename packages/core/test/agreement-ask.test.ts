@@ -519,7 +519,10 @@ describe("nobody linked", () => {
 
     const parent = await createBuyer(admin, "nolinkparent");
     await link(parent, child);
-    expect(await asked(child)).toMatchObject({ businessAskedAt: null, guardians: [{ asked: false }] });
+    expect(await asked(child)).toMatchObject({
+      businessAskedAt: null,
+      guardians: [{ asked: false }],
+    });
     expect(await refusal(business())).toMatchObject({
       details: { rule: "agreement_guardian_linked" },
     });

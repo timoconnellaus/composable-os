@@ -165,7 +165,8 @@ async function askedState(ctx: HandlerContext, personId: string): Promise<Asked>
           askAgainFrom: askAgainFrom(ask),
         }
       : null,
-    businessAskedAt: business && !guardians.length ? (business.again_at ?? business.asked_at) : null,
+    businessAskedAt:
+      business && !guardians.length ? (business.again_at ?? business.asked_at) : null,
     agreed: ask ? null : agreed,
   };
 }
@@ -363,10 +364,11 @@ export const meAgreementsAskBusiness = defineOperation({
         {
           to: staff.map((s) => ({ userId: s.id })),
           type: "system.message",
-          title: `${person?.display_name ?? inProductWords("A {term:customer}")} needs a parent or guardian linked`.slice(
-            0,
-            200,
-          ),
+          title:
+            `${person?.display_name ?? inProductWords("A {term:customer}")} needs a parent or guardian linked`.slice(
+              0,
+              200,
+            ),
           body: "A parent or guardian has to agree for them before they can book. Link one on their page, or record a signed paper form.",
           link: { kind: "record", object: "person", id: me },
           dedupeKey: `agreement-link:${me}:${ctx.now.slice(0, 10)}`,

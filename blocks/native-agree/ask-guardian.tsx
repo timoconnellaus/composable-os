@@ -101,7 +101,9 @@ export function AskGuardian({
   const ask = agreements.useAsk();
   const askBusiness = agreements.useAskBusiness();
   // The answer to a press here, shown until they leave.
-  const [sent, setSent] = useState<{ what: "guardian" | "business"; state: AskedState } | null>(null);
+  const [sent, setSent] = useState<{ what: "guardian" | "business"; state: AskedState } | null>(
+    null,
+  );
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -163,7 +165,8 @@ export function AskGuardian({
   }
   if (!state.guardians.length) {
     const open =
-      state.businessAskedAt !== null && Date.now() - Date.parse(state.businessAskedAt) < BUSINESS_AGAIN_MS;
+      state.businessAskedAt !== null &&
+      Date.now() - Date.parse(state.businessAskedAt) < BUSINESS_AGAIN_MS;
     return open
       ? page({ title: words.businessAsked, line: words.businessAskedLine }, goBack)
       : page(

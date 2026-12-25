@@ -93,7 +93,9 @@ describe("the neutral words over a business's rows", () => {
     await expect(run([note("n-old", "coaches", "k-mixed")])).rejects.toThrow();
     await expect(run([kind("k-old", "coaches", "staff")])).rejects.toThrow();
     await expect(run([kind("k-below", "staff", "carers")])).rejects.toThrow();
-    await expect(run([note("n-below", "staff", "k-injury")])).rejects.toThrow("core_note_below_kind");
+    await expect(run([note("n-below", "staff", "k-injury")])).rejects.toThrow(
+      "core_note_below_kind",
+    );
     await expect(
       run(["UPDATE core_activity SET level = 'staff' WHERE id = 'n-coaches'"]),
     ).rejects.toThrow("core_note_below_kind");
