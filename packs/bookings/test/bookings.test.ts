@@ -343,6 +343,24 @@ describe("bookings pack (test host)", () => {
     expect(m.objects.booking?.customer?.guardians).toEqual({ write: true, madeBy: "madeBy" });
   });
 
+  it("dayLocations: the open locations, and none to pick between while one is open", async () => {
+    const answer = (states: string[]) =>
+      host({
+        "location.list": () => ({
+          items: LOCATIONS.map((l, i) => ({
+            ...l,
+            timezone: "Australia/Sydney",
+            phone: "02 5550 0100",
+            state: states[i],
+          })),
+        }),
+      }).runTool("dayLocations", {});
+    expect(await answer(["open", "open"])).toEqual({
+      items: LOCATIONS.map((l) => ({ ...l, timezone: "Australia/Sydney" })),
+    });
+    expect(await answer(["open", "closed"])).toEqual({ items: [] });
+  });
+
   it("family: the member and the children staff linked to them, as the host says", async () => {
     const out = await host().runTool("family", {}, { caller: MEMBER });
     expect(out).toEqual({

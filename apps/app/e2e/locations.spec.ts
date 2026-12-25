@@ -88,11 +88,9 @@ test("an owner opens a second location like the first, and changes only what dif
     await page.getByRole("button", { name: "Save settings" }).first().click();
     await expect
       .poll(async () => {
-        const { items } = await op<{ items: { field: string; location: string; value: unknown }[] }>(
-          page.request,
-          "location.values.list",
-          { of: { extension: "bookings" } },
-        );
+        const { items } = await op<{
+          items: { field: string; location: string; value: unknown }[];
+        }>(page.request, "location.values.list", { of: { extension: "bookings" } });
         return items.filter((v) => v.location === location && v.field === "lateMinutes");
       })
       .toEqual([expect.objectContaining({ value: 720 })]);
