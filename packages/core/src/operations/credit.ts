@@ -16,6 +16,7 @@ import {
 } from "../orders/settings.ts";
 import { loadGeneralSettings } from "../settings.ts";
 import { creditExpiry, endOfNamedDay } from "../stored-value/expiry.ts";
+import { giftCardsInUse } from "../stored-value/gift-cards.ts";
 import { type CreditState, creditState } from "../stored-value/history.ts";
 import {
   availableLots,
@@ -27,7 +28,6 @@ import {
   take,
   writeEntry,
 } from "../stored-value/ledger.ts";
-import { giftCardsInUse } from "../stored-value/gift-cards.ts";
 import { sweepCredit } from "../stored-value/mail.ts";
 import { creditRowsOf } from "../stored-value/pay.ts";
 import { addLocalDays, localDateStart, localDay, parseLocalDate } from "../time/local.ts";

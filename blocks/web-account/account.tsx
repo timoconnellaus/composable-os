@@ -32,15 +32,15 @@ import {
 import { type ComponentType, createElement, type ReactNode, useMemo } from "react";
 import { NeedsAttention } from "../web-account-attention/attention.tsx";
 import { ContactPreferences } from "../web-account-contact/contact.tsx";
-import { type YourCreditHooks, YourCredit } from "../web-account-credit/credit.tsx";
+import { YourCredit, type YourCreditHooks } from "../web-account-credit/credit.tsx";
 import { DeleteAccount } from "../web-account-delete/delete.tsx";
 import { YourDetails } from "../web-account-details/details.tsx";
 import { SignInAndDevices } from "../web-account-devices/devices.tsx";
 import { YourFamily } from "../web-account-family/family.tsx";
 import { YourOrders } from "../web-account-orders/orders.tsx";
 import { PaymentMethod } from "../web-account-payment/payment.tsx";
-import type { PayHooks } from "../web-pay/pay.tsx";
 import { MyAgreements } from "../web-my-agreements/my-agreements.tsx";
+import type { PayHooks } from "../web-pay/pay.tsx";
 
 /** A pack's section: its key, label and order, and what it draws (the pack's block). */
 export interface PackSection extends AccountSection {
