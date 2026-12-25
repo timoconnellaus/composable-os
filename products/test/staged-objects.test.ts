@@ -20,5 +20,6 @@ it("every record with stages takes the staged archetype", async () => {
     }
   }
   expect(byHand).toEqual([]);
-  expect(staged.sort()).toEqual(["deals.deal", "jobs.job", "pipelines.card"]);
+  // The three there are today, so a test that found nothing would fail too.
+  expect(staged).toEqual(expect.arrayContaining(["deals.deal", "jobs.job", "pipelines.card"]));
 });

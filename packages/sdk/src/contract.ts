@@ -647,7 +647,8 @@ export interface ObjectSpec {
    * The archetype the object took (stage 89, ADR 1140), set by `adopt`, never written by hand:
    * its name, and which of the object's fields plays each of the archetype's parts where the names
    * differ (a membership's `person` is a held object's `holder`). A part not in `fields` is the
-   * field of its own name; `states` does the same for the archetype's states (a states map). The
+   * field of its own name, or one the object left out where the archetype lets it (a staged
+   * record's `lostReason`); `states` does the same for the archetype's states (a states map). The
    * host reads it only as a mark: nothing is inherited at run time.
    */
   archetype?: ArchetypeMark;

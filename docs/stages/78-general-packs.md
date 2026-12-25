@@ -13,7 +13,7 @@ blocks and client apps; the Bookings, Memberships, Programs and Courses paragrap
 `packages/create-composable-os/src/client-repo.ts` (`requiredPacks`).
 
 Status: **steps 1 and 2 spec agreed (the owner's decisions of 2026-11-27); steps 3 to 17 settled
-and spec agreed (owner, 2026-12-03)** (ADR
+and spec agreed (owner, 2026-12-03); steps 18 and 19 agreed (owner, 2026-12-25)** (ADR
 [1130](../adr/1130-neutral-identifiers-declared-parts-and-the-stock-pack.md)).
 
 ## Goal

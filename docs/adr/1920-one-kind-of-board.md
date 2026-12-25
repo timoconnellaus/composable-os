@@ -2,7 +2,7 @@
 
 Status: accepted, 2026-12-25 (stage 78, step 19). Amends
 [ADR 1370](1370-pipelines-follow-ups-and-campaigns.md) decision 1 and
-[ADR 1140](1140-archetypes.md) (the staged archetype may leave parts out).
+[ADR 1140](1140-archetypes-shapes-an-object-spreads.md) (the staged archetype may leave parts out).
 
 ## Context
 
@@ -31,8 +31,11 @@ nothing stopped a fourth being written by hand.
 - **Pipelines' own `pipeline` and `step`.** They also hold what moves a card, how long until it is
   quiet, and whether a person has one card or one for each record. The archetype's pair does not, and
   a deal's stage would gain fields nothing reads.
-- **Leads and Lifecycle.** Their boards are a list grouped by one fixed choice on the record (ADR
-  1051). There are no pipelines and no stages to edit, so there is nothing to share.
+- **Leads and Lifecycle.** Their boards group one list by a choice on the record (ADR 1051). There
+  are no pipelines, and a status is an option on a field, not a record. An admin can edit a lead's
+  statuses, and some ask for a field on the way in, so a lead comes close to a stage. But taking the
+  archetype would make each status a record, give every lead a pipeline it has only one of, and move
+  the stored data. A lifecycle stage is fixed.
 - **The two drawn boards.** The admin's list view draws any object's board from its declared fields.
   The Pipelines screen is one the owner agreed, with its own cards and sheet. Joining them would
   change an agreed screen.
@@ -40,5 +43,5 @@ nothing stopped a fourth being written by hand.
 ## Stored data and going back
 
 No record, field or column changes, so there is no migration and nothing to move. The card's
-definition gains the archetype's mark, and two descriptions the assistant reads (status and closed
-date) are reworded. Reverting the commit undoes all of it.
+definition gains the archetype's mark, the status description the assistant reads is reworded, and
+the closed date gains one. Reverting the commit undoes all of it.

@@ -3,7 +3,7 @@ title: Pipelines
 summary: Boards a business names itself, with a card for each person that moves by hand or when something another pack records happens to them, the sources people arrive from, and follow-ups on each step.
 stage: 103
 spec: docs/stages/103-pipelines-follow-ups-and-campaigns.md
-adrs: [0100, 0502, 0802, 1020, 1370, 1471]
+adrs: [0100, 0502, 0802, 1020, 1370, 1471, 1920]
 ---
 
 ## What it is for

@@ -117,7 +117,8 @@ Read these before writing. They are the source of truth; this skill only gives t
      (`states: { add: [{ value, label }], moves: [ … ] }`) and settings the archetype left out.
      `adopt` refuses, by name, a field, state, move or behaviour setting the archetype already
      has: the archetype's parts stay as they are. Words (a "Tenant", a "Member") are the
-     product's glossary, never a changed label.
+     product's glossary, never a changed label; only an archetype's own option renames a part
+     (staged's `words`).
    - What goes with the object (a staged record's pipeline and stage, the views it offers, the
      settings its behaviours read) comes from `adoptAlongside(part, own)`: spread its `objects`,
      `views`, `recordTabs` and `settings` into the manifest. Give each set-up object its words
@@ -151,7 +152,8 @@ Read these before writing. They are the source of truth; this skill only gives t
      time, so the host refuses anyone booked in two places at once. `packs/bookings/index.ts`
      (class, appointment) and `packs/jobs/index.ts` (visit) are the examples.
    - When the object needs to differ in a part the archetype gives, don't adopt it: write the
-     object by hand.
+     object by hand. The exception is an object with `stages`, which always takes staged: if its
+     options can't say what the object needs, add an option to the archetype (ADR 1920).
    - Every shipped object's expanded manifest is in `products/test/__snapshots__/expanded-objects.json`.
      Adding or changing an object changes it: run `pnpm --filter @composable-os/products exec
      vitest run test/expanded-objects.test.ts -u` and commit the diff, which shows reviewers

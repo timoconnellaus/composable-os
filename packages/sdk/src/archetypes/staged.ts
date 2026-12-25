@@ -20,7 +20,7 @@ import { type ArchetypeObject, defineArchetype } from "./adopt.ts";
 
 export interface StagedOptions {
   /** The staged object's full name, `<pack>.<object>`: its set-up objects are `<pack>.pipeline`
-   * and `<pack>.stage`. */
+   * and `<pack>.stage` (or `<pack>.<stageObject>`). */
   object: string;
   /** What one record is called in the descriptions: "deal", "job". */
   noun: string;
@@ -124,7 +124,7 @@ export const staged = defineArchetype({
               [field("lostReason")]: {
                 type: "select" as const,
                 label: "Lost reason",
-                description: `Required to move a ${o.noun} to a lost stage.`,
+                description: `Required to move a ${o.noun} to a ${lower(lost)} ${stage}.`,
                 options: [...o.lostReasons],
               },
             }

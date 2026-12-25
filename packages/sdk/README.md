@@ -503,11 +503,16 @@ exactly what you could write by hand.
   (options, field) => ({ objects, views, recordTabs, settings }) })` in `src/archetypes/<name>.ts`,
   exported from `src/archetypes/list.ts`. `build` and `alongside` name every field through
   `field(part)`.
-- **Built:** `archetypes.staged({ object: "<pack>.<object>", noun, defaultPipeline, lostReasons,
-  requirable, fields? })` (stage 89 step 2): the record's `pipeline`, `stage`, read-only `status`
-  and `closedAt`, `lostReason` and `owner`, wired to the `stages` behaviour (a lost stage needs the
-  lost reason; `defaultPipeline` setting); with it the `pipeline` and `stage` set-up objects, the
-  setting, and the views `board` (by stage), `open` and `mine`. No seeds. Deals and Jobs take it.
+- **Built:** `archetypes.staged({ object: "<pack>.<object>", noun, defaultPipeline?, lostReasons?,
+  requirable?, stageObject?, words?, fields? })` (stage 89 step 2, ADR 1920): the record's
+  `pipeline`, `stage`, read-only `status` and `closedAt`, `lostReason` and `owner`, wired to the
+  `stages` behaviour; with it the `pipeline` and `stage` set-up objects, and the views `board` (by
+  stage), `open` and `mine`. No seeds. With `lostReasons` a lost stage needs the lost reason;
+  without, there is no such field. With `defaultPipeline` there is a setting for it; without, a
+  record's pipeline is required. `requirable` lists the fields a stage may require. `stageObject`
+  names the stage object something else, and `words` changes the labels of the stage, the owner, the
+  closed date and the three statuses. Every shipped object with `stages` takes it: Deals, Jobs and
+  the Pipelines card.
 - **Snapshot.** Every shipped object's expanded manifest is committed in
   `products/test/__snapshots__/expanded-objects.json` (`products/test/expanded-objects.test.ts`): a
   change to an archetype shows its effect on each object that took it.
