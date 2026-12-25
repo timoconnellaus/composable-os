@@ -384,7 +384,7 @@ describe("a member", () => {
 
   it("draws nothing on the Training tab for someone with no level", async () => {
     const part = levelsPart(hooksOver(hostOf(), answer([])));
-    await mount(part.render());
+    await mount(part.render({ show: () => {}, open: () => {}, from: "Training" }));
     expect(words()).toBe("");
   });
 });

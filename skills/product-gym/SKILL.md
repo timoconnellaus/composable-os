@@ -154,7 +154,7 @@ Progress over it) and **Account** (the shared account, with **Check-in code**, i
 out). The tabs are the Bookings pack's `bookings-native-member-app`. Another pack adds a card or a
 screen to a tab by the slots `home`, `book`, `calendar`, `training` and `trainingParts`, which the
 app fills (stage 141 lists them); never edit the shell for one. `cos add bookings-native-member-app`
-writes the app's `src/tabs.tsx` when Programs and Content are in the product. A class or a session takes the whole phone, with its own button along the foot. Each gym
+writes the app's `src/tabs.tsx` when Programs, Content and Levels are in the product. A class or a session takes the whole phone, with its own button along the foot. Each gym
 publishes its own branded app; the exercise video and the buzz after a rest or a timed set are
 that app's to give. What a member must agree to before a class is asked for on the way from
 "Book class", one document at a time, and the last button books; it is also in Account. A member
@@ -245,7 +245,7 @@ Set up in Class settings, **Levels and skills** (stage 147, ADRs 2070 to 2073): 
 Swim levels, Beginner to advanced or One skill. The first set-up list that opens its pack's own
 screen. A coach ticks skills and moves people up; "Ready" shows once the classes, the time and
 every skill are done. A parent sees their child's unless the set says not. The member app's Training
-tab can hold `levelsPart(levels)` from `levels-native-mine`; it is not wired into the tab yet. The
+tab shows it (`levelsPart` from `levels-native-mine`), and nothing for someone with no level. The
 demo gym's Juniors (`products/gym/demo/levels.ts`) have a child who is ready. An exercise's levels
 in the Programs pack are a different thing and stay as they are (ADR 1270). Not built: stopping a
 booking by level, grading days, certificates and telling a parent.

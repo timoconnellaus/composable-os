@@ -91,7 +91,7 @@ and nothing stronger than the repository shows:
   29 step 8, with feedback after a class), Offers, promo codes and member prices (stage 34 step
   10), the Shop (stage 37 step 9, once built end to end), Equipment (stage 59 step 8), Jobs
   (stage 39 step 7), texts and pushes (stage 30 step 7), outside practitioners (stage 43) and Levels and skills (stage
-  147, once a member sees their level in the app's Training tab). The member's
+  147, once the member's screen has been tried on a phone). The member's
   contact preferences in My account (stage 30 step 5) go on G4's "Members' own account" once an
   e2e journey drives them (stage 30 step 7).
 - Feedback (stage 105) is not on the site: review comments made while building a product, its

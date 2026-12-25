@@ -14,11 +14,11 @@ import {
 } from "@composable-os/pack-levels/client";
 import { t } from "@composable-os/pack-levels/messages";
 import { Check } from "lucide-react-native";
-import type { ReactNode } from "react";
 import { Linking, Pressable, StyleSheet, View } from "react-native";
 import { GroupHeading } from "../native-base/group-heading.tsx";
 import { Icon } from "../native-base/icon.tsx";
 import { Screen } from "../native-base/screen.tsx";
+import type { TabPart } from "../native-base/tab-parts.tsx";
 import { Text } from "../native-base/text.tsx";
 import { theme } from "../native-base/theme.ts";
 
@@ -186,7 +186,7 @@ export function MyLevelsScreen({ levels }: { levels: Hooks }) {
 }
 
 /** The "Level" part of an app's Training tab: `trainingParts={[levelsPart(levels)]}`. */
-export function levelsPart(levels: Hooks): { key: string; render: () => ReactNode } {
+export function levelsPart(levels: Hooks): TabPart {
   return { key: "levels", render: () => <People levels={levels} quiet /> };
 }
 

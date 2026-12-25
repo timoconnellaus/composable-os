@@ -8,6 +8,7 @@
 // exercise's video and buzz.
 import { createBookingsHooks } from "@composable-os/pack-bookings/client";
 import { createContentHooks } from "@composable-os/pack-content/client";
+import { createLevelsHooks } from "@composable-os/pack-levels/client";
 import { createProgramsHooks } from "@composable-os/pack-programs/client";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
@@ -15,6 +16,7 @@ import { Linking } from "react-native";
 import { type AppParts, useAccount } from "./account.tsx";
 import { type MemberTab, memberTabs } from "./blocks/bookings-native-member-app/member-app.tsx";
 import { newsPart } from "./blocks/content-native-news/news-part.tsx";
+import { levelsPart } from "./blocks/levels-native-mine/my-levels.tsx";
 import type { AppTab } from "./blocks/native-app/app-shell.tsx";
 import { TrainingTab } from "./blocks/programs-native-training/training-tab.tsx";
 
@@ -33,6 +35,7 @@ export function useTabs(app: AppParts): readonly [AppTab<TabKey>, ...AppTab<TabK
     () => ({
       bookings: createBookingsHooks(react, session.api),
       content: createContentHooks(react, session.api),
+      levels: createLevelsHooks(react, session.api),
       programs: createProgramsHooks(react, session.api),
     }),
     [session],
@@ -49,6 +52,8 @@ export function useTabs(app: AppParts): readonly [AppTab<TabKey>, ...AppTab<TabK
           }),
         ],
         training: <TrainingTab programs={hooks.programs} />,
+        // Their level and what is left for the next, and a parent's children's.
+        trainingParts: [levelsPart(hooks.levels)],
         bookings: hooks.bookings,
         // The shell signs this phone out once the account is deleted.
         onDeleted: () => {},

@@ -110,6 +110,7 @@ Stopping a booking by level (piece 17); grading days, certificates and telling t
 Decisions made while building are in the ADRs above.
 
 - **Step 1** — built — PR #1323 — The pack, its screens, the
-  platform changes, docs and demo: ADRs 2070-2073, no migration. Left: the member app's Training tab
-  takes `levelsPart` once piece 01's tabs are on main; the native coach's class list has no Levels
-  view; the desk's side sheet of a class does not show it either; the site names it after that
+  platform changes, docs and demo: ADRs 2070-2073, no migration. The
+  member app's Training tab shows it (stage 141's slots). Left: the native coach's class list has no Levels
+  view; the desk's side sheet of a class does not show it either; the site names it once the
+  member's screen has been tried on a phone
