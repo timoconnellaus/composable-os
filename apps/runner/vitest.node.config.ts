@@ -21,6 +21,8 @@ export default defineNodeTestConfig({
     // What wrangler.jsonc's vars and the Workers suite's bindings gave the runner.
     COS_PACKS: "*",
     COS_ORG_EXTENSIONS: "",
+    // The packs whose suites run a second time in the host process (ADR 2600, scripts/test.mjs).
+    COS_IN_HOST_PACKS: process.env.COS_TEST_IN_HOST_PACKS ?? "",
     COS_TEST_ENVIRONMENT: "",
     APPROVAL_FLOOR: "",
     COS_CHECKS_URL: "",

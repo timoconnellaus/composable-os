@@ -151,6 +151,22 @@ export const MODULE_STATE = {
     "independent",
     "tests only: the engines' clock and step wrapper; empty in a deployment",
   ],
+  "apps/runner/src/executor/in-host.ts#releaseHashes": [
+    "independent",
+    "the content hash of each of the release's own packs, by id",
+  ],
+  "apps/runner/src/executor/in-host.ts#versionHashes": [
+    "client",
+    "the content hash of each installed version, keyed by the client's database",
+  ],
+  "apps/runner/src/executor/in-host.ts#packRun": [
+    "call",
+    "which pack a run's code belongs to (an AsyncLocalStorage)",
+  ],
+  "apps/runner/src/executor/in-host.ts#listening": [
+    "independent",
+    "whether the process listens for a pack's unhandled failures: once",
+  ],
   "apps/runner/src/extensions/shipped-list.ts#orgCache": [
     "client",
     "a client's own extensions, by client environment then content hash",

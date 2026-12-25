@@ -434,3 +434,13 @@ too low lists the change for each number between the parameter's and the release
 The module's switches (`rds`, `multi_az`, `load_balancer`, `nat`, `fargate_host`) are off, and
 contracts 2 and 3 describe that shape only. A switch that changes what `cos` must do (Postgres off the
 box, for one) adds its fields under a later contract number.
+
+## Running proved packs in the host
+
+`COS_IN_HOST_PACKS`, in the environment of the fleet's web and worker processes alike, names the
+packs to run in the host process instead of the sandbox: `COS_IN_HOST_PACKS=deals`
+([ADR 2600](adr/2600-proved-packs-run-in-the-host-process.md)). It is for every client of the fleet
+and is empty by default. A pack the release does not list as proved is warned about at start and
+stays in the sandbox. To put a pack back, take its name out and restart both processes; no data
+changes. Try a pack on staging before live, and watch its runs in run history: one that ran in the
+host has no sandbox start time.
