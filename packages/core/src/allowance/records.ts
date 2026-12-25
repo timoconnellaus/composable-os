@@ -48,7 +48,7 @@ import { type AllowancePer, type AllowancePeriod, boundOf, periodOf } from "./pe
 
 type HolderDefinition = Extract<AllowanceDefinition, { kind: "holder" }>;
 type SpenderDefinition = Extract<AllowanceDefinition, { kind: "spender" }>;
-type Values = Record<string, unknown>;
+export type Values = Record<string, unknown>;
 
 const PERIODS: readonly AllowancePer[] = ["total", "week", "month"];
 
@@ -103,6 +103,9 @@ export function setAllowanceRecordUpdate(update: RecordUpdate): void {
   recordUpdate = update;
 }
 
+/** What a read as the host needs of its caller: the database. */
+export type DbContext = Pick<HandlerContext, "db">;
+
 // --- Reading records as the host -----------------------------------------------------------------
 
 function fieldValue(object: ObjectDefinition, row: Values | undefined, name: string): unknown {
@@ -115,13 +118,13 @@ function fieldValue(object: ObjectDefinition, row: Values | undefined, name: str
   return type && FIELD_TYPE_REGISTRY[type] ? FIELD_TYPE_REGISTRY[type].fromStorage(raw) : raw;
 }
 
-function rowValues(object: ObjectDefinition, row: Values): Values {
+export function rowValues(object: ObjectDefinition, row: Values): Values {
   return Object.fromEntries(object.fields.map((f) => [f.name, fieldValue(object, row, f.name)]));
 }
 
 /** A record's values, read org-wide from its object's view (live records only). */
 async function readValues(
-  ctx: HandlerContext,
+  ctx: DbContext,
   object: ObjectDefinition,
   id: string,
 ): Promise<Values | undefined> {
@@ -133,7 +136,7 @@ async function readValues(
 
 /** The organisation's zone, read once per call. */
 const zones = new WeakMap<object, Promise<string>>();
-function orgZone(ctx: HandlerContext): Promise<string> {
+function orgZone(ctx: DbContext): Promise<string> {
   let zone = zones.get(ctx);
   if (!zone) {
     zone = loadGeneralSettings(ctx.db).then((s) => s.timezone || "UTC");
@@ -448,7 +451,7 @@ function refusal(details: AllowanceRefusalDetails): ValidationError {
 }
 
 /** A holder that could pay for a spender, as read for choosing. */
-interface Candidate {
+export interface Candidate {
   object: ObjectDefinition;
   def: HolderDefinition;
   id: string;
@@ -461,8 +464,8 @@ interface Candidate {
  * and object), then each holder's record by id for its conditions. Any state: the reasons are
  * wanted.
  */
-async function holdersOf(
-  ctx: HandlerContext,
+export async function holdersOf(
+  ctx: DbContext,
   spender: ObjectDefinition,
   personId: string,
 ): Promise<Candidate[]> {
@@ -528,7 +531,7 @@ function meets(
 }
 
 /** Why a holder cannot pay for this spender at `at`, or null when it can (uses aside). */
-function cannotPay(
+export function cannotPay(
   candidate: Candidate,
   spender: ObjectDefinition,
   values: Values,
@@ -620,8 +623,8 @@ interface SpenderRead {
  * Reads what the spender's copies, time and local values come from. `overrides` gives a related
  * record's values as a write in this batch leaves them (a class being rescheduled).
  */
-async function readSpender(
-  ctx: HandlerContext,
+export async function readSpender(
+  ctx: DbContext & { readonly now: string },
   object: ObjectDefinition,
   def: SpenderDefinition,
   after: Values,

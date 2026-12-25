@@ -55,8 +55,8 @@ Move a subscription to another plan of the same kind (a membership from 3 a week
 | `planId` | string | yes | min length 1, max length 64 | The plan to move to (a record of the same object) |
 | `priceId` | string |   | min length 1, max length 64 | Which of that plan's prices; needed when it has several |
 | `reason` | string |   | min length 1, max length 500, default `"Changed by the payer"` | Why |
-| `anyway` | object |   |   | Go ahead although a rule says no (their age, no date of birth, on hold, or outside what they can book: the last two need a reason). Only a person on the staff, after being shown the refusal; kept with the reason. |
-| `anyway.rules` | array of `"ages"`, `"birth_date_needed"`, `"person_on_hold"`, `"person_limited"` | yes | at least 1, at most 4 | The rules you were shown: each refusal's code. Any other rule still refuses |
+| `anyway` | object |   |   | Go ahead although a rule says no (their age, no date of birth, on hold, outside what they can book, before booking opens or after it closes, or past a limit on how much one person books: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason. |
+| `anyway.rules` | array of `"ages"`, `"birth_date_needed"`, `"person_on_hold"`, `"person_limited"`, `"not_open"`, `"closed"`, `"overlap"`, `"in_row"`, `"most_in_day"`, `"most_at_once"` | yes | at least 1, at most 10 | The rules you were shown: each refusal's code. Any other rule still refuses |
 | `anyway.reason` | string |   | max length 300 | Why, in your words |
 
 ### Output
@@ -774,8 +774,8 @@ Start a subscription to a plan (a record of an object sold every week, month or 
 | `agreements[].answers[].key` | string | yes | min length 1, max length 40 |   |
 | `agreements[].answers[].yes` | boolean | yes |   |   |
 | `agreements[].answers[].note` | string |   | max length 1000 |   |
-| `anyway` | object |   |   | Go ahead although a rule says no (their age, no date of birth, on hold, or outside what they can book: the last two need a reason). Only a person on the staff, after being shown the refusal; kept with the reason. |
-| `anyway.rules` | array of `"ages"`, `"birth_date_needed"`, `"person_on_hold"`, `"person_limited"` | yes | at least 1, at most 4 | The rules you were shown: each refusal's code. Any other rule still refuses |
+| `anyway` | object |   |   | Go ahead although a rule says no (their age, no date of birth, on hold, outside what they can book, before booking opens or after it closes, or past a limit on how much one person books: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason. |
+| `anyway.rules` | array of `"ages"`, `"birth_date_needed"`, `"person_on_hold"`, `"person_limited"`, `"not_open"`, `"closed"`, `"overlap"`, `"in_row"`, `"most_in_day"`, `"most_at_once"` | yes | at least 1, at most 10 | The rules you were shown: each refusal's code. Any other rule still refuses |
 | `anyway.reason` | string |   | max length 300 | Why, in your words |
 | `leaveOutFees` | array of string |   | at most 10 | Staff only: joining fees not charged to this person, by id |
 

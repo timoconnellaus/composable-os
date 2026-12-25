@@ -410,7 +410,8 @@ type AnyDb = import("kysely").Kysely<any>;
 /**
  * A series' horizon in days: its declared `horizonDays`, never less than the largest value of
  * `horizonAtLeast`'s field among that object's live records (a class type's booking window), so a
- * class exists by the time its booking opens.
+ * class exists by the time its booking opens: two days more, for a clock change and for a booking
+ * that opens at a time of day before the class's own (ADR 2130).
  */
 export async function horizonOf(ctx: HandlerContext, def: RecurringDefinition): Promise<number> {
   let days = def.horizonDays;
@@ -441,7 +442,7 @@ async function floorOf(
     .select((eb) => eb.fn.max(column).as("days"))
     .executeTakeFirst()) as { days: number | null } | undefined;
   const days = Math.ceil(Number(row?.days ?? 0));
-  return Math.min(Math.max(horizonDays, Number.isFinite(days) ? days + 1 : 0), 366);
+  return Math.min(Math.max(horizonDays, Number.isFinite(days) ? days + 2 : 0), 366);
 }
 
 /** What one run of a series did. */

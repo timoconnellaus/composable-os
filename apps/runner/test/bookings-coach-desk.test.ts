@@ -288,7 +288,8 @@ async function deskWork(who: InvocationContext, label: string) {
   );
   const moved = await run<Out>(
     "x.bookings.move",
-    { bookingId: made.bookingId, toClassId: further },
+    // Further out than a member may book: staff say so and go on (ADR 2131).
+    { bookingId: made.bookingId, toClassId: further, anyway: { rules: ["not_open"] } },
     who,
   );
   expect(moved).toMatchObject({ result: "moved" });

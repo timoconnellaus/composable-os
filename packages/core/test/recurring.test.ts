@@ -842,9 +842,9 @@ describe("review fixes: guarded plans, the horizon, from a date, Trash, cost", (
     );
     const id = await series({ firstDate: "2028-03-06" }, now);
     for (let i = 0; i < 3; i += 1) await tick(new Date(Date.parse(now) + i * 60_000).toISOString());
-    // 90 days of window, plus the day it opens: up to 5 June 2028.
+    // 90 days of window, plus the day it opens and one for a clock time (ADR 2130): to 6 June 2028.
     expect((await made(id)).map((c) => c.date)).toEqual(
-      tuesdaysAndThursdays("2028-03-07", "2028-06-05"),
+      tuesdaysAndThursdays("2028-03-07", "2028-06-06"),
     );
   });
 
@@ -1405,7 +1405,7 @@ describe("field-level exceptions (ADR 0620)", () => {
     await tick(now);
     const classes = await made(id);
     expect(classes[0]?.values.coach).toBe("Coach R");
-    expect(classes.map((c) => c.date)).toEqual(tuesdaysAndThursdays("2029-08-07", "2029-11-05"));
+    expect(classes.map((c) => c.date)).toEqual(tuesdaysAndThursdays("2029-08-07", "2029-11-06"));
   });
 
   it("a series that comes to a class's own value clears its exception; an empty fields list is refused", async () => {

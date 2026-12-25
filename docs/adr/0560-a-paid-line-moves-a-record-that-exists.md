@@ -259,3 +259,8 @@ it at payment as the host, so the engine does not ask it again. A guest passes t
 `agreements` (`x.bookings.buy` passes them on); they are recorded with the order and no Person, and
 become the Person's that the verified payment matches the address to, in the payment's batch, or at
 `order.setPerson`. An order that expires or is cancelled unpaid deletes them.
+
+## Amended 2026-12-25 (stage 153, ADR 2131)
+
+A class held while a signed-in customer pays counts towards their limits, and is refused past one
+as a booking is. A visitor with no account cannot be counted.

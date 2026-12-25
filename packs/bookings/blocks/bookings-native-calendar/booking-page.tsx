@@ -90,7 +90,7 @@ export function BookingPage({
       say({
         message:
           answer.result === "refused"
-            ? refusalMessage(answer, was.timeZone)
+            ? refusalMessage(answer)
             : t("gym.bookings.bookedNamed", {
                 className: was.title ?? "Class",
                 when: startsLabel(was),

@@ -51,6 +51,14 @@
       "hostInternal": true
     },
     {
+      "name": "capacity.entry",
+      "audiences": ["staff", "customer", "public"],
+      "risk": "read",
+      "perAddress": {
+        "tier": "read"
+      }
+    },
+    {
       "name": "capacity.get",
       "audiences": ["staff", "customer", "public"],
       "risk": "read",

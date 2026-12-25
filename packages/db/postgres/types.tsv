@@ -3398,6 +3398,11 @@ core_own_hours	record_id	-	text	judgment	migration 2250 (ADR 2050): no SQLite co
 core_own_hours	hours	-	jsonb	judgment	migration 2250 (ADR 2050): no SQLite column
 core_own_hours	updated_at	-	timestamptz	judgment	migration 2250 (ADR 2050): no SQLite column
 core_own_hours	updated_by	-	text	judgment	migration 2250 (ADR 2050): no SQLite column
+core_limit_guard	object_type	-	text	judgment	migration 2330 (ADR 2131): no SQLite column
+core_limit_guard	record_id	-	text	judgment	migration 2330 (ADR 2131): no SQLite column
+core_limit_guard	rule	-	text	judgment	migration 2330 (ADR 2131): no SQLite column
+core_limit_guard	most	-	bigint	judgment	migration 2330 (ADR 2131): no SQLite column
+core_limit_guard	others	-	bigint	judgment	migration 2330 (ADR 2131): no SQLite column
 core_pending_charge	id	-	text	judgment	migration 2400 (stage 160): no SQLite column
 core_pending_charge	person_id	-	text	judgment	migration 2400 (stage 160): no SQLite column
 core_pending_charge	amount	-	bigint	judgment	migration 2400 (stage 160): no SQLite column

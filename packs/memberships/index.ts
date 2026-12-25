@@ -183,6 +183,35 @@ const limits = (readOnly: boolean) =>
   }) as const;
 
 /**
+ * A plan's or a pass type's own booking window (stage 153, ADR 2130), read from the plan itself, not
+ * copied onto what it grants: a gym that opens booking further ahead does so for everyone on it.
+ */
+const WINDOW = {
+  opensDays: {
+    type: "number",
+    label: "Booking opens (days before)",
+    description:
+      "People on it may book this many days before a class. Empty: the usual number. Someone " +
+      "holding more than one gets the longest.",
+    min: 0,
+    max: 56,
+    step: 0.5,
+    personApproves: true,
+  },
+  closesMinutes: {
+    type: "number",
+    label: "Booking closes (minutes before)",
+    description:
+      "People on it may book until this many minutes before a class (0: until it starts). Empty: " +
+      "the usual time.",
+    min: 0,
+    max: 10_080,
+    step: 1,
+    personApproves: true,
+  },
+} as const;
+
+/**
  * What a holder pays for: stage 31's bookings (`bookings.booking`, whose `paidBy` lists this pack),
  * by the class type, the local weekday and the local minute the host copies onto the booking.
  */
@@ -313,6 +342,7 @@ export default defineExtension({
           options: PER,
         },
         ...limits(false),
+        ...WINDOW,
         ...ageFields(),
         trialDays: {
           type: "number",
@@ -391,6 +421,8 @@ export default defineExtension({
           "untilMinute",
           ...AGE_READS,
           "trialDays",
+          "opensDays",
+          "closesMinutes",
         ],
         when: { field: "status", in: ["on_sale"] },
       },
@@ -668,6 +700,8 @@ export default defineExtension({
           // An unlimited plan: empty uses is unlimited here, and only here.
           emptyIsUnlimited: true,
           spendsOn: SPENDS_ON,
+          // The plan's own booking window (ADR 2130), for as long as they hold it.
+          windows: { opensDays: "plan.opensDays", closesMinutes: "plan.closesMinutes" },
         },
       },
       timelineLinks: ["person"],
@@ -707,6 +741,7 @@ export default defineExtension({
           description: "From the day it is bought. Empty: it does not expire.",
         },
         ...limits(false),
+        ...WINDOW,
         ...ageFields(),
         onePerPerson: {
           type: "boolean",
@@ -730,6 +765,8 @@ export default defineExtension({
           "untilMinute",
           ...AGE_READS,
           "onePerPerson",
+          "opensDays",
+          "closesMinutes",
         ],
         when: { field: "status", in: ["on_sale"] },
       },
@@ -851,6 +888,8 @@ export default defineExtension({
           until: "until",
           live: ["active"],
           spendsOn: SPENDS_ON,
+          // The plan's own booking window (ADR 2130), for as long as they hold it.
+          windows: { opensDays: "passtype.opensDays", closesMinutes: "passtype.closesMinutes" },
         },
       },
       timelineLinks: ["person"],
