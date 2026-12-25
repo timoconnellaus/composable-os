@@ -183,7 +183,7 @@ const limits = (readOnly: boolean) =>
   }) as const;
 
 /**
- * A plan's or a pass type's own booking window (stage 153, ADR 2130), read from the plan itself, not
+ * A plan's or a pass type's own booking rules (stage 153, ADR 2130), read from the plan itself, not
  * copied onto what it grants: a gym that opens booking further ahead does so for everyone on it.
  */
 const WINDOW = {
@@ -207,6 +207,15 @@ const WINDOW = {
     min: 0,
     max: 10_080,
     step: 1,
+    personApproves: true,
+  },
+  // The same class every week (stage 166, ADR 2260), where Bookings leaves it to chosen plans.
+  repeatsClasses: {
+    type: "boolean",
+    label: "Can repeat a class every week",
+    description:
+      "Asked only when the Class settings let chosen plans repeat a class. Then people on it can " +
+      "have the same class booked for them every week.",
     personApproves: true,
   },
 } as const;
@@ -667,7 +676,11 @@ export default defineExtension({
           emptyIsUnlimited: true,
           spendsOn: SPENDS_ON,
           // The plan's own booking window (ADR 2130), for as long as they hold it.
-          windows: { opensDays: "plan.opensDays", closesMinutes: "plan.closesMinutes" },
+          windows: {
+            opensDays: "plan.opensDays",
+            closesMinutes: "plan.closesMinutes",
+            repeats: "plan.repeatsClasses",
+          },
         },
       },
       timelineLinks: ["person"],
@@ -855,7 +868,11 @@ export default defineExtension({
           live: ["active"],
           spendsOn: SPENDS_ON,
           // The plan's own booking window (ADR 2130), for as long as they hold it.
-          windows: { opensDays: "passtype.opensDays", closesMinutes: "passtype.closesMinutes" },
+          windows: {
+            opensDays: "passtype.opensDays",
+            closesMinutes: "passtype.closesMinutes",
+            repeats: "passtype.repeatsClasses",
+          },
         },
       },
       timelineLinks: ["person"],

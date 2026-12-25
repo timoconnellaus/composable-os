@@ -30,37 +30,37 @@ import {
   usedUp,
 } from "./rules.ts";
 
-const CLASS = "bookings.class";
-const BOOKING = "bookings.booking";
+export const CLASS = "bookings.class";
+export const BOOKING = "bookings.booking";
 const STAFF_MEMBER = "bookings.staffmember";
 const ROOM = "bookings.room";
-const CLASS_TYPE = "bookings.classtype";
+export const CLASS_TYPE = "bookings.classtype";
 const STREAM = "bookings.stream";
 const SERIES = "bookings.series";
 const CLOSURE = "bookings.closure";
 
-interface RecordShape {
+export interface RecordShape {
   id: string;
   title?: string | null;
   values: Record<string, unknown>;
   createdAt?: string | null;
 }
 
-interface ListShape {
+export interface ListShape {
   items: RecordShape[];
   nextCursor?: string | null;
 }
 
-type Ctx = ExtensionContext;
+export type Ctx = ExtensionContext;
 
-const text = (value: unknown): string | null =>
+export const text = (value: unknown): string | null =>
   value === null || value === undefined || value === "" ? null : String(value);
-const num = (value: unknown): number | null =>
+export const num = (value: unknown): number | null =>
   typeof value === "number" ? value : value == null || value === "" ? null : Number(value);
-const flag = (value: unknown): boolean => value === true || value === 1 || value === "1";
+export const flag = (value: unknown): boolean => value === true || value === 1 || value === "1";
 
 /** A class's own time zone: its times are this zone's (ADR 0460). */
-const timeZone = z
+export const timeZone = z
   .string()
   .nullable()
   .describe("The class's IANA time zone: show its times in this zone.");
@@ -99,7 +99,7 @@ const waitlist = z
   .nullable()
   .describe("The class's waitlist, as the host tells anyone; null when the host gave none");
 
-const forPerson = z
+export const forPerson = z
   .string()
   .min(1)
   .max(64)
@@ -109,7 +109,7 @@ const forPerson = z
       "The child's own membership or pass pays, never the parent's.",
   );
 
-const classOutput = z.object({
+export const classOutput = z.object({
   id: z.string(),
   title: z.string().nullable().describe("The class's name (its class type's, unless renamed)"),
   classType: z.string().nullable(),
@@ -144,7 +144,7 @@ const classOutput = z.object({
 type ClassOut = z.infer<typeof classOutput>;
 
 /** Records of `object` by id, through a read operation the caller may use (public, my or staff's). */
-async function byIds(
+export async function byIds(
   ctx: Ctx,
   operation: "public.list" | "my.list" | "record.list",
   object: string,
@@ -223,7 +223,7 @@ async function placesOf(
 const agesOf = (type: Record<string, unknown> | undefined) =>
   type ? ageWords(ageRange(type.agesFrom, type.agesTo, type.agesIn)) : null;
 
-async function describeClasses(
+export async function describeClasses(
   ctx: Ctx,
   classes: RecordShape[],
   person?: string,
@@ -336,7 +336,7 @@ const refusalReason = z
       "not_found: no such class or booking of theirs. changed: it changed meanwhile; try again.",
   );
 
-const refused = z.object({
+export const refused = z.object({
   result: z.literal("refused"),
   reason: refusalReason,
   message: z.string(),
@@ -362,10 +362,10 @@ const refused = z.object({
   offer: planOffer.optional(),
   ages: agesRefusal.optional(),
 });
-type Refused = z.infer<typeof refused>;
+export type Refused = z.infer<typeof refused>;
 
 /** What a host refusal says of itself (its rule, reason…); nothing for any other error. */
-function detailsOf(error: unknown): Record<string, unknown> {
+export function detailsOf(error: unknown): Record<string, unknown> {
   if (!(error instanceof OpsCallError)) return {};
   const { details } = error;
   return typeof details === "object" && details !== null
@@ -388,7 +388,7 @@ function personRuleOf(error: OpsCallError) {
 }
 
 /** A refusal answered with no booking times (a refusal the host gave times for is refusalOf's). */
-const refuse = <R extends string>(reason: R, message: string) => ({
+export const refuse = <R extends string>(reason: R, message: string) => ({
   result: "refused" as const,
   reason,
   message,
@@ -412,7 +412,7 @@ const heldRefusal = (ctx: Ctx, held: HeldNow): Refused => ({
  * the plan they have used up, else what refusalOf says of any refusal. `forPersonId` is who the
  * booking is for when it is not the caller's own; staff are always told of somebody else.
  */
-async function bookingRefusal(
+export async function bookingRefusal(
   ctx: Ctx,
   error: unknown,
   classId: string,
@@ -438,7 +438,7 @@ async function bookingRefusal(
 }
 
 /** A host refusal as a member can be told it, or the error itself when it is not one. */
-function refusalOf(
+export function refusalOf(
   error: unknown,
   what: "book" | "cancel",
   expect?: "cancelled" | "late_cancelled",
@@ -553,7 +553,7 @@ function refusalOf(
 
 // --- The timetable (members and the public) --------------------------------------------------------
 
-const DAY = 86_400_000;
+export const DAY = 86_400_000;
 
 export const timetable = defineTool({
   description:
@@ -625,7 +625,7 @@ interface FamilyShape {
 }
 
 /** The member and the children staff linked to them, as the host says (ADR 0540). */
-const familyOf = (ctx: Ctx) => ctx.ops.call<FamilyShape>("me.family", {});
+export const familyOf = (ctx: Ctx) => ctx.ops.call<FamilyShape>("me.family", {});
 
 export const family = defineTool({
   description:
@@ -649,7 +649,7 @@ export const family = defineTool({
   },
 });
 
-const booked = z.object({
+export const booked = z.object({
   result: z.literal("booked"),
   bookingId: z.string(),
   classId: z.string(),
@@ -659,7 +659,7 @@ const booked = z.object({
     .describe("The membership or pass a use was spent from; null when paid at the desk"),
 });
 
-const waiting = z.object({
+export const waiting = z.object({
   result: z.literal("waiting"),
   bookingId: z.string(),
   classId: z.string(),
@@ -669,7 +669,7 @@ const waiting = z.object({
 });
 
 /** Where a waiting booking stands, as the host says (their own only, for a member). */
-async function positionOf(ctx: Ctx, bookingId: string) {
+export async function positionOf(ctx: Ctx, bookingId: string) {
   const at = await ctx.ops.call<{ position: number | null; waiting: number | null }>(
     "waitlist.position",
     { object: BOOKING, id: bookingId },
@@ -685,7 +685,7 @@ async function positionOf(ctx: Ctx, bookingId: string) {
  * (decision 7: they are passed over at promotion if they still cannot pay). A place that came
  * free between the two is booked (once).
  */
-async function bookOrWait(
+export async function bookOrWait(
   ctx: Ctx,
   operation: "my.create" | "record.create",
   values: Record<string, unknown>,
@@ -786,7 +786,7 @@ const waitingMessage = (position: number | null) =>
     : `The class is full: you are number ${position} on its waitlist. If a place frees in time, you are moved in and it is paid from your membership or pass then.`;
 
 /** What bookOrWait made, as book and bookFor answer it: booked, or waiting with where they stand. */
-async function answerOf(
+export async function answerOf(
   ctx: Ctx,
   classId: string,
   { made, waiting: queued }: { made: RecordShape; waiting: boolean },
@@ -1098,7 +1098,7 @@ export const cancel = defineTool({
  * start less its late-cancel time): null once a cancel would be late, or when it cannot be
  * cancelled at all.
  */
-async function cancelInTimeUntil(ctx: Ctx, bookingId: string): Promise<string | null> {
+export async function cancelInTimeUntil(ctx: Ctx, bookingId: string): Promise<string | null> {
   try {
     const resolved = await ctx.ops.call<{ state: string; until?: string | null }>("state.resolve", {
       object: BOOKING,
@@ -2482,7 +2482,7 @@ export const openGym = defineTool({
 });
 
 /** A local date and time of day in a zone, as an instant. */
-function localInstant(date: string, time: string, zone: string): number {
+export function localInstant(date: string, time: string, zone: string): number {
   const [h = 0, m = 0] = time.split(":").map(Number);
   // The wall clock that many minutes after the day's midnight, set right across a clock change.
   const guess = localMidnight(date, zone) + (h * 60 + m) * MINUTE;
@@ -2500,7 +2500,10 @@ function localInstant(date: string, time: string, zone: string): number {
 }
 
 /** The local date and time of day of an instant in a zone. */
-function localOf(instant: string, zone: string): { date: string; time: string; weekday: string } {
+export function localOf(
+  instant: string,
+  zone: string,
+): { date: string; time: string; weekday: string } {
   const parts = new Intl.DateTimeFormat("en-GB", {
     timeZone: zone,
     hourCycle: "h23",
@@ -3540,7 +3543,7 @@ async function firstFreeStaffMember(
 }
 
 /** The staff member calling (never from the input). */
-const staffCaller = (ctx: Ctx) => (ctx.caller?.kind === "staff" ? ctx.caller : null);
+export const staffCaller = (ctx: Ctx) => (ctx.caller?.kind === "staff" ? ctx.caller : null);
 
 export const bookAppointment = defineTool({
   description:

@@ -155,7 +155,12 @@ export const repeatTake = defineOperation({
       const { assertWaiting } = await import("../capacity/waitlist.ts");
       await assertWaiting(ctx, t.makes, values);
     }
-    const id = await createRecord(ctx, t.makes, values, { by: "host" });
+    // Who set it for them (a parent) is written as it is when they book themselves (ADR 0540).
+    const madeBy = t.makes.customer?.guardians?.madeBy;
+    const id = await createRecord(ctx, t.makes, values, {
+      by: "host",
+      ...(madeBy ? { seamSet: new Set([madeBy]) } : {}),
+    });
     await updateRecord(
       ctx,
       t.object,
@@ -312,7 +317,9 @@ onRepeatMade(async (ctx, object: ObjectDefinition, values, by) => {
   const repeat = repeatFrom(t, "", values);
   const coming = repeat ? await comingOf(orgReader(ctx.db).db, t, repeat.of, ctx.now) : [];
   const matches = repeat ? matchesOf(repeat, coming) : [];
-  const first = matches[0];
+  // Two at one time (two rooms): the one it is set from, when it says which.
+  const named = matchesNamed(repeat, coming, textOf(values[t.def.last.on]));
+  const first = named ?? matches[0];
   if (!repeat || !first) {
     throw new ValidationError("There is no class at that time to repeat", {
       rule: "repeat",
@@ -333,9 +340,14 @@ onRepeatMade(async (ctx, object: ObjectDefinition, values, by) => {
   }
   return {
     [t.def.setAt]: textOf(values[t.def.setAt]) ?? ctx.now,
-    [t.def.series]: repeat.series ?? matches.find((c) => c.series !== null)?.series ?? null,
+    [t.def.series]:
+      repeat.series ?? named?.series ?? matches.find((c) => c.series !== null)?.series ?? null,
   };
 });
+
+/** The class a repeat is set from, when it is one of those at its day and time. */
+const matchesNamed = (repeat: Repeat | null, coming: readonly Coming[], id: string | null) =>
+  coming.find((c) => c.id === id && c.weekday === repeat?.weekday && c.minute === repeat.minute);
 
 export interface RepeatsDueOptions {
   floor?: GateFloor;
