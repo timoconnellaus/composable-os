@@ -48,6 +48,7 @@ function host(operations: Record<string, (input: Record<string, unknown>) => unk
       person: [{ id: "per_ann", displayName: "Ann" }],
     },
     operations: {
+      "openingHours.day.get": () => ({ day: null }),
       "public.list": (input) => {
         const rows: Record<string, Record<string, unknown>[]> = {
           "bookings.class": [CLASS],
@@ -273,6 +274,8 @@ describe("bookings pack (test host)", () => {
       "staffing.week",
       // A wall screen's classes, from the booking system's timetable file (stage 83 step 5).
       "outside.classes",
+      // A special day (stage 145).
+      "openingHours.day.get",
     ]);
     const rules = m.objects.classtype?.fields ?? {};
     for (const name of [

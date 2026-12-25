@@ -19,6 +19,7 @@ import { BookingsScreen } from "../bookings-native-timetable/bookings-screen.tsx
 import { TimetableScreen } from "../bookings-native-timetable/timetable-screen.tsx";
 import { type AccountRow, AccountScreen } from "../native-account/account-screen.tsx";
 import type { AppTab } from "../native-app/app-shell.tsx";
+import { OpeningHoursScreen } from "../native-opening-hours/opening-hours-screen.tsx";
 
 type AccountProps = ComponentProps<typeof AccountScreen>;
 type CheckInHooks = ComponentProps<typeof MyCodeScreen>["bookings"] &
@@ -33,6 +34,7 @@ export function memberTabs({
   training,
   bookings,
   Qr,
+  hours,
   sections = [],
   rows = [],
   ...account
@@ -44,6 +46,8 @@ export function memberTabs({
     CheckInHooks;
   /** Draws a QR code. With it, Account has the member's check-in code. */
   Qr?: QrCode;
+  /** `createOpeningHoursHooks`. With it, Account has when the gym is open and staffed. */
+  hours?: ComponentProps<typeof OpeningHoursScreen>["hours"];
 } & Omit<AccountProps, "title" | "onSignOut" | "childAgreed">): readonly [
   AppTab<MemberTab>,
   ...AppTab<MemberTab>[],
@@ -54,6 +58,15 @@ export function memberTabs({
           key: "check-in",
           label: t("gym.app.checkInCode"),
           render: ({ onBack }) => <CheckIn bookings={bookings} Qr={Qr} onBack={onBack} />,
+        },
+      ]
+    : [];
+  const opening: AccountRow[] = hours
+    ? [
+        {
+          key: "opening-hours",
+          label: t("gym.app.openingHours"),
+          render: ({ onBack }) => <OpeningHoursScreen hours={hours} onBack={onBack} />,
         },
       ]
     : [];
@@ -91,7 +104,7 @@ export function memberTabs({
           {...account}
           title={t("gym.app.titleAccount")}
           sections={sections.filter((s) => !ARE_TABS.has(s.key))}
-          rows={[...checkIn, ...rows]}
+          rows={[...checkIn, ...opening, ...rows]}
           childAgreed={(name) => t("gym.app.agree.childDone", { name })}
           onSignOut={signOut}
           // The account is gone and its tokens with it: the shell goes back to signing in.

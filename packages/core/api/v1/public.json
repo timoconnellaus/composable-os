@@ -1563,6 +1563,410 @@
       "invalidates": []
     },
     {
+      "name": "openingHours.now",
+      "description": "Whether a location is open at this moment, whether someone is on, whether each room is open, and when each next changes; the usual week; and the special days coming up. null means the business has not said. A room that is shut says why: staffed (it is open only while someone is on) or closed. Open to members and the public. Read-only.",
+      "risk": "read",
+      "audiences": ["public"],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "location": {
+            "description": "The location (loc_…); left out, the main one",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        }
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "location": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "timezone": {
+                "type": "string"
+              }
+            },
+            "required": ["id", "name", "timezone"],
+            "additionalProperties": false
+          },
+          "at": {
+            "type": "string"
+          },
+          "today": {
+            "type": "object",
+            "properties": {
+              "date": {
+                "type": "string"
+              },
+              "name": {
+                "description": "The special day's name, when it is one",
+                "type": ["string", "null"]
+              },
+              "open": {
+                "anyOf": [
+                  {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "from": {
+                          "type": "string",
+                          "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+                          "description": "A time on the location's own clock, HH:MM"
+                        },
+                        "to": {
+                          "type": "string",
+                          "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+                          "description": "HH:MM. At or before `from`, it runs into the next day; the same as `from` is 24 hours"
+                        }
+                      },
+                      "required": ["from", "to"],
+                      "additionalProperties": false
+                    }
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "staffed": {
+                "anyOf": [
+                  {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "from": {
+                          "type": "string",
+                          "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+                          "description": "A time on the location's own clock, HH:MM"
+                        },
+                        "to": {
+                          "type": "string",
+                          "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+                          "description": "HH:MM. At or before `from`, it runs into the next day; the same as `from` is 24 hours"
+                        }
+                      },
+                      "required": ["from", "to"],
+                      "additionalProperties": false
+                    }
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": ["date", "name", "open", "staffed"],
+            "additionalProperties": false
+          },
+          "open": {
+            "type": "object",
+            "properties": {
+              "now": {
+                "description": "Null: the business has not said",
+                "type": ["boolean", "null"]
+              },
+              "changesAt": {
+                "description": "When that next changes; null: it does not",
+                "type": ["string", "null"]
+              },
+              "always": {
+                "type": "boolean",
+                "description": "Every hour of the usual week"
+              }
+            },
+            "required": ["now", "changesAt", "always"],
+            "additionalProperties": false
+          },
+          "staffed": {
+            "type": "object",
+            "properties": {
+              "now": {
+                "description": "Null: the business has not said",
+                "type": ["boolean", "null"]
+              },
+              "changesAt": {
+                "description": "When that next changes; null: it does not",
+                "type": ["string", "null"]
+              },
+              "always": {
+                "type": "boolean",
+                "description": "Every hour of the usual week"
+              }
+            },
+            "required": ["now", "changesAt", "always"],
+            "additionalProperties": false
+          },
+          "week": {
+            "type": "object",
+            "properties": {
+              "open": {
+                "anyOf": [
+                  {
+                    "maxItems": 50,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "from": {
+                          "type": "string",
+                          "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+                          "description": "A time on the location's own clock, HH:MM"
+                        },
+                        "to": {
+                          "type": "string",
+                          "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+                          "description": "HH:MM. At or before `from`, it runs into the next day; the same as `from` is 24 hours"
+                        },
+                        "days": {
+                          "description": "The weekdays it starts on"
+                        }
+                      },
+                      "required": ["from", "to", "days"],
+                      "additionalProperties": false
+                    }
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Null: not set. An empty list: never"
+              },
+              "staffed": {
+                "anyOf": [
+                  {
+                    "maxItems": 50,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "from": {
+                          "type": "string",
+                          "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+                          "description": "A time on the location's own clock, HH:MM"
+                        },
+                        "to": {
+                          "type": "string",
+                          "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+                          "description": "HH:MM. At or before `from`, it runs into the next day; the same as `from` is 24 hours"
+                        },
+                        "days": {
+                          "description": "The weekdays it starts on"
+                        }
+                      },
+                      "required": ["from", "to", "days"],
+                      "additionalProperties": false
+                    }
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Null: not set. An empty list: never"
+              }
+            },
+            "required": ["open", "staffed"],
+            "additionalProperties": false
+          },
+          "things": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "object": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 81
+                },
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                },
+                "name": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string",
+                  "description": "Its kind's word, e.g. Room"
+                },
+                "plural": {
+                  "type": "string"
+                },
+                "as": {
+                  "type": "string",
+                  "enum": ["business", "staffed", "own"],
+                  "description": "business: the location's hours; staffed: only while someone is on; own: its own"
+                },
+                "own": {
+                  "anyOf": [
+                    {
+                      "maxItems": 50,
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "from": {
+                            "type": "string",
+                            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+                            "description": "A time on the location's own clock, HH:MM"
+                          },
+                          "to": {
+                            "type": "string",
+                            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+                            "description": "HH:MM. At or before `from`, it runs into the next day; the same as `from` is 24 hours"
+                          },
+                          "days": {
+                            "description": "The weekdays it starts on"
+                          }
+                        },
+                        "required": ["from", "to", "days"],
+                        "additionalProperties": false
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "For `own`: its weekly hours, or null when none are set yet"
+                },
+                "now": {
+                  "type": ["boolean", "null"]
+                },
+                "changesAt": {
+                  "type": ["string", "null"]
+                },
+                "why": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": ["staffed", "closed"]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Why it is shut now, when it is"
+                }
+              },
+              "required": [
+                "object",
+                "id",
+                "name",
+                "label",
+                "plural",
+                "as",
+                "own",
+                "now",
+                "changesAt",
+                "why"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "comingUp": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "date": {
+                  "type": "string"
+                },
+                "until": {
+                  "type": "string"
+                },
+                "name": {
+                  "description": "Null: closed, with no name given",
+                  "type": ["string", "null"]
+                },
+                "open": {
+                  "type": "object",
+                  "properties": {
+                    "as": {
+                      "type": "string",
+                      "enum": ["usual", "hours", "closed"]
+                    },
+                    "hours": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "from": {
+                            "type": "string",
+                            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+                            "description": "A time on the location's own clock, HH:MM"
+                          },
+                          "to": {
+                            "type": "string",
+                            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+                            "description": "HH:MM. At or before `from`, it runs into the next day; the same as `from` is 24 hours"
+                          }
+                        },
+                        "required": ["from", "to"],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": ["as", "hours"],
+                  "additionalProperties": false
+                },
+                "staffed": {
+                  "type": "object",
+                  "properties": {
+                    "as": {
+                      "type": "string",
+                      "enum": ["usual", "hours", "closed"]
+                    },
+                    "hours": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "from": {
+                            "type": "string",
+                            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+                            "description": "A time on the location's own clock, HH:MM"
+                          },
+                          "to": {
+                            "type": "string",
+                            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+                            "description": "HH:MM. At or before `from`, it runs into the next day; the same as `from` is 24 hours"
+                          }
+                        },
+                        "required": ["from", "to"],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": ["as", "hours"],
+                  "additionalProperties": false
+                },
+                "classes": {
+                  "type": "boolean",
+                  "description": "Whether the day's classes run"
+                }
+              },
+              "required": ["date", "until", "name", "open", "staffed", "classes"],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": ["location", "at", "today", "open", "staffed", "week", "things", "comingUp"],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
       "name": "order.applyCode",
       "description": "Put a promo code on a pending order whose payment page has not opened. The host works out what it takes off from the discount it names, for the order's own buyer and lines: the better for the buyer of the code and any price that applies by itself (a membership's) is the deal, and only one deal is on an order (a staff discount may be added on top). A code that does not apply is refused with one answer, rule code_not_valid, whatever the reason (unknown, ended, used up, not for this buyer or these items), and nothing changes. A code never makes an order free. A signed-in customer changes their own orders; a guest passes the order's token. Returns the order, its deal and whether the code is it.",
       "risk": "write",

@@ -313,6 +313,8 @@ export default defineExtension({
       "staffing.week",
       // A wall screen's classes: the booking system's timetable file (stage 83 step 5).
       "outside.classes",
+      // A special day (stage 145): whether that date has hours of its own.
+      "openingHours.day.get",
     ],
     modules: ["ops", "routine-mail", "email-send", "storage"],
   },

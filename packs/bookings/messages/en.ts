@@ -41,6 +41,7 @@ export const WORDS: Record<string, string> = {
   "gym.app.class.leaveWaitlist": "Leave the waitlist",
   "gym.app.class.seeMemberships": "See memberships",
   "gym.app.newCodeIn": "New code in {seconds} seconds",
+  "gym.app.openingHours": "Opening hours",
   "gym.app.tab.account": "Account",
   "gym.app.tab.bookings": "Bookings",
   "gym.app.tab.classes": "Classes",
