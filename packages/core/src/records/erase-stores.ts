@@ -32,6 +32,7 @@ import { clearPublishedTextWrite, publishedTextWrites } from "../content/publish
 import { getObject } from "../fields/index.ts";
 import type { HandlerContext } from "../operation.ts";
 import { changeOrder } from "../orders/orders.ts";
+import { queueEraseCredit } from "../stored-value/people.ts";
 import { numberHashesOf } from "../texts/history.ts";
 import { chunk, jsonList } from "./common.ts";
 import {
@@ -1209,6 +1210,7 @@ export async function queueEraseOrders(ctx: HandlerContext, s: StoreSubject): Pr
                     "order.unadjust",
                     "order.recordPayment",
                     "order.recordRefund",
+                    "order.refundAsCredit",
                   ]),
                   sql<SqlBool>`a.input ->> 'id' IN ${orderIds}`,
                 ]),
@@ -1237,6 +1239,9 @@ export async function queueEraseOrders(ctx: HandlerContext, s: StoreSubject): Pr
       await changeOrder(ctx, row, "cancelled", { person_id: null }, "host");
     }
   }
+  // Their credit and the gift cards they bought or were sent (stage 155, ADR 2150): before the
+  // orders lose their addresses below, which say whose a guest's gift card was.
+  await queueEraseCredit(ctx, s.recordIds, s.addresses);
   // An unconfirmed checkout is closed when it is theirs, or when they are its payer (who would be
   // charged), whoever the holder is (a guardian paying for a child). A holder-only erase with a
   // live payer leaves the payer's checkout open.

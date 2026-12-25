@@ -3,6 +3,7 @@
 // can turn it into a JSON manifest, validate it, diff it and reconcile it to tables.
 import type { z } from "zod";
 import type { AcknowledgeSpec } from "./acknowledge.ts";
+import type { AgesOfSpec, AgesSpec } from "./ages.ts";
 import type { AgreementsSpec, HealthNotesSpec } from "./agreements.ts";
 import type { AllowanceSpec } from "./allowance.ts";
 import type { AutomationSpec } from "./automation.ts";
@@ -16,6 +17,7 @@ import type { DocumentRuleSpec } from "./document-rules.ts";
 import type { FieldTypeName } from "./field-types.ts";
 import type { IntakeSpec } from "./intake.ts";
 import type { JourneySignalSpec } from "./journey-signals.ts";
+import type { KeepsHoursSpec } from "./keeps-hours.ts";
 import type { LimitsSpec } from "./limits.ts";
 import type { AgreeSpec, LocatedSpec } from "./located.ts";
 import type { FieldFormat } from "./manifest.ts";
@@ -24,6 +26,7 @@ import type { MessageBlanksObjectSpec } from "./message-blanks.ts";
 import type { MineSpec } from "./mine.ts";
 import type { OccupiesSpec } from "./occupies.ts";
 import type { PartiesSpec } from "./parties.ts";
+import type { PersonRulesSpec } from "./person-rules.ts";
 import type { QuotedSpec } from "./quoted.ts";
 import type { RecurringScheduleSpec } from "./recurring.ts";
 import type { RoutineMailModule, RoutineMailSpec } from "./routine-mail.ts";
@@ -419,10 +422,25 @@ export interface ObjectSpec {
    */
   agreements?: AgreementsSpec;
   /**
+   * Who it is for by age (see AgesSpec, ADR 2041): the fields that hold its youngest and oldest
+   * age. Checked when someone buys it, and on the records that name it with `agesOf`.
+   */
+  ages?: AgesSpec;
+  /**
+   * A record checked against the ages of what it is for (see AgesOfSpec, ADR 2041): a booking
+   * against its class's type, on the day of the class. The host refuses it for every caller.
+   */
+  agesOf?: AgesOfSpec;
+  /**
    * A health-note list (see HealthNotesSpec, ADR 0643): this object's records make a list staff
    * read (a class's bookings), on which the host may mark a yes on someone's health form.
    */
   healthNotes?: HealthNotesSpec;
+  /**
+   * Records that book a Person (see PersonRulesSpec, ADR 2060): the host asks whether they may
+   * book now (on hold, or limited) before one is made, whoever makes it. Shipped extensions only.
+   */
+  personRules?: PersonRulesSpec;
   /** A fixed state machine (see StatesSpec, ADR 0425). An object has stages or states, not both. */
   states?: StatesSpec;
   /**
@@ -480,6 +498,12 @@ export interface ObjectSpec {
    * record on the same thing at an overlapping time, whatever object it is.
    */
   occupies?: OccupiesSpec;
+  /**
+   * When a record is open (see KeepsHoursSpec, ADR 2051): a select field saying whether a room
+   * keeps the business's hours, only its staffed hours, or its own. The host answers whether it
+   * is open now (`openingHours.now`).
+   */
+  keepsHours?: KeepsHoursSpec;
   /**
    * Which location each record is at (see LocatedSpec, ADR 0911): a required relation to one
    * location, or `relation.field` reaching one. The host fills it while there is one open
@@ -1880,8 +1904,8 @@ export interface PortalSectionSpec {
   /** The app's block: a native block of this pack (`<id>-native-<name>`), and its component. */
   native?: { block: string; export: string };
   /**
-   * Where it sits among the sections, lower first: 1 to 59, so a pack's come before the base
-   * sections (Orders at 60 onward).
+   * Where it sits among the sections, lower first: 1 to 59, so a pack's come after Calendar
+   * and before the other base sections (Orders at 60 onward).
    */
   order: number;
   /**

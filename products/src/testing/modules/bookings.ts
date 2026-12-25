@@ -1,6 +1,6 @@
 import { expect } from "vitest";
 import type { ProductHost } from "../index.ts";
-import { create, get, HOUR, holding, type Journey, MINUTE, ZONE } from "./journey.ts";
+import { create, dateOf, get, HOUR, holding, type Journey, MINUTE, ZONE } from "./journey.ts";
 
 /**
  * With no limit set, nothing is asked of whoever books them in. With one, staff read which rule it
@@ -30,11 +30,18 @@ async function limited(host: ProductHost, classType: string, personId: string): 
     result: "confirm",
     rules: [{ code: "most_at_once", message: "They have 2 classes booked, the most at once." }],
   });
-  expect((await book({ ...third, anyway: { reason: "Asked nicely" } })).result).toBe("booked");
+  expect(
+    (await book({ ...third, anyway: { rules: ["most_at_once"], reason: "Asked nicely" } })).result,
+  ).toBe("booked");
   await settings({ mostAtOnce: null });
 }
 
-/** A session goes on the timetable, a customer books it and pays at the desk, and is ticked in. */
+/**
+ * A session goes on the timetable, a customer books it and pays at the desk, and is ticked in. Then
+ * their bookings go on hold: refused at the desk, booked anyway with a reason, and free again.
+ * Then a room is open only while someone is on, and a day the business is closed cancels that
+ * day's session once the person has been told how many are booked on it (stage 145).
+ */
 export const bookings: Journey = async (host) => {
   const type = await create(host.admin, "bookings.classtype", { name: "Saturday session" });
   const startsAt = new Date(Date.now() + 5 * MINUTE);
@@ -66,4 +73,92 @@ export const bookings: Journey = async (host) => {
   );
   const after = await get(host.admin, "bookings.booking", booked.bookingId);
   expect(after.values.state).toBe("attended");
+
+  // On hold (stage 146, ADR 2060): one rule for whatever the business books.
+  const next = await create(host.admin, "bookings.class", {
+    classType: type.id,
+    startsAt: new Date(startsAt.getTime() + 24 * HOUR).toISOString(),
+    endsAt: new Date(startsAt.getTime() + 25 * HOUR).toISOString(),
+    timezone: ZONE,
+    places: 6,
+  });
+  const bookNext = (more: object = {}) =>
+    host.staff.call<{ result: string; reason?: string; message?: string }>("x.bookings.bookFor", {
+      classId: next.id,
+      personId: customer.personId,
+      paidAtDesk: true,
+      ...more,
+    });
+  const hold = await host.admin.call<{ id: string }>("person.hold.start", {
+    personId: customer.personId,
+    covers: "bookings",
+    note: "Spoke on the phone",
+  });
+  const refused = await bookNext();
+  expect(refused).toMatchObject({ result: "refused", reason: "on_hold" });
+  expect(JSON.stringify(refused)).not.toContain("Spoke on the phone");
+  const passed = await bookNext({
+    anyway: { rules: ["person_on_hold"], reason: "Agreed with the manager" },
+  });
+  expect(passed.result).toBe("booked");
+  await host.admin.call("person.hold.end", { id: hold.id });
+  const may = await host.staff.call<{ items: { book: boolean }[] }>("person.may", {
+    personIds: [customer.personId],
+  });
+  expect(may.items[0]?.book).toBe(true);
+
+  // --- Opening hours, a room's hours and a day the business is closed ---
+  const room = await create(host.admin, "bookings.room", { name: "Back room" });
+  const everyDay = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
+  await host.admin.call("openingHours.set", {
+    open: [{ days: everyDay, from: "00:00", to: "00:00" }],
+    staffed: [],
+    things: [{ object: "bookings.room", id: room.id, as: "staffed" }],
+  });
+  const later = new Date(startsAt.getTime() + 20 * 24 * HOUR);
+  const off = await create(host.admin, "bookings.class", {
+    classType: type.id,
+    startsAt: later.toISOString(),
+    endsAt: new Date(later.getTime() + HOUR).toISOString(),
+    timezone: ZONE,
+    places: 6,
+  });
+  const second = await host.staff.call<{ bookingId: string }>("x.bookings.bookFor", {
+    classId: off.id,
+    personId: customer.personId,
+    paidAtDesk: true,
+  });
+  const date = dateOf(later);
+  const closing = {
+    date,
+    name: "Annual clean",
+    open: { as: "closed", hours: [] },
+    staffed: { as: "closed", hours: [] },
+    classes: "cancel",
+  };
+  const unsaid = await host.admin.refused("openingHours.day.set", closing);
+  expect(unsaid?.details).toMatchObject({ rule: "special_day_confirm", count: 1, people: 1 });
+  await host.admin.call("openingHours.day.set", { ...closing, confirm: { classes: 1, people: 1 } });
+  const cancelled = await get(host.admin, "bookings.booking", second.bookingId);
+  expect(cancelled.values.state).not.toBe("booked");
+  // The timetable says the same day is closed, and the customer reads both.
+  const day = await host.staff.call<{ closed: unknown }>("x.bookings.day", {
+    date,
+    timeZone: ZONE,
+  });
+  expect(day.closed).not.toBeNull();
+  const now = await customer.call<{
+    open: unknown;
+    staffed: unknown;
+    things: unknown[];
+    comingUp: unknown[];
+  }>("openingHours.now", {});
+  expect(now.open).toMatchObject({ now: true, always: true });
+  expect(now.staffed).toMatchObject({ now: false });
+  expect(now.things).toContainEqual(
+    expect.objectContaining({ name: "Back room", now: false, why: "staffed" }),
+  );
+  expect(now.comingUp).toContainEqual(
+    expect.objectContaining({ date, name: "Annual clean", classes: false }),
+  );
 };

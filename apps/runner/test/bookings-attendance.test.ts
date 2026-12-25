@@ -804,7 +804,11 @@ describe("moving people (criterion 11)", () => {
       await run<Out>("x.bookings.move", { bookingId: soon, toClassId: far }, staff()),
     ).toMatchObject({ result: "confirm", rules: [{ code: "not_open" }] });
     expect(
-      await run<Out>("x.bookings.move", { bookingId: soon, toClassId: far, anyway: {} }, staff()),
+      await run<Out>(
+        "x.bookings.move",
+        { bookingId: soon, toClassId: far, anyway: { rules: ["not_open"] } },
+        staff(),
+      ),
     ).toMatchObject({ result: "refused", reason: "no_use", detail: "ended" });
     expect(await stateOf(soon)).toBe("booked");
     expect(await left(briefPass)).toBe(4);

@@ -3,11 +3,13 @@
 // they book somebody anyway. The rules are the host's; it answers capacity.entry and refuses the
 // write, and this only words what it said.
 import {
+  type Anyway,
   type ExtensionContext,
   formatClock,
   formatDay,
   type LimitRule,
   OpsCallError,
+  throughAnyway,
   z,
 } from "@composable-os/sdk";
 
@@ -57,18 +59,15 @@ export const rulePassed = z.object({
   message: z.string().describe("The rule in words, for the person booking them in"),
 });
 
-/** Going past a rule, on a tool staff call. */
-export const anywayInput = z
-  .object({ reason: z.string().trim().max(500).optional().describe("Why, when they say") })
-  .optional()
-  .describe(
-    "Go on past the rules the confirm answer named; kept on the booking and in the audit log",
-  );
-
 /** Staff are told what a booking passes before it is made. */
 export const passesRules = z.object({
   result: z.literal("confirm"),
-  rules: z.array(rulePassed).describe("What stops a customer booking this; staff may go on"),
+  rules: z
+    .array(rulePassed)
+    .describe(
+      "What stops a customer booking this. A person on the staff may go on: ask again with these " +
+        "codes in anyway.rules",
+    ),
 });
 
 /** The plan that covers more than theirs, offered when its visits are used up. */
@@ -191,16 +190,51 @@ export async function rulesPassed(
   return out;
 }
 
-/** What a booking staff make past rules keeps: why, and which. */
-export function anywayValues(
-  rules: readonly { code: RuleCode }[],
-  anyway: { reason?: string | undefined } | undefined,
-): Record<string, unknown> {
-  if (!rules.length) return {};
-  return {
-    anywayRules: rules.map((rule) => rule.code),
-    ...(anyway?.reason ? { anywayReason: anyway.reason } : {}),
-  };
+/**
+ * Books someone in, or answers with the rules staff were not shown yet (ADR 2131). Their bookings
+ * being on hold is said first, as the host says it first (ADR 2060). `make` takes the values the
+ * booking keeps of what it passed: these rules, and those the host refused with that staff named.
+ */
+export async function pastRules<T>(
+  ctx: Ctx,
+  booking: { classId: string; person: string | null; leaving?: string },
+  anyway: Anyway | undefined,
+  make: (past: { anywayRules?: string[]; anywayReason?: string }) => Promise<T>,
+): Promise<{ made: T } | { asks: z.infer<typeof passesRules> } | { held: HeldNow }> {
+  const { classId, person, leaving } = booking;
+  const rules = person ? await rulesPassed(ctx, classId, person, leaving) : [];
+  const shown = (code: string) => anyway?.rules.some((rule) => rule === code) === true;
+  const unshown = rules.filter((rule) => !shown(rule.code));
+  if (person && unshown.length) {
+    const { items } = await ctx.ops.call<{
+      items: { book: boolean; bookFrom: string | null; message: string | null }[];
+    }>("person.may", { personIds: [person] });
+    const may = items[0];
+    if (may && !may.book && !shown("person_on_hold")) {
+      return {
+        held: { message: may.message ?? "Their bookings are on hold.", until: may.bookFrom },
+      };
+    }
+    return { asks: { result: "confirm", rules: unshown } };
+  }
+  const codes = rules.map((rule) => rule.code);
+  const made = await throughAnyway(anyway, (past) =>
+    make(
+      codes.length
+        ? {
+            anywayRules: [...codes, ...(past.anywayRules ?? [])],
+            ...(anyway?.reason ? { anywayReason: anyway.reason } : {}),
+          }
+        : past,
+    ),
+  );
+  return { made };
+}
+
+/** Someone's bookings are on hold, as `person.may` says it to a pack: never why. */
+export interface HeldNow {
+  message: string;
+  until: string | null;
 }
 
 // --- A member's refusal -----------------------------------------------------------------------------

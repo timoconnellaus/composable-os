@@ -105,9 +105,14 @@ describe("default closed (criterion 1)", () => {
       "content.preview",
       // Stage 38 (ADR 0700): published words, searched as the public reads them.
       "content.search",
+      // Stage 155 (ADR 2150): their own credit and their children's; gift cards (ADR 2152).
+      "credit.mine",
       // Stage 34 step 4 (ADR 0693): whether a promo code applies to a basket; one answer for
       // every reason it does not.
       "discount.check",
+      "giftCard.add",
+      "giftCard.buy",
+      "giftCard.forSale",
       // Stage 35 step 8 (ADR 1640): an invoice read and paid by its link (or its quote's).
       "invoice.checkout",
       "invoice.view",
@@ -123,10 +128,14 @@ describe("default closed (criterion 1)", () => {
       "me.agreements.pdf",
       // Stage 48 step 4 (ADR 0711): what needs their attention, worked out in core.
       "me.attention",
+      // Stage 144 (ADR 2040): their own date of birth, and their live dependants'.
+      "me.birthDate.get",
+      "me.birthDate.set",
       // Stage 53 step 7 (ADR 0803): their own birthday.
       "me.birthday.get",
       "me.birthday.set",
       // Stage 62 step 1 (ADR 0890): their own calendar link, made by them alone.
+      "me.calendar",
       "me.calendarFeed.revoke",
       "me.calendarFeed.rotate",
       "me.calendarFeed.status",
@@ -145,6 +154,8 @@ describe("default closed (criterion 1)", () => {
       // Stage 31a step 6 (ADR 0540): their own family, the children staff linked to them.
       "me.family",
       "me.get",
+      // On hold (stage 146, ADR 2060): may they, or a live dependant, book now, from core tables.
+      "me.may",
       // Stage 30 step 3 (ADR 0673): checking one of their own numbers by a code sent to it.
       "me.phone.check",
       "me.phone.startCheck",
@@ -162,8 +173,11 @@ describe("default closed (criterion 1)", () => {
       "media.serve",
       "my.get",
       "my.list",
+      // Stage 145 (ADR 2050): when the business is open and staffed.
+      "openingHours.now",
       // Stage 34 step 4 (ADR 0693): a promo code on their own pending order, and off it.
       "order.applyCode",
+      "order.applyGiftCard",
       // Stage 25 (ADR 0428): a customer starts, reads and cancels their own orders.
       "order.cancel",
       "order.checkout",
@@ -172,13 +186,20 @@ describe("default closed (criterion 1)", () => {
       "order.get",
       "order.quote",
       "order.removeCode",
+      "order.removeGiftCard",
       "order.start",
+      // Stage 155 (ADR 2151): what a checkout would charge, before it opens.
+      "order.toPay",
       "order.view",
+      // Stage 144 (ADR 2041): which plans and classes fit the caller, or a live dependant.
+      "person.agesFit",
       // Stage 35 step 6 (ADR 0736): the quote's customer accepts or declines it by its link.
       "quote.accept",
       "quote.decline",
       // Stage 35 step 8 (ADR 1640): the quote read by its link, without an account.
       "quote.view",
+      // Stage 141 (ADR 0402, amended 2026-12-25): whether the business's phone app is light or dark.
+      "settings.memberApp",
       // Stage 100 (ADR 0402, amended 2026-12-22): the organisation's time zone alone, its day.
       "settings.timezone",
       // Stage 37 step 1 (ADR 0680): whether a thing in stock can be bought, by its `show`.
@@ -225,19 +246,28 @@ describe("default closed (criterion 1)", () => {
       // Stage 34 step 4 (ADR 0693): a promo code checked against a basket, and put on or taken
       // off a guest's pending order by its token.
       "discount.check",
+      // Stage 155 (ADR 2152): a guest buys a gift card, and uses one by its code.
+      "giftCard.buy",
+      "giftCard.forSale",
       // Stage 35 step 8 (ADR 1640): an invoice read and paid by its link (or its quote's).
       "invoice.checkout",
       "invoice.view",
       "media.play",
       "media.serve",
+      // Stage 145 (ADR 2050): the website says the opening hours.
+      "openingHours.now",
       "order.applyCode",
+      "order.applyGiftCard",
       "order.checkout",
       // Stage 37 step 3: a guest's delivery by the order's token (ADR 0682), a basket's quote
       // (ADR 0683).
       "order.delivery.get",
       "order.quote",
       "order.removeCode",
+      "order.removeGiftCard",
       "order.start",
+      // Stage 155 (ADR 2151): what a checkout would charge, before it opens.
+      "order.toPay",
       "order.view",
       // Stage 35 step 6 (ADR 0736): a quote's link, without an account.
       "quote.accept",
@@ -536,6 +566,9 @@ describe("the closed handler context (ADR 0413)", () => {
       "content.preview",
       // Stage 38 (ADR 0700): published words, searched as the public reads them.
       "content.search",
+      // Stage 155 (ADRs 2150, 2152): the ledger of credit and gift cards is core tables, read for
+      // the caller, a child they act for, the order they name or the code they typed only.
+      "credit.mine",
       // Stage 44 step 6 (ADR 0649): the desk origin's calls keep the database: an enrolled
       // device, a desk session and its acceptances are core tables, read for the request's own
       // credential and token only.
@@ -550,6 +583,9 @@ describe("the closed handler context (ADR 0413)", () => {
       // records and their uses read org-wide).
       "discount.check",
       "fixture.bookkeeping",
+      "giftCard.add",
+      "giftCard.buy",
+      "giftCard.forSale",
       // Stage 39 step 4 (ADR 0753): the hand-over page's calls keep the database: a hand-over and
       // a record's acceptance are core tables, read for the request's own cookie only, and the
       // record's facts are the host's own change.
@@ -577,10 +613,14 @@ describe("the closed handler context (ADR 0413)", () => {
       "me.agreements.pdf",
       // Stage 48 step 4 (ADR 0711): it reads the host's subscription, order and allowance rows.
       "me.attention",
+      // Stage 144 (ADR 2040): a date of birth is a core table: the caller's own or a dependant's.
+      "me.birthDate.get",
+      "me.birthDate.set",
       // Stage 53 step 7 (ADR 0803): a birthday is in no view the seam reads; the caller's own.
       "me.birthday.get",
       "me.birthday.set",
       // Stage 62 step 1 (ADR 0890): the calendar link is a core table, the caller's own account's.
+      "me.calendar",
       "me.calendarFeed.revoke",
       "me.calendarFeed.rotate",
       "me.calendarFeed.status",
@@ -597,6 +637,8 @@ describe("the closed handler context (ADR 0413)", () => {
       // Stage 48 (ADR 0712): the account's address change, its sessions and the Person's emails.
       "me.email.change",
       "me.email.confirm",
+      // On hold (stage 146, ADR 2060): may they, or a live dependant, book now, from core tables.
+      "me.may",
       // Stage 30 step 3 (ADR 0673): the check's own rows, and the code sent after the commit.
       "me.phone.check",
       "me.phone.startCheck",
@@ -611,8 +653,11 @@ describe("the closed handler context (ADR 0413)", () => {
       // Stage 42 (ADR 0476) and stage 28 (ADR 0444): they read which records show an item.
       "media.play",
       "media.serve",
+      // Stage 145 (ADR 2050): the hours and the closed dates; rooms go through the seam.
+      "openingHours.now",
       // Stage 34 step 4 (ADR 0693): the host reprices the caller's own pending order with a code.
       "order.applyCode",
+      "order.applyGiftCard",
       // Stage 25 (ADR 0428): the host itself starts and changes an order for the caller.
       "order.cancel",
       "order.checkout",
@@ -621,10 +666,15 @@ describe("the closed handler context (ADR 0413)", () => {
       "order.delivery.get",
       "order.quote",
       "order.removeCode",
+      "order.removeGiftCard",
       "order.start",
       // Stage 31a step 8 (ADR 0560): the host makes a drop-in booking held with its order.
       "order.startHeld",
+      // Stage 155 (ADR 2151): what a checkout would charge, before it opens.
+      "order.toPay",
       "order.view",
+      // Stage 144 (ADR 2041): which plans and classes fit the caller, or a live dependant.
+      "person.agesFit",
       // Stage 43 step 3 (ADR 0581): a practitioner's own account row, read by the principal's id.
       "practitioner.me",
       // Stage 35 step 6 (ADR 0736): the quote read by its token's hash, its acceptance and deposit
@@ -642,6 +692,8 @@ describe("the closed handler context (ADR 0413)", () => {
       // A picture of the library for a slide (issue #851), read org-wide as media.serve reads it.
       "screen.picture",
       "screen.select",
+      // Stage 141 (ADR 2011): one row of core_settings, the phone app's look, and what is offered.
+      "settings.memberApp",
       // Stage 100 (ADR 0402, amended 2026-12-22): one row of core_settings, the time zone.
       "settings.timezone",
       // Stage 49 step 4 (ADR 0763): free times read open hours, time off and the time and room

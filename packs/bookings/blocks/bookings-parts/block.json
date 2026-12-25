@@ -16,8 +16,6 @@
   "dependsOn": [
     "ui-alert",
     "ui-button",
-    "ui-field",
-    "ui-input",
     "ui-item-sheet",
     "ui-page-layout",
     "ui-queue",

@@ -5,6 +5,7 @@ import {
   addDays,
   type DemoOptions,
   type DemoStep,
+  defined,
   type Find,
   imports,
   localInstant,
@@ -26,6 +27,8 @@ export const CLASS_TYPES = [
   { key: "handstands", name: "Handstands", colour: "#9333ea" },
   { key: "kettlebells", name: "Kettlebell Conditioning", colour: "#ea580c" },
   { key: "open", name: "Open Gym", colour: "#64748b" },
+  // For some ages only (stage 144): nobody older or younger is booked in without a "Book anyway".
+  { key: "barbell", name: "Barbell Basics", colour: "#b91c1c", ages: { from: 16, to: null } },
 ] as const;
 export type ClassTypeKey = (typeof CLASS_TYPES)[number]["key"];
 
@@ -144,6 +147,23 @@ export const SERIES: readonly SeriesPlan[] = [
   },
 ];
 
+/**
+ * The weekly classes with ages. The adults above have no date of birth on file, so none of them is
+ * booked into these; the people in ages.ts are.
+ */
+export const AGED_SERIES: readonly SeriesPlan[] = [
+  {
+    key: "barbell",
+    type: "barbell",
+    days: [3],
+    time: "17:00",
+    length: 60,
+    room: "rig",
+    coach: "marcus",
+    places: 8,
+  },
+];
+
 /** How far back the timetable starts: nine weeks, so eight full weeks of history. */
 export const HISTORY_DAYS = 63;
 
@@ -159,11 +179,15 @@ export interface PlannedClass {
 }
 
 /** Every class the timetable makes from HISTORY_DAYS back to `ahead` days ahead. */
-export function plannedClasses(o: DemoOptions, ahead: number): PlannedClass[] {
+export function plannedClasses(
+  o: DemoOptions,
+  ahead: number,
+  weekly: readonly SeriesPlan[] = SERIES,
+): PlannedClass[] {
   const out: PlannedClass[] = [];
   for (let offset = -HISTORY_DAYS; offset <= ahead; offset++) {
     const date = addDays(o.anchor, offset);
-    for (const series of SERIES) {
+    for (const series of weekly) {
       if (!series.days.includes(weekday(date))) continue;
       const startsAt = localInstant(date, series.time, o.timeZone);
       out.push({
@@ -190,6 +214,8 @@ export function classRef(c: PlannedClass): Find {
   };
 }
 
+const EVERY_SERIES = [...SERIES, ...AGED_SERIES];
+
 export function timetableSteps(o: DemoOptions): DemoStep[] {
   const first = addDays(o.anchor, -HISTORY_DAYS);
   const startedAt = localInstant(first, "05:00", o.timeZone);
@@ -203,7 +229,15 @@ export function timetableSteps(o: DemoOptions): DemoStep[] {
       "bookings.classtype",
       CLASS_TYPES.map((t, i) => ({
         key: `classtype:${t.key}`,
-        values: { name: t.name, order: i + 1, colour: t.colour, closesMinutes: 30 },
+        values: defined({
+          name: t.name,
+          order: i + 1,
+          colour: t.colour,
+          closesMinutes: 30,
+          agesFrom: "ages" in t ? t.ages.from : undefined,
+          agesTo: "ages" in t ? (t.ages.to ?? undefined) : undefined,
+          agesIn: "ages" in t ? "years" : undefined,
+        }),
       })),
       { at: startedAt },
     ),
@@ -217,7 +251,7 @@ export function timetableSteps(o: DemoOptions): DemoStep[] {
     ),
     ...imports(
       "bookings.series",
-      SERIES.map((s) => ({
+      EVERY_SERIES.map((s) => ({
         key: `series:${s.key}`,
         values: {
           classType: ref(`classtype:${s.type}`),
@@ -238,7 +272,7 @@ export function timetableSteps(o: DemoOptions): DemoStep[] {
   // The host makes each series' classes as its own minute cron does: nine weeks back (up to its
   // horizon), then a week back and today, which carry them to eight weeks ahead.
   for (const at of [startedAt, localInstant(addDays(o.anchor, -7), "05:00", o.timeZone)]) {
-    for (const s of SERIES) {
+    for (const s of EVERY_SERIES) {
       steps.push({
         key: `generate:${s.key}:${at.slice(0, 10)}`,
         op: "recurring.generate",
@@ -248,7 +282,7 @@ export function timetableSteps(o: DemoOptions): DemoStep[] {
       });
     }
   }
-  for (const s of SERIES) {
+  for (const s of EVERY_SERIES) {
     steps.push({
       key: `generate:${s.key}:now`,
       op: "recurring.generate",
@@ -269,5 +303,42 @@ export function timetableSteps(o: DemoOptions): DemoStep[] {
       },
     ]),
   );
+  steps.push(...hoursSteps(o));
   return steps;
+}
+
+/**
+ * When the gym is open and when someone is on (stage 145): open day and night, staffed twice a
+ * weekday and on Saturday morning, the rig room only while staffed, and a day with nobody on. They
+ * are settings, not records, so Clear leaves them as it leaves the checklists.
+ */
+function hoursSteps(o: DemoOptions): DemoStep[] {
+  const weekdays = WEEKDAY_KEYS.slice(0, 5);
+  return [
+    {
+      key: "hours:week",
+      op: "openingHours.set",
+      input: {
+        open: [{ days: [...WEEKDAY_KEYS], from: "00:00", to: "00:00" }],
+        staffed: [
+          { days: weekdays, from: "06:00", to: "12:00" },
+          { days: weekdays, from: "15:30", to: "19:30" },
+          { days: ["sat"], from: "08:00", to: "12:00" },
+        ],
+        region: "AU-NSW",
+        things: [{ object: "bookings.room", id: ref("room:rig"), as: "staffed" }],
+      },
+    },
+    {
+      key: "hours:training",
+      op: "openingHours.day.set",
+      input: {
+        date: addDays(o.anchor, 10),
+        name: "Coach training",
+        open: { as: "usual", hours: [] },
+        staffed: { as: "closed", hours: [] },
+        classes: "keep",
+      },
+    },
+  ];
 }

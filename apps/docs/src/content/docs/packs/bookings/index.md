@@ -38,8 +38,9 @@ training, requires Bookings and assigns its class programs to Bookings' class ty
 - **Class type** (`bookings.classtype`): a kind of class (Strength, Yoga, Kids), with its name,
   order and colour, and its own rules when they differ from the organisation's: how many days
   ahead it opens, when booking closes, when a cancel is late, when the waitlist stops, when the
-  reminder goes, whether only staff book it, a drop-in price, and the set-up and pack-down
-  minutes counted in its coach's pay.
+  reminder goes, whether only staff book it, a drop-in price, the set-up and pack-down
+  minutes counted in its coach's pay, and the ages it is for (6 to 12, 16 and over; nobody is
+  left out until some are set).
 - **Series** (`bookings.series`): a class type on chosen weekdays at a local time, with its coach,
   room and places. The host makes its classes ahead of time. "New weekly class" asks the days and
   times as rows, one per time with its own days, and makes a series for each row: a class at 6 am
@@ -94,6 +95,17 @@ the host's operations and add no rules of their own.
 - A booking declares [`agreements`](/reference/behaviours/#agreements): when the business has
   attached a document (a waiver, a health form) to the booking point, nobody books without having
   agreed to it. See [Agreements](/capabilities/agreements/).
+- Class types and services declare [`ages`](/reference/behaviours/#ages), and a booking and an
+  appointment are checked against them ([`agesOf`](/reference/behaviours/#agesof)): the age counts
+  on the class's own day, whoever books, onto the waitlist and off it too. Someone with no date of
+  birth is asked for it once. A person on the staff may let one person past ("Book anyway"), which
+  the booking keeps with the reason; the assistant cannot.
+- A booking and an appointment declare
+  [`personRules`](/reference/behaviours/#personrules): the host refuses someone who is on hold, or
+  whom staff limited to other class types or hours, with one sentence wherever they are booked. The
+  front desk, a move and the waitlist show staff the same sentence in orange, and "Book anyway" books
+  them with a reason kept on the booking. Class lists say "On hold" beside a name, never why. A
+  waiter on hold when a place comes free is passed over and stays on the list.
 - A class declares [`staffed`](/reference/behaviours/#staffed) (its coach's shift, shared with
   [Rostering](/packs/rostering/)) and [`occupies`](/reference/behaviours/#occupies) (a room that
   takes one class at a time is never double booked).
@@ -108,7 +120,11 @@ the host's operations and add no rules of their own.
   unless booked paid at the desk. A cancel from "late from" (24 hours before unless the service
   says otherwise) is late and keeps the session, with no fee, as a no-show does; only a person
   excuses either, giving it back. 30 minutes after it ends the host marks one nobody marked as
-  attended.
+  attended. Its client, and a child's parent or guardian, read what, when, where, with whom and how it
+  stands, never the staff's note; the service's title is among it, so name a service in words its client
+  may see.
+- A booking and an appointment are entries in the customer's own calendar and in the private link their
+  phone's calendar app can follow (`calendarEntry`).
 - Messages are automations that email members through the `email-send` gatekeeper on what the
   host did, as [routine mail](/packs/bookings/messages/) an admin can turn off. A member's reply
   goes to the reply address an admin sets on Settings → Your business → Routine email, if one is set.
@@ -156,7 +172,8 @@ are booked, from the day view. It is placed in no menu: the screen says it leads
    or passes them over when nothing they hold can pay.
 4. **Cancel.** A member's cancel (`cancel`) is resolved by the host's clock to cancelled (use given
    back) or cancelled late (use kept); the preview shows which before it is confirmed.
-5. **Book for a child.** A parent with a family link books their child (`me.family`, `book`).
+5. **Book for a child.** A parent with a family link books their child (`me.family`, `book`). A
+   class for some ages goes by the child's age, not the parent's.
 6. **Drop in.** A visitor, or a member with nothing to spend, pays for one class on the web
    (`buy`); a paid drop-in cancelled in time, or by the business, owes the money back, which a
    person approves.
@@ -200,11 +217,16 @@ Stage 31a's steps 3 to 9, as the code has them:
   paying from a pass or at the desk, late cancels and no-shows with no fee, excusing, moving,
   reassigning and the coaches' day, under `bookings:desk` or the grantable
   `bookings:appointments`;
+- the member's Calendar tab (stage 142): everything booked for them and their children, by any pack, with
+  a class booking's own page to change or cancel it (`bookings-native-calendar`);
 - feedback after a class by a personal link to a Forms form (stage 29's step 5);
 - the member's check-in code and PIN in the gym's app (stage 96 step 9, the `bookings-native-check-in`
   block): the code from the host's `me.code`, asked for again as it changes, with the next class
   today, and the 4-digit PIN for the tablet at the door, set with `me.pin.set`; the same code on
   the gym's website (the `bookings-check-in-code` block), its QR drawn by the site;
+- the member's phone app with its five tabs (stage 141, the `bookings-native-member-app` block):
+  Home (the next booking, then the news), Book (the timetable), Calendar (the member's bookings),
+  Training and Account. The app fills Training, the news and whatever other packs add, by slots;
 - today's classes on a wall screen (stage 83's step 5): the `bookings.classes` view, read from
   the booking system's timetable as last loaded from its file, with each class's times, name and
   coach's first name.

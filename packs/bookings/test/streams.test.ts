@@ -94,8 +94,24 @@ function host(records: Record<string, Row[]> = RECORDS) {
       },
       "capacity.get": () => ({ status: "available", available: 14, places: 14 }),
       "capacity.entry": () => ({ entries: [] }),
+      "openingHours.day.get": hoursOf,
     },
   });
+}
+
+/** The host's special days (stage 145): one with nobody on, one with nothing changed. */
+function hoursOf(input: Record<string, unknown>) {
+  const usual = { as: "usual", hours: [] };
+  const days: Record<string, unknown> = {
+    "2030-05-03": {
+      name: "Coach training",
+      usual: false,
+      open: usual,
+      staffed: { as: "closed", hours: [] },
+    },
+    "2030-05-06": { name: "Labour Day", usual: true, open: usual, staffed: usual },
+  };
+  return { day: days[String(input.date)] ?? null };
 }
 
 describe("streams (test host)", () => {
@@ -111,17 +127,17 @@ describe("streams (test host)", () => {
       type: "relation",
       to: "bookings.stream",
     });
-    // Members and the public read the name and stream of a class type they can book, and nothing
+    // Members and the public read the name, stream and ages of a class type they can book, and nothing
     // of its rules; one booked by staff only is read by the member booked into it.
     expect(h.manifest.objects.classtype?.signedIn).toBeUndefined();
     expect(h.manifest.objects.classtype?.public).toEqual({
-      read: ["name", "order", "stream"],
+      read: ["name", "order", "stream", "agesFrom", "agesTo", "agesIn"],
       when: { field: "staffOnly", is: false },
     });
     expect(h.manifest.objects.classtype?.customerVia).toEqual({
       from: "bookings.booking",
       field: "classType",
-      read: ["name", "order", "stream"],
+      read: ["name", "order", "stream", "agesFrom", "agesTo", "agesIn"],
     });
   });
 
@@ -239,6 +255,7 @@ describe("streams (test host)", () => {
       {
         id: "ct_hips",
         name: "Morning Mobility",
+        ages: null,
         // Earliest first, the days in the week's order; an ended weekly class is not listed.
         times: [
           {
@@ -869,6 +886,7 @@ describe("streams (test host)", () => {
           },
           "recurring.close": (input) => ({ id: "clo_new", values: input.values }),
           "record.delete": () => ({ deleted: true }),
+          "openingHours.day.get": hoursOf,
         },
       });
     }
@@ -934,6 +952,15 @@ describe("streams (test host)", () => {
         { caller: STAFF },
       );
       expect(open).toMatchObject({ closed: null });
+      expect(open).toMatchObject({ special: null });
+      // A day with nobody on whose classes still run is said; a holiday on its usual hours is not.
+      const read = (date: string) =>
+        h.runTool("day", { date, timeZone: "Australia/Sydney" }, { caller: STAFF });
+      expect(await read("2030-05-03")).toMatchObject({
+        closed: null,
+        special: { name: "Coach training", shut: false, staffed: false },
+      });
+      expect(await read("2030-05-06")).toMatchObject({ special: null });
       expect(await h.runTool("openGym", { closureId: "clo_1" }, { caller: STAFF })).toEqual({
         result: "opened",
       });

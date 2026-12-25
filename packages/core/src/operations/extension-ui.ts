@@ -329,14 +329,20 @@ export const viewRecordViews = defineOperation({
     const byOrder = (a: RecordView, b: RecordView) => a.order - b.order || a.id.localeCompare(b.id);
     tabs.sort(byOrder);
     panels.sort(byOrder);
+    // What a person can book is shown where something here books a person (ADR 2060).
+    const books = manifests.some(({ manifest }) =>
+      Object.values(manifest.objects ?? {}).some((object) => object.personRules),
+    );
     const sections: (PageSection & { tab: string })[] = [
-      ...placedRecordSections(input.object, layout?.tabs).map((s) => ({
-        kind: "core" as const,
-        id: s.id,
-        label: s.label,
-        order: s.order,
-        tab: s.tab,
-      })),
+      ...placedRecordSections(input.object, layout?.tabs)
+        .filter((s) => s.needs !== "bookings" || books)
+        .map((s) => ({
+          kind: "core" as const,
+          id: s.id,
+          label: s.label,
+          order: s.order,
+          tab: s.tab,
+        })),
       // A declaration the host could not turn into a view is not drawn.
       ...[...tabs, ...panels]
         .filter((view): view is RecordView & { tab: string } => Boolean(view.spec && view.tab))

@@ -1,0 +1,11 @@
+{
+  "name": "native-account-credit",
+  "pack": null,
+  "skin": "native",
+  "operations": ["credit.mine", "giftCard.add"],
+  "files": ["credit.tsx", "LICENSE"],
+  "dependsOn": ["native-base"],
+  "packages": {
+    "@composable-os/client": "*"
+  }
+}

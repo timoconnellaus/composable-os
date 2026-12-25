@@ -69,6 +69,8 @@ function host(operations: Fakes = {}, plans: unknown[] = PLANS) {
       "public.list": (input) => ({ items: input.object === "memberships.plan" ? plans : [] }),
       "capacity.get": () => ({ status: "available", available: 4, places: 14 }),
       "capacity.entry": () => ({ entries: [entry()] }),
+      // Nobody is on hold.
+      "person.may": () => ({ items: [{ personId: "per_priya", book: true }] }),
       ...operations,
     },
   });
@@ -225,6 +227,7 @@ describe("staff see the line and carry on", () => {
     { code: "overlap", message: "They're in Spin at the same time." },
     { code: "most_at_once", message: "They have 4 classes booked, the most at once." },
   ];
+  const CODES = ["not_open", "overlap", "most_at_once"] as const;
   const created = (h: ReturnType<typeof host>) =>
     h.calls.filter((c) => c.operation === "record.create").map((c) => c.input);
 
@@ -239,7 +242,7 @@ describe("staff see the line and carry on", () => {
     expect(
       await h.runTool(
         "bookFor",
-        { ...input, anyway: { reason: "Making up for Monday" } },
+        { ...input, anyway: { rules: [...CODES], reason: "Making up for Monday" } },
         { caller: STAFF },
       ),
     ).toMatchObject({ result: "booked" });
@@ -251,9 +254,35 @@ describe("staff see the line and carry on", () => {
     });
   });
 
+  it("passes only the rules staff were shown, and asks about any other", async () => {
+    const h = host(passing);
+    const input = { classId: "cls_1", personId: "per_priya", anyway: { rules: ["not_open"] } };
+    expect(await h.runTool("bookFor", input, { caller: STAFF })).toEqual({
+      result: "confirm",
+      rules: RULES.filter((rule) => rule.code !== "not_open"),
+    });
+    expect(created(h)).toEqual([]);
+  });
+
+  it("says first that their bookings are on hold, and lets only a person past it", async () => {
+    const h = host({
+      ...passing,
+      "person.may": () => ({
+        items: [{ personId: "per_priya", book: false, bookFrom: null, message: "On hold." }],
+      }),
+    });
+    const input = { classId: "cls_1", personId: "per_priya" };
+    const ask = (actor: "human" | "assistant") =>
+      h.runTool("bookFor", input, { caller: { ...STAFF, actor } });
+    const held = { result: "refused", reason: "on_hold", message: "On hold." };
+    expect(await ask("human")).toMatchObject({ ...held, anyway: "person_on_hold" });
+    expect(await ask("assistant")).toMatchObject({ ...held, anyway: null });
+    expect(created(h)).toEqual([]);
+  });
+
   it("a reason is theirs to give; with nothing passed nothing is kept", async () => {
     const h = host(passing);
-    const input = { classId: "cls_1", personId: "per_priya", anyway: {} };
+    const input = { classId: "cls_1", personId: "per_priya", anyway: { rules: [...CODES] } };
     await h.runTool("bookFor", input, { caller: STAFF });
     expect(created(h)[0]).not.toHaveProperty("values.anywayReason");
     const plain = host();
@@ -286,13 +315,14 @@ describe("staff see the line and carry on", () => {
       person: "per_priya",
       leaving: "bkg_1",
     });
-    await h.runTool("move", { ...input, anyway: {} }, { caller: STAFF });
+    await h.runTool("move", { ...input, anyway: { rules: [...CODES] } }, { caller: STAFF });
     expect(created(h)[0]).toMatchObject({ values: { movedFrom: "bkg_1" } });
   });
 
   it("the codes kept on a booking are the ones a refusal gives, and staff only read them", () => {
     const { booking } = host().manifest.objects;
-    expect(booking?.fields.anywayRules?.options?.map((o) => o.value)).toEqual([...RULE_CODES]);
+    const kept = booking?.fields.anywayRules?.options?.map((o) => o.value);
+    expect(kept).toEqual(expect.arrayContaining([...RULE_CODES]));
     expect(booking?.customer?.read).not.toContain("anywayReason");
     expect(booking?.customer?.read).not.toContain("anywayRules");
   });

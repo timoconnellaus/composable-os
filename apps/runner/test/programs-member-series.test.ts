@@ -98,7 +98,7 @@ const bookFor = async (who: CustomerPrincipal, classId: string) =>
       await run<{ result: string }>(
         "x.bookings.bookFor",
         // The class is over a week ahead, before bookings open: the desk books it anyway.
-        { classId, personId: who.personId, paidAtDesk: true, anyway: {} },
+        { classId, personId: who.personId, paidAtDesk: true, anyway: { rules: ["not_open"] } },
         staff(admin),
       )
     ).result,

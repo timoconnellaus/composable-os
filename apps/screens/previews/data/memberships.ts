@@ -13,6 +13,7 @@ const anyDay = { classTypes: [], weekdays: [], fromMinute: null, untilMinute: nu
 
 export const plans: Out<"x.memberships.plans"> = {
   currency: "GBP",
+  for: { personId: "p_10", name: "Rachel Moore", self: true, age: null },
   plans: [
     {
       id: "plan_offpeak",
@@ -21,6 +22,8 @@ export const plans: Out<"x.memberships.plans"> = {
       description: "For flexible days: any class that starts between ten and four on a weekday.",
       price: 39,
       uses: 8,
+      ages: null,
+      fits: true,
       per: "month",
       trialDays: null,
       classTypes: [],
@@ -35,6 +38,8 @@ export const plans: Out<"x.memberships.plans"> = {
       description: "Three classes every week, any time, any class on the timetable.",
       price: 59,
       uses: 3,
+      ages: null,
+      fits: true,
       per: "week",
       trialDays: 7,
       ...anyDay,
@@ -46,6 +51,8 @@ export const plans: Out<"x.memberships.plans"> = {
       description: "Book as many classes as you like, plus a free guest pass each month.",
       price: 85,
       uses: null,
+      ages: null,
+      fits: true,
       per: null,
       trialDays: 7,
       ...anyDay,
@@ -55,6 +62,7 @@ export const plans: Out<"x.memberships.plans"> = {
 
 export const passTypes: Out<"x.memberships.passTypes"> = {
   currency: "GBP",
+  for: { personId: "p_10", name: "Rachel Moore", self: true, age: null },
   passTypes: [
     {
       id: "pt_intro",
@@ -63,6 +71,8 @@ export const passTypes: Out<"x.memberships.passTypes"> = {
       description: "New to the studio? Try every class for a week.",
       price: 25,
       uses: null,
+      ages: null,
+      fits: true,
       validDays: 7,
       onePerPerson: true,
       ...anyDay,
@@ -74,6 +84,8 @@ export const passTypes: Out<"x.memberships.passTypes"> = {
       description: null,
       price: 14,
       uses: 1,
+      ages: null,
+      fits: true,
       validDays: 30,
       onePerPerson: false,
       ...anyDay,
@@ -85,6 +97,8 @@ export const passTypes: Out<"x.memberships.passTypes"> = {
       description: "Ten classes to use within three months. Works out at £12 a class.",
       price: 120,
       uses: 10,
+      ages: null,
+      fits: true,
       validDays: 90,
       onePerPerson: false,
       ...anyDay,

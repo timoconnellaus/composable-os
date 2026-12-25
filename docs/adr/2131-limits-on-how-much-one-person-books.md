@@ -23,15 +23,24 @@ same second would both pass.
 3. **Judged when a record comes to count.** A waiter moved into a place was counted already, so the
    move is never refused by a limit.
 4. **Customers are bound, staff and the host are not.** `bookFor` and `move` first answer
-   `confirm` with every rule the booking passes, in words. Staff call again with
-   `anyway: { reason? }`. The booking keeps the reason (`anywayReason`) and the codes
-   (`anywayRules`), and the audit log has the call.
+   `confirm` with every rule the booking passes, in words. A person on the staff calls
+   again with `anyway: { rules, reason? }`, the one shape every such rule has
+   ([ADR 2041](2041-ages-checked-wherever-someone-books-or-buys.md)): it passes only the rules they
+   were shown, and a new one is asked about. The booking keeps the reason (`anywayReason`) and the
+   codes (`anywayRules`), and the audit log has the call. An AI is told the rules and cannot pass
+   them.
 5. **A class moved over another booking keeps both.** `capacity.clashes` names who is then in two
    at once; the tools that move a class say so before the move where one class moves, and after it.
-6. **Each limit has its own code and sentence.** `overlap`, `in_row`, `most_in_day`,
+6. **Where these come among the refusals.** For a customer the order is
+   [ADR 2060](2060-one-place-that-says-whether-a-person-may-book.md)'s, with these limits last: on
+   hold, the windows, ages, agreements, what this one person can book, then how much one person
+   books. Staff are not refused by the windows and limits but asked about them, together, before the
+   booking is tried: a hold is still said first, and ages, agreements and what this one person can
+   book come after.
+7. **Each limit has its own code and sentence.** `overlap`, `in_row`, `most_in_day`,
    `most_at_once`. `used_up` says what the plan covers and names the plan on sale that covers the
    next most.
-7. **Two at the same time stays allowed for a business already running.** The setting starts as
+8. **Two at the same time stays allowed for a business already running.** The setting starts as
    allowed. The gym's setup turns it off for a new gym, with no `upgrade`, so a running one is
    untouched.
 

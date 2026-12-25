@@ -495,139 +495,6 @@
       "invalidates": []
     },
     {
-      "name": "capacity.entry",
-      "description": "When a person may take a place on each of some records (classes), and which booking limits taking one would pass: opensAt and closesAt (ISO 8601) by the class's own rules, the organisation's, and the plan or pass the person holds; limits as the most at once, the most in a day, two at the same time, two in a row. Staff may name any person, and are not bound by either; a signed-in customer asks about themselves or a child they act for; the public get the times for someone holding nothing. Read-only.",
-      "risk": "read",
-      "audiences": ["customer"],
-      "kind": "query",
-      "input": {
-        "type": "object",
-        "properties": {
-          "object": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 80,
-            "description": "The object whose places are taken (a class)"
-          },
-          "ids": {
-            "minItems": 1,
-            "maxItems": 200,
-            "type": "array",
-            "items": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 64
-            }
-          },
-          "person": {
-            "description": "Left out: the customer asking",
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 64
-          },
-          "leaving": {
-            "description": "A record of theirs given up for the new one (a booking being moved): not counted",
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 64
-          }
-        },
-        "required": ["object", "ids"]
-      },
-      "output": {
-        "type": "object",
-        "properties": {
-          "entries": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "id": {
-                  "type": "string"
-                },
-                "opensAt": {
-                  "type": ["string", "null"]
-                },
-                "closesAt": {
-                  "type": ["string", "null"]
-                },
-                "opens": {
-                  "type": "object",
-                  "properties": {
-                    "holds": {
-                      "type": "boolean",
-                      "description": "Whether a plan or pass they hold covers it"
-                    },
-                    "days": {
-                      "description": "Days ahead it opens for them",
-                      "type": ["number", "null"]
-                    },
-                    "holderDays": {
-                      "description": "Days ahead it opens for someone whose plan or pass has no number of its own",
-                      "type": ["number", "null"]
-                    }
-                  },
-                  "required": ["holds", "days", "holderDays"],
-                  "additionalProperties": false
-                },
-                "limits": {
-                  "type": "array",
-                  "items": {
-                    "type": "object",
-                    "properties": {
-                      "rule": {
-                        "type": "string",
-                        "enum": ["overlap", "in_row", "in_day", "at_once"],
-                        "description": "overlap: another at the same time; in_row: straight after or before another; in_day: the most in a day; at_once: the most at once"
-                      },
-                      "most": {
-                        "type": "number",
-                        "description": "The limit's number; minutes for in_row"
-                      },
-                      "count": {
-                        "type": "integer",
-                        "minimum": -9007199254740991,
-                        "maximum": 9007199254740991,
-                        "description": "How many of theirs count towards it now"
-                      },
-                      "other": {
-                        "description": "The one it is at the same time as, or next to",
-                        "type": "object",
-                        "properties": {
-                          "id": {
-                            "type": "string"
-                          },
-                          "title": {
-                            "description": "What it is of (the class)",
-                            "type": ["string", "null"]
-                          },
-                          "startsAt": {
-                            "type": "string"
-                          },
-                          "endsAt": {
-                            "type": "string"
-                          }
-                        },
-                        "required": ["id", "title", "startsAt", "endsAt"],
-                        "additionalProperties": false
-                      }
-                    },
-                    "required": ["rule", "most", "count"],
-                    "additionalProperties": false
-                  }
-                }
-              },
-              "required": ["id", "opensAt", "closesAt", "opens", "limits"],
-              "additionalProperties": false
-            }
-          }
-        },
-        "required": ["entries"],
-        "additionalProperties": false
-      },
-      "invalidates": []
-    },
-    {
       "name": "capacity.get",
       "description": "How many places a record of an object with a capacity has left (a ticket type, a class). Staff get places, held (while someone pays), taken (paid), available, and the pool's numbers when the record draws on a parent's places. Customers and the public get only what the object shows: the number left, a low-stock warning, or available / sold out. A record something can wait for (a class) also says how many wait, never who, and when its waitlist stops moving people in, and until when a place taken now may be cancelled in time. With show exact, outsiders are also told how many places it has. Read-only; claims nothing.",
       "risk": "read",
@@ -1221,6 +1088,111 @@
       "invalidates": []
     },
     {
+      "name": "credit.mine",
+      "description": "Your own credit with the business, as a signed-in customer, and that of each child you act for: what there is to spend, what is kept for an order not paid yet, the next amount to run out, and what went in and out in plain words. What it would pay of an order is order.toPay. Never anyone else's. Read-only.",
+      "risk": "read",
+      "audiences": ["customer"],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "currency": {
+            "description": "Null: nothing is sold here yet, so there is none",
+            "type": ["string", "null"]
+          },
+          "people": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "balance": {
+                  "type": "number",
+                  "description": "What there is to spend, in minor units"
+                },
+                "held": {
+                  "type": "number",
+                  "description": "Kept for an order that is not paid yet, in minor units"
+                },
+                "nextExpiry": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "amount": {
+                          "type": "number"
+                        },
+                        "useBy": {
+                          "type": "string"
+                        }
+                      },
+                      "required": ["amount", "useBy"],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "The next amount to run out, and the last day it can be used (YYYY-MM-DD)"
+                },
+                "personId": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "self": {
+                  "type": "boolean",
+                  "description": "You; otherwise a child you act for"
+                },
+                "history": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "at": {
+                        "type": "string"
+                      },
+                      "amount": {
+                        "type": "number",
+                        "description": "Minor units: positive in, negative out"
+                      },
+                      "words": {
+                        "type": "string",
+                        "description": "What happened, in plain words"
+                      },
+                      "useBy": {
+                        "description": "The last day an amount put in can be used (YYYY-MM-DD)",
+                        "type": ["string", "null"]
+                      }
+                    },
+                    "required": ["id", "at", "amount", "words", "useBy"],
+                    "additionalProperties": false
+                  },
+                  "description": "Newest first"
+                }
+              },
+              "required": ["balance", "held", "nextExpiry", "personId", "name", "self", "history"],
+              "additionalProperties": false
+            }
+          },
+          "giftCards": {
+            "type": "boolean",
+            "description": "Whether there are gift cards whose code could be added"
+          }
+        },
+        "required": ["currency", "people", "giftCards"],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
       "name": "discount.check",
       "description": "Check a promo code against a basket before an order is started: whether it applies to these lines for this caller, and what it would take off each. Nothing is held: the code's uses are kept only once an order is started (order.start, order.applyCode). A code that does not apply gets one answer, whatever the reason (unknown, ended, used up, not for this buyer, not for these items): valid false and the same message. `better` says that a price applying by itself (a membership's) takes more off, so the code would not be the order's deal. A guest is nobody proved: a code for membership holders, new customers or one per person is not valid for them. Amounts are in the currency's minor unit. Read-only.",
       "risk": "read",
@@ -1313,6 +1285,156 @@
           }
         },
         "required": ["valid", "message", "title", "amount", "lines", "better"],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
+      "name": "giftCard.add",
+      "description": "Add what is left on a gift card to someone's credit, by its code: a signed-in customer's own, or a child's they act for (forPersonId); staff name the person. A card is added once. It keeps the date it had to run out. A code that doesn't work has one answer, rule gift_code_not_valid, whatever the reason. Returns what was added.",
+      "risk": "write",
+      "audiences": ["customer"],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60,
+            "description": "The code from the gift card's email. Capitals, spaces and dashes don't matter."
+          },
+          "forPersonId": {
+            "description": "Staff: whose credit. A customer: a child they act for",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": ["code"]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "amount": {
+            "type": "number"
+          },
+          "currency": {
+            "type": "string"
+          }
+        },
+        "required": ["amount", "currency"],
+        "additionalProperties": false
+      },
+      "invalidates": ["giftCard.forSale"]
+    },
+    {
+      "name": "giftCard.buy",
+      "description": "Start an order for a gift card: one of the amounts sold here, who it is for, their email address, an optional message, and the day it is sent (today when left out). Pay for it with order.checkout; the card is emailed to them on its day once it is paid. A discount never applies, and credit cannot pay for one. A guest gives their own email address and gets a token, shown once; staff give the buyer's. Returns the order's id and total.",
+      "risk": "write",
+      "audiences": ["customer"],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "amount": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991,
+            "description": "One of giftCard.forSale's amounts"
+          },
+          "toName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "description": "Who it is for"
+          },
+          "toEmail": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 320,
+            "description": "Where it is sent"
+          },
+          "fromName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "description": "Who it is from, as the email says it"
+          },
+          "message": {
+            "description": "A message for them",
+            "type": "string",
+            "maxLength": 500
+          },
+          "sendOn": {
+            "description": "The day it is sent, in the business's time zone. Left out: today",
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "email": {
+            "description": "The buyer's address: for a guest or staff; a signed-in customer passes none",
+            "type": "string",
+            "maxLength": 320
+          }
+        },
+        "required": ["amount", "toName", "toEmail", "fromName"]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "orderId": {
+            "type": "string"
+          },
+          "total": {
+            "type": "number"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "sendOn": {
+            "type": "string"
+          },
+          "token": {
+            "description": "A guest's key to the order. Null for everyone else",
+            "type": ["string", "null"]
+          }
+        },
+        "required": ["orderId", "total", "currency", "sendOn", "token"],
+        "additionalProperties": false
+      },
+      "invalidates": ["giftCard.forSale"]
+    },
+    {
+      "name": "giftCard.forSale",
+      "description": "Whether gift cards are sold here, and for what amounts (in the currency's minor unit), and how many years one lasts. No amounts: they are not sold. Read-only.",
+      "risk": "read",
+      "audiences": ["customer"],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "currency": {
+            "type": ["string", "null"]
+          },
+          "amounts": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "years": {
+            "type": "number"
+          },
+          "maxDaysAhead": {
+            "type": "number",
+            "description": "How many days ahead one may be sent"
+          }
+        },
+        "required": ["currency", "amounts", "years", "maxDaysAhead"],
         "additionalProperties": false
       },
       "invalidates": []
@@ -1875,13 +1997,16 @@
         "me.agreements.list",
         "me.agreements.pdf",
         "me.attention",
+        "me.birthDate.get",
         "me.birthday.get",
+        "me.calendar",
         "me.calendarFeed.status",
         "me.contact.choices",
         "me.documents.get",
         "me.documents.list",
         "me.family",
         "me.get",
+        "me.may",
         "me.portal",
         "me.sessions.list",
         "my.get",
@@ -2068,13 +2193,16 @@
         "me.agreements.list",
         "me.agreements.pdf",
         "me.attention",
+        "me.birthDate.get",
         "me.birthday.get",
+        "me.calendar",
         "me.calendarFeed.status",
         "me.contact.choices",
         "me.documents.get",
         "me.documents.list",
         "me.family",
         "me.get",
+        "me.may",
         "me.portal",
         "me.sessions.list",
         "my.get",
@@ -2230,13 +2358,16 @@
         "me.agreements.list",
         "me.agreements.pdf",
         "me.attention",
+        "me.birthDate.get",
         "me.birthday.get",
+        "me.calendar",
         "me.calendarFeed.status",
         "me.contact.choices",
         "me.documents.get",
         "me.documents.list",
         "me.family",
         "me.get",
+        "me.may",
         "me.portal",
         "me.sessions.list",
         "my.get",
@@ -3165,6 +3296,120 @@
       "invalidates": []
     },
     {
+      "name": "me.birthDate.get",
+      "description": "Your own date of birth as the business has it, or that of someone you act for, as a signed-in customer. Null when none is held. Read-only.",
+      "risk": "read",
+      "audiences": ["customer"],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "personId": {
+            "description": "Someone you act for (per_…); leave out for yourself",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "birthDate": {
+            "description": "YYYY-MM-DD; null when none is held",
+            "type": ["string", "null"]
+          },
+          "age": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Age today, in whole years"
+          }
+        },
+        "required": ["birthDate", "age"],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
+      "name": "me.birthDate.set",
+      "description": "Give your date of birth, or that of someone you act for, as a signed-in customer. Given once: the business changes it after that. Your birthday's day and month follow it.",
+      "risk": "write",
+      "audiences": ["customer"],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "birthDate": {
+            "type": "string",
+            "description": "A date of birth, YYYY-MM-DD"
+          },
+          "personId": {
+            "description": "Someone you act for (per_…); leave out for yourself",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": ["birthDate"],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "birthDate": {
+            "description": "YYYY-MM-DD; null when none is held",
+            "type": ["string", "null"]
+          },
+          "age": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Age today, in whole years"
+          }
+        },
+        "required": ["birthDate", "age"],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "me.agreements.asked",
+        "me.agreements.due",
+        "me.agreements.get",
+        "me.agreements.list",
+        "me.agreements.pdf",
+        "me.attention",
+        "me.birthDate.get",
+        "me.birthday.get",
+        "me.calendar",
+        "me.calendarFeed.status",
+        "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
+        "me.family",
+        "me.get",
+        "me.may",
+        "me.portal",
+        "me.sessions.list",
+        "my.get",
+        "my.list"
+      ]
+    },
+    {
       "name": "me.birthday.get",
       "description": "Your birthday as the business has it, as a signed-in customer: day and month only, or null when none is recorded. Read-only.",
       "risk": "read",
@@ -3295,18 +3540,168 @@
         "me.agreements.list",
         "me.agreements.pdf",
         "me.attention",
+        "me.birthDate.get",
         "me.birthday.get",
+        "me.calendar",
         "me.calendarFeed.status",
         "me.contact.choices",
         "me.documents.get",
         "me.documents.list",
         "me.family",
         "me.get",
+        "me.may",
         "me.portal",
         "me.sessions.list",
         "my.get",
         "my.list"
       ]
+    },
+    {
+      "name": "me.calendar",
+      "description": "Everything booked for you and the children you act for, as a signed-in customer, in time order: classes, one to ones, event tickets and whatever else can be booked, with whose each is, when, where and how it stands. Past ones say whether you came. From one date to another, both included, at most 62 days. Read-only.",
+      "risk": "read",
+      "audiences": ["customer"],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+            "description": "The first day, YYYY-MM-DD"
+          },
+          "until": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+            "description": "The last day, included, YYYY-MM-DD"
+          }
+        },
+        "required": ["from", "until"]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "entries": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "description": "What it is a record of (bookings.booking, ticketing.ticket)"
+                },
+                "label": {
+                  "type": "string",
+                  "description": "What that is called (Booking, Ticket)"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "startsAt": {
+                  "type": "string"
+                },
+                "endsAt": {
+                  "type": "string"
+                },
+                "timeZone": {
+                  "type": "string",
+                  "description": "The time zone its times are read in"
+                },
+                "place": {
+                  "type": ["string", "null"]
+                },
+                "who": {
+                  "description": "Who runs it, where the pack says",
+                  "type": ["string", "null"]
+                },
+                "person": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "self": {
+                      "type": "boolean",
+                      "description": "Yours; otherwise a child's you act for"
+                    },
+                    "name": {
+                      "description": "The child's first name; null for yours",
+                      "type": ["string", "null"]
+                    }
+                  },
+                  "required": ["id", "self", "name"],
+                  "additionalProperties": false
+                },
+                "state": {
+                  "type": "string",
+                  "enum": [
+                    "booked",
+                    "waiting",
+                    "to_pay",
+                    "came",
+                    "missed",
+                    "cancelled",
+                    "called_off"
+                  ],
+                  "description": "booked; waiting (on the waitlist); to_pay (held until paid); came; missed; cancelled (by you, shown once its time has passed); called_off (by the business)"
+                },
+                "section": {
+                  "description": "The section of your account it is under (me.portal)",
+                  "type": ["string", "null"]
+                }
+              },
+              "required": [
+                "kind",
+                "label",
+                "id",
+                "title",
+                "startsAt",
+                "endsAt",
+                "timeZone",
+                "place",
+                "who",
+                "person",
+                "state",
+                "section"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "more": {
+            "type": "boolean",
+            "description": "There were more than one answer holds: ask for fewer days"
+          },
+          "children": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "required": ["id", "name"],
+              "additionalProperties": false
+            },
+            "description": "The children you act for, by first name"
+          },
+          "timeZone": {
+            "type": "string",
+            "description": "The business's time zone"
+          }
+        },
+        "required": ["entries", "more", "children", "timeZone"],
+        "additionalProperties": false
+      },
+      "invalidates": []
     },
     {
       "name": "me.calendarFeed.revoke",
@@ -3335,13 +3730,16 @@
         "me.agreements.list",
         "me.agreements.pdf",
         "me.attention",
+        "me.birthDate.get",
         "me.birthday.get",
+        "me.calendar",
         "me.calendarFeed.status",
         "me.contact.choices",
         "me.documents.get",
         "me.documents.list",
         "me.family",
         "me.get",
+        "me.may",
         "me.portal",
         "me.sessions.list",
         "my.get",
@@ -3379,13 +3777,16 @@
         "me.agreements.list",
         "me.agreements.pdf",
         "me.attention",
+        "me.birthDate.get",
         "me.birthday.get",
+        "me.calendar",
         "me.calendarFeed.status",
         "me.contact.choices",
         "me.documents.get",
         "me.documents.list",
         "me.family",
         "me.get",
+        "me.may",
         "me.portal",
         "me.sessions.list",
         "my.get",
@@ -3490,13 +3891,16 @@
         "me.agreements.list",
         "me.agreements.pdf",
         "me.attention",
+        "me.birthDate.get",
         "me.birthday.get",
+        "me.calendar",
         "me.calendarFeed.status",
         "me.contact.choices",
         "me.documents.get",
         "me.documents.list",
         "me.family",
         "me.get",
+        "me.may",
         "me.portal",
         "me.sessions.list",
         "my.get",
@@ -3682,13 +4086,16 @@
         "me.agreements.list",
         "me.agreements.pdf",
         "me.attention",
+        "me.birthDate.get",
         "me.birthday.get",
+        "me.calendar",
         "me.calendarFeed.status",
         "me.contact.choices",
         "me.documents.get",
         "me.documents.list",
         "me.family",
         "me.get",
+        "me.may",
         "me.portal",
         "me.sessions.list",
         "my.get",
@@ -3861,6 +4268,29 @@
                 "additionalProperties": false,
                 "description": "What stays for staff to decide when they erase your data: your bookings, tickets and other open records by kind, part-paid orders, and children with no other guardian"
               },
+              "credit": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "amount": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      "currency": {
+                        "type": "string"
+                      }
+                    },
+                    "required": ["amount", "currency"],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "What you have to spend here, gone once your data is erased; null for none"
+              },
               "eraseDueAt": {
                 "type": "string",
                 "description": "When staff must have erased your data or said why not"
@@ -3878,6 +4308,7 @@
               "subscriptions",
               "orders",
               "leftForStaff",
+              "credit",
               "eraseDueAt",
               "expect",
               "deleted"
@@ -3937,13 +4368,16 @@
         "me.agreements.list",
         "me.agreements.pdf",
         "me.attention",
+        "me.birthDate.get",
         "me.birthday.get",
+        "me.calendar",
         "me.calendarFeed.status",
         "me.contact.choices",
         "me.documents.get",
         "me.documents.list",
         "me.family",
         "me.get",
+        "me.may",
         "me.portal",
         "me.sessions.list",
         "my.get",
@@ -4273,13 +4707,16 @@
         "me.agreements.list",
         "me.agreements.pdf",
         "me.attention",
+        "me.birthDate.get",
         "me.birthday.get",
+        "me.calendar",
         "me.calendarFeed.status",
         "me.contact.choices",
         "me.documents.get",
         "me.documents.list",
         "me.family",
         "me.get",
+        "me.may",
         "me.portal",
         "me.sessions.list",
         "my.get",
@@ -4327,13 +4764,16 @@
         "me.agreements.list",
         "me.agreements.pdf",
         "me.attention",
+        "me.birthDate.get",
         "me.birthday.get",
+        "me.calendar",
         "me.calendarFeed.status",
         "me.contact.choices",
         "me.documents.get",
         "me.documents.list",
         "me.family",
         "me.get",
+        "me.may",
         "me.portal",
         "me.sessions.list",
         "my.get",
@@ -4459,6 +4899,81 @@
       "invalidates": []
     },
     {
+      "name": "me.may",
+      "description": "Whether you may book and come in right now, as a signed-in customer, or a child linked to you may (forPersonId): when your bookings are on hold, until when, why and what to do. Your account, what you owe and your messages stay open either way. Read-only.",
+      "risk": "read",
+      "audiences": ["customer"],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "forPersonId": {
+            "description": "A child linked to you; left out: yourself",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        }
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "book": {
+            "type": "boolean",
+            "description": "They may book now"
+          },
+          "comeIn": {
+            "type": "boolean",
+            "description": "They may come in now"
+          },
+          "bookFrom": {
+            "description": "When they may book again, when a date is known",
+            "type": ["string", "null"]
+          },
+          "comeInFrom": {
+            "type": ["string", "null"]
+          },
+          "limited": {
+            "type": "boolean",
+            "description": "They can book only some things, or only at some hours"
+          },
+          "message": {
+            "description": "What stops them from booking, in a sentence; null when nothing does",
+            "type": ["string", "null"]
+          },
+          "doorMessage": {
+            "description": "What stops them from coming in, in a sentence",
+            "type": ["string", "null"]
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": ["message", "pay"]
+            },
+            "description": "What to do about it"
+          },
+          "limitMessage": {
+            "description": "Said of what a limit keeps from them",
+            "type": ["string", "null"]
+          }
+        },
+        "required": [
+          "book",
+          "comeIn",
+          "bookFrom",
+          "comeInFrom",
+          "limited",
+          "message",
+          "doorMessage",
+          "steps",
+          "limitMessage"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
       "name": "me.phone.check",
       "description": "Checks the code a text sent to one of your own numbers (me.phone.startCheck). A match marks the number as checked: your routine texts may go to it.",
       "risk": "write",
@@ -4498,13 +5013,16 @@
         "me.agreements.list",
         "me.agreements.pdf",
         "me.attention",
+        "me.birthDate.get",
         "me.birthday.get",
+        "me.calendar",
         "me.calendarFeed.status",
         "me.contact.choices",
         "me.documents.get",
         "me.documents.list",
         "me.family",
         "me.get",
+        "me.may",
         "me.portal",
         "me.sessions.list",
         "my.get",
@@ -4558,13 +5076,16 @@
         "me.agreements.list",
         "me.agreements.pdf",
         "me.attention",
+        "me.birthDate.get",
         "me.birthday.get",
+        "me.calendar",
         "me.calendarFeed.status",
         "me.contact.choices",
         "me.documents.get",
         "me.documents.list",
         "me.family",
         "me.get",
+        "me.may",
         "me.portal",
         "me.sessions.list",
         "my.get",
@@ -4599,13 +5120,16 @@
         "me.agreements.list",
         "me.agreements.pdf",
         "me.attention",
+        "me.birthDate.get",
         "me.birthday.get",
+        "me.calendar",
         "me.calendarFeed.status",
         "me.contact.choices",
         "me.documents.get",
         "me.documents.list",
         "me.family",
         "me.get",
+        "me.may",
         "me.portal",
         "me.sessions.list",
         "my.get",
@@ -4648,13 +5172,16 @@
         "me.agreements.list",
         "me.agreements.pdf",
         "me.attention",
+        "me.birthDate.get",
         "me.birthday.get",
+        "me.calendar",
         "me.calendarFeed.status",
         "me.contact.choices",
         "me.documents.get",
         "me.documents.list",
         "me.family",
         "me.get",
+        "me.may",
         "me.portal",
         "me.sessions.list",
         "my.get",
@@ -4849,13 +5376,16 @@
         "me.agreements.list",
         "me.agreements.pdf",
         "me.attention",
+        "me.birthDate.get",
         "me.birthday.get",
+        "me.calendar",
         "me.calendarFeed.status",
         "me.contact.choices",
         "me.documents.get",
         "me.documents.list",
         "me.family",
         "me.get",
+        "me.may",
         "me.portal",
         "me.sessions.list",
         "my.get",
@@ -4889,13 +5419,16 @@
         "me.agreements.list",
         "me.agreements.pdf",
         "me.attention",
+        "me.birthDate.get",
         "me.birthday.get",
+        "me.calendar",
         "me.calendarFeed.status",
         "me.contact.choices",
         "me.documents.get",
         "me.documents.list",
         "me.family",
         "me.get",
+        "me.may",
         "me.portal",
         "me.sessions.list",
         "my.get",
@@ -4991,13 +5524,16 @@
         "me.agreements.list",
         "me.agreements.pdf",
         "me.attention",
+        "me.birthDate.get",
         "me.birthday.get",
+        "me.calendar",
         "me.calendarFeed.status",
         "me.contact.choices",
         "me.documents.get",
         "me.documents.list",
         "me.family",
         "me.get",
+        "me.may",
         "me.portal",
         "me.sessions.list",
         "my.get",
@@ -5381,6 +5917,410 @@
       "invalidates": []
     },
     {
+      "name": "openingHours.now",
+      "description": "Whether a location is open at this moment, whether someone is on, whether each room is open, and when each next changes; the usual week; and the special days coming up. null means the business has not said. A room that is shut says why: staffed (it is open only while someone is on) or closed. Open to customers and the public. Read-only.",
+      "risk": "read",
+      "audiences": ["customer"],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "location": {
+            "description": "The location (loc_…); left out, the main one",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        }
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "location": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "timezone": {
+                "type": "string"
+              }
+            },
+            "required": ["id", "name", "timezone"],
+            "additionalProperties": false
+          },
+          "at": {
+            "type": "string"
+          },
+          "today": {
+            "type": "object",
+            "properties": {
+              "date": {
+                "type": "string"
+              },
+              "name": {
+                "description": "The special day's name, when it is one",
+                "type": ["string", "null"]
+              },
+              "open": {
+                "anyOf": [
+                  {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "from": {
+                          "type": "string",
+                          "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+                          "description": "A time on the location's own clock, HH:MM"
+                        },
+                        "to": {
+                          "type": "string",
+                          "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+                          "description": "HH:MM. At or before `from`, it runs into the next day; the same as `from` is 24 hours"
+                        }
+                      },
+                      "required": ["from", "to"],
+                      "additionalProperties": false
+                    }
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "staffed": {
+                "anyOf": [
+                  {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "from": {
+                          "type": "string",
+                          "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+                          "description": "A time on the location's own clock, HH:MM"
+                        },
+                        "to": {
+                          "type": "string",
+                          "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+                          "description": "HH:MM. At or before `from`, it runs into the next day; the same as `from` is 24 hours"
+                        }
+                      },
+                      "required": ["from", "to"],
+                      "additionalProperties": false
+                    }
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": ["date", "name", "open", "staffed"],
+            "additionalProperties": false
+          },
+          "open": {
+            "type": "object",
+            "properties": {
+              "now": {
+                "description": "Null: the business has not said",
+                "type": ["boolean", "null"]
+              },
+              "changesAt": {
+                "description": "When that next changes; null: it does not",
+                "type": ["string", "null"]
+              },
+              "always": {
+                "type": "boolean",
+                "description": "Every hour of the usual week"
+              }
+            },
+            "required": ["now", "changesAt", "always"],
+            "additionalProperties": false
+          },
+          "staffed": {
+            "type": "object",
+            "properties": {
+              "now": {
+                "description": "Null: the business has not said",
+                "type": ["boolean", "null"]
+              },
+              "changesAt": {
+                "description": "When that next changes; null: it does not",
+                "type": ["string", "null"]
+              },
+              "always": {
+                "type": "boolean",
+                "description": "Every hour of the usual week"
+              }
+            },
+            "required": ["now", "changesAt", "always"],
+            "additionalProperties": false
+          },
+          "week": {
+            "type": "object",
+            "properties": {
+              "open": {
+                "anyOf": [
+                  {
+                    "maxItems": 50,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "from": {
+                          "type": "string",
+                          "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+                          "description": "A time on the location's own clock, HH:MM"
+                        },
+                        "to": {
+                          "type": "string",
+                          "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+                          "description": "HH:MM. At or before `from`, it runs into the next day; the same as `from` is 24 hours"
+                        },
+                        "days": {
+                          "description": "The weekdays it starts on"
+                        }
+                      },
+                      "required": ["from", "to", "days"],
+                      "additionalProperties": false
+                    }
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Null: not set. An empty list: never"
+              },
+              "staffed": {
+                "anyOf": [
+                  {
+                    "maxItems": 50,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "from": {
+                          "type": "string",
+                          "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+                          "description": "A time on the location's own clock, HH:MM"
+                        },
+                        "to": {
+                          "type": "string",
+                          "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+                          "description": "HH:MM. At or before `from`, it runs into the next day; the same as `from` is 24 hours"
+                        },
+                        "days": {
+                          "description": "The weekdays it starts on"
+                        }
+                      },
+                      "required": ["from", "to", "days"],
+                      "additionalProperties": false
+                    }
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Null: not set. An empty list: never"
+              }
+            },
+            "required": ["open", "staffed"],
+            "additionalProperties": false
+          },
+          "things": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "object": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 81
+                },
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                },
+                "name": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string",
+                  "description": "Its kind's word, e.g. Room"
+                },
+                "plural": {
+                  "type": "string"
+                },
+                "as": {
+                  "type": "string",
+                  "enum": ["business", "staffed", "own"],
+                  "description": "business: the location's hours; staffed: only while someone is on; own: its own"
+                },
+                "own": {
+                  "anyOf": [
+                    {
+                      "maxItems": 50,
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "from": {
+                            "type": "string",
+                            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+                            "description": "A time on the location's own clock, HH:MM"
+                          },
+                          "to": {
+                            "type": "string",
+                            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+                            "description": "HH:MM. At or before `from`, it runs into the next day; the same as `from` is 24 hours"
+                          },
+                          "days": {
+                            "description": "The weekdays it starts on"
+                          }
+                        },
+                        "required": ["from", "to", "days"],
+                        "additionalProperties": false
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "For `own`: its weekly hours, or null when none are set yet"
+                },
+                "now": {
+                  "type": ["boolean", "null"]
+                },
+                "changesAt": {
+                  "type": ["string", "null"]
+                },
+                "why": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": ["staffed", "closed"]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Why it is shut now, when it is"
+                }
+              },
+              "required": [
+                "object",
+                "id",
+                "name",
+                "label",
+                "plural",
+                "as",
+                "own",
+                "now",
+                "changesAt",
+                "why"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "comingUp": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "date": {
+                  "type": "string"
+                },
+                "until": {
+                  "type": "string"
+                },
+                "name": {
+                  "description": "Null: closed, with no name given",
+                  "type": ["string", "null"]
+                },
+                "open": {
+                  "type": "object",
+                  "properties": {
+                    "as": {
+                      "type": "string",
+                      "enum": ["usual", "hours", "closed"]
+                    },
+                    "hours": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "from": {
+                            "type": "string",
+                            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+                            "description": "A time on the location's own clock, HH:MM"
+                          },
+                          "to": {
+                            "type": "string",
+                            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+                            "description": "HH:MM. At or before `from`, it runs into the next day; the same as `from` is 24 hours"
+                          }
+                        },
+                        "required": ["from", "to"],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": ["as", "hours"],
+                  "additionalProperties": false
+                },
+                "staffed": {
+                  "type": "object",
+                  "properties": {
+                    "as": {
+                      "type": "string",
+                      "enum": ["usual", "hours", "closed"]
+                    },
+                    "hours": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "from": {
+                            "type": "string",
+                            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+                            "description": "A time on the location's own clock, HH:MM"
+                          },
+                          "to": {
+                            "type": "string",
+                            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+                            "description": "HH:MM. At or before `from`, it runs into the next day; the same as `from` is 24 hours"
+                          }
+                        },
+                        "required": ["from", "to"],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": ["as", "hours"],
+                  "additionalProperties": false
+                },
+                "classes": {
+                  "type": "boolean",
+                  "description": "Whether the day's classes run"
+                }
+              },
+              "required": ["date", "until", "name", "open", "staffed", "classes"],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": ["location", "at", "today", "open", "staffed", "week", "things", "comingUp"],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
       "name": "order.applyCode",
       "description": "Put a promo code on a pending order whose payment page has not opened. The host works out what it takes off from the discount it names, for the order's own buyer and lines: the better for the buyer of the code and any price that applies by itself (a membership's) is the deal, and only one deal is on an order (a staff discount may be added on top). A code that does not apply is refused with one answer, rule code_not_valid, whatever the reason (unknown, ended, used up, not for this buyer or these items), and nothing changes. A code never makes an order free. A signed-in customer changes their own orders; a guest passes the order's token. Returns the order, its deal and whether the code is it.",
       "risk": "write",
@@ -5578,6 +6518,10 @@
               "additionalProperties": false
             }
           },
+          "giftCard": {
+            "description": "order.view and the gift card operations: what gift cards on it pay, not yet taken",
+            "type": "number"
+          },
           "personId": {
             "type": ["string", "null"]
           },
@@ -5645,7 +6589,244 @@
         ],
         "additionalProperties": false
       },
-      "invalidates": ["order.delivery.get", "order.get", "order.quote", "order.view"]
+      "invalidates": ["order.delivery.get", "order.get", "order.quote", "order.toPay", "order.view"]
+    },
+    {
+      "name": "order.applyGiftCard",
+      "description": "Use a gift card's code on an order nothing has been paid on: what is on the card is kept for the order, up to what it costs, and order.checkout then asks for the rest. The money leaves the card when the order is paid, and goes back if it is not. A code that doesn't work has one answer, rule gift_code_not_valid, whatever the reason. Never for a plan or another gift card. A guest passes the order's token. Returns the order, with `giftCard`.",
+      "risk": "write",
+      "audiences": ["customer"],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "Order id (ord_…)"
+          },
+          "token": {
+            "description": "A guest's token for the order",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "code": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60,
+            "description": "The code from the gift card's email"
+          }
+        },
+        "required": ["id", "code"]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string",
+            "enum": ["pending", "part_paid", "paid", "cancelled", "expired", "refunded"]
+          },
+          "currency": {
+            "type": "string"
+          },
+          "total": {
+            "type": "number"
+          },
+          "paid": {
+            "type": "number"
+          },
+          "balance": {
+            "type": "number"
+          },
+          "refunded": {
+            "type": "number",
+            "description": "What has gone back to the buyer, confirmed by the provider"
+          },
+          "pay": {
+            "type": "string",
+            "enum": ["full", "deposit"]
+          },
+          "deposit": {
+            "type": ["number", "null"]
+          },
+          "balanceDueAt": {
+            "type": ["string", "null"]
+          },
+          "expiresAt": {
+            "type": ["string", "null"]
+          },
+          "paidAt": {
+            "type": ["string", "null"]
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "taxAmount": {
+            "type": "number",
+            "description": "The tax inside what has been paid, as the payment provider calculated it. Prices include it, so it does not add to the total. Zero when tax is off or none was charged."
+          },
+          "taxRefunded": {
+            "type": "number",
+            "description": "The tax the provider said went back with refunds"
+          },
+          "taxCountry": {
+            "description": "The country the latest taxed payment was for",
+            "type": ["string", "null"]
+          },
+          "discount": {
+            "type": "number",
+            "description": "Money taken off the order (its discounts), already out of the total"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "position": {
+                  "type": "number"
+                },
+                "object": {
+                  "type": "string"
+                },
+                "recordId": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "quantity": {
+                  "type": "number"
+                },
+                "unitPrice": {
+                  "type": "number"
+                },
+                "total": {
+                  "type": "number"
+                },
+                "taxAmount": {
+                  "type": "number",
+                  "description": "The tax inside this line's payments, as the payment provider calculated it"
+                },
+                "discount": {
+                  "type": "number",
+                  "description": "The line's share of the order's discounts: it costs total less this"
+                }
+              },
+              "required": [
+                "id",
+                "position",
+                "object",
+                "recordId",
+                "title",
+                "quantity",
+                "unitPrice",
+                "total",
+                "taxAmount",
+                "discount"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "adjustments": {
+            "description": "Staff only: the discounts on the order, in the order they were given",
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "lineId": {
+                  "description": "The line it is on; null: spread over the order",
+                  "type": ["string", "null"]
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": ["code", "automatic", "staff", "referral"]
+                },
+                "amount": {
+                  "type": "number",
+                  "description": "What it took off, in the currency's minor unit"
+                },
+                "percent": {
+                  "description": "The percentage asked for, when it was one",
+                  "type": ["number", "null"]
+                },
+                "reason": {
+                  "type": ["string", "null"]
+                },
+                "givenBy": {
+                  "description": "The staff account that gave it",
+                  "type": ["string", "null"]
+                },
+                "approval": {
+                  "description": "The approval it waited in, when it did",
+                  "type": ["string", "null"]
+                },
+                "createdAt": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "lineId",
+                "kind",
+                "amount",
+                "percent",
+                "reason",
+                "givenBy",
+                "approval",
+                "createdAt"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "giftCard": {
+            "description": "order.view and the gift card operations: what gift cards on it pay, not yet taken",
+            "type": "number"
+          },
+          "personId": {
+            "type": ["string", "null"]
+          },
+          "email": {
+            "type": ["string", "null"]
+          },
+          "placedAs": {
+            "type": "string",
+            "enum": ["customer", "public", "staff"]
+          }
+        },
+        "required": [
+          "id",
+          "state",
+          "currency",
+          "total",
+          "paid",
+          "balance",
+          "refunded",
+          "pay",
+          "deposit",
+          "balanceDueAt",
+          "expiresAt",
+          "paidAt",
+          "createdAt",
+          "taxAmount",
+          "taxRefunded",
+          "taxCountry",
+          "discount",
+          "lines"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": ["order.delivery.get", "order.get", "order.quote", "order.toPay", "order.view"]
     },
     {
       "name": "order.cancel",
@@ -5833,6 +7014,10 @@
               "additionalProperties": false
             }
           },
+          "giftCard": {
+            "description": "order.view and the gift card operations: what gift cards on it pay, not yet taken",
+            "type": "number"
+          },
           "personId": {
             "type": ["string", "null"]
           },
@@ -5866,11 +7051,11 @@
         ],
         "additionalProperties": false
       },
-      "invalidates": ["order.delivery.get", "order.get", "order.quote", "order.view"]
+      "invalidates": ["order.delivery.get", "order.get", "order.quote", "order.toPay", "order.view"]
     },
     {
       "name": "order.checkout",
-      "description": "Open the payment provider's own page to pay for an order, and get its address to send the buyer to. The host says what is charged: the whole price or the deposit for an order with nothing paid (no amount may be given), or, for a part-paid order, the balance or a part of it of at least the set minimum (`amount`, in the currency's minor unit). The buyer comes back to `returnUrl`, which must be on one of the deployment's listed sites; coming back does not mark anything paid. Only the provider's confirmation does. A guest passes the order's token; a signed-in customer pays their own orders.",
+      "description": "Open the payment provider's own page to pay for an order, and get its address to send the buyer to. The host says what is charged: the whole price or the deposit for an order with nothing paid (no amount may be given), or, for a part-paid order, the balance or a part of it of at least the set minimum (`amount`, in the currency's minor unit). The buyer comes back to `returnUrl`, which must be on one of the deployment's listed sites; coming back does not mark anything paid. Only the provider's confirmation does. The buyer's credit, and any gift card on the order, is used first and the page asks for the rest; when they cover everything the order is paid at once and no page opens. Never for a plan. A guest passes the order's token; a signed-in customer pays their own orders.",
       "risk": "write",
       "audiences": ["customer"],
       "kind": "mutation",
@@ -5900,6 +7085,10 @@
             "type": "integer",
             "exclusiveMinimum": 0,
             "maximum": 9007199254740991
+          },
+          "credit": {
+            "description": "Whether the buyer's credit is used first. A signed-in customer's is unless false (\"Don't use my credit\"); staff's call uses the person's only when true, and needs the permission to record payments",
+            "type": "boolean"
           }
         },
         "required": ["id", "returnUrl"]
@@ -5923,12 +7112,16 @@
           },
           "expiresAt": {
             "type": ["string", "null"]
+          },
+          "credit": {
+            "type": "number",
+            "description": "What credit or a gift card pays of it. When `amount` is 0 it paid for everything: the order is paid, and `url` is `returnUrl`"
           }
         },
-        "required": ["url", "amount", "currency", "kind", "expiresAt"],
+        "required": ["url", "amount", "currency", "kind", "expiresAt", "credit"],
         "additionalProperties": false
       },
-      "invalidates": ["order.delivery.get", "order.get", "order.quote", "order.view"]
+      "invalidates": ["order.delivery.get", "order.get", "order.quote", "order.toPay", "order.view"]
     },
     {
       "name": "order.delivery.get",
@@ -6226,6 +7419,10 @@
               ],
               "additionalProperties": false
             }
+          },
+          "giftCard": {
+            "description": "order.view and the gift card operations: what gift cards on it pay, not yet taken",
+            "type": "number"
           },
           "personId": {
             "type": ["string", "null"]
@@ -6805,6 +8002,10 @@
               "additionalProperties": false
             }
           },
+          "giftCard": {
+            "description": "order.view and the gift card operations: what gift cards on it pay, not yet taken",
+            "type": "number"
+          },
           "personId": {
             "type": ["string", "null"]
           },
@@ -6872,7 +8073,238 @@
         ],
         "additionalProperties": false
       },
-      "invalidates": ["order.delivery.get", "order.get", "order.quote", "order.view"]
+      "invalidates": ["order.delivery.get", "order.get", "order.quote", "order.toPay", "order.view"]
+    },
+    {
+      "name": "order.removeGiftCard",
+      "description": "Take the gift cards off an order nothing has been paid on, before its payment page opens: what was kept goes back on them. A guest passes the order's token. Returns the order.",
+      "risk": "write",
+      "audiences": ["customer"],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "Order id (ord_…)"
+          },
+          "token": {
+            "description": "A guest's token for the order",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          }
+        },
+        "required": ["id"]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string",
+            "enum": ["pending", "part_paid", "paid", "cancelled", "expired", "refunded"]
+          },
+          "currency": {
+            "type": "string"
+          },
+          "total": {
+            "type": "number"
+          },
+          "paid": {
+            "type": "number"
+          },
+          "balance": {
+            "type": "number"
+          },
+          "refunded": {
+            "type": "number",
+            "description": "What has gone back to the buyer, confirmed by the provider"
+          },
+          "pay": {
+            "type": "string",
+            "enum": ["full", "deposit"]
+          },
+          "deposit": {
+            "type": ["number", "null"]
+          },
+          "balanceDueAt": {
+            "type": ["string", "null"]
+          },
+          "expiresAt": {
+            "type": ["string", "null"]
+          },
+          "paidAt": {
+            "type": ["string", "null"]
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "taxAmount": {
+            "type": "number",
+            "description": "The tax inside what has been paid, as the payment provider calculated it. Prices include it, so it does not add to the total. Zero when tax is off or none was charged."
+          },
+          "taxRefunded": {
+            "type": "number",
+            "description": "The tax the provider said went back with refunds"
+          },
+          "taxCountry": {
+            "description": "The country the latest taxed payment was for",
+            "type": ["string", "null"]
+          },
+          "discount": {
+            "type": "number",
+            "description": "Money taken off the order (its discounts), already out of the total"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "position": {
+                  "type": "number"
+                },
+                "object": {
+                  "type": "string"
+                },
+                "recordId": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "quantity": {
+                  "type": "number"
+                },
+                "unitPrice": {
+                  "type": "number"
+                },
+                "total": {
+                  "type": "number"
+                },
+                "taxAmount": {
+                  "type": "number",
+                  "description": "The tax inside this line's payments, as the payment provider calculated it"
+                },
+                "discount": {
+                  "type": "number",
+                  "description": "The line's share of the order's discounts: it costs total less this"
+                }
+              },
+              "required": [
+                "id",
+                "position",
+                "object",
+                "recordId",
+                "title",
+                "quantity",
+                "unitPrice",
+                "total",
+                "taxAmount",
+                "discount"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "adjustments": {
+            "description": "Staff only: the discounts on the order, in the order they were given",
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "lineId": {
+                  "description": "The line it is on; null: spread over the order",
+                  "type": ["string", "null"]
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": ["code", "automatic", "staff", "referral"]
+                },
+                "amount": {
+                  "type": "number",
+                  "description": "What it took off, in the currency's minor unit"
+                },
+                "percent": {
+                  "description": "The percentage asked for, when it was one",
+                  "type": ["number", "null"]
+                },
+                "reason": {
+                  "type": ["string", "null"]
+                },
+                "givenBy": {
+                  "description": "The staff account that gave it",
+                  "type": ["string", "null"]
+                },
+                "approval": {
+                  "description": "The approval it waited in, when it did",
+                  "type": ["string", "null"]
+                },
+                "createdAt": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "lineId",
+                "kind",
+                "amount",
+                "percent",
+                "reason",
+                "givenBy",
+                "approval",
+                "createdAt"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "giftCard": {
+            "description": "order.view and the gift card operations: what gift cards on it pay, not yet taken",
+            "type": "number"
+          },
+          "personId": {
+            "type": ["string", "null"]
+          },
+          "email": {
+            "type": ["string", "null"]
+          },
+          "placedAs": {
+            "type": "string",
+            "enum": ["customer", "public", "staff"]
+          }
+        },
+        "required": [
+          "id",
+          "state",
+          "currency",
+          "total",
+          "paid",
+          "balance",
+          "refunded",
+          "pay",
+          "deposit",
+          "balanceDueAt",
+          "expiresAt",
+          "paidAt",
+          "createdAt",
+          "taxAmount",
+          "taxRefunded",
+          "taxCountry",
+          "discount",
+          "lines"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": ["order.delivery.get", "order.get", "order.quote", "order.toPay", "order.view"]
     },
     {
       "name": "order.start",
@@ -7254,6 +8686,10 @@
               "additionalProperties": false
             }
           },
+          "giftCard": {
+            "description": "order.view and the gift card operations: what gift cards on it pay, not yet taken",
+            "type": "number"
+          },
           "personId": {
             "type": ["string", "null"]
           },
@@ -7326,7 +8762,84 @@
         ],
         "additionalProperties": false
       },
-      "invalidates": ["order.delivery.get", "order.get", "order.quote", "order.view"]
+      "invalidates": ["order.delivery.get", "order.get", "order.quote", "order.toPay", "order.view"]
+    },
+    {
+      "name": "order.toPay",
+      "description": "What paying for an order now would take, before its payment page opens: what is due, what a gift card on it pays, what the buyer's credit pays, and what is left for the card. `amount` and `credit` as in order.checkout, which charges the same. Holds nothing. A guest passes the order's token and has no credit; a signed-in customer's own orders only. Read-only.",
+      "risk": "read",
+      "audiences": ["customer"],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "Order id (ord_…)"
+          },
+          "token": {
+            "description": "A guest's token for the order",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "amount": {
+            "description": "Part-paid orders only",
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991
+          },
+          "credit": {
+            "description": "False: without the buyer's credit",
+            "type": "boolean"
+          }
+        },
+        "required": ["id"]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "currency": {
+            "type": "string"
+          },
+          "due": {
+            "type": "number"
+          },
+          "giftCard": {
+            "type": "number",
+            "description": "What gift cards on the order pay of it"
+          },
+          "credit": {
+            "type": "number",
+            "description": "What the buyer's credit pays of it"
+          },
+          "card": {
+            "type": "number",
+            "description": "What is left for the payment page"
+          },
+          "creditToUse": {
+            "type": "number",
+            "description": "What their credit would pay, were it used"
+          },
+          "takesGiftCard": {
+            "type": "boolean",
+            "description": "Whether a gift card's code can be used on it"
+          }
+        },
+        "required": [
+          "currency",
+          "due",
+          "giftCard",
+          "credit",
+          "card",
+          "creditToUse",
+          "takesGiftCard"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
     },
     {
       "name": "order.view",
@@ -7520,6 +9033,10 @@
               "additionalProperties": false
             }
           },
+          "giftCard": {
+            "description": "order.view and the gift card operations: what gift cards on it pay, not yet taken",
+            "type": "number"
+          },
           "personId": {
             "type": ["string", "null"]
           },
@@ -7551,6 +9068,97 @@
           "discount",
           "lines"
         ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
+      "name": "person.agesFit",
+      "description": "Which of some records with ages (plans, passes, class types) fit a person today. fits is true, false, or null when it has ages and the person has no date of birth. words says the ages in force, null when anyone may. Staff ask about anyone they see; a customer about themselves or someone they act for. Read-only.",
+      "risk": "read",
+      "audiences": ["customer"],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 81,
+            "description": "The object, e.g. x.memberships.plan"
+          },
+          "ids": {
+            "minItems": 1,
+            "maxItems": 200,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
+          },
+          "personId": {
+            "description": "Who; a customer may leave it out for themselves",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": ["object", "ids"]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "person": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "self": {
+                "type": "boolean"
+              },
+              "age": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Today, in whole years; null unless a person asks"
+              }
+            },
+            "required": ["id", "name", "self", "age"],
+            "additionalProperties": false
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "words": {
+                  "type": ["string", "null"]
+                },
+                "fits": {
+                  "type": ["boolean", "null"]
+                }
+              },
+              "required": ["id", "words", "fits"],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": ["person", "items"],
         "additionalProperties": false
       },
       "invalidates": []
@@ -8197,6 +9805,42 @@
           "depositInvoice",
           "payOnline"
         ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
+      "name": "settings.memberApp",
+      "description": "Get whether the phone app the business's customers use is light or dark. mode is null when nobody chose, and the app then keeps the look it was built with. offered says whether this kind of business has such an app. Nothing else from the settings. Read-only.",
+      "risk": "read",
+      "audiences": ["customer"],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "mode": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": ["light", "dark"]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The look chosen; null when none was"
+          },
+          "offered": {
+            "type": "boolean",
+            "description": "Whether this kind of business has an app for its customers"
+          }
+        },
+        "required": ["mode", "offered"],
         "additionalProperties": false
       },
       "invalidates": []
@@ -9932,13 +11576,12 @@
                   "no_drop_in",
                   "ask_desk",
                   "try_later",
-                  "used_up",
-                  "overlap",
-                  "in_row",
-                  "most_in_day",
-                  "most_at_once"
+                  "ages",
+                  "birth_date_needed",
+                  "on_hold",
+                  "limited"
                 ],
-                "description": "used_up: their plan's or pass's classes for that week, month or in all are used (see offer). overlap: they are in another class at the same time. in_row: straight before or after another, and two in a row is not allowed. most_in_day, most_at_once: they have as many classes booked as one person may, on that day or in all. no_drop_in: the class cannot be paid for online (no drop-in price). ask_desk: the address given cannot be used. try_later: too many places are held for payment just now. waitlist_closed: the class is full and it is too close to the start to wait for a place (nobody is moved in from the waitlist then). not_open: booking has not opened yet (see opensAt). closed: booking has closed. not_running: the class was cancelled or is over. person_exists: someone on file has that email (see people). possible_duplicates: people on file may be this person (see people; book one of them, or ask again with confirmNew). staff_only: this class is booked by the business. no_use: nothing the customer holds can pay for it (see detail). already_booked: they already have a place. full: no places left. too_late: the class has started, so it cannot be cancelled. not_found: no such class or booking of theirs. changed: it changed meanwhile; try again."
+                "description": "ages: the class is for other ages (see ages, and message says how old they are). birth_date_needed: the class has ages and no date of birth is held (see ages): the customer gives it once, staff add it to the person, then try again. on_hold: the person's bookings are on hold (until when, in message). limited: it is outside what this one person can book. Staff may book them anyway when anyway names a code. no_drop_in: the class cannot be paid for online (no drop-in price). ask_desk: the address given cannot be used. try_later: too many places are held for payment just now. waitlist_closed: the class is full and it is too close to the start to wait for a place (nobody is moved in from the waitlist then). not_open: booking has not opened yet (see opensAt). closed: booking has closed. not_running: the class was cancelled or is over. person_exists: someone on file has that email (see people). possible_duplicates: people on file may be this person (see people; book one of them, or ask again with confirmNew). staff_only: this class is booked by the business. no_use: nothing the customer holds can pay for it (see detail). already_booked: they already have a place. full: no places left. too_late: the class has started, so it cannot be cancelled. not_found: no such class or booking of theirs. changed: it changed meanwhile; try again."
               },
               "message": {
                 "type": "string"
@@ -9952,6 +11595,22 @@
               },
               "closesAt": {
                 "type": ["string", "null"]
+              },
+              "until": {
+                "description": "For on_hold and limited: until when, if known",
+                "type": ["string", "null"]
+              },
+              "anyway": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": ["person_on_hold", "person_limited"]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "For on_hold and limited: the code to name in anyway.rules to ask again, with a reason; null when the caller may not"
               },
               "people": {
                 "type": "array",
@@ -9976,19 +11635,36 @@
                 },
                 "description": "For person_exists and possible_duplicates: who is already on file"
               },
-              "offer": {
+              "ages": {
                 "type": "object",
                 "properties": {
-                  "planId": {
-                    "type": "string"
+                  "personId": {
+                    "description": "Who; null for a visitor with no account",
+                    "type": ["string", "null"]
+                  },
+                  "name": {
+                    "type": ["string", "null"]
+                  },
+                  "self": {
+                    "type": "boolean",
+                    "description": "They are the one asking"
                   },
                   "title": {
-                    "type": "string"
+                    "type": "string",
+                    "description": "What it is: the class type, plan or pass"
+                  },
+                  "words": {
+                    "type": "string",
+                    "description": "Its ages: \"Ages 6 to 12\", \"16 and over\""
+                  },
+                  "signIn": {
+                    "type": "boolean",
+                    "description": "A visitor must sign in, to be asked their date of birth"
                   }
                 },
-                "required": ["planId", "title"],
+                "required": ["personId", "name", "self", "title", "words", "signIn"],
                 "additionalProperties": false,
-                "description": "For used_up: the plan on sale that covers the next most"
+                "description": "For ages and birth_date_needed: who it is about, and the ages"
               }
             },
             "required": ["result", "reason", "message", "detail", "opensAt", "closesAt"],
@@ -10003,13 +11679,16 @@
         "me.agreements.list",
         "me.agreements.pdf",
         "me.attention",
+        "me.birthDate.get",
         "me.birthday.get",
+        "me.calendar",
         "me.calendarFeed.status",
         "me.contact.choices",
         "me.documents.get",
         "me.documents.list",
         "me.family",
         "me.get",
+        "me.may",
         "me.portal",
         "me.sessions.list",
         "my.get",
@@ -10134,13 +11813,12 @@
                   "no_drop_in",
                   "ask_desk",
                   "try_later",
-                  "used_up",
-                  "overlap",
-                  "in_row",
-                  "most_in_day",
-                  "most_at_once"
+                  "ages",
+                  "birth_date_needed",
+                  "on_hold",
+                  "limited"
                 ],
-                "description": "used_up: their plan's or pass's classes for that week, month or in all are used (see offer). overlap: they are in another class at the same time. in_row: straight before or after another, and two in a row is not allowed. most_in_day, most_at_once: they have as many classes booked as one person may, on that day or in all. no_drop_in: the class cannot be paid for online (no drop-in price). ask_desk: the address given cannot be used. try_later: too many places are held for payment just now. waitlist_closed: the class is full and it is too close to the start to wait for a place (nobody is moved in from the waitlist then). not_open: booking has not opened yet (see opensAt). closed: booking has closed. not_running: the class was cancelled or is over. person_exists: someone on file has that email (see people). possible_duplicates: people on file may be this person (see people; book one of them, or ask again with confirmNew). staff_only: this class is booked by the business. no_use: nothing the customer holds can pay for it (see detail). already_booked: they already have a place. full: no places left. too_late: the class has started, so it cannot be cancelled. not_found: no such class or booking of theirs. changed: it changed meanwhile; try again."
+                "description": "ages: the class is for other ages (see ages, and message says how old they are). birth_date_needed: the class has ages and no date of birth is held (see ages): the customer gives it once, staff add it to the person, then try again. on_hold: the person's bookings are on hold (until when, in message). limited: it is outside what this one person can book. Staff may book them anyway when anyway names a code. no_drop_in: the class cannot be paid for online (no drop-in price). ask_desk: the address given cannot be used. try_later: too many places are held for payment just now. waitlist_closed: the class is full and it is too close to the start to wait for a place (nobody is moved in from the waitlist then). not_open: booking has not opened yet (see opensAt). closed: booking has closed. not_running: the class was cancelled or is over. person_exists: someone on file has that email (see people). possible_duplicates: people on file may be this person (see people; book one of them, or ask again with confirmNew). staff_only: this class is booked by the business. no_use: nothing the customer holds can pay for it (see detail). already_booked: they already have a place. full: no places left. too_late: the class has started, so it cannot be cancelled. not_found: no such class or booking of theirs. changed: it changed meanwhile; try again."
               },
               "message": {
                 "type": "string"
@@ -10154,6 +11832,22 @@
               },
               "closesAt": {
                 "type": ["string", "null"]
+              },
+              "until": {
+                "description": "For on_hold and limited: until when, if known",
+                "type": ["string", "null"]
+              },
+              "anyway": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": ["person_on_hold", "person_limited"]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "For on_hold and limited: the code to name in anyway.rules to ask again, with a reason; null when the caller may not"
               },
               "people": {
                 "type": "array",
@@ -10178,19 +11872,36 @@
                 },
                 "description": "For person_exists and possible_duplicates: who is already on file"
               },
-              "offer": {
+              "ages": {
                 "type": "object",
                 "properties": {
-                  "planId": {
-                    "type": "string"
+                  "personId": {
+                    "description": "Who; null for a visitor with no account",
+                    "type": ["string", "null"]
+                  },
+                  "name": {
+                    "type": ["string", "null"]
+                  },
+                  "self": {
+                    "type": "boolean",
+                    "description": "They are the one asking"
                   },
                   "title": {
-                    "type": "string"
+                    "type": "string",
+                    "description": "What it is: the class type, plan or pass"
+                  },
+                  "words": {
+                    "type": "string",
+                    "description": "Its ages: \"Ages 6 to 12\", \"16 and over\""
+                  },
+                  "signIn": {
+                    "type": "boolean",
+                    "description": "A visitor must sign in, to be asked their date of birth"
                   }
                 },
-                "required": ["planId", "title"],
+                "required": ["personId", "name", "self", "title", "words", "signIn"],
                 "additionalProperties": false,
-                "description": "For used_up: the plan on sale that covers the next most"
+                "description": "For ages and birth_date_needed: who it is about, and the ages"
               }
             },
             "required": ["result", "reason", "message", "detail", "opensAt", "closesAt"],
@@ -10205,13 +11916,16 @@
         "me.agreements.list",
         "me.agreements.pdf",
         "me.attention",
+        "me.birthDate.get",
         "me.birthday.get",
+        "me.calendar",
         "me.calendarFeed.status",
         "me.contact.choices",
         "me.documents.get",
         "me.documents.list",
         "me.family",
         "me.get",
+        "me.may",
         "me.portal",
         "me.sessions.list",
         "my.get",
@@ -10304,13 +12018,12 @@
                   "no_drop_in",
                   "ask_desk",
                   "try_later",
-                  "used_up",
-                  "overlap",
-                  "in_row",
-                  "most_in_day",
-                  "most_at_once"
+                  "ages",
+                  "birth_date_needed",
+                  "on_hold",
+                  "limited"
                 ],
-                "description": "used_up: their plan's or pass's classes for that week, month or in all are used (see offer). overlap: they are in another class at the same time. in_row: straight before or after another, and two in a row is not allowed. most_in_day, most_at_once: they have as many classes booked as one person may, on that day or in all. no_drop_in: the class cannot be paid for online (no drop-in price). ask_desk: the address given cannot be used. try_later: too many places are held for payment just now. waitlist_closed: the class is full and it is too close to the start to wait for a place (nobody is moved in from the waitlist then). not_open: booking has not opened yet (see opensAt). closed: booking has closed. not_running: the class was cancelled or is over. person_exists: someone on file has that email (see people). possible_duplicates: people on file may be this person (see people; book one of them, or ask again with confirmNew). staff_only: this class is booked by the business. no_use: nothing the customer holds can pay for it (see detail). already_booked: they already have a place. full: no places left. too_late: the class has started, so it cannot be cancelled. not_found: no such class or booking of theirs. changed: it changed meanwhile; try again."
+                "description": "ages: the class is for other ages (see ages, and message says how old they are). birth_date_needed: the class has ages and no date of birth is held (see ages): the customer gives it once, staff add it to the person, then try again. on_hold: the person's bookings are on hold (until when, in message). limited: it is outside what this one person can book. Staff may book them anyway when anyway names a code. no_drop_in: the class cannot be paid for online (no drop-in price). ask_desk: the address given cannot be used. try_later: too many places are held for payment just now. waitlist_closed: the class is full and it is too close to the start to wait for a place (nobody is moved in from the waitlist then). not_open: booking has not opened yet (see opensAt). closed: booking has closed. not_running: the class was cancelled or is over. person_exists: someone on file has that email (see people). possible_duplicates: people on file may be this person (see people; book one of them, or ask again with confirmNew). staff_only: this class is booked by the business. no_use: nothing the customer holds can pay for it (see detail). already_booked: they already have a place. full: no places left. too_late: the class has started, so it cannot be cancelled. not_found: no such class or booking of theirs. changed: it changed meanwhile; try again."
               },
               "message": {
                 "type": "string"
@@ -10324,6 +12037,22 @@
               },
               "closesAt": {
                 "type": ["string", "null"]
+              },
+              "until": {
+                "description": "For on_hold and limited: until when, if known",
+                "type": ["string", "null"]
+              },
+              "anyway": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": ["person_on_hold", "person_limited"]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "For on_hold and limited: the code to name in anyway.rules to ask again, with a reason; null when the caller may not"
               },
               "people": {
                 "type": "array",
@@ -10348,19 +12077,36 @@
                 },
                 "description": "For person_exists and possible_duplicates: who is already on file"
               },
-              "offer": {
+              "ages": {
                 "type": "object",
                 "properties": {
-                  "planId": {
-                    "type": "string"
+                  "personId": {
+                    "description": "Who; null for a visitor with no account",
+                    "type": ["string", "null"]
+                  },
+                  "name": {
+                    "type": ["string", "null"]
+                  },
+                  "self": {
+                    "type": "boolean",
+                    "description": "They are the one asking"
                   },
                   "title": {
-                    "type": "string"
+                    "type": "string",
+                    "description": "What it is: the class type, plan or pass"
+                  },
+                  "words": {
+                    "type": "string",
+                    "description": "Its ages: \"Ages 6 to 12\", \"16 and over\""
+                  },
+                  "signIn": {
+                    "type": "boolean",
+                    "description": "A visitor must sign in, to be asked their date of birth"
                   }
                 },
-                "required": ["planId", "title"],
+                "required": ["personId", "name", "self", "title", "words", "signIn"],
                 "additionalProperties": false,
-                "description": "For used_up: the plan on sale that covers the next most"
+                "description": "For ages and birth_date_needed: who it is about, and the ages"
               }
             },
             "required": ["result", "reason", "message", "detail", "opensAt", "closesAt"],
@@ -10375,13 +12121,16 @@
         "me.agreements.list",
         "me.agreements.pdf",
         "me.attention",
+        "me.birthDate.get",
         "me.birthday.get",
+        "me.calendar",
         "me.calendarFeed.status",
         "me.contact.choices",
         "me.documents.get",
         "me.documents.list",
         "me.family",
         "me.get",
+        "me.may",
         "me.portal",
         "me.sessions.list",
         "my.get",
@@ -10574,12 +12323,12 @@
                 ],
                 "description": "The class's waitlist, as the host tells anyone; null when the host gave none"
               },
-              "cancelBy": {
-                "description": "Until when a place booked now may be cancelled in time, giving the class back (ISO 8601, as the host works it out); null when not known. Later a cancel is late.",
+              "ages": {
+                "description": "Who it is for by age: \"Ages 6 to 12\", \"16 and over\"; null when for everyone",
                 "type": ["string", "null"]
               },
-              "opensAt": {
-                "description": "When booking opens for the person asking, by the class's rules and the plan or pass they hold (ISO 8601); in the past once it is open, null when not known.",
+              "cancelBy": {
+                "description": "Until when a place booked now may be cancelled in time, giving the class back (ISO 8601, as the host works it out); null when not known. Later a cancel is late.",
                 "type": ["string", "null"]
               }
             },
@@ -10596,8 +12345,8 @@
               "notes",
               "places",
               "waitlist",
-              "cancelBy",
-              "opensAt"
+              "ages",
+              "cancelBy"
             ],
             "additionalProperties": false
           }
@@ -10708,13 +12457,12 @@
                   "no_drop_in",
                   "ask_desk",
                   "try_later",
-                  "used_up",
-                  "overlap",
-                  "in_row",
-                  "most_in_day",
-                  "most_at_once"
+                  "ages",
+                  "birth_date_needed",
+                  "on_hold",
+                  "limited"
                 ],
-                "description": "used_up: their plan's or pass's classes for that week, month or in all are used (see offer). overlap: they are in another class at the same time. in_row: straight before or after another, and two in a row is not allowed. most_in_day, most_at_once: they have as many classes booked as one person may, on that day or in all. no_drop_in: the class cannot be paid for online (no drop-in price). ask_desk: the address given cannot be used. try_later: too many places are held for payment just now. waitlist_closed: the class is full and it is too close to the start to wait for a place (nobody is moved in from the waitlist then). not_open: booking has not opened yet (see opensAt). closed: booking has closed. not_running: the class was cancelled or is over. person_exists: someone on file has that email (see people). possible_duplicates: people on file may be this person (see people; book one of them, or ask again with confirmNew). staff_only: this class is booked by the business. no_use: nothing the customer holds can pay for it (see detail). already_booked: they already have a place. full: no places left. too_late: the class has started, so it cannot be cancelled. not_found: no such class or booking of theirs. changed: it changed meanwhile; try again."
+                "description": "ages: the class is for other ages (see ages, and message says how old they are). birth_date_needed: the class has ages and no date of birth is held (see ages): the customer gives it once, staff add it to the person, then try again. on_hold: the person's bookings are on hold (until when, in message). limited: it is outside what this one person can book. Staff may book them anyway when anyway names a code. no_drop_in: the class cannot be paid for online (no drop-in price). ask_desk: the address given cannot be used. try_later: too many places are held for payment just now. waitlist_closed: the class is full and it is too close to the start to wait for a place (nobody is moved in from the waitlist then). not_open: booking has not opened yet (see opensAt). closed: booking has closed. not_running: the class was cancelled or is over. person_exists: someone on file has that email (see people). possible_duplicates: people on file may be this person (see people; book one of them, or ask again with confirmNew). staff_only: this class is booked by the business. no_use: nothing the customer holds can pay for it (see detail). already_booked: they already have a place. full: no places left. too_late: the class has started, so it cannot be cancelled. not_found: no such class or booking of theirs. changed: it changed meanwhile; try again."
               },
               "message": {
                 "type": "string"
@@ -10728,6 +12476,22 @@
               },
               "closesAt": {
                 "type": ["string", "null"]
+              },
+              "until": {
+                "description": "For on_hold and limited: until when, if known",
+                "type": ["string", "null"]
+              },
+              "anyway": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": ["person_on_hold", "person_limited"]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "For on_hold and limited: the code to name in anyway.rules to ask again, with a reason; null when the caller may not"
               },
               "people": {
                 "type": "array",
@@ -10752,19 +12516,36 @@
                 },
                 "description": "For person_exists and possible_duplicates: who is already on file"
               },
-              "offer": {
+              "ages": {
                 "type": "object",
                 "properties": {
-                  "planId": {
-                    "type": "string"
+                  "personId": {
+                    "description": "Who; null for a visitor with no account",
+                    "type": ["string", "null"]
+                  },
+                  "name": {
+                    "type": ["string", "null"]
+                  },
+                  "self": {
+                    "type": "boolean",
+                    "description": "They are the one asking"
                   },
                   "title": {
-                    "type": "string"
+                    "type": "string",
+                    "description": "What it is: the class type, plan or pass"
+                  },
+                  "words": {
+                    "type": "string",
+                    "description": "Its ages: \"Ages 6 to 12\", \"16 and over\""
+                  },
+                  "signIn": {
+                    "type": "boolean",
+                    "description": "A visitor must sign in, to be asked their date of birth"
                   }
                 },
-                "required": ["planId", "title"],
+                "required": ["personId", "name", "self", "title", "words", "signIn"],
                 "additionalProperties": false,
-                "description": "For used_up: the plan on sale that covers the next most"
+                "description": "For ages and birth_date_needed: who it is about, and the ages"
               }
             },
             "required": ["result", "reason", "message", "detail", "opensAt", "closesAt"],
@@ -10779,13 +12560,16 @@
         "me.agreements.list",
         "me.agreements.pdf",
         "me.attention",
+        "me.birthDate.get",
         "me.birthday.get",
+        "me.calendar",
         "me.calendarFeed.status",
         "me.contact.choices",
         "me.documents.get",
         "me.documents.list",
         "me.family",
         "me.get",
+        "me.may",
         "me.portal",
         "me.sessions.list",
         "my.get",
@@ -10954,7 +12738,7 @@
     },
     {
       "name": "x.bookings.timetable",
-      "description": "The business's timetable: its scheduled classes between two times (default: the next 7 days), soonest first, each with its name, class type, start and end in its own time zone, staff member, room, notes for customers, how many places are left of how many, how many wait and until when its waitlist moves people in, and until when a place booked now is cancelled in time. Filter by class type or staff member. Only what the public may read: never who is booked. Each class says when booking opens for the person asking, or for the child they book for (forPersonId). The other booking rules are the host's: book answers with them. Read-only. (Extension tool from Bookings 0.1.0.)",
+      "description": "The business's timetable: its scheduled classes between two times (default: the next 7 days), soonest first, each with its name, class type, start and end in its own time zone, staff member, room, notes for customers, how many places are left of how many, how many wait and until when its waitlist moves people in, and until when a place booked now is cancelled in time. Filter by class type or staff member. Only what the public may read: never who is booked. Booking rules (when booking opens, whether the business books it) are the host's: book answers with them. Read-only. (Extension tool from Bookings 0.1.0.)",
       "risk": "read",
       "audiences": ["customer"],
       "kind": "query",
@@ -11000,12 +12784,6 @@
             "type": "integer",
             "minimum": 1,
             "maximum": 100
-          },
-          "forPersonId": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 64,
-            "description": "A child of theirs to book for instead (a dependant the business linked to them; see family). The child's own membership or pass pays, never the parent's."
           }
         },
         "additionalProperties": {}
@@ -11175,12 +12953,12 @@
                   ],
                   "description": "The class's waitlist, as the host tells anyone; null when the host gave none"
                 },
-                "cancelBy": {
-                  "description": "Until when a place booked now may be cancelled in time, giving the class back (ISO 8601, as the host works it out); null when not known. Later a cancel is late.",
+                "ages": {
+                  "description": "Who it is for by age: \"Ages 6 to 12\", \"16 and over\"; null when for everyone",
                   "type": ["string", "null"]
                 },
-                "opensAt": {
-                  "description": "When booking opens for the person asking, by the class's rules and the plan or pass they hold (ISO 8601); in the past once it is open, null when not known.",
+                "cancelBy": {
+                  "description": "Until when a place booked now may be cancelled in time, giving the class back (ISO 8601, as the host works it out); null when not known. Later a cancel is late.",
                   "type": ["string", "null"]
                 }
               },
@@ -11197,8 +12975,8 @@
                 "notes",
                 "places",
                 "waitlist",
-                "cancelBy",
-                "opensAt"
+                "ages",
+                "cancelBy"
               ],
               "additionalProperties": false
             }
@@ -11327,13 +13105,16 @@
         "me.agreements.list",
         "me.agreements.pdf",
         "me.attention",
+        "me.birthDate.get",
         "me.birthday.get",
+        "me.calendar",
         "me.calendarFeed.status",
         "me.contact.choices",
         "me.documents.get",
         "me.documents.list",
         "me.family",
         "me.get",
+        "me.may",
         "me.portal",
         "me.sessions.list",
         "my.get",
@@ -12214,13 +13995,16 @@
         "me.agreements.list",
         "me.agreements.pdf",
         "me.attention",
+        "me.birthDate.get",
         "me.birthday.get",
+        "me.calendar",
         "me.calendarFeed.status",
         "me.contact.choices",
         "me.documents.get",
         "me.documents.list",
         "me.family",
         "me.get",
+        "me.may",
         "me.portal",
         "me.sessions.list",
         "my.get",
@@ -12289,13 +14073,16 @@
         "me.agreements.list",
         "me.agreements.pdf",
         "me.attention",
+        "me.birthDate.get",
         "me.birthday.get",
+        "me.calendar",
         "me.calendarFeed.status",
         "me.contact.choices",
         "me.documents.get",
         "me.documents.list",
         "me.family",
         "me.get",
+        "me.may",
         "me.portal",
         "me.sessions.list",
         "my.get",
@@ -12482,13 +14269,16 @@
         "me.agreements.list",
         "me.agreements.pdf",
         "me.attention",
+        "me.birthDate.get",
         "me.birthday.get",
+        "me.calendar",
         "me.calendarFeed.status",
         "me.contact.choices",
         "me.documents.get",
         "me.documents.list",
         "me.family",
         "me.get",
+        "me.may",
         "me.portal",
         "me.sessions.list",
         "my.get",
@@ -12747,13 +14537,16 @@
         "me.agreements.list",
         "me.agreements.pdf",
         "me.attention",
+        "me.birthDate.get",
         "me.birthday.get",
+        "me.calendar",
         "me.calendarFeed.status",
         "me.contact.choices",
         "me.documents.get",
         "me.documents.list",
         "me.family",
         "me.get",
+        "me.may",
         "me.portal",
         "me.sessions.list",
         "my.get",
@@ -12828,13 +14621,16 @@
         "me.agreements.list",
         "me.agreements.pdf",
         "me.attention",
+        "me.birthDate.get",
         "me.birthday.get",
+        "me.calendar",
         "me.calendarFeed.status",
         "me.contact.choices",
         "me.documents.get",
         "me.documents.list",
         "me.family",
         "me.get",
+        "me.may",
         "me.portal",
         "me.sessions.list",
         "my.get",
@@ -12963,13 +14759,16 @@
         "me.agreements.list",
         "me.agreements.pdf",
         "me.attention",
+        "me.birthDate.get",
         "me.birthday.get",
+        "me.calendar",
         "me.calendarFeed.status",
         "me.contact.choices",
         "me.documents.get",
         "me.documents.list",
         "me.family",
         "me.get",
+        "me.may",
         "me.portal",
         "me.sessions.list",
         "my.get",
@@ -13121,13 +14920,20 @@
     },
     {
       "name": "x.memberships.passTypes",
-      "description": "The passes on sale, bought once: class packs, drop-ins and intro offers. Each one's title, a line on what it gives, description, price (in the major unit of `currency`), its classes, how many days it is valid for from the day it is bought (null: it does not expire), the class types, days and times it allows, and whether it is an intro offer (one per person, bought signed in; the host refuses a second). Read-only. (Extension tool from Memberships 0.1.0.)",
+      "description": "The passes on sale, bought once: class packs, drop-ins and intro offers. Each one's title, a line on what it gives, description, price (in the major unit of `currency`), its classes, how many days it is valid for from the day it is bought (null: it does not expire), the class types, days and times it allows, and whether it is an intro offer (one per person, bought signed in; the host refuses a second). Each says who it is for by age, and whether it is for the signed-in customer, or the child of theirs named by personId. Read-only. (Extension tool from Memberships 0.1.0.)",
       "risk": "read",
       "audiences": ["customer"],
       "kind": "query",
       "input": {
         "type": "object",
-        "properties": {},
+        "properties": {
+          "personId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "Whose ages to go by: a child linked to them; left out, the signed-in customer's own"
+          }
+        },
         "additionalProperties": {}
       },
       "output": {
@@ -13183,6 +14989,14 @@
                 },
                 "onePerPerson": {
                   "type": "boolean"
+                },
+                "ages": {
+                  "description": "Who it is for by age: \"Ages 6 to 12\", \"18 and over\"; null when for everyone",
+                  "type": ["string", "null"]
+                },
+                "fits": {
+                  "description": "Whether it is for the person asked about; null when that is not known",
+                  "type": ["boolean", "null"]
                 }
               },
               "required": [
@@ -13197,17 +15011,47 @@
                 "price",
                 "uses",
                 "validDays",
-                "onePerPerson"
+                "onePerPerson",
+                "ages",
+                "fits"
               ],
               "additionalProperties": false
             }
+          },
+          "for": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "personId": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "self": {
+                    "type": "boolean"
+                  },
+                  "age": {
+                    "description": "Today, in whole years; null: no date of birth held",
+                    "type": ["number", "null"]
+                  }
+                },
+                "required": ["personId", "name", "self", "age"],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who `fits` is about; null for a visitor"
           },
           "currency": {
             "description": "The currency prices are in (ISO 4217), the deployment's one; null until it is set",
             "type": ["string", "null"]
           }
         },
-        "required": ["passTypes", "currency"],
+        "required": ["passTypes", "for", "currency"],
         "additionalProperties": false
       },
       "invalidates": [],
@@ -13215,13 +15059,20 @@
     },
     {
       "name": "x.memberships.plans",
-      "description": "The membership plans on sale: each plan's title, a line on what it gives, description, price per month (in the major unit of `currency`), classes per week or month (null: unlimited), the class types, days and times it allows, and the days of its free trial. Whether a person gets the trial is the host's, when they subscribe (subscription.start): one per person, signed in. Read-only. (Extension tool from Memberships 0.1.0.)",
+      "description": "The membership plans on sale: each plan's title, a line on what it gives, description, price per month (in the major unit of `currency`), classes per week or month (null: unlimited), the class types, days and times it allows, and the days of its free trial. Whether a person gets the trial is the host's, when they subscribe (subscription.start): one per person, signed in. Each says who it is for by age, and whether it is for the signed-in customer, or the child of theirs named by personId. Read-only. (Extension tool from Memberships 0.1.0.)",
       "risk": "read",
       "audiences": ["customer"],
       "kind": "query",
       "input": {
         "type": "object",
-        "properties": {},
+        "properties": {
+          "personId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "Whose ages to go by: a child linked to them; left out, the signed-in customer's own"
+          }
+        },
         "additionalProperties": {}
       },
       "output": {
@@ -13287,6 +15138,14 @@
                 },
                 "trialDays": {
                   "type": ["number", "null"]
+                },
+                "ages": {
+                  "description": "Who it is for by age: \"Ages 6 to 12\", \"18 and over\"; null when for everyone",
+                  "type": ["string", "null"]
+                },
+                "fits": {
+                  "description": "Whether it is for the person asked about; null when that is not known",
+                  "type": ["boolean", "null"]
                 }
               },
               "required": [
@@ -13301,17 +15160,47 @@
                 "price",
                 "uses",
                 "per",
-                "trialDays"
+                "trialDays",
+                "ages",
+                "fits"
               ],
               "additionalProperties": false
             }
+          },
+          "for": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "personId": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "self": {
+                    "type": "boolean"
+                  },
+                  "age": {
+                    "description": "Today, in whole years; null: no date of birth held",
+                    "type": ["number", "null"]
+                  }
+                },
+                "required": ["personId", "name", "self", "age"],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who `fits` is about; null for a visitor"
           },
           "currency": {
             "description": "The currency prices are in (ISO 4217), the deployment's one; null until it is set",
             "type": ["string", "null"]
           }
         },
-        "required": ["plans", "currency"],
+        "required": ["plans", "for", "currency"],
         "additionalProperties": false
       },
       "invalidates": [],
@@ -13766,13 +15655,16 @@
         "me.agreements.list",
         "me.agreements.pdf",
         "me.attention",
+        "me.birthDate.get",
         "me.birthday.get",
+        "me.calendar",
         "me.calendarFeed.status",
         "me.contact.choices",
         "me.documents.get",
         "me.documents.list",
         "me.family",
         "me.get",
+        "me.may",
         "me.portal",
         "me.sessions.list",
         "my.get",
@@ -13860,13 +15752,16 @@
         "me.agreements.list",
         "me.agreements.pdf",
         "me.attention",
+        "me.birthDate.get",
         "me.birthday.get",
+        "me.calendar",
         "me.calendarFeed.status",
         "me.contact.choices",
         "me.documents.get",
         "me.documents.list",
         "me.family",
         "me.get",
+        "me.may",
         "me.portal",
         "me.sessions.list",
         "my.get",
@@ -13955,13 +15850,16 @@
         "me.agreements.list",
         "me.agreements.pdf",
         "me.attention",
+        "me.birthDate.get",
         "me.birthday.get",
+        "me.calendar",
         "me.calendarFeed.status",
         "me.contact.choices",
         "me.documents.get",
         "me.documents.list",
         "me.family",
         "me.get",
+        "me.may",
         "me.portal",
         "me.sessions.list",
         "my.get",
@@ -14285,13 +16183,16 @@
         "me.agreements.list",
         "me.agreements.pdf",
         "me.attention",
+        "me.birthDate.get",
         "me.birthday.get",
+        "me.calendar",
         "me.calendarFeed.status",
         "me.contact.choices",
         "me.documents.get",
         "me.documents.list",
         "me.family",
         "me.get",
+        "me.may",
         "me.portal",
         "me.sessions.list",
         "my.get",
@@ -14375,13 +16276,16 @@
         "me.agreements.list",
         "me.agreements.pdf",
         "me.attention",
+        "me.birthDate.get",
         "me.birthday.get",
+        "me.calendar",
         "me.calendarFeed.status",
         "me.contact.choices",
         "me.documents.get",
         "me.documents.list",
         "me.family",
         "me.get",
+        "me.may",
         "me.portal",
         "me.sessions.list",
         "my.get",
@@ -14553,13 +16457,16 @@
         "me.agreements.list",
         "me.agreements.pdf",
         "me.attention",
+        "me.birthDate.get",
         "me.birthday.get",
+        "me.calendar",
         "me.calendarFeed.status",
         "me.contact.choices",
         "me.documents.get",
         "me.documents.list",
         "me.family",
         "me.get",
+        "me.may",
         "me.portal",
         "me.sessions.list",
         "my.get",
@@ -14830,13 +16737,16 @@
         "me.agreements.list",
         "me.agreements.pdf",
         "me.attention",
+        "me.birthDate.get",
         "me.birthday.get",
+        "me.calendar",
         "me.calendarFeed.status",
         "me.contact.choices",
         "me.documents.get",
         "me.documents.list",
         "me.family",
         "me.get",
+        "me.may",
         "me.portal",
         "me.sessions.list",
         "my.get",
@@ -15527,13 +17437,16 @@
         "me.agreements.list",
         "me.agreements.pdf",
         "me.attention",
+        "me.birthDate.get",
         "me.birthday.get",
+        "me.calendar",
         "me.calendarFeed.status",
         "me.contact.choices",
         "me.documents.get",
         "me.documents.list",
         "me.family",
         "me.get",
+        "me.may",
         "me.portal",
         "me.sessions.list",
         "my.get",
@@ -16263,13 +18176,16 @@
         "me.agreements.list",
         "me.agreements.pdf",
         "me.attention",
+        "me.birthDate.get",
         "me.birthday.get",
+        "me.calendar",
         "me.calendarFeed.status",
         "me.contact.choices",
         "me.documents.get",
         "me.documents.list",
         "me.family",
         "me.get",
+        "me.may",
         "me.portal",
         "me.sessions.list",
         "my.get",

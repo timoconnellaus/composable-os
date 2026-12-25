@@ -9,8 +9,10 @@
 import { sha256Hex } from "../digest.ts";
 import { ConflictError, ValidationError } from "../errors.ts";
 import type { HandlerContext } from "../operation.ts";
+import { holdCredit, planCredit } from "../stored-value/pay.ts";
 import { openProviderCheckout, paymentsTarget } from "./gateway.ts";
 import { type Charge, chargeFor, chargeOptions, type OrderRow } from "./orders.ts";
+import { payWithCredit } from "./payments.ts";
 import { isAllowedReturnUrl, loadMinPartPayment, loadReturnOrigins } from "./settings.ts";
 import { discountsWaiting } from "./staff-discounts.ts";
 import { checkoutTax } from "./tax.ts";
@@ -23,6 +25,8 @@ export interface OpenedCheckout {
   currency: string;
   kind: Charge["kind"];
   expiresAt: string | null;
+  /** What credit or a gift card pays of it (ADR 2151): `amount` is the rest. */
+  credit: number;
 }
 
 /** How long the provider's page stays open after it is made (its sessions last a day). */
@@ -86,10 +90,16 @@ const KIND_WORDS: Record<Charge["kind"], string> = {
 export async function openCheckout(
   ctx: HandlerContext,
   row: OrderRow,
-  input: { returnUrl: string; amount?: number | undefined },
+  input: {
+    returnUrl: string;
+    amount?: number | undefined;
+    /**
+     * Whether the payer's own credit is used first (ADR 2151); left out, only what the order
+     * holds. `cards`: they said not to use their credit, so only a gift card on the order.
+     */
+    credit?: "own" | "held" | "cards" | undefined;
+  },
 ): Promise<OpenedCheckout> {
-  // A business with no payment account takes no money online: that, before anything else.
-  const target = await paymentsTarget(ctx.db);
   const origins = await loadReturnOrigins(ctx.db);
   if (!isAllowedReturnUrl(input.returnUrl, origins)) {
     throw new ValidationError("The return address is not on this deployment's list of sites", {
@@ -112,6 +122,27 @@ export async function openCheckout(
       },
     );
   }
+  const credit = row.invoice_id
+    ? { credit: 0, extra: [] }
+    : await planCredit(ctx, row, charge.amount, input.credit ?? "held");
+  const asked = charge.amount - credit.credit;
+  if (asked === 0) {
+    // Nothing is left for a card: paid now, and the buyer goes straight back.
+    await payWithCredit(ctx, row, { amount: credit.credit, extra: credit.extra, by: null });
+    return {
+      url: input.returnUrl,
+      provider: "host",
+      ref: row.id,
+      amount: 0,
+      currency: charge.currency,
+      kind: charge.kind,
+      expiresAt: null,
+      credit: credit.credit,
+    };
+  }
+  // A business with no payment account takes no card online.
+  const target = await paymentsTarget(ctx.db);
+  holdCredit(ctx, row, credit);
   const lines = await ctx.db
     .selectFrom("core_order_line")
     .select(["title", "quantity"])
@@ -121,17 +152,17 @@ export async function openCheckout(
   const items = lines.map((l) => (l.quantity > 1 ? `${l.quantity} x ${l.title}` : l.title));
   const description = `${KIND_WORDS[charge.kind]}${items.join(", ")}`.slice(0, 200) || row.id;
   const bucket = Math.floor(Date.parse(ctx.now) / IDEMPOTENCY_WINDOW_MS);
-  const idempotencyKey = `${row.id}:${row.version}:${charge.amount}:${bucket}:${await shortHash(input.returnUrl)}`;
+  const idempotencyKey = `${row.id}:${row.version}:${asked}:${bucket}:${await shortHash(input.returnUrl)}`;
   // Tax at checkout (ADR 0479): null unless an admin turned it on and the lines declare a code,
   // and then the request is exactly as before. An invoice's order asks the provider for none,
   // tax at checkout on or off: its tax was worked out on the document (ADRs 0731 and 0732).
   const taxed = row.invoice_id
     ? null
-    : await checkoutTax(ctx.db, row.id, charge.amount, KIND_WORDS[charge.kind]);
+    : await checkoutTax(ctx.db, row.id, asked, KIND_WORDS[charge.kind]);
   const tax = taxed?.tax ?? null;
   const opened = await openProviderCheckout(ctx.integrations, target, {
     orderId: row.id,
-    amount: charge.amount,
+    amount: asked,
     currency: charge.currency,
     description,
     returnUrl: input.returnUrl,
@@ -146,7 +177,8 @@ export async function openCheckout(
         provider: opened.provider,
         ref: opened.ref,
         order_id: row.id,
-        amount: charge.amount,
+        amount: asked,
+        credit: credit.credit,
         currency: charge.currency,
         kind: charge.kind,
         created_at: ctx.now,
@@ -165,9 +197,10 @@ export async function openCheckout(
     url: opened.url,
     provider: opened.provider,
     ref: opened.ref,
-    amount: charge.amount,
+    amount: asked,
     currency: charge.currency,
     kind: charge.kind,
     expiresAt: opened.expiresAt,
+    credit: credit.credit,
   };
 }

@@ -2,6 +2,7 @@
 // model can act on. Part of the extension manifest (`../manifest.ts`).
 
 import { MUST_READ_SCHEMA } from "../acknowledge.ts";
+import { checkObjectAges } from "../ages.ts";
 import { checkObjectAgreements, checkObjectHealthNotes } from "../agreements.ts";
 import { checkObjectAllowance } from "../allowance.ts";
 import { checkArchetypeMark } from "../archetypes/mark.ts";
@@ -28,6 +29,7 @@ import { checkFileFields } from "../file-fields.ts";
 import { checkFormula, type FormulaFieldRef } from "../formula/compile.ts";
 import { checkObjectIntake } from "../intake.ts";
 import { journeySignalIssues } from "../journey-signals.ts";
+import { checkObjectKeepsHours } from "../keeps-hours.ts";
 import { checkLayouts } from "../layouts.ts";
 import { checkObjectLimits } from "../limits.ts";
 import { checkObjectLocated } from "../located.ts";
@@ -38,6 +40,7 @@ import { checkRoleMine } from "../mine.ts";
 import { checkObjectOccupies } from "../occupies.ts";
 import { checkObjectParties } from "../parties.ts";
 import { declaredPath, mergeParts, partIssues } from "../parts.ts";
+import { checkObjectPersonRules } from "../person-rules.ts";
 import { checkObjectQuoted } from "../quoted.ts";
 import { checkRecordPage } from "../record-page.ts";
 import { checkObjectRecurring } from "../recurring.ts";
@@ -612,7 +615,9 @@ function validateWhole(
     checkObjectAllowance(m, name, object, contract);
     checkObjectDiscount(m, name, object, contract);
     checkObjectAgreements(m, name, object, contract);
+    checkObjectAges(m, name, object, contract);
     checkObjectHealthNotes(m, name, object, contract);
+    checkObjectPersonRules(m, name, object, contract);
     checkObjectStates(m, name, object, contract);
     checkObjectClaims(m, name, object, contract);
     checkObjectUnique(m, name, object, contract);
@@ -624,6 +629,7 @@ function validateWhole(
     checkObjectQuoted(m, name, object, contract);
     checkObjectTeam(m, name, object, contract);
     checkObjectOccupies(m, name, object, contract);
+    checkObjectKeepsHours(m, name, object, contract);
     checkObjectLocated(m, name, object, contract);
     checkObjectCalendarEntry(m, name, object, contract);
     checkObjectIntake(m, name, object, contract);

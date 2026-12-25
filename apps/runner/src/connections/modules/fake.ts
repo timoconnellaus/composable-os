@@ -679,7 +679,7 @@ async function send(
     to,
     subject,
     text,
-    ...(signIn || routine || agreement ? { independent: true } : {}),
+    ...(signIn || routine || agreement || queueClass === "gift-cards" ? { independent: true } : {}),
     ...(agreement ? { attachments: [AGREEMENT_FILENAME] } : {}),
     ...(invoice ? { attachments: [INVOICE_FILENAMES[invoice.kind]] } : {}),
     ...(queueClass !== "caller" ? { queue: queueClass } : {}),

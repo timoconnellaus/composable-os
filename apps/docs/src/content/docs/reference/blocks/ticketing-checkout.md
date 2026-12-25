@@ -16,7 +16,7 @@ Drawn with dummy data.
 | Pack | [ticketing](/packs/ticketing/screens/) |
 | Add it | `cos add ticketing-checkout` |
 | Files | `ticket-picker.tsx`, `LICENSE` |
-| Depends on | [ui-button](/reference/blocks/ui-button/), [ui-input](/reference/blocks/ui-input/), [web-agree](/reference/blocks/web-agree/), [ui-radio-group](/reference/blocks/ui-radio-group/), [ui-field](/reference/blocks/ui-field/), [ui-hooks](/reference/blocks/ui-hooks/) |
+| Depends on | [ui-button](/reference/blocks/ui-button/), [ui-field](/reference/blocks/ui-field/), [ui-hooks](/reference/blocks/ui-hooks/), [ui-input](/reference/blocks/ui-input/), [ui-radio-group](/reference/blocks/ui-radio-group/), [web-agree](/reference/blocks/web-agree/), [web-pay](/reference/blocks/web-pay/) |
 | Packages | `@composable-os/client`, `@composable-os/pack-ticketing` |
 
 ## Operations it calls
@@ -30,5 +30,8 @@ Through its hooks; the host decides what each caller may do.
 - [`me.agreements.due`](/reference/operations/me/#meagreementsdue)
 - [`me.agreements.accept`](/reference/operations/me/#meagreementsaccept)
 - [`agreement.guestVersions`](/reference/operations/agreement/#agreementguestversions)
+- [`order.toPay`](/reference/operations/order/#ordertopay)
+- [`order.applyGiftCard`](/reference/operations/order/#orderapplygiftcard)
+- [`order.removeGiftCard`](/reference/operations/order/#orderremovegiftcard)
 
 Source: [packs/ticketing/blocks/ticketing-checkout](https://github.com/timoconnellaus/composable-os/tree/main/packs/ticketing/blocks/ticketing-checkout).

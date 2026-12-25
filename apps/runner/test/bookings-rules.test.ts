@@ -267,7 +267,7 @@ describe("how many", () => {
     expect(await live(who)).toBe(1);
     const done = await run<Booked>(
       "x.bookings.bookFor",
-      { ...input, anyway: { reason: "Asked by the coach" } },
+      { ...input, anyway: { rules: ["overlap", "most_at_once"], reason: "Asked by the coach" } },
       staff(),
     );
     expect(done.result).toBe("booked");
@@ -385,5 +385,49 @@ describe("a class moved over another booking", () => {
     const done = await run<Moved>("x.bookings.classMove", { ...move, confirm: 1 }, staff());
     expect(done).toMatchObject({ result: "changed", clashes: [{ personId: who.personId }] });
     expect(await live(who)).toBe(2);
+  });
+});
+
+describe("on hold, and past the gym's booking rules", () => {
+  it("staff read the hold first, then the rules, and pass only what they were shown", async () => {
+    await settings({ ...LIMITS, overlapAllowed: false });
+    const who = await member("held");
+    const first = await klass(at(2));
+    const input = { classId: await klass(at(2)), personId: who.personId, paidAtDesk: true };
+    await run("x.bookings.bookFor", { ...input, classId: first }, staff());
+    await run(
+      "person.hold.start",
+      { personId: who.personId, until: at(9).slice(0, 10), words: "Ask the desk." },
+      staff(),
+    );
+    const bookFor = (anyway?: { rules: string[]; reason?: string }, ctx = staff()) =>
+      run<Booked & { anyway?: string }>(
+        "x.bookings.bookFor",
+        { ...input, ...(anyway ? { anyway } : {}) },
+        ctx,
+      );
+    expect(await bookFor()).toMatchObject({
+      result: "refused",
+      reason: "on_hold",
+      anyway: "person_on_hold",
+    });
+    const reason = "Agreed at the desk";
+    const asked = await bookFor({ rules: ["person_on_hold"], reason });
+    expect(asked.result).toBe("confirm");
+    expect(asked.rules?.map((rule) => rule.code)).toEqual(["overlap"]);
+    // The rules shown do not pass the hold, which was not.
+    expect(await bookFor({ rules: ["overlap"] })).toMatchObject({ reason: "on_hold" });
+    expect(await live(who)).toBe(1);
+
+    const both = { rules: ["person_on_hold", "overlap"], reason };
+    await expect(bookFor(both, staff({ actor: "assistant" }))).rejects.toThrow(
+      "Only a person on the staff may go ahead anyway",
+    );
+    const done = await bookFor(both);
+    expect(done.result).toBe("booked");
+    const kept = await get(BOOKING, done.bookingId);
+    expect(kept.anywayReason).toBe(reason);
+    expect([...(kept.anywayRules as string[])].sort()).toEqual(["overlap", "person_on_hold"]);
+    await settings(LIMITS);
   });
 });

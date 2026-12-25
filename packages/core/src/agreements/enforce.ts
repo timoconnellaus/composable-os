@@ -162,7 +162,7 @@ export async function enforcePurchase(
     });
     // A minor never pays where the payer must agree: a parent or guardian buys it for them
     // (the review of PR #280; read after the counter, so a mark set meanwhile fails the guard).
-    const minorPays = await minorPayerDocuments(ctx.db, points, parties.payer);
+    const minorPays = await minorPayerDocuments(ctx.db, points, parties.payer, ctx.now);
     if (minorPays.length) throw minorPayerRefusal(minorPays);
     if (due.length) throw dueRefusal(due);
     return { guards: [agreementsGuard(rev)], guestRows: NOTHING.guestRows };
@@ -320,7 +320,7 @@ export async function guestMinorNotice(
     )
     .executeTakeFirst();
   if (!pending) return;
-  if (!isMinor(await personFacts(ctx.db, personId))) return;
+  if (!isMinor(await personFacts(ctx.db, personId, ctx.now))) return;
   const to = await agreementManagers(ctx);
   if (!to.length) return;
   const what = link.orderId

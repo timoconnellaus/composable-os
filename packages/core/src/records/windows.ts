@@ -133,6 +133,20 @@ export function pathReader(
   };
 }
 
+/** The object the relation at the end of `path` points to, by registry name; null when it is none. */
+export function pathTarget(object: ObjectDefinition, path: string): string | null {
+  let on: ObjectDefinition | undefined = object;
+  let to: string | null = null;
+  for (const [i, part] of path.split(".").entries()) {
+    if (!on) return null;
+    const name: string =
+      i > 0 && object.extension ? registryFieldName(object.extension, on.name, part) : part;
+    to = on.fields.find((f) => f.name === name)?.options?.to ?? null;
+    on = to ? getObject(to) : undefined;
+  }
+  return to;
+}
+
 /** An extension's settings by name: each stored value, else its declared default (ADR 0505). */
 export async function extensionSettingValues(
   db: Kysely<CoreDatabase>,

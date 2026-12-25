@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>What a person can book</title>
+<style>
+.m,.m *{box-sizing:border-box;margin:0;padding:0}
+.m{font-family:Inter,"Inter Tight",system-ui,sans-serif;font-size:14px;line-height:20px;position:relative;overflow:hidden;text-align:left;-webkit-font-smoothing:antialiased}
+.m button,.m [data-to]{font:inherit;color:inherit;background:none;border:0;text-align:left}
+.m [data-to]{cursor:pointer}
+.m svg{display:block;flex:none}
+.m .row{display:flex;align-items:center}
+.m .grow{flex:1 1 0;min-width:0}
+.m .mut{color:var(--mut)}
+.m .sm{font-size:13px;line-height:18px}
+.m .xs{font-size:12px;line-height:16px}
+.m .b{font-weight:600}
+/* phones */
+.ph{width:390px;height:844px;background:var(--bg);color:var(--ink)}
+.dark{--bg:#0a0a0a;--ink:#fafafa;--mut:#a3a3a3;--card:#171717;--line:#2a2a2a;--acc:#c4f23a;--on:#10140a;--soft:#232a10;--warn:#ff9a62;--wbg:#2b170d;--bad:#ff6467;--chip:#232323}
+.light{--bg:#fff;--ink:#0f1533;--mut:#5a6182;--card:#fff;--line:#e1e3ee;--acc:#c4f23a;--on:#0f1533;--soft:#eceaff;--warn:#b4400b;--wbg:#fcede7;--bad:#c4000a;--chip:#f3f4fb}
+.ph .status{height:46px;padding:14px 28px 0 30px;display:flex;justify-content:space-between;font-weight:600;font-size:15px}
+.ph .brand{height:44px;padding:11px 16px;font-size:17px;line-height:22px;font-weight:700;border-bottom:1px solid var(--line)}
+.ph .body{padding:16px 16px 0}
+.ph h1{font-size:26px;line-height:32px;font-weight:700;letter-spacing:-.3px}
+.ph h2{font-size:17px;line-height:24px;font-weight:600}
+.tabs{position:absolute;left:0;bottom:0;width:390px;height:82px;border-top:1px solid var(--line);background:var(--bg);display:flex}
+.tabs [data-tab]{flex:1 1 0;text-align:center;padding-top:9px;font-size:12px;line-height:16px;color:var(--mut)}
+.tabs [data-tab] svg{margin:0 auto 3px}
+.tabs .on{color:var(--acc)}
+.tabs .homebar,.homebar{position:absolute;left:128px;bottom:8px;width:134px;height:5px;border-radius:3px;background:var(--ink)}
+.seg{display:flex;border-radius:10px;background:var(--chip);padding:3px;margin-top:12px}
+.seg>*{flex:1 1 0;text-align:center!important;padding:8px 0;border-radius:8px;font-size:14px;font-weight:500;color:var(--mut)!important}
+.seg .on{background:var(--bg)!important;color:var(--ink)!important}
+.days{display:flex;margin-top:12px}
+.days>*{flex:1 1 0;text-align:center!important;border-radius:12px;padding:7px 0 6px;color:var(--mut)!important;font-size:12px!important;line-height:15px!important}
+.days .n{font-size:17px;line-height:22px;font-weight:600;color:var(--ink)}
+.days .on{background:var(--acc)!important;color:var(--on)!important}.days .on .n{color:var(--on)}
+.days i{display:block;width:5px;height:5px;border-radius:3px;margin:2px auto 0;background:var(--acc)}
+.days .on i{background:var(--on)}.days i.no{background:transparent!important}
+.chips{display:flex;flex-wrap:wrap}
+.chip{border:1px solid var(--line)!important;border-radius:20px;padding:8px 13px;margin:0 8px 8px 0;font-size:14px;line-height:18px;display:flex;align-items:center;min-height:36px}
+.chip svg{margin-right:6px}
+.chip.on{background:var(--acc)!important;color:var(--on)!important;border-color:var(--acc)!important;font-weight:600}
+.list{border-radius:14px;background:var(--card);border:1px solid var(--line);overflow:hidden}
+.cl{display:flex;align-items:center;padding:12px 12px 12px 0;border-top:1px solid var(--line)}
+.list>.cl:first-child{border-top:0}
+.cl .bar{width:4px;height:46px;border-radius:0 3px 3px 0;margin-right:12px;flex:none}
+.cl .t{width:78px;flex:none}
+.cl .t b{display:block;font-weight:600;font-size:15px}
+.cl .nm{font-weight:600;font-size:15px}
+.pill{border-radius:18px;padding:8px 14px!important;font-weight:600!important;font-size:14px!important;line-height:20px;margin-left:8px;flex:none;text-align:center!important}
+.pill.go{background:var(--acc)!important;color:var(--on)!important}
+.pill.wl{border:1px solid var(--mut)!important}
+.pill.done{color:var(--acc)!important;padding:8px 4px!important}
+.light .pill.done{color:#1f7a3a!important}
+.lab{display:inline-block;border-radius:6px;background:var(--chip);padding:3px 8px;font-size:12px;line-height:16px;margin:0 6px 0 0}
+.off .nm,.off .t b{text-decoration:line-through;color:var(--mut)}
+.back{display:flex;align-items:center;font-size:16px!important;padding:2px 0 10px!important}
+.back svg{margin:0 4px 0 -6px}
+.facts{margin-top:14px;border-radius:14px;background:var(--card);border:1px solid var(--line)}
+.facts>*{display:flex;align-items:center;justify-content:space-between;padding:13px 14px;border-top:1px solid var(--line);min-height:47px;width:100%}
+.facts>*:first-child{border-top:0}
+.facts .k{color:var(--mut);flex:none;margin-right:14px}
+.facts .v{font-weight:600;text-align:right}
+.foot{position:absolute;left:0;bottom:82px;width:390px;padding:12px 16px 14px;border-top:1px solid var(--line);background:var(--bg)}
+.btn{display:block;width:100%;border-radius:12px;padding:15px 0!important;text-align:center!important;font-weight:600!important;font-size:16px!important;line-height:20px}
+.btn.go{background:var(--acc)!important;color:var(--on)!important}
+.btn.two{border:1px solid var(--line)!important;margin-top:10px}
+.btn.red{color:var(--bad)!important;border:1px solid var(--line)!important}
+.note{border-radius:12px;background:var(--chip);color:var(--ink);padding:12px 14px;font-weight:500;margin-top:14px}
+.toast{position:absolute;left:16px;bottom:96px;width:358px;border-radius:12px;background:#333;color:#fff;padding:14px 16px;display:flex;justify-content:space-between;font-weight:500}
+.toast u{font-weight:600}
+.scrim{position:absolute;left:0;top:0;width:390px;height:844px;background:rgba(0,0,0,.62)}
+.sheet{position:absolute;left:0;bottom:0;width:390px;border-radius:22px 22px 0 0;background:var(--card);padding:10px 16px 34px;border-top:1px solid var(--line)}
+.sheet .grab{width:40px;height:4px;border-radius:2px;background:var(--mut);margin:0 auto 14px}
+.sheet h2{font-size:20px;line-height:26px;font-weight:700}
+.sw{width:46px;height:28px;border-radius:14px;background:var(--line);padding:3px;flex:none}
+.sw i{display:block;width:22px;height:22px;border-radius:11px;background:#fff}
+.sw.on{background:var(--acc)}.sw.on i{margin-left:18px;background:var(--on)}
+.av{width:32px;height:32px;border-radius:16px;font-size:12px;line-height:32px;font-weight:600;text-align:center;color:#fff;flex:none}
+.avs{display:flex}.avs .av{border:2px solid var(--card);margin-left:-8px;width:34px;height:34px;border-radius:17px;line-height:30px}
+.hero{border-radius:16px;background:var(--acc)!important;color:var(--on)!important;padding:16px;margin-top:14px;display:flex;align-items:center;width:100%}
+.hero b{display:block;font-size:24px;line-height:30px;font-weight:700}
+.month{display:flex;flex-wrap:wrap;margin-top:10px}
+.month>*{width:51.1px;height:44px;text-align:center!important;padding-top:6px;font-size:15px!important;border-radius:12px}
+.month .dw{height:24px;padding:0;color:var(--mut);font-size:12px!important}
+.month .on{background:var(--acc)!important;color:var(--on)!important;font-weight:700}
+.month i{display:inline-block;width:6px;height:6px;border-radius:3px;margin:0 1px}
+.month .dd{height:8px;line-height:8px;font-size:0}
+.lock{width:390px;height:844px;color:#fff;text-align:center!important;background:#1b2a4a}
+.lock .clock{font-size:84px;line-height:90px;font-weight:600;margin-top:46px;letter-spacing:-2px}
+.lock .notif{position:absolute;left:12px;top:300px;width:366px;border-radius:20px;background:#eef0f6;color:#111;padding:14px;display:flex;text-align:left!important}
+.lock .ic{width:38px;height:38px;border-radius:9px;background:#c4f23a;color:#10140a;font-weight:800;text-align:center;line-height:38px;margin-right:12px;flex:none;font-size:15px}
+/* coach phone */
+.navy{background:#0b1437;color:#fff}
+.tick{width:26px;height:26px;border-radius:7px;border:2px solid var(--line);flex:none}
+.tick.on{background:var(--acc);border-color:#0f1533;padding:2px}
+/* desk */
+.dk{width:1280px;height:800px;background:#fff;color:var(--ink)}
+.dk .top{height:56px;background:#0b1437;color:#a9aecb;display:flex;align-items:center;padding:0 24px;font-size:15px}
+.dk .top b{color:#fff;font-weight:600;font-size:16px;width:240px}
+.dk .top span{padding:18px 14px 16px;border-bottom:2px solid transparent}
+.dk .top .on{color:#fff;font-weight:600;border-color:#c4f23a}
+.dk .side{position:absolute;left:0;top:56px;width:216px;height:744px;background:#0b1437;color:#c9cdea;padding:14px 8px}
+.dk .side div{padding:8px 12px;border-radius:8px;font-size:14px}
+.dk .side .on{background:#262d57;color:#fff}
+.dk .main{position:absolute;left:216px;top:56px;width:1064px;height:744px;overflow-x:hidden;overflow-y:auto}
+.dk .hd{position:relative;z-index:2;background:#fff;height:72px;border-bottom:1px solid var(--line);padding:0 24px;display:flex;align-items:center;justify-content:space-between}
+.dk h1{white-space:nowrap;font-size:24px;line-height:32px;font-weight:800;letter-spacing:-.4px}
+.dk .bt{border:1px solid var(--line)!important;border-radius:20px;padding:9px 16px!important;font-weight:500!important;margin-left:8px;display:inline-block;background:#fff!important}
+.dk .bt.go{background:#c4f23a!important;border-color:#c4f23a!important;font-weight:600!important}
+.dk .bt.on{background:#0f1533!important;color:#fff!important}
+.card{border:1px solid var(--line)!important;border-radius:14px;padding:16px 18px;margin-bottom:12px}
+.card h2{font-size:16px;line-height:22px;font-weight:600;margin-bottom:4px}
+.sent{padding:7px 0;font-size:15px;line-height:30px}
+.val{display:inline-block;border:1px solid #c5c9de!important;border-radius:8px;padding:0 10px!important;line-height:28px;font-weight:600!important;background:#fff!important;margin:0 2px}
+.val.new{border-color:#4f46e5!important;background:#f0efff!important}
+.add{color:#4f46e5!important;font-weight:600!important;padding:6px 0!important;display:inline-block;margin-right:20px}
+.chipc{border:1px solid var(--line)!important;border-left-width:4px!important;border-radius:8px;padding:6px 8px!important;margin-bottom:6px;font-size:13px!important;line-height:17px;display:block;width:100%;background:#fff!important}
+.chipc b{font-weight:600}
+.chipc.past{background:#f7f8fc!important;color:var(--mut)!important}
+.chipc.hot{background:#fcede7!important}
+.chipc.sel{outline:2px solid #0f1533}
+.chipc.x b,.chipc.x .n{text-decoration:line-through;color:var(--mut)}
+.pop{position:absolute;border:1px solid #c5c9de;border-radius:14px;background:#fff;padding:16px;width:330px}
+.trow{display:flex;align-items:center;border-top:1px solid var(--line);padding:12px 0}
+.note.hot{background:var(--wbg);color:var(--warn)}
+.btn+.btn{margin-top:10px}.foot .btn:first-child{margin-top:0}
+
+/* The shared look (look.md): the member app wears the Gym brand's dark colours, round buttons and capital headings. */
+.dark{--bg:#070b1f;--ink:#f3f4fb;--mut:#a3a9c9;--card:#0f1533;--line:#262d57;--acc:#c4f23a;--on:#0b1437;--soft:#1a2147;--chip:#1a2147;--warn:#ff9a62;--wbg:#26160f}
+.ph.dark .brand{display:none}
+.ph.dark h1{font-size:24px;line-height:30px;font-weight:800;text-transform:uppercase;letter-spacing:-.01em}
+.ph.dark h2{font-weight:800;text-transform:uppercase;font-size:16px;line-height:22px}
+.ph.dark .tabs{background:#050818}.ph.dark .tabs [data-tab]{color:#a9aecb}.ph.dark .tabs .on{color:#c4f23a}
+.ph.dark .btn,.ph.dark .seg,.ph.dark .seg>*{border-radius:999px}.ph.dark .seg .on{background:var(--acc)!important;color:var(--on)!important}
+.ph.dark .list,.ph.dark .facts{border:0;border-radius:12px}
+.ph.dark .toast{background:#1a2147}
+.dk h1{text-transform:uppercase}
+
+body{margin:0;background:#22263c;font-family:Inter,system-ui,sans-serif}#n{display:flex;flex-wrap:wrap;gap:6px;padding:10px;background:#050818}#n a{color:#f3f4fb;font-size:13px;padding:6px 10px;border-radius:99px;background:#1c2350;text-decoration:none}#n a.on{background:#c4f23a;color:#0b1437}#s{margin:16px auto;width:max-content}
+</style>
+</head>
+<body>
+<div id="s"><div class="m dk light"><div class="top"><b>Kestrel Lane Gym</b><span>Today</span><span class="on">Classes</span><span>Programs</span><span>Members</span><span>Team</span></div><div class="side"><div class="" data-to="week">Timetable</div><div class="" data-to="types">Class types</div><div class="" data-to="sort">Bookings to sort</div><div class="">Rooms</div><div class="">Door</div><div class="" data-to="set">Class settings</div></div><div class="main"><div class="hd"><h1>Leah Ford</h1><div><span class="bt">Message</span><span class="bt go">Book Leah in</span></div></div><div style="padding:22px 24px;width:690px"><div class="card"><h2>What Leah can book</h2><div class="sent">Only <span class="val ">Mobility</span> <span class="val ">Yoga Flow</span> until <span class="val ">Mon 1 Mar</span></div><div role="button" tabindex="0" data-to="person" class="add"><span class="row"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#4f46e5" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"></path></svg><span style="margin-left:5px">Certain hours</span></span></div><div role="button" tabindex="0" data-to="person" class="add"><span class="row"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#4f46e5" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"></path></svg><span style="margin-left:5px">Put on hold</span></span></div></div><div class="card"><h2>Missed and late, last 30 days</h2><div class="trow" style="margin-top:8px"><div style="width:220px" class="b">Late cancel</div><div class="grow">Mobility, Tue 2 Feb 9:30 am</div><div class="mut">Free</div></div><div class="trow"><div style="width:220px" class="b">No-show</div><div class="grow">Boxing, Mon 18 Jan 5:30 pm</div><div class="mut">Let off by Mel</div></div></div></div><div style="position:absolute;left:712px;top:96px;width:320px;border-radius:26px;background:#0a0a0a;color:#fafafa;padding:18px 16px 20px"><div style="color:#a3a3a3;font-size:13px;margin-bottom:12px">What Leah sees</div><div style="font-size:20px;line-height:26px;font-weight:700">Boxing</div><div style="color:#a3a3a3;margin-bottom:12px">Fri 5 Feb, 5:30 pm</div><div style="background:#232323;border-radius:10px;padding:11px 12px;font-weight:500">Talk to the desk before you book this one.</div></div></div></div></div>
+</body>
+</html>

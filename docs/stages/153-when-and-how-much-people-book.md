@@ -83,6 +83,9 @@ limits for one person (06).
 
 ## Status
 
+The gym app row in `docs/parallel-work.md` gives piece 13 migrations 2330 to 2339 and ADRs 2130 to
+2139: used here are 2330 and 2130 to 2132.
+
 - **Step 1** — in progress — branch `claude/project-thread-0xrq2u` — The host: windows with a time of
   day and a plan's days, limits held in the database, `capacity.entry` and `capacity.clashes`
 

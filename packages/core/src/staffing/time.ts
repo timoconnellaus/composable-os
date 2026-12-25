@@ -260,7 +260,19 @@ export async function overlapOf(
   ).rows[0];
 }
 
-/** Refuses an entry overlapping another of the same person's, naming it. */
+/** The refusal of a start while the person's entry `entry` is still open. */
+export function alreadyStarted(entry: string): ConflictError {
+  return new ConflictError("You have already started: finish that entry first.", {
+    rule: "time_open",
+    entry,
+  });
+}
+
+/**
+ * Refuses an entry overlapping another of the same person's, naming it. A start (`ends` null) that
+ * meets an open entry is refused as one already started: another start landed since the caller
+ * looked for one.
+ */
 export async function assertNoOverlap(
   ctx: HandlerContext,
   account: string,
@@ -270,6 +282,7 @@ export async function assertNoOverlap(
 ): Promise<void> {
   const other = await overlapOf(ctx.db, account, starts, ends, except);
   if (!other) return;
+  if (ends === null && other.ends === null) throw alreadyStarted(other.id);
   const from = await whenOf(ctx, other.starts, null);
   const to = other.ends === null ? "still open" : await whenOf(ctx, other.ends, null);
   throw new ConflictError(

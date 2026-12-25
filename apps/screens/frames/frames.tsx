@@ -14,6 +14,8 @@ import "./frames.css";
 type Loader = () => Promise<unknown>;
 
 const modules: Record<string, Loader> = {
+  // The base layer's own screens (the calendar).
+  ...import.meta.glob(["../../../blocks/native-*/*.tsx", "../../../blocks/web-*/*.tsx"]),
   ...import.meta.glob("../../../packs/*/blocks/**/*.tsx"),
   ...import.meta.glob("../../../apps/app/src/components/**/*.tsx"),
   ...import.meta.glob("../waiting/**/*.tsx"),

@@ -186,3 +186,9 @@ one that started earlier would make the leaving days a second time beside the re
 with the first series before `from` (the review, 2026-12-22). The operation does not check that
 the new series keeps the old one's other fields; whoever may write the series could change them
 with `record.update` too.
+
+## Amended 2026-12-25 (stage 145, ADR 2053): a closure is also a special day
+
+A closure is listed in Settings → Opening hours as a day the business is closed, and a special day
+there that stops classes makes a closure through this behaviour. `closurePreview` counts what a
+closure would stop on one date, the occurrences not made yet included.
