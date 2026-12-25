@@ -82,6 +82,7 @@ export const WORDS: Record<string, string> = {
   "gym.bookings.bookedWith": "Booked with {membershipName}.",
   "gym.bookings.cancelClass": "Cancel class",
   "gym.bookings.onHold": "On hold",
+  "gym.bookings.healthNote": "Health note",
   "gym.bookings.cancelForFree": "Cancel for free",
   "gym.bookings.cancelFreeUntil": "Cancel for free until {time}",
   "gym.bookings.cancelNamed": "Cancel {className}, {when}?",

@@ -3336,6 +3336,14 @@ const healthNote = z
       "it from the Person page). Null when not shown.",
   );
 
+const healthLine = z
+  .string()
+  .nullable()
+  .describe(
+    "What the staff who read health answers wrote for a coach (stage 177), such as " +
+      '"No jumping until 1 May". Null when there is none or it is not shown.',
+  );
+
 const onHold = z
   .boolean()
   .nullable()
@@ -3383,6 +3391,7 @@ export const classList = defineTool({
               "the host says (as on mine); null once a cancel would be late, or when not booked",
           ),
         healthNote,
+        healthLine,
         onHold,
         passedOver: z
           .string()
@@ -3417,6 +3426,7 @@ export const classList = defineTool({
           person: personId ? { id: personId, name: names.get(personId) ?? null } : null,
           state: text(booking.values.state),
           healthNote: notes && personId ? notes.has(personId) : null,
+          healthLine: (personId && notes?.get(personId)) || null,
           onHold: held && personId ? held.has(personId) : null,
           paidAtDesk: flag(booking.values.paidOtherwise),
           holderId: text(booking.values.holder),
@@ -3690,17 +3700,16 @@ async function listOf(ctx: Ctx, classId: string) {
 
 /**
  * Who on a class's list answered yes on their current health form (stage 44, decision 18): a
- * mark, no content. The host reads the People from the class's bookings itself (never ids from
+ * mark, no content, with the line written for coaches when there is one (stage 177). The host reads the People from the class's bookings itself (never ids from
  * here). Null when the host gives none: a list the assistant reads, or an approved AI's call.
  */
 async function healthNotesOf(ctx: Ctx, classId: string, names: Map<string, string | null>) {
   if (!names.size) return null;
   try {
-    const { notes } = await ctx.ops.call<{ notes: { personId: string; healthNote: boolean }[] }>(
-      "agreement.listHealthNotes",
-      { records: BOOKING, value: classId },
-    );
-    return new Set(notes.filter((n) => n.healthNote).map((n) => n.personId));
+    const { notes } = await ctx.ops.call<{
+      notes: { personId: string; healthNote: boolean; line: string | null }[];
+    }>("agreement.listHealthNotes", { records: BOOKING, value: classId });
+    return new Map(notes.filter((n) => n.healthNote).map((n) => [n.personId, n.line]));
   } catch (error) {
     if (error instanceof OpsCallError && error.code === "forbidden") return null;
     throw error;
@@ -3724,6 +3733,7 @@ export const roster = defineTool({
         markedBy: z.string().nullable().describe("The name of who marked it"),
         promotedAt: z.string().nullable().describe("When they were moved in from the waitlist"),
         healthNote,
+        healthLine,
         online: z.boolean().describe("They join online, and take no place in the room"),
         onHold,
       }),
@@ -3752,6 +3762,7 @@ export const roster = defineTool({
           markedBy: text(booking.values.markedByName),
           promotedAt: text(booking.values.promotedAt),
           healthNote: notes && personId ? notes.has(personId) : null,
+          healthLine: (personId && notes?.get(personId)) || null,
           online: flag(booking.values.online),
           onHold: held && personId ? held.has(personId) : null,
         };

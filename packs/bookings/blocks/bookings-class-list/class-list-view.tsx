@@ -1,3 +1,4 @@
+// "Health note" and the line under the name: .kim/mockups/gym/health-holds (letter-5).
 import { t } from "@composable-os/pack-bookings/messages";
 import type { ComponentProps } from "react";
 import { Badge } from "../ui-badge/badge.tsx";
@@ -14,6 +15,9 @@ export interface ClassListViewWorkRow {
   divider: boolean;
   /** Their bookings are on hold: said beside the name, never why (stage 146). */
   onHold?: boolean;
+  /** Said beside the name, with the line written for coaches under it, never an answer (stage 177). */
+  healthNote?: boolean;
+  healthLine?: string;
 }
 
 export interface ClassListViewQueueGroup {
@@ -30,6 +34,9 @@ export interface ClassListViewField {
   line: string;
   checked: boolean;
   onHold?: boolean;
+  /** Said beside the name, with the line written for coaches under it, never an answer (stage 177). */
+  healthNote?: boolean;
+  healthLine?: string;
 }
 
 export interface ClassListViewProps {
@@ -43,6 +50,14 @@ export interface ClassListViewProps {
   queueGroups: ClassListViewQueueGroup[];
   fields: ClassListViewField[];
   pageHeaderHref?: ComponentProps<typeof PageBack>["href"];
+}
+
+function HealthNoteBadge() {
+  return (
+    <Badge variant="secondary" data-testid="health-note">
+      {t("gym.bookings.healthNote")}
+    </Badge>
+  );
 }
 
 export function ClassListView({
@@ -99,10 +114,16 @@ export function ClassListView({
                               {field.onHold && (
                                 <Badge variant="warning">{t("gym.bookings.onHold")}</Badge>
                               )}
+                              {field.healthNote && <HealthNoteBadge />}
                             </div>
                             <FieldDescription className="self-stretch">
                               {field.line}
                             </FieldDescription>
+                            {field.healthLine && (
+                              <FieldDescription className="self-stretch text-foreground">
+                                {field.healthLine}
+                              </FieldDescription>
+                            )}
                           </div>
                         </>
                       }
@@ -128,17 +149,21 @@ export function ClassListView({
                     state="default"
                     divider={workRow.divider}
                     fact1={workRow.fact1}
-                    hasAction={workRow.onHold ?? false}
+                    hasAction={workRow.onHold || workRow.healthNote || false}
                     action={
-                      <Badge className="phone:self-start" variant="warning">
-                        {t("gym.bookings.onHold")}
-                      </Badge>
+                      <div className="flex flex-wrap gap-2 phone:self-start">
+                        {workRow.onHold && (
+                          <Badge variant="warning">{t("gym.bookings.onHold")}</Badge>
+                        )}
+                        {workRow.healthNote && <HealthNoteBadge />}
+                      </div>
                     }
                     hasAttention={false}
                     hasFact1
                     hasFact2={false}
                     hasFact3={false}
-                    hasLine={false}
+                    hasLine={Boolean(workRow.healthLine)}
+                    line={workRow.healthLine}
                     hasName={false}
                     strongFact2={false}
                     title={workRow.title}

@@ -95,7 +95,9 @@ function host(operations: Record<string, (input: Record<string, unknown>) => unk
       // The host reads the class's bookings' People itself; the pack names only the list.
       "agreement.listHealthNotes": (input) => {
         expect(input).toEqual({ records: "bookings.booking", value: "cls_1" });
-        return { notes: [{ personId: "per_ann", healthNote: true }] };
+        return {
+          notes: [{ personId: "per_ann", healthNote: true, line: "No jumping until 1 May" }],
+        };
       },
       // Whether each may book, as the host says (stage 146); nobody is on hold.
       "person.may": (input) => ({
@@ -1170,6 +1172,7 @@ describe("bookings pack (test host)", () => {
         promotedAt: null,
         cancelBy: "2098-12-31T23:00:00.000Z",
         healthNote: true,
+        healthLine: "No jumping until 1 May",
         onHold: false,
         passedOver: null,
         online: false,
@@ -1410,6 +1413,7 @@ describe("bookings pack (test host)", () => {
         markedBy: null,
         promotedAt: null,
         healthNote: true,
+        healthLine: "No jumping until 1 May",
         online: false,
         onHold: false,
       },
@@ -1424,7 +1428,7 @@ describe("bookings pack (test host)", () => {
       { classId: "cls_1" },
       { caller: STAFF },
     );
-    expect(unmarked.bookings[0]?.healthNote).toBeNull();
+    expect(unmarked.bookings[0]).toMatchObject({ healthNote: null, healthLine: null });
   });
 
   it("both lists say who is on hold and nothing of why, and make no mark for a caller not told", async () => {
