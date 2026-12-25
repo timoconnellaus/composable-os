@@ -498,7 +498,7 @@ export interface ObjectSpec {
    * GivesSpec, ADR 2141), by a key: a booked class's online link. Answered by `my.given` alone.
    * Only shipped extensions and an org's own may declare it.
    */
-  gives?: Readonly<Record<string, GivesSpec>>;
+  gives?: GivesSpec;
   /**
    * The public-write door (see IntakeSpec, ADR 0720): a form the public answers, the submission
    * the host makes from the answers, or another pack's record a form may also make. Only the

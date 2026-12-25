@@ -80,7 +80,10 @@ export async function choose(
 export async function onItsDay(timetable: Locator, startsAt: string): Promise<void> {
   const day = new Date(startsAt).getUTCDate();
   const name = new RegExp(`^(Today, )?\\w+ ${day} \\w+`);
-  await timetable.getByRole("button", { name }).click();
+  const button = timetable.getByRole("radio", { name });
+  // Said here when the day is missing, rather than at the test's own limit.
+  await expect(button).toBeVisible();
+  await button.click();
 }
 
 export function isPhone(page: Page): boolean {

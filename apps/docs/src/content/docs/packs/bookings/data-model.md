@@ -701,7 +701,7 @@ One person's place in one class.
 | Title field | `title` |
 | Listed in | the menu, in its suggested place |
 | Suggested place | `bookings`, position 32 |
-| Behaviours | [`states`](/reference/behaviours/#states), [`healthNotes`](/reference/behaviours/#healthnotes), [`agreements`](/reference/behaviours/#agreements), [`claims`](/reference/behaviours/#claims), [`unique`](/reference/behaviours/#unique), [`sellable`](/reference/behaviours/#sellable), [`allowance`](/reference/behaviours/#allowance), [`customer`](/reference/behaviours/#customer), [`calendarEntry`](/reference/behaviours/#calendarentry) |
+| Behaviours | [`states`](/reference/behaviours/#states), [`healthNotes`](/reference/behaviours/#healthnotes), [`agreements`](/reference/behaviours/#agreements), [`claims`](/reference/behaviours/#claims), [`unique`](/reference/behaviours/#unique), [`gives`](/reference/behaviours/#gives), [`sellable`](/reference/behaviours/#sellable), [`allowance`](/reference/behaviours/#allowance), [`customer`](/reference/behaviours/#customer), [`calendarEntry`](/reference/behaviours/#calendarentry) |
 | Indexes | `class, state`; `person, state`; `state` |
 
 ### Fields
@@ -1051,6 +1051,35 @@ One person's place in one class.
       ]
     }
   ],
+  "gives": {
+    "onlineLink": {
+      "value": [
+        "class.onlineLink",
+        "class.classType.onlineLink"
+      ],
+      "live": [
+        "booked",
+        "attended"
+      ],
+      "when": {
+        "first": [
+          "class.online",
+          "class.classType.online"
+        ],
+        "in": [
+          "also",
+          "only"
+        ]
+      },
+      "opens": {
+        "at": "class.startsAt",
+        "minutesBefore": {
+          "setting": "onlineOpensMinutes"
+        }
+      },
+      "closes": "class.endsAt"
+    }
+  },
   "sellable": {
     "price": "dropInPrice",
     "tax": {

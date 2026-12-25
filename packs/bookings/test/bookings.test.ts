@@ -1326,6 +1326,7 @@ describe("bookings pack (test host)", () => {
         markedBy: null,
         promotedAt: null,
         healthNote: true,
+        online: false,
       },
     ]);
     // A list the host gives no mark for (the assistant reading it): no mark, the list as before.

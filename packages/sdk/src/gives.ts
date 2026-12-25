@@ -31,13 +31,16 @@ export interface FirstChoice {
  * caller's own (or a live dependant's, where the object opens to guardians); `capacity.get` tells
  * anyone who may ask about the places when it opens, never the value.
  */
-export interface GivesSpec {
+export interface GivenValueSpec {
   value: readonly string[];
   live: readonly string[];
   when?: FirstChoice;
   opens: string | WindowBound;
   closes: string | WindowBound;
 }
+
+/** The values an object gives, each by its key. */
+export type GivesSpec = Readonly<Record<string, GivenValueSpec>>;
 
 const path = z.string().min(1).max(122);
 

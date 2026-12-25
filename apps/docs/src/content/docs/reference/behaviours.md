@@ -138,6 +138,12 @@ Events in the customer's private calendar feed (see CalendarEntrySpec, ADR 0891)
 
 Declared as `calendarEntry: CalendarEntrySpec` on an object. Declared by: [`bookings.booking`](/packs/bookings/data-model/), [`ticketing.ticket`](/packs/ticketing/data-model/).
 
+## gives
+
+Values its customer is given only while the record is live and only between two moments (see GivesSpec, ADR 2141), by a key: a booked class's online link. Answered by `my.given` alone. Only shipped extensions and an org's own may declare it.
+
+Declared as `gives: GivesSpec` on an object. Declared by: [`bookings.booking`](/packs/bookings/data-model/).
+
 ## intake
 
 The public-write door (see IntakeSpec, ADR 0720): a form the public answers, the submission the host makes from the answers, or another pack's record a form may also make. Only the host's `intake.submit` creates a submission; nothing else opens a write to the public.

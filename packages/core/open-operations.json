@@ -859,6 +859,12 @@
       "pack": "bookings"
     },
     {
+      "name": "x.bookings.joinLink",
+      "audiences": ["customer"],
+      "risk": "read",
+      "pack": "bookings"
+    },
+    {
       "name": "x.bookings.leaveWaitlist",
       "audiences": ["customer"],
       "risk": "write",
