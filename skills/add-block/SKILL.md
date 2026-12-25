@@ -83,7 +83,8 @@ buttons, fields, lists, sheets, or a pack's screens. Blocks ship inside the plat
    `@composable-os/client` itself. Pass the same `agreements` to Bookings' and Memberships'
    blocks that buy or book, so what must be agreed to first shows inline; in the web app allow
    the operations their block.json lists (`agreement.guestVersions` among them, for a visitor),
-   and the template's `agreementPdfRoute` serves a person's signed PDF on the app's hostname.
+   and the template's `agreementPdfRoute` serves a person's signed PDF on the app's hostname
+   (its `photoRoute` sends the photo a member adds when they cancel for a reason that is free).
    My account (`web-account`, `native-account`, and their sections `*-account-details`,
    `-devices`, `-family`, `-orders`, `-payment`, `-subscriptions`) takes `account`:
    `createAccountHooks({ useQuery, useMutation, useQueryClient }, api)` from

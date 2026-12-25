@@ -1,5 +1,5 @@
 // This web app's Worker: the sign-in routes, the one-tap stop, the form page, the browser's
-// operation route, the media route and the signed agreements' PDFs (src/host.ts) first, then
+// operation route, the photo and media routes and the signed agreements' PDFs (src/host.ts) first, then
 // TanStack Start for pages.
 import { env } from "cloudflare:workers";
 import handler from "@tanstack/react-start/server-entry";
@@ -10,6 +10,7 @@ import {
   type HostEnv,
   mediaRoute,
   operationRoute,
+  photoRoute,
   stopRoute,
   withSessionKept,
 } from "./host.ts";
@@ -37,9 +38,11 @@ const BROWSER_OPERATIONS = [
   "me.family",
   "my.list",
   "subscription.list",
+  "subscription.leaving",
   "subscription.cancel",
   "subscription.resume",
   "subscription.portal",
+  "photo.checkUpload",
   "me.agreements.due",
   "me.agreements.list",
   "me.agreements.get",
@@ -60,6 +63,9 @@ export default {
     if (form) return form;
     const call = await operationRoute(request, host, { allow: BROWSER_OPERATIONS });
     if (call) return call;
+    // A customer's photo, sent to the host: proof for leaving a plan, say.
+    const photo = await photoRoute(request, host);
+    if (photo) return photo;
     // The pictures published content shows (a post's cover, a rich text picture): /api/media/<id>.
     const picture = await mediaRoute(request, host);
     if (picture) return picture;

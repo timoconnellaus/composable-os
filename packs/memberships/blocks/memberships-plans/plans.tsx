@@ -27,6 +27,7 @@ import {
   type AgeRefusal,
   type AgreeInput,
   type AgreementsHooks,
+  accountErrorWords,
   ageRefusal,
   agreementRefusal,
   asksBirthDate,
@@ -50,6 +51,7 @@ import {
   allowsWords,
   everyOf,
   feeRows,
+  joinRows,
   leadPrice,
   leadPriceWords,
   lengthWords,
@@ -65,7 +67,7 @@ import { type FormEvent, useId, useState } from "react";
 import { Alert, AlertTitle } from "../ui-alert/alert.tsx";
 import { Button } from "../ui-button/button.tsx";
 import { EmptyState } from "../ui-empty-state/empty-state.tsx";
-import { Field, FieldError, FieldLabel, Form } from "../ui-field/field.tsx";
+import { Field, FieldDescription, FieldError, FieldLabel, Form } from "../ui-field/field.tsx";
 import { useForgetOnLeave } from "../ui-hooks/use-forget-on-leave.ts";
 import { Input } from "../ui-input/input.tsx";
 import { PageBack, PageBackMark } from "../ui-page-layout/page-layout.tsx";
@@ -320,6 +322,66 @@ function PriceChoice({
   );
 }
 
+/** Today, or a day they choose: the first payment is taken then (stage 161, ADR 2213). */
+function StartDay({
+  id,
+  choice,
+  value,
+  onChange,
+}: {
+  id: string;
+  choice: { from: string; to: string };
+  /** YYYY-MM-DD; null: today. */
+  value: string | null;
+  onChange: (day: string | null) => void;
+}) {
+  const days = [
+    { key: "today", label: t("gym.memberships.plans.startToday") },
+    { key: "later", label: t("gym.memberships.plans.startLater") },
+  ];
+  return (
+    <div className="grid gap-2">
+      <RadioGroup
+        className="gap-0"
+        value={value ? "later" : "today"}
+        onValueChange={(key) => onChange(key === "later" ? choice.from : null)}
+        aria-label={t("gym.memberships.plans.startWhen")}
+      >
+        {days.map((day) => (
+          <div key={day.key} className="flex min-h-11 items-center gap-3">
+            <RadioGroupItem id={`start-${id}-${day.key}`} value={day.key} />
+            <FieldLabel className="flex-1 cursor-pointer" htmlFor={`start-${id}-${day.key}`}>
+              {day.label}
+            </FieldLabel>
+          </div>
+        ))}
+      </RadioGroup>
+      {value ? (
+        <Field className="max-w-xs gap-1">
+          <FieldLabel htmlFor={`start-day-${id}`}>{t("gym.memberships.plans.startDay")}</FieldLabel>
+          <Input
+            id={`start-day-${id}`}
+            type="date"
+            min={choice.from}
+            max={choice.to}
+            value={value}
+            aria-describedby={`start-day-${id}-help`}
+            onChange={(e) => {
+              if (e.target.value) onChange(e.target.value);
+            }}
+          />
+          <FieldDescription id={`start-day-${id}-help`}>
+            {t("gym.memberships.plans.startDayHelp", {
+              from: formatDay(choice.from),
+              to: formatDay(choice.to),
+            })}
+          </FieldDescription>
+        </Field>
+      ) : null}
+    </div>
+  );
+}
+
 function PlanPage({
   memberships,
   agreements,
@@ -345,7 +407,16 @@ function PlanPage({
   const [priceId, setPriceId] = useState<string | null>(plan.prices[0]?.id ?? null);
   const price = plan.prices.find((p) => p.id === priceId) ?? null;
   const once = price?.unit === "once";
-  const quote = memberships.useQuote(plan.id, price ? { id: price.id, once } : null);
+  // The day it starts; null: today. The plan says how far ahead one may be chosen.
+  const [startsOn, setStartsOn] = useState<string | null>(null);
+  const quote = memberships.useQuote(
+    plan.id,
+    price ? { id: price.id, once } : null,
+    startsOn ?? undefined,
+  );
+  // The days they may start on are said by the quote for today, which stays while another loads.
+  const choice =
+    memberships.useQuote(plan.id, price ? { id: price.id, once } : null).data?.startChoice ?? null;
   const [email, setEmail] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
   const [noTrial, setNoTrial] = useState<StartedSubscription | null>(null);
@@ -390,6 +461,7 @@ function PlanPage({
               started: await forgetAfter(subscribe, {
                 plan: { object: PLAN, id: plan.id },
                 priceId: price.id,
+                ...(startsOn ? { startsOn } : {}),
                 returnUrl,
                 ...who,
               }),
@@ -628,18 +700,26 @@ function PlanPage({
                 value={formatDay(comes.freeUntil)}
               />
             ) : null}
-            {comes?.committedUntil ? (
-              <Line
-                label={t("gym.memberships.plans.contract")}
-                value={t("gym.memberships.plans.contractToDay", {
-                  day: formatDay(comes.committedUntil),
-                })}
-              />
-            ) : null}
+            {comes
+              ? joinRows(comes).map((row) => (
+                  <Line key={row.label} label={row.label} value={row.value} />
+                ))
+              : null}
             {comes?.endsAt ? (
               <Line label={t("gym.memberships.plans.endsOn")} value={formatDay(comes.endsAt)} />
             ) : null}
           </dl>
+          {!forChild && choice ? (
+            <StartDay
+              id={plan.id}
+              choice={choice}
+              value={startsOn}
+              onChange={(day) => {
+                setStartsOn(day);
+                setProblem(null);
+              }}
+            />
+          ) : null}
           {asCustomer || forChild ? null : (
             <>
               {trial ? (
@@ -663,7 +743,11 @@ function PlanPage({
             </p>
           ) : null}
           {problem ? <FieldError>{problem}</FieldError> : null}
-          {quote.error ? <FieldError>{t("gym.memberships.plans.noQuote")}</FieldError> : null}
+          {quote.error ? (
+            <FieldError>
+              {startsOn ? accountErrorWords(quote.error) : t("gym.memberships.plans.noQuote")}
+            </FieldError>
+          ) : null}
           <div className="sticky bottom-0 grid gap-2 border-t border-border bg-background pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
             <div className="flex min-h-6 flex-wrap items-baseline justify-between gap-x-4">
               {comes ? (

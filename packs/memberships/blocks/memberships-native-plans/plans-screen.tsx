@@ -9,6 +9,7 @@ import {
   allowsWords,
   everyOf,
   feeRows,
+  joinRows,
   leadPrice,
   leadPriceWords,
   lengthWords,
@@ -187,14 +188,9 @@ function PlanPage({
                   value={formatDay(comes.freeUntil)}
                 />
               ) : null}
-              {comes.committedUntil ? (
-                <Fact
-                  label={t("gym.memberships.plans.contract")}
-                  value={t("gym.memberships.plans.contractToDay", {
-                    day: formatDay(comes.committedUntil),
-                  })}
-                />
-              ) : null}
+              {joinRows(comes).map((row) => (
+                <Fact key={row.label} label={row.label} value={row.value} />
+              ))}
               {comes.endsAt ? (
                 <Fact label={t("gym.memberships.plans.endsOn")} value={formatDay(comes.endsAt)} />
               ) : null}

@@ -75,14 +75,19 @@ export interface AccountRow {
 /** A section `account-sections.gen.ts` lists: a pack's native block's component and its hooks. */
 export type NativeSectionEntry = AccountSectionEntry<ComponentType<never>>;
 
+const NO_EXTRAS = {};
+
 /**
  * The packs' sections, from `account-sections.gen.ts`: each pack's hooks made once with the app's
- * React functions and its generated client, and its screen given them under the pack's id.
+ * React functions and its generated client, and its screen given them under the pack's id. `extras`
+ * is what the app gives one pack's screen besides, by the pack's id, made once: Memberships takes
+ * `addProof`, the app's camera for a photo of the proof.
  */
 export function usePackSections(
   entries: readonly NativeSectionEntry[],
   react: object,
   client: object,
+  extras: Readonly<Record<string, object>> = NO_EXTRAS,
 ): PackSection[] {
   return useMemo(
     () =>
@@ -95,10 +100,11 @@ export function usePackSections(
           key: entry.key,
           label: entry.label,
           order: entry.order,
-          render: (shell: ShellProps) => createElement(component, { ...props, ...shell }),
+          render: (shell: ShellProps) =>
+            createElement(component, { ...props, ...extras[entry.pack], ...shell }),
         };
       }),
-    [entries, react, client],
+    [entries, react, client, extras],
   );
 }
 

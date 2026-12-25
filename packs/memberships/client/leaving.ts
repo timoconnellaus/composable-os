@@ -164,6 +164,42 @@ export function termRows(
   ];
 }
 
+/**
+ * What joining ties them to, a row each, on the plan's page: the day it starts when that is not
+ * today, the contract and whether it stops then, the notice, and what leaving early takes.
+ */
+export function joinRows(quote: {
+  currency: string;
+  startsOn: string | null;
+  committedUntil: string | null;
+  stopsAt: string | null;
+  leaving: LeavingTerms | null;
+}): { label: string; value: string }[] {
+  const { committedUntil, stopsAt, startsOn, leaving, currency } = quote;
+  const until = committedUntil ?? stopsAt;
+  const reasons = committedUntil && leaving?.reasons.length ? leaving.reasons : null;
+  return [
+    ...(startsOn
+      ? [{ label: t("gym.memberships.plans.starts"), value: lastDayWords(startsOn) }]
+      : []),
+    ...(until
+      ? [
+          {
+            label: t("gym.memberships.plans.contract"),
+            value: t(
+              stopsAt
+                ? "gym.memberships.plans.contractStops"
+                : "gym.memberships.plans.contractToDay",
+              { day: formatDay(until) },
+            ),
+          },
+        ]
+      : []),
+    ...termRows(leaving, Boolean(committedUntil), currency),
+    ...(reasons ? [{ label: t("gym.memberships.plans.freeIf"), value: reasons.join(", ") }] : []),
+  ];
+}
+
 /** "4 of 10 payments left on your contract"; null outside one. */
 export function contractLeftWords(item: SubscriptionLeaving | undefined): string | null {
   const left = item?.left;
