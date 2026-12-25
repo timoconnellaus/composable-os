@@ -4897,6 +4897,24 @@
             "type": "integer",
             "minimum": 0,
             "maximum": 2000
+          },
+          "day": {
+            "type": "string",
+            "allOf": [
+              {
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+              },
+              {
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+              }
+            ],
+            "description": "From this date (YYYY-MM-DD) by each class's own clock, in place of from and to"
+          },
+          "days": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 62,
+            "description": "With day: how many days. Default 1"
           }
         },
         "additionalProperties": {}
@@ -5225,6 +5243,23 @@
             "description": "Pass back as skip for the rest; null: that is all",
             "type": ["number", "null"]
           },
+          "dates": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "date": {
+                  "type": "string"
+                },
+                "classes": {
+                  "type": "number"
+                }
+              },
+              "required": ["date", "classes"],
+              "additionalProperties": false
+            },
+            "description": "Each date (YYYY-MM-DD) in the window with a class that matches, and how many"
+          },
           "choices": {
             "type": "object",
             "properties": {
@@ -5286,7 +5321,7 @@
             "description": "What the window's classes can be filtered by, whatever the filter now"
           }
         },
-        "required": ["classes", "total", "next", "choices"],
+        "required": ["classes", "total", "next", "dates", "choices"],
         "additionalProperties": false
       },
       "invalidates": [],

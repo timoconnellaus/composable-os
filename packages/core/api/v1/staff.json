@@ -131481,6 +131481,10 @@
                     "boolean",
                     "null"
                   ]
+                },
+                "online": {
+                  "type": "boolean",
+                  "description": "They join online, and take no place in the room"
                 }
               },
               "required": [
@@ -131490,7 +131494,8 @@
                 "markedAt",
                 "markedBy",
                 "promotedAt",
-                "healthNote"
+                "healthNote",
+                "online"
               ],
               "additionalProperties": false
             }

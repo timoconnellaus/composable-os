@@ -77,7 +77,7 @@ export function OneOffForm({
     const usual = klass?.times[0];
     if (!usual) return;
     if (usual.length) setLength(String(usual.length));
-    if (usual.places !== null) setCapacity(String(usual.places));
+    setCapacity(String(usual.places ?? capacity));
     setRoom(usual.roomId ?? NONE);
   };
   const save = async () => {

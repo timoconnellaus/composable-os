@@ -2173,10 +2173,10 @@ export default defineExtension({
       type: "select",
       label: "The timetable is for",
       description:
-        "Everyone: visitors to the website read it. Members: only signed-in {term:customers} do.",
+        "Everyone: visitors to the website read it. Otherwise only signed-in {term:customers} do.",
       options: [
         { value: "everyone", label: "Everyone" },
-        { value: "members", label: "Members" },
+        { value: "members", label: "{Term:customers}" },
       ],
       default: "everyone",
       personApproves: true,

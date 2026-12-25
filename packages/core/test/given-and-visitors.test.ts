@@ -218,8 +218,9 @@ describe("the declarations", () => {
       type,
     } = broken.objects as Record<string, Record<string, Record<string, unknown>>>;
     // A link anyone may read is no secret.
-    (k?.public?.read as string[]).push("link");
-    (k?.public as { when: unknown[] }).when = [
+    const open = k?.public as { read: string[]; when: unknown[] };
+    open.read.push("link");
+    open.when = [
       { setting: "opensMinutes", in: ["everyone"] },
       { setting: "timetableFor", in: ["nobody"] },
     ];

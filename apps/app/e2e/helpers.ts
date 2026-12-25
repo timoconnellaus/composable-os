@@ -73,6 +73,16 @@ export async function choose(
   await trigger.page().getByRole("option", { name: option, exact: options.exact }).click();
 }
 
+/**
+ * Picks a class's day on a member's timetable, which opens on today: a class hours ahead is
+ * tomorrow's late in the evening. The class is kept in UTC.
+ */
+export async function onItsDay(timetable: Locator, startsAt: string): Promise<void> {
+  const day = new Date(startsAt).getUTCDate();
+  const name = new RegExp(`^(Today, )?\\w+ ${day} \\w+`);
+  await timetable.getByRole("button", { name }).click();
+}
+
 export function isPhone(page: Page): boolean {
   return (page.viewportSize()?.width ?? 1280) < 768;
 }
