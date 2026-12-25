@@ -100,17 +100,17 @@ members are not moved).
 
 ## Status
 
-- **Step 1** — built — PR #PRNUM — The host
+- **Step 1** — built — PR #1333 — The host
 
   Migration 2480 only adds. ADRs 2280 to 2286.
 
-- **Step 2** — built — PR #PRNUM — Bookings and Memberships
+- **Step 2** — built — PR #1333 — Bookings and Memberships
 
-- **Step 3** — built — PR #PRNUM — Settings and the plan editor
+- **Step 3** — built — PR #1333 — Settings and the plan editor
 
-- **Step 4** — built — PR #PRNUM — The member app and the website
+- **Step 4** — built — PR #1333 — The member app and the website
 
-- **Step 5** — built — PR #PRNUM — Reports, orders and today's classes
+- **Step 5** — built — PR #1333 — Reports, orders and today's classes
 
   What differs from the plan. Staff are not limited to their own locations: that is stage 64 step
   5, which changes who may read what and is a step of its own, so every member of the staff still
