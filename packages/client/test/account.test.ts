@@ -74,12 +74,13 @@ const sub = (extra: Partial<AccountSubscription> = {}): AccountSubscription => (
 });
 
 describe("sections", () => {
-  it("puts the packs' sections first by order, then the base ones, and hides what is asked", () => {
+  it("puts the calendar first, the packs' sections by order, then the other base ones, and hides what is asked", () => {
     const packs = [
       { key: "memberships", label: "Memberships and passes", order: 20 },
       { key: "bookings", label: "Bookings", order: 10 },
     ];
     expect(accountSections(packs).map((s) => s.key)).toEqual([
+      "calendar",
       "bookings",
       "memberships",
       "orders",
@@ -87,6 +88,7 @@ describe("sections", () => {
       "family",
       "payment",
       "details",
+      "calendarLink",
       "contact",
       "devices",
       "delete",
@@ -102,12 +104,13 @@ describe("sections", () => {
   });
 
   it("shows Payment method only to someone who pays a subscription that has not ended", () => {
-    expect(hiddenSections(undefined)).toEqual(["payment"]);
-    expect(hiddenSections([sub({ state: "ended" }), sub({ state: "expired" })])).toEqual([
+    expect(hiddenSections(undefined)).toContain("payment");
+    expect(hiddenSections([sub({ state: "ended" }), sub({ state: "expired" })])).toContain(
       "payment",
-    ]);
+    );
     expect(showsPayment([sub({ state: "past_due" })])).toBe(true);
-    expect(hiddenSections([sub()])).toEqual([]);
+    // The calendar's two wait for the host to list them, whoever pays (stage 142).
+    expect(hiddenSections([sub()])).toEqual(["calendar", "calendarLink"]);
   });
 });
 

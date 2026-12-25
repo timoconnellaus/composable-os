@@ -117,7 +117,11 @@ the host's operations and add no rules of their own.
   unless booked paid at the desk. A cancel from "late from" (24 hours before unless the service
   says otherwise) is late and keeps the session, with no fee, as a no-show does; only a person
   excuses either, giving it back. 30 minutes after it ends the host marks one nobody marked as
-  attended.
+  attended. Its client, and a child's parent or guardian, read what, when, where, with whom and how it
+  stands, never the staff's note; the service's title is among it, so name a service in words its client
+  may see.
+- A booking and an appointment are entries in the customer's own calendar and in the private link their
+  phone's calendar app can follow (`calendarEntry`).
 - Messages are automations that email members through the `email-send` gatekeeper on what the
   host did, as [routine mail](/packs/bookings/messages/) an admin can turn off. A member's reply
   goes to the reply address an admin sets on Settings → Your business → Routine email, if one is set.
@@ -213,6 +217,8 @@ Stage 31a's steps 3 to 9, as the code has them:
   paying from a pass or at the desk, late cancels and no-shows with no fee, excusing, moving,
   reassigning and the coaches' day, under `bookings:desk` or the grantable
   `bookings:appointments`;
+- the member's Calendar tab (stage 142): everything booked for them and their children, by any pack, with
+  a class booking's own page to change or cancel it (`bookings-native-calendar`);
 - feedback after a class by a personal link to a Forms form (stage 29's step 5);
 - the member's check-in code and PIN in the gym's app (stage 96 step 9, the `bookings-native-check-in`
   block): the code from the host's `me.code`, asked for again as it changes, with the next class

@@ -515,15 +515,23 @@ export interface AccountSectionEntry<Component = unknown> {
  * account joins them in a later step.
  */
 export const BASE_SECTIONS = [
+  { key: "calendar", label: "Calendar", order: 0 },
   { key: "orders", label: "Orders", order: 60 },
   { key: "agreements", label: "Agreements", order: 70 },
   { key: "family", label: "Family", order: 80 },
   { key: "payment", label: "Payment method", order: 85 },
   { key: "details", label: "Your details", order: 90 },
+  { key: "calendarLink", label: "Keep my phone calendar up to date", order: 91 },
   { key: "contact", label: "Contact preferences", order: 92 },
   { key: "devices", label: "Sign-in and devices", order: 95 },
   { key: "delete", label: "Delete my account", order: 99 },
 ] as const satisfies readonly AccountSection[];
+
+/**
+ * The base sections not every customer has: nothing shows one before the host lists it
+ * (`me.portal`). The calendar's two are for a business whose packs have things to book.
+ */
+const WHEN_LISTED = ["payment", "calendar", "calendarLink"];
 
 export type BaseSectionKey = (typeof BASE_SECTIONS)[number]["key"];
 
@@ -546,7 +554,7 @@ export function accountSections(
  * The sections to show, as the host listed them (`me.portal`): every base section it lists, and a
  * pack's only when the app has its block (`packs`, from `account-sections.gen.ts`), so a pack
  * installed at the host before the app copied its block shows nothing rather than an empty
- * section. Until the host answers, the base sections without Payment method.
+ * section. Until the host answers, the base sections every customer has.
  *
  * A shell passes `base`, the base sections it draws: a base section a newer host lists that the
  * shell has no part for (one added to the platform after the shell was copied, as Contact
@@ -559,7 +567,7 @@ export function portalSections(
   base?: readonly string[],
 ): AccountSection[] {
   const drawn = (key: string) => !base || base.includes(key);
-  if (!portal) return accountSections([], ["payment"]).filter((s) => drawn(s.key));
+  if (!portal) return accountSections([], WHEN_LISTED).filter((s) => drawn(s.key));
   const copied = new Set(packs.map((s) => s.key));
   return portal.sections
     .filter((s) => (s.pack === null ? drawn(s.key) : copied.has(s.key)))
@@ -570,7 +578,8 @@ export function portalSections(
 export function hiddenSections(
   subscriptions: readonly AccountSubscription[] | undefined,
 ): string[] {
-  return showsPayment(subscriptions) ? [] : ["payment"];
+  // A shell that asks this way has no `me.portal` answer, so it is told of no calendar either.
+  return WHEN_LISTED.filter((key) => key !== "payment" || !showsPayment(subscriptions));
 }
 
 // --- Words (display only) ----------------------------------------------------------------------------

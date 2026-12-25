@@ -162,3 +162,8 @@ overlap check on a merge of People.
 - `packages/sdk/test/allowance-conditions.test.ts`: the condition forms and the id copy.
 - `packages/core/test/staffing-free.test.ts`: a customer's create with no room gets the host's.
 - `packages/extension-check/test/check.test.ts`: Bookings and Memberships each pass `cos ext check`.
+
+## Amended 2026-12-25 (stage 142, ADR 2021)
+An appointment has a `customer`: its client, and a child's parent or guardian, read what, when, where,
+with whom and how it stands, and change nothing. The staff's note, what paid for it and who booked it stay
+with the business.

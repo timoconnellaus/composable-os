@@ -1316,7 +1316,12 @@ describe("adopted by Bookings and Jobs", () => {
       expect(Object.keys(after.fields), `${name}: fields and their order`).toEqual(
         Object.keys(before.fields as Obj),
       );
-      expect(behaviour(after), name).toEqual(behaviour(before));
+      // An appointment's client reads it, and has it in their calendar, since stage 142 (ADR 2021).
+      const { customer, calendarEntry, ...main } = after;
+      const compared = name === "bookings.appointment" ? main : after;
+      if (name === "bookings.appointment")
+        expect([customer, calendarEntry]).not.toContain(undefined);
+      expect(behaviour(compared as Obj), name).toEqual(behaviour(before));
     }
   });
 });

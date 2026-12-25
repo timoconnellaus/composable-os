@@ -23,6 +23,7 @@
     "filter-sheet.tsx",
     "class-link.tsx",
     "bookings-screen.tsx",
+    "cancel-booking.ts",
     "classes-view.tsx",
     "class-view.tsx",
     "LICENSE"

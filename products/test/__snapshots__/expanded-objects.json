@@ -1183,8 +1183,20 @@
         "attended"
       ],
       "place": "class.room.name",
+      "says": {
+        "attended": "came",
+        "cancelled": "cancelled",
+        "cancelled_by_us": "called_off",
+        "excused": "cancelled",
+        "late_cancelled": "cancelled",
+        "no_show": "missed",
+        "pending": "to_pay",
+        "waiting": "waiting"
+      },
       "starts": "class.startsAt",
-      "title": "classType.name"
+      "title": "classType.name",
+      "who": "class.staffMember.name",
+      "zone": "class.timezone"
     },
     "claims": {
       "confirmed": [
@@ -1803,6 +1815,13 @@
       ],
       "label": "New service"
     },
+    "customerVia": {
+      "field": "service",
+      "from": "bookings.appointment",
+      "read": [
+        "title"
+      ]
+    },
     "description": "A kind of one-to-one session the business offers (personal training, 60 minutes): its length, buffers, the rooms it may use and its booking rules. Who gives it is a qualification, not a list here.",
     "fields": {
       "title": {
@@ -1934,6 +1953,18 @@
       "key": "bookings"
     },
     "plural": "Services",
+    "signedIn": {
+      "read": [
+        "title"
+      ],
+      "when": {
+        "field": "whoBooks",
+        "in": [
+          "members_visitors",
+          "members"
+        ]
+      }
+    },
     "titleField": "title"
   },
   "bookings.appointment": {
@@ -2045,6 +2076,43 @@
     "calendar": {
       "date": "startsAt",
       "end": "endsAt"
+    },
+    "calendarEntry": {
+      "ends": "endsAt",
+      "live": [
+        "booked",
+        "attended"
+      ],
+      "place": "room.name",
+      "says": {
+        "attended": "came",
+        "cancelled": "cancelled",
+        "cancelled_by_us": "called_off",
+        "excused": "cancelled",
+        "late_cancelled": "cancelled",
+        "no_show": "missed",
+        "pending": "to_pay",
+        "unpaid": "to_pay"
+      },
+      "starts": "startsAt",
+      "title": "service.title",
+      "who": "staffMember.name",
+      "zone": "timezone"
+    },
+    "customer": {
+      "field": "person",
+      "guardians": {},
+      "read": [
+        "person",
+        "service",
+        "staffMember",
+        "room",
+        "startsAt",
+        "endsAt",
+        "timezone",
+        "state"
+      ],
+      "write": []
     },
     "description": "One booked one-to-one session: a client, a {term:staffmember}, a service, a start and an end, and the room it takes.",
     "fields": {
@@ -21223,8 +21291,13 @@
         "used"
       ],
       "place": "event.venue",
+      "says": {
+        "used": "came",
+        "void": "called_off"
+      },
       "starts": "event.startsAt",
-      "title": "event.name"
+      "title": "event.name",
+      "zone": "event.timezone"
     },
     "customer": {
       "field": "holder",

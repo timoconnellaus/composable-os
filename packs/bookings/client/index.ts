@@ -23,6 +23,7 @@ import {
   type UseQuery,
 } from "@composable-os/client";
 import type { z } from "@composable-os/sdk";
+import { t } from "../messages/en.ts";
 import type {
   book,
   bookFor,
@@ -405,6 +406,25 @@ export function cancelByLabel(
   const day = nearDay(booking.cancelBy, zone, locale);
   if (day === "Today" || day === "Tomorrow") return `Until ${clock} ${day.toLowerCase()}`;
   return `Until ${day}, ${clock}`;
+}
+
+/**
+ * Until when a booking may be changed for free, on its own page, where the class's day is already
+ * said: "Until 2:00 pm that day", "No longer"; another day as `cancelByLabel` says it.
+ */
+export function freeToChangeLabel(
+  booking: Pick<MyBooking, "state" | "cancelBy" | "timeZone" | "startsAt">,
+  locale?: string,
+): string {
+  const zone = booking.timeZone;
+  const by = booking.cancelBy;
+  if (booking.state !== "booked") return "";
+  if (!by) return t("gym.app.booking.freeToChangeNoLonger");
+  if (!booking.startsAt) return cancelByLabel(booking, locale);
+  const day = dateIn(by, zone);
+  return day === dateIn(booking.startsAt, zone) && day !== todayIn(zone)
+    ? t("gym.app.booking.freeToChangeThatDay", { time: formatClock(by, zone) })
+    : cancelByLabel(booking, locale);
 }
 
 /** A place in a queue: 1st, 2nd, 3rd, 4th, 11th, 21st. */

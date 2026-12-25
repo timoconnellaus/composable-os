@@ -13,6 +13,7 @@ import { Appearance } from "react-native";
 import { SafeAreaProvider, useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppShell } from "./src/blocks/native-app/app-shell.tsx";
 import { theme } from "./src/blocks/native-base/theme.ts";
+import { forgetCalendar } from "./src/calendar.ts";
 import { hostSession, mediaUrlFor } from "./src/host.ts";
 import { useAppLink } from "./src/link.ts";
 import { keepLook } from "./src/look.ts";
@@ -61,10 +62,19 @@ function Shell({ queryClient }: { queryClient: QueryClient }) {
       }),
     [],
   );
-  const tabs = useTabs(useMemo(() => ({ session, websiteUrl, mediaUrl }), [session]));
+  const tabs = useTabs(useMemo(() => ({ session, hostUrl, websiteUrl, mediaUrl }), [session]));
   const link = useAppLink(TAB_KEYS);
   const askLook = useCallback(() => void keepLook(session), [session]);
   useEffect(askLook, [askLook]);
+  const signedOut = useCallback(() => {
+    queryClient.clear();
+    void forgetCalendar().catch(() => undefined);
+  }, [queryClient]);
+  const signedIn = useCallback(() => {
+    // The last person's session may have run out with nobody signing them out.
+    void forgetCalendar().catch(() => undefined);
+    askLook();
+  }, [askLook]);
   return (
     <AppShell
       session={session}
@@ -72,9 +82,9 @@ function Shell({ queryClient }: { queryClient: QueryClient }) {
       link={link}
       top={insets.top}
       inset={insets.bottom}
-      onSignedIn={askLook}
-      // Nothing of the account stays in memory for whoever signs in next.
-      onSignedOut={() => queryClient.clear()}
+      onSignedIn={signedIn}
+      // Nothing of the account stays in memory, or on the phone, for whoever signs in next.
+      onSignedOut={signedOut}
     />
   );
 }

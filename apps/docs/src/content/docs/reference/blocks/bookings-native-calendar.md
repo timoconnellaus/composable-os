@@ -1,0 +1,33 @@
+---
+title: "bookings-native-calendar"
+description: "The Calendar tab of a gym's phone app (stage 142): the shared calendar (native-calendar), with class bookings opened on their own page."
+editUrl: false
+---
+
+The Calendar tab of a gym's phone app (stage 142): the shared calendar (native-calendar), with class bookings opened on their own page. Other packs' pages are passed in `openers`, since a pack's block imports no other pack's; what none opens is still listed and opened with what the calendar knows of it. The app gives it to the member app's `calendar` slot (ADR 2010): memberTabs({ …, calendar: calendarTab({ calendar, bookings, addToPhone }) })
+
+<img class="cos-screen cos-screen-native" src="/screens/bookings-native-calendar.png" alt="bookings-native-calendar, drawn with dummy data" width="390" height="844" loading="lazy" decoding="async" />
+
+Drawn with dummy data.
+
+|  |  |
+| --- | --- |
+| Skin | native |
+| Pack | [bookings](/packs/bookings/screens/) |
+| Add it | `cos add bookings-native-calendar` |
+| Files | `calendar-tab.tsx`, `booking-page.tsx`, `LICENSE` |
+| Depends on | [bookings-native-timetable](/reference/blocks/bookings-native-timetable/), [native-calendar](/reference/blocks/native-calendar/) |
+| Packages | `@composable-os/client`, `@composable-os/pack-bookings` |
+
+## Operations it calls
+
+Through its hooks; the host decides what each caller may do.
+
+- [`me.calendar`](/reference/operations/me/#mecalendar)
+- [`x.bookings.mine`](/packs/bookings/tools/#mine)
+- [`x.bookings.book`](/packs/bookings/tools/#book)
+- [`x.bookings.cancel`](/packs/bookings/tools/#cancel)
+- [`x.bookings.leaveWaitlist`](/packs/bookings/tools/#leavewaitlist)
+- [`x.bookings.joinLink`](/packs/bookings/tools/#joinlink)
+
+Source: [packs/bookings/blocks/bookings-native-calendar](https://github.com/timoconnellaus/composable-os/tree/main/packs/bookings/blocks/bookings-native-calendar).

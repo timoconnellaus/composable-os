@@ -449,6 +449,50 @@ Give your birthday, as a signed-in customer: day and month only, never a year; n
 | `birthday.day` | integer | yes | ≥ 1, ≤ 31 | Day of the month, 1 to 31 |
 | `birthday.month` | integer | yes | ≥ 1, ≤ 12 | Month, 1 (January) to 12 (December) |
 
+## me.calendar
+
+Everything booked for you and the children you act for, as a signed-in customer, in time order: classes, one to ones, event tickets and whatever else can be booked, with whose each is, when, where and how it stands. Past ones say whether you came. From one date to another, both included, at most 62 days. Read-only.
+
+|  |  |
+| --- | --- |
+| Permission | `records:read` |
+| Risk | `read` |
+| Audiences | `customer` |
+| Also | host-internal (`hostInternal`); not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `from` | string (date) | yes | pattern `^(?:(?:\d\d[2468][048]\|\d\d[13579][26]\|\d\d0[48]\|[02468][048]00\|[13579][26]00)-02-29\|\d{4}-(?:(?:0[13578]\|1[02])-(?:0[1-9]\|[12]\d\|3[01])\|(?:0[469]\|11)-(?:0[1-9]\|[12]\d\|30)\|(?:02)-(?:0[1-9]\|1\d\|2[0-8])))$` | The first day, YYYY-MM-DD |
+| `until` | string (date) | yes | pattern `^(?:(?:\d\d[2468][048]\|\d\d[13579][26]\|\d\d0[48]\|[02468][048]00\|[13579][26]00)-02-29\|\d{4}-(?:(?:0[13578]\|1[02])-(?:0[1-9]\|[12]\d\|3[01])\|(?:0[469]\|11)-(?:0[1-9]\|[12]\d\|30)\|(?:02)-(?:0[1-9]\|1\d\|2[0-8])))$` | The last day, included, YYYY-MM-DD |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `entries` | array of object | yes |   |   |
+| `entries[].kind` | string | yes |   | What it is a record of (bookings.booking, ticketing.ticket) |
+| `entries[].label` | string | yes |   | What that is called (Booking, Ticket) |
+| `entries[].id` | string | yes |   |   |
+| `entries[].title` | string | yes |   |   |
+| `entries[].startsAt` | string | yes |   |   |
+| `entries[].endsAt` | string | yes |   |   |
+| `entries[].timeZone` | string | yes |   | The time zone its times are read in |
+| `entries[].place` | string or null | yes |   |   |
+| `entries[].who` | string or null | yes |   | Who runs it, where the pack says |
+| `entries[].person` | object | yes |   |   |
+| `entries[].person.id` | string | yes |   |   |
+| `entries[].person.self` | boolean | yes |   | Yours; otherwise a child's you act for |
+| `entries[].person.name` | string or null | yes |   | The child's first name; null for yours |
+| `entries[].state` | `"booked"`, `"waiting"`, `"to_pay"`, `"came"`, `"missed"`, `"cancelled"`, `"called_off"` | yes |   | booked; waiting (on the waitlist); to_pay (held until paid); came; missed; cancelled (by you, shown once its time has passed); called_off (by the business) |
+| `entries[].section` | string or null | yes |   | The section of your account it is under (me.portal) |
+| `more` | boolean | yes |   | There were more than one answer holds: ask for fewer days |
+| `children` | array of object | yes |   | The children you act for, by first name |
+| `children[].id` | string | yes |   |   |
+| `children[].name` | string | yes |   |   |
+| `timeZone` | string | yes |   | The business's time zone |
+
 ## me.calendarFeed.revoke
 
 Turn off your private calendar link, as a signed-in customer: it then answers as if it never existed (a calendar app subscribed to it keeps what it last fetched, and gets no more). Make a new one with me.calendarFeed.rotate.

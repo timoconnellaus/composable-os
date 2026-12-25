@@ -7,6 +7,7 @@
 import type {
   AcknowledgeNotices,
   ArchetypeMark,
+  CalendarWord,
   DocumentRuleSpec,
   FirstChoice,
   GivesManifest,
@@ -1008,6 +1009,10 @@ export interface CalendarEntryDefinition {
   title: string;
   place?: string | undefined;
   live: readonly string[];
+  zone?: string | undefined;
+  who?: string | undefined;
+  /** What each state is called in the customer's own list (ADR 2020). */
+  says?: Readonly<Record<string, CalendarWord>> | undefined;
 }
 
 /**
