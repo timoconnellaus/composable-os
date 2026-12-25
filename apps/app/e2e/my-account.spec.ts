@@ -12,7 +12,7 @@
 // allows a reused one). The settings are put back after each test.
 import { createHash, randomBytes } from "node:crypto";
 import { type APIRequestContext, type Browser, expect, type Page, test } from "@playwright/test";
-import { choose, fillName, open, unique } from "./helpers.ts";
+import { choose, fillName, onItsDay, open, unique } from "./helpers.ts";
 import {
   addFakeResource,
   connectFake,
@@ -171,17 +171,18 @@ async function oneOff(page: Page, startsIn: number) {
     object: "bookings.classtype",
     values: { name },
   });
+  const startsAt = new Date(Date.now() + startsIn).toISOString();
   const klass = await op<{ id: string }>(page.request, "record.create", {
     object: "bookings.class",
     values: {
       classType: classType.id,
-      startsAt: new Date(Date.now() + startsIn).toISOString(),
+      startsAt,
       endsAt: new Date(Date.now() + startsIn + HOUR).toISOString(),
       timezone: "UTC",
       places: 6,
     },
   });
-  return { id: klass.id, name };
+  return { id: klass.id, name, startsAt };
 }
 
 async function newPerson(page: Page, label: string, uses = 0) {
@@ -436,6 +437,7 @@ test("a parent sees their child's item and cancels the child's booking", async (
     await expect(bookings).toBeVisible({ timeout: 30_000 });
     // The family the section offers is the host's (me.family): the child, by name.
     await choose(bookings.getByLabel("Booking for"), new RegExp(childName));
+    await onItsDay(bookings, klass.startsAt);
     await bookings.getByRole("button", { name: `Cancel ${klass.name}` }).click();
     await bookings.getByRole("button", { name: "Confirm cancel" }).click();
     await expect(bookings.getByRole("status")).toContainText(klass.name);
