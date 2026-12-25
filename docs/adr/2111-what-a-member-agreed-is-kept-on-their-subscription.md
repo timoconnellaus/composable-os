@@ -1,0 +1,54 @@
+# ADR 2111: What a member agreed is kept on their subscription, and the host makes the move
+
+Status: accepted, 2026-12-25 (stage 151; [the spec](../stages/151-plan-prices.md)). Builds on ADRs
+[0485](0485-recurring-billing-the-provider-runs-the-schedule.md) and
+[0530](0530-plan-changes-upgrade-now-downgrade-next-period.md), and
+[2110](2110-a-plans-prices-are-records.md).
+
+## Context
+
+A price has a length and may move to another. A business changes its prices, and a member's agreement
+must not change with them. Stripe can move a subscription by itself with a subscription schedule.
+The schedule would then be a second place that says what was agreed, and a subscription with one
+attached refuses other changes.
+
+## Decision
+
+1. **The start writes the agreement on the checkout, and the subscription keeps it**: the amount, how
+   often (`interval` and `interval_count`), the contract's last moment (`committed_until`), and the
+   price it moves to with its day (`moves_at`, `then_*`). Editing or deleting a price later changes
+   nothing for anyone who has joined.
+2. **The contract runs from the day they join, or from the end of a free trial**, counted in the
+   business's calendar. A length in payments runs from the first full payment. A price that moves
+   brings the contract of the price it moves to, from the day it moves.
+3. **A read must show the count as well.** $50 every month does not pass for $50 every 3 months:
+   another amount, currency, unit or count is a change made at the provider, flagged as before.
+4. **The host moves a price, with no schedule at the provider.** The minute cron asks when the date is
+   near. When the date falls inside a period, it first asks that the next payment be for the days left
+   only. Once that is paid, it asks for the new price from the date, on its own cycle. One
+   `core_subscription_change` of kind `move` carries both steps and is followed from verified reads,
+   as a plan change is.
+5. **A move waits** while the subscription is failing or paused or has another change open, and is
+   dropped when it is ending. If the date passes meanwhile, the new price starts at the end of what
+   is paid.
+6. **A lost or refused ask is made again an hour later.** Staff are told the first time it is refused.
+7. **A plan change never brings a contract's end forward.** The later of the two dates holds.
+
+## Example
+
+$14 every 2 weeks for 7 weeks, then $50 every 2 weeks: $14 on days 1, 15 and 29, $7 on day 43 for the
+week left, and $50 on day 50 and every 2 weeks from there.
+
+## Consequences
+
+- The provider's own page shows the first price only. The member sees every figure on the plan page
+  before going there.
+- A move needs the host to be running near the date. A host that was down makes it late, and nobody is
+  charged twice.
+- What a contract means for leaving early is not decided here: a member cancels as before until piece
+  21 of the gym app plan.
+
+## Not done
+
+Stripe's subscription schedules for prices. They stay in use for pauses only
+([ADR 0531](0531-staff-pause-a-membership-for-a-set-time.md)).

@@ -1512,7 +1512,7 @@ function checkPlanPrices(
     ) {
       contract(
         `objects.${local}.public.when`,
-        `${local} is public only while "${prices.shown}" is shown: a price hidden from members is staff's to sell`,
+        `${local} is public only while "${prices.shown}" is shown: a price hidden from customers is staff's to sell`,
       );
     }
   }

@@ -28,11 +28,17 @@ import { type ReactNode, useId, useRef, useState } from "react";
 import { Button } from "../ui-button/button.tsx";
 import { Field, FieldError, FieldLabel } from "../ui-field/field.tsx";
 import { Input } from "../ui-input/input.tsx";
-import { PageBack, PageBackMark, PageHeader } from "../ui-page-layout/page-layout.tsx";
+import {
+  PageBack,
+  PageBackMark,
+  PageHeader,
+  pageWidthClass,
+} from "../ui-page-layout/page-layout.tsx";
 import { SelectItem } from "../ui-select/select.tsx";
 import { SettingSentence } from "../ui-setting-sentence/setting-sentence.tsx";
 import { Textarea } from "../ui-textarea/textarea.tsx";
 import { ToggleGroup, ToggleGroupItem } from "../ui-toggle-group/toggle-group.tsx";
+import { cn } from "../ui-utils/utils.ts";
 import { PlanPreview } from "./plan-preview.tsx";
 import { PriceRow } from "./price-row.tsx";
 
@@ -308,7 +314,10 @@ export function PlanEditor({
       />
       <div
         ref={body}
-        className="mx-auto grid w-full max-w-5xl gap-8 px-4 pt-5 pb-10 sm:px-6 desk:grid-cols-[minmax(0,1fr)_20rem]"
+        className={cn(
+          pageWidthClass("standard"),
+          "grid gap-8 px-4 pt-5 pb-10 sm:px-6 desk:grid-cols-[minmax(0,1fr)_20rem]",
+        )}
       >
         <div className="flex min-w-0 flex-col gap-5">
           {refused ? <FieldError>{refused}</FieldError> : null}

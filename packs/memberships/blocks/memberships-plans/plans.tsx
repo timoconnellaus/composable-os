@@ -148,7 +148,7 @@ export function Plans({ planId, ...props }: PlansProps) {
             <Pressable
               key={p.id}
               className="flex w-full items-center gap-3 rounded-xl border border-border bg-card px-4 py-3.5 text-left"
-              press={{ onClick: () => setOpen(p.id), "data-testid": "plan" }}
+              press={{ onClick: () => setOpen(p.id), "data-cos": "row:memberships.plan" }}
             >
               <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                 <span className="flex flex-wrap items-baseline justify-between gap-x-4">
@@ -197,8 +197,7 @@ function PriceChoice({
 }) {
   const shown = shownPrice(price, currency, plan.showAs);
   return (
-    // biome-ignore lint/a11y/noLabelWithoutControl: the radio button inside is the control.
-    <label
+    <FieldLabel
       className={`flex cursor-pointer items-center gap-3 rounded-xl border bg-card px-4 py-3 ${
         chosen ? "border-primary ring-1 ring-primary" : "border-border"
       }`}
@@ -214,7 +213,7 @@ function PriceChoice({
         <span className="font-medium">{shown.amount}</span>
         <span className="text-sm text-muted-foreground">{shown.per}</span>
       </span>
-    </label>
+    </FieldLabel>
   );
 }
 
@@ -424,13 +423,17 @@ function PlanPage({
     <section
       className="mx-auto grid w-full max-w-lg gap-4"
       aria-label={plan.title ?? "Membership"}
-      data-testid="plan-page"
+      data-cos="part:memberships.plan.page"
     >
-      <PageBack asChild>
-        <button type="button" onClick={onBack}>
-          <PageBackMark />
-          {t("gym.memberships.plans.backToPlans")}
-        </button>
+      <PageBack
+        href="#"
+        onClick={(e) => {
+          e.preventDefault();
+          onBack();
+        }}
+      >
+        <PageBackMark />
+        {t("gym.memberships.plans.backToPlans")}
       </PageBack>
       <div className="grid gap-1">
         <h2 className="font-heading text-2xl tracking-tight break-words">{plan.title}</h2>
@@ -522,12 +525,15 @@ function PlanPage({
             <div className="flex min-h-6 flex-wrap items-baseline justify-between gap-x-4">
               {comes ? (
                 <>
-                  <span className="font-medium" data-testid="plan-today">
+                  <span className="font-medium" data-cos="part:memberships.plan.today">
                     {t("gym.memberships.plans.today", {
                       amount: formatMinor(comes.today, comes.currency),
                     })}
                   </span>
-                  <span className="text-sm text-muted-foreground" data-testid="plan-then">
+                  <span
+                    className="text-sm text-muted-foreground"
+                    data-cos="part:memberships.plan.then"
+                  >
                     {thenWords(comes)}
                   </span>
                 </>

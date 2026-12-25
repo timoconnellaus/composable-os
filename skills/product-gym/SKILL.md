@@ -33,7 +33,7 @@ unchanged) or **domain** (serves one kind of business); see
 | `feedback` | general | Review comments on the running app, for building it: on local development and staging only, never used by a live gym (stage 105) |
 | `forms` | general | Enquiry, sign-up and feedback forms and their answers |
 | `knowledge` | general | Staff procedures read and confirmed, and help pages for members |
-| `memberships` | general | Membership plans paid monthly and class passes bought once |
+| `memberships` | general | Membership plans, each with one or more prices (weekly to yearly, or once upfront), and class passes bought once |
 | `pipelines` | general | Boards of enquiries and members to win back: a card per person, the sources people arrive from, and follow-ups on each step |
 | `programs` | domain | The exercise bank, programs and logged training |
 | `rostering` | general | Who works when: duties, shifts, offers, time off |
@@ -166,9 +166,10 @@ domain, read from a connected mailbox). It is in no place and the command palett
 it. The CRM stays: people, organisations (the shop's suppliers), the inbox, notes, tasks,
 duplicates and recent activity.
 
-Settings by slice: Classes (streams, class types, rooms, coaches, closures, services), Members (plans, pass
+Settings by slice: Classes (streams, class types, rooms, coaches, closures, services), Members (pass
 types), Online (courses), Events (ticket types), Shop (delivery), Team (duties, sections), Website
-(categories, help topics). Rostering's own Team settings screen (the trades' page) is left out:
+(categories, help topics). Plans are not among the Members settings: they are made on the **Plans and
+passes** screen of Members (`memberships/plans`, stage 151). Rostering's own Team settings screen (the trades' page) is left out:
 a gym sets Rostering on Settings, under Team. Rostering's Hours screen (usual hours, ADR 1389) is left
 out too: a gym fills shifts on the Roster.
 
@@ -205,6 +206,12 @@ The reasons are written elsewhere; read them, do not copy them here.
   `course` kind, shown as Online), done from the day a person joins in numbered sessions, sold as
   a course; a membership plan ticked "Includes online courses" gives every online course; the
   program library and linked copies.
+- [ADRs 2110 to 2113](../../docs/adr/2110-a-plans-prices-are-records.md) (stage 151): a plan has
+  several prices, each paid every week, 2 weeks, 4 weeks, month, 3 months or year, or once upfront,
+  with a contract or none; what a member agreed stays on their membership; one payment day for all;
+  a hidden price reads "Contact us". The plan editor (mock-ups in `.kim/mockups/gym/plan-prices/`)
+  is the only way to make a plan, and it owns the page: ages, joining fees, notice, pausing and
+  locations are parts added to it. Not run against a real Stripe account yet.
 - [ADR 1290](../../docs/adr/1290-class-programs-follow-the-timetable.md): a class program's
   sessions are numbered 1, 2, 3 (no weekday); each class in the timetable runs one of them, set on
   its series, and a class type runs a queue of programs from a start week. Amended 2026-12-22
@@ -295,7 +302,8 @@ set-up screen is not built.
   country; a gym already running keeps its country and currency whatever zone is picked, until
   the admin changes that field. It saves them as the organisation's
   general settings (`settings.update`): one source of truth, nothing kept by setup. The admin then
-  lands on Today with **Get started**: Add a class (Weekly classes), Add a membership plan,
+  lands on Today with **Get started**: Add a class (Weekly classes), Add a membership plan
+  (the plan editor),
   Import members. All optional, since some gyms run no classes; Dismiss takes the list off for
   good. There is no "first class" step. The screen is
   `apps/app/src/components/setup/own-setup.tsx`; the list is

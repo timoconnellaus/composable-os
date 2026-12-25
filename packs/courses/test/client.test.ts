@@ -35,6 +35,7 @@ const sub = (over: Partial<CourseSubscription>): CourseSubscription => ({
   amount: 2900,
   currency: "AUD",
   interval: "month",
+  intervalCount: 1,
   trialEnd: null,
   currentPeriodEnd: "2027-01-15T00:00:00Z",
   cancelAtPeriodEnd: false,

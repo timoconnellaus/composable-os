@@ -274,7 +274,7 @@ export default defineExtension({
           type: "text",
           label: "Group",
           maxLength: 60,
-          description: 'The heading it stands under in the list of plans: "Classes", "Coaching".',
+          description: 'The heading it stands under in the list of plans: "Adults", "Juniors".',
         },
         position: {
           type: "number",

@@ -162,7 +162,9 @@ export function MyMemberships({
     return (
       <>
         {cooling ? <p data-testid="cooling-off">{cooling}</p> : null}
-        {agreedWords(sub) ? <p data-testid="subscription-agreed">{agreedWords(sub)}</p> : null}
+        {agreedWords(sub) ? (
+          <p data-cos="part:memberships.subscription.agreed">{agreedWords(sub)}</p>
+        ) : null}
         {changeWords(sub) ? <p data-testid="subscription-change">{changeWords(sub)}</p> : null}
         {sub.change?.actionUrl && sub.change.state === "requested" ? (
           <div>

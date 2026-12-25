@@ -16,7 +16,7 @@ import {
 } from "@composable-os/pack-memberships/client";
 import { t } from "@composable-os/pack-memberships/messages";
 import { PlusIcon } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { Button } from "../ui-button/button.tsx";
 import { EmptyState } from "../ui-empty-state/empty-state.tsx";
 import { FieldError } from "../ui-field/field.tsx";
@@ -32,13 +32,12 @@ type Hooks = Pick<
 >;
 
 const NEW = "new";
-const STATUS: Record<StaffPlan["status"], string> = {
-  on_sale: t("gym.memberships.plans.onSale"),
-  draft: t("gym.memberships.plans.draft"),
-  retired: t("gym.memberships.plans.noLongerSold"),
-};
 const statusWords = (value: unknown) =>
-  STATUS[value as StaffPlan["status"]] ?? t("gym.memberships.plans.draft");
+  value === "on_sale"
+    ? t("gym.memberships.plans.onSale")
+    : value === "retired"
+      ? t("gym.memberships.plans.noLongerSold")
+      : t("gym.memberships.plans.draft");
 
 const membersWords = (n: number) =>
   n === 0
@@ -65,6 +64,9 @@ function Row({ onOpen, children }: { onOpen: () => void; children: ReactNode }) 
   );
 }
 
+/** What was just saved, said on the list: the admin closes the editor's screen and opens the list's. */
+const justSaved: { words: string | null } = { words: null };
+
 export function PlansAndPasses({
   memberships,
   recordId,
@@ -77,7 +79,10 @@ export function PlansAndPasses({
 }) {
   // Without the admin's links (the blocks page), the open plan is held here.
   const [held, setHeld] = useState<string | null>(null);
-  const [said, setSaid] = useState<string | null>(null);
+  const [said, setSaid] = useState<string | null>(() => justSaved.words);
+  useEffect(() => {
+    justSaved.words = null;
+  }, []);
   const plans = memberships.useStaffPlans();
   const passes = memberships.useStaffPassTypes();
   const open = recordId ?? held;
@@ -112,7 +117,9 @@ export function PlansAndPasses({
             draft: "savedDraft",
             retired: plan?.status === "retired" ? "saved" : "stopped",
           } as const;
-          setSaid(t(`gym.memberships.plans.${words[status]}`, { name: form.title.trim() }));
+          const saved = t(`gym.memberships.plans.${words[status]}`, { name: form.title.trim() });
+          if (links) justSaved.words = saved;
+          else setSaid(saved);
           void plans.refetch?.();
           go(null);
         }}

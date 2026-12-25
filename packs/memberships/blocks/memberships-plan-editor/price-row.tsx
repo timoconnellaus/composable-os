@@ -73,7 +73,7 @@ export function PriceRow({
   return (
     <div
       className="relative flex flex-col gap-2 rounded-md border border-border p-3 pr-12"
-      data-testid="plan-price"
+      data-cos="part:memberships.plan.price"
     >
       <div className="flex flex-wrap items-center gap-2">
         <div className="relative w-28">

@@ -1027,6 +1027,15 @@
       "pack": "memberships"
     },
     {
+      "name": "x.memberships.buyPlan",
+      "audiences": ["customer", "public"],
+      "risk": "write",
+      "perAddress": {
+        "tier": "write"
+      },
+      "pack": "memberships"
+    },
+    {
       "name": "x.memberships.mine",
       "audiences": ["customer"],
       "risk": "read",

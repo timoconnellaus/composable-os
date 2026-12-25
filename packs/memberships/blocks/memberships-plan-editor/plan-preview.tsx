@@ -43,7 +43,7 @@ export function PlanPreview({ form, currency }: { form: PlanForm; currency: stri
     <section
       className="flex flex-col gap-2"
       aria-label={t("gym.memberships.plans.membersSee")}
-      data-testid="plan-preview"
+      data-cos="part:memberships.plan.preview"
     >
       <span className="text-xs text-muted-foreground">{t("gym.memberships.plans.membersSee")}</span>
       <div className="dark flex min-h-72 flex-col gap-3 rounded-2xl border border-border bg-background p-4 text-foreground">

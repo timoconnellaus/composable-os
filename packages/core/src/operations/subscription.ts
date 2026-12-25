@@ -367,7 +367,7 @@ export const subscriptionQuote = defineOperation({
           amount: z.number(),
           from: z.string().describe("When the first of them is taken"),
           every: everySchema.nullable().describe("How often; null: one payment by itself"),
-          times: z.number().nullable().describe("How many; null: until the member leaves"),
+          times: z.number().nullable().describe("How many; null: until the customer leaves"),
         }),
       )
       .describe("Every payment, in the order they are taken"),

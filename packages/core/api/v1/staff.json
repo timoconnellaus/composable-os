@@ -110914,7 +110914,7 @@
                   "description": "How often; null: one payment by itself"
                 },
                 "times": {
-                  "description": "How many; null: until the member leaves",
+                  "description": "How many; null: until the customer leaves",
                   "type": [
                     "number",
                     "null"
@@ -146894,7 +146894,8 @@
         "additionalProperties": false
       },
       "invalidates": [
-        "x.memberships.holdings"
+        "x.memberships.holdings",
+        "x.memberships.staffPlans"
       ],
       "pack": "memberships"
     },
@@ -147078,6 +147079,619 @@
       "pack": "memberships"
     },
     {
+      "name": "x.memberships.savePlan",
+      "description": "For staff: save a membership plan with all of its prices, a new one or one there is. Give the whole plan: a field left out is emptied, and a price left out is removed. Changing or removing a price changes nothing for people who joined at it: they keep what they agreed to. Each price says how much, how often (every 2 weeks: week and 2; once: paid upfront for its length), its contract (12 months; none), and, by its place in the list, the price it moves to by itself after. `status` on_sale puts the plan on sale, last, once every price is saved; draft keeps it to staff; retired stops selling it. A price that is not shown is sold by staff only, and a plan showing none says to contact the business. Returns the plan's id. (Extension tool from Memberships 0.1.0.)",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "planId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The plan to change; left out, a new plan"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "summary": {
+            "default": null,
+            "description": "What it gives, in a line",
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 300
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "description": {
+            "default": null,
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 5000
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "group": {
+            "default": null,
+            "description": "The heading it stands under",
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 60
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "covers": {
+            "default": [],
+            "description": "What it pays for: classes, one-to-one sessions; empty: classes",
+            "maxItems": 2,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "classes",
+                "sessions"
+              ]
+            }
+          },
+          "uses": {
+            "default": null,
+            "description": "Classes per period; null: unlimited",
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 1000
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "per": {
+            "default": "week",
+            "type": "string",
+            "enum": [
+              "week",
+              "month"
+            ]
+          },
+          "classTypes": {
+            "default": [],
+            "description": "Class type ids; empty: every class type",
+            "maxItems": 200,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
+          },
+          "services": {
+            "default": [],
+            "description": "One-to-one services; empty: every one",
+            "maxItems": 200,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
+          },
+          "includesOnline": {
+            "default": false,
+            "description": "Gives every online course too",
+            "type": "boolean"
+          },
+          "trialDays": {
+            "default": null,
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 90
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "payDay": {
+            "default": null,
+            "description": "Its own payment day; null: the business's",
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "joined",
+                  "shared"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "payWeekday": {
+            "default": null,
+            "description": "With payDay shared: 1 Monday to 7 Sunday, for prices paid by the week",
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "1",
+                  "2",
+                  "3",
+                  "4",
+                  "5",
+                  "6",
+                  "7"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "payDate": {
+            "default": null,
+            "description": "With payDay shared: the date, for prices paid by the month or year",
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 28
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "payFirst": {
+            "default": null,
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "days",
+                  "full"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "showAs": {
+            "default": "weeks",
+            "description": "When members see a price as a week's worth",
+            "type": "string",
+            "enum": [
+              "weeks",
+              "always",
+              "never"
+            ]
+          },
+          "status": {
+            "default": "draft",
+            "type": "string",
+            "enum": [
+              "draft",
+              "on_sale",
+              "retired"
+            ]
+          },
+          "prices": {
+            "maxItems": 12,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64,
+                  "description": "One of the plan's prices to change; left out, a new price"
+                },
+                "amount": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1000000,
+                  "description": "In the major unit; 0 is a price"
+                },
+                "unit": {
+                  "type": "string",
+                  "enum": [
+                    "week",
+                    "month",
+                    "year",
+                    "once"
+                  ]
+                },
+                "count": {
+                  "default": 1,
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 52
+                },
+                "lengthUnit": {
+                  "default": "none",
+                  "type": "string",
+                  "enum": [
+                    "none",
+                    "weeks",
+                    "months",
+                    "payments"
+                  ]
+                },
+                "length": {
+                  "default": null,
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 520
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "next": {
+                  "default": null,
+                  "description": "The place in this list (from 0) of the price it moves to; null: none",
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "shown": {
+                  "default": true,
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "amount",
+                "unit"
+              ],
+              "additionalProperties": {}
+            }
+          }
+        },
+        "required": [
+          "title",
+          "prices"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "planId": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "draft",
+              "on_sale",
+              "retired"
+            ]
+          },
+          "priceIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "planId",
+          "status",
+          "priceIds"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.memberships.holdings",
+        "x.memberships.staffPlans"
+      ],
+      "pack": "memberships"
+    },
+    {
+      "name": "x.memberships.staffPlans",
+      "description": "For staff: every membership plan, on sale, draft or no longer sold, in the business's order, with what it includes, its payment day, every price (hidden ones too) and how many people hold it now. Prices are in the major unit of `currency`. Read-only. (Extension tool from Memberships 0.1.0.)",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "plans": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "draft",
+                    "on_sale",
+                    "retired"
+                  ]
+                },
+                "members": {
+                  "type": "number",
+                  "description": "Memberships to it that have not ended"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "summary": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "description": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "group": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "covers": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "uses": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "per": {
+                  "type": "string",
+                  "enum": [
+                    "week",
+                    "month"
+                  ]
+                },
+                "classTypes": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "services": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "includesOnline": {
+                  "type": "boolean"
+                },
+                "trialDays": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "payDay": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "joined",
+                        "shared"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "payWeekday": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "payDate": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "payFirst": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "days",
+                        "full"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "showAs": {
+                  "type": "string",
+                  "enum": [
+                    "weeks",
+                    "always",
+                    "never"
+                  ]
+                },
+                "prices": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "amount": {
+                        "type": "number",
+                        "description": "In the major unit of `currency`"
+                      },
+                      "unit": {
+                        "type": "string",
+                        "enum": [
+                          "week",
+                          "month",
+                          "year",
+                          "once"
+                        ],
+                        "description": "Paid by the week, month or year; `once`: paid upfront"
+                      },
+                      "count": {
+                        "type": "number",
+                        "description": "Paid every this many of `unit`: 2 with week is every 2 weeks"
+                      },
+                      "lengthUnit": {
+                        "type": "string",
+                        "enum": [
+                          "none",
+                          "weeks",
+                          "months",
+                          "payments"
+                        ],
+                        "description": "What its length is counted in; `none`: no contract"
+                      },
+                      "length": {
+                        "description": "How long it lasts, in `lengthUnit`",
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      },
+                      "id": {
+                        "type": "string"
+                      },
+                      "nextId": {
+                        "description": "The plan's price it moves to after its length",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "shown": {
+                        "type": "boolean",
+                        "description": "Members see it; false: only staff"
+                      },
+                      "saleFrom": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "saleTo": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "amount",
+                      "unit",
+                      "count",
+                      "lengthUnit",
+                      "length",
+                      "id",
+                      "nextId",
+                      "shown",
+                      "saleFrom",
+                      "saleTo"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "id",
+                "status",
+                "members",
+                "title",
+                "summary",
+                "description",
+                "group",
+                "covers",
+                "uses",
+                "per",
+                "classTypes",
+                "services",
+                "includesOnline",
+                "trialDays",
+                "payDay",
+                "payWeekday",
+                "payDate",
+                "payFirst",
+                "showAs",
+                "prices"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "currency": {
+            "description": "The currency prices are in (ISO 4217), the deployment's one; null until it is set",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "plans",
+          "currency"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [],
+      "pack": "memberships"
+    },
+    {
       "name": "x.memberships.voidPass",
       "description": "Void a pass by hand, with the reason: it pays for no more classes; classes already booked with it stay booked. For a pass bought, refund its order instead (a full refund voids it). A person on the staff only, with the memberships:passes permission. Returns the pass. (Extension tool from Memberships 0.1.0.)",
       "risk": "write",
@@ -147126,7 +147740,8 @@
         "additionalProperties": false
       },
       "invalidates": [
-        "x.memberships.holdings"
+        "x.memberships.holdings",
+        "x.memberships.staffPlans"
       ],
       "pack": "memberships"
     },
