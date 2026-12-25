@@ -1,7 +1,7 @@
 // The host's refusal about someone's age (stage 144, ADR 2041), as every screen that books, buys
 // or joins reads it: they are outside the ages, or no date of birth is held and the person is
 // asked for it, once, there and then. Who is let in is the host's; this only reads its answer.
-export { type AgeRange, ageWords } from "@composable-os/sdk/age-words";
+export { type AgeRange, ageRange, ageWords } from "@composable-os/sdk/age-words";
 
 import { hostDetails } from "./errors.ts";
 

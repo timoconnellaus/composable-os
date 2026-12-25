@@ -258,7 +258,7 @@ describe("a product with a setup screen of its own (the gym's Your gym)", () => 
     expect(after).toMatchObject({ status: "completed", open: false, needs: [] });
     expect(after.getStarted).toEqual([
       { key: "class", label: "Add a class", in: "Classes", route: "/x/bookings.series" },
-      { key: "plan", label: "Add a membership plan", in: "Members", route: "/x/memberships.plan" },
+      { key: "plan", label: "Add a membership plan", in: "Members", route: "/s/memberships/plans" },
       { key: "members", label: "Import members", in: "Members", route: "/import?object=person" },
     ]);
     // An admin's list: nobody else is shown it, and nobody else takes it away.

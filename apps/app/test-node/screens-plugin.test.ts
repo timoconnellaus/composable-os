@@ -123,6 +123,7 @@ describe("the screens registry (ADR 0660)", () => {
       "knowledge/readStatus",
       "knowledge/toRead",
       "memberships/holdings",
+      "memberships/plans",
       "memberships/queue",
       "pipelines/board",
       "pipelines/campaigns",

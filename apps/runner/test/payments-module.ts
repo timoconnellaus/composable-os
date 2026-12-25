@@ -239,6 +239,7 @@ export type SessionMethod =
   | "createSubscriptionCheckout"
   | "getSubscription"
   | "getSubscriptionCheckout"
+  | "expireSubscriptionCheckout"
   | "cancelSubscription"
   | "resumeSubscription"
   | "changeSubscription"

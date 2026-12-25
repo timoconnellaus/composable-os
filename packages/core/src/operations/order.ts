@@ -25,7 +25,7 @@
 //   order.applyCode        staff, customers (own order), the public (token)  a promo code on a pending
 //   order.removeCode       order before its payment page opens (ADR 0693); the host decides what
 //                          it takes off, the better of it and any member's price
-//   order.applyPaymentEvent, order.expireDue, order.refundDue the host's own (actor automation)
+//   order.applyPaymentEvent, order.expireDue, order.upfrontSweep, order.refundDue the host's own (actor automation)
 //   order.settings.*       staff; changed by a human admin only
 //
 // No operation here takes a price or a total. Two functions make an order paid, and neither is an
@@ -147,6 +147,7 @@ import {
   staffDiscountWithinLimit,
 } from "../orders/staff-discounts.ts";
 import { taxCodeOf } from "../orders/tax.ts";
+import { endUpfront } from "../orders/upfront.ts";
 import { holdsPermission, placedAs } from "../principals.ts";
 import { letPast } from "../records/anyway.ts";
 import { callerMover } from "../records/lifecycle.ts";
@@ -449,6 +450,16 @@ export const orderStartInput = z.object({
         object: z.string().min(1).max(80).describe("The object of the record to buy"),
         id: z.string().min(1).max(64).describe("The record to buy"),
         quantity: z.number().int().min(1).max(ORDER_MAX_QUANTITY).default(1),
+        priceId: z
+          .string()
+          .min(1)
+          .max(64)
+          .optional()
+          .describe(
+            "A plan's price that is paid once, upfront: the plan's record is the line, one of " +
+              "it. What a subscription to the plan gives is given from the payment until the " +
+              "price's length is over. Any other plan is subscribed to (subscription.start)",
+          ),
       }),
     )
     .min(1)
@@ -1332,6 +1343,27 @@ export const orderExpireDue = defineOperation({
   auditSummary: (output) => ({ count: output.expired.length }),
   async handler(input, ctx) {
     return { expired: await expireDueOrders(ctx, input.limit) };
+  },
+});
+
+export const orderUpfrontSweep = defineOperation({
+  name: "order.upfrontSweep",
+  description:
+    "Platform use only: end what plans paid once, upfront, gave when their time is over (the " +
+    "minute cron). Nothing is charged or refunded. Returns how many ended.",
+  input: z.object({}),
+  output: z.object({ ended: z.number() }),
+  permission: "records:write",
+  risk: "write",
+  // The host keeping to the time that was paid for (ADR 2113): never queued under a floor.
+  hostStep: true,
+  actors: ["automation"],
+  mcp: { expose: false },
+  async handler(_input, ctx) {
+    if (ctx.origin.surface !== "system") {
+      throw new ForbiddenError("Only the host's own cron ends a plan paid upfront");
+    }
+    return endUpfront(ctx);
   },
 });
 
@@ -2490,6 +2522,7 @@ export const orderOperations = [
   orderToPay,
   orderApplyPaymentEvent,
   orderExpireDue,
+  orderUpfrontSweep,
   orderPaidLate,
   orderHonourLate,
   orderRefund,

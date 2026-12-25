@@ -1460,6 +1460,18 @@ function sellableDefinition(object: ObjectState, own: FieldState[]): ObjectDefin
             ...(declared.recurring.coolingOff
               ? { coolingOff: { setting: declared.recurring.coolingOff.setting } }
               : {}),
+            // The prices' fields are of the prices' own object and stay as declared.
+            ...(declared.recurring.prices
+              ? {
+                  prices: {
+                    ...declared.recurring.prices,
+                    object: declared.recurring.prices.object.includes(".")
+                      ? declared.recurring.prices.object
+                      : `${object.extensionId}.${declared.recurring.prices.object}`,
+                  },
+                }
+              : {}),
+            ...(declared.recurring.payDay ? { payDay: { ...declared.recurring.payDay } } : {}),
             ...(declared.recurring.grants
               ? {
                   grants: {

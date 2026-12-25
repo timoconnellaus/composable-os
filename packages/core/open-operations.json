@@ -918,6 +918,17 @@
       "hostInternal": true
     },
     {
+      "name": "subscription.quote",
+      "audiences": ["staff", "customer", "public"],
+      "risk": "read",
+      "hostInternal": true,
+      "perAddress": {
+        "tier": "read",
+        "perCaller": {},
+        "group": "subscription.quote"
+      }
+    },
+    {
       "name": "subscription.resume",
       "audiences": ["staff", "customer"],
       "risk": "write",
@@ -1131,6 +1142,15 @@
     },
     {
       "name": "x.memberships.buy",
+      "audiences": ["customer", "public"],
+      "risk": "write",
+      "perAddress": {
+        "tier": "write"
+      },
+      "pack": "memberships"
+    },
+    {
+      "name": "x.memberships.buyPlan",
       "audiences": ["customer", "public"],
       "risk": "write",
       "perAddress": {

@@ -507,6 +507,7 @@ function WeekWithSheet({
   classesThisWeek,
   changes,
   below,
+  basicsOnly,
 }: {
   bookings: SheetHooks;
   week: StaffTimetableViewProps;
@@ -520,6 +521,8 @@ function WeekWithSheet({
   changes: number;
   /** What the page draws under the view: the week on an hour scale. */
   below?: ReactNode;
+  /** Reads a person's basics only: a missing date of birth is not theirs to add. */
+  basicsOnly?: boolean;
 }) {
   const list = bookings.useClassList({ classId });
   const { refetch } = list;
@@ -706,7 +709,7 @@ function WeekWithSheet({
               message={aged.message}
               action={aged.action}
               birthDate={
-                aged.personId
+                aged.personId && !basicsOnly
                   ? {
                       name: aged.name,
                       action: "Add and try again",
@@ -737,12 +740,15 @@ export function StaffTimetable({
   bookings,
   links,
   viewer,
+  basicsOnly,
 }: {
   bookings: Pick<BookingsHooks, "useDay"> &
     Partial<SheetHooks & CardHooks & SetupHooks & MoveHooks & CloseHooks>;
   links?: ScreenLinks;
   /** Who reads it: a coach's chip opens its class list, the check-in, as on a phone. */
   viewer?: "owner" | "coach" | "staff";
+  /** The reader sees a person's basics only (a fixed-role account). */
+  basicsOnly?: boolean;
 }) {
   const timeZone = viewerTimeZone();
   const today = todayIn(timeZone);
@@ -981,6 +987,7 @@ export function StaffTimetable({
             week={week}
             classId={opened}
             onClose={() => setOpened(null)}
+            basicsOnly={basicsOnly}
             {...(desk ? { onDesk: desk } : {})}
             {...(links ? { onRefused: () => links.go(links.screen("classList", opened)) } : {})}
             classesThisWeek={reads.flatMap((r) => r.data?.classes ?? [])}

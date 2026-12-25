@@ -127,6 +127,8 @@ export const bookings: Journey = async (host) => {
     classId: off.id,
     personId: customer.personId,
     paidAtDesk: true,
+    // Weeks ahead, before booking opens: the desk goes on past it.
+    anyway: { rules: ["not_open"] },
   });
   const date = dateOf(later);
   const closing = {

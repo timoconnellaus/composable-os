@@ -3505,6 +3505,22 @@ subscription's plan, and what it grants (`followSubscriptionGrant`'s `planChange
 Memberships dashboard ([ADR 0532](adr/0532-the-memberships-dashboard-and-staff-side.md)) reads
 `rec_x_memberships_membership`, `rec_subscription`, `rec_order` and `rec_allowance_use`.
 
+**Plan prices** (stage 151; ADRs [2110](adr/2110-a-plans-prices-are-records.md) to
+[2113](adr/2113-a-plan-paid-once-upfront-is-an-order.md); migration 2310). A plan object may keep its
+prices as records of another object (`sellable.recurring.prices`; `memberships.price`): an amount,
+how often, how long, the price it moves to, whether members see it. `subscriptions/prices.ts` reads
+them through the visibility seam, so a price a member may not read cannot be bought by its id.
+`subscriptions/terms.ts` works out what joining means (today's payment, a shared payment day's first
+part, the contract's last day, the day the price moves), and both `subscription.quote` (what someone
+is shown) and `subscription.start` (what is asked and kept) use it. The checkout and then
+`core_subscription` keep what was agreed (`interval_count`, `committed_until`, `moves_at`, `then_*`),
+and a read must match it, the count included. `subscriptions/moves.ts` (the cron, every 5 minutes) asks the
+provider for a move near its day, in one `core_subscription_change` of kind `move`. A price paid
+`once` is an order (`orders/upfront.ts`): the line's `price_id` marks it, it grants what the plan's
+subscription grants, `core_order_grant.ends_at` ends it, and the order carries the period. Plans are
+made in the pack's plan editor (`memberships-plan-editor`), a screen with a phone beside it that
+shows what members see.
+
 **Ticketing** (`packs/ticketing`, stage 27) is the first pack that is not about a CRM: events,
 ticket types and tickets, built from these behaviours alone, with tools that compose the host's
 operations (`eventsOnSale`, `orderStart`, `myTickets`, `salesSummary`, `checkIn`, `undoCheckIn`)

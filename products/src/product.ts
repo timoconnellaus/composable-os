@@ -173,10 +173,10 @@ export interface GetStartedItem {
   /** Where that is done, as the menu says it: "Classes". */
   in: string;
   /**
-   * What it opens: the list of one kind of record of a listed pack (`<pack>.<object>`), or the
-   * import of people or organisations from a file.
+   * What it opens: the list of one kind of record of a listed pack (`<pack>.<object>`), one of its
+   * screens (`<pack>/<key>`), or the import of people or organisations from a file.
    */
-  opens: { list: string } | { import: "person" | "organisation" };
+  opens: { list: string } | { screen: string } | { import: "person" | "organisation" };
 }
 
 /**

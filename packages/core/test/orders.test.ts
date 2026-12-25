@@ -146,11 +146,10 @@ describe("prices are the host's (criterion 3)", () => {
       "postcode",
       "region",
     ]);
-    expect(Object.keys(schema.properties.lines?.items?.properties ?? {}).sort()).toEqual([
-      "id",
-      "object",
-      "quantity",
-    ]);
+    // `priceId` names one of a plan's prices (stage 151, ADR 2110): which one, never how much.
+    const line = schema.properties.lines?.items?.properties ?? {};
+    expect(Object.keys(line).sort()).toEqual(["id", "object", "priceId", "quantity"]);
+    expect((line.priceId as { type?: string }).type).toBe("string");
   });
 
   it("an order sent with a tampered price and total is priced from the records", async () => {

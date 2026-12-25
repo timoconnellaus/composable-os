@@ -1,12 +1,16 @@
 // Order amounts (stage 25) are integers in the currency's minor unit (cents). These turn them into
 // text and back, with the currency's own number of decimal places (2 for AUD, 0 for JPY).
-import { currencyDigits, formatMinor } from "@composable-os/client";
+import { currencyDigits, everyWords, formatMinor, type PaidEvery } from "@composable-os/client";
 
 /**
  * How many decimal places `currency` has, and an amount in minor units as money (12345 AUD is
  * `$123.45`), as every screen words it (`@composable-os/client`, issue #577).
  */
 export { currencyDigits, formatMinor as formatMoney };
+
+/** How often a subscription is paid: "a month", "every 2 weeks". */
+export const paidEvery = (interval: PaidEvery["interval"], count: number): string =>
+  everyWords({ interval, count });
 
 /** Minor units as a plain number in major units, for a form field ("123.45"). */
 export function toMajorInput(amount: number, currency: string): string {

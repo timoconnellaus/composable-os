@@ -44,6 +44,7 @@ function read(id: string): ProviderSubscription {
     amount: 4900,
     currency: CURRENCY,
     interval: "month",
+    intervalCount: 1,
     cancelAtPeriodEnd: false,
     cancelAt: null,
     trialEnd: null,

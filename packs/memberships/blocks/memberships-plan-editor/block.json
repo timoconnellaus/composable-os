@@ -1,0 +1,33 @@
+{
+  "name": "memberships-plan-editor",
+  "pack": "memberships",
+  "skin": "web",
+  "operations": ["x.memberships.staffPlans", "x.memberships.savePlan", "record.list"],
+  "files": [
+    "plans-and-passes.tsx",
+    "plan-editor.tsx",
+    "price-row.tsx",
+    "plan-preview.tsx",
+    "LICENSE"
+  ],
+  "dependsOn": [
+    "ui-button",
+    "ui-empty-state",
+    "ui-field",
+    "ui-input",
+    "ui-page-layout",
+    "ui-pressable",
+    "ui-queue",
+    "ui-select",
+    "ui-setting-sentence",
+    "ui-skeleton",
+    "ui-textarea",
+    "ui-toggle-group",
+    "ui-utils"
+  ],
+  "packages": {
+    "@composable-os/client": "*",
+    "@composable-os/pack-memberships": "*",
+    "lucide-react": "1.67.0"
+  }
+}

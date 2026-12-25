@@ -105,6 +105,8 @@ const TEAM_SETTINGS = "rostering/settings";
 const MEMBER_ELSE = [
   "courses/builder",
   "memberships/holdings",
+  // The plan editor (stage 151): whoever may write a plan's record, as before it.
+  "memberships/plans",
   // The memberships queue (stage 96).
   "memberships/queue",
   "programs/bank",

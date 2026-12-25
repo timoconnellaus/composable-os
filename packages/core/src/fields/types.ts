@@ -719,6 +719,12 @@ export interface SellableDefinition {
         pause?: { minDays?: string | undefined; maxDays?: string | undefined } | undefined;
         /** The extension's number setting holding the cooling-off days (ADR 0647). */
         coolingOff?: { setting: string } | undefined;
+        /** The object holding the plan's prices (ADR 2110), by registry name, and its fields. */
+        prices?: PlanPricesDefinition | undefined;
+        /** One payment day for everybody (ADR 2112): the settings and the plan's own fields. */
+        payDay?:
+          | { settings: PayDayFieldsDefinition; plan?: PayDayFieldsDefinition | undefined }
+          | undefined;
       }
     | undefined;
   /** A boolean field: while true, a Person buys the record once across the object (ADR 0512). */
@@ -745,6 +751,28 @@ export interface SellableDefinition {
         active?: string | undefined;
       }
     | undefined;
+}
+
+/** Where a plan's prices are (ADR 2110): the SDK's PlanPricesSpec, `object` a registry name. */
+export interface PlanPricesDefinition {
+  object: string;
+  plan: string;
+  amount: string;
+  unit: string;
+  count: string;
+  lengthUnit: string;
+  length: string;
+  next?: string | undefined;
+  shown?: string | undefined;
+  order?: string | undefined;
+  saleWindow?: { from?: string | undefined; until?: string | undefined } | undefined;
+}
+
+export interface PayDayFieldsDefinition {
+  day: string;
+  weekday: string;
+  date: string;
+  first: string;
 }
 
 /** What an order does to the record it was started for (ADR 0560), with registry names. */

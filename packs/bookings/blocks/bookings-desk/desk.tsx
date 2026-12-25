@@ -42,9 +42,10 @@ type Refused = Extract<BookForResult, { result: "refused" }>;
 
 /**
  * The front desk as the product's admin shows it (stage 47): today in the desk's own zone (the
- * browser's), with a day to choose. The admin passes it nothing but the hooks.
+ * browser's), with a day to choose. The admin passes it the hooks, and whether the reader sees a
+ * person's basics only.
  */
-export function FrontDesk({ bookings }: { bookings: Hooks }) {
+export function FrontDesk({ bookings, basicsOnly }: { bookings: Hooks; basicsOnly?: boolean }) {
   const timeZone = viewerTimeZone();
   const [date, setDate] = useState(() => todayIn(timeZone));
   return (
@@ -60,7 +61,7 @@ export function FrontDesk({ bookings }: { bookings: Hooks }) {
           }}
         />
       </Field>
-      <Desk bookings={bookings} date={date} timeZone={timeZone} />
+      <Desk bookings={bookings} date={date} timeZone={timeZone} basicsOnly={basicsOnly} />
     </div>
   );
 }
@@ -69,12 +70,15 @@ export function Desk({
   bookings,
   date,
   timeZone,
+  basicsOnly = false,
 }: {
   bookings: Hooks;
   /** The local date shown, YYYY-MM-DD. */
   date: string;
   /** The gym's zone, e.g. Australia/Sydney. */
   timeZone: string;
+  /** Reads a person's basics only (a coach): no ages are asked for, and no date is added here. */
+  basicsOnly?: boolean;
 }) {
   const day = bookings.useDay({ date, timeZone });
   const bookFor = bookings.useBookFor();
@@ -100,7 +104,9 @@ export function Desk({
   const [ageProblem, setAgeProblem] = useState<string | null>(null);
   const addBirthDate = bookings.useAddBirthDate();
   const found = bookings.useFindPeople({ query });
-  const ages = bookings.useAges((found.data?.people ?? []).map((person) => person.id));
+  const ages = bookings.useAges(
+    basicsOnly ? [] : (found.data?.people ?? []).map((person) => person.id),
+  );
   if (day.isPending) return <p aria-busy="true">Loading the day…</p>;
   if (day.error || !day.data) return <FieldError>We could not load the day.</FieldError>;
   // Only a scheduled class can be booked; the host refuses the others anyway.
@@ -332,7 +338,7 @@ export function Desk({
         <LetPast
           message={aged.message}
           birthDate={
-            aged.rules.includes("birth_date_needed") && aged.ages?.personId
+            aged.rules.includes("birth_date_needed") && aged.ages?.personId && !basicsOnly
               ? {
                   name: aged.ages.name,
                   action: "Add and book",

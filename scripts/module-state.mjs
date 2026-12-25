@@ -56,6 +56,13 @@ export const MODULE_STATE = {
   "apps/app/src/routes/_app/settings/checklists.tsx#nextKey": ["call", BROWSER],
   "apps/app/src/routes/_app/settings/notes.tsx#nextRow": ["call", BROWSER],
   "apps/app/src/routes/blocks.tsx#linkedFormBlock": ["call", BROWSER],
+  // The plan editor's keys of the prices just added, never saved (stage 151).
+  "packs/memberships/client/plan-form.ts#made": ["call", BROWSER],
+  // What the plan editor just saved, said once on the list that opens in its place (stage 151).
+  "packs/memberships/blocks/memberships-plan-editor/plans-and-passes.tsx#justSaved": [
+    "call",
+    BROWSER,
+  ],
 
   // --- apps/app: the server's --------------------------------------------------------------
   "apps/app/src/server/live/upgrade.ts#offers": [

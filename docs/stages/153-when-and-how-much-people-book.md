@@ -98,6 +98,6 @@ The gym app row in `docs/parallel-work.md` gives piece 13 migrations 2330 to 233
   and what staff read at the desk and on the timetable
 
 Not built, and where it goes: "Tell me when it opens" on a class (its mock-up shows it; it needs a
-message of its own), a plan's days in the plan editor (piece 11; until then they are fields on the
-plan and lines in Class settings), and "Usual rules" beside each row of the class types list, which
+message of its own), a plan's days in the plan editor (stage 151, built since; they are set in
+Class settings, and saving the plan there keeps them), and "Usual rules" beside each row of the class types list, which
 is the host's generic list.

@@ -18,7 +18,7 @@ import { integrationRuntime } from "../src/integrations/runtime.ts";
 import Runner from "../src/runner.ts";
 import { setPreset } from "./automation-fixture.ts";
 import { executionContext } from "./execution-context.ts";
-import { createAdmin, db, newCustomer, run, unique } from "./helpers.ts";
+import { createAdmin, createMonthlyPlan, db, newCustomer, run, unique } from "./helpers.ts";
 import { waitDelivered } from "./jobs.ts";
 import { gymHost as shippedHost } from "./pack-files.ts";
 
@@ -188,7 +188,7 @@ beforeEach(() => settings(LIMITS));
 
 describe("when booking opens for whoever asks", () => {
   it("someone on a 14 day plan books 10 days out; someone paying per class is told when it opens for them", async () => {
-    const plan = await create("memberships.plan", {
+    const plan = await createMonthlyPlan(staff(), {
       title: unique("Unlimited "),
       price: 80,
       per: "week",
@@ -341,7 +341,7 @@ describe("a plan's classes used up", () => {
     // A class type of its own: the plans on sale elsewhere in this file do not cover it alone.
     const type = await create("bookings.classtype", { name: unique("Boxing") });
     const plan = (title: string, uses?: number) =>
-      create("memberships.plan", {
+      createMonthlyPlan(staff(), {
         title,
         price: 40,
         ...(uses ? { uses } : {}),

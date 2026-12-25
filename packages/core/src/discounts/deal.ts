@@ -63,6 +63,8 @@ export interface DealLine {
   quantity: number;
   total: number;
   delivery?: boolean;
+  /** A plan paid once, upfront (ADR 2113): its price is what was agreed, and no deal takes from it. */
+  plan?: boolean;
 }
 
 export interface DealShare {
@@ -293,13 +295,13 @@ function isLive(record: DiscountRecord): boolean {
   return field ? record.object.discount.live.includes(String(record.values[field] ?? "")) : false;
 }
 
-/** The lines a discount applies to: every line but a delivery, narrowed by objects and records. */
+/** The lines a discount applies to: every line but a delivery and a plan, narrowed by objects and records. */
 function linesFor(record: DiscountRecord, lines: readonly DealLine[]): DealLine[] {
   const declared = record.object.discount;
   const objects = declared.objects ? many(record.values[declared.objects]) : [];
   const named = (declared.records ?? []).flatMap((f) => many(record.values[f]));
   return lines.filter((line) => {
-    if (line.delivery || line.total <= 0) return false;
+    if (line.delivery || line.plan || line.total <= 0) return false;
     if (!objects.length && !named.length) return true;
     return objects.includes(line.object) || named.includes(line.recordId);
   });

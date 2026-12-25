@@ -8,6 +8,7 @@
 import {
   accountDay,
   type ClientHolding,
+  eachWords,
   type PackClient,
   packHooks,
   say,
@@ -96,6 +97,7 @@ export interface CourseSubscription {
   amount: number;
   currency: string;
   interval: "week" | "month" | "year";
+  intervalCount: number;
   trialEnd: string | null;
   currentPeriodEnd: string | null;
   cancelAtPeriodEnd: boolean;
@@ -172,6 +174,7 @@ export interface StartedSubscription {
   amount: number;
   currency: string;
   interval: "week" | "month" | "year";
+  intervalCount: number;
   trialDays: number | null;
   /** Free until this moment (a continuation offer taken), then charged. */
   freeUntil: string | null;
@@ -334,7 +337,7 @@ export function subscriptionStatus(sub: CourseSubscription): string {
       // A trial, or a continuation's free time until its paid-up date: both are free until then.
       return ends
         ? `Free, ending on ${accountDay(ends)}: nothing will be charged`
-        : `Free until ${accountDay(sub.trialEnd ?? sub.currentPeriodEnd)}, then charged each ${sub.interval}`;
+        : `Free until ${accountDay(sub.trialEnd ?? sub.currentPeriodEnd)}, then charged ${eachWords({ interval: sub.interval, count: sub.intervalCount })}`;
     case "active":
       return ends
         ? `Active until ${accountDay(ends)}, then it ends`
