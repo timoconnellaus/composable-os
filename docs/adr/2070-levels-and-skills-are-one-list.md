@@ -30,6 +30,7 @@ progressions (ADR 1270), which are levels of one exercise chosen from the bank.
 
 - A business that changes the order of its levels changes where people are, because the highest
   one they hold wins.
-- Working it out on each read costs a handful of reads for a class. A class holds tens of people,
-  and the count stops at 1,000 marks for one screen.
+- Working it out on each read costs a handful of reads for a class. A whole set's list reads every
+  mark since each person reached their level, however many there are, asking for 100 people at a
+  time: a count cut short would be wrong with nothing said.
 - A level somebody is at cannot be removed until they are moved.

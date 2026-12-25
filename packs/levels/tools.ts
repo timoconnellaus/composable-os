@@ -4,6 +4,7 @@
 import { defineTool, type ExtensionContext, z } from "@composable-os/sdk";
 import { reach, settle, takeBack, tick } from "./change.ts";
 import {
+  all,
   BOOKING,
   CLASS,
   CLASS_TYPE,
@@ -24,6 +25,7 @@ import {
   withBookings,
 } from "./read.ts";
 import {
+  byPerson,
   counts,
   holdsLevel,
   holdsSkill,
@@ -133,39 +135,40 @@ const skillShape = z.object({
     .url({ protocol: /^https?$/ })
     .max(500)
     .nullable()
-    .default(null),
+    .optional(),
   runsOutAfter: z
     .number()
     .int()
     .min(1)
     .max(120)
     .nullable()
-    .default(null)
+    .optional()
     .describe("Months a tick counts for. Null: for good"),
-  auto: autoShape.nullable().default(null),
+  auto: autoShape.nullable().optional(),
 });
 const levelShape = z.object({
   id: id.optional().describe("Left out: a new one"),
   name: z.string().trim().min(1).max(60),
   color,
-  stripes: z.number().int().min(0).max(4).default(0),
-  movedBy: movedBy.default("coach"),
+  stripes: z.number().int().min(0).max(4).optional(),
+  movedBy: movedBy.optional().describe(`${movedBy.description}. A new one: coach`),
   classesNeeded: z
     .number()
     .int()
     .min(1)
     .max(1000)
     .nullable()
-    .default(null)
+    .optional()
     .describe("Classes to attend at the level before. Needs Bookings"),
-  classTypes: z.array(id).max(50).default([]).describe("The class types counted. Empty: the set's"),
+  classTypes: z.array(id).max(50).optional().describe("The class types counted. Empty: the set's"),
   time: z
     .object({ count: z.number().int().min(1).max(120), unit })
     .nullable()
-    .default(null)
+    .optional()
     .describe("Time to spend at the level before"),
-  skills: z.array(skillShape).max(40).default([]),
+  skills: z.array(skillShape).max(40).optional(),
 });
+const skillOnFile = skillShape.required();
 
 const setShape = z.object({
   id: z.string(),
@@ -174,13 +177,8 @@ const setShape = z.object({
   style,
   parentsSee: z.boolean(),
   classTypes: z.array(z.string()),
-  levels: z.array(
-    levelShape.extend({
-      id: z.string(),
-      skills: z.array(skillShape.extend({ id: z.string() })),
-    }),
-  ),
-  skill: skillShape.extend({ id: z.string() }).nullable(),
+  levels: z.array(levelShape.required().extend({ skills: z.array(skillOnFile) })),
+  skill: skillOnFile.nullable(),
 });
 
 const written = (skill: LevelSet["skills"][number]) => ({
@@ -231,16 +229,12 @@ export const sets = defineTool({
     const [found, types] = await Promise.all([
       setsOf(ctx),
       withBookings(() =>
-        ctx.ops.call<{ items: HostRecord[] }>("record.list", {
-          object: CLASS_TYPE,
-          sort: { field: "name", direction: "asc" },
-          limit: 200,
-        }),
+        all(ctx, "record.list", CLASS_TYPE, { sort: { field: "name", direction: "asc" } }),
       ),
     ]);
     return {
       sets: found.map(asSetUp),
-      classTypes: types?.items.map((t) => ({ id: t.id, name: text(t.values.name) ?? "" })) ?? null,
+      classTypes: types?.map((t) => ({ id: t.id, name: text(t.values.name) ?? "" })) ?? null,
     };
   },
 });
@@ -252,7 +246,7 @@ const repeated = (names: readonly string[]) => {
 };
 const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 
-/** Creates the record, or changes only what differs from what is there. */
+/** Creates the record, or changes only what is given and differs from what is there. */
 async function put(
   ctx: Ctx,
   object: string,
@@ -264,6 +258,7 @@ async function put(
   }
   const changed = Object.fromEntries(
     Object.entries(values).filter(([key, value]) => {
+      if (value === undefined) return false;
       const now = there.values[key];
       return !same(Array.isArray(value) && !value.length ? null : value, empty(now));
     }),
@@ -279,22 +274,25 @@ export const save = defineTool({
   description:
     "Set up levels in order (belts, swim levels) or one skill on its own (an induction, a " +
     "licence), or change one already there: give its id, and the ids of the levels and skills " +
-    "kept. Levels are saved in the order given. A level or skill is removed only when it is " +
+    "kept. On a change, whatever is left out stays as it is. Levels are saved in the order given. A level or skill is removed only when it is " +
     "named in `remove`; one left out stays. Refused with nothing changed when two levels have " +
     "the same name, or a level to remove has people at it.",
   input: z.object({
     id: id.optional().describe("The set to change. Left out: a new one"),
     name: z.string().trim().min(1).max(80),
     kind: z.enum(["levels", "skill"]),
-    style: style.default("mark"),
-    parentsSee: z.boolean().default(true).describe("Whether a parent sees where their child is"),
+    style: style.optional().describe("How its levels are drawn. A new one: mark"),
+    parentsSee: z
+      .boolean()
+      .optional()
+      .describe("Whether a parent sees where their child is. A new one: yes"),
     classTypes: z
       .array(id)
       .max(50)
-      .default([])
+      .optional()
       .describe("The class types it is for. Empty: any. Needs Bookings"),
-    levels: z.array(levelShape).max(30).default([]),
-    skill: skillShape.nullable().default(null).describe("For one skill: the skill"),
+    levels: z.array(levelShape).max(30).optional(),
+    skill: skillShape.nullable().optional().describe("For one skill: the skill"),
     remove: z
       .object({ levels: z.array(id).max(30).default([]), skills: z.array(id).max(200).default([]) })
       .default({ levels: [], skills: [] }),
@@ -322,16 +320,23 @@ export const save = defineTool({
   permission: SETUP,
   async handler(input, ctx) {
     const lone = input.kind === "skill";
-    if (lone ? !input.skill : !input.levels.length) return { result: "empty" as const };
+    const levels = input.levels ?? [];
+    // Left out on a change, they stay; none given, or none to start with, is nothing to save.
+    const given = lone ? input.skill : input.levels?.length;
+    const leftOut = (lone ? input.skill : input.levels) === undefined;
+    if (!given && !(input.id && leftOut)) return { result: "empty" as const };
     const twice =
-      repeated(input.levels.map((l) => l.name)) ??
-      input.levels.map((l) => repeated(l.skills.map((s) => s.name))).find(Boolean);
+      repeated(levels.map((l) => l.name)) ??
+      levels.map((l) => repeated((l.skills ?? []).map((s) => s.name))).find(Boolean);
     if (twice) return { result: "same_name" as const, name: twice };
 
     const everySet = await setsOf(ctx);
     const old = input.id ? everySet.find((s) => s.id === input.id) : undefined;
     if (input.id && !old) return { result: "not_found" as const };
     const goneLevels = input.remove.levels.filter((l) => old?.levels.some((o) => o.id === l));
+    if (old && !given && !lone && goneLevels.length === old.levels.length) {
+      return { result: "empty" as const };
+    }
     if (old && goneLevels.length) {
       const { standings } = await recordsOf(ctx, "record.list", { sets: [old.id] });
       for (const level of old.levels.filter((l) => goneLevels.includes(l.id))) {
@@ -355,10 +360,10 @@ export const save = defineTool({
       {
         name: input.name,
         kind: input.kind,
-        style: input.style,
-        parentsSee: input.parentsSee ? "yes" : "no",
+        style: input.style ?? old?.style ?? "mark",
+        parentsSee: (input.parentsSee ?? old?.parentsSee ?? true) ? "yes" : "no",
         ...(old ? {} : { order: Math.max(-1, ...everySet.map((s) => s.order)) + 1 }),
-        ...(classes ? { classTypes: input.classTypes } : {}),
+        ...(classes ? { classTypes: input.classTypes ?? old?.classTypes ?? [] } : {}),
       },
     );
     try {
@@ -367,7 +372,7 @@ export const save = defineTool({
         old?.levels.find((o) =>
           level.id
             ? o.id === level.id
-            : fold(o.name) === fold(level.name) && !input.levels.some((l) => l.id === o.id),
+            : fold(o.name) === fold(level.name) && !levels.some((l) => l.id === o.id),
         );
       const putSkill = (
         skill: z.output<typeof skillShape>,
@@ -393,7 +398,7 @@ export const save = defineTool({
             video: skill.video,
             order,
             runsOutAfter: skill.runsOutAfter,
-            ...(classes
+            ...(classes && skill.auto !== undefined
               ? {
                   autoClasses: skill.auto?.classes ?? null,
                   autoTypes: skill.auto?.classTypes ?? [],
@@ -403,8 +408,8 @@ export const save = defineTool({
         );
       };
       if (input.skill && lone) await putSkill(input.skill, 0, null, [input.skill]);
-      if (!lone) {
-        for (const [order, level] of input.levels.entries()) {
+      if (!lone && given) {
+        for (const [order, level] of levels.entries()) {
           const there = levelOfInput(level);
           const levelId = await put(
             ctx,
@@ -416,20 +421,25 @@ export const save = defineTool({
               color: level.color,
               stripes: level.stripes,
               order,
-              movedBy: level.movedBy,
-              timeCount: level.time?.count ?? null,
-              timeUnit: level.time?.unit ?? "months",
+              movedBy: level.movedBy ?? there?.movedBy ?? "coach",
+              ...(level.time === undefined && there
+                ? {}
+                : {
+                    timeCount: level.time?.count ?? null,
+                    timeUnit: level.time?.unit ?? "months",
+                  }),
               ...(classes
                 ? { classesNeeded: level.classesNeeded, classTypes: level.classTypes }
                 : {}),
             },
           );
-          for (const [at, skill] of level.skills.entries()) {
-            await putSkill(skill, at, levelId, level.skills);
+          const skills = level.skills ?? [];
+          for (const [at, skill] of skills.entries()) {
+            await putSkill(skill, at, levelId, skills);
           }
         }
         // A level left out stays, after the ones given.
-        const kept = new Set(input.levels.map((l) => levelOfInput(l)?.id));
+        const kept = new Set(levels.map((l) => levelOfInput(l)?.id));
         const others = (old?.levels ?? []).filter(
           (o) => !kept.has(o.id) && !goneLevels.includes(o.id),
         );
@@ -439,7 +449,7 @@ export const save = defineTool({
             LEVEL,
             { id: level.id, values: { ...level } },
             {
-              order: input.levels.length + at,
+              order: levels.length + at,
             },
           );
         }
@@ -538,8 +548,10 @@ function groupsOf(
   people: ReadonlyMap<string, string>,
   today: string,
 ): z.output<typeof groupOut>[] {
+  const each = byPerson(records);
+  const none: Records = { standings: [], done: [], marks: records.marks ? [] : null };
   const rows = [...people].map(([personId, name]) => {
-    const { level, next } = inSet(set, records, personId, today);
+    const { level, next } = inSet(set, each.get(personId) ?? none, personId, today);
     return {
       levelId: level?.id ?? null,
       row: {
@@ -599,15 +611,13 @@ export const classLevels = defineTool({
         object: CLASS,
         id: input.classId,
       }),
-      ctx.ops.call<{ items: HostRecord[] }>("record.list", {
-        object: BOOKING,
+      all(ctx, "record.list", BOOKING, {
         filter: {
           and: [
             { field: "class", op: "eq", value: input.classId },
             { field: "state", op: "in", value: ["booked", "attended", "no_show"] },
           ],
         },
-        limit: 200,
       }),
       setsOf(ctx),
       todayOf(ctx),
@@ -619,9 +629,7 @@ export const classLevels = defineTool({
         set.kind === "levels" &&
         (!set.classTypes.length || (type !== null && set.classTypes.includes(type))),
     );
-    const ids = [
-      ...new Set(booked.items.map((b) => text(b.values.person)).filter((p) => p !== null)),
-    ];
+    const ids = [...new Set(booked.map((b) => text(b.values.person)).filter((p) => p !== null))];
     const [names, records] = await Promise.all([
       namesOf(ctx, ids),
       theirs.length && ids.length

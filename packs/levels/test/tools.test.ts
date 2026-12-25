@@ -282,3 +282,176 @@ describe("the person's own", () => {
     });
   });
 });
+
+describe("a big business", () => {
+  // Three levels each and 12 classes each: 1,800 levels reached and 7,200 marks.
+  const people = Array.from({ length: 600 }, (_, i) => ({
+    id: `per_${i}`,
+    displayName: `Member ${i}`,
+  }));
+  type Groups = {
+    groups: {
+      level: { name: string } | null;
+      people: { person: { id: string }; next: { classes: unknown; ready: boolean } | null }[];
+    }[];
+  };
+
+  async function full() {
+    const each = attendedBy("per_x", 12, "2026-12-02");
+    const host = hostOf({
+      people,
+      classes: [...each.classes, ...attendedBy("per_x", 5, "2026-10-01").classes],
+      bookings: people.flatMap((p) => [
+        ...each.bookings.map((b, i) => ({
+          ...b,
+          id: `${b.id}_${p.id}`,
+          person: p.id,
+          // Half came from another system, which does not say when they were ticked.
+          ...(i % 2 ? { markedAt: `2026-12-${String(i + 2).padStart(2, "0")}T06:30:00.000Z` } : {}),
+        })),
+        // Before the level they are at: never counted.
+        ...attendedBy("per_x", 5, "2026-10-01").bookings.map((b) => ({
+          ...b,
+          id: `${b.id}_${p.id}`,
+          person: p.id,
+          markedAt: "2026-10-05T07:00:00.000Z",
+        })),
+      ]),
+    });
+    const set = await save(host, belts({ classesNeeded: 5 }));
+    const orange = { ...level(set, 2), classesNeeded: 12 };
+    await save(host, { ...set, levels: [level(set, 0), level(set, 1), orange] });
+    for (const [at, since] of ["2026-09-01", "2026-12-01"].entries()) {
+      for (const p of people) {
+        await run(host, "move", { personId: p.id, levelId: level(set, at).id, since });
+      }
+    }
+    return { host, set };
+  }
+
+  it("counts everyone and every class, in questions the host takes", async () => {
+    const { host, set } = await full();
+    const before = host.calls.length;
+    const { groups } = await run<Groups>(host, "people", { setId: set.id });
+    expect(groups.map((g) => [g.level?.name, g.people.length])).toEqual([["Yellow belt", 600]]);
+    const counts = groups[0]?.people.map((p) => p.next?.classes);
+    expect(new Set(counts?.map((c) => JSON.stringify(c)))).toEqual(
+      new Set([JSON.stringify({ attended: 12, needed: 12 })]),
+    );
+    const asked = host.calls.slice(before).map((c) => JSON.stringify(c.input));
+    expect(Math.max(...asked.map((a) => (a.match(/per_\d+/g) ?? []).length))).toBeLessThanOrEqual(
+      500,
+    );
+    // The same as on their own page.
+    const own = await run<{ sets: { next: { classes: unknown } }[] }>(host, "person", {
+      personId: "per_599",
+    });
+    expect(own.sets[0]?.next.classes).toEqual({ attended: 12, needed: 12 });
+  });
+
+  it("does not remove a level anyone is at, the last of them included", async () => {
+    const { host, set } = await full();
+    const answer = await run(host, "save", {
+      id: set.id,
+      name: set.name,
+      kind: "levels",
+      remove: { levels: [level(set, 1).id] },
+    });
+    expect(answer).toEqual({ result: "in_use", level: "Yellow belt", people: 600 });
+  });
+
+  it("moves everyone whose time is up that morning, and nobody a skill is waiting for", async () => {
+    vi.setSystemTime(new Date("2026-12-03T01:00:00.000Z"));
+    const host = hostOf({ people });
+    const set = await save(host, belts({ movedBy: "itself", time: { count: 1, unit: "weeks" } }));
+    const skills = level(set, 1).skills.map((s) => s.id);
+    for (const [i, p] of people.entries()) {
+      await run(host, "move", { personId: p.id, levelId: level(set, 0).id, since: "2026-12-01" });
+      for (const skillId of i < 599 ? skills : []) {
+        expect(await run(host, "tickSkill", { personId: p.id, skillId })).toMatchObject({
+          moved: false,
+        });
+      }
+    }
+    vi.setSystemTime(new Date("2026-12-08T01:00:00.000Z"));
+    await host.runAutomation("everyMorning");
+    const { groups } = await run<Groups>(host, "people", { setId: set.id });
+    expect(groups.map((g) => [g.level?.name, g.people.length])).toEqual([
+      ["Yellow belt", 599],
+      ["White belt", 1],
+    ]);
+  });
+});
+
+describe("a change that leaves something out", () => {
+  it("keeps it: who sees it, the class types, the levels and what they take", async () => {
+    const host = hostOf();
+    const set = await save(host, {
+      ...belts({
+        stripes: 2,
+        movedBy: "grading",
+        classesNeeded: 15,
+        classTypes: ["ct_open"],
+        time: { count: 3, unit: "weeks" },
+        skills: [
+          {
+            name: "Roll",
+            video: "https://example.com/roll",
+            runsOutAfter: 12,
+            auto: { classes: 3, classTypes: ["ct_open"] },
+          },
+        ],
+      }),
+      parentsSee: false,
+      classTypes: ["ct_juniors"],
+    });
+    const renamed = await save(host, { id: set.id, name: "Kids", kind: "levels" });
+    expect(renamed).toEqual({ ...set, name: "Kids" });
+
+    const yellow = level(set, 1);
+    const bare = {
+      id: yellow.id,
+      name: "Gold belt",
+      color: yellow.color,
+      skills: [{ id: yellow.skills[0]?.id, name: "Forward roll" }],
+    };
+    const levels = [level(set, 0), bare, level(set, 2)];
+    const changed = await save(host, { id: set.id, name: "Kids", kind: "levels", levels });
+    expect(level(changed, 1)).toEqual({
+      ...yellow,
+      name: "Gold belt",
+      skills: [{ ...yellow.skills[0], name: "Forward roll" }],
+    });
+
+    // Said, it changes; emptied, it is emptied.
+    const said = await save(host, {
+      id: set.id,
+      name: "Kids",
+      kind: "levels",
+      parentsSee: true,
+      classTypes: [],
+      levels: [level(set, 0), { ...bare, time: null, classesNeeded: null }, level(set, 2)],
+    });
+    expect(said).toMatchObject({ parentsSee: true, classTypes: [] });
+    expect(level(said, 1)).toMatchObject({ time: null, classesNeeded: null, stripes: 2 });
+  });
+
+  it("keeps a lone skill, and never leaves a set of levels with none", async () => {
+    const host = hostOf();
+    const one = await save(host, {
+      name: "Induction",
+      kind: "skill",
+      parentsSee: false,
+      skill: { name: "Induction", runsOutAfter: 12 },
+    });
+    expect(await save(host, { id: one.id, name: "Welcome", kind: "skill" })).toEqual({
+      ...one,
+      name: "Welcome",
+    });
+    const set = await save(host, belts());
+    const none = { remove: { levels: set.levels.map((l) => l.id) } };
+    expect(
+      await run(host, "save", { id: set.id, name: set.name, kind: "levels", ...none }),
+    ).toEqual({ result: "empty" });
+  });
+});

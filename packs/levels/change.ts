@@ -107,10 +107,10 @@ async function autoSkills(
     }))
     .filter(({ held }) => !held || !counts(held, today));
   if (!waiting.length) return [];
-  const marks = await marksOf(ctx, "record.list", [personId], null);
+  const marks = await marksOf(ctx, "record.list", new Map([[personId, null]]));
   return waiting.filter(
     ({ skill, held }) =>
-      attended(marks ?? [], personId, skill.autoTypes, held?.on ?? null) >=
+      attended(marks, personId, skill.autoTypes, held?.on ?? null) >=
       (skill.autoClasses ?? Number.POSITIVE_INFINITY),
   );
 }

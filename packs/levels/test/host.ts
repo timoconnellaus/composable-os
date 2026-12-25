@@ -40,8 +40,15 @@ export function attendedBy(person: string, n: number, first: string, type = "ct_
 type Fakes = NonNullable<NonNullable<Parameters<typeof createTestHost>[1]>["operations"]>;
 
 export function hostOf(
-  given: { classes?: Row[]; bookings?: Row[]; withoutBookings?: boolean; operations?: Fakes } = {},
+  given: {
+    classes?: Row[];
+    bookings?: Row[];
+    withoutBookings?: boolean;
+    operations?: Fakes;
+    people?: typeof PEOPLE;
+  } = {},
 ): TestHost {
+  const everyone = given.people ?? PEOPLE;
   const absent = given.withoutBookings === true;
   return createTestHost(ext, {
     ...(absent ? { parts: [] } : {}),
@@ -60,7 +67,7 @@ export function hostOf(
       "person.list": (input) => {
         const filter = input.filter as { op: string; value: string | string[] };
         return {
-          items: PEOPLE.filter((p) =>
+          items: everyone.filter((p) =>
             filter.op === "in"
               ? filter.value.includes(p.id)
               : p.displayName.toLowerCase().includes(String(filter.value).toLowerCase()),

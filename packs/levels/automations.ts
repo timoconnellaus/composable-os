@@ -3,8 +3,19 @@
 // by itself after 3 classes") are touched. Nobody is told anything here.
 import { type AutomationContext, defineAutomation } from "@composable-os/sdk";
 import { settle } from "./change.ts";
-import { BOOKING, CLASS, DONE, LEVEL, recordsOf, SET, SKILL, STANDING, setsOf } from "./read.ts";
-import type { LevelSet } from "./rules.ts";
+import {
+  BOOKING,
+  CLASS,
+  DONE,
+  LEVEL,
+  recordsOf,
+  SET,
+  SKILL,
+  STANDING,
+  setsOf,
+  todayOf,
+} from "./read.ts";
+import { byPerson, type Day, type LevelSet, nextOf, type Records } from "./rules.ts";
 
 const OWN = [SET, LEVEL, SKILL, STANDING, DONE];
 const MADE = [
@@ -40,15 +51,32 @@ export const afterAClass = defineAutomation({
 const countsClasses = (set: LevelSet) =>
   set.levels.some((level) => level.classesNeeded) || set.skills.some((skill) => skill.autoClasses);
 
+/**
+ * Whether this person may move up this morning: it moves people by itself, their time is up, and
+ * no skill is waiting for a person to tick it. Their classes are counted only then.
+ */
+function due(set: LevelSet, theirs: Records, personId: string, today: Day) {
+  const next = nextOf(set, theirs, personId, today);
+  const byItself = (id: string) => set.skills.some((skill) => skill.id === id && skill.autoClasses);
+  return (
+    next?.movedBy === "itself" &&
+    next.time?.met !== false &&
+    next.skills.every((skill) => skill.done || byItself(skill.id))
+  );
+}
+
 /** Moves up everyone in these sets whose time is up and who has done the rest. */
 async function moveOnTime(ctx: AutomationContext, only: (set: LevelSet) => boolean) {
   const timed = (await setsOf(ctx)).filter(
     (set) => only(set) && set.levels.some((level) => level.movedBy === "itself" && level.timeCount),
   );
+  if (!timed.length) return { moved: 0 };
+  const today = await todayOf(ctx);
   let moved = 0;
   for (const set of timed) {
-    const { standings } = await recordsOf(ctx, "record.list", { sets: [set.id] });
-    for (const personId of new Set(standings.map((s) => s.personId))) {
+    const records = await recordsOf(ctx, "record.list", { sets: [set.id] });
+    for (const [personId, theirs] of byPerson({ ...records, marks: null })) {
+      if (!due(set, theirs, personId, today)) continue;
       moved += (await settle(ctx, personId, [set])).moved;
     }
   }

@@ -2,7 +2,18 @@
 // `my.list`, so the host decides whose records come back (their own, and a child's where the set
 // says parents see it); staff's go through `record.list`. Both give the same shapes to `rules.ts`.
 import { dateIn, type ExtensionContext, OpsCallError } from "@composable-os/sdk";
-import type { Day, Done, Level, LevelSet, Mark, Records, Skill, Standing } from "./rules.ts";
+import {
+  byPerson,
+  countsFrom,
+  type Day,
+  type Done,
+  type Level,
+  type LevelSet,
+  type Mark,
+  type Records,
+  type Skill,
+  type Standing,
+} from "./rules.ts";
 
 export const SET = "levels.set";
 export const LEVEL = "levels.level";
@@ -31,20 +42,23 @@ const texts = (value: unknown) =>
 export const codeOf = (error: unknown) => (error instanceof OpsCallError ? error.code : null);
 
 const PAGE = 200;
-/** The most marks one screen counts: a class of 30 people with 30 classes each. */
-const MOST_MARKS = 1000;
-const MOST = 2000;
+/** How many people one question names. The host takes 500 values in a filter. */
+const PEOPLE = 100;
+/** How many questions are asked at once. */
+const AT_ONCE = 4;
 
 /** Which list a caller reads with. */
 export type List = "record.list" | "my.list";
 
-/** Every record of `object` matching, up to `most`. */
-async function all(
+/**
+ * Every record of `object` matching, however many there are: a count from part of a list would be
+ * wrong with nothing said.
+ */
+export async function all(
   ctx: Ctx,
   op: List,
   object: string,
   query: { filter?: unknown; sort?: unknown },
-  most = MOST,
 ): Promise<HostRecord[]> {
   const out: HostRecord[] = [];
   let cursor: string | null = null;
@@ -57,7 +71,23 @@ async function all(
     });
     out.push(...page.items);
     cursor = page.nextCursor;
-  } while (cursor && out.length < most);
+  } while (cursor);
+  return out;
+}
+
+/** What `read` gives for `items` in groups of `size`, a few groups at a time, in order. */
+async function inGroups<T, R>(
+  items: readonly T[],
+  size: number,
+  read: (group: T[]) => Promise<R[]>,
+): Promise<R[]> {
+  const out: R[] = [];
+  for (let at = 0; at < items.length; at += size * AT_ONCE) {
+    const groups = Array.from({ length: AT_ONCE }, (_, i) =>
+      items.slice(at + i * size, at + (i + 1) * size),
+    ).filter((group) => group.length);
+    for (const found of await Promise.all(groups.map(read))) out.push(...found);
+  }
   return out;
 }
 
@@ -136,14 +166,16 @@ export async function recordsOf(
   op: List,
   who: { people?: readonly string[]; sets?: readonly string[] },
 ): Promise<Pick<Records, "standings" | "done">> {
-  const only = [
-    ...(who.people ? [among("person", who.people)] : []),
-    ...(who.sets ? [among("set", who.sets)] : []),
-  ];
-  const [standings, done] = await Promise.all([
-    all(ctx, op, STANDING, { filter: { and: [...only, is("state", "given")] } }),
-    all(ctx, op, DONE, { filter: { and: [...only, is("state", "done")] } }),
-  ]);
+  const { people } = who;
+  const sets = who.sets ? [among("set", who.sets)] : [];
+  const live = (object: string, state: string) => {
+    const read = (more: unknown[]) =>
+      all(ctx, op, object, { filter: { and: [...more, ...sets, is("state", state)] } });
+    return people
+      ? inGroups([...new Set(people)], PEOPLE, (group) => read([among("person", group)]))
+      : read([]);
+  };
+  const [standings, done] = await Promise.all([live(STANDING, "given"), live(DONE, "done")]);
   return {
     standings: standings.map(
       (r): Standing => ({
@@ -179,42 +211,63 @@ export async function withBookings<T>(read: () => Promise<T>): Promise<T | null>
   }
 }
 
+/** The start of the day before, as a moment: earlier than any class of a later day is ticked. */
+const dayBefore = (day: Day) => new Date(Date.parse(`${day}T00:00:00Z`) - 86_400_000).toISOString();
+
 /**
- * The classes these people attended on days after `after`, each on its own local day. Counted live
- * from Bookings' attended marks, so a mark taken back is gone at once.
+ * The classes each of these people attended on days after their own `after` (all of them for
+ * null), each on its own local day. Counted live from Bookings' attended marks, so a mark taken
+ * back is gone at once.
  */
 export async function marksOf(
   ctx: Ctx,
   op: List,
-  people: readonly string[],
-  after: Day | null,
+  people: ReadonlyMap<string, Day | null>,
 ): Promise<Mark[]> {
-  if (!people.length) return [];
-  const bookings = await all(
-    ctx,
-    op,
-    BOOKING,
-    {
-      filter: { and: [among("person", people), is("state", "attended")] },
-      sort: { field: op === "my.list" ? "id" : "createdAt", direction: "desc" },
-    },
-    MOST_MARKS,
-  );
+  // Those counted from about the same day are asked for together, so each question reads little
+  // that it does not count.
+  const inOrder = [...people].sort(([, a], [, b]) => (a ?? "").localeCompare(b ?? ""));
+  const bookings = await inGroups(inOrder, PEOPLE, (group) => {
+    const from = group[0]?.[1] ?? null;
+    return all(ctx, op, BOOKING, {
+      filter: {
+        and: [
+          among(
+            "person",
+            group.map(([personId]) => personId),
+          ),
+          is("state", "attended"),
+          // A class is ticked no sooner than an hour before it starts. One brought from another
+          // system may not say when. A customer cannot read when, and reads only their family's.
+          ...(from && op === "record.list"
+            ? [
+                {
+                  or: [
+                    { field: "markedAt", op: "is_null" },
+                    { field: "markedAt", op: "gte", value: dayBefore(from) },
+                  ],
+                },
+              ]
+            : []),
+        ],
+      },
+    });
+  });
   const classes = [...new Set(bookings.map((b) => text(b.values.class)).filter((c) => c !== null))];
   const days = new Map<string, Day>();
-  for (let at = 0; at < classes.length; at += PAGE) {
-    const found = await all(ctx, op, CLASS, {
-      filter: among("id", classes.slice(at, at + PAGE)),
-    });
-    for (const record of found) {
-      const startsAt = text(record.values.startsAt);
-      if (startsAt) days.set(record.id, dateIn(startsAt, text(record.values.timezone) ?? "UTC"));
-    }
+  const found = await inGroups(classes, PAGE, (group) =>
+    all(ctx, op, CLASS, { filter: among("id", group) }),
+  );
+  for (const record of found) {
+    const startsAt = text(record.values.startsAt);
+    if (startsAt) days.set(record.id, dateIn(startsAt, text(record.values.timezone) ?? "UTC"));
   }
   return bookings.flatMap((booking): Mark[] => {
     const day = days.get(text(booking.values.class) ?? "");
     const personId = text(booking.values.person);
-    if (!day || !personId || (after !== null && day <= after)) return [];
+    if (!day || !personId) return [];
+    const after = people.get(personId) ?? null;
+    if (after !== null && day <= after) return [];
     return [{ personId, day, classType: text(booking.values.classType) }];
   });
 }
@@ -232,9 +285,14 @@ export async function everythingOf(
   });
   const countsClasses = sets.some((set) => set.levels.some((level) => level.classesNeeded));
   if (!countsClasses) return { ...records, marks: null };
-  const who = [...new Set(records.standings.map((s) => s.personId))];
-  const after = records.standings.map((s) => s.since).sort()[0] ?? null;
-  return { ...records, marks: await marksOf(ctx, op, who, after) };
+  // Only those whose next level takes classes, each from the day they reached the one they are at.
+  const from = new Map<string, Day>();
+  for (const [personId, theirs] of byPerson({ ...records, marks: null })) {
+    const days = sets.map((set) => countsFrom(set, theirs, personId)).filter((d) => d !== null);
+    const first = days.sort()[0];
+    if (first) from.set(personId, first);
+  }
+  return { ...records, marks: await marksOf(ctx, op, from) };
 }
 
 /** Today in the business's own zone. */

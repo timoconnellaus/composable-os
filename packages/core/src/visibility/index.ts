@@ -30,6 +30,7 @@ import {
   type PublicScope,
   publicObject,
   publicScope,
+  resolveCondition,
   signedInScope,
 } from "./public.ts";
 import { customerViaScope, type ViaScope, viaObject } from "./via.ts";
@@ -408,6 +409,29 @@ export function ownReadSource(
   return sql<AnyRow>`(SELECT id, ${sql.ref(scope.column)} AS owner FROM ${sql.table(object.source)} WHERE ${ownersWhere(scope.column, scope.personId, scope.dependants, onlyWhen(scope.dependantsWhen))})`.as(
     alias,
   );
+}
+
+/**
+ * Whether the guardians of this record's Person may read it (ADR 0540): the object opens to
+ * guardians, and the record meets its `guardians.when` where it has one (ADR 2072). For work that
+ * tells a guardian about a record without them asking (routine mail): what they may not read is
+ * not sent to them either. Whose guardian someone is, is asked apart.
+ */
+export async function opensToGuardians(
+  db: Kysely<CoreDatabase>,
+  object: ObjectDefinition,
+  id: string,
+): Promise<boolean> {
+  const declared = object.customer?.guardians;
+  if (!declared) return false;
+  const when = resolveCondition(object, declared, "customer.guardians");
+  if (typeof when === "string") throw new Error(`${object.name}: ${when}`);
+  if (!when?.length) return true;
+  const { rows } =
+    await sql`SELECT 1 FROM ${sql.table(object.source)} WHERE id = ${id} AND ${conditionSql(when)}`.execute(
+      db,
+    );
+  return rows.length > 0;
 }
 
 /**

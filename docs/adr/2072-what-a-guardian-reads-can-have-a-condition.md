@@ -16,7 +16,9 @@ parent's to read and some are not. A pack's tool cannot decide it: a parent's cl
    of the record it points to. A dependant's record is the guardian's to read only while it holds.
 2. **The seam applies it** wherever it opens a dependant's records for reading: lists, one record,
    what My account shows, and what a record of theirs points to (`customerVia`).
-3. **It never applies to a person's own records,** and never to a guardian's writes: an object may
+3. **Routine email asks it too.** An email about a child's record goes to their guardians only
+   while they may read that record.
+4. **It never applies to a person's own records,** and never to a guardian's writes: an object may
    not declare both `write: true` and `when`. The check refuses it, because a guardian could then
    make a record they cannot read back.
 

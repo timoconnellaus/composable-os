@@ -228,6 +228,33 @@ export function nextOf(
   };
 }
 
+/**
+ * The day after which classes count towards this person's next level: the day they reached the
+ * one they are at. Null when their next level takes none.
+ */
+export function countsFrom(set: LevelSet, records: Records, personId: string): Day | null {
+  const at = levelOf(set, records, personId);
+  const next = set.levels.find((level) => level.order > (at?.level.order ?? -1));
+  return next?.classesNeeded ? (at?.standing.since ?? null) : null;
+}
+
+/** The records of each person by themselves, so working out many people reads each record once. */
+export function byPerson(records: Records): Map<string, Records> {
+  const out = new Map<string, { standings: Standing[]; done: Done[]; marks: Mark[] | null }>();
+  const of = (personId: string) => {
+    let theirs = out.get(personId);
+    if (!theirs) {
+      theirs = { standings: [], done: [], marks: records.marks ? [] : null };
+      out.set(personId, theirs);
+    }
+    return theirs;
+  };
+  for (const standing of records.standings) of(standing.personId).standings.push(standing);
+  for (const done of records.done) of(done.personId).done.push(done);
+  for (const mark of records.marks ?? []) of(mark.personId).marks?.push(mark);
+  return out;
+}
+
 export type HoldsReason = "ok" | "no_level" | "below" | "above" | "not_done" | "ran_out";
 
 /** This level or higher, and no higher than another where one is given (the stage spec). */
