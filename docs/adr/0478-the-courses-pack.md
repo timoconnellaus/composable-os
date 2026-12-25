@@ -235,7 +235,10 @@ Courses no longer has a `requires`. A product that lists it gets Courses alone.
 - **What a course shows is read again when the part turns on.** A version published meanwhile lists
   none of its session lessons' videos (`core_published_media`), since the host finds them by the
   outline's schema. When a part that adds a kind to a document turns on, the host lists the media
-  of that object's current versions again, so those videos play.
+  of that object's current versions again, so those videos play. On or off, it also drops the
+  answers cached for the public's reads of that object (ADR 0442).
+- **An extension's own parts are resolved when it is enabled**, as well as those of the others that
+  need it: Programs may have been switched on or off while Courses was off.
 - **The course builder offers the kinds the host takes**: it reads them from `schema.objects`
   (`lessonKindsOf`), the schema a save is checked against, so a Programs that is installed but
   switched off offers no training session. `cos courses import` asks the same.
