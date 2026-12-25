@@ -81,6 +81,7 @@ export const gym = defineProduct({
           { label: "Today", parts: [{ core: "today" }, { screen: "dailychecks/today" }] },
           { core: "tasks" },
           { core: "approvals", label: "Waiting for you" },
+          { screen: "core/door" },
           { screen: "core/desk" },
         ],
       },

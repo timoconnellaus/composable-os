@@ -636,6 +636,10 @@ describe("the closed handler context (ADR 0413)", () => {
       // Stage 48 (ADR 0712): the account's address change, its sessions and the Person's emails.
       "me.email.change",
       "me.email.confirm",
+      // Getting in (stage 169, ADR 2291): the caller's own holds, plans, documents and debts, from
+      // core tables, and the door's code, which only this operation opens.
+      "me.getIn",
+      "me.getIn.code",
       // On hold (stage 146, ADR 2060): may they, or a live dependant, book now, from core tables.
       "me.may",
       // Stage 30 step 3 (ADR 0673): the check's own rows, and the code sent after the commit.

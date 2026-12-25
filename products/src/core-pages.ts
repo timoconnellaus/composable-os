@@ -35,7 +35,7 @@ export const CORE_ROLE_KEYS = ["admin", "member", "viewer"] as const;
 export const CORE_SCREEN_PACK = "core";
 
 /** Core's own staff screens (`CORE_SCREENS` in core), by key: a menu holds one as `core/<key>`. */
-export const CORE_SCREEN_KEYS = ["desk"] as const;
+export const CORE_SCREEN_KEYS = ["desk", "door"] as const;
 
 /**
  * One of core's own sections of a record page (stage 79 step 9, ADR 1000): what the host itself
@@ -73,6 +73,8 @@ export const CORE_RECORD_SECTIONS = {
       order: 5,
       needs: "bookings",
     },
+    // Whether they could come in now, and when they came (ADR 2290).
+    { id: "getting-in", tab: "bookings", label: "Getting in", order: 95, needs: "bookings" },
     { id: "timeline", tab: "messages", label: "Notes and calls", order: 10 },
     { id: "conversations", tab: "messages", label: "Conversations", order: 20 },
     { id: "subscriptions", tab: "payments", label: "Recurring payments", order: 90 },
