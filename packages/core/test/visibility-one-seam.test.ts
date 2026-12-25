@@ -318,6 +318,8 @@ const REMAINING: Record<string, [reads: number, why: Why]> = {
   // Stage 36 step 2 (ADR 0741): the host matches an inbound email's sender to the one Person who
   // holds the address, and finds the conversation a reply names. It answers no reader.
   "inbox/email-in.ts": [4, WHY.inbox],
+  // ADR 0742: a reply goes to the Person's own address, with the conversation's Message-IDs.
+  "inbox/email-out.ts": [2, WHY.inbox],
   // Stage 44 (the review of PR #280): order.setPerson reads the People an order's address is
   // theirs (and merges of them) and the order's lines for their agreement points. Stage 37
   // step 3 (ADR 0682): order.delivery.get reads the delivery line's title with the delivery.
