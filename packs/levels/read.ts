@@ -167,6 +167,7 @@ export async function recordsOf(
   who: { people?: readonly string[]; sets?: readonly string[] },
 ): Promise<Pick<Records, "standings" | "done">> {
   const { people } = who;
+  if (who.sets && !who.sets.length) return { standings: [], done: [] };
   const sets = who.sets ? [among("set", who.sets)] : [];
   const live = (object: string, state: string) => {
     const read = (more: unknown[]) =>

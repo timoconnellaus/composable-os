@@ -147558,7 +147558,7 @@
     },
     {
       "name": "x.levels.save",
-      "description": "Set up levels in order (belts, swim levels) or one skill on its own (an induction, a licence), or change one already there: give its id, and the ids of the levels and skills kept. Levels are saved in the order given. A level or skill is removed only when it is named in `remove`; one left out stays. Refused with nothing changed when two levels have the same name, or a level to remove has people at it. (Extension tool from Levels and skills 0.1.0.)",
+      "description": "Set up levels in order (belts, swim levels) or one skill on its own (an induction, a licence), or change one already there: give its id, and the ids of the levels and skills kept. On a change, whatever is left out stays as it is. Levels are saved in the order given. A level or skill is removed only when it is named in `remove`; one left out stays. Refused with nothing changed when two levels have the same name, or a level to remove has people at it. (Extension tool from Levels and skills 0.1.0.)",
       "risk": "write",
       "audiences": [
         "staff"
@@ -147586,32 +147586,28 @@
             ]
           },
           "style": {
-            "default": "mark",
-            "description": "How its levels are drawn",
             "type": "string",
             "enum": [
               "belt",
               "mark"
-            ]
+            ],
+            "description": "How its levels are drawn. A new one: mark"
           },
           "parentsSee": {
-            "default": true,
-            "description": "Whether a parent sees where their child is",
-            "type": "boolean"
+            "type": "boolean",
+            "description": "Whether a parent sees where their child is. A new one: yes"
           },
           "classTypes": {
-            "default": [],
-            "description": "The class types it is for. Empty: any. Needs Bookings",
             "maxItems": 50,
             "type": "array",
             "items": {
               "type": "string",
               "minLength": 1,
               "maxLength": 64
-            }
+            },
+            "description": "The class types it is for. Empty: any. Needs Bookings"
           },
           "levels": {
-            "default": [],
             "maxItems": 30,
             "type": "array",
             "items": {
@@ -147633,24 +147629,20 @@
                   "pattern": "^#[0-9a-f]{6}$"
                 },
                 "stripes": {
-                  "default": 0,
                   "type": "integer",
                   "minimum": 0,
                   "maximum": 4
                 },
                 "movedBy": {
-                  "default": "coach",
-                  "description": "Who moves people up to this level: staff at any time, at a grading, or by itself as soon as everything it takes is done",
                   "type": "string",
                   "enum": [
                     "coach",
                     "grading",
                     "itself"
-                  ]
+                  ],
+                  "description": "Who moves people up to this level: staff at any time, at a grading, or by itself as soon as everything it takes is done"
                 },
                 "classesNeeded": {
-                  "default": null,
-                  "description": "Classes to attend at the level before. Needs Bookings",
                   "anyOf": [
                     {
                       "type": "integer",
@@ -147660,22 +147652,20 @@
                     {
                       "type": "null"
                     }
-                  ]
+                  ],
+                  "description": "Classes to attend at the level before. Needs Bookings"
                 },
                 "classTypes": {
-                  "default": [],
-                  "description": "The class types counted. Empty: the set's",
                   "maxItems": 50,
                   "type": "array",
                   "items": {
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 64
-                  }
+                  },
+                  "description": "The class types counted. Empty: the set's"
                 },
                 "time": {
-                  "default": null,
-                  "description": "Time to spend at the level before",
                   "anyOf": [
                     {
                       "type": "object",
@@ -147702,10 +147692,10 @@
                     {
                       "type": "null"
                     }
-                  ]
+                  ],
+                  "description": "Time to spend at the level before"
                 },
                 "skills": {
-                  "default": [],
                   "maxItems": 40,
                   "type": "array",
                   "items": {
@@ -147723,7 +147713,6 @@
                         "maxLength": 120
                       },
                       "video": {
-                        "default": null,
                         "anyOf": [
                           {
                             "type": "string",
@@ -147736,8 +147725,6 @@
                         ]
                       },
                       "runsOutAfter": {
-                        "default": null,
-                        "description": "Months a tick counts for. Null: for good",
                         "anyOf": [
                           {
                             "type": "integer",
@@ -147747,10 +147734,10 @@
                           {
                             "type": "null"
                           }
-                        ]
+                        ],
+                        "description": "Months a tick counts for. Null: for good"
                       },
                       "auto": {
-                        "default": null,
                         "anyOf": [
                           {
                             "type": "object",
@@ -147799,8 +147786,6 @@
             }
           },
           "skill": {
-            "default": null,
-            "description": "For one skill: the skill",
             "anyOf": [
               {
                 "type": "object",
@@ -147817,7 +147802,6 @@
                     "maxLength": 120
                   },
                   "video": {
-                    "default": null,
                     "anyOf": [
                       {
                         "type": "string",
@@ -147830,8 +147814,6 @@
                     ]
                   },
                   "runsOutAfter": {
-                    "default": null,
-                    "description": "Months a tick counts for. Null: for good",
                     "anyOf": [
                       {
                         "type": "integer",
@@ -147841,10 +147823,10 @@
                       {
                         "type": "null"
                       }
-                    ]
+                    ],
+                    "description": "Months a tick counts for. Null: for good"
                   },
                   "auto": {
-                    "default": null,
                     "anyOf": [
                       {
                         "type": "object",
@@ -147886,7 +147868,8 @@
               {
                 "type": "null"
               }
-            ]
+            ],
+            "description": "For one skill: the skill"
           },
           "remove": {
             "default": {
@@ -147973,7 +147956,10 @@
                       "type": "object",
                       "properties": {
                         "id": {
-                          "type": "string"
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 64,
+                          "description": "Left out: a new one"
                         },
                         "name": {
                           "type": "string",
@@ -147985,24 +147971,20 @@
                           "pattern": "^#[0-9a-f]{6}$"
                         },
                         "stripes": {
-                          "default": 0,
                           "type": "integer",
                           "minimum": 0,
                           "maximum": 4
                         },
                         "movedBy": {
-                          "default": "coach",
-                          "description": "Who moves people up to this level: staff at any time, at a grading, or by itself as soon as everything it takes is done",
                           "type": "string",
                           "enum": [
                             "coach",
                             "grading",
                             "itself"
-                          ]
+                          ],
+                          "description": "Who moves people up to this level: staff at any time, at a grading, or by itself as soon as everything it takes is done"
                         },
                         "classesNeeded": {
-                          "default": null,
-                          "description": "Classes to attend at the level before. Needs Bookings",
                           "anyOf": [
                             {
                               "type": "integer",
@@ -148012,22 +147994,20 @@
                             {
                               "type": "null"
                             }
-                          ]
+                          ],
+                          "description": "Classes to attend at the level before. Needs Bookings"
                         },
                         "classTypes": {
-                          "default": [],
-                          "description": "The class types counted. Empty: the set's",
                           "maxItems": 50,
                           "type": "array",
                           "items": {
                             "type": "string",
                             "minLength": 1,
                             "maxLength": 64
-                          }
+                          },
+                          "description": "The class types counted. Empty: the set's"
                         },
                         "time": {
-                          "default": null,
-                          "description": "Time to spend at the level before",
                           "anyOf": [
                             {
                               "type": "object",
@@ -148054,7 +148034,8 @@
                             {
                               "type": "null"
                             }
-                          ]
+                          ],
+                          "description": "Time to spend at the level before"
                         },
                         "skills": {
                           "type": "array",
@@ -148062,7 +148043,10 @@
                             "type": "object",
                             "properties": {
                               "id": {
-                                "type": "string"
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 64,
+                                "description": "Left out: a new one"
                               },
                               "name": {
                                 "type": "string",
@@ -148070,7 +148054,6 @@
                                 "maxLength": 120
                               },
                               "video": {
-                                "default": null,
                                 "anyOf": [
                                   {
                                     "type": "string",
@@ -148083,8 +148066,6 @@
                                 ]
                               },
                               "runsOutAfter": {
-                                "default": null,
-                                "description": "Months a tick counts for. Null: for good",
                                 "anyOf": [
                                   {
                                     "type": "integer",
@@ -148094,10 +148075,10 @@
                                   {
                                     "type": "null"
                                   }
-                                ]
+                                ],
+                                "description": "Months a tick counts for. Null: for good"
                               },
                               "auto": {
-                                "default": null,
                                 "anyOf": [
                                   {
                                     "type": "object",
@@ -148162,7 +148143,10 @@
                         "type": "object",
                         "properties": {
                           "id": {
-                            "type": "string"
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 64,
+                            "description": "Left out: a new one"
                           },
                           "name": {
                             "type": "string",
@@ -148170,7 +148154,6 @@
                             "maxLength": 120
                           },
                           "video": {
-                            "default": null,
                             "anyOf": [
                               {
                                 "type": "string",
@@ -148183,8 +148166,6 @@
                             ]
                           },
                           "runsOutAfter": {
-                            "default": null,
-                            "description": "Months a tick counts for. Null: for good",
                             "anyOf": [
                               {
                                 "type": "integer",
@@ -148194,10 +148175,10 @@
                               {
                                 "type": "null"
                               }
-                            ]
+                            ],
+                            "description": "Months a tick counts for. Null: for good"
                           },
                           "auto": {
-                            "default": null,
                             "anyOf": [
                               {
                                 "type": "object",
@@ -148402,7 +148383,10 @@
                     "type": "object",
                     "properties": {
                       "id": {
-                        "type": "string"
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 64,
+                        "description": "Left out: a new one"
                       },
                       "name": {
                         "type": "string",
@@ -148414,24 +148398,20 @@
                         "pattern": "^#[0-9a-f]{6}$"
                       },
                       "stripes": {
-                        "default": 0,
                         "type": "integer",
                         "minimum": 0,
                         "maximum": 4
                       },
                       "movedBy": {
-                        "default": "coach",
-                        "description": "Who moves people up to this level: staff at any time, at a grading, or by itself as soon as everything it takes is done",
                         "type": "string",
                         "enum": [
                           "coach",
                           "grading",
                           "itself"
-                        ]
+                        ],
+                        "description": "Who moves people up to this level: staff at any time, at a grading, or by itself as soon as everything it takes is done"
                       },
                       "classesNeeded": {
-                        "default": null,
-                        "description": "Classes to attend at the level before. Needs Bookings",
                         "anyOf": [
                           {
                             "type": "integer",
@@ -148441,22 +148421,20 @@
                           {
                             "type": "null"
                           }
-                        ]
+                        ],
+                        "description": "Classes to attend at the level before. Needs Bookings"
                       },
                       "classTypes": {
-                        "default": [],
-                        "description": "The class types counted. Empty: the set's",
                         "maxItems": 50,
                         "type": "array",
                         "items": {
                           "type": "string",
                           "minLength": 1,
                           "maxLength": 64
-                        }
+                        },
+                        "description": "The class types counted. Empty: the set's"
                       },
                       "time": {
-                        "default": null,
-                        "description": "Time to spend at the level before",
                         "anyOf": [
                           {
                             "type": "object",
@@ -148483,7 +148461,8 @@
                           {
                             "type": "null"
                           }
-                        ]
+                        ],
+                        "description": "Time to spend at the level before"
                       },
                       "skills": {
                         "type": "array",
@@ -148491,7 +148470,10 @@
                           "type": "object",
                           "properties": {
                             "id": {
-                              "type": "string"
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 64,
+                              "description": "Left out: a new one"
                             },
                             "name": {
                               "type": "string",
@@ -148499,7 +148481,6 @@
                               "maxLength": 120
                             },
                             "video": {
-                              "default": null,
                               "anyOf": [
                                 {
                                   "type": "string",
@@ -148512,8 +148493,6 @@
                               ]
                             },
                             "runsOutAfter": {
-                              "default": null,
-                              "description": "Months a tick counts for. Null: for good",
                               "anyOf": [
                                 {
                                   "type": "integer",
@@ -148523,10 +148502,10 @@
                                 {
                                   "type": "null"
                                 }
-                              ]
+                              ],
+                              "description": "Months a tick counts for. Null: for good"
                             },
                             "auto": {
-                              "default": null,
                               "anyOf": [
                                 {
                                   "type": "object",
@@ -148591,7 +148570,10 @@
                       "type": "object",
                       "properties": {
                         "id": {
-                          "type": "string"
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 64,
+                          "description": "Left out: a new one"
                         },
                         "name": {
                           "type": "string",
@@ -148599,7 +148581,6 @@
                           "maxLength": 120
                         },
                         "video": {
-                          "default": null,
                           "anyOf": [
                             {
                               "type": "string",
@@ -148612,8 +148593,6 @@
                           ]
                         },
                         "runsOutAfter": {
-                          "default": null,
-                          "description": "Months a tick counts for. Null: for good",
                           "anyOf": [
                             {
                               "type": "integer",
@@ -148623,10 +148602,10 @@
                             {
                               "type": "null"
                             }
-                          ]
+                          ],
+                          "description": "Months a tick counts for. Null: for good"
                         },
                         "auto": {
-                          "default": null,
                           "anyOf": [
                             {
                               "type": "object",

@@ -55,7 +55,7 @@ it("not about one its condition keeps from them, until it opens, and not once it
   const see = (value: string) =>
     invoke(
       "record.update",
-      { object: BAND, id: values.band, values: { see: value } },
+      { object: BAND, id: String(values.band), values: { see: value } },
       context(admin),
     );
   await see("yes");

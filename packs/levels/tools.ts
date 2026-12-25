@@ -151,7 +151,7 @@ const levelShape = z.object({
   name: z.string().trim().min(1).max(60),
   color,
   stripes: z.number().int().min(0).max(4).optional(),
-  movedBy: movedBy.optional().describe(`${movedBy.description}. A new one: coach`),
+  movedBy: movedBy.optional(),
   classesNeeded: z
     .number()
     .int()
@@ -251,14 +251,14 @@ async function put(
   ctx: Ctx,
   object: string,
   there: { id: string; values: Record<string, unknown> } | undefined,
-  values: Record<string, unknown>,
+  given: Record<string, unknown>,
 ): Promise<string> {
+  const values = Object.fromEntries(Object.entries(given).filter(([, v]) => v !== undefined));
   if (!there) {
     return (await ctx.ops.call<{ id: string }>("record.create", { object, values })).id;
   }
   const changed = Object.fromEntries(
     Object.entries(values).filter(([key, value]) => {
-      if (value === undefined) return false;
       const now = there.values[key];
       return !same(Array.isArray(value) && !value.length ? null : value, empty(now));
     }),

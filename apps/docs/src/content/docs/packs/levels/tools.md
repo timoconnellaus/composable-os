@@ -36,30 +36,30 @@ No fields.
 | `sets[].parentsSee` | boolean | yes |   |   |
 | `sets[].classTypes` | array of string | yes |   |   |
 | `sets[].levels` | array of object | yes |   |   |
-| `sets[].levels[].id` | string | yes |   |   |
+| `sets[].levels[].id` | string | yes | min length 1, max length 64 | Left out: a new one |
 | `sets[].levels[].name` | string | yes | min length 1, max length 60 |   |
 | `sets[].levels[].color` | string | yes | pattern `^#[0-9a-f]{6}$` |   |
-| `sets[].levels[].stripes` | integer | yes | ≥ 0, ≤ 4, default `0` |   |
-| `sets[].levels[].movedBy` | `"coach"`, `"grading"`, `"itself"` | yes | default `"coach"` | Who moves people up to this level: staff at any time, at a grading, or by itself as soon as everything it takes is done |
-| `sets[].levels[].classesNeeded` | integer or null | yes | default `null` | Classes to attend at the level before. Needs Bookings |
-| `sets[].levels[].classTypes` | array of string | yes | at most 50, default `[]` | The class types counted. Empty: the set's |
-| `sets[].levels[].time` | object or null | yes | default `null` | Time to spend at the level before |
+| `sets[].levels[].stripes` | integer | yes | ≥ 0, ≤ 4 |   |
+| `sets[].levels[].movedBy` | `"coach"`, `"grading"`, `"itself"` | yes |   | Who moves people up to this level: staff at any time, at a grading, or by itself as soon as everything it takes is done |
+| `sets[].levels[].classesNeeded` | integer or null | yes |   | Classes to attend at the level before. Needs Bookings |
+| `sets[].levels[].classTypes` | array of string | yes | at most 50 | The class types counted. Empty: the set's |
+| `sets[].levels[].time` | object or null | yes |   | Time to spend at the level before |
 | `sets[].levels[].time.count` | integer | yes | ≥ 1, ≤ 120 |   |
 | `sets[].levels[].time.unit` | `"weeks"`, `"months"` | yes |   |   |
 | `sets[].levels[].skills` | array of object | yes |   |   |
-| `sets[].levels[].skills[].id` | string | yes |   |   |
+| `sets[].levels[].skills[].id` | string | yes | min length 1, max length 64 | Left out: a new one |
 | `sets[].levels[].skills[].name` | string | yes | min length 1, max length 120 |   |
-| `sets[].levels[].skills[].video` | string (uri) or null | yes | default `null` |   |
-| `sets[].levels[].skills[].runsOutAfter` | integer or null | yes | default `null` | Months a tick counts for. Null: for good |
-| `sets[].levels[].skills[].auto` | object or null | yes | default `null` |   |
+| `sets[].levels[].skills[].video` | string (uri) or null | yes |   |   |
+| `sets[].levels[].skills[].runsOutAfter` | integer or null | yes |   | Months a tick counts for. Null: for good |
+| `sets[].levels[].skills[].auto` | object or null | yes |   |   |
 | `sets[].levels[].skills[].auto.classes` | integer | yes | ≥ 1, ≤ 500 |   |
 | `sets[].levels[].skills[].auto.classTypes` | array of string | yes | at most 50 | The class types counted. Empty: any |
 | `sets[].skill` | object or null | yes |   |   |
-| `sets[].skill.id` | string | yes |   |   |
+| `sets[].skill.id` | string | yes | min length 1, max length 64 | Left out: a new one |
 | `sets[].skill.name` | string | yes | min length 1, max length 120 |   |
-| `sets[].skill.video` | string (uri) or null | yes | default `null` |   |
-| `sets[].skill.runsOutAfter` | integer or null | yes | default `null` | Months a tick counts for. Null: for good |
-| `sets[].skill.auto` | object or null | yes | default `null` |   |
+| `sets[].skill.video` | string (uri) or null | yes |   |   |
+| `sets[].skill.runsOutAfter` | integer or null | yes |   | Months a tick counts for. Null: for good |
+| `sets[].skill.auto` | object or null | yes |   |   |
 | `sets[].skill.auto.classes` | integer | yes | ≥ 1, ≤ 500 |   |
 | `sets[].skill.auto.classTypes` | array of string | yes | at most 50 | The class types counted. Empty: any |
 | `classTypes` | array of object or null | yes |   | Null: the business has no classes here, so nothing can count them |
@@ -68,7 +68,7 @@ No fields.
 
 ### save
 
-Set up levels in order (belts, swim levels) or one skill on its own (an induction, a licence), or change one already there: give its id, and the ids of the levels and skills kept. Levels are saved in the order given. A level or skill is removed only when it is named in `remove`; one left out stays. Refused with nothing changed when two levels have the same name, or a level to remove has people at it.
+Set up levels in order (belts, swim levels) or one skill on its own (an induction, a licence), or change one already there: give its id, and the ids of the levels and skills kept. On a change, whatever is left out stays as it is. Levels are saved in the order given. A level or skill is removed only when it is named in `remove`; one left out stays. Refused with nothing changed when two levels have the same name, or a level to remove has people at it.
 
 |  |  |
 | --- | --- |
@@ -84,34 +84,34 @@ Set up levels in order (belts, swim levels) or one skill on its own (an inductio
 | `id` | string |   | min length 1, max length 64 | The set to change. Left out: a new one |
 | `name` | string | yes | min length 1, max length 80 |   |
 | `kind` | `"levels"`, `"skill"` | yes |   |   |
-| `style` | `"belt"`, `"mark"` |   | default `"mark"` | How its levels are drawn |
-| `parentsSee` | boolean |   | default `true` | Whether a parent sees where their child is |
-| `classTypes` | array of string |   | at most 50, default `[]` | The class types it is for. Empty: any. Needs Bookings |
-| `levels` | array of object |   | at most 30, default `[]` |   |
+| `style` | `"belt"`, `"mark"` |   |   | How its levels are drawn. A new one: mark |
+| `parentsSee` | boolean |   |   | Whether a parent sees where their child is. A new one: yes |
+| `classTypes` | array of string |   | at most 50 | The class types it is for. Empty: any. Needs Bookings |
+| `levels` | array of object |   | at most 30 |   |
 | `levels[].id` | string |   | min length 1, max length 64 | Left out: a new one |
 | `levels[].name` | string | yes | min length 1, max length 60 |   |
 | `levels[].color` | string | yes | pattern `^#[0-9a-f]{6}$` |   |
-| `levels[].stripes` | integer |   | ≥ 0, ≤ 4, default `0` |   |
-| `levels[].movedBy` | `"coach"`, `"grading"`, `"itself"` |   | default `"coach"` | Who moves people up to this level: staff at any time, at a grading, or by itself as soon as everything it takes is done |
-| `levels[].classesNeeded` | integer or null |   | default `null` | Classes to attend at the level before. Needs Bookings |
-| `levels[].classTypes` | array of string |   | at most 50, default `[]` | The class types counted. Empty: the set's |
-| `levels[].time` | object or null |   | default `null` | Time to spend at the level before |
+| `levels[].stripes` | integer |   | ≥ 0, ≤ 4 |   |
+| `levels[].movedBy` | `"coach"`, `"grading"`, `"itself"` |   |   | Who moves people up to this level: staff at any time, at a grading, or by itself as soon as everything it takes is done |
+| `levels[].classesNeeded` | integer or null |   |   | Classes to attend at the level before. Needs Bookings |
+| `levels[].classTypes` | array of string |   | at most 50 | The class types counted. Empty: the set's |
+| `levels[].time` | object or null |   |   | Time to spend at the level before |
 | `levels[].time.count` | integer | yes | ≥ 1, ≤ 120 |   |
 | `levels[].time.unit` | `"weeks"`, `"months"` | yes |   |   |
-| `levels[].skills` | array of object |   | at most 40, default `[]` |   |
+| `levels[].skills` | array of object |   | at most 40 |   |
 | `levels[].skills[].id` | string |   | min length 1, max length 64 | Left out: a new one |
 | `levels[].skills[].name` | string | yes | min length 1, max length 120 |   |
-| `levels[].skills[].video` | string (uri) or null |   | default `null` |   |
-| `levels[].skills[].runsOutAfter` | integer or null |   | default `null` | Months a tick counts for. Null: for good |
-| `levels[].skills[].auto` | object or null |   | default `null` |   |
+| `levels[].skills[].video` | string (uri) or null |   |   |   |
+| `levels[].skills[].runsOutAfter` | integer or null |   |   | Months a tick counts for. Null: for good |
+| `levels[].skills[].auto` | object or null |   |   |   |
 | `levels[].skills[].auto.classes` | integer | yes | ≥ 1, ≤ 500 |   |
 | `levels[].skills[].auto.classTypes` | array of string | yes | at most 50 | The class types counted. Empty: any |
-| `skill` | object or null |   | default `null` | For one skill: the skill |
+| `skill` | object or null |   |   | For one skill: the skill |
 | `skill.id` | string |   | min length 1, max length 64 | Left out: a new one |
 | `skill.name` | string | yes | min length 1, max length 120 |   |
-| `skill.video` | string (uri) or null |   | default `null` |   |
-| `skill.runsOutAfter` | integer or null |   | default `null` | Months a tick counts for. Null: for good |
-| `skill.auto` | object or null |   | default `null` |   |
+| `skill.video` | string (uri) or null |   |   |   |
+| `skill.runsOutAfter` | integer or null |   |   | Months a tick counts for. Null: for good |
+| `skill.auto` | object or null |   |   |   |
 | `skill.auto.classes` | integer | yes | ≥ 1, ≤ 500 |   |
 | `skill.auto.classTypes` | array of string | yes | at most 50 | The class types counted. Empty: any |
 | `remove` | object |   | default `{"levels":[],"skills":[]}` |   |
