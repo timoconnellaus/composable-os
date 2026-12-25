@@ -1088,6 +1088,147 @@
       "invalidates": []
     },
     {
+      "name": "credit.mine",
+      "description": "Your own credit with the business, as a signed-in customer, and that of each child you act for: what there is to spend, what is kept for an order not paid yet, the next amount to run out, and what went in and out in plain words. Pass `total` to learn what credit would pay of it at a checkout and what is left for the card, with `forPersonId` when it is for a child (their credit is used first). Never anyone else's. Read-only.",
+      "risk": "read",
+      "audiences": ["customer"],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "description": "What something costs, in minor units",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100000000
+          },
+          "forPersonId": {
+            "description": "The child it is for",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        }
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "currency": {
+            "description": "Null: nothing is sold here yet, so there is none",
+            "type": ["string", "null"]
+          },
+          "people": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "balance": {
+                  "type": "number",
+                  "description": "What there is to spend, in minor units"
+                },
+                "held": {
+                  "type": "number",
+                  "description": "Kept for an order that is not paid yet, in minor units"
+                },
+                "nextExpiry": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "amount": {
+                          "type": "number"
+                        },
+                        "at": {
+                          "type": "string"
+                        }
+                      },
+                      "required": ["amount", "at"],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "The next amount to run out, and when"
+                },
+                "personId": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "self": {
+                  "type": "boolean",
+                  "description": "You; otherwise a child you act for"
+                },
+                "history": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "at": {
+                        "type": "string"
+                      },
+                      "amount": {
+                        "type": "number",
+                        "description": "Minor units: positive in, negative out"
+                      },
+                      "words": {
+                        "type": "string",
+                        "description": "What happened, in plain words"
+                      },
+                      "expiresAt": {
+                        "description": "When an amount put in runs out",
+                        "type": ["string", "null"]
+                      }
+                    },
+                    "required": ["id", "at", "amount", "words", "expiresAt"],
+                    "additionalProperties": false
+                  },
+                  "description": "Newest first"
+                }
+              },
+              "required": ["balance", "held", "nextExpiry", "personId", "name", "self", "history"],
+              "additionalProperties": false
+            }
+          },
+          "checkout": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "credit": {
+                    "type": "number",
+                    "description": "What credit would pay of it"
+                  },
+                  "toPay": {
+                    "type": "number",
+                    "description": "What is left for the card"
+                  }
+                },
+                "required": ["credit", "toPay"],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Only when `total` was passed"
+          },
+          "giftCards": {
+            "type": "boolean",
+            "description": "Whether gift cards are sold here"
+          }
+        },
+        "required": ["currency", "people", "checkout", "giftCards"],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
       "name": "discount.check",
       "description": "Check a promo code against a basket before an order is started: whether it applies to these lines for this caller, and what it would take off each. Nothing is held: the code's uses are kept only once an order is started (order.start, order.applyCode). A code that does not apply gets one answer, whatever the reason (unknown, ended, used up, not for this buyer, not for these items): valid false and the same message. `better` says that a price applying by itself (a membership's) takes more off, so the code would not be the order's deal. A guest is nobody proved: a code for membership holders, new customers or one per person is not valid for them. Amounts are in the currency's minor unit. Read-only.",
       "risk": "read",
@@ -1180,6 +1321,156 @@
           }
         },
         "required": ["valid", "message", "title", "amount", "lines", "better"],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
+      "name": "giftCard.add",
+      "description": "Add what is left on a gift card to someone's credit, by its code: a signed-in customer's own, or a child's they act for (forPersonId); staff name the person. A card is added once. It keeps the date it had to run out. A code that doesn't work has one answer, rule gift_code_not_valid, whatever the reason. Returns what was added.",
+      "risk": "write",
+      "audiences": ["customer"],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60,
+            "description": "The code from the gift card's email. Capitals, spaces and dashes don't matter."
+          },
+          "forPersonId": {
+            "description": "Staff: whose credit. A customer: a child they act for",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": ["code"]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "amount": {
+            "type": "number"
+          },
+          "currency": {
+            "type": "string"
+          }
+        },
+        "required": ["amount", "currency"],
+        "additionalProperties": false
+      },
+      "invalidates": ["giftCard.forSale"]
+    },
+    {
+      "name": "giftCard.buy",
+      "description": "Start an order for a gift card: one of the amounts sold here, who it is for, their email address, an optional message, and the day it is sent (today when left out). Pay for it with order.checkout; the card is emailed to them on its day once it is paid. A discount never applies, and credit cannot pay for one. A guest gives their own email address and gets a token, shown once; staff give the buyer's. Returns the order's id and total.",
+      "risk": "write",
+      "audiences": ["customer"],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "amount": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991,
+            "description": "One of giftCard.forSale's amounts"
+          },
+          "toName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "description": "Who it is for"
+          },
+          "toEmail": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 320,
+            "description": "Where it is sent"
+          },
+          "fromName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "description": "Who it is from, as the email says it"
+          },
+          "message": {
+            "description": "A message for them",
+            "type": "string",
+            "maxLength": 500
+          },
+          "sendOn": {
+            "description": "The day it is sent, in the business's time zone. Left out: today",
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "email": {
+            "description": "The buyer's address: for a guest or staff; a signed-in customer passes none",
+            "type": "string",
+            "maxLength": 320
+          }
+        },
+        "required": ["amount", "toName", "toEmail", "fromName"]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "orderId": {
+            "type": "string"
+          },
+          "total": {
+            "type": "number"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "sendOn": {
+            "type": "string"
+          },
+          "token": {
+            "description": "A guest's key to the order. Null for everyone else",
+            "type": ["string", "null"]
+          }
+        },
+        "required": ["orderId", "total", "currency", "sendOn", "token"],
+        "additionalProperties": false
+      },
+      "invalidates": ["giftCard.forSale"]
+    },
+    {
+      "name": "giftCard.forSale",
+      "description": "Whether gift cards are sold here, and for what amounts (in the currency's minor unit), and how many years one lasts. No amounts: they are not sold. Read-only.",
+      "risk": "read",
+      "audiences": ["customer"],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "currency": {
+            "type": ["string", "null"]
+          },
+          "amounts": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "years": {
+            "type": "number"
+          },
+          "maxDaysAhead": {
+            "type": "number",
+            "description": "How many days ahead one may be sent"
+          }
+        },
+        "required": ["currency", "amounts", "years", "maxDaysAhead"],
         "additionalProperties": false
       },
       "invalidates": []
@@ -5445,6 +5736,10 @@
               "additionalProperties": false
             }
           },
+          "giftCard": {
+            "description": "order.view and the gift card operations: what gift cards on it pay, not yet taken",
+            "type": "number"
+          },
           "personId": {
             "type": ["string", "null"]
           },
@@ -5509,6 +5804,243 @@
           "lines",
           "deal",
           "codeApplied"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": ["order.delivery.get", "order.get", "order.quote", "order.view"]
+    },
+    {
+      "name": "order.applyGiftCard",
+      "description": "Use a gift card's code on an order nothing has been paid on: what is on the card is kept for the order, up to what it costs, and order.checkout then asks for the rest. The money leaves the card when the order is paid, and goes back if it is not. A code that doesn't work has one answer, rule gift_code_not_valid, whatever the reason. Never for a plan or another gift card. A guest passes the order's token. Returns the order, with `giftCard`.",
+      "risk": "write",
+      "audiences": ["customer"],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "Order id (ord_…)"
+          },
+          "token": {
+            "description": "A guest's token for the order",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "code": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60,
+            "description": "The code from the gift card's email"
+          }
+        },
+        "required": ["id", "code"]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string",
+            "enum": ["pending", "part_paid", "paid", "cancelled", "expired", "refunded"]
+          },
+          "currency": {
+            "type": "string"
+          },
+          "total": {
+            "type": "number"
+          },
+          "paid": {
+            "type": "number"
+          },
+          "balance": {
+            "type": "number"
+          },
+          "refunded": {
+            "type": "number",
+            "description": "What has gone back to the buyer, confirmed by the provider"
+          },
+          "pay": {
+            "type": "string",
+            "enum": ["full", "deposit"]
+          },
+          "deposit": {
+            "type": ["number", "null"]
+          },
+          "balanceDueAt": {
+            "type": ["string", "null"]
+          },
+          "expiresAt": {
+            "type": ["string", "null"]
+          },
+          "paidAt": {
+            "type": ["string", "null"]
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "taxAmount": {
+            "type": "number",
+            "description": "The tax inside what has been paid, as the payment provider calculated it. Prices include it, so it does not add to the total. Zero when tax is off or none was charged."
+          },
+          "taxRefunded": {
+            "type": "number",
+            "description": "The tax the provider said went back with refunds"
+          },
+          "taxCountry": {
+            "description": "The country the latest taxed payment was for",
+            "type": ["string", "null"]
+          },
+          "discount": {
+            "type": "number",
+            "description": "Money taken off the order (its discounts), already out of the total"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "position": {
+                  "type": "number"
+                },
+                "object": {
+                  "type": "string"
+                },
+                "recordId": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "quantity": {
+                  "type": "number"
+                },
+                "unitPrice": {
+                  "type": "number"
+                },
+                "total": {
+                  "type": "number"
+                },
+                "taxAmount": {
+                  "type": "number",
+                  "description": "The tax inside this line's payments, as the payment provider calculated it"
+                },
+                "discount": {
+                  "type": "number",
+                  "description": "The line's share of the order's discounts: it costs total less this"
+                }
+              },
+              "required": [
+                "id",
+                "position",
+                "object",
+                "recordId",
+                "title",
+                "quantity",
+                "unitPrice",
+                "total",
+                "taxAmount",
+                "discount"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "adjustments": {
+            "description": "Staff only: the discounts on the order, in the order they were given",
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "lineId": {
+                  "description": "The line it is on; null: spread over the order",
+                  "type": ["string", "null"]
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": ["code", "automatic", "staff", "referral"]
+                },
+                "amount": {
+                  "type": "number",
+                  "description": "What it took off, in the currency's minor unit"
+                },
+                "percent": {
+                  "description": "The percentage asked for, when it was one",
+                  "type": ["number", "null"]
+                },
+                "reason": {
+                  "type": ["string", "null"]
+                },
+                "givenBy": {
+                  "description": "The staff account that gave it",
+                  "type": ["string", "null"]
+                },
+                "approval": {
+                  "description": "The approval it waited in, when it did",
+                  "type": ["string", "null"]
+                },
+                "createdAt": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "lineId",
+                "kind",
+                "amount",
+                "percent",
+                "reason",
+                "givenBy",
+                "approval",
+                "createdAt"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "giftCard": {
+            "description": "order.view and the gift card operations: what gift cards on it pay, not yet taken",
+            "type": "number"
+          },
+          "personId": {
+            "type": ["string", "null"]
+          },
+          "email": {
+            "type": ["string", "null"]
+          },
+          "placedAs": {
+            "type": "string",
+            "enum": ["customer", "public", "staff"]
+          }
+        },
+        "required": [
+          "id",
+          "state",
+          "currency",
+          "total",
+          "paid",
+          "balance",
+          "refunded",
+          "pay",
+          "deposit",
+          "balanceDueAt",
+          "expiresAt",
+          "paidAt",
+          "createdAt",
+          "taxAmount",
+          "taxRefunded",
+          "taxCountry",
+          "discount",
+          "lines"
         ],
         "additionalProperties": false
       },
@@ -5700,6 +6232,10 @@
               "additionalProperties": false
             }
           },
+          "giftCard": {
+            "description": "order.view and the gift card operations: what gift cards on it pay, not yet taken",
+            "type": "number"
+          },
           "personId": {
             "type": ["string", "null"]
           },
@@ -5737,7 +6273,7 @@
     },
     {
       "name": "order.checkout",
-      "description": "Open the payment provider's own page to pay for an order, and get its address to send the buyer to. The host says what is charged: the whole price or the deposit for an order with nothing paid (no amount may be given), or, for a part-paid order, the balance or a part of it of at least the set minimum (`amount`, in the currency's minor unit). The buyer comes back to `returnUrl`, which must be on one of the deployment's listed sites; coming back does not mark anything paid. Only the provider's confirmation does. A guest passes the order's token; a signed-in customer pays their own orders.",
+      "description": "Open the payment provider's own page to pay for an order, and get its address to send the buyer to. The host says what is charged: the whole price or the deposit for an order with nothing paid (no amount may be given), or, for a part-paid order, the balance or a part of it of at least the set minimum (`amount`, in the currency's minor unit). The buyer comes back to `returnUrl`, which must be on one of the deployment's listed sites; coming back does not mark anything paid. Only the provider's confirmation does. The buyer's credit, and any gift card on the order, is used first and the page asks for the rest; when they cover everything the order is paid at once and no page opens. Never for a plan. A guest passes the order's token; a signed-in customer pays their own orders.",
       "risk": "write",
       "audiences": ["customer"],
       "kind": "mutation",
@@ -5767,6 +6303,10 @@
             "type": "integer",
             "exclusiveMinimum": 0,
             "maximum": 9007199254740991
+          },
+          "credit": {
+            "description": "Whether the buyer's credit is used first. A signed-in customer's is unless false (\"Don't use my credit\"); staff's call uses the person's only when true, and needs the permission to record payments",
+            "type": "boolean"
           }
         },
         "required": ["id", "returnUrl"]
@@ -5790,9 +6330,13 @@
           },
           "expiresAt": {
             "type": ["string", "null"]
+          },
+          "credit": {
+            "type": "number",
+            "description": "What credit or a gift card pays of it. When `amount` is 0 it paid for everything: the order is paid, and `url` is `returnUrl`"
           }
         },
-        "required": ["url", "amount", "currency", "kind", "expiresAt"],
+        "required": ["url", "amount", "currency", "kind", "expiresAt", "credit"],
         "additionalProperties": false
       },
       "invalidates": ["order.delivery.get", "order.get", "order.quote", "order.view"]
@@ -6093,6 +6637,10 @@
               ],
               "additionalProperties": false
             }
+          },
+          "giftCard": {
+            "description": "order.view and the gift card operations: what gift cards on it pay, not yet taken",
+            "type": "number"
           },
           "personId": {
             "type": ["string", "null"]
@@ -6672,6 +7220,10 @@
               "additionalProperties": false
             }
           },
+          "giftCard": {
+            "description": "order.view and the gift card operations: what gift cards on it pay, not yet taken",
+            "type": "number"
+          },
           "personId": {
             "type": ["string", "null"]
           },
@@ -6736,6 +7288,237 @@
           "lines",
           "deal",
           "codeApplied"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": ["order.delivery.get", "order.get", "order.quote", "order.view"]
+    },
+    {
+      "name": "order.removeGiftCard",
+      "description": "Take the gift cards off an order nothing has been paid on, before its payment page opens: what was kept goes back on them. A guest passes the order's token. Returns the order.",
+      "risk": "write",
+      "audiences": ["customer"],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "Order id (ord_…)"
+          },
+          "token": {
+            "description": "A guest's token for the order",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          }
+        },
+        "required": ["id"]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string",
+            "enum": ["pending", "part_paid", "paid", "cancelled", "expired", "refunded"]
+          },
+          "currency": {
+            "type": "string"
+          },
+          "total": {
+            "type": "number"
+          },
+          "paid": {
+            "type": "number"
+          },
+          "balance": {
+            "type": "number"
+          },
+          "refunded": {
+            "type": "number",
+            "description": "What has gone back to the buyer, confirmed by the provider"
+          },
+          "pay": {
+            "type": "string",
+            "enum": ["full", "deposit"]
+          },
+          "deposit": {
+            "type": ["number", "null"]
+          },
+          "balanceDueAt": {
+            "type": ["string", "null"]
+          },
+          "expiresAt": {
+            "type": ["string", "null"]
+          },
+          "paidAt": {
+            "type": ["string", "null"]
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "taxAmount": {
+            "type": "number",
+            "description": "The tax inside what has been paid, as the payment provider calculated it. Prices include it, so it does not add to the total. Zero when tax is off or none was charged."
+          },
+          "taxRefunded": {
+            "type": "number",
+            "description": "The tax the provider said went back with refunds"
+          },
+          "taxCountry": {
+            "description": "The country the latest taxed payment was for",
+            "type": ["string", "null"]
+          },
+          "discount": {
+            "type": "number",
+            "description": "Money taken off the order (its discounts), already out of the total"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "position": {
+                  "type": "number"
+                },
+                "object": {
+                  "type": "string"
+                },
+                "recordId": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "quantity": {
+                  "type": "number"
+                },
+                "unitPrice": {
+                  "type": "number"
+                },
+                "total": {
+                  "type": "number"
+                },
+                "taxAmount": {
+                  "type": "number",
+                  "description": "The tax inside this line's payments, as the payment provider calculated it"
+                },
+                "discount": {
+                  "type": "number",
+                  "description": "The line's share of the order's discounts: it costs total less this"
+                }
+              },
+              "required": [
+                "id",
+                "position",
+                "object",
+                "recordId",
+                "title",
+                "quantity",
+                "unitPrice",
+                "total",
+                "taxAmount",
+                "discount"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "adjustments": {
+            "description": "Staff only: the discounts on the order, in the order they were given",
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "lineId": {
+                  "description": "The line it is on; null: spread over the order",
+                  "type": ["string", "null"]
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": ["code", "automatic", "staff", "referral"]
+                },
+                "amount": {
+                  "type": "number",
+                  "description": "What it took off, in the currency's minor unit"
+                },
+                "percent": {
+                  "description": "The percentage asked for, when it was one",
+                  "type": ["number", "null"]
+                },
+                "reason": {
+                  "type": ["string", "null"]
+                },
+                "givenBy": {
+                  "description": "The staff account that gave it",
+                  "type": ["string", "null"]
+                },
+                "approval": {
+                  "description": "The approval it waited in, when it did",
+                  "type": ["string", "null"]
+                },
+                "createdAt": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "lineId",
+                "kind",
+                "amount",
+                "percent",
+                "reason",
+                "givenBy",
+                "approval",
+                "createdAt"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "giftCard": {
+            "description": "order.view and the gift card operations: what gift cards on it pay, not yet taken",
+            "type": "number"
+          },
+          "personId": {
+            "type": ["string", "null"]
+          },
+          "email": {
+            "type": ["string", "null"]
+          },
+          "placedAs": {
+            "type": "string",
+            "enum": ["customer", "public", "staff"]
+          }
+        },
+        "required": [
+          "id",
+          "state",
+          "currency",
+          "total",
+          "paid",
+          "balance",
+          "refunded",
+          "pay",
+          "deposit",
+          "balanceDueAt",
+          "expiresAt",
+          "paidAt",
+          "createdAt",
+          "taxAmount",
+          "taxRefunded",
+          "taxCountry",
+          "discount",
+          "lines"
         ],
         "additionalProperties": false
       },
@@ -7121,6 +7904,10 @@
               "additionalProperties": false
             }
           },
+          "giftCard": {
+            "description": "order.view and the gift card operations: what gift cards on it pay, not yet taken",
+            "type": "number"
+          },
           "personId": {
             "type": ["string", "null"]
           },
@@ -7386,6 +8173,10 @@
               ],
               "additionalProperties": false
             }
+          },
+          "giftCard": {
+            "description": "order.view and the gift card operations: what gift cards on it pay, not yet taken",
+            "type": "number"
           },
           "personId": {
             "type": ["string", "null"]

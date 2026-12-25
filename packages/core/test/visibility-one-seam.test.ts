@@ -185,7 +185,7 @@ const REMAINING: Record<string, [reads: number, why: Why]> = {
   // Stage 36 (ADR 0740): a private mark deletes the summaries built from its conversation's
   // activities, found by the conversation in one statement.
   "ai/summaries.ts": [17, WHY.later],
-  "finance/book.ts": [8, WHY.finance],
+  "finance/book.ts": [9, WHY.finance],
   "accounting/documents.ts": [5, WHY.accounting],
   "accounting/readback.ts": [1, WHY.accounting],
   // Stage 32b (ADR 0493): a spend checks its Person is not in the Trash, in the write's own path.
@@ -356,6 +356,13 @@ const REMAINING: Record<string, [reads: number, why: Why]> = {
   "orders/moves.ts": [10, WHY.host],
   // ADR 0560: an owed refund's order, read by the minute cron to settle the row.
   "orders/refund-due.ts": [1, WHY.host],
+  // Stage 155 (ADRs 2150 to 2152): what an order that used credit was for, whether an order is a
+  // plan's or a gift card's, the cron's stale holds and unsent confirmations, and an erased
+  // guest's gift cards.
+  "stored-value/history.ts": [1, WHY.host],
+  "stored-value/mail.ts": [2, WHY.host],
+  "stored-value/pay.ts": [1, WHY.host],
+  "stored-value/people.ts": [1, WHY.write],
   "outside/match.ts": [1, WHY.outside],
   // Programs' coach role (ADR 0889): the People an account looks after (its team's live records)
   // and whether a record is one of theirs; it only narrows what a staff read reaches.
